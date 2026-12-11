@@ -51,22 +51,22 @@ final class RaceWorld {
     func build(engine: RaceEngine) {
         let table = WorldArt.makeTable(track: engine.track, showRoute: engine.mode != .freeLaps)
         root.addChild(table)
-        let enclosure = FirstPersonTrackArt.make(track: engine.track)
-        root.addChild(enclosure)
-        firstPersonTrack = enclosure
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
+        if localPlayerCount == 1, let player = engine.player {
+            let enclosure = FirstPersonTrackArt.make(track: engine.track)
+            root.addChild(enclosure)
+            firstPersonTrack = enclosure
+            let instruments = CockpitArt(driver: player.driver)
+            instruments.root.isEnabled = false
+            camera.addChild(instruments.root)
+            cockpit = instruments
+        }
         cameraSubjects.reserveCapacity(engine.racers.count)
         kitchenAmbience = KitchenAmbience(root: table)
         liquidAmbience = LiquidAmbience(root: root)
         addLighting(to: root)
         camera.name = "Race camera"
         root.addChild(camera)
-        if let player = engine.player {
-            let instruments = CockpitArt(driver: player.driver)
-            instruments.root.isEnabled = false
-            camera.addChild(instruments.root)
-            cockpit = instruments
-        }
         for racer in engine.racers {
             let car = WorldArt.makeCar(driver: racer.driver)
             car.name = racer.id
