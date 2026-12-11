@@ -32,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.PUBLISHED_SHA }}
+          # The harness comes from this trusted main workflow. The test verifies
+          # the public game revision explicitly via revision.txt before driving.
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -44,6 +46,8 @@ jobs:
           sudo /usr/bin/safaridriver --enable
       - name: Jouer une manche sur GitHub Pages
         run: python web/scripts/qualify-safari.py
+      - name: Photographier le canvas des deux caméras
+        run: python scripts/qualify-safari-frames.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
