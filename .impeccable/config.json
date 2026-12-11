@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-11T15:14:48.114Z",
+        "reason": "Revue visuelle du garage : l’illustration remplit volontairement l’affiche. La légende est positionnée à 25 px du bord gauche et 24 px du bas sur ordinateur, à 16 px et 14 px sur mobile."
+      }
+    ]
+  }
+}
