@@ -370,7 +370,7 @@ struct RaceScreen: View {
                         Text(racer.driver.name.components(separatedBy: " ").first ?? "")
                             .font(.system(size: compact ? 11 : 13, weight: .black, design: .rounded))
                     }
-                    if session.engine.mode == .houseCup {
+                    if session.engine.mode.isCircuitCup {
                         Text("\(session.engine.scores[racer.id, default: 0]) pts").font(.caption.bold())
                     } else if session.engine.mode == .championship {
                         HStack(spacing: 4) {
@@ -459,7 +459,7 @@ struct RaceScreen: View {
         switch session.engine.mode {
         case .freeLaps: "TOURS LIBRES"
         case .timeTrial: "CHRONO"
-        case .houseCup: "COUPE \(session.engine.roundNumber)/3"
+        case .houseCup, .promenadeCup: "COUPE \(session.engine.roundNumber)/3"
         case .championship: "MANCHE \(session.engine.roundNumber)"
         }
     }
@@ -469,7 +469,7 @@ struct RaceScreen: View {
         case .countdown: return "\(session.engine.lapsToFinish) TOURS · PORTES 1 → 2 → 3"
         case .racing: return "\(RaceTimeText.format(session.engine.roundTime)) · \(session.engine.lapsToFinish) TOURS"
         case .finishing: return "TOUT LE MONDE À TABLE"
-        case .roundOver, .finished: return session.engine.mode == .championship ? "PREMIER À 3 POINTS" : session.engine.mode == .houseCup ? "COUPE DE LA MAISON" : session.engine.mode == .freeLaps ? "TOURS LIBRES" : "CONTRE-LA-MONTRE"
+        case .roundOver, .finished: return session.engine.mode == .championship ? "PREMIER À 3 POINTS" : session.engine.mode.isCircuitCup ? session.engine.mode.cupTitle.uppercased() : session.engine.mode == .freeLaps ? "TOURS LIBRES" : "CONTRE-LA-MONTRE"
         }
     }
 

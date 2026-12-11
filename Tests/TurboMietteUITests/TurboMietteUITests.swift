@@ -59,6 +59,31 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    func testPromenadeCupFinishesInTheChristmasGarden() {
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
+                               "--race", "--demo", "--promenade-cup", "--duel"]
+        app.launch()
+        for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45), title)
+            XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].exists)
+            let result = app.descendants(matching: .any)["specialRaceResult"].firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 240), title)
+            _ = capture("Promenade-podium-\(index + 1)", app: app)
+            if index < 2 { tap("nextRoundButton", in: app) }
+            else {
+                XCTAssertTrue(app.staticTexts["Coupe en promenade"].exists)
+                XCTAssertFalse(app.buttons["nextRoundButton"].exists)
+            }
+        }
+        app.terminate()
+    }
+
     func testHouseCupRebuildsTheCourseForTheSecondRoom() throws {
         continueAfterFailure = false
         #if os(iOS)

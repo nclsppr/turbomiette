@@ -85,6 +85,6 @@ extension BreakfastTrack {
             roadWidth: HouseholdScale.core(meters: 0.32), obstacles: props, hazards: surfaces, gaps: [],
             elevationZones: elevations, checkpoints: gates,
             finishLine: CheckpointGate(center: path[0], forward: path[1] - path[0], width: HouseholdScale.core(meters: 0.48)),
-            ground: ground)
+            ground: ground, boundary: .lowBarrier)
     }
 }

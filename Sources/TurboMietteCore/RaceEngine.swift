@@ -86,7 +86,7 @@ public final class RaceEngine {
 
     public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil) {
         self.mode = mode
-        self.track = mode == .houseCup ? .standard : track
+        self.track = mode.itinerary.first ?? track
         self.difficulty = difficulty
         self.randomState = seed == 0 ? 42 : seed
         let humanDrivers = (mode == .timeTrial ? nil : secondPlayer).map { [player, $0] } ?? [player]
@@ -144,10 +144,8 @@ public final class RaceEngine {
             guard phase == .finished else { return }
         } else {
             guard phase == .roundOver else { return }
-            if mode == .houseCup {
-                let tour: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
-                let index = tour.firstIndex { $0.id == track.id } ?? 0
-                track = tour[(index + 1) % tour.count]
+            if mode.isCircuitCup {
+                track = mode.itinerary[roundNumber]
             }
         }
         roundNumber += 1
@@ -180,9 +178,9 @@ public final class RaceEngine {
         accumulator = 0
         demoAccumulator = 0
         if mode == .timeTrial {
-            completedTrial = nil
             referenceGhost = personalGhost
             recorder = GhostRecorder()
+            completedTrial = nil
             checkpointDelta = nil
             improvedRecord = false
             recorder.record(racers[0], time: 0, recovery: 0, hidden: false, splitCount: 0)
@@ -256,11 +254,11 @@ public final class RaceEngine {
             recorder.record(racer, time: roundTime, recovery: recoveryCount(for: racer.id),
                             hidden: recoveries[racer.id] != nil, splitCount: splits, finish: racer.isFinished)
             if splits > previousSplitCount, let referenceGhost, splits <= referenceGhost.splits.count {
+                checkpointDelta = roundTime - referenceGhost.splits[splits - 1]
+            }
             if racer.isFinished {
                 completedTrial = TimeTrialAttempt(splits: recorder.splits, gatesPerLap: track.checkpoints.count + 1,
                                                   reference: referenceGhost?.splits)
-            }
-                checkpointDelta = roundTime - referenceGhost.splits[splits - 1]
             }
             if racer.isFinished, personalGhost.map({ roundTime < $0.finishTime }) ?? true {
                 personalGhost = recorder.result(key: ghostKey, time: roundTime)
@@ -287,7 +285,7 @@ public final class RaceEngine {
             let direction = (track.route[racer.checkpoint] - previous).normalized
             let error = angleDifference(atan2(direction.y, direction.x), racer.heading)
             let lateral = abs((racer.position - previous).dot(TMVector(x: -direction.y, y: direction.x)))
-            if abs(error) < 0.14 && lateral < track.roadWidth * 0.35 && racer.surface == .table {
+            if abs(error) < 0.14 && lateral < track.roadWidth * 0.35 && racer.surface == track.ground {
                 controls.steering = clamped(error * 0.7, -0.08, 0.08)
             }
         }
@@ -298,7 +296,7 @@ public final class RaceEngine {
         let steering = routeSteering(for: racer)
         let turn = abs(steering)
         let throttle = turn > 0.85 ? 0.67 : 1.0
-        let allowed = racer.surface != .coffee && racer.surface != .oil && racer.surface != .ruler
+        let allowed = !racer.surface.slippery && racer.surface != .ruler
         let boostReady = racer.boostCharge > (racer.isBoosting ? 0.02 : 0.86)
         let boost = difficulty == .spicy && turn < 0.16 && boostReady && allowed && roundTime > 4
         return RaceInput(steering: steering, throttle: throttle, boost: boost)
@@ -347,11 +345,11 @@ public final class RaceEngine {
         racer.updateBoost(input, dt: dt)
         if racer.isBoosting && !wasBoosting { emit(.boost, racerID: racer.id) }
         let onJam = racer.surface == .jam && racer.jumpHeight < 0.15
-        let onCoffee = (racer.surface == .coffee || racer.surface == .oil) && racer.jumpHeight < 0.15
+        let sliding = racer.surface.slippery && racer.jumpHeight < 0.15
         let gap = max(0, (leader?.progress ?? racer.progress) - racer.progress - 180)
         let catchup = racer.isHuman ? 1 : 1 + min(0.14, gap / 3000)
         let baseSpeed = (racer.isHuman ? 330.0 : (difficulty == .picnic ? 320.0 : 333.0)) * racer.driver.speed * catchup
-        let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * (onJam ? 0.48 : 1)
+        let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * (onJam ? 0.48 : racer.surface.rollingSpeedFactor)
         let desiredSpeed = maxSpeed * clamped(input.throttle, 0, 1) * (input.brake ? 0.30 : 1)
         let acceleration = input.brake ? 5.5 : (onJam ? 4.0 : 2.2)
         racer.speed += (desiredSpeed - racer.speed) * min(1, acceleration * dt)
@@ -363,12 +361,13 @@ public final class RaceEngine {
         racer.heading = atan2(sin(racer.heading), cos(racer.heading))
         let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
         let dryTraction = racer.isHuman ? 14.0 : 8.5
-        let traction = (onCoffee ? 1.5 : (input.brake ? 3.6 : dryTraction)) * racer.driver.grip
+        let traction = (sliding ? 1.5 : (input.brake ? 3.6 : dryTraction)) * racer.driver.grip
         let targetVelocity = forward * racer.speed
         racer.velocity += (targetVelocity - racer.velocity) * min(1, traction * dt)
         racer.drift = clamped(abs(racer.velocity.normalized.dot(TMVector(x: -forward.y, y: forward.x))), 0, 1)
         racer.position += racer.velocity * dt
         if racer.jumpHeight < 0.18 { resolveObstacles(for: &racer) }
+        resolvePerimeter(for: &racer)
         let crossedLedge = abs(track.elevation(at: racer.position) - previousElevation) > 45
         let fell = crossedLedge || (!track.isSupported(racer.position) && racer.jumpHeight < 0.10)
         racers[index] = racer
@@ -381,6 +380,7 @@ public final class RaceEngine {
 
     private func validateMovement(at index: Int, from start: TMVector) {
         var racer = racers[index]
+        resolvePerimeter(for: &racer)
         if abs(track.elevation(at: racer.position) - track.elevation(at: start)) > 45 ||
             (!track.isSupported(racer.position) && racer.jumpHeight < 0.10) {
             racers[index].fallOriginElevation = track.elevation(at: start)
@@ -400,6 +400,28 @@ public final class RaceEngine {
         }
     }
 
+    /// Outdoor cars brush the rim of the sandpit, forest clearing or snowbank.
+    /// Apply again after car-to-car contacts so another racer cannot push through it.
+    private func resolvePerimeter(for racer: inout RacerState) {
+        guard track.boundary == .lowBarrier else { return }
+        let inset = 20.0
+        let inside = TMVector(x: clamped(racer.position.x, inset, track.size.x - inset),
+                              y: clamped(racer.position.y, inset, track.size.y - inset))
+        let correction = inside - racer.position
+        guard correction.lengthSquared > 0 else { return }
+        let normal = correction.normalized
+        racer.position = inside
+        let incoming = racer.velocity.dot(normal)
+        guard incoming < 0 else { return }
+        racer.velocity = racer.velocity - normal * (incoming * 1.15)
+        racer.driftLockout = 0.45
+        if racer.collisionCooldown == 0 {
+            racer.speed *= 0.7
+            racer.collisionCooldown = 0.3
+            emit(.collision, racerID: racer.id, intensity: min(1, -incoming / 250))
+        }
+    }
+
     private func resolveObstacles(for racer: inout RacerState) {
         for obstacle in track.obstacles {
             let relative = (racer.position - obstacle.center).rotated(by: -obstacle.rotation)
@@ -409,7 +431,7 @@ public final class RaceEngine {
             let radius = 19.0
             var normal: TMVector
             var overlap: Double
-            if obstacle.kind == .plate || obstacle.kind == .cup || obstacle.kind == .cereal {
+            if obstacle.kind.hasRoundFootprint {
                 // Round artwork must not conceal a square collision box at its corners.
                 let expanded = half + TMVector(x: radius, y: radius)
                 let scaled = TMVector(x: relative.x / expanded.x, y: relative.y / expanded.y)
@@ -582,7 +604,7 @@ public final class RaceEngine {
                 let blocked = track.obstacles.contains { obstacle in
                     let relative = (candidate - obstacle.center).rotated(by: -obstacle.rotation)
                     let expanded = obstacle.size * 0.5 + TMVector(x: 26, y: 26)
-                    if obstacle.kind == .plate || obstacle.kind == .cup || obstacle.kind == .cereal {
+                    if obstacle.kind.hasRoundFootprint {
                         return TMVector(x: relative.x / expanded.x, y: relative.y / expanded.y).length < 1
                     }
                     return abs(relative.x) < expanded.x && abs(relative.y) < expanded.y
@@ -682,12 +704,12 @@ public final class RaceEngine {
         phaseTime = 0
         if !mode.awardsCup {
             phase = .finished
-        } else if mode == .houseCup {
+        } else if mode.isCircuitCup {
             for result in results {
                 scores[result.racerID, default: 0] += result.rank.map { 5 - $0 } ?? 0
                 cupRanks[result.racerID, default: []].append(result.rank ?? 5)
             }
-            if roundNumber == 3 {
+            if roundNumber == mode.itinerary.count {
                 winnerID = standings.first?.id
                 phase = .finished
             } else { phase = .roundOver }

@@ -18,7 +18,7 @@ struct RaceBridge {
 
 @MainActor
 private enum Session {
-    static let tracks: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
+    static let tracks = BreakfastTrack.allCircuits
     static let phases: [RacePhase] = [.countdown, .racing, .finishing, .roundOver, .finished]
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
@@ -89,6 +89,10 @@ private struct BrowserTrack: Encodable {
 }
 
 private struct BrowserCatalog: Encodable {
+    let modes = RaceMode.allCases.map(\.rawValue)
+    let cups = Dictionary(uniqueKeysWithValues: RaceMode.allCases.filter(\.isCircuitCup).map {
+        ($0.rawValue, $0.itinerary.map(\.id))
+    })
     let tracks: [BrowserTrack]
     let drivers: [BrowserDriver]
 }
@@ -147,11 +151,11 @@ private struct BrowserRaceInfo: Encodable {
     let standings: [BrowserStanding]
     let laps, round: Int
     let winnerID, roundWinnerID: String?
+    let trial: TimeTrialAttempt?
     let referenceTime: Double?
     let improvedRecord: Bool
 }
 
-    let trial: TimeTrialAttempt?
 @MainActor @_cdecl("tm_meta")
 func metadata() -> UnsafeMutablePointer<UInt8>? {
     guard let engine = Session.engine else { return nil }
@@ -266,9 +270,9 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         v[6] = visual.markerScale
         out[24 + 26 * e.racers.count + index] = Double(racer.turboState(during: e.phase).rawValue)
     }
-    return out
-}
     let tires = TireSound(racer: p, track: e.track, phase: e.phase)
     let soundIndex = 24 + 27 * e.racers.count
     out[soundIndex] = tires.cutoff
     out[soundIndex + 1] = tires.volume
+    return out
+}

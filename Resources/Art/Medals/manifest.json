@@ -35,6 +35,27 @@
       "sha256": "febbb459b1eea7838a029ce529c6054ba4d7033984773661d845cc3b6318e082",
       "appleAsset": "MedalBronze",
       "web": "art/medals/bronze.webp"
+    },
+    {
+      "file": "sandbox-square-gold.png",
+      "design": "Seau, pelle et château de sable.",
+      "sha256": "ddedc81cf2ffbaac4c4f980fbd30a9ff55a55e9d9f1a121999d931df3eb4c6c8",
+      "appleAsset": "MedalSquareGold",
+      "web": "art/medals/sandbox-square-gold.webp"
+    },
+    {
+      "file": "forest-picnic-gold.png",
+      "design": "Pomme de pin et panier de pique-nique.",
+      "sha256": "6a81ac02a9dd0d1d2b26abd5c4b75c5f633999b9a174221b4ffe4edf6b892a0d",
+      "appleAsset": "MedalForestGold",
+      "web": "art/medals/forest-picnic-gold.webp"
+    },
+    {
+      "file": "christmas-garden-gold.png",
+      "design": "Sapin étoilé, boules et guirlandes dorées.",
+      "sha256": "1a690a7f0ef27c82e2196fc038b1e208cae5f8d35f0f1319c1d2b35f2d9d4385",
+      "appleAsset": "MedalChristmasGold",
+      "web": "art/medals/christmas-garden-gold.webp"
     }
   ]
 }

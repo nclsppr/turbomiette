@@ -1,7 +1,6 @@
 import { WASI, Fd } from '@bjorn3/browser_wasi_shim';
 
 const phases = ['countdown', 'racing', 'finishing', 'roundOver', 'finished'];
-const modes = ['championship', 'houseCup', 'timeTrial', 'freeLaps'];
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -22,6 +21,7 @@ export async function createEngine(source) {
     return decoder.decode(new Uint8Array(api.memory.buffer, pointer, api.tm_json_length()));
   }
   const catalog = JSON.parse(readJSON(api.tm_catalog()));
+  const modes = catalog.modes;
   const drivers = new Map(catalog.drivers.map(driver => [driver.id, driver]));
   let meta, metaPhase;
   function refreshMeta() {

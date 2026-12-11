@@ -7,6 +7,9 @@ extension RaceMedal {
         case .breakfastGold: "MedalBreakfastGold"
         case .bedroomGold: "MedalBedroomGold"
         case .garageGold: "MedalGarageGold"
+        case .squareGold: "MedalSquareGold"
+        case .forestGold: "MedalForestGold"
+        case .christmasGold: "MedalChristmasGold"
         case .silver: "MedalSilver"
         case .bronze: "MedalBronze"
         }

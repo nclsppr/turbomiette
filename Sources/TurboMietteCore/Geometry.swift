@@ -140,12 +140,15 @@ public struct CheckpointGate: Equatable, Sendable {
     }
 }
 
+public enum TrackBoundary: Sendable { case drop, lowBarrier }
+
 public struct BreakfastTrack: Sendable {
     public let id: String
     public let name: String
     public let subtitle: String
     public let size: TMVector
     public let route: [TMVector]
+    public let boundary: TrackBoundary
     public let ground: SurfaceKind
     public let roadWidth: Double
     public let obstacles: [TrackObstacle]
@@ -160,9 +163,11 @@ public struct BreakfastTrack: Sendable {
     public init(id: String, name: String, subtitle: String, size: TMVector, route: [TMVector], roadWidth: Double,
                 obstacles: [TrackObstacle], hazards: [TrackHazard], gaps: [TrackGap], lapsToFinish: Int = 3,
                 elevationZones: [TrackElevationZone] = [], checkpoints: [CheckpointGate]? = nil,
-                finishLine: CheckpointGate? = nil, ground: SurfaceKind = .table) {
+                finishLine: CheckpointGate? = nil, ground: SurfaceKind = .table,
+                boundary: TrackBoundary = .drop) {
         precondition(route.count >= 3 && route.indices.allSatisfy { route[$0].distance(to: route[($0 + 1) % route.count]) > 0 })
         self.id = id; self.name = name; self.subtitle = subtitle; self.size = size
+        self.boundary = boundary
         self.ground = ground
         self.route = route; self.roadWidth = roadWidth; self.obstacles = obstacles
         self.hazards = hazards; self.gaps = gaps; self.lapsToFinish = max(1, lapsToFinish)

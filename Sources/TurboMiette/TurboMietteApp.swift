@@ -74,7 +74,7 @@ struct MainMenu: View {
 
     private var currentIndex: Int { selectingSecond ? secondSelected : selected }
     private var currentDriver: Driver { Driver.roster[currentIndex] }
-    private let tracks: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
+    private let tracks = BreakfastTrack.allCircuits
     private var chosenTrack: BreakfastTrack { tracks[selectedTrack] }
 
     var body: some View {
@@ -126,6 +126,8 @@ struct MainMenu: View {
             if args.contains("--bedroom") { selectedTrack = 1 }
             if args.contains("--workshop") { selectedTrack = 2 }
             if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
+            if let index = tracks.firstIndex(where: { args.contains("--" + $0.id) }) { selectedTrack = index }
+            if args.contains("--promenade-cup") { raceMode = .promenadeCup; selectedTrack = tracks.firstIndex { $0.id == BreakfastTrack.sandboxSquare.id }! }
             if args.contains("--free-laps") { raceMode = .freeLaps }
             if args.contains("--time-trial") { raceMode = .timeTrial }
             if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
@@ -307,15 +309,21 @@ struct MainMenu: View {
                 Picker("Épreuve", selection: $raceMode) {
                     Text("Championnat").tag(RaceMode.championship)
                     Text("Coupe de la maison").tag(RaceMode.houseCup)
+                    Text("Coupe en promenade").tag(RaceMode.promenadeCup)
                     Text("Tours libres").tag(RaceMode.freeLaps)
                     if !duo { Text("Contre-la-montre").tag(RaceMode.timeTrial) }
                 }.pickerStyle(.menu).tint(Palette.yellow).accessibilityIdentifier("raceModePicker")
                 Text(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+                     : raceMode == .promenadeCup ? "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
                      : raceMode == .freeLaps ? "Choisis ton chemin. Porte 1, 2, 3 puis arrivée, sur trois tours."
                      : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe.")
                     .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper)
-            }.onChange(of: raceMode) { _, value in if value == .houseCup { selectedTrack = 0 } }
-            HStack(spacing: 12) {
+            }.onChange(of: raceMode) { _, value in
+                if let first = value.itinerary.first, let index = tracks.firstIndex(where: { $0.id == first.id }) {
+                    selectedTrack = index
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: compact && width < 600 ? 2 : 3), spacing: 8) {
                 ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
                     Button { selectedTrack = index } label: {
                         HStack(spacing: 9) {
@@ -341,7 +349,7 @@ struct MainMenu: View {
                         .accessibilityLabel(track.name)
                         .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
                         .accessibilityIdentifier("track-\(index)")
-                        .disabled(raceMode == .houseCup)
+                        .disabled(raceMode.isCircuitCup)
                 }
             }
             HStack(alignment: .center, spacing: compact ? 20 : 32) {
@@ -376,6 +384,7 @@ struct MainMenu: View {
                         Text(chosenTrack.selectionDetails)
                             .font(.system(.body, design: .rounded)).lineSpacing(3).foregroundStyle(Palette.paper.opacity(0.8))
                     }
+                    Button("Classement du circuit") { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
                     Picker("Difficulté", selection: $spicy) {
                         Text("Tartine tranquille").tag(false)
                         Text("Café serré").tag(true)
@@ -384,7 +393,6 @@ struct MainMenu: View {
                         .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                     if duo {
                         Label("Vue partagée pour les deux pilotes", systemImage: "person.2.fill")
-                    Button("Classement du circuit") { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
                             .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
                     } else {
                         Picker("Caméra", selection: $cameraPreference) {
