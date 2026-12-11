@@ -43,6 +43,21 @@ function addAttribute(rows, type) {
   bytes += data.length;
   return doc.accessors.push({bufferView: view, componentType: 5126, count: rows.length, type}) - 1;
 }
+// Only this two-triangle backdrop was contracted before quantisation, so
+// the small props retained the precision of the original course bounds.
+let expandedGround = false;
+for (const node of nodes) {
+  const match = /^Zone Surroundings scale (\d+)$/.exec(node.name ?? '');
+  if (!match) continue;
+  const scale = Number(match[1]);
+  node.matrix = transform(node).multiply(new Matrix4().makeScale(scale, 1, scale)).toArray();
+  delete node.translation;
+  delete node.rotation;
+  delete node.scale;
+  node.name = 'Zone Surroundings';
+  expandedGround = true;
+}
+
 let saved = 0;
 for (const zone of nodes.filter(n => n.name?.startsWith('Zone '))) {
   const groups = new Map();
@@ -72,7 +87,7 @@ for (const zone of nodes.filter(n => n.name?.startsWith('Zone '))) {
     saved += group.length - 1;
   }
 }
-if (saved) {
+if (saved || expandedGround) {
   // Renumber only reachable nodes after pruning emptied transform wrappers.
   // Tracks contain no skins or animation channels referring to node indices.
   if (doc.skins?.length || doc.animations?.length) throw new Error('Expected static circuit geometry');

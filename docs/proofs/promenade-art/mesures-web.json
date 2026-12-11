@@ -1114,16 +1114,16 @@
       "modelSha256": "3bbe26dbfbe51d09e18e3e254847dcb086d3aa778836170255a3a6be35fc1329"
     },
     "christmas-garden": {
-      "modelBytes": 293408,
+      "modelBytes": 293884,
       "uniqueTextures": 25,
-      "modelAndTexturesBytes": 1969490,
-      "modelSha256": "38fd8cf4a51cc43d4ab7cddf9030993ecc75475c0f6005cd1a75d3d50d6429b8"
+      "modelAndTexturesBytes": 1969966,
+      "modelSha256": "550de682a9dfa2aa1d0a1b8f62625e45c931999a9bcf99bde75467669f0bd8ed"
     },
     "forest-picnic": {
-      "modelBytes": 250872,
-      "uniqueTextures": 22,
-      "modelAndTexturesBytes": 2474596,
-      "modelSha256": "6021bd49d17c4393d6efa1f586f3f5d6e3dbea2fce02504baeb0ec816e7b7523"
+      "modelBytes": 250876,
+      "uniqueTextures": 21,
+      "modelAndTexturesBytes": 2167117,
+      "modelSha256": "85007ce9f5b2f2ecf59019004aa483e5c5d7879702c9438313fdc8bf8aaad497"
     },
     "garage-workshop": {
       "modelBytes": 422256,
@@ -1132,16 +1132,168 @@
       "modelSha256": "eee2b13c450e72460bbd710631caaef93b144a6751a15b9be4b3630eac2a47d6"
     },
     "sandbox-square": {
-      "modelBytes": 229344,
+      "modelBytes": 229408,
       "uniqueTextures": 17,
-      "modelAndTexturesBytes": 2125379,
-      "modelSha256": "ed7c04a63d7e68719de309c672b26db3697413a8f83dafea49daaff62d09b3cb"
+      "modelAndTexturesBytes": 2125443,
+      "modelSha256": "4cff4fb878fb77f485d740ab7d7dbb412b364dff6bd0392171ed904922b7cc29"
     },
     "unicorn-bedroom": {
       "modelBytes": 511904,
       "uniqueTextures": 18,
       "modelAndTexturesBytes": 1724466,
       "modelSha256": "3b279eadafed3bf9a5f9c6c6ee7b8724203acbc6fa821e9204f79dac6fadbb68"
+    }
+  },
+  "outerEdges": {
+    "native": {
+      "renderer": "RealityKit",
+      "viewport": [
+        1360,
+        626
+      ],
+      "captures": 12,
+      "uncoveredBackgroundPixels": 0,
+      "totalPixels": 10216320
+    },
+    "web": {
+      "renderer": "Chrome WebGPU",
+      "viewports": [
+        [
+          1360,
+          626
+        ],
+        [
+          1600,
+          450
+        ]
+      ],
+      "qualities": [
+        "auto",
+        "low"
+      ],
+      "cornersPerCircuit": 4,
+      "circuits": 3,
+      "captures": 48,
+      "uncoveredBackgroundPixels": 0,
+      "totalPixels": 37712640
+    },
+    "iPhone": {
+      "device": "iPhone 17 Pro simulator, iOS 27.0",
+      "displayPixels": [
+        2622,
+        1206
+      ],
+      "launchArguments": [
+        "--race",
+        "--duel",
+        "--sandbox-square",
+        "-soundEnabled",
+        "NO",
+        "-raceCameraMode",
+        "overview"
+      ],
+      "method": "No steering input. simctl io captured the landscape device at five wall clock times after launch. Black is max(R,G,B) < 4. The right edge region covers x=95–100% and y=1/3–2/3 of the display. The iPhone system cutout can be black at some sampling times.",
+      "frames": {
+        "before": [
+          {
+            "timeSinceLaunch": 8,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 12,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0122
+          },
+          {
+            "timeSinceLaunch": 16,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 20,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 1.0,
+            "rightCenterBlackFraction": 1.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.2011
+          },
+          {
+            "timeSinceLaunch": 24,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 1.0,
+            "rightCenterBlackFraction": 1.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.2011
+          }
+        ],
+        "after": [
+          {
+            "timeSinceLaunch": 8,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 12,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 16,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 20,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 24,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0122
+          }
+        ]
+      },
+      "sha256": {
+        "before": "c74624ae59cbf507a68496fe2acaa062f73e758670051a70e57efaa4bbd52381",
+        "after": "20cc74eb3680cb06421846a68564ae54e2cb939bbf6607197dea59ebfcd273fb"
+      },
+      "outdoorArtSHA256": "79c8ebb0287303e82b48d8df0a52186046280c1fca0a14c9919e30cce1ca503b"
     }
   }
 }

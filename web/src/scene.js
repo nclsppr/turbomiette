@@ -215,7 +215,7 @@ export async function makeRaceRenderer(canvas) {
       if (state.mode === 'freeLaps' && key(node).startsWith('zonerouteguide')) node.visible = false;
     });
     track.traverse(node => {
-      if (/^zone(flatart|routeguide)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
+      if (/^zone(flatart|routeguide|surroundings)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
     const cars = new Map();

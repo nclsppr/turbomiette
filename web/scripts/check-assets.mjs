@@ -20,6 +20,12 @@ for (const id of tracks) {
   if (!gltf.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('Uncompressed model ' + id);
   console.log(id + ': ' + courseBytes + ' bytes for GLB and ' + textureFiles.size + ' material maps');
   const nodes = gltf.nodes.map(node => node.name ?? '');
+  if (['sandbox-square', 'forest-picnic', 'christmas-garden'].includes(id)) {
+    const ground = gltf.nodes.find(node => node.name === 'Zone Surroundings');
+    if (!ground || !ground.matrix || ground.matrix[0] < 2 || ground.matrix[10] < 2) {
+      throw new Error('Missing expanded outdoor terrain in ' + id);
+    }
+  }
   if (!nodes.some(name => name.startsWith('Zone RouteGuide ')) ||
       !nodes.some(name => /^Zone -?\d+ /.test(name)) || !nodes.includes('CockpitEnclosure')) {
     throw new Error('Missing course, route guides or cockpit enclosure in ' + id);

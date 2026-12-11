@@ -252,6 +252,23 @@ private enum ExportError: Error { case unsupportedMaterial(String), missingMesh,
                 let t = node.transformMatrix(relativeTo: nil)
                 let c = t * SIMD4<Float>(model.mesh.bounds.center, 1)
                 let noShadow = isGuide || node.name.hasPrefix("Handmade flat art") || model.materials.allSatisfy { $0 is UnlitMaterial }
+                if node.name == "Outdoor surrounding ground" {
+                    // gltfpack derives its position precision from scene bounds.
+                    // Contract this one quad around its centre while packing.
+                    // instance-track restores its scale on the retained pivot.
+                    let contraction: Float = 64
+                    let pivot = Entity()
+                    pivot.name = "Zone Surroundings scale " + String(Int(contraction))
+                    let quad = Entity()
+                    quad.components.set(model)
+                    quad.transform = Transform(matrix: t)
+                    pivot.position = quad.position
+                    quad.position = .zero
+                    quad.scale /= [contraction, 1, contraction]
+                    pivot.addChild(quad)
+                    root.addChild(pivot)
+                    return
+                }
                 let layer = isGuide ? "RouteGuide " : noShadow ? "FlatArt " : ""
                 let key = "Zone \(layer)\(Int(floor(c.x / 8))) \(Int(floor(c.z / 8)))"
                 let cell = cells[key] ?? Entity()

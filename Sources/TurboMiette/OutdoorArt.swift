@@ -108,11 +108,16 @@ enum OutdoorArt {
         let ground = SurfaceCraft.material(finish, repeatCount: [width / repeatMeters, depth / repeatMeters])
         part(meters, box, [width, 0.105, depth], center - [0, 0.055, 0], ground, name: "Playable ground")
         part(meters, plane, [width, 1, depth], center, ground)
-        // The garden and forest continue beyond the playable area. Their
-        // lower apron carries the trees, bench and fence in the wide view.
-        let apron: PhysicallyBasedMaterial = setting == .christmas ? ground
-            : SurfaceCraft.material(.grass, repeatCount: [width / 0.45, depth / 0.45])
-        part(meters, box, [width + 1.15, 0.10, depth + 1.9], center + [0,-0.109,-0.42], apron)
+        // A shared duel camera can frame both cars at opposite corners. Give
+        // open ground its own two triangles; the UV pitch stays in metres as
+        // the backdrop extends past the widest view and showcase framing.
+        let margin: Float = 64
+        let outerSize = SIMD2(width + 2 * margin, depth + 2 * margin)
+        let outerFinish: SurfaceCraft.Finish = setting == .square ? .grass : finish
+        let outerPitch: Float = setting == .square ? 0.60 : repeatMeters
+        let outerGround = SurfaceCraft.material(outerFinish, repeatCount: outerSize / outerPitch)
+        part(meters, plane, [outerSize.x, 1, outerSize.y], center - [0, 0.059, 0],
+             outerGround, name: "Outdoor surrounding ground")
         perimeter(meters, setting: setting, w: width, d: depth)
         addGroundDetails(meters, setting: setting, w: width, d: depth)
         for hazard in track.hazards {

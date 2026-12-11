@@ -15,13 +15,15 @@ import UniformTypeIdentifiers
         let destination = URL(fileURLWithPath: arguments.dropFirst().first ?? "docs/qa/human-scale/native", isDirectory: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let filter = arguments.count > 2 ? arguments[2] : "all"
+        let checkPerimeter = filter == "outer-edges"
         let gpu = MTLCreateSystemDefaultDevice()!
         print("GPU: \(gpu.name)")
         let renderer = try RealityRenderer()
         renderer.cameraSettings.colorBackground = .color(NSColor(red: 0.045, green: 0.085, blue: 0.23, alpha: 1).cgColor)
+        if checkPerimeter { renderer.cameraSettings.colorBackground = .color(NSColor.magenta.cgColor) }
         renderer.cameraSettings.antialiasing = .multisample4X
         renderer.cameraSettings.isToneMappingEnabled = true
-        let width = 1600, height = 1000
+        let width = checkPerimeter ? 1360 : 1600, height = checkPerimeter ? 626 : 1000
         let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)] + BreakfastTrack.outdoorCircuits.map { ($0.id, $0) }
         var carMeasurements: [[String: Any]] = []
         for driver in Driver.roster {
@@ -33,7 +35,7 @@ import UniformTypeIdentifiers
             carMeasurements.append(["driver": driver.id, "metersXYZ": [meters.x, meters.y, meters.z]])
             print("CAR \(driver.id): \(meters) metres")
         }
-        for (name, track) in tracks where filter == "all" || filter == name {
+        for (name, track) in tracks where filter == "all" || filter == name || (checkPerimeter && OutdoorArt.Setting(rawValue: track.id) != nil) {
             renderer.entities.removeAll()
             let world = WorldArt.makeTable(track: track)
             var measurements: [[String: Any]] = []
@@ -114,6 +116,18 @@ import UniformTypeIdentifiers
                 // Capture the thawing edge from the approach; leave the fir in frame.
                 let at = point(ice.center, height: track.elevation(at: ice.center))
                 views.insert(("ice-hairpin", 2.8, at, [5.5, 5.2, -4]), at: views.count-1)
+            }
+            if checkPerimeter {
+                // Use the largest duel projection (opposite corners), then
+                // place it right at each edge, further out than the race camera.
+                let aspect = Double(width) / Double(height)
+                let height = RaceCameraFraming.requiredHeight(subjects: [.zero, track.size],
+                    center: track.size * 0.5, aspectRatio: aspect)
+                let offset = SIMD3<Float>(0, 9, 9 * 0.26795)
+                let corners: [(String, TMVector)] = [
+                    ("west-south", .zero), ("east-south", .init(x: track.size.x, y: 0)),
+                    ("east-north", track.size), ("west-north", .init(x: 0, y: track.size.y))]
+                views = corners.map { ("perimeter-" + $0.0, Float(height / 200), point($0.1, height: 0), offset) }
             }
             var captures: [[String: Any]] = []
             for (viewName, scale, target, offset) in views {
