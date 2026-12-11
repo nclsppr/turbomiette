@@ -1,6 +1,6 @@
 # Prototype Apple TV
 
-**Cible de développement** — Apple TV 4K sous tvOS 26 ou ultérieur. Le schéma partagé `TurboMietteTV` utilise le même moteur Swift, les mêmes circuits RealityKit et les mêmes boucles AAC que les autres clients Apple. La compilation Xcode, les essais de commandes physiques et le choix des générations à prendre en charge restent à confirmer.
+**Cible de développement** — Apple TV 4K sous tvOS 26 ou ultérieur. Le schéma partagé `TurboMietteTV` utilise le même moteur Swift, les mêmes circuits RealityKit et les mêmes boucles AAC que les autres clients Apple. Sous tvOS 26, l’éclairage conserve les ombres fixes. Les cascades d’ombres, le réglage de la courbe de rendu et le halo sélectif sont réservés à tvOS 27 et aux versions ultérieures. Les essais physiques détermineront les générations de boîtiers à prendre en charge.
 
 ## Essayer la cuisine
 

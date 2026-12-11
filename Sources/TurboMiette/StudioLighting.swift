@@ -84,7 +84,7 @@ enum StudioLighting {
         let target = bounds.center
         let radius = max(12, max(bounds.extents.x, bounds.extents.z) * 0.70)
         if supportsShadowPass {
-            if #available(iOS 27.0, macOS 27.0, *) {
+            if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
                 sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
                 sun.shadow?.cascades = .fixed(3, bias: 0.35)
             } else {
@@ -131,7 +131,7 @@ enum StudioLighting {
     /// Recent OS releases offer selective bloom. Older supported systems retain
     /// the same geometry, HDR reflections and lighting without this final pass.
     static func configureFinish(root: Entity, camera: Entity) {
-        if #available(iOS 27.0, macOS 27.0, *) {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
             camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
                 toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
             guard supportsSelectiveBloom else { return }
@@ -154,7 +154,7 @@ enum StudioLighting {
     }
 
     static func setConservingEffects(_ conserve: Bool, on root: Entity, cameraMode: RaceCameraMode = .overview) {
-        if #available(iOS 27.0, macOS 27.0, *),
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *),
            let sun = root.findEntity(named: "Turbo Miette key light") as? DirectionalLight {
             // Perspective benefits from separate near/far shadow maps. The
             // shallow orthographic view gains little from rendering all three.

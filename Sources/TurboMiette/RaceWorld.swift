@@ -284,7 +284,7 @@ final class RaceWorld {
         fireworks?.update(dt: dt, paused: engine.paused, reduceMotion: reduceMotion, conserveEffects: conserveEffects)
         if reduceMotion {
             resetCelebrationLighting()
-        } else if #available(iOS 27.0, macOS 27.0, *), !engine.paused, dt > 0 {
+        } else if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *), !engine.paused, dt > 0 {
             // A short, smooth party-light cue gives luminous colours contrast
             // without a white flash. The interface remains outside this pass.
             let target: Float = fireworksAreActive ? -0.65 : 0
@@ -336,7 +336,7 @@ final class RaceWorld {
     private func resetCelebrationLighting() {
         celebrationExposure = 0
         guard installedExposure != 0 else { return }
-        if #available(iOS 27.0, macOS 27.0, *), var curve = camera.components[ToneMappingComponent.self] {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *), var curve = camera.components[ToneMappingComponent.self] {
             curve.exposure = 0
             camera.components.set(curve)
         }
