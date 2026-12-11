@@ -16,7 +16,7 @@ let drawMinimap, engine, catalog, racing = false, paused = false, starting = fal
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
 let boostPulseUntil = 0;
 let activePad, waitingForPad = false, priorMenus = new Set(), priorPadCamera = false;
-let pauseAfterLoad = false;
+let pauseAfterLoad = false, lostPadOnPodium = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
 }
@@ -247,7 +247,9 @@ const driving = pad => Math.abs(pad.axes[0] || 0) > .13 || [0,1,3,14,15].some(i 
 function padLost() {
   activePad = undefined; priorPadCamera = false; waitingForPad = true;
   priorMenus = menusDown(connectedPads());
-  if (modalKind === 'pause') showPause();
+  // Keep the result visible. The next grid must wait for an explicit choice.
+  if (['roundOver','finished'].includes(lastState?.phase)) lostPadOnPodium = true;
+  else if (modalKind === 'pause') showPause();
   else pauseRace();
 }
 window.addEventListener('gamepaddisconnected', event => {
@@ -333,7 +335,9 @@ async function start(nextRound = false) {
     activePad = undefined; priorPadCamera = false; priorMenus.clear(); waitingForPad = false;
     selectedCamera=byId('view').value;
   }
-  starting=true; racing=true; paused=false; lastState=null; resultKey=null; pauseAfterLoad=false;
+  starting=true; racing=true; paused=false; lastState=null; resultKey=null;
+  pauseAfterLoad = nextRound && lostPadOnPodium;
+  lostPadOnPodium = false;
   closePanel(); say(''); garage.hidden=true; race.hidden=false;
   byId('signal').textContent='Préparation du circuit…';
   try {

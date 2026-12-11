@@ -35,7 +35,7 @@ python3 -m http.server 8080 --directory web/dist
 node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
 ```
 
-Sous Linux sans GPU, `BROWSER_QA_SOFTWARE=1` active SwiftShader pour ce dernier test. Les deux erreurs de chargement volontaire du cockpit sont attendues. La cadence de rendu logiciel ne permet pas de conclure sur la fluidité sur appareil.
+Sous Linux sans GPU, `BROWSER_QA_SOFTWARE=1` active SwiftShader pour ce dernier test. Pour isoler la perte de manette au podium, répéter le test avec `DISCONNECT_AT_PODIUM=1`. Les deux échecs de chargement volontaire du cockpit sont attendus. La cadence de rendu logiciel ne permet pas de conclure sur la fluidité sur appareil.
 
 ## Décisions de sortie
 

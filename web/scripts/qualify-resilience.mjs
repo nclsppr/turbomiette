@@ -100,10 +100,16 @@ try {
   assert.equal(places.length, 1, JSON.stringify(places));
   assert.match(places[0], /^1ᵉʳ 0:36\.2$/);
   console.log('Official rank and clock unchanged until the podium', places[0]);
+  const disconnectAtPodium = process.env.DISCONNECT_AT_PODIUM === '1';
+  if (disconnectAtPodium) {
+    await page.evaluate(() => { window.pads[1] = null; });
+    await pollInput();
+    assert.ok(await advance.isVisible());
+  }
   const next = await hold('**/models/tracks/unicorn-bedroom.glb*');
   await advance.click();
   await next.requested;
-  await page.evaluate(() => {
+  if (!disconnectAtPodium) await page.evaluate(() => {
     for (const hidden of [true,false]) {
       Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
       document.dispatchEvent(new Event('visibilitychange'));
@@ -112,11 +118,13 @@ try {
   });
   next.release(true);
   await paused();
+  if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#signal').textContent(),'3');
   await click('Reprendre');
   await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
-  console.log('Interruption during the second track load preserved the countdown');
+  console.log(disconnectAtPodium ? 'Losing a pad on the podium preserved the next countdown'
+    : 'Interruption during the second track load preserved the countdown');
 
   const stale = await hold(dashboard);
   await click('Changer de caméra');
