@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import ImageIO
 #if targetEnvironment(simulator)
 import Metal
 #endif
@@ -288,6 +289,21 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    func testSquareDuelTurboTracksBothDrivers() throws {
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        // The square's flat starting straight keeps both karts clear of falls while their steering is unattended.
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
+                               "--race", "--duel", "--sandbox-square"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["PELLE POSITION"].waitForExistence(timeout: 30))
+        try assertTurboDrainsAndRecharges(in: app, player: 1)
+        app.terminate()
+    }
+
     func testMaliaCanDriveBedroomAndReturnToHerGarage() throws {
         continueAfterFailure = false
         let app = launchGame()
@@ -301,15 +317,12 @@ final class TurboMietteUITests: XCTestCase {
         tap("track-1", in: app)
         tap("startRaceButton", in: app)
         XCTAssertTrue(app.buttons["pauseButton"].waitForExistence(timeout: 30))
+        try assertTurboDrainsAndRecharges(in: app, player: 0)
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 8))
         let hud = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Malia Doux, ")).firstMatch
         XCTAssertTrue(hud.waitForExistence(timeout: 5))
         app.buttons["Droite"].press(forDuration: 0.15)
-        let gauge = app.descendants(matching: .any)["turboGauge-0"]
-        XCTAssertTrue((gauge.value as? String)?.contains("pour cent") == true)
-        app.buttons["Turbo"].press(forDuration: 0.75)
-        XCTAssertTrue((gauge.value as? String)?.contains("pour cent") == true)
         assertRaceCanvasIsVisible(in: capture("15-Malia-Pampy-course-chambre", app: app))
         tap("pauseButton", in: app)
         tap("Retour au garage", in: app)
@@ -518,6 +531,91 @@ final class TurboMietteUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["playButton"].waitForExistence(timeout: 20))
         return app
+    }
+
+    private func assertTurboDrainsAndRecharges(in app: XCUIApplication, player: Int,
+                                               file: StaticString = #filePath, line: UInt = #line) throws {
+        let elements = app.descendants(matching: .any)
+        let gauge = elements["turboGauge-\(player)"]
+        let otherGauge = player == 1 ? elements["turboGauge-0"] : nil
+        let full = NSPredicate(format: "value == %@", "100 pour cent, Prêt")
+        func waitForGauge(_ condition: NSPredicate) {
+            let ready = XCTNSPredicateExpectation(predicate: condition, object: gauge)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, file: file, line: line)
+        }
+        func percentage(_ element: XCUIElement) throws -> Int {
+            let value = try XCTUnwrap(element.value as? String, file: file, line: line)
+            let prefix = value.components(separatedBy: " pour cent, ")
+            XCTAssertEqual(prefix.count, 2, value, file: file, line: line)
+            return try XCTUnwrap(Int(prefix[0]), value, file: file, line: line)
+        }
+
+        waitForGauge(full)
+        let before = try percentage(gauge)
+        let fullWidth = try renderedTurboWidth(gauge, phase: "full")
+        XCTAssertGreaterThan(fullWidth, 65, "A full gauge must visibly fill its track.", file: file, line: line)
+        let otherBefore = try otherGauge.map(percentage)
+        let otherWidthBefore = try otherGauge.map { try renderedTurboWidth($0, phase: "before-peer-boost") }
+        if let otherBefore { XCTAssertEqual(otherBefore, 100, file: file, line: line) }
+        app.buttons[player == 1 ? "Turbo J2" : "Turbo"].press(forDuration: 1.15)
+        let spent = try percentage(gauge)
+        XCTAssertGreaterThanOrEqual(spent, 0, file: file, line: line)
+        XCTAssertLessThan(spent, before - 10, "The HUD must show the turbo used during the press.", file: file, line: line)
+        let usedWidth = try renderedTurboWidth(gauge, phase: "released")
+        XCTAssertLessThan(usedWidth, fullWidth - 8, "The colored bar must shrink when fuel is spent.", file: file, line: line)
+        let otherAfter = try otherGauge.map(percentage)
+        if let otherGauge, let otherWidthBefore {
+            XCTAssertEqual(otherAfter, otherBefore, "J2 must spend only their own turbo.", file: file, line: line)
+            let otherWidthAfter = try renderedTurboWidth(otherGauge, phase: "after-peer-boost")
+            XCTAssertEqual(otherWidthAfter, otherWidthBefore, accuracy: 2, "J1's colored bar must stay full.", file: file, line: line)
+        }
+        // An unattended kart can eventually fall. Observe actual recharge on the same straight.
+        let refilling = NSPredicate { object, _ in
+            guard let text = (object as? XCUIElement)?.value as? String,
+                  let charge = Int(text.prefix(while: \.isNumber)) else { return false }
+            return charge >= spent + 15 && text.hasSuffix(", Prêt")
+        }
+        waitForGauge(refilling)
+        let recovered = try percentage(gauge)
+        XCTAssertGreaterThanOrEqual(recovered, spent + 15, "The HUD must recharge after release.", file: file, line: line)
+        let restoredWidth = try renderedTurboWidth(gauge, phase: "recharged")
+        XCTAssertGreaterThan(restoredWidth, usedWidth + 7, "The colored bar must grow again.", file: file, line: line)
+        print("TM_TURBO_FILL player=\(player + 1) full=\(fullWidth) released=\(usedWidth) recharged=\(restoredWidth) sampleWidth=100")
+        app.buttons[player == 1 ? "Turbo J2" : "Turbo"].press(forDuration: 0.75)
+        let spentAgain = try percentage(gauge)
+        XCTAssertLessThan(spentAgain, recovered - 5, "A fresh press must use the recharged reserve.", file: file, line: line)
+        print("TM_TURBO_HUD player=\(player + 1) before=\(before) afterPress=\(spent) recharged=\(recovered) afterSecondPress=\(spentAgain)")
+        if let otherBefore, let otherAfter { print("TM_TURBO_PEER player=1 before=\(otherBefore) afterPress=\(otherAfter)") }
+    }
+
+    /// Sample the gauge itself at a fixed width, independent of the screen's scale factor.
+    private func renderedTurboWidth(_ gauge: XCUIElement, phase: String) throws -> Int {
+        let screenshot = gauge.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "\(gauge.identifier)-\(phase)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        // A landscape iPhone screenshot can store its pixels rotated, with an EXIF orientation.
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil))
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 200]
+        let image = try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
+        // The colored fill is saturated. The empty track, percentage and 20% marker are neutral.
+        let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 3 / 4, width: image.width, height: 1)))
+        let width = 100
+        var rgba = [UInt8](repeating: 0, count: width * 4)
+        return try rgba.withUnsafeMutableBytes { pixels in
+            let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: 1, bitsPerComponent: 8,
+                                                  bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(row, in: CGRect(x: 0, y: 0, width: width, height: 1))
+            return (0..<width).filter { x in
+                let red = Int(pixels[4 * x]), green = Int(pixels[4 * x + 1]), blue = Int(pixels[4 * x + 2])
+                let brightest = max(red, green, blue)
+                return brightest > 150 && brightest - min(red, green, blue) > 85
+            }.count
+        }
     }
 
     private func tap(_ identifier: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
