@@ -35,6 +35,15 @@ Le test de persistance utilise deux véritables enregistrements WebAssembly de L
 
 Sur le runner macOS, SafariDriver a pu suivre les tours et le classement. Une seconde course lit directement le tampon WebGL de chaque caméra pour vérifier les images composées par le GPU. [Vue aérienne de Safari](web/safari-overhead.webp) · [Cockpit de Safari](web/safari-cockpit.webp) · [Relevé des deux images](web/safari-views.json) · [Essai Safari](https://github.com/nclsppr/turbomiette/actions/runs/48796620303)
 
+## Quinze minutes dans le navigateur
+
+Chrome 158 sur M1 Pro a bouclé quatre Coupes de la maison sur la version publique avec le profil allégé en WebGPU à 960 × 620. En 905,07 s, Lola a terminé douze manches dans les trois pièces. Les 49 378 intervalles relevés en conduite donnent 59,98 images/s en moyenne et 16,70 ms au 95ᵉ percentile. Les 91 relevés thermiques de macOS sont nominaux. Les processus de cette instance dédiée de Chrome ont atteint ensemble 1 462 Mio de mémoire résidente au pic et 1 270 Mio au dernier relevé. La somme des RSS peut compter plusieurs fois les pages partagées entre processus. Un build a également utilisé le Mac pendant une partie de l’essai. [Relevé de la session complète](web/chrome-mac-endurance.json) · [Collecteur](../../scripts/profile-web.mjs)
+
+```sh
+npm ci --prefix web
+node scripts/profile-web.mjs https://nclsppr.github.io/turbomiette/ .build/web-endurance.json 905
+```
+
 ## La Coupe avec Malia
 
 Depuis le garage, Chrome sur M1 Pro a chargé successivement les modèles de la cuisine, de la chambre et du garage et parcouru les neuf tours de la Coupe avec Malia. Après la deuxième manche, Lola et Baron avaient chacun trois points. Lola est passée devant grâce à sa place dans la chambre. Rita a remporté le garage en 1 min 27,99 s, devant Malia en 1 min 28,21 s. Malia a gagné la Coupe avec 11 points, devant Rita (10), Lola (5) et Baron (4). L’essai utilise le site local et le code web de la révision `305cd61`. [Résultats des trois manches](web/coupe-malia.json)
@@ -48,5 +57,7 @@ Dans Chrome 158 sur Mac, Malia a pris le départ en contre-la-montre dans la cha
 ## Appareils iOS et iPadOS
 
 Sur iPhone 17 Pro simulé avec iOS 27.0, les deux parcours XCUITest du 11 décembre 2026 passent. Le premier termine la cuisine en duel, actionne « Circuit suivant » et retrouve les équipages dans la chambre. Le second choisit le contre-la-montre dans le garage, tourne, met la course en pause et reprend. [Résultat Xcode](ios-simulator/race-modes.json) · [Classement dans la cuisine](ios-simulator/coupe-classement.webp) · [Départ dans la chambre](ios-simulator/coupe-chambre-duel.webp)
+
+Sur iPhone 18 Pro simulé dans GitHub Actions, plusieurs essais iOS 27.2 se sont interrompus pendant une allocation de tampon par le service graphique Metal du simulateur (code 102). Le journal conserve le nom des parcours et les appels concernés. [Diagnostics du simulateur hébergé](ios-simulator/ci-metal-27.2.json)
 
 La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.

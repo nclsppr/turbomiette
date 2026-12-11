@@ -1,0 +1,771 @@
+{
+  "url": "https://nclsppr.github.io/turbomiette/?demo=1&quality=low",
+  "revision": "305cd619889628990c5a090e353a73f99cefa24f",
+  "version": "158.0.8127.108",
+  "viewport": {
+    "width": 960,
+    "height": 620
+  },
+  "durationRequestedSeconds": 905,
+  "completedRounds": [
+    {
+      "track": "breakfast",
+      "ranks": [
+        "Lola Pop · 0:36.28",
+        "Baron Beurre · 0:37.75",
+        "Rita Piment · 0:38.06",
+        "Malia Doux · 0:38.85"
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "ranks": [
+        "Lola Pop · 1:11.07",
+        "Rita Piment · 1:12.45",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "ranks": [
+        "Lola Pop · 1:22.96",
+        "Rita Piment · 1:24.54",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "breakfast",
+      "ranks": [
+        "Lola Pop · 0:36.28",
+        "Baron Beurre · 0:37.75",
+        "Rita Piment · 0:38.06",
+        "Malia Doux · 0:38.85"
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "ranks": [
+        "Lola Pop · 1:11.07",
+        "Rita Piment · 1:12.45",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "ranks": [
+        "Lola Pop · 1:22.96",
+        "Rita Piment · 1:24.54",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "breakfast",
+      "ranks": [
+        "Lola Pop · 0:36.28",
+        "Baron Beurre · 0:37.75",
+        "Rita Piment · 0:38.06",
+        "Malia Doux · 0:38.85"
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "ranks": [
+        "Lola Pop · 1:11.07",
+        "Rita Piment · 1:12.45",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "ranks": [
+        "Lola Pop · 1:22.96",
+        "Rita Piment · 1:24.54",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "breakfast",
+      "ranks": [
+        "Lola Pop · 0:36.28",
+        "Baron Beurre · 0:37.75",
+        "Rita Piment · 0:38.06",
+        "Malia Doux · 0:38.85"
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "ranks": [
+        "Lola Pop · 1:11.07",
+        "Rita Piment · 1:12.45",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "ranks": [
+        "Lola Pop · 1:22.96",
+        "Rita Piment · 1:24.54",
+        "Baron Beurre · Abandon",
+        "Malia Doux · Abandon"
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "seconds": 0.07,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1050
+    },
+    {
+      "seconds": 10.28,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1072
+    },
+    {
+      "seconds": 20.08,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1073
+    },
+    {
+      "seconds": 30.29,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1074
+    },
+    {
+      "seconds": 40.09,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1074
+    },
+    {
+      "seconds": 50.39,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1341
+    },
+    {
+      "seconds": 60.19,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1347
+    },
+    {
+      "seconds": 70.38,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1345
+    },
+    {
+      "seconds": 80.18,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1343
+    },
+    {
+      "seconds": 90.38,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1286
+    },
+    {
+      "seconds": 100.18,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1291
+    },
+    {
+      "seconds": 110.38,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1295
+    },
+    {
+      "seconds": 120.19,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1297
+    },
+    {
+      "seconds": 130.41,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1286
+    },
+    {
+      "seconds": 140.34,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1355
+    },
+    {
+      "seconds": 150.14,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1354
+    },
+    {
+      "seconds": 160.33,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1362
+    },
+    {
+      "seconds": 170.1,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1358
+    },
+    {
+      "seconds": 180.29,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1345
+    },
+    {
+      "seconds": 190.07,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1346
+    },
+    {
+      "seconds": 200.25,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1346
+    },
+    {
+      "seconds": 210.44,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1346
+    },
+    {
+      "seconds": 220.22,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1346
+    },
+    {
+      "seconds": 230.44,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1440
+    },
+    {
+      "seconds": 240.2,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1409
+    },
+    {
+      "seconds": 250.37,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1406
+    },
+    {
+      "seconds": 260.14,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1405
+    },
+    {
+      "seconds": 270.31,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1405
+    },
+    {
+      "seconds": 280.13,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1430
+    },
+    {
+      "seconds": 290.3,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1437
+    },
+    {
+      "seconds": 300.08,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1431
+    },
+    {
+      "seconds": 310.26,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1365
+    },
+    {
+      "seconds": 320.45,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1358
+    },
+    {
+      "seconds": 330.23,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1342
+    },
+    {
+      "seconds": 340.42,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1344
+    },
+    {
+      "seconds": 350.2,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1343
+    },
+    {
+      "seconds": 360.43,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1417
+    },
+    {
+      "seconds": 370.2,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1431
+    },
+    {
+      "seconds": 380.38,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1413
+    },
+    {
+      "seconds": 390.15,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1409
+    },
+    {
+      "seconds": 400.34,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1409
+    },
+    {
+      "seconds": 410.12,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1409
+    },
+    {
+      "seconds": 420.32,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1409
+    },
+    {
+      "seconds": 430.09,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1402
+    },
+    {
+      "seconds": 440.29,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1402
+    },
+    {
+      "seconds": 450.11,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1462
+    },
+    {
+      "seconds": 460.28,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1444
+    },
+    {
+      "seconds": 470.46,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1185
+    },
+    {
+      "seconds": 480.23,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1158
+    },
+    {
+      "seconds": 490.4,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1158
+    },
+    {
+      "seconds": 500.23,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1225
+    },
+    {
+      "seconds": 510.4,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1227
+    },
+    {
+      "seconds": 520.17,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1225
+    },
+    {
+      "seconds": 530.36,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1158
+    },
+    {
+      "seconds": 540.15,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1166
+    },
+    {
+      "seconds": 550.34,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1159
+    },
+    {
+      "seconds": 560.11,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1148
+    },
+    {
+      "seconds": 570.28,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1147
+    },
+    {
+      "seconds": 580.11,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1236
+    },
+    {
+      "seconds": 590.28,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1226
+    },
+    {
+      "seconds": 600.44,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1216
+    },
+    {
+      "seconds": 610.2,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1213
+    },
+    {
+      "seconds": 620.39,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1214
+    },
+    {
+      "seconds": 630.17,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1214
+    },
+    {
+      "seconds": 640.34,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1214
+    },
+    {
+      "seconds": 650.11,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1214
+    },
+    {
+      "seconds": 660.29,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1214
+    },
+    {
+      "seconds": 670.12,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1189
+    },
+    {
+      "seconds": 680.31,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1258
+    },
+    {
+      "seconds": 690.09,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1257
+    },
+    {
+      "seconds": 700.27,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1256
+    },
+    {
+      "seconds": 710.44,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1251
+    },
+    {
+      "seconds": 720.3,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1350
+    },
+    {
+      "seconds": 730.08,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1261
+    },
+    {
+      "seconds": 740.25,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1261
+    },
+    {
+      "seconds": 750.44,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1218
+    },
+    {
+      "seconds": 760.24,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1135
+    },
+    {
+      "seconds": 770.44,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1115
+    },
+    {
+      "seconds": 780.22,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1116
+    },
+    {
+      "seconds": 790.41,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1118
+    },
+    {
+      "seconds": 800.18,
+      "track": "unicorn-bedroom",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1118
+    },
+    {
+      "seconds": 810.13,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1200
+    },
+    {
+      "seconds": 820.31,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1202
+    },
+    {
+      "seconds": 830.07,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1203
+    },
+    {
+      "seconds": 840.25,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1199
+    },
+    {
+      "seconds": 850.45,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1200
+    },
+    {
+      "seconds": 860.22,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1200
+    },
+    {
+      "seconds": 870.41,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1200
+    },
+    {
+      "seconds": 880.19,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1200
+    },
+    {
+      "seconds": 890.38,
+      "track": "garage-workshop",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1195
+    },
+    {
+      "seconds": 900.22,
+      "track": "breakfast",
+      "thermalState": 0,
+      "processCount": 8,
+      "totalResidentMiB": 1270
+    }
+  ],
+  "errors": [],
+  "memoryMethod": "Sampled sum of RSS for processes belonging to this dedicated Chrome instance. Shared pages can be counted more than once.",
+  "backend": "WebGPU",
+  "durationSeconds": 905.07,
+  "raceFrames": {
+    "intervals": 49378,
+    "meanFPS": 59.97811159688618,
+    "p95ms": 16.70000000006985
+  },
+  "peakResidentMiB": 1462,
+  "worstThermalState": 0,
+  "pass": true
+}

@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-11",
+  "platform": "GitHub Actions xcode-27, iPhone 18 Pro Simulator / iOS 27.2",
+  "deviceReportedByMetal": "Apple iOS simulator GPU",
+  "runs": [
+    {
+      "run": "https://github.com/nclsppr/turbomiette/actions/runs/48791840945",
+      "sourceRevision": "6e742cb697c0071d00ab0b72745a646e493e15b1",
+      "runnerLayout": "shared",
+      "test": "testHouseCupRebuildsTheCourseForTheSecondRoom, testSelectTimeTrialAndDriveFromTheCircuitMenu",
+      "passedTests": 1,
+      "failedTests": 1,
+      "failures": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topMetalFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "-[MTLSimDevice newBufferWithLength:options:pointer:copyBytes:deallocator:]",
+            "re::(anonymous namespace)::MeshPayloadBuilder::ContiguousLayout::createDirectMeshPayload(unsigned long, unsigned int, MTL::Device*) const"
+          ],
+          "reportedReasons": []
+        }
+      ],
+      "passedTest": "testHouseCupRebuildsTheCourseForTheSecondRoom",
+      "failedTest": "testSelectTimeTrialAndDriveFromTheCircuitMenu"
+    },
+    {
+      "run": "https://github.com/nclsppr/turbomiette/actions/runs/48794489415",
+      "sourceRevision": "9082ea9ecfe2249d169fab948d9e6e1b41ebf2a4",
+      "runnerLayout": "isolated",
+      "test": "testSelectTimeTrialAndDriveFromTheCircuitMenu",
+      "passedTests": 0,
+      "failedTests": 1,
+      "failures": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topMetalFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "-[MTLSimDevice newBufferWithLength:options:pointer:copyBytes:deallocator:]",
+            "re::ecs2::ImageBasedLightReceiverManager::updateIBLData(re::ecs2::Scene const*, re::RenderManager*, re::TransformService&)"
+          ],
+          "reportedReasons": []
+        }
+      ]
+    },
+    {
+      "run": "https://github.com/nclsppr/turbomiette/actions/runs/48794489415",
+      "sourceRevision": "9082ea9ecfe2249d169fab948d9e6e1b41ebf2a4",
+      "runnerLayout": "isolated",
+      "test": "testHouseCupRebuildsTheCourseForTheSecondRoom",
+      "passedTests": 0,
+      "failedTests": 1,
+      "failures": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topMetalFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "-[MTLSimDevice newBufferWithLength:options:pointer:copyBytes:deallocator:]",
+            "re::ecs2::ImageBasedLightReceiverManager::updateIBLData(re::ecs2::Scene const*, re::RenderManager*, re::TransformService&)"
+          ],
+          "reportedReasons": []
+        }
+      ]
+    }
+  ]
+}
