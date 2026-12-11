@@ -60,4 +60,6 @@ Sur iPhone 17 Pro simulé avec iOS 27.0, les deux parcours XCUITest du 11 décem
 
 Sur iPhone 18 Pro simulé dans GitHub Actions, plusieurs essais iOS 27.2 se sont interrompus pendant une allocation de tampon par le service graphique Metal du simulateur (code 102). Le journal conserve le nom des parcours et les appels concernés. [Diagnostics du simulateur hébergé](ios-simulator/ci-metal-27.2.json)
 
+La révision suivante du simulateur réutilise le panorama de la pièce avec une sonde d’environnement globale. La Coupe en duel (70,02 s) et le contre-la-montre (30,30 s) passent sur l’iPhone 17 Pro simulé local. Le cadrage de la chambre montre la même texture de couette, les quatre bolides et la prochaine porte. [Essai et comparaison des couleurs](ios-simulator/sonde-globale.json) · [Capture après modification](ios-simulator/coupe-chambre-duel-sonde.webp)
+
 La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.

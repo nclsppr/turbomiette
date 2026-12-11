@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-11",
+  "sourceRevision": "5c65c53a731d09080260153b41b7e391299b37a6",
+  "device": "iPhone 17 Pro (Simulator)",
+  "iOS": "27.0",
+  "Xcode": "27.2",
+  "result": "Passed",
+  "passedTests": 2,
+  "failedTests": 0,
+  "testsWallSeconds": {
+    "testHouseCupRebuildsTheCourseForTheSecondRoom": 70.024,
+    "testSelectTimeTrialAndDriveFromTheCircuitMenu": 30.301
+  },
+  "lighting": "One global VirtualEnvironmentProbeComponent supplies the original room HDR panorama at intensity exponent 0 on the simulator.",
+  "frames": {
+    "track": "unicorn-bedroom",
+    "mode": "houseCup",
+    "round": 2,
+    "camera": "overview",
+    "drivers": 2,
+    "size": [
+      1200,
+      552
+    ],
+    "before": {
+      "image": "coupe-chambre-duel.webp",
+      "clockSeconds": 0.99,
+      "meanRGB8": [
+        129.3,
+        110.7,
+        126.3
+      ]
+    },
+    "after": {
+      "image": "coupe-chambre-duel-sonde.webp",
+      "clockSeconds": 0.91,
+      "meanRGB8": [
+        129.5,
+        112.0,
+        125.8
+      ]
+    },
+    "sampleRegionLTRB": [
+      130,
+      150,
+      1060,
+      366
+    ]
+  }
+}
