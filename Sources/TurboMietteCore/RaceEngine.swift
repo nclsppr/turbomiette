@@ -18,6 +18,7 @@ public final class RaceEngine {
     }
     public var referenceTime: Double? { referenceGhost?.finishTime }
     private var referenceGhost: RaceGhost?
+    public private(set) var completedTrial: TimeTrialAttempt?
     private var recorder = GhostRecorder()
     private var cupRanks: [String: [Int]] = [:]
     public var standings: [RacerState] {
@@ -179,6 +180,7 @@ public final class RaceEngine {
         accumulator = 0
         demoAccumulator = 0
         if mode == .timeTrial {
+            completedTrial = nil
             referenceGhost = personalGhost
             recorder = GhostRecorder()
             checkpointDelta = nil
@@ -254,6 +256,10 @@ public final class RaceEngine {
             recorder.record(racer, time: roundTime, recovery: recoveryCount(for: racer.id),
                             hidden: recoveries[racer.id] != nil, splitCount: splits, finish: racer.isFinished)
             if splits > previousSplitCount, let referenceGhost, splits <= referenceGhost.splits.count {
+            if racer.isFinished {
+                completedTrial = TimeTrialAttempt(splits: recorder.splits, gatesPerLap: track.checkpoints.count + 1,
+                                                  reference: referenceGhost?.splits)
+            }
                 checkpointDelta = roundTime - referenceGhost.splits[splits - 1]
             }
             if racer.isFinished, personalGhost.map({ roundTime < $0.finishTime }) ?? true {

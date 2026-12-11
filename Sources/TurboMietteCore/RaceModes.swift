@@ -23,7 +23,7 @@ public struct RaceGhost: Codable, Sendable {
     let frames: [Frame]
 
     public static func storageKey(trackID: String, driverID: String, difficulty: RaceDifficulty) -> String {
-        "turbo-miette.ghost.v1.\(trackID).\(driverID).\(difficulty.rawValue)"
+        "turbo-miette.ghost.v\(TimeTrialAttempt.rulesVersion).\(trackID).\(driverID).\(difficulty.rawValue)"
     }
 
     public func isCompatible(with other: RaceGhost) -> Bool {

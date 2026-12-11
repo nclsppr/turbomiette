@@ -13,6 +13,9 @@ final class GameSession: ObservableObject {
     @Published var ghostVisible = true {
         didSet { world.showGhost = ghostVisible }
     }
+    @Published private(set) var rankedTicket: String?
+    private var attemptID = UUID()
+    let legacyTime: Double?
     let demo: Bool
     @Published var revision = 0
     @Published var paused = false
@@ -44,6 +47,8 @@ final class GameSession: ObservableObject {
     init(driver: Driver, difficulty: RaceDifficulty, sound: Bool, demo: Bool = false, secondDriver: Driver? = nil, track: BreakfastTrack = .standard, cameraMode: RaceCameraMode = .overview, mode: RaceMode = .championship) {
         let key = RaceGhost.storageKey(trackID: track.id, driverID: driver.id, difficulty: difficulty)
         let ghost = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: key) : nil
+        let oldKey = key.replacingOccurrences(of: ".ghost.v2.", with: ".ghost.v1.")
+        legacyTime = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: oldKey)?.finishTime : nil
         engine = RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: demo ? 3 : UInt64.random(in: 1...UInt64.max), track: track, mode: mode, ghost: ghost)
         audio = ArcadeAudio(theme: engine.track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
         self.demo = demo
@@ -54,7 +59,20 @@ final class GameSession: ObservableObject {
         audio.setEnabled(sound)
     }
 
+    private func beginRankedAttempt() {
+        let attempt = UUID()
+        attemptID = attempt
+        rankedTicket = nil
+        guard engine.mode == .timeTrial, !demo, let driver = engine.player?.driver else { return }
+        Task { [weak self, track = engine.track.id, difficulty = engine.difficulty] in
+            let ticket = await OnlineRecords.shared.begin(track: track, difficulty: difficulty, driver: driver.id)
+            guard let self, self.attemptID == attempt, !self.isStopped else { return }
+            self.rankedTicket = ticket
+        }
+    }
+
     func start() {
+        beginRankedAttempt()
         isStopped = false
         audio.start()
         GCController.startWirelessControllerDiscovery(completionHandler: nil)
@@ -95,6 +113,7 @@ final class GameSession: ObservableObject {
         clearInput()
         let previousTrack = engine.track.id
         engine.startNextRound()
+        beginRankedAttempt()
         if previousTrack != engine.track.id {
             subscription?.cancel()
             subscription = nil

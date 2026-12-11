@@ -1,6 +1,6 @@
 # Turbo Miette — règles et pilotage
 
-Le jeu propose trois circuits, huit personnages, deux coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Il n’y a pas de mode en ligne.
+Le jeu propose trois circuits, huit personnages, deux coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Le contre-la-montre propose un classement partagé sur le web et les apps Apple.
 
 ## Choisir une épreuve
 

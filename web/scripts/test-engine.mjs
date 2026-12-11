@@ -115,6 +115,8 @@ const time = state.results[0].finishTime;
 engine.start({...trial,ghost});
 state = engine.step(4 / 120, {}, 1.65, true, true);
 assert.equal(state.referenceTime, time);
+assert.equal(state.trial.splitsMs.length,12);
+assert.equal(state.trial.lapsMs.reduce((sum,t)=>sum+t,0),state.trial.splitsMs.at(-1));
 state = finishRound();
 assert.equal(state.improvedRecord, false);
 assert.ok(Math.abs(state.checkpointDelta) < 1 / 60);

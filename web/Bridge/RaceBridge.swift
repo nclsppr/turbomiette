@@ -151,6 +151,7 @@ private struct BrowserRaceInfo: Encodable {
     let improvedRecord: Bool
 }
 
+    let trial: TimeTrialAttempt?
 @MainActor @_cdecl("tm_meta")
 func metadata() -> UnsafeMutablePointer<UInt8>? {
     guard let engine = Session.engine else { return nil }
@@ -165,7 +166,7 @@ func metadata() -> UnsafeMutablePointer<UInt8>? {
     return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: engine.mode.rawValue,
         racerIDs: engine.racers.map(\.id), scores: engine.scores, results: results, standings: standings,
         laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
-        roundWinnerID: engine.roundWinnerID, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
+        roundWinnerID: engine.roundWinnerID, trial: engine.completedTrial, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
 }
 
 @MainActor @_cdecl("tm_ghost")

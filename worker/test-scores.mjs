@@ -1,0 +1,111 @@
+// Real workerd and SQLite-backed D1, isolated from the local game and all remote resources.
+import assert from 'node:assert/strict';
+import {spawn,execFileSync} from 'node:child_process';
+import {mkdtemp, mkdir, writeFile, readFile, copyFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {resolve,join} from 'node:path';
+import {once} from 'node:events';
+import {createServer} from 'node:net';
+import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+import {chromium} from '../web/node_modules/playwright/index.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const dir=await mkdtemp(join(tmpdir(),'turbo-scores-')), assets=join(dir,'assets');
+const configFile=join(dir,'wrangler.json'), state=join(dir,'state');
+const cli=process.env.WRANGLER || 'npx';
+const args=process.env.WRANGLER ? [] : ['--yes','wrangler@4.173.1'];
+const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};
+const call=(...command)=>execFileSync(cli,[...args,...command,'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:'pipe'});
+const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
+const port=socket.address().port;await new Promise(r=>socket.close(r));
+const origin='http://127.0.0.1:'+port, rules=2;
+let browser,server,logs='';
+try {
+  await mkdir(assets);
+  await copyFile(join(root,'web/src/online-records.js'),join(assets,'client.js'));
+  await writeFile(join(assets,'index.html'),'<!doctype html><title>Chronos</title><script type="module">import {retryPending} from "/client.js"; await retryPending(); window.ready=true;</script>');
+  const config=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
+  delete config.routes;
+  config.main=join(root,'worker/scores.js');config.assets.directory=assets;
+  config.d1_databases[0].migrations_dir=join(root,'worker/migrations');
+  await writeFile(configFile,JSON.stringify(config));
+  call('d1','migrations','apply','turbomiette-scores','--local');
+  server=spawn(cli,[...args,'dev','--local','--port',String(port),'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:['ignore','pipe','pipe']});
+  server.stdout.on('data',d=>logs+=d);server.stderr.on('data',d=>logs+=d);
+  let ready=false;
+  for(let i=0;i<120;i++){
+    try {if ((await fetch(origin)).ok){ready=true;break;}} catch {}
+    if (server.exitCode !== null) break;
+    await delay(250);
+  }
+  assert.ok(ready,logs);
+  const post=async(path,data)=>fetch(origin+'/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+  const health=async()=>fetch(origin+'/api/health').then(async response=>[response.status,await response.json()]);
+  let [code,info]=await health();
+  assert.equal(code,200);assert.equal(info.ready,true);assert.ok(info.version);
+  call('d1','execute','turbomiette-scores','--local','--command',"UPDATE d1_migrations SET name='unapplied.sql'");
+  [code,info]=await health();assert.equal(code,503);assert.equal(info.ready,false);
+  call('d1','execute','turbomiette-scores','--local','--command',"UPDATE d1_migrations SET name='0001_time_trials.sql'");
+  const base={track:'breakfast',difficulty:'picnic',driver:'lola',mode:'timeTrial',rules};
+  const getBoard=async(difficulty)=> (await fetch(origin+'/api/leaderboard?'+new URLSearchParams({track:'breakfast',difficulty,rules}))).json();
+  assert.equal((await post('runs',{...base,mode:'houseCup'})).status,400);
+  assert.equal((await post('runs',{...base,rules:1})).status,400);
+  browser=await chromium.launch({channel:'chrome',headless:true});
+  const owner=await browser.newContext(), spectator=await browser.newContext();
+  const a=await owner.newPage(), b=await spectator.newPage();
+  for(const p of [a,b]) {await p.goto(origin);await p.waitForFunction(()=>window.ready);}
+  const start=(p,config)=>p.evaluate(async config=>(await import('/client.js')).beginTrial(config),config);
+  const ticket=await start(a,base), second=await start(a,base), slower=await start(b,base), faster=await start(a,base);
+  const splits=Array.from({length:12},(_,i)=>(i+1)*2000);
+  assert.ok(ticket && second && slower);
+  const attempt={rules,ticket,splitsMs:splits,identity:crypto.randomUUID()};
+  assert.equal((await post('results',attempt)).status,422); // Could not already have completed three laps.
+  // Age the isolated tickets without waiting for several full real-time laps.
+  call('d1','execute','turbomiette-scores','--local','--command','UPDATE tickets SET started=started-100000');
+  assert.equal((await post('results',{...attempt,splitsMs:[1]})).status,422);
+  assert.equal((await post('results',{...attempt,splitsMs:[...splits.slice(0,11),1]})).status,422);
+  assert.equal((await post('results',{...attempt,splitsMs:[5,...splits.slice(1)]})).status,422);
+  const publish=(p,ticket,splitsMs)=>p.evaluate(async ({ticket,splitsMs})=>{
+    const messages=[];
+    const ok=await (await import('/client.js')).publishTrial(ticket,splitsMs,s=>messages.push(s));
+    return {ok,messages};
+  },{ticket,splitsMs});
+  await owner.setOffline(true);
+  assert.equal(await start(a,base),null);
+  const pending=await publish(a,ticket,splits);assert.equal(pending.ok,true);assert.match(pending.messages.at(-1),/attente/);
+  assert.deepEqual((await getBoard('picnic')).entries,[]);
+  await a.close();await owner.setOffline(false);
+  const restarted=await owner.newPage();await restarted.goto(origin);await restarted.waitForFunction(()=>window.ready);
+  let entries=(await getBoard('picnic')).entries;assert.equal(entries.length,1);assert.equal(entries[0].timeMs,24000);
+  assert.equal((await post('results',attempt)).status,409);
+  const slowerSplits=splits.map(t=>t+1000);
+  await publish(restarted,second,slowerSplits);
+  for(const result of await Promise.all([publish(b,slower,slowerSplits),publish(b,slower,slowerSplits)])) assert.equal(result.ok,true);
+  entries=(await getBoard('picnic')).entries;assert.deepEqual(entries.map(row=>row.timeMs),[24000,25000]);
+  assert.notEqual(entries[0].alias,entries[1].alias);assert.deepEqual((await getBoard('spicy')).entries,[]);
+  const board=(p)=>p.evaluate(async()=>(await import('/client.js')).readBoard('breakfast','picnic'));
+  assert.equal((await board(b)).cached,false);await spectator.setOffline(true);
+  const cached=await board(b);assert.equal(cached.cached,true);assert.equal(cached.board.entries.length,2);assert.ok(cached.board.updatedAt);
+  await publish(restarted,faster,splits.map(t=>t*.75));
+  assert.deepEqual((await getBoard('picnic')).entries.map(row=>row.timeMs),[18000,25000]);
+  // Populate a separate local category for stable ties and the public ten-row boundary.
+  call('d1','execute','turbomiette-scores','--local','--command',
+    "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<14) INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT printf('p%02d',i),printf('test%02d',i),'forest-picnic','picnic',2,'lola',40000,15-i FROM n");
+  const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
+  assert.equal(bounded.entries.length,10);
+  assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
+  if (process.env.APPLE_SCORES_PROBE) {
+    const probe=spawn(process.env.APPLE_SCORES_PROBE,[origin],{stdio:'inherit'});
+    const [exitCode]=await once(probe,'exit');
+    assert.equal(exitCode,0);
+    const shared=await getBoard('spicy');
+    assert.equal(shared.entries[0].driver,'malia');
+    assert.equal(shared.entries[0].timeMs,12000);
+  }
+  console.log('Cloudflare D1 · two browsers, versioned gates, replay, best-only, offline restart, cached leaderboard passed.');
+} finally {
+  if(browser) await browser.close();
+  if(server && server.exitCode===null){const end=once(server,'exit');server.kill('SIGTERM');await Promise.race([end,delay(2500)]);}
+  await rm(dir,{recursive:true,force:true});
+}

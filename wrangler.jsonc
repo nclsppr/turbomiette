@@ -4,10 +4,41 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    { "pattern": "turbomiette.com", "custom_domain": true }
+    {
+      "pattern": "turbomiette.com",
+      "custom_domain": true
+    }
   ],
   "assets": {
     "directory": "./web/dist",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "./worker/scores.js",
+  "d1_databases": [
+    {
+      "binding": "SCORES",
+      "database_name": "turbomiette-scores",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "WRITE_LIMIT",
+      "namespace_id": "7381942",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ],
+  "version_metadata": {
+    "binding": "RELEASE"
+  },
+  "vars": {
+    "REQUIRED_SCORE_MIGRATIONS": "0001_time_trials.sql"
   }
 }

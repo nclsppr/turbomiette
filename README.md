@@ -22,7 +22,7 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 
 - **Championnat.** Quatre voitures, trois tours par manche. Le premier pilote à trois manches gagnées remporte la coupe.
 - **Coupe de la maison.** La même grille enchaîne cuisine, chambre et garage. Les places rapportent 4, 3, 2 et 1 points. Un abandon en rapporte zéro. La manche la plus récente départage les égalités.
-- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Les records sont locaux au navigateur ou à l’installation Apple.
+- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Le fantôme reste sur l’appareil. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
 - **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel sur Apple, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
 Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or de la pièce. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)

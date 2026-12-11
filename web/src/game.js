@@ -1,6 +1,7 @@
 import { gameAssetURL } from './asset-url.js';
 import { createEngine } from './engine.js';
 import { makeRaceRenderer } from './scene.js';
+import { beginTrial } from './online-records.js';
 import { raceAudio } from './audio.js';
 import { readGhost, saveGhostIfFaster } from './ghost-records.js';
 
@@ -35,12 +36,13 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   const audio = raceAudio(), motion = matchMedia('(prefers-reduced-motion: reduce)');
   const emptyInput = () => ({ steering: 0, brake: false, boost: false });
   let input = emptyInput(), running = false, paused = false, generation = 0, raf = 0;
+  let rankedTicket, legacyTime;
   let previous, notified = 0, lastPhase, options = {}, state, ghostSaved = false;
   function aspect() { return Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight); }
   function ghostKey() {
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
-  function notify() { onState({ ...state, backend: view.backend, demo }); }
+  function notify() { onState({ ...state, backend: view.backend, demo, rankedTicket, legacyTime }); }
   async function finishRecord(token) {
     if (!demo && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
       ghostSaved = true;
@@ -90,8 +92,19 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     stop(); audio.open();
     options = { track: 'breakfast', driver: 'lola', difficulty: 'picnic', mode: 'championship', ...config };
     let ghost;
+    rankedTicket = null; legacyTime = null;
     const token = generation;
-    if (!demo && options.mode === 'timeTrial') ghost = await readGhost(ghostKey());
+    if (!demo && options.mode === 'timeTrial') {
+      void beginTrial(options).then(ticket=>{ if (generation === token) rankedTicket = ticket; });
+      const currentKey = ghostKey(), oldKey = currentKey.replace('.ghost.v2.', '.ghost.v1.');
+      const [current, old] = await Promise.all([readGhost(currentKey), readGhost(oldKey)]);
+      if (generation !== token) return;
+      ghost = current;
+      try {
+        const previous = JSON.parse(old);
+        if (previous?.key === oldKey && previous.finishTime > 0) legacyTime = previous.finishTime;
+      } catch { /* An unreadable legacy record does not affect the current race. */ }
+    }
     if (generation !== token) return;
     engine.start({ ...options, seed: demo ? 42 : options.seed, ghost });
     await loadRace(generation);

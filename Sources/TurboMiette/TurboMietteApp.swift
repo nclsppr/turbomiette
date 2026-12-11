@@ -64,6 +64,7 @@ struct MainMenu: View {
     @State private var secondSelected = 1
     @State private var selectedTrack = 0
     @State private var raceMode = RaceMode.championship
+    @State private var showBoard = false
     @State private var showHelp = false
     @State private var session: GameSession?
     @AppStorage("soundEnabled") private var soundEnabled = true
@@ -114,6 +115,8 @@ struct MainMenu: View {
                 #endif
             }
         }
+        .sheet(isPresented: $showBoard) { OnlineBoardSheet(track: chosenTrack, difficulty: spicy ? .spicy : .picnic) }
+        .task { await OnlineRecords.shared.retryPending() }
         .sheet(isPresented: $showHelp) { help }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active { session?.setPaused(true) }
@@ -381,6 +384,7 @@ struct MainMenu: View {
                         .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                     if duo {
                         Label("Vue partagée pour les deux pilotes", systemImage: "person.2.fill")
+                    Button("Classement du circuit") { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
                             .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
                     } else {
                         Picker("Caméra", selection: $cameraPreference) {

@@ -1,3 +1,4 @@
+import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 const byId = id => document.getElementById(id);
@@ -54,6 +55,13 @@ function chooseTrack(id) {
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
 }
 function chooseDriver(id) {
+function openBoard() {
+  const difficulty=byId('difficulty');
+  showPanel('records','Top 10 · '+byId('track-name').textContent,[
+    paragraph(difficulty.selectedOptions[0].textContent), boardView(trackID,difficulty.value,timeText,driverName)
+  ],[['Retour au garage',closePanel]]);
+}
+byId('online-board').onclick=openBoard;
   const d = catalog?.drivers.find(x => x.id === id); if (!d) return;
   driverID = id;
   byId('pilot-name').textContent = d.name;
@@ -143,6 +151,7 @@ function finish(s) {
     content.push(heading, racePodium(s.results, circuit));
   }
   if (trial && s.recordStatus) {
+  if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));
     const recordText = {
       saved: 'Nouveau record personnel enregistré.',
       existing: 'Ton meilleur parcours enregistré garde le record.',
@@ -306,7 +315,7 @@ for (const b of document.querySelectorAll('[data-input]')) {
   const up=e=>{pointers.delete(e.pointerId);if (![...pointers.values()].includes(key)) b.classList.remove('is-held');updateInput();};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 }
-panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind==='help')closePanel();});
+panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind==='help'||modalKind==='records')closePanel();});
 byId('pause').onclick=pauseRace;byId('camera').onclick=flipCamera;
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),

@@ -28,16 +28,32 @@ final class RaceModesTests: XCTestCase {
         XCTAssertEqual(replay.ghostPose, pose)
         replay.paused = false
         finishRace(replay)
+        let completed = try XCTUnwrap(replay.completedTrial)
+        XCTAssertEqual(completed.splitsMs.count, 12)
+        XCTAssertEqual(completed.lapsMs.count, 3)
+        XCTAssertEqual(completed.lapsMs.reduce(0, +), completed.splitsMs.last)
+        XCTAssertNil(completed.sectorComparison)
         XCTAssertFalse(replay.improvedRecord)
         XCTAssertEqual(replay.checkpointDelta, 0)
         XCTAssertEqual(replay.results.count, 1)
         replay.startNextRound()
         XCTAssertEqual(replay.phase, .countdown)
+        XCTAssertNil(replay.completedTrial)
         XCTAssertNil(replay.checkpointDelta)
         XCTAssertEqual(replay.referenceTime, record.finishTime)
         XCTAssertNil(RaceEngine(player: lola, difficulty: .spicy, mode: .timeTrial, ghost: restored).referenceTime)
         XCTAssertNil(RaceEngine(player: Driver.roster[0], mode: .timeTrial, ghost: restored).referenceTime)
         XCTAssertNil(RaceEngine(player: lola, track: .garageWorkshop, mode: .timeTrial, ghost: restored).referenceTime)
+    }
+
+    func testSectorDeltaUsesIntervalsAndPicksTheLargestChange() throws {
+        let run = try XCTUnwrap(TimeTrialAttempt(splits: [2, 4, 8, 10, 12, 14], gatesPerLap: 2,
+                                                 reference: [2, 3, 5, 7, 9, 11]))
+        XCTAssertEqual(run.lapsMs, [4000, 6000, 4000])
+        XCTAssertEqual(run.bestLapIndex, 0)
+        XCTAssertEqual(run.sectorComparison?.lap, 2)
+        XCTAssertEqual(run.sectorComparison?.sector, 1)
+        XCTAssertEqual(run.sectorComparison?.deltaMs, 2000)
     }
 
     func testGhostHidesDuringRecoveryAndDoesNotInterpolateTeleports() {

@@ -20,6 +20,7 @@ struct SpecialRaceResult: View {
                         if let best = engine.referenceTime {
                             Text("Record précédent · " + RaceTimeText.format(best))
                         }
+                        TrialBreakdown(session: session)
                         if session.saveFailed {
                             Text("Ce chrono reste disponible pendant la partie. L’enregistrement sur l’appareil a échoué.")
                                 .font(.caption)
