@@ -14,6 +14,9 @@ try {
   }
 } catch { /* The same controls work for a session without persistent storage. */ }
 
+function applyMotion() { globalThis.document?.body?.classList?.toggle('calm',preferences.calm); }
+applyMotion();
+
 export function raceSettings() {
   const root = document.createElement('details');
   root.className = 'race-settings';
@@ -51,6 +54,7 @@ export function raceSettings() {
     control.addEventListener('input',()=>{
       preferences[name] = level ? control.valueAsNumber : control.checked;
       sync();
+      if(name==='calm') applyMotion();
       try { localStorage.setItem(key,JSON.stringify(preferences)); } catch {}
     });
     grid.append(label);

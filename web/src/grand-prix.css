@@ -9,7 +9,7 @@
 .gp-jump { white-space:nowrap; border-color:var(--paper); }
 .gp-button:hover,.gp-jump:hover { background:#fff2b0; }
 #grand-prix:not(:empty),.gp-summary { border-top:2px dashed #c0ae85; padding-block:10px; margin-block:8px; }
-#grand-prix p,.gp-summary p,.gp-drawer p,.gp-clip p { font-size:.9rem; line-height:1.35; margin:5px 0; }
+#grand-prix p,.gp-summary p,.gp-drawer p,.workshop p,.gp-clip p { font-size:.9rem; line-height:1.35; margin:5px 0; }
 #grand-prix .gp-button,.gp-week .gp-button,.resume-cup,.gp-clip input { width:100%; margin-top:6px; }
 .gp-chapter img { width:48px; height:48px; object-fit:cover; border-radius:50%; border:2px solid var(--ink); }
 .gp-chapter small { color:var(--blue); }
@@ -19,7 +19,7 @@
 .gp-objectives .earned span { background:var(--yellow); border-radius:50%; }
 #grand-prix-hud { position:absolute; pointer-events:none; left:max(12px,env(safe-area-inset-left)); top:max(74px,calc(env(safe-area-inset-top) + 70px)); background:#10172df0; color:white; border-left:4px solid var(--yellow); border-radius:6px; padding:8px 12px; width:fit-content; max-width:min(420px,65vw); font-weight:750; font-size:.95rem; }
 #race[data-camera=cockpit] #grand-prix-hud { top:max(118px,calc(env(safe-area-inset-top) + 112px)); }
-dialog.gp-drawer { width:min(534px,calc(100vw - 24px)); padding:clamp(14px,3vw,26px); }
+dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding:clamp(14px,3vw,26px); }
 .gp-heading { justify-content:space-between; }
 .gp-heading h2 { font-size:clamp(24px,4vw,32px); margin:0; }
 .gp-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:16px 0; }

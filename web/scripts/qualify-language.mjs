@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {build, preview} from 'vite';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const outDir = await mkdtemp(join(tmpdir(),'turbo-language-'));
+const config = {root:fileURLToPath(new URL('../',import.meta.url)),base:'./',build:{outDir},logLevel:'error'};
+let browser, server;
+try {
+  await build(config);
+  server = await preview({...config,preview:{host:'127.0.0.1',port:0}});
+  browser = await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+    args:['--mute-audio','--enable-unsafe-swiftshader']});
+  const page = await browser.newPage({viewport:{width:1366,height:850}});
+  const errors = [];
+  page.on('pageerror',error=>{console.error(error);errors.push(error.message);});
+  page.on('console',message=>{if (message.type()==='error') console.error(message.text());});
+  page.setDefaultTimeout(15000);
+  const root = server.resolvedUrls.local[0] + '?quality=low&renderer=webgl2';
+  await page.goto(root);
+  await page.waitForSelector('#go:enabled');
+  assert.equal(await page.textContent('#go'),'Prendre le départ');
+  await page.selectOption('#mode','grandPrix');
+  await page.click('#language');
+  assert.equal(await page.getAttribute('html','lang'),'en');
+  assert.equal(await page.inputValue('#mode'),'grandPrix');
+  assert.equal(await page.textContent('#go'),'Start race');
+  assert.equal(await page.textContent('#track-name'),'Toast on the Run');
+  assert.equal(await page.getAttribute('#tracks button','aria-label'),'Toast on the Run');
+  assert.match(await page.textContent('#grand-prix'),/Rita’s Timer/);
+  assert.match(await page.textContent('#grand-prix'),/Cross the gap on the rulers/);
+  await page.click('#profile-button');
+  const dialog = page.locator('dialog[open]');
+  assert.match(await dialog.textContent(),/Achievements/);
+  assert.match(await dialog.textContent(),/Transfer my profiles/);
+  assert.equal(await dialog.locator('input[placeholder]').first().getAttribute('placeholder'),'Transfer code');
+  await page.keyboard.press('Escape');
+  await page.click('#workshop');
+  assert.match(await dialog.textContent(),/Applause required/);
+  await page.keyboard.press('Escape');
+  await page.selectOption('#mode','special');
+  assert.match(await page.textContent('#grand-prix'),/Bucket Express/);
+  await page.click('#language');
+  assert.equal(await page.textContent('#go'),'Prendre le départ');
+  assert.equal(await page.inputValue('#mode'),'special');
+  assert.match(await page.textContent('#grand-prix'),/Seau express/);
+  await page.click('#language');
+  await page.reload();
+  await page.waitForSelector('#go:enabled');
+  assert.equal(await page.textContent('#go'),'Start race');
+  await page.selectOption('#mode','championship');
+  await page.click('#go');
+  await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
+  await page.click('#pause');
+  await page.waitForSelector('#panel[open]');
+  assert.match(await dialog.textContent(),/Resume/);
+  assert.match(await dialog.textContent(),/Back to garage/);
+  assert.deepEqual(errors,[]);
+  console.log('FR/EN: garage, ARIA, profiles, transfers, car kits, Grand Prix, stages, in-place switch, persistence, HUD and pause passed');
+} finally {
+  await browser?.close();
+  await server?.close();
+  await rm(outDir,{recursive:true,force:true});
+}

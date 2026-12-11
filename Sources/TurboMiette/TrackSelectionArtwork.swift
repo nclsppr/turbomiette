@@ -12,6 +12,6 @@ struct TrackSelectionArtwork: View {
             .scaledToFit()
             .aspectRatio(1.6, contentMode: .fit)
             .background(Palette.cobalt)
-            .accessibilityLabel(track.artworkDescription)
+            .accessibilityLabel(L(track.artworkDescription))
     }
 }

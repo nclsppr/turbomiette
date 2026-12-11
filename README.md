@@ -8,6 +8,10 @@ Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le
 
 ![Lola sur la ligne de départ de Turbo Miette](Resources/Art/Title/turbo-miette-title-approved.png)
 
+## [Phase 6 Studio](docs/PHASE-6.md)
+
+Découvre la **Coupe des flocons**, équipe ton bolide dans l’atelier et débloque huit succès. Dans le navigateur, ouvre **Commandes** pour la leçon de Lola ou pour changer les touches de chaque joueur. Sur Apple, retrouve l’entraînement dans **Saison et collection**. Le jeu est disponible en [français et en anglais](docs/LOCALISATION.md).
+
 ## Le garage
 
 | Circuit | Passage à négocier |
@@ -24,10 +28,12 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 ## Choisir une épreuve
 
 - **Grand Prix des Miettes.** Choisis l’un des six chapitres en solo. Lola t’aide à préparer le passage difficile. Termine la course pour conserver les étoiles gagnées. Un chapitre se rejoue librement pour compléter ses trois objectifs.
+- **Coupe des flocons.** Dispute trois manches solo de deux tours dans le square, la forêt et le jardin d’hiver. Termine la saison dans la même session pour décrocher la coupe.
+- **Épreuve spéciale.** Choisis l’un de ces trois tracés à la carte. Termine une spéciale pour gagner la carrosserie Raid.
 - **Championnat.** Quatre voitures, trois tours par manche. Le premier pilote à trois manches gagnées remporte la coupe.
 - **Coupe de la maison.** La même grille enchaîne cuisine, chambre et garage. Les places rapportent 4, 3, 2 et 1 points. Un abandon en rapporte zéro. La manche la plus récente départage les égalités.
 - **Coupe en promenade.** Courir au square, en forêt puis au pied du sapin illuminé. Les mêmes quatre pilotes se disputent les points pendant les trois manches.
-- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Le fantôme reste sur l’appareil. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
+- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Tu peux partager ta trajectoire par fichier sur le web, sur iPhone, iPad et Mac. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
 - **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
 Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or du circuit. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. En extérieur, l’or porte un seau de square, un panier de pique-nique ou un sapin décoré. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
@@ -50,7 +56,7 @@ Dans le navigateur, coche **Duel local à deux** et choisis les commandes de cha
 
 ## Retrouver sa partie
 
-Ouvre les profils du garage pour choisir J1, J2 ou Invité, consulter tes étoiles ou reprendre une coupe. Le jeu enregistre le prochain départ après chaque podium intermédiaire. Les titres se débloquent à 3, 9 et 18 étoiles. Les données restent sur cet appareil. Sur le web, **Profils et options** propose aussi un défi hebdomadaire. En fin de contre-la-montre, tu peux copier un lien de défi sans envoyer ton fantôme.
+Ouvre les profils du garage pour choisir J1, J2 ou Invité, consulter tes étoiles ou reprendre une coupe. Le championnat et les deux coupes classiques enregistrent le prochain départ après chaque podium intermédiaire. Les titres se débloquent à 3, 9 et 18 étoiles. Les données sont locales. Le [transfert volontaire des profils](docs/PHASE-6.md) est disponible hors Apple TV. Sur le web, **Profils et options** propose aussi un défi hebdomadaire. En fin de contre-la-montre, tu peux copier un lien de défi sans envoyer ton fantôme.
 
 [Livraison et validation des phases 2 à 5](docs/PHASES-2-5.md) · [Mesures sur 480 courses](docs/BALANCE.md)
 

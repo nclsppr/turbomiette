@@ -18,12 +18,14 @@ final class CockpitArt {
     private var lampState: TurboState?
     private static var meshes: [String: MeshResource] = [:]
 
-    init(driver: Driver) {
+    init(driver: Driver, bodyKit: String = "") {
         root.name = "First person cockpit · \(driver.vehicleName)"
         root.scale = [0.40, 0.40, 0.40]
         let paint: UInt32 = driver.id == "lola" ? 0x19D9F4 : driver.colorHex
-        let accent: UInt32 = driver.id == "malia" ? 0xFFAA64 : driver.id == "lola" ? 0xFF2FA8 : 0xFFF2B8
-        let body = HouseholdMaterials.material(kind: .plastic, color: paint, roughness: 0.16, metallic: 0.26)
+        let trimColor: UInt32 = driver.id == "malia" ? 0xFFAA64 : driver.id == "lola" ? 0xFF2FA8 : 0xFFF2B8
+        let kit = RacingCarPolish.colors(for: bodyKit)
+        let accent = kit?.accent ?? trimColor
+        let body = RacingCarPolish.paint(kit?.paint ?? paint, roughness: 0.16, metallic: 0.26)
         let rubber = HouseholdMaterials.material(kind: .rubber, color: 0x18243D, roughness: 0.77)
         let metal = HouseholdMaterials.material(kind: .metal, color: 0xD2E0EA, roughness: 0.21, metallic: 0.86)
         let trim = HouseholdMaterials.material(kind: .plastic, color: accent, roughness: 0.24)

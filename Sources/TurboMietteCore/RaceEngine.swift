@@ -9,6 +9,8 @@ import Foundation
 public final class RaceEngine {
     public private(set) var track: BreakfastTrack
     public let mode: RaceMode
+    public private(set) var seasonStatus: SeasonStatus?
+    public private(set) var seasonResults: [SeasonResult] = []
     private var campaign: GrandPrixRun?
     public var grandPrixStatus: GrandPrixStatus? { campaign?.status }
     public private(set) var personalGhost: RaceGhost?
@@ -21,6 +23,8 @@ public final class RaceEngine {
     public var referenceTime: Double? { referenceGhost?.finishTime }
     private var referenceGhost: RaceGhost?
     public private(set) var completedTrial: TimeTrialAttempt?
+    /// The latest complete trace, even when the previous personal best still stands.
+    public private(set) var lastTrialGhost: RaceGhost?
     private var recorder = GhostRecorder()
     private var cupRanks: [String: [Int]] = [:]
     public var standings: [RacerState] {
@@ -88,9 +92,18 @@ public final class RaceEngine {
     private var recoveryCounts: [String: Int] = [:]
     private var humansFinishedAt: Double?
 
-    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil, grandPrix: Bool = false) {
+    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil, grandPrix: Bool = false,
+                season: Bool = false, specialStageID: String? = nil) {
         self.mode = mode
-        self.track = mode.itinerary.first ?? track
+        let base = track.specialStageID == nil ? track : BreakfastTrack.allCircuits.first { $0.id == track.id } ?? .standard
+        self.track = mode.itinerary.first ?? base
+        if mode == .freeLaps, !grandPrix, secondPlayer == nil, season || specialStageID != nil {
+            let stages = SeasonChampionship.current.stages
+            if let index = season ? 0 : stages.firstIndex(where: { $0.id == specialStageID }) {
+                self.seasonStatus = SeasonStatus(index: index, standalone: !season)
+                self.track = stages[index].track
+            }
+        }
         self.difficulty = difficulty
         self.initialSeed = seed == 0 ? 42 : seed
         self.randomState = initialSeed
@@ -107,6 +120,13 @@ public final class RaceEngine {
            let chapter = GrandPrixChapter.all.first(where: { $0.trackID == track.id }) {
             campaign = GrandPrixRun(chapter: chapter)
             available = GrandPrixStyle.rivals(for: chapter, excluding: player)
+        }
+        if seasonStatus != nil {
+            // One seeded opponent of each style, with the same cast in all stages.
+            let pool = available
+            available = GrandPrixStyle.allCases.compactMap { style in
+                pool.first { GrandPrixStyle(driverID: $0.id) == style }
+            }
         }
         let drivers = mode == .timeTrial ? humanDrivers : humanDrivers + Array(available.prefix(4 - humanDrivers.count))
         racers = drivers.enumerated().map { index, driver in
@@ -150,7 +170,20 @@ public final class RaceEngine {
     }
 
     public func startNextRound() {
-        if !mode.awardsCup {
+        if let status = seasonStatus {
+            if status.standalone {
+                guard phase == .finished else { return }
+                seasonResults.removeAll()
+                cupRanks.removeAll()
+                winnerID = nil
+                for racer in racers { scores[racer.id] = 0 }
+            } else {
+                let next = status.index + 1
+                guard phase == .roundOver, SeasonChampionship.current.stages.indices.contains(next) else { return }
+                seasonStatus = SeasonStatus(index: next, standalone: false)
+                track = SeasonChampionship.current.stages[next].track
+            }
+        } else if !mode.awardsCup {
             guard phase == .finished else { return }
         } else {
             guard phase == .roundOver else { return }
@@ -195,6 +228,7 @@ public final class RaceEngine {
             referenceGhost = personalGhost
             recorder = GhostRecorder()
             completedTrial = nil
+            lastTrialGhost = nil
             checkpointDelta = nil
             improvedRecord = false
             recorder.record(racers[0], time: 0, recovery: 0, hidden: false, splitCount: 0)
@@ -294,10 +328,11 @@ public final class RaceEngine {
             if racer.isFinished {
                 completedTrial = TimeTrialAttempt(splits: recorder.splits, gatesPerLap: track.checkpoints.count + 1,
                                                   reference: referenceGhost?.splits)
-            }
-            if racer.isFinished, personalGhost.map({ roundTime < $0.finishTime }) ?? true {
-                personalGhost = recorder.result(key: ghostKey, time: roundTime)
-                improvedRecord = true
+                lastTrialGhost = recorder.result(key: ghostKey, time: roundTime)
+                if personalGhost.map({ roundTime < $0.finishTime }) ?? true {
+                    personalGhost = lastTrialGhost
+                    improvedRecord = true
+                }
             }
         }
         let humans = racers.filter(\.isHuman)
@@ -313,7 +348,7 @@ public final class RaceEngine {
         var controls = input
         controls.steering = clamped(input.steering.isFinite ? input.steering : 0, -1, 1)
         controls.throttle = clamped(input.throttle.isFinite ? input.throttle : 0, 0, 1)
-        if (mode != .freeLaps || campaign != nil) && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
+        if (mode != .freeLaps || campaign != nil || seasonStatus != nil) && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
             // Straight-line stabilization only: no lookahead, obstacle avoidance or corner following.
             // A released control can correct a small wobble, never choose the next turn for the player.
             let previous = track.route[(racer.checkpoint - 1 + track.route.count) % track.route.count]
@@ -328,9 +363,17 @@ public final class RaceEngine {
     }
 
     private func aiInput(for racer: RacerState) -> RaceInput {
-        let style = campaign != nil && !racer.isHuman ? GrandPrixStyle(driverID: racer.driver.id) : nil
+        let style = (campaign != nil || seasonStatus != nil) && !racer.isHuman ? GrandPrixStyle(driverID: racer.driver.id) : nil
         let free = style != nil && hasClearRun(for: racer)
         let steering = routeSteering(for: racer, style: free ? style : nil)
+        if seasonStatus != nil && !racer.isHuman {
+            let tactics = SeasonTactics(racer: racer, rivals: racers, track: track)
+            let ahead = point(onRouteAt: racer.navigationProgress + 240)
+            let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+            let straight = (ahead - racer.position).normalized.dot(forward) > 0.94 && !track.surface(at: ahead).slippery
+            return tactics.input(for: racer, time: roundTime, steering: steering, clear: free,
+                                 straightAhead: straight, difficulty: difficulty)
+        }
         let turn = abs(steering)
         let throttle = turn > 0.85 ? 0.67 : 1.0
         let allowed = !racer.surface.slippery && racer.surface != .ruler
@@ -421,21 +464,26 @@ public final class RaceEngine {
         let onJam = racer.surface == .jam && racer.jumpHeight < 0.15
         let sliding = racer.surface.slippery && racer.jumpHeight < 0.15
         let gap = max(0, (leader?.progress ?? racer.progress) - racer.progress - 180)
-        let catchup = racer.isHuman ? 1 : 1 + min(0.14, gap / 3000)
-        let baseSpeed = (racer.isHuman ? 330.0 : (difficulty == .picnic ? 320.0 : 333.0)) * racer.driver.speed * catchup
+        let special = seasonStatus != nil
+        let speed = special ? SeasonHandling.speed(racer.driver) : racer.driver.speed
+        let grip = special ? SeasonHandling.grip(racer.driver) : racer.driver.grip
+        let catchup = racer.isHuman ? 1 : 1 + min(special ? 0.06 : 0.14, gap / 3000)
+        let rivalSpeed = difficulty == .picnic ? 320.0 : (special ? 339.0 : 333.0)
+        let baseSpeed = (racer.isHuman ? 330.0 : rivalSpeed) * speed * catchup
         let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * (onJam ? 0.48 : racer.surface.rollingSpeedFactor)
         let desiredSpeed = maxSpeed * clamped(input.throttle, 0, 1) * (input.brake ? 0.30 : 1)
         let acceleration = input.brake ? 5.5 : (onJam ? 4.0 : 2.2)
         racer.speed += (desiredSpeed - racer.speed) * min(1, acceleration * dt)
         // A brief manual press must bend the path within the narrow toy roads.
         // Rivals retain their navigation tuning; analog input still scales this rate.
-        let turnRate = (racer.isHuman ? (input.brake ? 4.6 : 3.6) : (input.brake ? 2.9 : 2.2)) * racer.driver.grip
+        let rivalTurn = special && difficulty == .spicy ? 2.45 : 2.2
+        let turnRate = (racer.isHuman ? (input.brake ? 4.6 : 3.6) : (input.brake ? 2.9 : rivalTurn)) * grip
         let turnSpeedFactor = 0.25 + 0.75 * min(1, racer.speed / 160)
         racer.heading += clamped(input.steering, -1, 1) * turnRate * turnSpeedFactor * dt
         racer.heading = atan2(sin(racer.heading), cos(racer.heading))
         let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
         let dryTraction = racer.isHuman ? 14.0 : 8.5
-        let traction = (sliding ? 1.5 : (input.brake ? 3.6 : dryTraction)) * racer.driver.grip
+        let traction = (sliding ? 1.5 : (input.brake ? 3.6 : dryTraction)) * grip
         let targetVelocity = forward * racer.speed
         racer.velocity += (targetVelocity - racer.velocity) * min(1, traction * dt)
         racer.drift = clamped(abs(racer.velocity.normalized.dot(TMVector(x: -forward.y, y: forward.x))), 0, 1)
@@ -463,7 +511,7 @@ public final class RaceEngine {
         }
         updateNavigation(for: &racer)
         let lapFraction = racer.lapProgress.advance(from: start, to: racer.position, on: track)
-        racer.progress = racer.lapProgress.distance(at: racer.position, on: track, freeLaps: mode == .freeLaps)
+        racer.progress = racer.lapProgress.distance(at: racer.position, on: track, freeLaps: mode == .freeLaps && seasonStatus == nil)
         racers[index] = racer
         return racer.completedLaps >= lapsToFinish ? lapFraction : nil
     }
@@ -724,7 +772,7 @@ public final class RaceEngine {
             racer.lapProgress.prepareForGridDeparture()
         }
         racer.navigationProgress = chosenDistance
-        racer.progress = racer.lapProgress.distance(at: position, on: track, freeLaps: mode == .freeLaps)
+        racer.progress = racer.lapProgress.distance(at: position, on: track, freeLaps: mode == .freeLaps && seasonStatus == nil)
         racer.speed = 150
         racer.velocity = TMVector(x: cos(racer.heading), y: sin(racer.heading)) * racer.speed
         racer.isEliminated = false; racer.isFalling = false; racer.fallTime = 0; racer.fallOriginElevation = 0
@@ -771,7 +819,22 @@ public final class RaceEngine {
         if mode.awardsCup { podiums.append(results.filter { !$0.isDNF }.map(\.racerID)) }
         if mode == .championship { scores[winner, default: 0] += 1 }
         phaseTime = 0
-        if !mode.awardsCup {
+        if let status = seasonStatus {
+            let season = SeasonChampionship.current
+            var points = [String: Int]()
+            for result in results {
+                let value = result.rank.map { season.points[$0 - 1] } ?? 0
+                scores[result.racerID, default: 0] += value
+                points[result.racerID] = value
+                cupRanks[result.racerID, default: []].append(result.rank ?? 5)
+            }
+            seasonResults.append(SeasonResult(stageID: status.stageID, points: points,
+                order: results.filter { !$0.isDNF }.map(\.racerID)))
+            if status.standalone || status.index + 1 == season.stages.count {
+                winnerID = standings.first?.id
+                phase = .finished
+            } else { phase = .roundOver }
+        } else if !mode.awardsCup {
             phase = .finished
         } else if mode.isCircuitCup {
             for result in results {

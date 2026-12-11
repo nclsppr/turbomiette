@@ -1,6 +1,8 @@
 import { gameAssetURL } from './asset-url.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
+import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
+import { courseArt } from './course-art.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -61,12 +63,17 @@ function useDiffuseLighting(model) {
   function diffuse(material) {
     if (!material.isMeshStandardMaterial) return material;
     if (converted.has(material)) return converted.get(material);
-    const simple = new T.MeshLambertMaterial();
+    const simple = new T.MeshPhongMaterial();
     T.Material.prototype.copy.call(simple, material);
     simple.color.copy(material.color);
+    simple.userData.studioRoughness=material.roughness;
     simple.emissive.copy(material.emissive);
     simple.emissiveIntensity = material.emissiveIntensity;
     simple.map = material.map;
+    simple.normalMap = material.normalMap;
+    simple.normalScale.copy(material.normalScale).multiplyScalar(.82);
+    simple.shininess = 12 + Math.pow(1 - material.roughness, 2) * 114;
+    simple.specular.setScalar(.012 + (1 - material.roughness) * .095 + material.metalness * .16);
     simple.emissiveMap = material.emissiveMap;
     simple.alphaMap = material.alphaMap;
     converted.set(material, simple);
@@ -98,19 +105,21 @@ function disposeTree(root) {
 }
 
 function contactMaterial() {
-  const size = 32, pixels = new Uint8Array(size * size * 4);
+  const size = 64, pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const r2 = ((x + .5 - size / 2) / (size / 2)) ** 2 + ((y + .5 - size / 2) / (size / 2)) ** 2;
       const i = 4 * (y * size + x);
       pixels.fill(255, i, i + 3);
-      pixels[i + 3] = 155 * Math.max(0, 1 - r2) ** 2;
+      const patch = Math.exp(-5.4 * r2);
+      const tire = Math.exp(-.075 * ((Math.abs(x-31.5)-11)**2+(Math.abs(y-31.5)-14)**2));
+      pixels[i + 3] = Math.min(208, 126 * Math.max(0,1-r2)**2 + 72*patch + 120*tire);
     }
   }
   const map = new T.DataTexture(pixels, size, size);
   map.magFilter = T.LinearFilter;
   map.needsUpdate = true;
-  return new T.MeshBasicMaterial({ color: '#202540', map, transparent: true, depthWrite: false });
+  return new T.MeshBasicMaterial({ color: '#231950', map, transparent: true, depthWrite: false });
 }
 
 function cockpitParts(model) {
@@ -129,10 +138,19 @@ function cockpitParts(model) {
   return { wheel, lamps, materials };
 }
 
-async function raceAssets(state, cameraMode) {
+async function raceAssets(state, cameraMode, light) {
   const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
   if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
-  const loaded = await Promise.allSettled(entries.map(async ([name, path]) => [name, (await loader.loadAsync(files(path + '.glb'))).scene]));
+  const assets = new Map();
+  const loaded = await Promise.allSettled(entries.map(async ([name,path])=>{
+    if (assets.has(path)) return [name,(await assets.get(path)).clone(true)];
+    const asset=loader.loadAsync(files(path+'.glb')).then(async ({scene})=>{
+      await simplifyModel(scene,light);
+      return scene;
+    });
+    assets.set(path,asset);
+    return [name,await asset];
+  }));
   const successful = loaded.filter(item => item.status === 'fulfilled').map(item => item.value);
   // The driver can still race overhead if the optional dashboard is unavailable.
   const failed = loaded.find((item, index) => item.status === 'rejected' && entries[index][0] !== 'cockpit');
@@ -170,7 +188,7 @@ export async function makeRaceRenderer(canvas) {
     /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(gpuName || '');
   if (software) lightProfile = true;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .92;
+  renderer.toneMappingExposure = .98;
   renderer.shadowMap.enabled = !lightProfile;
   renderer.shadowMap.type = T.PCFShadowMap;
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
@@ -183,6 +201,7 @@ export async function makeRaceRenderer(canvas) {
   pixelRatio = software ? Math.min(.6, maxRatio) : lightProfile ? Math.min(1, maxRatio) : maxRatio;
   renderer.setPixelRatio(pixelRatio);
   const target = new T.Vector3(), look = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1), turn = new T.Quaternion();
+  const yaw = new T.Quaternion(), yAxis = new T.Vector3(0,1,0);
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     if (w !== width || h !== height) {
@@ -208,37 +227,40 @@ export async function makeRaceRenderer(canvas) {
     clear();
     const generation = version;
     if (state.duel) mode = 'overhead';
-    const models = await raceAssets(state, mode);
+    const models = await raceAssets(state, mode, lightProfile);
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
-    const profile = lighting[state.track];
+    const profile = lighting[state.track], original=catalog?.tracks.find(t=>t.id===state.track);
+    const circuit=state.seasonTrack ?? original;
+    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile);
     scene.background = new T.Color(profile.sky);
     if (software) {
       for (const model of models.values()) useDiffuseLighting(model);
     } else {
       scene.environment = studioEnvironment(profile);
     }
-    scene.environmentIntensity = .85;
-    const keyLight = new T.DirectionalLight(profile.sun, 2.0);
+    scene.environmentIntensity = .78;
+    const keyLight = new T.DirectionalLight(profile.sun, 2.18);
     keyLight.castShadow = !lightProfile;
     keyLight.shadow.mapSize.set(1024, 1024);
     Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
     keyLight.shadow.bias = -.0004; keyLight.shadow.normalBias = .018;
-    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff5df', '#687491', software ? 1.15 : .42));
-    const fill = new T.DirectionalLight('#accdea', .65); fill.position.set(6, 4, 3); scene.add(fill);
+    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff6ec', '#7b70ac', software ? 1.03 : .39));
+    const fill = new T.DirectionalLight('#bbc1ff', .62);
+    fill.position.set(-profile.direction[0]*6, 3, -profile.direction[2]*6); scene.add(fill);
     const track = models.get('track'), enclosures = [];
     track.traverse(node => {
       if (node.isMesh) { node.receiveShadow = true; node.castShadow = true; }
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
-      if (state.mode === 'freeLaps' && key(node).startsWith('zonerouteguide')) node.visible = false;
+      if ((state.mode === 'freeLaps' || state.seasonTrack) && key(node).startsWith('zonerouteguide')) node.visible = false;
     });
     track.traverse(node => {
       if (/^zone(flatart|routeguide|surroundings)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
     const cars = new Map();
-    const shade = contactMaterial(), patch = new T.PlaneGeometry(.72, .46);
+    const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
     const rescueRim = new T.TorusGeometry(.37, .016, 8, 40);
     rescueRim.rotateX(-Math.PI / 2);
     const beaconGeometry = new T.BoxGeometry(.07, .11, .028);
@@ -262,7 +284,7 @@ export async function makeRaceRenderer(canvas) {
       object.traverse(node => {
         if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
         const name = key(node);
-        if (node.name.toLowerCase().startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone() });
+        if (node.name.toLowerCase().startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone(),front:node.position.x>0 });
         if (headNames.includes(name)) heads.push({ node, rest: node.quaternion.clone() });
         if (name.includes('carbrakelamps')) brakes.push(node);
         if (name.includes('carturboglow')) jets.push(node);
@@ -272,12 +294,17 @@ export async function makeRaceRenderer(canvas) {
         if (!wheels.some(w => w.node === part)) suspension.add(part);
       }
       root.add(suspension);
+      const pivots = [...heads,...wheels].map(part=>part.node);
+      if (lightProfile) {
+        bakePaint(suspension,true,new Set([...pivots,...brakes,...jets]));
+        for(const pivot of pivots)bakePaint(pivot,true);
+      }
+      if (['raid','sprint'].includes(racer.bodyKit)) suspension.add(bodyKit(racer.bodyKit,lightProfile));
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
-      const contact = new T.Mesh(patch, shade);
-      contact.rotation.order = 'YXZ';
-      contact.rotation.x = -Math.PI / 2;
+      const contact = new T.Mesh(patch, shade.clone());
+      contact.rotation.order = 'YZX';
       scene.add(contact);
-      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
+      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
     }
     let ghost;
     if (state.mode === 'timeTrial') {
@@ -291,10 +318,9 @@ export async function makeRaceRenderer(canvas) {
     if (cockpitUnavailable) mode = 'overhead';
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    const circuit = catalog?.tracks.find(t=>t.id===state.track);
     current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, gauges: cockpit && cockpitParts(cockpit),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
-      effects:raceEffects(scene,perspective,state,circuit,lightProfile),
+      effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
       keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
@@ -309,7 +335,8 @@ export async function makeRaceRenderer(canvas) {
     if (race) race.cockpitUnavailable = false;
     if (mode === 'cockpit' && race && !race.cockpit && !race.cockpitPending) {
       race.cockpitPending = true;
-      return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(gltf => {
+      return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(async gltf => {
+        await simplifyModel(gltf.scene,lightProfile);
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
         race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
@@ -341,13 +368,24 @@ export async function makeRaceRenderer(canvas) {
       }
       car.contact.visible = car.pose.visible && !racer.falling;
       car.contact.position.set(car.pose.position.x, racer.height - racer.jumpHeight * .65 + .009, car.pose.position.z);
-      car.contact.rotation.y = racer.heading;
-      car.pose.rotation.set(reduced ? 0 : racer.drift * .055, racer.heading,
+      car.contact.rotation.set(-Math.PI/2,racer.heading,racer.pitch,'YZX');
+      car.contact.material.opacity = 1 - racer.jumpHeight * .74;
+      car.contact.scale.setScalar(1+racer.jumpHeight*.38);
+      car.pose.rotation.set(0, racer.heading,
         racer.pitch + racer.rescueRoll, 'YZX');
       const elapsed = Math.min(dt, .1), airborne = racer.jumpHeight > .02;
-      car.wheelAngle = (car.wheelAngle + elapsed * racer.speed * .14) % (2 * Math.PI);
+      const delta=racer.heading-(car.previousHeading??racer.heading);
+      const rate=elapsed>0?Math.atan2(Math.sin(delta),Math.cos(delta))/elapsed:0;
+      car.previousHeading=racer.heading;
+      const steer=Math.atan2(.31*rate,Math.max(.45,racer.speed/100));
+      car.steering += (T.MathUtils.clamp(steer,-.48,.48)-car.steering)*(1-Math.exp(-elapsed*18));
+      car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / 7.8) % (2 * Math.PI);
       turn.setFromAxisAngle(zAxis, -car.wheelAngle);
-      car.wheels.forEach(wheel => wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest));
+      yaw.setFromAxisAngle(yAxis,car.steering);
+      for (const wheel of car.wheels) {
+        wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest);
+        if (wheel.front) wheel.node.quaternion.premultiply(yaw);
+      }
       if (reduced || racer.falling) { car.compression = 0; car.tilt = 0; }
       else if (elapsed > 0) {
         if (car.airborne && !airborne) car.compression = -.022;
@@ -357,7 +395,11 @@ export async function makeRaceRenderer(canvas) {
         car.tilt += (tilt - car.tilt) * (1 - Math.exp(-elapsed * 12));
       }
       car.airborne = airborne; car.suspension.position.y = car.compression; car.suspension.rotation.z = car.tilt;
+      const targetRoll=T.MathUtils.clamp(-rate*racer.speed*.00014,-.095,.095);
+      car.roll=reduced||airborne||racer.falling?0:T.MathUtils.lerp(car.roll,targetRoll,1-Math.exp(-elapsed*10));
+      car.suspension.rotation.x=car.roll;
       turn.setFromAxisAngle(zAxis, -car.tilt * .7);
+      if(!reduced)turn.premultiply(yaw.setFromAxisAngle(yAxis,car.steering*.45));
       car.heads.forEach(head => head.node.quaternion.multiplyQuaternions(turn, head.rest));
       car.brakes.forEach(node => { node.visible = racer.speed > 10 && car.lastSpeed - racer.speed > 90 * dt; });
       car.jets.forEach(node => { node.visible = racer.boosting; });
@@ -390,6 +432,7 @@ export async function makeRaceRenderer(canvas) {
       overview.top = c.height / 2; overview.bottom = -overview.top;
       overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
     }
+    current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,lightProfile);
     if (state.phase === 'roundOver' && current.nextTrack) {
       current.prefetch = prefetchTrack(current.nextTrack);

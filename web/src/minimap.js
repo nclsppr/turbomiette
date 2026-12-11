@@ -9,9 +9,9 @@ export function makeMinimap(canvas, catalog) {
     canvas.hidden=!visible;
     if (!visible || !ctx || !bg) return;
     const free = state.mode === 'freeLaps';
-    const layout = state.track + ':' + free;
+    const layout = state.seasonStatus?.signature ?? (state.track + ':' + free);
     if (active !== layout) {
-      circuit = catalog.tracks.find(track=>track.id===state.track);
+      circuit = state.seasonTrack ?? catalog.tracks.find(track=>track.id===state.track);
       if (!circuit?.route?.length) return;
       active=layout;
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];

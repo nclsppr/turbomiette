@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-let exports = ["catalog", "ghost_key", "valid_ghost", "start", "resume", "step", "meta", "next", "ghost", "input_buffer", "json_length", "frame_count", "boost_start_charge"]
+let exports = ["catalog", "ghost_key", "valid_ghost", "valid_resume", "last_trial", "start", "resume", "step", "meta", "next", "ghost", "input_buffer", "json_length", "frame_count", "boost_start_charge"]
 let package = Package(
     name: "TurboMietteBrowser",
     platforms: [.macOS(.v15)],

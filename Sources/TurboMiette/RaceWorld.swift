@@ -26,6 +26,7 @@ final class RaceWorld {
     private var cameraSubjects: [TMVector] = []
     private var vehicleMotion: [String: VehicleMotion] = [:]
     private var lampReferences: [String: (brake: Entity?, turbo: Entity?)] = [:]
+    private var lampStates: [String: (brake: Bool, turbo: Bool)] = [:]
     private var previousSpeeds: [String: Double] = [:]
     private var racingVFX: RacingVFX?
     private var fireworks: RaceFireworks?
@@ -49,15 +50,23 @@ final class RaceWorld {
     private var rescueMarkers: [String: Entity] = [:]
     private var roofMarkers: [String: Entity] = [:]
 
+    private var playerKit = ""
+    // Cosmetic additions belong to the local driver only. A guest, rival or
+    // unrecognised inventory entry always keeps the original silhouette.
+    func setBodyKits(_ kits: [String]) {
+        playerKit = kits.first ?? ""
+    }
+
     func build(engine: RaceEngine) {
-        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.mode != .freeLaps || engine.grandPrixStatus != nil)
+        let guided = engine.mode != .freeLaps || engine.grandPrixStatus != nil || engine.seasonStatus != nil
+        let table = WorldArt.makeTable(track: engine.track, showRoute: guided, finishLabel: L("FIN"))
         root.addChild(table)
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
         if localPlayerCount == 1, let player = engine.player {
-            let enclosure = FirstPersonTrackArt.make(track: engine.track)
+            let enclosure = FirstPersonTrackArt.make(track: engine.track, finishLabel: L("FIN"))
             root.addChild(enclosure)
             firstPersonTrack = enclosure
-            let instruments = CockpitArt(driver: player.driver)
+            let instruments = CockpitArt(driver: player.driver, bodyKit: playerKit)
             instruments.root.isEnabled = false
             camera.addChild(instruments.root)
             cockpit = instruments
@@ -70,6 +79,7 @@ final class RaceWorld {
         root.addChild(camera)
         for racer in engine.racers {
             let car = WorldArt.makeCar(driver: racer.driver)
+            if racer.isPlayer { RacingCarPolish.install(bodyKit: playerKit, on: car) }
             car.name = racer.id
             root.addChild(car)
             cars[racer.id] = car
@@ -210,6 +220,13 @@ final class RaceWorld {
                 StudioLighting.setConservingEffects(conserve, on: root, cameraMode: effectiveCameraMode)
             }
         }
+        // The results screen can stay open indefinitely. Once the final
+        // motion and lighting have settled, avoid rewriting every entity.
+        // Explicit resize/camera changes and the next grid always resync.
+        if dt > 0, engine.phase == .roundOver || engine.phase == .finished,
+           engine.phaseTime > 1.2, !fireworksAreActive, (racingVFX?.activeParticleCount ?? 0) == 0,
+           celebrationExposure == 0, installedExposure == 0,
+           effectiveCameraMode == cameraMode.effectiveMode(localPlayerCount: localPlayerCount) { return }
         kitchenAmbience?.paused = engine.paused
         kitchenAmbience?.reduceMotion = reduceMotion || conserveEffects
         kitchenAmbience?.update(dt: dt)
@@ -278,8 +295,12 @@ final class RaceWorld {
                 let slowing = dt > 0 && racer.speed > 10 &&
                     (previousSpeeds[racer.id] ?? racer.speed) - racer.speed > 90 * dt
                 let braking = racer.playerIndex.map { self.braking[$0] && engine.phase == .racing && !racer.isFinished } ?? slowing
-                RacingCarPolish.update(brakeLamps: lamps.brake, turboGlow: lamps.turbo,
-                    boosting: racer.isBoosting, braking: braking)
+                let previous = lampStates[racer.id]
+                if previous?.brake != braking || previous?.turbo != racer.isBoosting {
+                    RacingCarPolish.update(brakeLamps: lamps.brake, turboGlow: lamps.turbo,
+                        boosting: racer.isBoosting, braking: braking)
+                    lampStates[racer.id] = (braking, racer.isBoosting)
+                }
             }
             previousSpeeds[racer.id] = racer.speed
             if let marker = roofMarkers[racer.id] {
@@ -306,7 +327,8 @@ final class RaceWorld {
             let blend = Float(1 - exp(-min(dt, 0.1) * 5))
             celebrationExposure += (target - celebrationExposure) * blend
             if target == 0, abs(celebrationExposure) < 0.008 { celebrationExposure = 0 }
-            if abs(celebrationExposure - installedExposure) > 0.008,
+            let settling = celebrationExposure == 0 && installedExposure != 0
+            if settling || abs(celebrationExposure - installedExposure) > 0.008,
                var curve = camera.components[ToneMappingComponent.self] {
                 curve.exposure = celebrationExposure
                 camera.components.set(curve)
@@ -318,6 +340,7 @@ final class RaceWorld {
     func prepareGhost(engine: RaceEngine) {
         guard ghostCar == nil, engine.referenceTime != nil, let player = engine.player else { return }
         let ghost = WorldArt.makeCar(driver: player.driver)
+        RacingCarPolish.install(bodyKit: playerKit, on: ghost)
         ghost.name = "Personal best ghost"
         let material = UnlitMaterial(color: TMNativeColor(red: 0.40, green: 0.94, blue: 1, alpha: 1))
         func tint(_ entity: Entity) {
@@ -363,7 +386,8 @@ final class RaceWorld {
     func effect(event: RaceEvent, engine: RaceEngine) -> Bool {
         guard !reduceMotion, let racer = engine.racers.first(where: { $0.id == event.racerID }) else { return false }
         if event.kind == .finishedRacer || event.kind == .roundWon {
-            let champion = event.kind == .roundWon && engine.phase == .finished && engine.mode.awardsCup
+            let awardsCup = engine.mode.awardsCup || engine.seasonStatus?.standalone == false
+            let champion = event.kind == .roundWon && engine.phase == .finished && awardsCup
             guard event.kind == .roundWon || racer.isHuman else { return false }
             if champion {
                 guard !celebratedChampionship else { return false }
@@ -437,7 +461,7 @@ struct KitchenIllustration: View {
 
 struct TrackPreview: View {
     var track: BreakfastTrack = .standard
-    var body: some View { TableShowcase(overview: true, track: track).id(track.id).clipShape(RoundedRectangle(cornerRadius: 24)) }
+    var body: some View { TableShowcase(overview: true, track: track).id(track.specialStageID ?? track.id).clipShape(RoundedRectangle(cornerRadius: 24)) }
 }
 
 struct TableShowcase: View {
@@ -451,7 +475,7 @@ struct TableShowcase: View {
         GeometryReader { geometry in
             RealityView { content in
                 content.camera = .virtual
-                let root = WorldArt.makeTable(track: track)
+                let root = WorldArt.makeTable(track: track, finishLabel: L("FIN"))
                 addLighting(to: root)
                 let camera = Entity()
                 var projection = OrthographicCameraComponent()
@@ -521,16 +545,63 @@ struct DriverAvatar: View {
     }
 }
 
+/// One turn per selection. Unsubscribe after the car returns to the
+/// three-quarter pose, including when a garage sheet is dismissed mid-turn.
+@MainActor
+private final class DisplayTurntable {
+    var subscription: EventSubscription?
+    private var seconds = 0.0
+
+    func update(car: Entity, dt: Double) {
+        guard dt.isFinite, dt > 0 else { return }
+        seconds += min(dt, 0.1)
+        let progress = min(1.0, max(0, seconds - 0.45) / 6.4)
+        let ease = progress * progress * (3 - 2 * progress)
+        car.orientation = simd_quatf(angle: Float(ease) * 2 * .pi, axis: [0, 1, 0])
+        if progress >= 1 { stop() }
+    }
+
+    func stop() {
+        subscription?.cancel()
+        subscription = nil
+        seconds = 0
+    }
+}
+
 struct CarShowcase: View {
     let index: Int
+    var bodyKit: String = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("hud.comfort") private var comfort = false
+    @State private var turntable = DisplayTurntable()
+    private static let disc = MeshResource.generateCylinder(height: 1, radius: 0.5)
+
+    private func pedestal(_ root: Entity) {
+        let accent = RacingCarPolish.colors(for: bodyKit)?.accent ?? 0xFFD06B
+        func layer(_ diameter: Float, _ height: Float, _ center: Float, _ color: UInt32, _ gloss: Float) {
+            let paint = RacingCarPolish.paint(color, roughness: gloss, metallic: 0.46)
+            let tier = ModelEntity(mesh: Self.disc, materials: [paint])
+            tier.position.y = center
+            tier.scale = [diameter, height, diameter]
+            root.addChild(tier)
+        }
+        layer(0.85, 0.037, -0.052, 0x1C244F, 0.27)
+        layer(0.847, 0.012, -0.028, accent, 0.19)
+        layer(0.823, 0.024, -0.012, 0x464F83, 0.28)
+        layer(0.742, 0.003, 0.001, 0x9FABD5, 0.38)
+    }
+
     var body: some View {
         RealityView { content in
             content.camera = .virtual
             let root = Entity()
-            root.addChild(WorldArt.makeCar(driver: Driver.roster[index]))
-            let plinth = ModelEntity(mesh: .generateBox(size: [0.82, 0.055, 0.56], cornerRadius: 0.08), materials: [SimpleMaterial(color: nativeColor(0xE8F5FF), roughness: 0.7, isMetallic: false)])
-            plinth.position.y = -0.035
-            root.addChild(plinth)
+            let car = WorldArt.makeCar(driver: Driver.roster[index])
+            RacingCarPolish.install(bodyKit: bodyKit, on: car)
+            root.addChild(car)
+            pedestal(root)
+            #if targetEnvironment(simulator)
+            StudioLighting.prepareSimulatorMaterials(in: root)
+            #endif
             addLighting(to: root)
             let camera = Entity()
             var projection = OrthographicCameraComponent()
@@ -538,19 +609,32 @@ struct CarShowcase: View {
             projection.scaleDirection = .vertical
             projection.near = 0.01; projection.far = 10
             camera.components.set(projection)
-            camera.look(at: [0, 0.1, 0], from: [0.8, 0.8, 1.1], relativeTo: nil)
+            camera.look(at: [0, 0.090, 0], from: [0.96, 0.75, 1.08], relativeTo: nil)
             root.addChild(camera)
             content.add(root)
-            await StudioLighting.prepareEnvironment(on: root)
-            content.renderingEffects.cameraGrain = .disabled
+            turntable.stop()
             #if !targetEnvironment(simulator)
+            if !reduceMotion && !comfort {
+                let display = turntable
+                display.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak display, weak car] event in
+                    MainActor.assumeIsolated {
+                        if let car { display?.update(car: car, dt: event.deltaTime) }
+                    }
+                }
+            }
             content.renderingEffects.antialiasing = .multisample4X
             #endif
+            content.renderingEffects.cameraGrain = .disabled
+            content.renderingEffects.motionBlur = .disabled
+            await StudioLighting.prepareEnvironment(on: root)
         }
-        .background(Palette.mint.opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
+        .id("\(index)-\(bodyKit)-\(reduceMotion || comfort)")
+        .onDisappear { turntable.stop() }
+        .background(RadialGradient(colors: [Color(hex: 0x5767CB), Color(hex: 0x212B68), Color(hex: 0x131940)],
+                                   center: .center, startRadius: 0, endRadius: 195))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
-        .accessibilityLabel("Le bolide de \(Driver.roster[index].name) en trois dimensions")
+        .accessibilityLabel(L("Le bolide de \(Driver.roster[index].name) en trois dimensions"))
     }
 }
 
@@ -563,7 +647,7 @@ struct RaceDriverBadges: View {
                 ForEach(session.engine.racers.filter { $0.isHuman && !$0.isFalling && !$0.isFinished }) { racer in
                     let point = session.world.screenPoint(for: racer, engine: session.engine, size: geometry.size)
                     let fontSize = max(11, min(30, geometry.size.height * 0.027)) * (session.preferences.largeText ? 1.2 : 1)
-                    Text(racer.isPlayer ? "J1" : "J2")
+                    Text(L(racer.isPlayer ? "J1" : "J2"))
                         .font(.system(size: fontSize, weight: .black, design: .rounded))
                         .foregroundStyle(Palette.ink)
                         .padding(.horizontal, 6).padding(.vertical, 2)

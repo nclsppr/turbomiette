@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'TurboMiette.xcodeproj'
 BUNDLE = 'fr.pieper.turbomiette'
+TRANSLATIONS = ROOT / 'Sources/TurboMiette/Translations.json'
 TV_PROFILES = ['ExtendedGamepad', 'DirectionalGamepad', 'MicroGamepad']
 TRACKS = ['breakfast', 'unicorn-bedroom', 'garage-workshop',
           'sandbox-square', 'forest-picnic', 'christmas-garden']
@@ -97,6 +98,8 @@ def check_brand():
 def check_sources():
     check_brand()
     check_tv(plist(ROOT / 'Resources/Info-tvOS.plist'))
+    translations = json.loads(TRANSLATIONS.read_text())
+    require(translations.get('exact') and translations.get('phrases'), 'Translation catalog missing')
     pbx = (PROJECT / 'project.pbxproj').read_text()
     require(pbx.count('ASSETCATALOG_COMPILER_APPICON_NAME = TurboMietteTV;') == 2 and
             'TV.xcassets in Resources' in pbx, 'Missing tvOS brand catalog in project')
@@ -157,6 +160,10 @@ def check_contents(archive, platform, build, privacy):
     else:
         require(info.get('CFBundleIconName') or info.get('CFBundleIconFile'), 'Missing Mac icon')
     require(plist(resources / 'PrivacyInfo.xcprivacy') == privacy, 'Privacy manifest changed')
+    require({'fr', 'en'}.issubset(info.get('CFBundleLocalizations', [])) and
+            (resources / 'Translations.json').is_file() and
+            digest(resources / 'Translations.json') == digest(TRANSLATIONS),
+            'Missing or stale bilingual catalog')
     for source in (ROOT / 'web/public/audio').glob('*.m4a'):
         require(digest(source) == digest(resources / 'audio' / source.name), 'Audio mismatch '+source.name)
     executable = base / 'MacOS' / scheme if platform == 'macos' else base / scheme

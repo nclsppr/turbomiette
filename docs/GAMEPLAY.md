@@ -1,10 +1,13 @@
 # Turbo Miette — règles et pilotage
 
-Le jeu propose six circuits, huit personnages, un Grand Prix de six chapitres, trois coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Le contre-la-montre propose un classement partagé sur le web et les apps Apple.
+Le jeu propose six circuits, trois tracés de saison, huit personnages, un Grand Prix de six chapitres, trois coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Le contre-la-montre propose un classement partagé sur le web et les apps Apple.
 
 ## Choisir une épreuve
 
-Dans le sélecteur de circuit, le menu **Épreuve** propose cinq formats.
+Ouvre le menu **Épreuve** du garage web. Sur Apple, les tracés spéciaux et le tutoriel sont dans **Saison et collection**.
+
+- **Coupe des flocons**. Affronte trois rivaux sur Seau express, Le grand détour et Étoile polaire. Chaque tracé comporte deux tours. Les places valent 5, 3, 2 et 1 point, un abandon vaut zéro. Une égalité se joue sur la manche la plus récente. Enchaîne les trois manches dans la même session.
+- **Épreuve spéciale**. Choisis l’un des trois nouveaux tracés et termine la course pour obtenir Raid. Sprint se gagne en finissant la saison. Ces habillages se débloquent aussi à trois et neuf étoiles. [Tous les succès et les commandes](PHASE-6.md)
 
 - **Championnat**. Choisis une pièce. Chaque victoire de manche rapporte un point. Le premier pilote à trois points gagne la coupe.
 - **Coupe de la maison**. Les quatre mêmes pilotes enchaînent la cuisine, la chambre et le garage, en solo ou en duel. Chaque arrivée rapporte 4, 3, 2 ou 1 point, selon le rang. Un abandon de l’IA rapporte zéro. Le plus grand total remporte la coupe. En cas d’égalité, le classement de la dernière manche départage les pilotes, puis celui de la précédente.
@@ -146,6 +149,8 @@ Dans ce mode solo, la trajectoire est libre. Les portes restent obligatoires pou
 
 En duel, la grille fait tourner les deux joueurs ensemble, avec inversion de couloir et changement de rangée. Une manche attend toujours les deux arrivées. Une perte de manette suspend la conduite. Sur le web, une pression sur Options avec le stick relâché permet de reprendre la place vacante. À deux, les touches de J2 sont J/L, M et N sur clavier. En AZERTY, le jeu accepte aussi la touche physique à droite de L pour le frein.
 
-Une sauvegarde par profil principal et par épreuve à manches conserve la prochaine grille. Le moteur vérifie l’itinéraire, les pilotes, les podiums, la graine et les points. Une manche interrompue repart de sa grille. Le contre-la-montre conserve ses règles et ses fantômes par pilote du jeu, circuit et difficulté sur l’appareil. Les profils locaux ne créent aucun compte réseau.
+Dans le championnat et les coupes de la maison et en promenade, une sauvegarde par profil principal et par épreuve conserve la prochaine grille. Le moteur vérifie l’itinéraire, les pilotes, les podiums, la graine et les points. Une manche interrompue repart de sa grille. Le contre-la-montre conserve ses règles et ses fantômes par pilote du jeu, circuit et difficulté sur l’appareil. Les profils locaux ne créent aucun compte réseau.
 
 Dans le navigateur, le défi de la semaine change le lundi à minuit UTC. Un défi reçu par lien propose un temps personnel sur un autre appareil. Ouvre le lien, sélectionne **Défi reçu**, puis prends le départ. Ce temps n’a pas valeur de record vérifié. Seul le bouton de publication du contre-la-montre envoie un résultat au classement.
+
+Sur le web, sur iPhone, iPad ou Mac, tu peux aussi transmettre un fichier `.tmghost` à un ami pour qu’il affronte ta trajectoire, porte après porte. La course qui utilise ce fichier se joue hors classement. Ton record personnel reste intact. [Partage, transferts et limites](PHASE-6.md)

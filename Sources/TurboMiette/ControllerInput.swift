@@ -51,8 +51,9 @@ final class ControllerInput {
                                           digital: Double(pad.dpad.xAxis.value),
                                           deadZone: preferences.deadZone, sensitivity: preferences.sensitivity)
             let input = RaceInput(steering: steering,
-                                  brake: pad.buttonB.isPressed || pad.leftTrigger.value >= 0.35,
-                                  boost: pad.buttonA.isPressed)
+                                  brake: (preferences.invertPad ? pad.buttonA : pad.buttonB).isPressed
+                                      || pad.leftTrigger.value >= 0.35,
+                                  boost: (preferences.invertPad ? pad.buttonB : pad.buttonA).isPressed)
             let name: String
             if pad is GCDualSenseGamepad { name = "DualSense" }
             else if pad is GCDualShockGamepad { name = "DUALSHOCK 4" }

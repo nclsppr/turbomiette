@@ -6,12 +6,75 @@ enum LocalPlayer: String, CaseIterable, Codable {
     case one = "J1", two = "J2", guest = "Invité"
 }
 
+enum BodyKit: String, CaseIterable, Codable {
+    case standard, raid, sprint
+
+    var name: String {
+        switch self {
+        case .standard: "Original"
+        case .raid: "Raid"
+        case .sprint: "Sprint"
+        }
+    }
+
+    var requirement: String {
+        switch self {
+        case .standard: "Carrosserie d’origine"
+        case .raid: "Termine une spéciale ou gagne 3 étoiles."
+        case .sprint: "Termine une saison ou gagne 9 étoiles."
+        }
+    }
+}
+
+enum Achievement: String, CaseIterable {
+    case podium = "Premier podium"
+    case three = "Trois étoiles"
+    case nine = "Neuf étoiles"
+    case eighteen = "Dix-huit étoiles"
+    case cup = "Première coupe gagnée"
+    case stage = "Première spéciale terminée"
+    case season = "Saison terminée"
+    case champion = "Saison gagnée"
+}
+
 struct DriverHistory: Codable {
     var cups = 0
     var gold = 0
     var silver = 0
     var bronze = 0
     var objectives: Set<String> = []
+
+    // Optional for v1 books created before the first season.
+    var stageIDs: Set<String>?
+    var seasonIDs: Set<String>?
+    var championIDs: Set<String>?
+    var selectedKit: BodyKit?
+
+    var achievements: Set<Achievement> {
+        var result = Set<Achievement>()
+        if gold > 0 || silver > 0 || bronze > 0 { result.insert(.podium) }
+        if objectives.count >= 3 { result.insert(.three) }
+        if objectives.count >= 9 { result.insert(.nine) }
+        if objectives.count == 18 { result.insert(.eighteen) }
+        if cups > 0 { result.insert(.cup) }
+        if stageIDs?.isEmpty == false { result.insert(.stage) }
+        if seasonIDs?.isEmpty == false { result.insert(.season) }
+        if championIDs?.isEmpty == false { result.insert(.champion) }
+        return result
+    }
+
+    func unlocked(_ kit: BodyKit) -> Bool {
+        switch kit {
+        case .standard: true
+        case .raid: achievements.contains(.stage) || objectives.count >= 3
+        case .sprint: achievements.contains(.season) || objectives.count >= 9
+        }
+    }
+
+    var equipped: BodyKit {
+        guard let selectedKit, unlocked(selectedKit) else { return .standard }
+        return selectedKit
+    }
 
     var badge: String {
         switch objectives.count {
@@ -79,6 +142,20 @@ final class LocalCareer {
         var valid: Bool {
             let knownGoals = Set(GrandPrixChapter.all.flatMap { $0.objectives.map(\.id) })
             let counters = [familyCups] + history.values.flatMap { [$0.gold, $0.silver, $0.bronze, $0.cups] }
+            // Keep historical layouts valid when a new season becomes current.
+            let stages = Set(SeasonChampionship.current.stages.map(\.id))
+                .union(["seau-express", "grand-detour", "etoile-polaire"])
+            let seasons: Set<String> = ["flocons-01", SeasonChampionship.current.id]
+            guard Set(history.keys).isSubset(of: [LocalPlayer.one.rawValue, LocalPlayer.two.rawValue]),
+                  Set(saves.map(\.id)).count == saves.count,
+                  Set(saves.map({ ($0.players.first?.rawValue ?? "") + $0.state.mode })).count == saves.count else { return false }
+            for stats in history.values {
+                guard (stats.stageIDs ?? []).isSubset(of: stages),
+                      (stats.seasonIDs ?? []).isSubset(of: seasons),
+                      (stats.championIDs ?? []).isSubset(of: stats.seasonIDs ?? []),
+                      (stats.championIDs?.count ?? 0) <= stats.cups,
+                      stats.unlocked(stats.selectedKit ?? .standard) else { return false }
+            }
             return counters.allSatisfy { (0...Int.max / 2).contains($0) }
                 && history.values.allSatisfy { $0.objectives.isSubset(of: knownGoals) }
                 && saves.count <= 6 && saves.allSatisfy(\.valid)
@@ -91,6 +168,7 @@ final class LocalCareer {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        hasPrevious = defaults.data(forKey: Self.key + ".priorImport") != nil
         for key in [Self.key, Self.key + ".backup"] {
             if let data = defaults.data(forKey: key),
                let saved = try? JSONDecoder().decode(Book.self, from: data), saved.valid {
@@ -118,6 +196,51 @@ final class LocalCareer {
         book.saves.filter { $0.players.first == player }
     }
 
+    func equip(_ kit: BodyKit, for player: LocalPlayer) {
+        guard player != .guest, history(player).unlocked(kit) else { return }
+        var updated = book
+        updated.history[player.rawValue, default: DriverHistory()].selectedKit = kit
+        persist(updated)
+    }
+
+    private struct Archive: Codable {
+        let version: Int
+        let book: Book
+    }
+
+    func archive() throws -> Data {
+        try JSONEncoder().encode(Archive(version: 1, book: book))
+    }
+
+    private func decodeArchive(_ data: Data) -> Book? {
+        guard data.count <= 256 * 1024,
+              let archive = try? JSONDecoder().decode(Archive.self, from: data),
+              archive.version == 1, archive.book.valid else { return nil }
+        return archive.book
+    }
+
+    func preview(_ data: Data) -> Int? { decodeArchive(data)?.familyCups }
+    private(set) var hasPrevious = false
+    func restore(_ data: Data) -> Bool {
+        guard let replacement = decodeArchive(data), let current = try? archive() else { return false }
+        let key = Self.key + ".priorImport"
+        defaults.set(current, forKey: key)
+        guard defaults.data(forKey: key) == current else { return false }
+        hasPrevious = true
+        persist(replacement, requireStorage: true)
+        return warning == nil
+    }
+
+    func undoRestore() -> Bool {
+        let key = Self.key + ".priorImport"
+        guard let data = defaults.data(forKey: key), let current = decodeArchive(data) else { return false }
+        persist(current, requireStorage: true)
+        guard warning == nil else { return false }
+        defaults.removeObject(forKey: key)
+        hasPrevious = false
+        return true
+    }
+
     fileprivate func apply(_ engine: RaceEngine, id: UUID, players: [LocalPlayer]) {
         guard let primary = players.first else { return }
         var updated = book
@@ -140,7 +263,17 @@ final class LocalCareer {
             guard let index = racer.playerIndex, players.indices.contains(index), players[index] != .guest else { continue }
             let key = players[index].rawValue
             var stats = updated.history[key] ?? DriverHistory()
-            if engine.phase == .finished, engine.mode.awardsCup, racer.id == engine.winnerID {
+            let seasonal = engine.seasonStatus?.standalone == false
+            if let status = engine.seasonStatus, racer.isFinished {
+                stats.stageIDs = (stats.stageIDs ?? []).union([status.stageID])
+                if seasonal && engine.phase == .finished {
+                    stats.seasonIDs = (stats.seasonIDs ?? []).union([status.seasonID])
+                    if racer.id == engine.winnerID {
+                        stats.championIDs = (stats.championIDs ?? []).union([status.seasonID])
+                    }
+                }
+            }
+            if engine.phase == .finished, engine.mode.awardsCup || seasonal, racer.id == engine.winnerID {
                 stats.cups += 1
                 updated.familyCups += 1
             }
@@ -157,16 +290,23 @@ final class LocalCareer {
             }
             updated.history[key] = stats
         }
+        persist(updated)
+    }
+
+    private func persist(_ updated: Book, requireStorage: Bool = false) {
         guard let data = try? JSONEncoder().encode(updated) else {
             warning = "Sauvegarde impossible sur cet appareil."
             return
         }
         defaults.set(data, forKey: Self.key)
-        book = updated
         if defaults.data(forKey: Self.key) == data {
+            book = updated
             defaults.set(data, forKey: Self.key + ".backup")
             warning = nil
+        } else if requireStorage {
+            warning = "Sauvegarde impossible sur cet appareil."
         } else {
+            book = updated
             warning = "Progression conservée pour cette session seulement."
         }
     }
@@ -176,6 +316,7 @@ final class LocalCareer {
 final class CareerRun {
     let players: [LocalPlayer]
     let advance: (() -> Void)?
+    private(set) var rewards: [(LocalPlayer, String)] = []
     private let id: UUID
     private var lastRound: Int
     private let store: LocalCareer
@@ -194,6 +335,66 @@ final class CareerRun {
               engine.roundNumber > lastRound else { return }
         lastRound = engine.roundNumber
         let participants = players.prefix(engine.racers.filter(\.isHuman).count)
+        let prior = participants.map { store.history($0) }
         store.apply(engine, id: id, players: Array(participants))
+        rewards.removeAll()
+        for (player, before) in zip(participants, prior) where player != .guest {
+            let after = store.history(player)
+            for kit in BodyKit.allCases where !before.unlocked(kit) && after.unlocked(kit) {
+                rewards.append((player, kit.name))
+            }
+            for item in Achievement.allCases where !before.achievements.contains(item) && after.achievements.contains(item) {
+                rewards.append((player, item.rawValue))
+            }
+        }
+    }
+}
+
+/// The challenge chooses its own compatible circuit, driver and rules. It never
+/// becomes a personal record, a ranked run or a source of medals.
+struct GhostChallenge {
+    let driver: Driver
+    let track: BreakfastTrack
+    let difficulty: RaceDifficulty
+    let ghost: RaceGhost
+
+    init?(_ data: Data) {
+        guard data.count <= 2 * 1024 * 1024,
+              let ghost = try? JSONDecoder().decode(RaceGhost.self, from: data) else { return nil }
+        for track in BreakfastTrack.allCircuits {
+            for driver in Driver.roster {
+                for difficulty in RaceDifficulty.allCases {
+                    let key = RaceGhost.storageKey(trackID: track.id, driverID: driver.id, difficulty: difficulty)
+                    guard ghost.key == key else { continue }
+                    guard ghost.valid(for: key, splitCount: track.lapsToFinish * (track.checkpoints.count + 1)) else { return nil }
+                    self.ghost = ghost
+                    self.driver = driver
+                    self.track = track
+                    self.difficulty = difficulty
+                    return
+                }
+            }
+        }
+        return nil
+    }
+}
+
+struct DrivingLesson {
+    enum Step: Int, CaseIterable {
+        case left, right, brake, boost, gate, lap, complete
+    }
+    private(set) var step = Step.left
+    var complete: Bool { step == .complete }
+
+    mutating func observe(_ input: RaceInput, player: RacerState) {
+        switch step {
+        case .left where input.steering > 0.15: step = .right
+        case .right where input.steering < -0.15: step = .brake
+        case .brake where input.brake: step = .boost
+        case .boost where player.isBoosting: step = .gate
+        case .gate where player.passedCheckpoints > 0 || player.completedLaps > 0: step = .lap
+        case .lap where player.completedLaps > 0: step = .complete
+        default: break
+        }
     }
 }

@@ -21,23 +21,23 @@ struct ResultCelebration: View {
         VStack(spacing: compact ? 8 : 14) {
             ScrollView {
                 VStack(spacing: compact ? 8 : 14) {
-                    Text(isChampion ? "LE GRAND COQUETIER D’OR !" : "UNE MIETTE D’AVANCE.")
+                    Text(L(isChampion ? "LE GRAND COQUETIER D’OR !" : "UNE MIETTE D’AVANCE."))
                         .font(.system(size: compact ? 11 : 12, weight: .black, design: .rounded))
                         .tracking(1.5).foregroundStyle(Palette.yellow)
                     if compact {
                         HStack(alignment: .top, spacing: 18) {
                             VStack(spacing: 3) {
                                 artwork.frame(height: 98)
-                                Text(driver?.name ?? "Toute la tablée")
+                                Text(L(driver?.name ?? "Toute la tablée"))
                                     .font(.system(size: 20, weight: .black, design: .rounded))
                                     .minimumScaleFactor(0.8)
-                                Text(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT")
+                                Text(L(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT"))
                                     .font(.system(size: 9, weight: .black, design: .rounded)).foregroundStyle(Palette.yellow)
                             }.frame(width: 170)
                             ranking
                         }
                         if availableHeight >= 350 {
-                            Text("« \(victoryLine) »")
+                            Text("« \(L(victoryLine)) »")
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .multilineTextAlignment(.center)
                         }
@@ -46,6 +46,7 @@ struct ResultCelebration: View {
                         winnerCopy
                         ranking
                     }
+                    AchievementRibbon(session: session)
                     RaceReplay(session: session)
                 }
                 .frame(maxWidth: .infinity)
@@ -126,10 +127,10 @@ struct ResultCelebration: View {
 
     private var winnerCopy: some View {
         VStack(alignment: compact ? .leading : .center, spacing: 6) {
-            Text(driver?.name ?? "Toute la tablée")
+            Text(L(driver?.name ?? "Toute la tablée"))
                 .font(.system(size: compact ? 25 : 34, weight: .black, design: .rounded))
                 .minimumScaleFactor(0.8)
-            Text(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT")
+            Text(L(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT"))
                 .font(.system(size: compact ? 11 : 12, weight: .black, design: .rounded))
                 .foregroundStyle(Palette.yellow)
             HStack(spacing: 5) {
@@ -138,8 +139,8 @@ struct ResultCelebration: View {
                         .font(.system(size: compact ? 12 : 15, weight: .bold))
                         .foregroundStyle(index < points ? Palette.yellow : Palette.paper.opacity(0.4))
                 }
-            }.accessibilityElement(children: .ignore).accessibilityLabel("\(points) points sur 3")
-            Text("« \(victoryLine) »")
+            }.accessibilityElement(children: .ignore).accessibilityLabel(L("\(points) points sur 3"))
+            Text("« \(L(victoryLine)) »")
                 .font(.system(size: compact ? 13 : 15, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(compact ? .leading : .center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -164,12 +165,12 @@ struct ResultCelebration: View {
     private var actions: some View {
         VStack(spacing: 12) {
             if isChampion {
-                Button("ON REMET LE COUVERT", action: onExit)
+                Button(L("ON REMET LE COUVERT"), action: onExit)
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playAgainButton")
             } else {
-                Button("MANCHE SUIVANTE", action: onNextRound)
+                Button(L("MANCHE SUIVANTE"), action: onNextRound)
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
-                Button("Retour au garage", action: onExit).font(.caption)
+                Button(L("Retour au garage"), action: onExit).font(.caption)
                     .foregroundStyle(Palette.paper)
             }
         }
@@ -208,12 +209,7 @@ struct CelebrationArtwork: View {
             let entrance = reduceMotion ? 1 : CelebrationMotion.bounce(time)
             let prize = reduceMotion ? 1 : CelebrationMotion.bounce(time, delay: 0.18)
             ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [Color(hex: 0x557BFF), Palette.electric, Palette.cobalt],
-                                         center: .topLeading, startRadius: 0, endRadius: side * 0.72))
-                    .frame(width: side * 0.79, height: side * 0.79)
-                    .overlay(Circle().strokeBorder(Palette.cyan.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [4, 7])))
-                    .overlay(Circle().strokeBorder(Palette.paper.opacity(0.13), lineWidth: 1).padding(7))
+                rosette(side: side, time: time)
                     .scaleEffect(0.92 + entrance * 0.08)
                 if !reduceMotion { CerealConfetti(elapsed: time, champion: isChampion) }
                 podium(side: side)
@@ -237,11 +233,17 @@ struct CelebrationArtwork: View {
                     }
                 }
                     .frame(width: side * 0.37, height: side * 0.45)
+                    .shadow(color: Color(hex: 0x271859).opacity(0.48), radius: 2, y: 4)
+                    .overlay(alignment: .topTrailing) {
+                        if isChampion || medal != nil {
+                            gleam(side: side, time: time).offset(x: -side * 0.05, y: side * 0.04)
+                        }
+                    }
                     .rotationEffect(.degrees(reduceMotion ? -8 : -8 + 24 * (1 - prize)))
                     .scaleEffect(0.65 + prize * 0.35)
                     .offset(x: side * 0.32, y: side * 0.12 + (1 - prize) * 28)
                 if isChampion {
-                    Text("LA STAR DU PETIT-DÉJ’")
+                    Text(L("LA STAR DU PETIT-DÉJ’"))
                         .font(.system(size: side * 0.037, weight: .black, design: .rounded))
                         .tracking(1).padding(.horizontal, 10).padding(.vertical, 5)
                         .foregroundStyle(Palette.ink).background(Palette.yellow, in: Capsule())
@@ -253,6 +255,35 @@ struct CelebrationArtwork: View {
         .clipped()
     }
 
+    /// The foil catches a single sweep of light after the cup has landed.
+    /// Both effects sample the finite podium clock, including static exports.
+    private func rosette(side: CGFloat, time: Double) -> some View {
+        let sweep = reduceMotion ? 1 : min(1, max(0, time - 0.58))
+        let accents = isChampion
+            ? [Color(hex: 0xF59341), Palette.yellow, Color.white, Color(hex: 0xFDB53D), Color(hex: 0xF59341)]
+            : [Palette.electric, Palette.cyan, Color.white, Palette.cyan, Palette.electric]
+        let foil = AngularGradient(colors: accents, center: .center, angle: .degrees(-128 + 65 * sweep))
+        return Circle()
+            .fill(RadialGradient(colors: [Color(hex: 0x7289FF), Palette.electric, Color(hex: 0x241668)],
+                                 center: .topLeading, startRadius: 0, endRadius: side * 0.75))
+            .overlay(Circle().strokeBorder(foil, lineWidth: side * 0.026))
+            .overlay(Circle().strokeBorder(Palette.paper.opacity(0.6),
+                        style: StrokeStyle(lineWidth: side * 0.014, dash: [side * 0.009, side * 0.036]))
+                        .padding(side * 0.046))
+            .frame(width: side * 0.81, height: side * 0.81)
+            .shadow(color: Color(hex: 0x161340), radius: 0, y: side * 0.033)
+    }
+
+    private func gleam(side: CGFloat, time: Double) -> some View {
+        let pulse = reduceMotion ? 0 : sin(.pi * min(1, max(0, (time - 0.78) / 0.66)))
+        return Image(systemName: "sparkle")
+            .font(.system(size: side * 0.083, weight: .semibold))
+            .foregroundStyle(Palette.paper)
+            .shadow(color: Palette.yellow, radius: 3)
+            .scaleEffect(0.72 + pulse)
+            .rotationEffect(.degrees(pulse * 28))
+    }
+
     private func podium(side: CGFloat) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: side * 0.045).fill(Color(hex: 0xAC591B))
@@ -260,7 +291,7 @@ struct CelebrationArtwork: View {
             RoundedRectangle(cornerRadius: side * 0.045)
                 .fill(LinearGradient(colors: [Color(hex: 0xFFC962), Color(hex: 0xE69736)], startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: side * 0.035).strokeBorder(Color(hex: 0xFFE7A5), lineWidth: 3).padding(5))
-            Text(isChampion ? "1" : "+1")
+            Text(L(isChampion ? "1" : "+1"))
                 .font(.system(size: side * 0.15, weight: .black, design: .rounded).italic())
                 .foregroundStyle(Palette.ink)
         }.frame(width: side * 0.67, height: side * 0.21)

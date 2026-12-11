@@ -1,0 +1,183 @@
+import * as T from 'three/webgpu';
+import { bakePaint } from './studio-models.js';
+
+const palette=[0xfff035,0x00dcec,0xff329b,0xfff035], ink=0x323441, white=0xf4fbff;
+const painted=new Set([...palette,ink,white]);
+const signInk=0x102448;
+
+// The outdoor GLBs are batched by material. Their original arches and checker
+// strips are the only untextured parts with this exact reserved plastic palette.
+// The matching numbers in CockpitEnclosure are separate from the terrain.
+function hideOriginalGates(root) {
+  function visit(node,enclosure) {
+    enclosure ||= node.name==='CockpitEnclosure';
+    const m=node.material;
+    if (m?.color) {
+      const color=m.color.getHex();
+      if ((!m.map && painted.has(color)) || (enclosure && (color===signInk || painted.has(color)))) {
+        node.visible=false;
+      }
+    }
+    for (const child of node.children) visit(child,enclosure);
+  }
+  visit(root,false);
+}
+
+function floorShadows(scene,props,profile) {
+  if (!props?.length) return;
+  const pixels=new Uint8Array(64*64*4);
+  for(let i=0;i<4096;i++){
+    const u=((i%64)-31.5)/32, v=(Math.floor(i/64)-31.5)/32;
+    const r=Math.hypot(u,v);
+    pixels.fill(255,i*4,i*4+3);
+    pixels[i*4+3]=232*Math.max(0,1-r*r)**1.85;
+  }
+  const map=new T.DataTexture(pixels,64,64);
+  map.needsUpdate=true;map.magFilter=T.LinearFilter;
+  const material=new T.MeshBasicMaterial({color:0x2a2058,map,transparent:true,opacity:.76,depthWrite:false});
+  const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,props.length);
+  const pose=new T.Object3D();
+  for(const [i,p] of props.entries()) {
+    const spread=p.ellipse?1.7:1.92;
+    const shift=Math.min(p.width,p.depth)*.00165;
+    pose.position.set(p.x/100-profile.direction[0]*shift,p.z/100+.009,-p.y/100-profile.direction[2]*shift);
+    pose.rotation.set(-Math.PI/2,p.rotation,0,'YXZ');
+    pose.scale.set(p.width/100*spread+.15,p.depth/100*spread+.15,1);
+    pose.updateMatrix();
+    shadows.setMatrixAt(i,pose.matrix);
+  }
+  shadows.name='Ground contact';
+  scene.add(shadows);
+}
+
+function gatePlates(parent,index,halfWidth,color) {
+  const end=index===3;
+  const canvas=document.createElement('canvas');
+  canvas.width=end?204:128;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.beginPath();ctx.roundRect(4,4,canvas.width-8,120,52);
+  ctx.fillStyle='#101735';ctx.fill();
+  ctx.strokeStyle='#fff9ea';ctx.lineWidth=5;ctx.stroke();
+  ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
+  ctx.font='900 '+(end?72:100)+'px system-ui, sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const finish=document.documentElement.lang==='en'?'FINISH':'FIN';
+  ctx.fillText(end?finish:String(index+1),canvas.width/2,64,canvas.width-26);
+  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+  const plate=new T.Sprite(new T.SpriteMaterial({map:texture,depthWrite:false,toneMapped:false}));
+  plate.scale.set(end?.93:.61,.61,1);
+  parent.add(plate);
+  return cockpit=>{
+    plate.position.set(0,cockpit?1.78:1.3,cockpit?0:halfWidth+.33);
+  };
+}
+
+function arch(parent,index,span,color,light) {
+  const group=new T.Group();
+  function add(shape,x,y,z,tint) {
+    shape.clearGroups();
+    const mesh=new T.Mesh(shape,new T.MeshStandardMaterial({color:tint,roughness:.27}));
+    mesh.position.set(x,y,z);group.add(mesh);
+    return mesh;
+  }
+  function box(x,y,z,w,h,d,c) { return add(new T.BoxGeometry(w,h,d),x,y,z,c); }
+  for(const s of [-1,1]){
+    const z=s*(span+.064);
+    add(new T.CylinderGeometry(.13,.16,.075,14),0,.04,z,ink);
+    add(new T.CylinderGeometry(.063,.063,1.22,14),0,.61,z,color);
+    for(let i=0;i<4;i++)add(new T.CylinderGeometry(.069,.069,.083,14),0,.32+i*.2,z,white);
+    add(new T.SphereGeometry(.094,12,8),0,1.2,z,ink);
+  }
+  const curve=new T.QuadraticBezierCurve3(
+    new T.Vector3(0,1.2,-span-.064),new T.Vector3(0,1.81,0),new T.Vector3(0,1.2,span+.064));
+  add(new T.TubeGeometry(curve,24,.081,8,false),0,0,0,color);
+  for(let j=0;j<12;j++) for(let i=0;i<2;i++) {
+    box((i-.5)*.084,.014,(j-5.5)*span/6,.084,.008,span/6,
+      (i+j)%2?white:index===3?ink:color);
+  }
+  bakePaint(group,light);
+  parent.add(group);
+  return gatePlates(parent,index,span,color);
+}
+
+// Paint on the approach side only. The arrows point through the physics
+// plane, including on an alternative stage whose racing line has changed.
+function approach(color) {
+  const canvas=document.createElement('canvas');
+  canvas.width=192;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.lineJoin='round';ctx.lineCap='round';
+  for(let i=0;i<3;i++) {
+    const x=22+57*i;
+    ctx.beginPath();ctx.moveTo(x,18);ctx.lineTo(x+38,64);ctx.lineTo(x,110);
+    ctx.strokeStyle='#192042';ctx.lineWidth=29;ctx.stroke();
+    ctx.strokeStyle='#'+color.toString(16).padStart(6,'0');ctx.lineWidth=16;ctx.stroke();
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const mark=new T.Mesh(new T.PlaneGeometry(.72,.48),new T.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,toneMapped:false}));
+  mark.position.set(-.86,.017,0);mark.rotation.x=-Math.PI/2;
+  return mark;
+}
+
+// On a rerouted outdoor stage, the original printed ribbon would point the
+// wrong way. Leave a few small painted hints between gates instead. At ramps
+// the solid deck naturally occludes the marks on the ground below.
+function stageDirections(scene,{route,gateGeometry}) {
+  if(!route?.length)return;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=96;
+  const ctx=canvas.getContext('2d');
+  ctx.beginPath();ctx.moveTo(27,13);ctx.lineTo(66,48);ctx.lineTo(27,83);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.strokeStyle='#243154';ctx.lineWidth=24;ctx.stroke();
+  ctx.strokeStyle='#fff4c2';ctx.lineWidth=14;ctx.stroke();
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const guides=new T.InstancedMesh(new T.PlaneGeometry(.47,.47),
+    new T.MeshBasicMaterial({map,transparent:true,opacity:.83,depthWrite:false,toneMapped:false}),route.length);
+  guides.name='Stage directions';
+  const pose=new T.Object3D();
+  let count=0;
+  for(const [i,p] of route.entries()) {
+    const q=route[(i+1)%route.length];
+    const x=(p.x+q.x)/2,y=(p.y+q.y)/2;
+    if(gateGeometry.some(g=>Math.hypot(g.x-x,g.y-y)<155))continue;
+    pose.position.set(x/100,.013,-y/100);
+    pose.rotation.set(-Math.PI/2,Math.atan2(q.y-p.y,q.x-p.x),0,'YXZ');
+    pose.updateMatrix();
+    guides.setMatrixAt(count++,pose.matrix);
+  }
+  guides.count=count;
+  scene.add(guides);
+}
+
+export function courseArt(scene,model,original,circuit,profile,light) {
+  floorShadows(scene,original?.props,profile);
+  const changes = circuit && circuit!==original;
+  const markers=[];
+  if (circuit?.gateGeometry?.length===4) {
+    if(changes){
+      hideOriginalGates(model);
+      stageDirections(scene,circuit);
+    }
+    for(const [index,gate] of circuit.gateGeometry.entries()) {
+      const group=new T.Group();
+      group.name='Crossing '+(index+1);
+      group.position.set(gate.x/100,gate.z/100,-gate.y/100);
+      group.rotation.y=Math.atan2(gate.dy,gate.dx);
+      scene.add(group);
+      const color=palette[index];
+      const plate=changes?arch(group,index,gate.width/200,color,light):null;
+      const mark=approach(color);group.add(mark);
+      markers.push({plate,mark});
+    }
+  }
+  return (state,cockpit)=>{
+    for(let i=0;i<markers.length;i++) {
+      const {plate,mark}=markers[i];
+      plate?.(cockpit);
+      mark.visible=state.racers.some(p=>p.playerIndex!=null && !p.finished && p.gates===i);
+    }
+  };
+}

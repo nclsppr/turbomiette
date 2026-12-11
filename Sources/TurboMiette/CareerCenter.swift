@@ -3,12 +3,15 @@ import TurboMietteCore
 
 enum CareerPage: String, Identifiable {
     case chapters = "Grand Prix des Miettes", profiles = "Profils et palmarès"
+    case collection = "Saison et collection"
     var id: String { rawValue }
 }
 
 enum CareerStart {
     case chapter(String)
     case resume(SavedCup)
+    case season, stage(String), tutorial
+    case challenge(GhostChallenge)
 }
 
 /// All chapters stay playable. The first unfinished one is suggested on entry.
@@ -29,24 +32,26 @@ struct CareerCenter: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Text(page.rawValue)
+                Text(L(page.rawValue))
                     .font(.system(.title2, design: .rounded).weight(.black).italic())
                 Spacer()
-                Button("Fermer") { dismiss() }
+                Button(L("Fermer")) { dismiss() }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if page == .chapters { campaign }
-                    else { profiles }
+                    else if page == .collection {
+                        SeasonCollection(profile: first, driver: driver, onStart: onStart)
+                    } else { profiles }
                     if let warning = career.warning {
-                        Text(warning).font(.caption).foregroundStyle(Palette.yellow)
+                        Text(L(warning)).font(.caption).foregroundStyle(Palette.yellow)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
             }
             if page == .chapters {
-                Button("Courir avec " + driver.name) { onStart(.chapter(chapter.trackID)) }
+                Button(L("Courir avec") + " " + driver.name) { onStart(.chapter(chapter.trackID)) }
                     .buttonStyle(ArcadeButtonStyle())
                     .accessibilityIdentifier("startGrandPrix")
             }
@@ -70,9 +75,9 @@ struct CareerCenter: View {
 
     private var campaign: some View {
         Group {
-            Label("Solo · \(first.rawValue) · \(history.badge) · \(history.objectives.count)/18", systemImage: history.emblem)
+            Label(L("Solo · \(first.rawValue) · \(history.badge) · \(history.objectives.count)/18"), systemImage: history.emblem)
                 .font(.headline).foregroundStyle(Palette.yellow)
-            if first == .guest { Text("En invité, les objectifs restent sur le podium de la course.").font(.caption) }
+            if first == .guest { Text(L("En invité, les objectifs restent sur le podium de la course.")).font(.caption) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 18) {
                 ForEach(Array(chapters.enumerated()), id: \.element.trackID) { index, item in
                     if let track = BreakfastTrack.allCircuits.first(where: { $0.id == item.trackID }) {
@@ -81,10 +86,10 @@ struct CareerCenter: View {
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
-                Text(chapter.title).font(.title2.bold())
-                Text(chapter.brief)
+                Text(L(chapter.title)).font(.title2.bold())
+                Text(L(chapter.brief))
                 ObjectiveList(chapter: chapter, earned: history.objectives)
-                Text(history.nextBadge).font(.caption).foregroundStyle(Palette.cyan)
+                Text(L(history.nextBadge)).font(.caption).foregroundStyle(Palette.cyan)
             }
             #if os(tvOS)
             // Give the remote a destination below the grid so the objectives
@@ -114,7 +119,7 @@ struct CareerCenter: View {
         #endif
         .focused($focusedChapter, equals: index)
         .accessibilityAddTraits(chosen ? .isSelected : [])
-        .accessibilityLabel("Chapitre \(index + 1) · \(item.title) · \(count) objectifs sur 3")
+        .accessibilityLabel(L("Chapitre \(index + 1) · \(item.title) · \(count) objectifs sur 3"))
         .accessibilityIdentifier("chapter-" + item.trackID)
     }
 
@@ -122,17 +127,19 @@ struct CareerCenter: View {
         Group {
             assignment("Solo et premier pilote", isFirst: true)
             assignment("Deuxième pilote en duel", isFirst: false)
-            Text("L’invité joue sans palmarès. La reprise des coupes est réservée aux profils locaux, y compris en duel.")
+            Text(L("L’invité joue sans palmarès. La reprise des coupes est réservée aux profils locaux, y compris en duel."))
                 .font(.caption)
             ForEach([LocalPlayer.one, .two], id: \.self) { player in
                 let stats = career.history(player)
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("\(player.rawValue) · \(stats.badge)", systemImage: stats.emblem)
+                        Label(L("\(player.rawValue) · \(stats.badge)"), systemImage: stats.emblem)
                             .font(.headline.bold()).foregroundStyle(Palette.yellow)
-                        Text("Coupes \(stats.cups) · Or \(stats.gold) · Argent \(stats.silver) · Bronze \(stats.bronze)")
+                        Text(L("Coupes \(stats.cups) · Or \(stats.gold) · Argent \(stats.silver) · Bronze \(stats.bronze)"))
                             .monospacedDigit()
-                        Text("Grand Prix · \(stats.objectives.count)/18 · \(stats.nextBadge)").font(.callout)
+                        Label(L("Succès") + " · \(stats.achievements.count)/8 · " + L(stats.equipped.name),
+                              systemImage: "star.circle.fill").font(.callout)
+                        Text(L("Grand Prix · \(stats.objectives.count)/18 · \(stats.nextBadge)")).font(.callout)
                     }
                     #if os(tvOS)
                     .focusable()
@@ -142,8 +149,8 @@ struct CareerCenter: View {
                             onStart(.resume(save))
                         } label: {
                             VStack(alignment: .leading) {
-                                Text("Reprendre · " + save.title)
-                                Text(save.subtitle).font(.caption)
+                                Text(L("Reprendre") + " · " + L(save.title))
+                                Text(L(save.subtitle)).font(.caption)
                             }
                         }
                         .buttonStyle(.bordered)
@@ -153,14 +160,17 @@ struct CareerCenter: View {
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 18))
             }
-            Text("Une sauvegarde par profil de départ et par épreuve. Un nouveau premier podium remplace la précédente.")
+            #if !os(tvOS)
+            CareerFiles(onStart: onStart)
+            #endif
+            Text(L("Une sauvegarde par profil de départ et par épreuve. Un nouveau premier podium remplace la précédente."))
                 .font(.caption)
         }
     }
 
     private func assignment(_ name: String, isFirst: Bool) -> some View {
         VStack(alignment: .leading) {
-            Text(name).font(.headline)
+            Text(L(name)).font(.headline)
             HStack {
                 ForEach(LocalPlayer.allCases, id: \.self) { player in
                     let selected = player == (isFirst ? first : second)
@@ -173,7 +183,7 @@ struct CareerCenter: View {
                             second = player
                         }
                     } label: {
-                        Label(player.rawValue, systemImage: selected ? "checkmark.circle.fill" : "circle")
+                        Label(L(player.rawValue), systemImage: selected ? "checkmark.circle.fill" : "circle")
                     }
                     .buttonStyle(.bordered)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -191,9 +201,9 @@ private struct ObjectiveList: View {
     var body: some View {
         ForEach(chapter.objectives, id: \.id) { goal in
             let achieved = earned.contains(goal.id)
-            Label(goal.title, systemImage: achieved ? "checkmark.seal.fill" : "circle")
+            Label(L(goal.title), systemImage: achieved ? "checkmark.seal.fill" : "circle")
                 .foregroundStyle(achieved ? Palette.mint : Palette.paper)
-                .accessibilityLabel(goal.title + (achieved ? ", réussi" : ", à relever"))
+                .accessibilityLabel(L(goal.title + (achieved ? ", réussi" : ", à relever")))
         }
     }
 }
@@ -205,13 +215,13 @@ struct GrandPrixPodium: View {
         if let status = session.engine.grandPrixStatus,
            let chapter = GrandPrixChapter.all.first(where: { $0.trackID == status.trackID }) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(chapter.title).font(.headline).foregroundStyle(Palette.yellow)
+                Text(L(chapter.title)).font(.headline).foregroundStyle(Palette.yellow)
                 ObjectiveList(chapter: chapter, earned: Set(status.earned))
                 if session.guest {
-                    Text("Invité · Objectifs non enregistrés.").font(.caption)
+                    Text(L("Invité · Objectifs non enregistrés.")).font(.caption)
                 } else if !session.demo, let player = session.career.players.first {
                     let stats = LocalCareer.shared.history(player)
-                    Label("\(player.rawValue) · \(stats.badge) · \(stats.objectives.count)/18", systemImage: stats.emblem)
+                    Label(L("\(player.rawValue) · \(stats.badge) · \(stats.objectives.count)/18"), systemImage: stats.emblem)
                         .font(.callout.bold()).foregroundStyle(Palette.cyan)
                 }
             }

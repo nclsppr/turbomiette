@@ -22,7 +22,7 @@ struct DrivingTouchButton: UIViewRepresentable {
 
     private func configure(_ control: DrivingTouchControl) {
         control.onHoldChanged = { held = $0 }
-        control.configure(label: label, symbol: symbol, color: UIColor(color), size: size)
+        control.configure(label: L(label), symbol: symbol, color: UIColor(color), size: size)
         control.synchronize(held: held)
     }
 

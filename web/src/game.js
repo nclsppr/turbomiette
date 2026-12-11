@@ -1,8 +1,10 @@
+import './sharing.css';
 import { gameAssetURL } from './asset-url.js';
 import { createEngine } from './engine.js';
 import { makeRaceRenderer } from './scene.js';
 import { beginTrial } from './online-records.js';
 import { raceAudio } from './audio.js';
+import { parseFriendGhost } from './friend-ghost.js';
 import { readGhost, saveGhostIfFaster } from './ghost-records.js';
 import { preferences } from './race-settings.js';
 
@@ -45,10 +47,14 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   function notify() {
     onState({ ...state, backend: view.backend, cameraMode: view.cameraMode,
-      cockpitUnavailable: view.cockpitUnavailable, demo, guest:!!options.guest, rankedTicket, legacyTime });
+      cockpitUnavailable: view.cockpitUnavailable, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
   }
   async function finishRecord(token) {
-    if (!demo && !options.guest && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
+    if (!demo && state.mode === 'timeTrial') {
+      // Only offer the player's own run, including when a reference was faster.
+      state.shareGhost = engine.lastTrialJSON?.() ?? (state.improvedRecord ? engine.ghostJSON() : null);
+    }
+    if (!demo && !options.guest && !options.friendGhost && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
       ghostSaved = true;
       const record = engine.ghostJSON();
       let recordStatus;
@@ -103,7 +109,14 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     let ghost;
     rankedTicket = null; legacyTime = null;
     const token = generation;
-    if (!demo && !options.guest && options.mode === 'timeTrial') {
+    if (!demo && options.friendGhost && options.mode === 'timeTrial') {
+      const shared = parseFriendGhost(options.friendGhost, engine.catalog);
+      if (!shared || shared.key !== ghostKey() || !engine.validGhost(shared.raw, 12)) {
+        throw new Error('Ce fantôme est incompatible avec cette course.');
+      }
+      ghost = shared.raw;
+      view.setGhost(true);
+    } else if (!demo && !options.guest && options.mode === 'timeTrial') {
       void beginTrial(options).then(ticket=>{ if (generation === token) rankedTicket = ticket; });
       const currentKey = ghostKey(), oldKey = currentKey.replace(/\.ghost\.v(\d+)\./, (_, v) => '.ghost.v' + (Number(v) - 1) + '.');
       const [current, old] = await Promise.all([readGhost(currentKey), readGhost(oldKey)]);
@@ -133,7 +146,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     else if (running && !paused) { audio.play(); void audio.setTrack(state.track); raf = requestAnimationFrame(frame); }
   }
   document.addEventListener('visibilitychange', visibility);
-  return { catalog: engine.catalog, backend: view.backend, start, nextRound, stop, setPaused,
+  return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, start, nextRound, stop, setPaused,
     setCamera(value) { if (!state?.duel) view.setCamera(value); },
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },

@@ -7,7 +7,7 @@ import TurboMietteCore
 struct TurboMietteApp: App {
     var body: some SwiftUI.Scene {
         WindowGroup {
-            MainMenu()
+            MainMenu().appLanguage()
                 .preferredColorScheme(.dark)
         }
         #if os(macOS)
@@ -92,6 +92,11 @@ struct MainMenu: View {
     @State private var careerPage: CareerPage?
     @State private var afterDismiss: CareerStart?
     @State private var showSettings = false
+    @State private var showIllustration = false
+    @State private var currentEvent: CareerStart?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("hud.comfort") private var comfort = false
+    private var transitionAnimation: Animation? { comfort || reduceMotion ? nil : .easeOut(duration: 0.22) }
     private var wins: Int { LocalCareer.shared.familyCups }
     @AppStorage("raceCameraMode") private var cameraPreference = RaceCameraMode.overview.rawValue
     @Environment(\.scenePhase) private var scenePhase
@@ -104,8 +109,8 @@ struct MainMenu: View {
     var body: some View {
         Group {
             if let session {
-                RaceScreen(session: session, onExit: { page = 1; self.session = nil },
-                           restart: { session.stop(); startRace(demo: session.demo) })
+                RaceScreen(session: session, onExit: { page = 1; currentEvent = nil; self.session = nil },
+                           restart: { session.stop(); startRace(demo: session.demo, event: currentEvent) })
                     .id(session.id)
             } else {
                 #if os(tvOS)
@@ -134,10 +139,10 @@ struct MainMenu: View {
                                     .frame(maxWidth: 1380)
                                     .frame(maxWidth: .infinity)
                                 }
-                                .id(page)
+                                .id(page).transition(.opacity.combined(with: .move(edge: .trailing)))
                             }
                             footer(compact: compact)
-                        }
+                        }.animation(transitionAnimation, value: page)
                     }
                     .foregroundStyle(Palette.paper)
                 }
@@ -173,7 +178,14 @@ struct MainMenu: View {
             if args.contains("--time-trial") { raceMode = .timeTrial }
             if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
             if args.contains("--race") && session == nil {
-                startRace(demo: args.contains("--demo"), chapter: args.contains("--grand-prix") ? chosenTrack.id : nil)
+                var event: CareerStart?
+                if args.contains("--grand-prix") { event = .chapter(chosenTrack.id) }
+                if args.contains("--season") { event = .season }
+                if args.contains("--tutorial") { event = .tutorial }
+                if let stage = SeasonChampionship.current.stages.first(where: { args.contains("--" + $0.id) }) {
+                    event = .stage(stage.id)
+                }
+                startRace(demo: args.contains("--demo"), event: event)
             }
             if args.contains("--garage") { page = 1 }
             if args.contains("--track") { page = 2 }
@@ -182,36 +194,38 @@ struct MainMenu: View {
 
     #if !os(tvOS)
     private func header(compact: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: compact ? 6 : 10) {
             Button { page = 0 } label: {
                 if page == 0 {
                     Image(systemName: "flag.checkered.2.crossed").font(.title2.bold()).frame(width: 48, height: 44)
                 } else {
                     Image("TitleEmblem").resizable().scaledToFit()
-                        .frame(width: compact ? (page == 2 ? 64 : 104) : 154,
-                               height: compact ? (page == 2 ? 48 : 78) : 116)
+                        .frame(width: compact ? 64 : 154,
+                               height: compact ? 48 : 116)
                         .accessibilityIdentifier("approvedBrandLogo")
                 }
-            }.buttonStyle(.plain).accessibilityLabel("Accueil Turbo Miette")
+            }.buttonStyle(.plain).accessibilityLabel(L("Accueil Turbo Miette"))
             Spacer()
             if !compact {
-                Text(page == 0 ? "LE PETIT-DÉJ’ N’AVAIT RIEN DEMANDÉ." : "PETITES VOITURES. GRAND BAZAR.")
+                Text(L(page == 0 ? "LE PETIT-DÉJ’ N’AVAIT RIEN DEMANDÉ." : "PETITES VOITURES. GRAND BAZAR."))
                     .font(.system(.caption, design: .rounded).weight(.black)).tracking(1)
                     .foregroundStyle(Palette.paper.opacity(0.7))
             }
             Button { careerPage = .chapters } label: {
-                Label("Grand Prix", systemImage: "flag.checkered")
+                Label(L("Grand Prix"), systemImage: "flag.checkered")
                     .font(.system(.subheadline, design: .rounded).weight(.black))
                     .padding(.horizontal, 12).frame(minHeight: 44)
                     .foregroundStyle(Palette.ink).background(Palette.yellow, in: Capsule())
             }.buttonStyle(.plain).accessibilityIdentifier("grandPrix")
+            roundButton("snowflake", label: "Saison et collection") { careerPage = .collection }
+                .accessibilityIdentifier("seasonMenu")
             roundButton("trophy.fill", label: "Profils et palmarès") { careerPage = .profiles }
                 .accessibilityIdentifier("localProfiles")
             roundButton("slider.horizontal.3", label: "Réglages") { showSettings = true }
             roundButton(soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill", label: soundEnabled ? "Couper le son" : "Activer le son") { soundEnabled.toggle() }
             roundButton("questionmark", label: "Comment jouer") { showHelp = true }
         }
-        .padding(.horizontal, compact ? 18 : 30).padding(.vertical, compact ? 2 : 7)
+        .padding(.horizontal, compact ? 12 : 30).padding(.vertical, compact ? 2 : 7)
     }
 
     private func home(compact: Bool, width: CGFloat) -> some View {
@@ -220,9 +234,9 @@ struct MainMenu: View {
                 HStack(spacing: 18) {
                     titleEmblem.frame(maxWidth: .infinity, maxHeight: .infinity)
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Petites voitures.\nGrand bazar.")
+                        Text(L("Petites voitures.\nGrand bazar."))
                             .font(.system(size: 26, weight: .black, design: .rounded).italic())
-                        Text("Huit pilotes.\nZéro remise en question.")
+                        Text(L("Huit pilotes.\nZéro remise en question."))
                             .font(.system(.subheadline, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                         playButton
                     }.frame(width: min(width * 0.33, 300), alignment: .leading)
@@ -230,10 +244,10 @@ struct MainMenu: View {
             } else {
                 VStack(spacing: 12) {
                     titleEmblem.frame(maxWidth: 820, maxHeight: .infinity)
-                    Text("Petites voitures. Grand bazar.")
+                    Text(L("Petites voitures. Grand bazar."))
                         .font(.system(.title3, design: .rounded).weight(.black).italic())
                     playButton
-                    Text("HUIT PILOTES. ZÉRO REMISE EN QUESTION.")
+                    Text(L("HUIT PILOTES. ZÉRO REMISE EN QUESTION."))
                         .font(.system(.caption2, design: .rounded).weight(.black)).tracking(1.3)
                         .foregroundStyle(Palette.paper.opacity(0.7)).padding(.top, 2)
                 }.padding(.horizontal, 26).padding(.bottom, 18)
@@ -244,11 +258,11 @@ struct MainMenu: View {
     private var titleEmblem: some View {
         Image("TitleEmblem").resizable().scaledToFit()
             .accessibilityIdentifier("approvedBrandLogo")
-            .accessibilityLabel("Turbo Miette : Lola Pop bondit dans son bolide cyan, rose et jaune au milieu du café et des miettes.")
+            .accessibilityLabel(L("Turbo Miette : Lola Pop bondit dans son bolide cyan, rose et jaune au milieu du café et des miettes."))
     }
 
     private var playButton: some View {
-        Button { page = 1 } label: { Label("À TABLE !", systemImage: "play.fill") }
+        Button { page = 1 } label: { Label(L("À TABLE !"), systemImage: "play.fill") }
             .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playButton")
     }
 
@@ -256,15 +270,15 @@ struct MainMenu: View {
         VStack(alignment: .leading, spacing: compact ? 12 : 20) {
             HStack(alignment: .center, spacing: 18) {
                 VStack(alignment: .leading, spacing: 3) {
-                    eyebrow(primary.rawValue + " · " + LocalCareer.shared.history(primary).badge.uppercased())
-                    Text("Choisis ton phénomène.")
+                    eyebrow(primary.rawValue + " · " + L(LocalCareer.shared.history(primary).badge).uppercased())
+                    Text(L("Choisis ton phénomène."))
                         .font(.system(size: compact ? 25 : 38, weight: .black, design: .rounded).italic())
                         .lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
-                Picker("Mode de jeu", selection: $duo) {
-                    Text("Solo").tag(false)
-                    Text("Duel local").tag(true)
+                Picker(L("Mode de jeu"), selection: $duo) {
+                    Text(L("Solo")).tag(false)
+                    Text(L("Duel local")).tag(true)
                 }.pickerStyle(.segmented).labelsHidden().frame(width: compact ? 175 : 205)
                     .onChange(of: duo) { _, value in
                         if !value { selectingSecond = false }
@@ -276,37 +290,51 @@ struct MainMenu: View {
                     playerSelector("J1 · \(Driver.roster[selected].name)", active: !selectingSecond) { selectingSecond = false }
                     playerSelector("J2 · \(Driver.roster[secondSelected].name)", active: selectingSecond) { selectingSecond = true }
                     Spacer(minLength: 0)
-                    if !compact { Text("MÊME ÉCRAN. PAS LES MÊMES EXCUSES.").font(.system(.caption2, design: .rounded).weight(.black)) }
+                    if !compact { Text(L("MÊME ÉCRAN. PAS LES MÊMES EXCUSES.")).font(.system(.caption2, design: .rounded).weight(.black)) }
                 }
             }
-            if !LocalCareer.shared.resumes(for: primary).isEmpty {
-                Button("Reprendre une épreuve") { careerPage = .profiles }
-                    .accessibilityIdentifier("resumeMenuButton")
+            HStack(spacing: compact ? 12 : 22) {
+                Button { careerPage = .collection } label: {
+                    Label(L("Saison et collection"), systemImage: "snowflake")
+                }.accessibilityIdentifier("openCollection")
+                Button { startRace(event: .tutorial) } label: {
+                    Label(L("Apprendre à piloter"), systemImage: "steeringwheel")
+                }.accessibilityIdentifier("tutorialButton")
+                if !LocalCareer.shared.resumes(for: primary).isEmpty {
+                    Button(L("Reprendre une épreuve")) { careerPage = .profiles }
+                        .accessibilityIdentifier("resumeMenuButton")
+                }
             }
+            .font(.system(compact ? .caption : .subheadline, design: .rounded).bold()).buttonStyle(.bordered)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .tint(Palette.paper)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 8 : 12), count: width > 650 ? Driver.roster.count : 3), spacing: 12) {
                 ForEach(Array(Driver.roster.enumerated()), id: \.offset) { index, driver in
                     driverCard(index: index, driver: driver, compact: compact)
                 }
             }
             selectedVehicle(compact: compact, width: width)
-        }
+                .padding(compact ? 12 : 22).collectorPanel()
+                .id(currentIndex).transition(.opacity)
+        }.animation(transitionAnimation, value: currentIndex)
     }
 
     private func driverCard(index: Int, driver: Driver, compact: Bool) -> some View {
         let chosen = currentIndex == index
         return Button {
             if selectingSecond { secondSelected = index } else { selected = index }
+            showIllustration = false
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 DriverAvatar(index: index).aspectRatio(1, contentMode: .fit)
                     .frame(maxHeight: compact ? 92 : 174)
                     .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(driver.name).font(.system(compact ? .caption : .headline, design: .rounded).weight(.black))
+                    Text(L(driver.name)).font(.system(compact ? .caption : .headline, design: .rounded).weight(.black))
                         .lineLimit(2).minimumScaleFactor(0.85)
                         .frame(minHeight: compact ? 30 : 38, alignment: .topLeading)
                     if !compact {
-                        Text(driver.vehicleName.uppercased()).font(.system(size: 10, weight: .black, design: .rounded))
+                        Text(L(driver.vehicleName.uppercased())).font(.system(size: 10, weight: .black, design: .rounded))
                             .foregroundStyle(chosen ? Palette.ink.opacity(0.8) : Color(hex: driver.colorHex)).lineLimit(1)
                     }
                     HStack {
@@ -325,30 +353,45 @@ struct MainMenu: View {
             .padding(.bottom, 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(driver.name), \(driver.title)")
+        .accessibilityLabel("\(driver.name), \(L(driver.title))")
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("driver-\(index)")
     }
 
     private func selectedVehicle(compact: Bool, width: CGFloat) -> some View {
         HStack(spacing: compact ? 16 : 26) {
-            VehiclePortrait(index: currentIndex)
-                .frame(width: min(width * 0.32, 355), height: compact ? 113 : 205)
+            let kit = selectingSecond ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
+            Button { showIllustration.toggle() } label: {
+                ZStack {
+                    if showIllustration {
+                        VehiclePortrait(index: currentIndex)
+                    } else {
+                        CarShowcase(index: currentIndex, bodyKit: kit.rawValue)
+                    }
+                }
+                .frame(width: min(width * 0.32, 355), height: compact ? 135 : 226)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .overlay(alignment: .bottomLeading) {
-                    Text(currentDriver.vehicleName.uppercased())
+                    Label(L(currentDriver.vehicleName.uppercased()) + (showIllustration ? "" : " · " + L(kit.name)),
+                          systemImage: showIllustration ? "cube" : "photo")
                         .font(.system(size: compact ? 10 : 13, weight: .black, design: .rounded).italic())
                         .padding(.horizontal, 12).padding(.vertical, 7)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .background(Palette.ink.opacity(0.92), in: Capsule()).padding(9)
                 }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L(showIllustration ? "Voir en 3D" : "Voir l’illustration d’origine"))
+            .accessibilityIdentifier("vehiclePreview")
+            .animation(transitionAnimation, value: showIllustration)
             VStack(alignment: .leading, spacing: compact ? 6 : 10) {
-                Text(currentDriver.personalityTag.uppercased())
+                Text(L(currentDriver.personalityTag.uppercased()))
                     .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
                     .tracking(1).foregroundStyle(currentDriver.id == "malia" ? Color(hex: 0xA7E4BC) : Color(hex: currentDriver.colorHex))
-                Text("« \(currentDriver.quote) »")
+                Text("« \(L(currentDriver.quote)) »")
                     .font(.system(size: compact ? 16 : 24, weight: .black, design: .rounded).italic())
                     .fixedSize(horizontal: false, vertical: true)
-                Text(currentDriver.bio)
+                Text(L(currentDriver.bio))
                     .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
                     .foregroundStyle(Palette.paper.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
@@ -363,17 +406,17 @@ struct MainMenu: View {
     private func circuit(compact: Bool, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 20) {
             HStack {
-                Picker("Épreuve", selection: $raceMode) {
-                    Text("Championnat").tag(RaceMode.championship)
-                    Text("Coupe de la maison").tag(RaceMode.houseCup)
-                    Text("Coupe en promenade").tag(RaceMode.promenadeCup)
-                    Text("Tours libres").tag(RaceMode.freeLaps)
-                    if !duo { Text("Contre-la-montre").tag(RaceMode.timeTrial) }
+                Picker(L("Épreuve"), selection: $raceMode) {
+                    Text(L("Championnat")).tag(RaceMode.championship)
+                    Text(L("Coupe de la maison")).tag(RaceMode.houseCup)
+                    Text(L("Coupe en promenade")).tag(RaceMode.promenadeCup)
+                    Text(L("Tours libres")).tag(RaceMode.freeLaps)
+                    if !duo { Text(L("Contre-la-montre")).tag(RaceMode.timeTrial) }
                 }.pickerStyle(.menu).tint(Palette.yellow).accessibilityIdentifier("raceModePicker")
-                Text(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+                Text(L(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
                      : raceMode == .promenadeCup ? "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
                      : raceMode == .freeLaps ? "Choisis ton chemin. Porte 1, 2, 3 puis arrivée, sur trois tours."
-                     : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe.")
+                     : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe."))
                     .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper)
             }.onChange(of: raceMode) { _, value in
                 if let first = value.itinerary.first, let index = tracks.firstIndex(where: { $0.id == first.id }) {
@@ -389,9 +432,9 @@ struct MainMenu: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("0\(index + 1) · \(track.roomLabel)")
+                                Text(L("0\(index + 1) · \(track.roomLabel)"))
                                     .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
-                                Text(track.name)
+                                Text(L(track.name))
                                     .font(.system(size: compact ? 12 : 17, weight: .black, design: .rounded))
                                     .lineLimit(2).minimumScaleFactor(0.85)
                             }
@@ -403,7 +446,7 @@ struct MainMenu: View {
                         .background(selectedTrack == index ? Palette.yellow : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
                         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedTrack == index ? Palette.yellow : Palette.cyan, lineWidth: 2))
                     }.buttonStyle(.plain)
-                        .accessibilityLabel(track.name)
+                        .accessibilityLabel(L(track.name))
                         .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
                         .accessibilityIdentifier("track-\(index)")
                         .disabled(raceMode.isCircuitCup)
@@ -417,10 +460,10 @@ struct MainMenu: View {
                         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.cyan.opacity(0.8), lineWidth: 3))
                     HStack {
                         if !compact {
-                            Text("0\(selectedTrack + 1) / \(chosenTrack.roomLabel)").foregroundStyle(Palette.yellow)
+                            Text(L("0\(selectedTrack + 1) / \(chosenTrack.roomLabel)")).foregroundStyle(Palette.yellow)
                             Spacer()
                         }
-                        Text(chosenTrack.selectionTagline.uppercased())
+                        Text(L(chosenTrack.selectionTagline.uppercased()))
                     }.font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
                     if !compact {
                         HStack(spacing: 14) {
@@ -432,31 +475,31 @@ struct MainMenu: View {
                 }.frame(width: compact ? min(width * 0.4, 260) : width * 0.46)
                 VStack(alignment: .leading, spacing: compact ? 8 : 21) {
                     eyebrow(chosenTrack.selectionEyebrow)
-                    Text(chosenTrack.name)
+                    Text(L(chosenTrack.name))
                         .font(.system(size: compact ? 30 : 51, weight: .black, design: .rounded).italic())
                         .tracking(-1).fixedSize(horizontal: false, vertical: true)
-                    Text(chosenTrack.selectionSummary)
+                    Text(L(chosenTrack.selectionSummary))
                         .font(.system(compact ? .subheadline : .title3, design: .rounded).weight(.bold))
                     if !compact {
-                        Text(chosenTrack.selectionDetails)
+                        Text(L(chosenTrack.selectionDetails))
                             .font(.system(.body, design: .rounded)).lineSpacing(3).foregroundStyle(Palette.paper.opacity(0.8))
                     }
-                    Button("Classement du circuit") { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
-                    Picker("Difficulté", selection: $spicy) {
-                        Text(RaceDifficulty.picnic.title).tag(false)
-                        Text(RaceDifficulty.spicy.title).tag(true)
+                    Button(L("Classement du circuit")) { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
+                    Picker(L("Difficulté"), selection: $spicy) {
+                        Text(L(RaceDifficulty.picnic.title)).tag(false)
+                        Text(L(RaceDifficulty.spicy.title)).tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
-                    Text(raceMode.steeringHelp(spicy: spicy))
+                    Text(L(raceMode.steeringHelp(spicy: spicy)))
                         .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                     if duo {
-                        Label("Vue partagée pour les deux pilotes", systemImage: "person.2.fill")
+                        Label(L("Vue partagée pour les deux pilotes"), systemImage: "person.2.fill")
                             .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
                     } else {
-                        Picker("Caméra", selection: $cameraPreference) {
-                            Text("Vue aérienne").tag(RaceCameraMode.overview.rawValue)
-                            Text("Vue pilote").tag(RaceCameraMode.cockpit.rawValue)
+                        Picker(L("Caméra"), selection: $cameraPreference) {
+                            Text(L("Vue aérienne")).tag(RaceCameraMode.overview.rawValue)
+                            Text(L("Vue pilote")).tag(RaceCameraMode.cockpit.rawValue)
                         }.pickerStyle(.segmented).accessibilityIdentifier("cameraModePicker")
-                        Text("Au ras des roues : cockpit 3D et mini-carte. Change de vue pendant la course.")
+                        Text(L("Au ras des roues : cockpit 3D et mini-carte. Change de vue pendant la course."))
                             .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -467,25 +510,25 @@ struct MainMenu: View {
     private func footer(compact: Bool) -> some View {
         HStack(spacing: 16) {
             if page > 0 {
-                Button { page -= 1 } label: { Label("Retour", systemImage: "arrow.left") }
+                Button { page -= 1 } label: { Label(L("Retour"), systemImage: "arrow.left") }
                     .buttonStyle(.plain).font(.system(.subheadline, design: .rounded).weight(.bold))
                     .frame(minHeight: 44)
             } else {
-                Text("NE DÉBARRASSE PAS.").font(.system(.caption2, design: .rounded).weight(.black)).tracking(1)
+                Text(L("NE DÉBARRASSE PAS.")).font(.system(.caption2, design: .rounded).weight(.black)).tracking(1)
             }
             Spacer()
             if page == 1 {
-                Button { page = 2 } label: { Label("AU DÉPART", systemImage: "arrow.right") }
+                Button { page = 2 } label: { Label(L("AU DÉPART"), systemImage: "arrow.right") }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("chooseTrackButton")
             } else if page == 2 {
-                Button { startRace() } label: { Label("ON ENVOIE LES MIETTES", systemImage: "flag.checkered") }
+                Button { startRace() } label: { Label(L("ON ENVOIE LES MIETTES"), systemImage: "flag.checkered") }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("startRaceButton")
             } else {
-                Text(wins > 0 ? "\(wins) COUPE\(wins > 1 ? "S" : "") À LA MAISON" : "ON REFAIT UNE COURSE.")
+                Text(L(wins > 0 ? "\(wins) COUPE\(wins > 1 ? "S" : "") À LA MAISON" : "ON REFAIT UNE COURSE."))
                     .font(.system(.caption2, design: .rounded).weight(.black)).foregroundStyle(Palette.yellow)
             }
         }
-        .padding(.horizontal, compact ? 22 : 38).padding(.vertical, compact ? 8 : 12)
+        .padding(.horizontal, compact ? 22 : 38).padding(.vertical, compact ? 6 : 12)
         .background(page == 0 ? Color.clear : Palette.ink.opacity(0.7))
     }
 
@@ -493,22 +536,23 @@ struct MainMenu: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Image("TitleEmblem").resizable().scaledToFit().frame(width: 180, height: 135)
-                    .accessibilityLabel("Turbo Miette").accessibilityIdentifier("approvedBrandLogo")
+                    .accessibilityLabel(L("Turbo Miette")).accessibilityIdentifier("approvedBrandLogo")
                 eyebrow("LE CODE DE LA TABLE")
-                Text("Trois portes. Trois tours.\nPuis réclame le trophée.")
+                Text(L("Trois portes. Trois tours.\nPuis réclame le trophée."))
                     .font(.system(.largeTitle, design: .rounded).weight(.black).italic())
-                Text("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite.")
-                Text("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque.")
-                Text("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. En championnat, trois manches gagnées donnent la coupe. En Coupe de la maison, les points des trois pièces s’additionnent. En contre-la-montre, tu cours contre ton meilleur chrono.")
-                Text("En dehors des Tours libres, Tartine tranquille stabilise les petites dérives sans tourner à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo.")
-                Label("Tactile : flèches, FREIN et TURBO.", systemImage: "hand.tap")
-                Label("Clavier : ← → ou Q/D (A/D), Maj pour freiner, Espace pour le turbo, Échap ou P pour la pause.", systemImage: "keyboard")
-                Text("Duel local : partage les commandes tactiles, utilise J/L + N (turbo) + M (frein) pour J2 au clavier, ou branche deux manettes.")
-                Label("Manette · Stick gauche ou croix directionnelle, A pour le turbo, B ou gâchette gauche pour le frein, Menu pour la pause.", systemImage: "gamecontroller")
-                Label("PlayStation · Croix pour le turbo, Rond ou L2 pour freiner, Triangle pour la vue, Options pour la pause.", systemImage: "gamecontroller.fill")
-                Label("Vue pilote en solo : choisis-la au départ ou avec le bouton volant en course. C au clavier, Y à la manette. La mini-carte montre les portes ; la flèche suit ton regard. Le réglage Réduire les animations stabilise le champ de vision.", systemImage: "steeringwheel")
-                Text("La confiture ralentit, le café dérape, la tartine fait sauter. Les tasses et les céréales font de très mauvais pare-chocs.")
-                Button("C’EST PARTI") { showHelp = false }.buttonStyle(ArcadeButtonStyle())
+                Text(L("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite."))
+                Text(L("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque."))
+                Text(L("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. En championnat, trois manches gagnées donnent la coupe. En Coupe de la maison, les points des trois pièces s’additionnent. En contre-la-montre, tu cours contre ton meilleur chrono."))
+                Text(L("En dehors des Tours libres, Tartine tranquille stabilise les petites dérives sans tourner à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo."))
+                Text(L("Commandes par défaut · Tu peux les modifier dans Réglages.")).font(.headline)
+                Label(L("Tactile : flèches, FREIN et TURBO."), systemImage: "hand.tap")
+                Label(L("Clavier : ← → ou Q/D (A/D), Maj pour freiner, Espace pour le turbo, Échap ou P pour la pause."), systemImage: "keyboard")
+                Text(L("Duel local : partage les commandes tactiles, utilise J/L + N (turbo) + M (frein) pour J2 au clavier, ou branche deux manettes."))
+                Label(L("Manette · Stick gauche ou croix directionnelle, A pour le turbo, B ou gâchette gauche pour le frein, Menu pour la pause."), systemImage: "gamecontroller")
+                Label(L("PlayStation · Croix pour le turbo, Rond ou L2 pour freiner, Triangle pour la vue, Options pour la pause."), systemImage: "gamecontroller.fill")
+                Label(L("Vue pilote en solo : choisis-la au départ ou avec le bouton volant en course. C au clavier, Y à la manette. La mini-carte montre les portes ; la flèche suit ton regard. Le réglage Réduire les animations stabilise le champ de vision."), systemImage: "steeringwheel")
+                Text(L("La confiture ralentit, le café dérape, la tartine fait sauter. Les tasses et les céréales font de très mauvais pare-chocs."))
+                Button(L("C’EST PARTI")) { showHelp = false }.buttonStyle(ArcadeButtonStyle())
             }.padding(30)
         }.frame(minWidth: 340, idealWidth: 580).background(Palette.cobalt).foregroundStyle(Palette.paper)
     }
@@ -518,13 +562,25 @@ struct MainMenu: View {
     private func launchSelection() {
         guard let action = afterDismiss else { return }
         afterDismiss = nil
-        switch action {
-        case .chapter(let id): startRace(chapter: id)
-        case .resume(let save): startRace(save: save)
-        }
+        startRace(event: action)
     }
 
-    private func startRace(demo: Bool = false, chapter: String? = nil, save: SavedCup? = nil) {
+    private func startRace(demo: Bool = false, event: CareerStart? = nil) {
+        var chapter: String?
+        var save: SavedCup?
+        var season = false
+        var stage: String?
+        var tutorial = false
+        var challenge: GhostChallenge?
+        switch event {
+        case .chapter(let id): chapter = id
+        case .resume(let snapshot): save = snapshot
+        case .season: season = true
+        case .stage(let id): stage = id
+        case .tutorial: tutorial = true
+        case .challenge(let entry): challenge = entry
+        case nil: break
+        }
         let args = ProcessInfo.processInfo.arguments
         let preferredMode = args.contains("--cockpit") ? RaceCameraMode.cockpit
             : args.contains("--overview") ? .overview : RaceCameraMode(rawValue: cameraPreference) ?? .overview
@@ -545,19 +601,26 @@ struct MainMenu: View {
             selectedTrack = tracks.firstIndex(where: { $0.id == firstTrack.id }) ?? 0
             selectingSecond = false
         }
-        let track = restored?.track ?? tracks.first(where: { $0.id == chapter }) ?? chosenTrack
-        let duel = duo && chapter == nil
-        let next = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic,
+        let eventTrack = tracks.first(where: { $0.id == chapter })
+        let track = challenge?.track ?? restored?.track ?? eventTrack ?? (tutorial ? .standard : chosenTrack)
+        let solo = chapter != nil || season || stage != nil || tutorial || challenge != nil
+        let duel = duo && !solo
+        let mode: RaceMode = tutorial || challenge != nil ? .timeTrial : (solo ? .freeLaps : raceMode)
+        let difficulty: RaceDifficulty = challenge?.difficulty ?? (spicy && !tutorial ? .spicy : .picnic)
+        let next = GameSession(driver: challenge?.driver ?? Driver.roster[selected], difficulty: difficulty,
                                sound: soundEnabled, demo: demo, secondDriver: duel ? Driver.roster[secondSelected] : nil,
-                               track: track, cameraMode: preferredMode, mode: chapter == nil ? raceMode : .freeLaps,
-                               grandPrix: chapter != nil, resume: restored, guest: primary == .guest)
+                               track: track, cameraMode: tutorial ? .overview : preferredMode, mode: mode,
+                               grandPrix: chapter != nil, resume: restored, guest: primary == .guest,
+                               bodyKit: LocalCareer.shared.history(primary).equipped,
+                               season: season, stage: stage, tutorial: tutorial, challenge: challenge?.ghost)
+        currentEvent = save == nil ? event : nil
         var advance: (() -> Void)?
         if let chapter, let index = GrandPrixChapter.all.firstIndex(where: { $0.trackID == chapter }),
            GrandPrixChapter.all.indices.contains(index + 1) {
             let nextID = GrandPrixChapter.all[index + 1].trackID
             advance = {
                 session?.stop()
-                startRace(demo: demo, chapter: nextID)
+                startRace(demo: demo, event: .chapter(nextID))
             }
         }
         next.career = CareerRun(players: duel ? [primary, secondary] : [primary], resume: save, advance: advance)
@@ -566,16 +629,16 @@ struct MainMenu: View {
 
     #if !os(tvOS)
     private func eyebrow(_ text: String) -> some View {
-        Text(text).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)
+        Text(L(text)).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)
     }
     private func stat(_ title: String, _ value: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 9, weight: .black, design: .rounded)).tracking(1)
+            Text(L(title)).font(.system(size: 9, weight: .black, design: .rounded)).tracking(1)
             ProgressView(value: value).tint(Palette.yellow)
         }
     }
     private func playerSelector(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(label, action: action).font(.system(.caption, design: .rounded).weight(.black))
+        Button(L(label), action: action).font(.system(.caption, design: .rounded).weight(.black))
             .padding(.horizontal, 13).padding(.vertical, 9)
             .foregroundStyle(active ? Palette.ink : Palette.paper)
             .background(active ? Palette.yellow : Palette.ink, in: Capsule())
@@ -587,10 +650,10 @@ struct MainMenu: View {
                 .frame(width: 44, height: 44)
                 .background(Palette.ink.opacity(0.65), in: Circle())
                 .overlay(Circle().strokeBorder(Palette.paper.opacity(0.22), lineWidth: 1))
-        }.buttonStyle(.plain).accessibilityLabel(label)
+        }.buttonStyle(.plain).accessibilityLabel(L(label))
     }
     private func hazardLabel(_ symbol: String, _ title: String, _ color: Color) -> some View {
-        Label(title, systemImage: symbol).font(.system(size: 10, weight: .black, design: .rounded))
+        Label(L(title), systemImage: symbol).font(.system(size: 10, weight: .black, design: .rounded))
             .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity)
             .foregroundStyle(Palette.ink).background(color, in: Capsule())
     }
@@ -620,6 +683,6 @@ struct VehiclePortrait: View {
     private let names = ["VehicleRita", "VehicleBob", "VehiclePapi", "VehicleGigi", "VehiclePrune", "VehicleBaron", "VehicleLola", "VehicleMalia"]
     var body: some View {
         Image(names[index]).resizable().scaledToFit()
-            .accessibilityLabel("\(Driver.roster[index].vehicleName), le bolide de \(Driver.roster[index].name)")
+            .accessibilityLabel(L("\(Driver.roster[index].vehicleName), le bolide de \(Driver.roster[index].name)"))
     }
 }

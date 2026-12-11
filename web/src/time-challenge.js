@@ -1,5 +1,6 @@
 // A voluntary, unranked comparison. The fragment is never sent with the HTTP request.
 // Neither player identity, replay, ticket nor a personal identifier enters the URL.
+import {shareGhost, receiveGhost, profileTransfer} from './sharing.js';
 import {rulesFor} from './online-records.js';
 export function parseChallenge(hash,catalog) {
   if (!hash.startsWith('#defi=') || hash.length>160) return null;
@@ -12,7 +13,15 @@ export function parseChallenge(hash,catalog) {
 export function localChallenges(catalog) {
   const byId=id=>document.getElementById(id);
   const el=(name,label)=>{const item=document.createElement(name);item.textContent=label;return item;};
-  let duel=parseChallenge(location.hash,catalog);
+  const duel=parseChallenge(location.hash,catalog);
+  let friend=null;
+  function match({mode,driver,track,difficulty}) {
+    return mode==='timeTrial' && friend?.track===track && friend.driver===driver &&
+      friend.difficulty===(difficulty==='espresso'?'spicy':difficulty) ? friend.raw : null;
+  }
+  function transfer(book,refresh,validResume) {
+    return profileTransfer(book,catalog,refresh,validResume);
+  }
   const formatted=ms=>(ms/1000).toFixed(3).replace('.',',')+' s';
   const name=challenge=>catalog.drivers.find(d=>d.id===challenge.driver).name+' · '+
     catalog.tracks.find(c=>c.id===challenge.track).name;
@@ -20,6 +29,7 @@ export function localChallenges(catalog) {
   const weekly={track:catalog.tracks[week%catalog.tracks.length].id,
     driver:catalog.drivers[(week+Math.floor(week/catalog.tracks.length))%catalog.drivers.length].id,difficulty:'picnic'};
   function configure(choice) {
+    friend=choice.raw ? choice : null;
     if(byId('duel').checked) byId('duel').click();
     byId('mode').value='timeTrial'; byId('mode').dispatchEvent(new Event('change'));
     byId('difficulty').value=choice.difficulty==='picnic'?'picnic':'espresso';
@@ -31,6 +41,9 @@ export function localChallenges(catalog) {
   function menu(close) {
     const group=el('section','');
     group.className='gp-week';
+    if(new URLSearchParams(location.search).get('demo')!=='1') {
+      group.append(receiveGhost(catalog,c=>name(c)+' · '+formatted(c.ms),challenge=>{close();configure(challenge);}));
+    }
     for (const [challenge,title] of [[weekly,'Défi de la semaine'],[duel,'Défi reçu']]) {
       if(!challenge)continue;
       const button=el('button',name(challenge)+(challenge.ms?' · '+formatted(challenge.ms):''));
@@ -41,6 +54,21 @@ export function localChallenges(catalog) {
     return group;
   }
   function garage(config,container) {
+    const active=!!match(config);
+    byId('mode-rule').hidden=active;
+    if(active) byId('ghost-option').hidden=true;
+    if(friend) {
+      const line=el('p','Fantôme ami · '+name(friend)+' · '+formatted(friend.ms));
+      const action=el('button',active?'Retirer le fantôme ami':'Préparer le défi');
+      action.className='gp-button';action.type='button';
+      action.onclick=()=>{
+        if (active) {friend=null;byId('mode').dispatchEvent(new Event('change'));}
+        else configure(friend);
+      };
+      container.append(line,action);
+      if (active) container.append(el('p','Défi hors classement · ton record reste intact.'));
+      return;
+    }
     if(!duel)return;
     const call=el('button','Défi reçu · '+name(duel)+' en '+formatted(duel.ms));
     call.className='gp-button';call.type='button';call.onclick=()=>configure(duel);
@@ -50,8 +78,10 @@ export function localChallenges(catalog) {
     const ms=state.trial?.splitsMs?.at(-1);
     if (!ms || state.demo) return;
     const {track,difficulty}=state,driver=state.driverIDs[0];
-    if(duel && track===duel.track && difficulty===duel.difficulty && driver===duel.driver) {
-      const diff=ms-duel.ms;
+    // The usual results panel already shows a sector delta against a replay.
+    const target=state.friendChallenge ? (state.checkpointDelta == null ? friend : null) : duel;
+    if(target && track===target.track && difficulty===target.difficulty && driver===target.driver) {
+      const diff=ms-target.ms;
       content.push(el('p',diff===0?'Défi · égalité !':'Défi · '+formatted(Math.abs(diff))+(diff>0?' de retard.':' d’avance !')));
     }
     const group=el('details','');
@@ -68,7 +98,10 @@ export function localChallenges(catalog) {
         field.setAttribute('aria-label','Lien du défi');button.replaceWith(field);field.select();
       }
     };
-    group.append(button);content.push(group);
+    group.append(button);
+    const replay=shareGhost(state.shareGhost,catalog);
+    if(replay) group.append(replay);
+    content.push(group);
   }
-  return {menu,garage,finish};
+  return {menu,garage,finish,match,transfer};
 }

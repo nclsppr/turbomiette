@@ -23,9 +23,14 @@ export async function createEngine(source) {
   const catalog = JSON.parse(readJSON(api.tm_catalog()));
   const modes = catalog.modes;
   const drivers = new Map(catalog.drivers.map(driver => [driver.id, driver]));
-  let meta, metaPhase, nextStatusAt;
+  const stages = new Map((catalog.season?.stages ?? []).map(stage=>[stage.id,{
+    ...stage, name:stage.title, finish:stage.gateGeometry.at(-1), checkpoints:stage.gateGeometry.slice(0,-1),
+    size:catalog.tracks.find(track=>track.id===stage.trackID)?.size
+  }]));
+  let meta, metaPhase, nextStatusAt, kit;
   function refreshMeta() {
     meta = JSON.parse(readJSON(api.tm_meta()));
+    if(meta.seasonStatus) meta.seasonTrack = stages.get(meta.seasonStatus.stageID);
     for (const result of meta.results) {
       result.rank ??= null;
       result.finishTime ??= null;
@@ -47,7 +52,9 @@ export async function createEngine(source) {
     return writeInput(record) && api.tm_valid_ghost(splitCount) === 1;
   }
   function start({ track = 'breakfast', driver = 'lola', secondDriver, difficulty = 'picnic',
-    mode = 'championship', seed, ghost, resume } = {}) {
+    mode = 'championship', seed, ghost, resume, bodyKit, specialStageID } = {}) {
+    kit = ['raid','sprint'].includes(bodyKit) ? bodyKit : undefined;
+    if (mode === 'special' && specialStageID != null) track = stages.get(specialStageID)?.trackID;
     if (resume != null) {
       if (!writeInput(resume) || !api.tm_resume?.()) throw new Error('Cette sauvegarde de coupe est invalide ou incompatible.');
       metaPhase = null;
@@ -60,7 +67,7 @@ export async function createEngine(source) {
     if (trackIndex < 0 || driverIndex < 0 || !modes.includes(mode) || (secondDriver != null && !secondSlot)) {
       throw new Error('Cette configuration de course est inconnue.');
     }
-    if (secondSlot && (mode === 'timeTrial' || mode === 'grandPrix' || !api.tm_resume)) {
+    if (secondSlot && (['timeTrial','grandPrix','special','season'].includes(mode) || !api.tm_resume)) {
       throw new Error('Le duel est indisponible pour cette épreuve.');
     }
     if (mode === 'timeTrial' && ghost) writeInput(ghost);
@@ -103,7 +110,7 @@ export async function createEngine(source) {
       const playerIndex = i === 0 || (i === 1 && meta.duel) ? i : null;
       const tires = playerIndex == null ? null : {cutoff:data[soundIndex+i*2] ?? 400, volume:data[soundIndex+i*2+1] ?? 0};
       const events = i === 0 ? data[20] : playerIndex === 1 ? data[soundIndex+4] : 0;
-      return { turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
+      return { bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
         name: drivers.get(driverID).name, color: drivers.get(driverID).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],
@@ -127,6 +134,9 @@ export async function createEngine(source) {
       checkpoints: player.gates, nextGate: player.nextGate, rank: player.rank,
       missedCheckpoint: player.missedCheckpoint, driftChargeReady: player.driftChargeReady, boost: player.boost };
   }
-  return { catalog, ghostKey, validGhost, start, step, nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
+  return { catalog, ghostKey, validGhost, start, step,
+    validResume(raw) { return typeof raw==='string' && raw.length<=32768 && writeInput(raw) && api.tm_valid_resume?.()===1; },
+    lastTrialJSON() { return readJSON(api.tm_last_trial?.()); },
+    nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
     ghostJSON() { return readJSON(api.tm_ghost()); } };
 }

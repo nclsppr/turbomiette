@@ -27,9 +27,11 @@ struct TVGarage: View {
         case track = "Circuit"
     }
     private enum Focus: Hashable {
-        case start, players, difficulty, camera, sound, board, chapters, profiles, settings
+        case start, players, difficulty, camera, sound, board, chapters, profiles, settings, collection
         case edit(Editor), choice(Int)
     }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("hud.comfort") private var comfort = false
     @State private var editor: Editor?
     @State private var returnTo = Focus.start
     @FocusState private var focus: Focus?
@@ -46,12 +48,12 @@ struct TVGarage: View {
             VStack(spacing: 24) {
                 HStack(spacing: 24) {
                     Image("TitleEmblem").resizable().scaledToFit().frame(width: 160, height: 120)
-                        .accessibilityLabel("Turbo Miette")
-                    Text(editor?.rawValue ?? "Au départ !")
+                        .accessibilityLabel(L("Turbo Miette"))
+                    Text(L(editor?.rawValue ?? "Au départ !"))
                         .font(.system(size: 58, weight: .black, design: .rounded).italic())
                     Spacer()
                     if wins > 0 {
-                        Label("\(wins) coupe\(wins == 1 ? "" : "s") à la maison", systemImage: "trophy.fill")
+                        Label(L("\(wins) coupe\(wins == 1 ? "" : "s") à la maison"), systemImage: "trophy.fill")
                             .foregroundStyle(Palette.yellow)
                     }
                 }
@@ -73,31 +75,45 @@ struct TVGarage: View {
             if !visible { focus = .settings }
         }
         .onChange(of: careerPage) { prior, page in
-            if page == nil { focus = prior == .profiles ? .profiles : .chapters }
+            if page == nil { focus = prior == .profiles ? .profiles : (prior == .collection ? .collection : .chapters) }
         }
     }
 
     private var garage: some View {
         HStack(spacing: 74) {
             VStack(alignment: .leading, spacing: 16) {
-                TrackSelectionArtwork(track: track).frame(maxHeight: 388)
-                    .clipShape(RoundedRectangle(cornerRadius: 28))
-                Text(track.name)
+                ZStack {
+                    if focus == .edit(.driver) || focus == .edit(.second) {
+                        let second = focus == .edit(.second)
+                        let kit = second ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
+                        CarShowcase(index: second ? secondSelected : selected, bodyKit: kit.rawValue)
+                    } else {
+                        TrackSelectionArtwork(track: track)
+                    }
+                }
+                .frame(height: 320)
+                .clipShape(RoundedRectangle(cornerRadius: 24)).collectorPanel()
+                .animation(reduceMotion || comfort ? nil : .easeOut(duration: 0.22), value: focus)
+                Text(L(track.name))
                     .font(.system(size: 48, weight: .black, design: .rounded).italic())
                     .lineLimit(1).minimumScaleFactor(0.8)
-                Text(raceMode.tvRules).foregroundStyle(Palette.yellow)
-                Text(raceMode.steeringHelp(spicy: spicy))
+                Text(L(raceMode.tvRules)).foregroundStyle(Palette.yellow)
+                Text(L(raceMode.steeringHelp(spicy: spicy)))
                     .font(.system(size: 27, weight: .semibold, design: .rounded))
                 let record = LocalCareer.shared.history(primary)
-                option(.chapters, "Grand Prix", "\(record.objectives.count)/18 · Solo") { careerPage = .chapters }
-                    .accessibilityIdentifier("grandPrix")
+                HStack(spacing: 24) {
+                    option(.chapters, "Grand Prix", "\(record.objectives.count)/18") { careerPage = .chapters }
+                        .accessibilityIdentifier("grandPrix")
+                    option(.collection, "Saison et collection", "›") { careerPage = .collection }
+                        .accessibilityIdentifier("seasonMenu")
+                }
                 HStack(spacing: 24) {
                     let resumable = !LocalCareer.shared.resumes(for: primary).isEmpty
                     option(.profiles, resumable ? "Profils et reprises" : "Palmarès", primary.rawValue) { careerPage = .profiles }
                         .accessibilityIdentifier("localProfiles")
                     option(.settings, "Réglages", "›") { showSettings = true }
                 }
-                Label(record.badge, systemImage: record.emblem)
+                Label(L(record.badge) + " · " + L(record.equipped.name), systemImage: record.emblem)
                     .font(.system(size: 25, weight: .bold, design: .rounded)).foregroundStyle(Palette.yellow)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,15 +143,15 @@ struct TVGarage: View {
                         .accessibilityIdentifier("onlineLeaderboard")
                 }
                 Button(action: start) {
-                    Label("Prendre le départ", systemImage: "flag.checkered")
+                    Label(L("Prendre le départ"), systemImage: "flag.checkered")
                         .font(.system(size: 36, weight: .black, design: .rounded).italic())
                         .frame(maxWidth: .infinity, minHeight: 84)
                         .foregroundStyle(Palette.ink).background(Palette.yellow)
                 }
                 .buttonStyle(.card).focused($focus, equals: .start)
                 .accessibilityIdentifier("startRaceButton")
-                Text(duo ? "Vue partagée · Chaque pilote choisit sa commande sur la grille."
-                         : "Choisis ta manette ou la Siri Remote sur la grille.")
+                Text(L(duo ? "Vue partagée · Chaque pilote choisit sa commande sur la grille."
+                         : "Choisis ta manette ou la Siri Remote sur la grille."))
                     .font(.system(size: 25, weight: .semibold, design: .rounded))
                     .multilineTextAlignment(.center)
             }
@@ -149,17 +165,17 @@ struct TVGarage: View {
                         avatar: Int? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 18) {
-                Text(title).foregroundStyle(Palette.cyan)
+                Text(L(title)).foregroundStyle(Palette.cyan)
                 Spacer(minLength: 0)
                 if let avatar { DriverAvatar(index: avatar).frame(width: 60, height: 60) }
-                Text(value).foregroundStyle(Palette.paper)
+                Text(L(value)).foregroundStyle(Palette.paper)
             }
             .lineLimit(1).minimumScaleFactor(0.78)
             .padding(.horizontal, 24).frame(maxWidth: .infinity, minHeight: 68)
             .background(Palette.ink)
         }
         .buttonStyle(.card).focused($focus, equals: target)
-        .accessibilityLabel(title).accessibilityValue(value)
+        .accessibilityLabel(L(title)).accessibilityValue(L(value))
     }
 
     private func driver(_ field: Editor, index: Int) -> some View {
@@ -200,7 +216,7 @@ struct TVGarage: View {
                     .accessibilityAddTraits(current == index ? .isSelected : [])
                 }
             }
-            Button("Retour au garage") { editor = nil }
+            Button(L("Retour au garage")) { editor = nil }
         }
         .defaultFocus($focus, .choice(current))
         .onAppear { focus = .choice(current) }
@@ -210,9 +226,9 @@ struct TVGarage: View {
         VStack(spacing: 8) {
             if field == .mode {
                 HStack {
-                    Text(modes[index].tvName)
+                    Text(L(modes[index].tvName))
                     Spacer()
-                    Text(modes[index].tvRules).font(.system(size: 26, weight: .medium, design: .rounded))
+                    Text(L(modes[index].tvRules)).font(.system(size: 26, weight: .medium, design: .rounded))
                 }
                 .padding(.horizontal, 30).frame(height: 88)
             } else {
@@ -223,7 +239,7 @@ struct TVGarage: View {
                 }
                 HStack {
                     if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
-                    Text(field == .track ? tracks[index].name : Driver.roster[index].name)
+                    Text(L(field == .track ? tracks[index].name : Driver.roster[index].name))
                 }
                 .lineLimit(1).minimumScaleFactor(0.8).padding(.bottom, 14)
             }

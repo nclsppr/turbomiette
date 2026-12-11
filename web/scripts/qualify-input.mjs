@@ -8,7 +8,7 @@ const [site, dir] = process.argv.slice(2);
 if (!site || !dir) throw new Error('Expected site URL and evidence directory');
 const url=new URL(site);url.searchParams.delete('demo');
 if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
-const browser=await chromium.launch({channel:'chrome', args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
+const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}), args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
 await mkdir(dir,{recursive:true});
 try {
   const viewport = process.env.BROWSER_QA_SOFTWARE ? {width:640,height:420} : {width:844,height:390};

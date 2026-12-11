@@ -3,9 +3,13 @@ import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
 
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
-const crumbs = {
-  breakfast:0xffcd6f, 'unicorn-bedroom':0xffdfff, 'garage-workshop':0xb1c3d6,
-  'sandbox-square':0xf6bf65, 'forest-picnic':0xdeb05b, 'christmas-garden':0xf6faff
+const surfaces = {
+  breakfast:          {tones:[0xffcd6f,0xdb8d42],life:.34,rise:.082,spread:.33,size:.027,length:1.2,thickness:.8},
+  'unicorn-bedroom':  {tones:[0xffdfff,0xc3b5f7],life:.41,rise:.107,spread:.25,size:.023,length:1.8,thickness:.5},
+  'garage-workshop':  {tones:[0xa1b6cb,0xffcf79],life:.21,rise:.054,spread:.44,size:.014,length:3.3,thickness:.75},
+  'sandbox-square':   {tones:[0xf6bf65,0xffe6a3],life:.26,rise:.068,spread:.48,size:.021,length:1,thickness:.88},
+  'forest-picnic':    {tones:[0xdeb05b,0xacc964],life:.42,rise:.122,spread:.37,size:.036,length:1.6,thickness:.24},
+  'christmas-garden': {tones:[0xf6faff,0xbedaff],life:.49,rise:.138,spread:.28,size:.033,length:1,thickness:.86}
 };
 
 // Keep high contrast against both the snow and the dark garage. Only repaint a
@@ -52,15 +56,15 @@ function humanMarker(scene,i,duel) {
   }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 8; scene.add(ring);
   const label = duel && badge(scene,46,32,'J'+(i+1));
-  if (label) label.paint('J'+(i+1),colors[i]);
   const sparks = makeDriftSparks(scene);
   let rumbleAt = -1;
   return (state,input,dt,viewport,driverView,reduced) => {
     const p = state.racers[i], bits = p.events ?? state.events;
     sparks(p,dt,!!(bits & 16),reduced);
-    ring.visible = !driverView && !p.falling && !p.eliminated;
+    ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated;
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
     if (label) {
+      label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1),colors[i]);
       const px = state.camera.height / viewport;
       const tag = label.sprite;
       tag.visible = !p.eliminated && !p.finished;
@@ -85,15 +89,21 @@ function humanMarker(scene,i,duel) {
   };
 }
 
-// A single, bounded instance buffer per scene for both rear axles.
+// Both rear axles share a single draw. Debris leaves the tire at an angle,
+// while a boost plume trails along the car's previous heading.
 function wheelDust(scene,state,light) {
-  const capacity = light ? 8 : 32;
+  const capacity = light ? 20 : 60;
   const mesh = new T.InstancedMesh(new T.OctahedronGeometry(1),
-    new T.MeshBasicMaterial({color:crumbs[state.track],toneMapped:false}),capacity);
-  mesh.name = 'Wheel dust'; mesh.frustumCulled = false; mesh.visible = false;
+    new T.MeshBasicMaterial({toneMapped:false}),capacity);
+  mesh.name = 'Tire debris'; mesh.frustumCulled = false; mesh.visible = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const surface=surfaces[state.track];
+  const tones=surface.tones.map(rgb=>new T.Color(rgb));
+  const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
+  mesh.setColorAt(0,tones[0]);
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   scene.add(mesh);
-  const pool = Array.from({length:capacity},()=>({age:1}));
+  const pool = Array.from({length:capacity},()=>({age:1,life:0}));
   const temp = new T.Object3D();
   let next = 0, clock = 0, side = 1;
   return (state,dt,hide,low) => {
@@ -104,30 +114,51 @@ function wheelDust(scene,state,light) {
     }
     clock -= dt;
     if (clock <= 0 && state.phase === 'racing') {
-      clock = low ? .095 : .045;
+      clock = low ? .08 : .04;
       side *= -1;
       for (let i=0; i<(state.duel ? 2 : 1); i++) {
         const p = state.racers[i];
-        if (p.finished || p.falling || p.eliminated || p.jumpHeight>.02 || p.speed<80) continue;
+        if (p.finished || p.falling || p.eliminated || p.speed<80) continue;
         if (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160) continue;
-        const g = pool[next++ % capacity], c=Math.cos(p.heading), s=Math.sin(p.heading);
-        g.age=0; g.x=p.x/100-.18*c+side*.12*s; g.z=-p.y/100+.18*s+side*.12*c;
-        g.y=p.height+.015; g.vx=-.36*c+.29*s*side; g.vz=.36*s+.29*c*side;
-        g.h=.04+(next%4)*.014; g.size=p.boosting ? .029 : .02;
+        const c=Math.cos(p.heading), s=Math.sin(p.heading);
+        if(p.jumpHeight<.02) {
+          const g=pool[next++ % capacity], spread=surface.spread*(1+Math.min(.6,Math.abs(p.drift)));
+          g.age=0; g.life=surface.life; g.power=false;
+          g.x=p.x/100-.18*c+side*.12*s; g.z=-p.y/100+.18*s+side*.12*c;
+          g.y=p.height+.015; g.vx=-.36*c+spread*s*side; g.vz=.36*s+spread*c*side;
+          g.h=surface.rise*(.6+(next%4)*.17); g.size=surface.size;
+          g.tone=tones[(next+i)%2];
+        }
+        if(p.boosting) {
+          const g=pool[next++ % capacity];
+          g.age=0;g.life=.22;g.power=true;g.heading=p.heading;
+          g.x=p.x/100-.32*c+side*.08*s;g.z=-p.y/100+.32*s+side*.08*c;
+          g.y=p.height+.09;g.vx=-.67*c;g.vz=.67*s;g.h=.022;
+          g.tone=plume[side<0?0:1];
+        }
       }
     }
     let count = 0;
     for (const g of pool) {
-      if (g.age>=.32) continue;
+      if (g.age>=g.life) continue;
       g.age+=dt;
-      const t=g.age/.32;
+      const t=g.age/g.life;
       if (t>=1) continue;
       temp.position.set(g.x+g.vx*g.age,g.y+4*t*(1-t)*g.h,g.z+g.vz*g.age);
-      temp.rotation.set(t*4,0,t*3); temp.scale.setScalar(g.size*(1-t*t)); temp.updateMatrix();
+      if(g.power) {
+        temp.rotation.set(0,g.heading,0);
+        temp.scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
+      } else {
+        const size=g.size*(1-t*t);
+        temp.rotation.set(t*4,0,t*3);
+        temp.scale.set(size*surface.length,size*surface.thickness,size);
+      }
+      temp.updateMatrix();
+      mesh.setColorAt(count,g.tone);
       mesh.setMatrixAt(count++,temp.matrix);
     }
     mesh.count = count; mesh.visible = count>0;
-    if (count) mesh.instanceMatrix.needsUpdate = true;
+    if (count) mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
   };
 }
 
@@ -146,8 +177,9 @@ function gateSign(camera,track) {
     // needs a significant turn. Do not prescribe a route between the gates.
     const brake=p.speed>115 && Math.abs(turn)>.66 && Math.hypot(dx,dy)<p.speed*1.35;
     const arrow=Math.abs(turn)<.23 ? 0 : turn>0 ? -1 : 1;
-    const targetName=target===track.finish ? 'LIGNE' : 'PORTE '+(p.gates+1);
-    const text=p.missedCheckpoint ? 'RATÉE' : brake ? 'FREIN' : '';
+    const english=document.documentElement.lang==='en';
+    const targetName=target===track.finish ? (english?'FINISH':'LIGNE') : (english?'GATE ':'PORTE ')+(p.gates+1);
+    const text=p.missedCheckpoint ? (english?'MISSED':'RATÉE') : brake ? (english?'BRAKE':'FREIN') : '';
     paint(text ? targetName+' · '+text : targetName,text ? '#ffb271' : '#ffe43b',arrow);
     const height=2*Math.tan(camera.fov*Math.PI/360);
     const scale=height*Math.min(1/viewport, camera.aspect/218);
