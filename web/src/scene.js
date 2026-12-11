@@ -1,5 +1,6 @@
 import { gameAssetURL } from './asset-url.js';
-import {makeDriftSparks} from './drift-effect.js';
+import { raceEffects } from './race-effects.js';
+import { preferences } from './race-settings.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -80,6 +81,7 @@ function useDiffuseLighting(model) {
 function disposeTree(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
   root.traverse(node => {
+    if (node.isInstancedMesh) node.dispose();
     if (node.geometry) geometries.add(node.geometry);
     if (node.material) for (const material of [].concat(node.material)) {
       materials.add(material);
@@ -128,8 +130,8 @@ function cockpitParts(model) {
 }
 
 async function raceAssets(state, cameraMode) {
-  const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + r.id])];
-  if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + state.racers[0].id]);
+  const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
+  if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
   const loaded = await Promise.allSettled(entries.map(async ([name, path]) => [name, (await loader.loadAsync(files(path + '.glb'))).scene]));
   const successful = loaded.filter(item => item.status === 'fulfilled').map(item => item.value);
   // The driver can still race overhead if the optional dashboard is unavailable.
@@ -139,6 +141,18 @@ async function raceAssets(state, cameraMode) {
     throw new Error('Un modèle du circuit n’a pas pu être chargé.', { cause: failed.reason });
   }
   return new Map(successful);
+}
+
+// Warm just the next GLB in the browser's HTTP cache. Do not retain decoded
+// geometry, textures, music or a second scene while the podium is open.
+function prefetchTrack(id) {
+  const link = document.createElement('link');
+  if (!id || !link.relList.supports?.('prefetch') || navigator.connection?.saveData ||
+      /2g/.test(navigator.connection?.effectiveType || '')) return;
+  link.rel = 'prefetch'; link.as = 'fetch'; link.crossOrigin = 'anonymous';
+  link.href = gameAssetURL(files('tracks/' + id + '.glb'));
+  document.head.append(link);
+  return link;
 }
 
 export async function makeRaceRenderer(canvas) {
@@ -180,16 +194,20 @@ export async function makeRaceRenderer(canvas) {
   function clear() {
     version++;
     if (current) {
+      current.prefetch?.remove();
       current.scene.environment?.dispose();
       current.keyLight.shadow.dispose();
       if (current.cockpit) { perspective.remove(current.cockpit); disposeTree(current.cockpit); }
       disposeTree(current.scene);
+      perspective.clear();
+      perspective.removeFromParent();
       current = null;
     }
   }
-  async function load(state) {
+  async function load(state,catalog) {
     clear();
     const generation = version;
+    if (state.duel) mode = 'overhead';
     const models = await raceAssets(state, mode);
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
@@ -261,10 +279,6 @@ export async function makeRaceRenderer(canvas) {
       scene.add(contact);
       cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
     }
-    // A compact marker keeps the human car visible below the dollhouse/garage roof.
-    const marker = new T.Mesh(new T.RingGeometry(.29, .317, 40), new T.MeshBasicMaterial({
-      color: '#62f5f2', depthTest: false, depthWrite: false, transparent: true, opacity: .8 }));
-    marker.rotation.x = -Math.PI / 2; marker.renderOrder = 8; scene.add(marker);
     let ghost;
     if (state.mode === 'timeTrial') {
       ghost = models.get(state.racers[0].id).clone(true);
@@ -277,8 +291,12 @@ export async function makeRaceRenderer(canvas) {
     if (cockpitUnavailable) mode = 'overhead';
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    current = { scene, cars, enclosures, marker, ghost, cockpit, cockpitUnavailable, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
-      keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
+    const circuit = catalog?.tracks.find(t=>t.id===state.track);
+    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, gauges: cockpit && cockpitParts(cockpit),
+      duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
+      effects:raceEffects(scene,perspective,state,circuit,lightProfile),
+      keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track,
+      player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
   }
@@ -286,7 +304,7 @@ export async function makeRaceRenderer(canvas) {
     return mode === 'cockpit' && current?.cockpit ? 'cockpit' : 'overhead';
   }
   function setCamera(value) {
-    mode = value === 'cockpit' ? 'cockpit' : 'overhead';
+    mode = value === 'cockpit' && !current?.duel ? 'cockpit' : 'overhead';
     const race = current;
     if (race) race.cockpitUnavailable = false;
     if (mode === 'cockpit' && race && !race.cockpit && !race.cockpitPending) {
@@ -302,12 +320,12 @@ export async function makeRaceRenderer(canvas) {
       }).finally(() => { race.cockpitPending = false; });
     }
   }
-  function draw(state, dt, reduced, input) {
+  function draw(state, dt, reduced, input = {}) {
     if (!current) return;
+    reduced ||= preferences.calm;
     const aspect = resize();
-    const { scene, cars, marker, ghost, keyLight, gauges } = current;
+    const { scene, cars, ghost, keyLight, gauges } = current;
     const driverView = cameraMode() === 'cockpit', c = state.camera, player = state.racers[0];
-    current.sparks(player, dt, (state.events & 16) !== 0, reduced);
     current.enclosures.forEach(node => { node.visible = driverView; });
     if (current.cockpit) current.cockpit.visible = driverView;
     for (const racer of state.racers) {
@@ -352,8 +370,6 @@ export async function makeRaceRenderer(canvas) {
         ghost.rotation.y = state.ghost.heading;
       }
     }
-    marker.visible = !driverView && !player.falling && !player.eliminated;
-    marker.position.set(player.x / 100, player.height + .025, -player.y / 100);
     const shadowX = Math.round(c.x * 32) / 32, shadowZ = Math.round(c.z * 32) / 32;
     keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.copy(keyLight.target.position).add(current.keyDirection);
     if (driverView) {
@@ -373,6 +389,11 @@ export async function makeRaceRenderer(canvas) {
       overview.lookAt(target);
       overview.top = c.height / 2; overview.bottom = -overview.top;
       overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
+    }
+    current.effects(state,input,dt,height,driverView,reduced,lightProfile);
+    if (state.phase === 'roundOver' && current.nextTrack) {
+      current.prefetch = prefetchTrack(current.nextTrack);
+      current.nextTrack = null;
     }
     const threshold = pixelRatio > .8 ? 1 / 41 : 1 / 27;
     if (dt > threshold) slowSeconds += Math.min(dt, .1);

@@ -1,57 +1,62 @@
-# TestFlight — suivi de la phase 1
+# Préparer les versions Apple
 
-Le projet déclare **0.2.0 (5)**. Le prototype tvOS utilise le même identifiant `fr.pieper.turbomiette`. Cette révision n’a pas été archivée, signée ou téléversée dans le cadre de la phase 1. L’archive 4 plus bas documente uniquement la version précédente.
+La branche prépare le jeu pour une bêta privée. Le projet déclare **0.2.0 (5)** et utilise l’identifiant `fr.pieper.turbomiette`. Les commandes ci-dessous ne publient rien. La signature, la validation Apple, la distribution TestFlight et les essais sur appareils restent à effectuer pour le candidat retenu.
 
-Avant de préparer le prochain candidat, contrôler les rôles App Store Connect, le numéro de build disponible, les profils et les certificats pour chaque app. Vérifier les fiches de confidentialité avec le manifeste courant, qui déclare un identifiant et des données de jeu liés pour le classement, sans suivi publicitaire. Actualiser les captures des six pistes, les instructions d’assistance et les assets Apple TV. Refaire la validation d’archive et le parcours sur boîtier décrits dans [la grille de validation](PHASE-1.md).
+| Produit | Schéma partagé | Minimum | Destination de l’archive |
+| --- | --- | --- | --- |
+| iPhone et iPad | TurboMiette | iOS et iPadOS 18 | ios |
+| Mac | TurboMiette | macOS 15 | macos |
+| Apple TV | TurboMietteTV | tvOS 26 | tvos |
 
-## Historique du 8 septembre 2026
+## 1. Contrôles hors ligne
 
-Le candidat de septembre était le build **0.1.0 (4)** de `fr.pieper.turbomiette`, archivé et signé localement pour iPhone et iPad. Il corrige le retard des commandes tactiles : les boutons reçoivent le toucher dès l’appui avec un contrôle UIKit natif. Il conserve les grandes touches iPad, la musique originale de Dodo Rodéo, le correctif de conduite C, les trois circuits et l’icône native Icon Composer 2. **Il n’est pas disponible dans TestFlight.** Aucun export ni upload du build 4 n’a été lancé ; l’accès App Store Connect reste à établir après le refus rencontré avec le build 2.
+Depuis la racine du dépôt, avec Python 3.10 ou plus récent, lancer les vérifications suivantes. Elles ne demandent ni compte Apple ni certificat.
 
-## Archive vérifiée
-
-- Archive : `.build/testflight/TurboMiette-0.1.0-4.xcarchive`.
-- Xcode 27 beta 6, SDK iOS 27, minimum iOS 18, iPhone et iPad ARM64.
-- `PrivacyInfo.xcprivacy` inclus : préférences locales `UserDefaults`, raison `CA92.1`, aucun tracking ni collecte applicative déclarée.
-- `ITSAppUsesNonExemptEncryption = false` : aucune cryptographie applicative ni SDK réseau tiers dans le code audité.
-- Numéro de build 4. Le moteur Core est identique à celui du build 3. Le correctif concerne la réception tactile et le retour visuel immédiat des boutons. Les trois tests instrumentés en Release sur l’iPad physique ont reçu 18 appuis sur 18, contre 11 appuis perdus sur 12 avec les anciens boutons. Les sources finales et le binaire de cette archive ne contiennent plus la sonde temporaire. [Protocole, mesures et limites](qa/touch-latency/README.md).
-- Signature Apple Development vérifiée avec `codesign --verify --deep --strict` ; version, identifiant, icône, manifeste et empreintes contrôlés. Le binaire et son dSYM portent le même UUID. Cette signature locale conserve `get-task-allow = true` : un export de distribution sera nécessaire pour TestFlight.
-- Les 84 fichiers d’entrée de l’app, de Core, des assets et de sa configuration n’ont pas changé pendant l’archivage. Le manifeste exclut les tests, qui ne sont pas des entrées de cette archive.
-- [Preuve d’archive 4](qa/testflight/archive-0.1.0-4.json), [manifeste des sources 4](qa/testflight/source-manifest-0.1.0-4.json). Journal local : `.build/testflight-archive-4/archive.log`.
-
-Le build Release 4 a aussi été installé et ouvert directement sur l’iPad physique ; la version macOS universelle 4 est installée dans `/Applications`. Ces livraisons et leurs empreintes sont [documentées séparément](qa/touch-latency/README.md#livraison-vérifiée) et ne prouvent pas une disponibilité TestFlight.
-
-Apple accepte Xcode 27 beta 6 pour TestFlight depuis le 25 août 2026. [Notes officielles](https://developer.apple.com/help/app-store-connect/release-notes/).
-
-## Historique et blocage observé
-
-| Build | Résultat local | Résultat TestFlight |
-| --- | --- | --- |
-| 0.1.0 (4) | Archive et signature vérifiées ; commandes tactiles natives dès l’appui, sans diagnostic | Aucun export ni upload tenté |
-| 0.1.0 (3) | Archive et signature vérifiées ; grandes commandes iPad et musique de Dodo Rodéo | Aucun export ni upload tenté |
-| 0.1.0 (2) | Archive et signature vérifiées ; conduite C et nouvelle icône | Export refusé avant upload, code 70 |
-
-L’[archive 3](qa/testflight/archive-0.1.0-3.json) et son [manifeste](qa/testflight/source-manifest-0.1.0-3.json), ainsi que l’[archive 2](qa/testflight/archive-0.1.0-2.json), son [manifeste des sources](qa/testflight/source-manifest-0.1.0-2.json) et la [preuve du refus d’export](qa/testflight/upload-attempt-0.1.0-2.json), sont conservés.
-
-L’export automatique du build 2 a terminé avec le code 70 et ces deux diagnostics :
-
-```text
-No provider associated with App Store Connect user
-No Accounts with App Store Connect Access
+```sh
+python3 scripts/apple-release.py check
+python3 scripts/test-apple-release.py
+python3 scripts/apple-release.py plan ios --build 6
+python3 scripts/apple-release.py plan macos --build 6
+python3 scripts/apple-release.py plan tvos --build 6
 ```
 
-Le compte associé à l’équipe actuellement sélectionnée ne fournit donc pas d’accès App Store Connect utilisable par Xcode. La signature de développement et l’installation directe sur un iPad n’établissent pas une adhésion au programme de distribution. TestFlight exige une adhésion Apple Developer Program et un rôle App Store Connect autorisé. [Prérequis Apple](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases).
+Le contrôle lit les schémas Release, les profils Game Controller, les dimensions, le canal alpha et les empreintes des [visuels Apple TV](../Resources/README.md), les douze boucles de course et le [manifeste de confidentialité](../Sources/TurboMiette/PrivacyInfo.xcprivacy). Les tests utilisent des répertoires temporaires et simulent les réponses des outils de signature et de symbolication. La commande `plan` affiche les arguments destinés à Xcode. Le numéro 6 est un exemple. Vérifier sa disponibilité dans App Store Connect avant de le retenir.
 
-Lors de cette tentative, l’interface native d’automatisation signalait à tort ou de façon persistante « Mac verrouillé » malgré le retour utilisateur et un maintien éveillé macOS actif. Les commandes terminal restaient accessibles. Le navigateur intégré atteignait la page de connexion App Store Connect, sans session authentifiée. Aucun achat, aucune inscription payante, aucun accord juridique et aucun compte supplémentaire n’ont été créés pour préparer ces archives.
+## 2. Essais avant archivage
 
-Après validation de l’adhésion et de l’équipe, il reste à vérifier/créer la fiche `TurboMiette` dans App Store Connect, vérifier que le numéro de build 4 est disponible, exporter avec l’équipe autorisée, confirmer le traitement Apple, puis ajouter le titulaire comme testeur interne. L’autorisation de publier dans TestFlight a déjà été donnée ; aucun renouvellement de cette autorisation n’est nécessaire pour ces étapes.
+- Sur le Mac de développement, choisir l’installation de Xcode 27 et installer les plateformes requises. Exécuter `swift test`, puis `scripts/build.sh macos`, `scripts/build.sh ios`, `scripts/build.sh tvos` et `scripts/build.sh tvos-device`. Ces builds Debug utilisent la signature désactivée.
+- Exécuter les [parcours de validation](PHASE-1.md) sur la révision retenue et les essais [Apple TV](APPLE-TV.md) sur boîtier. Regarder l’icône au repos et avec le focus, puis déplacer le jeu au premier rang pour vérifier le visuel Top Shelf. Contrôler le cadrage en HD et 4K.
+- Vérifier les deux coupes jusqu’au podium et reprendre une coupe après fermeture. Vérifier le Grand Prix, les profils locaux, la sauvegarde du fantôme et la mise en attente volontaire d’un résultat sans réseau. Utiliser une base de test pour les envois. Comparer les règles du garage V3 et des cinq autres pistes V2.
+- Consigner SHA Git, appareil, version du système, contrôleur, performance, incidents et captures. Une réussite sur simulateur ne suffit pas pour le contrôle final.
 
-## Notes de test préparées
+## 3. Archive locale signée sur le Mac de distribution
 
-> Petites voitures, grand bazar ! Trois circuits miniatures : Tartines en cavale, Dodo Rodéo et Boucan au garage. Huit pilotes, solo et duel local. Cette version corrige les appuis courts parfois ignorés et le retard des boutons de conduite. Elle conserve les grandes commandes sur iPad, le braquage plus franc, l’adhérence améliorée sur sol sec et la musique originale de la chambre des licornes. La nouvelle icône de TurboMiette accompagne le tout.
+Choisir l’équipe déjà configurée dans Xcode, vérifier les droits et les profils pour les trois plateformes. Définir la variable d’environnement `TURBOMIETTE_TEAM` avec l’identifiant de l’équipe, et `BUILD` avec le numéro disponible. Seules les commandes `archive` ci-dessous lancent la compilation et la signature. Elles utilisent les éléments de signature déjà présents, sans option de mise à jour des profils.
 
-> À tester sur iPhone et iPad : les appuis brefs, répétés et maintenus sur Gauche/Droite, le retour visuel dès l’appui, le relâchement, Frein et Turbo, ainsi qu’une direction et Turbo avec deux doigts. Vérifier que la pause, une interruption et le retour au menu relâchent les commandes. Essayer les trois portes obligatoires et les trois tours, le suivi de la voiture par la caméra, l’arrivée et le classement. Sur iPad, vérifier le confort des grandes touches en plein écran et dans une fenêtre plus étroite. En duel local, vérifier les commandes des deux joueurs et l’attente des deux arrivées. Sur Dodo Rodéo, écouter la nouvelle musique, essayer la pause/reprise et désactiver puis réactiver le son ; vérifier aussi le changement d’ambiance en revenant aux autres circuits.
+```sh
+python3 scripts/apple-release.py archive ios --build "$BUILD"
+python3 scripts/apple-release.py archive macos --build "$BUILD"
+python3 scripts/apple-release.py archive tvos --build "$BUILD"
+```
 
-## Maintien éveillé pendant les livraisons
+Les archives vont dans `.build/testflight/`. Le script refuse de remplacer un dossier existant. Il vérifie le produit, le numéro, la famille d’appareils, le SDK, le minimum système, la confidentialité, l’audio, le catalogue compilé et les métadonnées des icônes. Il compare les UUID de l’exécutable et des symboles puis vérifie la signature et son équipe. Le rapport imprimé contient les empreintes du binaire et du catalogue. Conserver ce rapport, le SHA Git et les dSYM ensemble en privé.
 
-Le script `scripts/keep-mac-awake.sh start 4` utilise l’outil Apple `caffeinate` pendant quatre heures. `status` affiche le processus et `stop` l’arrête. L’expiration est automatique ; le script ne modifie pas durablement les préférences d’authentification du Mac.
+Pour recommencer la vérification d’une archive existante depuis la même révision, sans la signer à nouveau, utiliser par exemple la commande suivante.
+
+```sh
+python3 scripts/apple-release.py verify tvos ".build/testflight/TurboMietteTV-tvos-0.2.0-$BUILD.xcarchive" --build "$BUILD"
+```
+
+Un succès local confirme la cohérence de l’archive. Une signature de développement peut encore nécessiter une nouvelle signature à l’export. La validation App Store Connect constitue une étape distincte.
+
+## 4. Décision de diffusion
+
+Avant tout envoi, vérifier le rôle App Store Connect, le numéro de build, l’éligibilité de la version de Xcode et le traitement des données. Reprendre [les textes français et anglais et les scénarios de bêta](APP-STORE.md), puis confirmer les liens d’assistance et de confidentialité, les captures réelles de chaque plateforme et les déclarations de contenu. Conserver les preuves d’archivage et les profils de signature hors du dépôt.
+
+La validation Apple via Organizer, l’envoi à App Store Connect et l’ouverture du groupe TestFlight interne demandent des opérations réseau distinctes. Les scripts du projet ne les déclenchent pas. Avant de passer d’une vague de test à la suivante, confirmer les modes jouables, les manettes réellement reconnues et l’absence de perte de progression ou de panne bloquante.
+
+## Repères historiques
+
+L’ancien dossier de septembre signalait une archive locale iPhone et iPad **0.1.0 (4)**, sans export. Une tentative d’export du build 2 avait échoué avec le code 70 et le diagnostic « No Accounts with App Store Connect Access ». Aucune conclusion sur les droits actuels de l’équipe ne peut en être tirée. Les déclarations sans collecte de cette ancienne version ont précédé le classement en ligne.
+
+[Distribution pour la bêta et la publication](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases) · [Données de confidentialité](https://developer.apple.com/app-store/app-privacy-details/)

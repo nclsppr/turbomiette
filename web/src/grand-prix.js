@@ -1,0 +1,219 @@
+import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
+import {raceSettings, preferences} from './race-settings.js';
+import {lastCorner} from './last-corner.js';
+import {localChallenges} from './time-challenge.js';
+import './grand-prix.css';
+
+const byId = id => document.getElementById(id);
+function tag(name, text, className) {
+  const node = document.createElement(name);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(text, fn, className='gp-button') {
+  const b = tag('button',text,className);
+  b.type = 'button';
+  b.addEventListener('click',fn);
+  return b;
+}
+function text(value) { return tag('p',value); }
+function scores(chapter, medals) {
+  const total = chapter.objectives.filter(o=>medals.includes(o.id)).length;
+  return '★'.repeat(total)+'☆'.repeat(3-total);
+}
+function objectives(chapter, medals) {
+  const ul = tag('ul',null,'gp-objectives');
+  for (const goal of chapter.objectives) {
+    const earned = medals.includes(goal.id);
+    const li = tag('li',null,earned?'earned':'');
+    const mark = tag('span',earned?'★':'☆');
+    mark.setAttribute('aria-label',earned?'Obtenu':'À gagner');
+    li.append(mark,goal.title);
+    ul.append(li);
+  }
+  return ul;
+}
+
+export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) {
+  const chapters = catalog.grandPrix ?? [];
+  const driver = id=>catalog.drivers.find(d=>d.id===id);
+  const track = id=>catalog.tracks.find(c=>c.id===id);
+  const isDemo = new URLSearchParams(location.search).get('demo') === '1';
+  let storage, owner=0;
+  try {
+    storage = localStorage;
+    if (storage.getItem('turbo-ui-profile') === '1') owner=1;
+  } catch { /* The in-memory book remains available. */ }
+  const book=progressBook(chapters,storage);
+  const replay=lastCorner();
+  const panel=byId('grand-prix'), hud=byId('grand-prix-hud');
+  const profileButton=byId('profile-button');
+  const mode=byId('mode');
+  const challenges=localChallenges(catalog);
+  const drawer=tag('dialog',null,'gp-drawer');
+  drawer.setAttribute('aria-labelledby','profile-title');
+  document.body.append(drawer);
+  const settings = raceSettings();
+  const quick=tag('div',null,'gp-strip');
+  document.querySelector('.track-box').append(quick);
+  let current={}, session, pendingGrid;
+  function warning() {
+    if (isDemo) return 'Démonstration · aucun résultat enregistré.';
+    if (owner===2) return 'Invité · cette partie ne modifie aucun profil.';
+    if (book.memoryOnly) return 'Stockage indisponible. Les progrès restent dans cet onglet.';
+    if (book.restored) return 'Le jeu a restauré la dernière sauvegarde lisible.';
+    return '';
+  }
+  function selectChapter(circuit) {
+    if (byId('duel').checked) byId('duel').click();
+    mode.value='grandPrix';
+    mode.dispatchEvent(new Event('change'));
+    chooseTrack(circuit);
+    byId('go').focus({preventScroll:true});
+  }
+  function garage(config) {
+    current=config;
+    const {mode,track:course,duel}=config;
+    byId('ghost-option').hidden = mode!=='timeTrial' || owner===2;
+    const p=book.player(owner);
+    const chapter=chapters.find(c=>c.trackID===course);
+    const banner=tag('div');
+    banner.append(tag('small',profileNames[owner] + '  /  '+titleOf(p.medals.length)),
+      tag('strong','Grand Prix des Miettes'));
+    const jump=button('★ '+p.medals.length+' / 18',()=>{
+      if(mode==='grandPrix') openProfiles();
+      else selectChapter(chapters.find(c=>scores(c,p.medals)!=='★★★')?.trackID ?? course);
+    },'gp-jump');
+    jump.setAttribute('aria-label','Grand Prix des Miettes · '+p.medals.length+' étoiles sur 18');
+    quick.hidden=!chapters.length;
+    quick.replaceChildren(banner,jump);
+    panel.replaceChildren();
+    if (mode==='grandPrix' && chapter) {
+      const row=tag('div',null,'gp-chapter');
+      const rival=driver(chapter.rivalID);
+      const thumb=tag('img');
+      thumb.src='./art/'+chapter.rivalID+'.webp'; thumb.alt=rival?.name??'';
+      const info=tag('div');
+      info.append(tag('small','Chapitre '+(chapters.indexOf(chapter)+1)+' / 6 · '+(rival?.name??'')),tag('strong',chapter.title));
+      row.append(thumb,info);
+      panel.append(row,text(chapter.brief),objectives(chapter,p.medals));
+    }
+    const saved=p.series[mode];
+    if (saved && !isDemo) panel.append(resumeButton(saved));
+    if (duel) panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
+      'Volant 1 · profil '+profileNames[owner]+'   /   Volant 2 · profil '+profileNames[1-owner]));
+    if (warning() && !duel) panel.append(text(warning()));
+    challenges.garage(config,panel);
+  }
+  function resumeButton(saved) {
+    const grid=decodeGrid(saved.raw);
+    const label='Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
+      ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
+    return button(label,async event=>{
+      if (pendingGrid) return;
+      drawer.close();
+      event.currentTarget.disabled=true;
+      pendingGrid=saved;
+      try {
+        if (!await startResume(saved.raw)) say('Reprise indisponible. Tu peux toujours lancer une nouvelle partie.');
+      } catch { say('Cette sauvegarde est illisible. Tes médailles restent disponibles.'); }
+      finally { pendingGrid=null; garage(current); }
+    },'gp-button resume-cup');
+  }
+  function openProfiles() {
+    book.refresh();
+    const p=book.player(owner);
+    const top=tag('div',null,'gp-heading');
+    const heading=tag('h2','Profils et options');
+    heading.id='profile-title';
+    top.append(heading,button('Fermer',()=>drawer.close()));
+    const options=tag('div',null,'gp-tabs');
+    for (const [i,name] of profileNames.entries()) {
+      const tab=button(name,()=>{
+        owner=i;
+        if (owner!==2) try { storage.setItem('turbo-ui-profile',String(i)); } catch {}
+        garage(current); openProfiles();
+        drawer.querySelector('[aria-pressed=true]')?.focus();
+      });
+      tab.setAttribute('aria-pressed',String(i===owner));
+      options.append(tab);
+    }
+    drawer.replaceChildren(top,options);
+    if(warning()) drawer.append(text(warning()));
+    const score=tag('div',null,'gp-score');
+    score.append(tag('strong',titleOf(p.medals.length)),
+      text('★ '+p.medals.length+'/18   ·   '+p.podiums+' podiums   ·   '+p.cups+' coupes'));
+    const next=titles.find(([n])=>n>p.medals.length);
+    if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
+    drawer.append(score,settings);
+    if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
+      drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));
+    }
+    const list=tag('div',null,'gp-courses');
+    for (const [index,c] of chapters.entries()) {
+      const btn=button('',()=>{drawer.close();selectChapter(c.trackID);});
+      const stars=scores(c,p.medals);
+      btn.append(tag('span',String(index+1).padStart(2,'0')+'   '+track(c.trackID).name),tag('b',stars));
+      btn.setAttribute('aria-label',c.title+' · '+(stars.split('★').length-1)+' sur 3');
+      list.append(btn);
+    }
+    drawer.append(tag('h3','Grand Prix des Miettes'),list,challenges.menu(()=>drawer.close()));
+    if(!drawer.open) drawer.showModal();
+  }
+  profileButton.onclick=openProfiles;
+  window.addEventListener('storage',e=>{
+    if (e.key?.startsWith('turbo-miette.progress.v1') && byId('race').hidden) {
+      book.refresh();garage(current);
+    }
+  });
+  function starting({mode,duel,resuming,confirmReplacement}) {
+    book.refresh();
+    const existing = book.player(owner).series[mode];
+    const restore = pendingGrid ?? (resuming ? existing : null);
+    if (restore && (existing?.raw!==restore.raw || existing?.id!==restore.id)) {
+      say('Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.');
+      return false;
+    }
+    if (!isDemo && existing && !restore && !confirmReplacement()) return false;
+    session={owner,duel,id:restore?.id ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),previous:existing?.id??null,previousRaw:existing?.raw};
+    replay.reset();
+    return true;
+  }
+  function onState(state) {
+    replay.record(state);
+    const status=state.grandPrixStatus;
+    hud.hidden=!status || state.phase!=='racing' || !!state.duel;
+    if (!hud.hidden) {
+      const message='★ '+status.earned.length+'/3   ·   '+status.hint;
+      if (hud.textContent!==message) hud.textContent=message;
+    }
+  }
+  function results(state,content,actions) {
+    const chapter=chapters.find(c=>c.trackID===state.track);
+    const before=book.player(owner).medals.length;
+    const saved=!isDemo && book.podium(session,state);
+    const p=book.player(owner);
+    if (state.grandPrixStatus && chapter) {
+      const summary=tag('div',null,'gp-summary');
+      summary.append(tag('strong',chapter.title),objectives(chapter,state.grandPrixStatus.earned));
+      if (p.medals.length>before) summary.append(text('Palmarès · '+p.medals.length+' étoiles sur 18'));
+      if (titleOf(before)!==titleOf(p.medals.length)) summary.append(text('Nouveau titre · '+titleOf(p.medals.length)));
+      const rival=driver(chapter.rivalID);
+      if (rival) summary.append(text(rival.name+' — « '+rival.quote+' »'));
+      content.splice(1,0,summary);
+      const next=chapters[chapters.indexOf(chapter)+1];
+      if(next) actions.unshift(['Chapitre suivant',()=>{leave();selectChapter(next.trackID);byId('go').click();}]);
+    }
+    if (state.mode==='timeTrial' && !state.demo) challenges.finish(state,content);
+    if (warning()) content.push(text(warning()));
+    else if (!saved && Object.hasOwn(cupNames,state.mode)) content.push(text('La sauvegarde a changé. La dernière version disponible a été conservée.'));
+    else if (state.cupResume && state.phase==='roundOver') content.push(text('Manche enregistrée · reprends depuis le profil '+profileNames[owner]+'.'));
+    if (!preferences.calm && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const clip=replay.panel();
+      if(clip) content.push(clip);
+    }
+    garage(current);
+  }
+  return {garage,starting,onState,results,get guest() { return owner===2; }};
+}

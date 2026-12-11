@@ -1,0 +1,43 @@
+{
+  "sources": {
+    "Art/IconComposer/02-lola-toast.png": "479b019f47612f0e34e91053d421affd76ca4857e500c9883afab71d3b40ec96",
+    "Art/Title/turbo-miette-title-approved.png": "ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199",
+    "Art/Avatars/driver-rita.png": "733451eb9807922c48dd8044d008899119d7dcbf07d2b163aa8731f3489157b1",
+    "Art/Avatars/driver-papi.png": "a67561ac182896f716af92e813b8c3e31b57567a7ff6e4ff96a1219ee619bebb",
+    "Art/Avatars/driver-malia.png": "264463b4647f9b10184cd70d727f8ad9b29336096681588d86586e74c2419a5f",
+    "Art/Avatars/driver-gigi.png": "32fd4d92eac883f7cfc73aed4851756ef767bc556e3b1ccec8073a6350378f12"
+  },
+  "outputs": {
+    "TV.xcassets/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Lola.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Lola.imagestacklayer/Content.imageset/Lola.png": "2f964c4011fbade2307459175d497c33a32b9ec17a9143d6b1dfb4f0884e2314",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Lola.imagestacklayer/Content.imageset/Lola@2x.png": "7ad628c3009575d23a3a6fe0634dde2dfd76ad91ad69d54070b4221bb71a355f",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Lola.imagestacklayer/Content.imageset/Contents.json": "c6efdb5152e3a19400ece52f13aa3e6f14bda0a9a512d6c9043faa0dfbf379b5",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Ribbons.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Ribbons.imagestacklayer/Content.imageset/Ribbons.png": "ecb3ac5e42d8922f773b0e8b15806a22d134eda44acded8c760a22300ab518f1",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Ribbons.imagestacklayer/Content.imageset/Ribbons@2x.png": "df6055ff20da4ab91321a0d78ef9d7ce56a45f014289bb2db2f50a6890cb87b1",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Ribbons.imagestacklayer/Content.imageset/Contents.json": "3056d67a7fb7956d3c444a48cbdb6642d3239ceb799bf87a63ae31de68fcbff8",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Cobalt.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Cobalt.imagestacklayer/Content.imageset/Cobalt.png": "70e2a5e66a8cc57b7f1ede29e5b6f6e9cdf90392e07a177fe918d5faed49f207",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Cobalt.imagestacklayer/Content.imageset/Cobalt@2x.png": "59d3ec3e395f3a5ed5163b1cecafab5093e6ded37dbac30885bad608da110e9b",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Cobalt.imagestacklayer/Content.imageset/Contents.json": "8b2af420de2426563b7a1de8b35fc4c4eadd707bb7c9ddca2d61bed9e703ed80",
+    "TV.xcassets/TurboMietteTV.brandassets/AppIcon.imagestack/Contents.json": "24da536e001748c0866d98708cf396d72d1e39962524dfd531c4b668721ad1dc",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Lola.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Lola.imagestacklayer/Content.imageset/Lola.png": "3bf3cde1ab2938cca1aefb4cdc678c360caaeec3f3df91cfb6ea92a1a3bc6712",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Lola.imagestacklayer/Content.imageset/Contents.json": "3a6ddef8bb94c12ce19cccfd54f3816e029c4aa93f836cc6111f56d735db9629",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Ribbons.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Ribbons.imagestacklayer/Content.imageset/Ribbons.png": "1518ed9fa8b337d4a9201a52ffc3b7a7df1872795883963980d73d711780c0fc",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Ribbons.imagestacklayer/Content.imageset/Contents.json": "3e3c6097970d488d7d29502df5399f8d18142a0338d23ddf5583b81815f86a9d",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Cobalt.imagestacklayer/Contents.json": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Cobalt.imagestacklayer/Content.imageset/Cobalt.png": "c2b917de71eae2162b4fb191e719ce88a3264a5a25c7e790f1d1bad653342916",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Cobalt.imagestacklayer/Content.imageset/Contents.json": "6f8da0b792b0f2fcf0caaa1b3c61249406fce8eb674d835d50b675a89bcd427d",
+    "TV.xcassets/TurboMietteTV.brandassets/StoreIcon.imagestack/Contents.json": "24da536e001748c0866d98708cf396d72d1e39962524dfd531c4b668721ad1dc",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelf.imageset/TopShelf.png": "4db9b1da828ed8ef1f52ba5c7dd2981e2016258d11551b710e93bbfb39fa8a58",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelf.imageset/TopShelf@2x.png": "c55217bcc19e69f4cd5444aa2b3e80ac8255a28dbd2fcb89202af503dcbd75e8",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelf.imageset/Contents.json": "63542261fb5a002c17fae8656c9d3fa7343cb045f2d4e859b9c0e82322742003",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelfWide.imageset/TopShelfWide.png": "08e5ea65ad4410571f816078152b7e8eae8496d3ce94d5275d6a386e37a2ff3b",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelfWide.imageset/TopShelfWide@2x.png": "f8174c55efa6b6802228e34d264509ca88ec5119ee09503c7489ff9355e82b31",
+    "TV.xcassets/TurboMietteTV.brandassets/TopShelfWide.imageset/Contents.json": "82cd0889b9ca987da3750ec395a67fcc95dc673ae8cb49896f56c3daa10e74e9",
+    "TV.xcassets/TurboMietteTV.brandassets/Contents.json": "ed7a292bd5c3add1b9cfaecc974719ce7088cf7db09c009f477f3139b49ad813"
+  }
+}

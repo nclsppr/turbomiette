@@ -52,10 +52,15 @@ public struct RaceControllerSeats<Device: Hashable> {
         if !requiresControllers { waiting.removeAll() }
     }
 
-    public static func steering(horizontal: Double, digital: Double = 0) -> Double {
+    public static func steering(horizontal: Double, digital: Double = 0,
+                                deadZone: Double = 0.12, sensitivity: Double = 1) -> Double {
         if digital.isFinite, abs(digital) > 0.5 { return digital > 0 ? -1 : 1 }
-        guard horizontal.isFinite, abs(horizontal) > 0.12 else { return 0 }
-        let magnitude = (min(1, abs(horizontal)) - 0.12) / 0.88
+        let zone = deadZone.isFinite ? min(0.5, max(0, deadZone)) : 0.12
+        guard horizontal.isFinite, abs(horizontal) > zone else { return 0 }
+        let linear = (min(1, abs(horizontal)) - zone) / (1 - zone)
+        let gain = sensitivity.isFinite ? min(2, max(0.5, sensitivity)) : 1
+        // Smooth gain curve that always reaches full lock at the end of travel.
+        let magnitude = gain * linear / (1 + (gain - 1) * linear)
         return horizontal > 0 ? -magnitude : magnitude
     }
 }

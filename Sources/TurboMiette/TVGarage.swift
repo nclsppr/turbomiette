@@ -14,6 +14,9 @@ struct TVGarage: View {
     @Binding var cameraPreference: String
     @Binding var soundEnabled: Bool
     @Binding var showBoard: Bool
+    @Binding var showSettings: Bool
+    @Binding var careerPage: CareerPage?
+    let primary: LocalPlayer
     let wins: Int
     let start: () -> Void
 
@@ -24,7 +27,7 @@ struct TVGarage: View {
         case track = "Circuit"
     }
     private enum Focus: Hashable {
-        case start, players, difficulty, camera, sound, board
+        case start, players, difficulty, camera, sound, board, chapters, profiles, settings
         case edit(Editor), choice(Int)
     }
     @State private var editor: Editor?
@@ -66,12 +69,18 @@ struct TVGarage: View {
         .onChange(of: showBoard) { _, visible in
             if !visible { focus = .board }
         }
+        .onChange(of: showSettings) { _, visible in
+            if !visible { focus = .settings }
+        }
+        .onChange(of: careerPage) { prior, page in
+            if page == nil { focus = prior == .profiles ? .profiles : .chapters }
+        }
     }
 
     private var garage: some View {
         HStack(spacing: 74) {
             VStack(alignment: .leading, spacing: 16) {
-                TrackSelectionArtwork(track: track)
+                TrackSelectionArtwork(track: track).frame(maxHeight: 388)
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                 Text(track.name)
                     .font(.system(size: 48, weight: .black, design: .rounded).italic())
@@ -79,6 +88,17 @@ struct TVGarage: View {
                 Text(raceMode.tvRules).foregroundStyle(Palette.yellow)
                 Text(raceMode.steeringHelp(spicy: spicy))
                     .font(.system(size: 27, weight: .semibold, design: .rounded))
+                let record = LocalCareer.shared.history(primary)
+                option(.chapters, "Grand Prix", "\(record.objectives.count)/18 · Solo") { careerPage = .chapters }
+                    .accessibilityIdentifier("grandPrix")
+                HStack(spacing: 24) {
+                    let resumable = !LocalCareer.shared.resumes(for: primary).isEmpty
+                    option(.profiles, resumable ? "Profils et reprises" : "Palmarès", primary.rawValue) { careerPage = .profiles }
+                        .accessibilityIdentifier("localProfiles")
+                    option(.settings, "Réglages", "›") { showSettings = true }
+                }
+                Label(record.badge, systemImage: record.emblem)
+                    .font(.system(size: 25, weight: .bold, design: .rounded)).foregroundStyle(Palette.yellow)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

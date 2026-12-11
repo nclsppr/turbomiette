@@ -29,7 +29,7 @@ export function trialResultView(state,format,onBoard) {
     if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+(Math.abs(s.deltaMs)/1000).toFixed(2)+' s '+(s.deltaMs<0?'gagnées':'perdues')+' sur ton fantôme.'));
     if (state.legacyTime) section.append(element('p','Anciennes règles · record local '+format(state.legacyTime,2)));
   }
-  if (!state.demo && trial) {
+  if (!state.demo && !state.guest && trial) {
     const status=element('p',state.rankedTicket ? '' : 'Départ hors ligne · chrono local.');
     status.setAttribute('role','status');
     if (state.rankedTicket) {

@@ -1,0 +1,110 @@
+// Local, muted WebGL test. Pass an output directory to keep matched camera captures.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'vite';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const output = process.argv[2];
+if (output) await mkdir(output,{recursive:true});
+const server = await createServer({root:fileURLToPath(new URL('../',import.meta.url)),
+  plugins:[{name:'race-fixture',configureServer(vite) {
+    vite.middlewares.use('/fixture.html',(_request,response)=>{
+      response.setHeader('content-type','text/html');
+      response.end('<link rel="icon" href="data:,"><style>*{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>');
+    });
+  }}],
+  server:{host:'127.0.0.1',port:0,hmr:false},logLevel:'error'});
+await server.listen();
+const browser = await chromium.launch({...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+  args:['--mute-audio','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+try {
+  const page = await browser.newPage({viewport:{width:960,height:620}});
+  const failures = [];
+  page.on('pageerror', e=>failures.push(e.message));
+  page.on('console', m=>{ if (m.type()==='error') failures.push(m.text()); });
+  await page.goto(server.resolvedUrls.local[0]+'fixture.html?renderer=webgl2&quality=low');
+  const metrics = await page.evaluate(async () => {
+    const [{createEngine},{makeRaceRenderer},{raceAudio},{preferences,raceSettings},bytes] = await Promise.all([
+      import('/src/engine.js'),import('/src/scene.js'),import('/src/audio.js'),import('/src/race-settings.js'),fetch('/runtime/race.wasm')]);
+    const [engine, view] = await Promise.all([createEngine(bytes),makeRaceRenderer(document.querySelector('canvas'))]);
+    const settings = raceSettings();
+    function toggle(name) {
+      const field = settings.querySelector('[data-setting="'+name+'"]');
+      field.checked = !field.checked; field.dispatchEvent(new Event('input'));
+    }
+    const pulses = [], pans = [];
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[0,1].map(i=>({vibrationActuator:{
+      playEffect:async()=>pulses.push(i)
+    }}))});
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      createStereoPanner() { const n=super.createStereoPanner(); pans.push(n); return n; }
+    };
+    const audio = raceAudio();
+    const aspect = innerWidth/innerHeight;
+    engine.start({track:'breakfast',driver:'lola',secondDriver:'malia',mode:'houseCup',seed:42});
+    const state=engine.step(0,{},aspect);
+    await view.load(state,engine.catalog);
+    state.racers[1].events=2;
+    const input={padIndex:0,second:{padIndex:1}};
+    view.draw(state,.016,false,input);
+    const muted=pulses.length;
+    toggle('haptics'); toggle('night'); preferences.music=0;
+    audio.open(); audio.play(); audio.update(state);
+    view.draw(state,.016,false,input);
+    await new Promise(resolve=>setTimeout(resolve,130));
+    const positions = pans.map(n=>n.pan.value);
+    audio.stop(); audio.dispose(); window.AudioContext=Native;
+    toggle('haptics'); toggle('night'); preferences.music=100;
+    view.draw({...state,phase:'roundOver'},.016,true,input);
+    const prefetch=document.querySelector('link[rel=prefetch]')?.href;
+    view.clear();
+    const clean=!document.querySelector('link[rel=prefetch]');
+    window.exercise = async (id,solo) => {
+      view.clear();
+      engine.start({track:id,driver:'lola',secondDriver:solo ? undefined : 'malia',seed:42});
+      view.setCamera('cockpit');
+      let state=engine.step(0,{},aspect);
+      await view.load(state,engine.catalog);
+      for (let n=0; n<16; n++) state=engine.step(.25,{},aspect,false,true);
+      view.draw(state,.016,false,input);
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      return view.cameraMode;
+    };
+    window.disposeView=()=>view.dispose();
+    return {tracks:engine.catalog.tracks.map(t=>t.id),muted,pulses,positions,prefetch,clean};
+  });
+  assert.equal(metrics.muted,0); assert.deepEqual(metrics.pulses,[1]);
+  assert.ok(metrics.positions[0]<-.35 && metrics.positions[1]>.35, JSON.stringify(metrics.positions));
+  assert.match(metrics.prefetch,/tracks\/unicorn-bedroom\.glb/);
+  assert.ok(metrics.clean);
+  for (const id of metrics.tracks) {
+    for (const solo of [false,true]) {
+      const mode=await page.evaluate(([track,one])=>window.exercise(track,one),[id,solo]);
+      assert.equal(mode,solo ? 'cockpit' : 'overhead');
+      const bytes=await page.screenshot(output ? {path:join(output,id+'-'+mode+'.png')} : {});
+      const samples=await page.evaluate(async data=>{
+        const blob=await (await fetch('data:image/png;base64,'+data)).blob();
+        const bitmap=await createImageBitmap(blob);
+        const ctx=new OffscreenCanvas(bitmap.width,bitmap.height).getContext('2d');
+        ctx.drawImage(bitmap,0,0);
+        const p=ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+        let cyan=0, yellow=0, orange=0;
+        for (let i=0;i<p.length;i+=4) {
+          // The renderer's final ACES pass shifts the palette on WebGL.
+          if (p[i]<170 && p[i+1]>210 && p[i+2]>209 && Math.abs(p[i+1]-p[i+2])<12) cyan++;
+          if (p[i]>218 && p[i+1]>204 && p[i+2]<112) yellow++;
+          if (p[i]>214 && Math.abs(p[i+1]-180)<14 && Math.abs(p[i+2]-131)<28) orange++;
+        }
+        return {cyan,yellow,orange};
+      },bytes.toString('base64'));
+      console.log(id,mode,samples);
+      if (solo) assert.ok(samples.yellow+samples.orange>350);
+      else assert.ok(samples.cyan>80 && samples.yellow>80);
+    }
+  }
+  await page.evaluate(()=>window.disposeView());
+  assert.deepEqual(failures,[]);
+  console.log('Both players, steering cues, stereo, optional rumble and next-track prefetch passed.');
+} finally { await browser.close(); await server.close(); }

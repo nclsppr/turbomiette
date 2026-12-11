@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C10000000000000000000023 /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* TV.xcassets */; };
 		A10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
 		A10000000000000000000001 /* TurboMietteCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* TurboMietteCore */; };
 		C10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
@@ -24,6 +25,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		C10000000000000000000022 /* TV.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/TV.xcassets; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000020 /* audio */ = {isa = PBXFileReference; lastKnownFileType = folder; path = web/public/audio; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000003 /* TurboMiette.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurboMiette.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000004 /* Resources/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
@@ -93,6 +95,7 @@
 				B10000000000000000000003 /* Tests/TurboMietteUITests */,
 				A10000000000000000000004 /* Resources/Info.plist */,
 				C10000000000000000000004 /* Resources/Info-tvOS.plist */,
+				C10000000000000000000022 /* TV.xcassets */,
 				A10000000000000000000020 /* audio */,
 				A10000000000000000000005 /* Package.swift */,
 				A10000000000000000000009 /* Products */,
@@ -249,6 +252,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C10000000000000000000021 /* audio in Resources */,
+				C10000000000000000000023 /* TV.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -440,6 +444,7 @@
 		C10000000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = TurboMietteTV;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "$(TURBOMIETTE_TEAM)";
@@ -464,6 +469,7 @@
 		C10000000000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = TurboMietteTV;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "$(TURBOMIETTE_TEAM)";

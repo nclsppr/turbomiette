@@ -1,0 +1,17 @@
+{
+  "layers": [
+    {
+      "filename": "Lola.imagestacklayer"
+    },
+    {
+      "filename": "Ribbons.imagestacklayer"
+    },
+    {
+      "filename": "Cobalt.imagestacklayer"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

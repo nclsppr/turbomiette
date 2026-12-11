@@ -15,6 +15,7 @@
     <header class="mast">
       <img class="brand" src="./art/title.webp" alt="Turbo Miette" width="640" height="480">
       <h1>Le garage</h1>
+      <button id="profile-button" class="outline" type="button">Profils et options</button>
       <button id="help" class="outline" type="button">Commandes</button>
     </header>
     <div class="grid">
@@ -36,8 +37,27 @@
         <div id="drivers" class="drivers" aria-label="Choisir le pilote"></div>
         <form id="config">
           <label for="mode">Épreuve</label>
-          <select id="mode"><option value="championship">Championnat</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
+          <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
           <p id="mode-rule">Remporte trois manches pour gagner la coupe.</p>
+          <div id="grand-prix"></div>
+          <label class="duel-toggle" id="duel-option"><input id="duel" type="checkbox"> Duel local à deux</label>
+          <fieldset id="duel-setup" hidden>
+            <legend>Vue aérienne partagée</legend>
+            <div class="second-head">
+              <img id="second-image" src="./art/malia.webp" width="56" height="56" alt="">
+              <label>Pilote J2<select id="second-driver"></select></label>
+            </div>
+            <div class="selects">
+              <label>J1 · Cyan<select id="controls-1" aria-label="Commandes J1">
+                <option value="local">Clavier / tactile</option><option value="pad">Manette</option>
+              </select></label>
+              <label>J2 · Jaune<select id="controls-2" aria-label="Commandes J2">
+                <option value="local">Clavier / tactile</option><option value="pad">Manette</option>
+              </select></label>
+            </div>
+            <p id="duel-help"></p>
+            <p id="duel-size" role="status" hidden>Passe en paysage ou agrandis la fenêtre pour voir les deux joueurs.</p>
+          </fieldset>
           <div class="selects"><div><label for="difficulty">Difficulté</label>
             <select id="difficulty"><option value="picnic">Tartine tranquille</option><option value="espresso">Café serré</option></select></div>
             <div><label for="view">Caméra</label><select id="view"><option value="overhead">Vue aérienne</option><option value="cockpit">Vue pilote</option></select></div></div>
@@ -56,15 +76,21 @@
   <section id="race" aria-label="Course" hidden>
     <canvas id="screen" aria-label="Circuit 3D" tabindex="0"></canvas>
     <div class="hud">
-      <div class="timing"><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate"><span id="gate-arrow" aria-hidden="true">↑</span><span id="hud-gate"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
+      <div class="player-hud" id="first-hud">
+        <div class="timing"><b id="hud-player" hidden>J1</b><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate"><span id="gate-arrow" aria-hidden="true">↑</span><span id="hud-gate"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
+        <div class="boost-meter"><span>Turbo</span><span id="boost-state">En attente</span><b id="boost-percent">100 %</b>
+          <span class="boost-track"><span id="boost-fill"></span></span>
+          <meter id="meter" aria-label="Réserve de turbo" min="0" max="1" value="1">100 %</meter></div>
+      </div>
       <div class="race-actions"><button id="camera" aria-label="Changer de caméra">Vue</button><button id="pause">Pause</button></div>
     </div>
     <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
+    <div id="grand-prix-hud" hidden></div>
     <div id="signal" aria-live="polite"></div>
-    <div class="boost-meter"><span>Turbo</span><span id="boost-state">En attente</span><b id="boost-percent">100 %</b>
-      <span class="boost-track"><span id="boost-fill"></span></span>
-      <meter id="meter" aria-label="Réserve de turbo" min="0" max="1" value="1">100 %</meter></div>
-    <div class="touch"><div><button data-input="left" aria-label="Gauche">◀</button><button data-input="right" aria-label="Droite">▶</button></div><div><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div></div>
+    <div class="touch">
+      <div id="touch-1"><button data-input="left" aria-label="Gauche">◀︎</button><button data-input="right" aria-label="Droite">▶︎</button><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div>
+      <div id="touch-2" hidden><button data-input="p2-left" aria-label="J2 gauche">◀︎</button><button data-input="p2-right" aria-label="J2 droite">▶︎</button><button data-input="p2-brake" aria-label="J2 frein">Frein</button><button class="boost" data-input="p2-boost" aria-label="J2 turbo">Turbo</button></div>
+    </div>
   </section>
   <dialog id="panel" aria-labelledby="panel-title"><h2 id="panel-title"></h2><div id="panel-body"></div><div id="panel-actions"></div></dialog>
   <script type="module" src="./src/ui.js"></script>

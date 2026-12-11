@@ -11,8 +11,11 @@ struct SpecialRaceResult: View {
         VStack(spacing: 12) {
             ScrollView {
                 VStack(spacing: 10) {
-                    if engine.mode == .timeTrial {
-                        Text(engine.improvedRecord ? "Record personnel !" : "Contre-la-montre")
+                    if engine.grandPrixStatus != nil {
+                        GrandPrixPodium(session: session)
+                        podium
+                    } else if engine.mode == .timeTrial {
+                        Text(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre")
                             .font(.system(.title, design: .rounded).bold())
                         Text(RaceTimeText.format(engine.player?.finishTime))
                             .font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
@@ -43,11 +46,19 @@ struct SpecialRaceResult: View {
                         Text("Tours libres").font(.system(.title2, design: .rounded).bold())
                         podium
                     }
+                    if let warning = LocalCareer.shared.warning { Text(warning).font(.caption) }
+                    RaceReplay(session: session)
                 }
             }.scrollBounceBehavior(.basedOnSize)
-            if let nextAction {
-                Button(nextAction, action: session.nextRound)
-                    .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
+            HStack(spacing: 18) {
+                if let advance = session.career.advance {
+                    Button("Chapitre suivant", action: advance)
+                        .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextChapterButton")
+                    Button("Rejouer", action: session.nextRound).accessibilityIdentifier("nextRoundButton")
+                } else if let nextAction {
+                    Button(nextAction, action: session.nextRound)
+                        .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
+                }
             }
             Button("Retour au garage", action: onExit).frame(minHeight: 40)
         }

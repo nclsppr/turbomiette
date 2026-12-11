@@ -12,11 +12,12 @@ import {chromium} from '../web/node_modules/playwright/index.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dir=await mkdtemp(join(tmpdir(),'turbo-scores-')), assets=join(dir,'assets');
-const configFile=join(dir,'wrangler.json'), state=join(dir,'state');
+const configFile=join(dir,'wrangler.json'), state=join(dir,'.wrangler','state');
 const cli=process.env.WRANGLER || 'npx';
 const args=process.env.WRANGLER ? [] : ['--yes','wrangler@4.173.1'];
 const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};
-const call=(...command)=>execFileSync(cli,[...args,...command,'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:'pipe',timeout:180000});
+const call=(...command)=>local(state,...command);
+const local=(directory,...command)=>execFileSync(cli,[...args,...command,'--config',configFile,...(directory===state?[]:['--persist-to',directory])],{env,cwd:dir,stdio:'pipe',encoding:'utf8',timeout:180000});
 const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
 const port=socket.address().port;await new Promise(r=>socket.close(r));
 const origin='http://127.0.0.1:'+port, rules=2;
@@ -67,6 +68,13 @@ try {
   const a=await owner.newPage(), b=await spectator.newPage();
   for(const p of [a,b]) {await p.goto(origin);await p.waitForFunction(()=>window.ready);}
   const start=(p,config)=>p.evaluate(async config=>(await import('/client.js')).beginTrial(config),config);
+  const expired=await start(a,base);
+  assert.ok(expired);
+  call('d1','execute','turbomiette-scores','--local','--command','UPDATE tickets SET started=started-604801000');
+  const stale=await post('results',{rules,ticket:expired,splitsMs:Array.from({length:12},(_,i)=>(i+1)*2000),identity:crypto.randomUUID()});
+  assert.equal(stale.status,410);
+  assert.deepEqual(await stale.json(),{error:'expired'});
+  console.log('Expired ticket beyond seven days rejected.');
   const ticket=await start(a,base), second=await start(a,base), slower=await start(b,base), faster=await start(a,base);
   const tie=await start(a,{...base,driver:'papi'});
   const forest=await start(a,{...base,track:'forest-picnic'});
@@ -150,6 +158,17 @@ try {
   const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
+  // A bounded burst exercises the isolated local worker only. This does not
+  // estimate the capacity of an edge deployment or consume production tickets.
+  const timings=[];
+  for(let batch=0;batch<8;batch++) await Promise.all(Array.from({length:8},async()=>{
+    const then=performance.now();
+    const board=await getBoard('picnic','forest-picnic');
+    timings.push(performance.now()-then);
+    assert.deepEqual(board.entries,bounded.entries);
+  }));
+  timings.sort((a,b)=>a-b);
+  console.log('Local D1 · 64 reads, 8 concurrent, p95',timings[Math.ceil(.95*timings.length)-1].toFixed(1),'ms');
   const forestSplits=splits.map(t=>t+16000);
   const outside=await publish(restarted,forest,forestSplits,'forest-picnic');
   assert.equal(outside.messages.at(-1),'Publié sous le nom '+alias+' · 0:40,000. Hors Top 10.');
@@ -194,6 +213,21 @@ try {
     assert.deepEqual((await getBoard('spicy',garage,2)).entries,[]);
     assert.deepEqual((await getBoard('spicy',garage,3)).entries,[{alias:shared.entries[0].alias,driver:'papi',timeMs:18000}]);
   }
+  // Restore an actual SQL export into a fresh, isolated D1, then compare every row.
+  const snapshot=join(dir,'snapshot.sql'), restored=join(dir,'restored');
+  const database=(directory,command,...params)=>local(directory,'d1',command,'turbomiette-scores','--local',...params);
+  database(state,'export','--output',snapshot);
+  database(restored,'execute','--file',snapshot);
+  function contents(directory) {
+    const rows=JSON.parse(database(directory,'execute','--json','--command',
+      'SELECT * FROM records ORDER BY track,difficulty,rules,player; SELECT * FROM tickets ORDER BY id;'));
+    const [records,tickets]=rows.map(x=>x.results);
+    assert.ok(records.length && tickets.length);
+    return {records,tickets};
+  }
+  const source=contents(state);
+  assert.deepEqual(contents(restored),source);
+  console.log('D1 local restore verified',source.records.length,'records and',source.tickets.length,'tickets.');
   console.log('Cloudflare D1 · two browsers, garage V2/V3, replay, best-only, Top 10 receipts, offline restart, cached leaderboard passed.');
 } finally {
   if(browser) await browser.close();

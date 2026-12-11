@@ -1,0 +1,138 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+
+// Keep the autopilot off. The DOM, 3D models and Wasm are production code.
+// Simulate controller indexes and four simultaneous fingers in Chromium.
+const url = new URL(process.argv[2]), output = process.argv[3];
+url.searchParams.delete('demo');
+url.searchParams.set('quality','low');
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
+});
+const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+page.setDefaultTimeout(120000);
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+const click = name => page.getByRole('button',{name,exact:true}).click();
+const running = () => page.waitForFunction(()=>!document.querySelector('#panel').open &&
+  document.querySelector('#signal').textContent === '' && document.querySelector('#hud-time').textContent !== '0:00.0');
+const poll = () => page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+async function snapshot(name) {
+  if (!output) return;
+  await mkdir(output,{recursive:true});
+  await page.screenshot({path:join(output,name+'.png')});
+}
+async function menu(index,button=9) {
+  await page.evaluate(([i,b])=>{window.pads[i].buttons[b].pressed=true;},[index,button]);
+  await poll();
+  await page.evaluate(([i,b])=>{window.pads[i].buttons[b].pressed=false;},[index,button]);
+  await poll();
+}
+try {
+  await page.addInitScript(()=>{
+    window.pads=[0,1,2].map(index=>({id:'DualSense',index,mapping:'standard',
+      axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}));
+    Object.defineProperty(navigator,'getGamepads',{value:()=>window.pads});
+  });
+  await page.goto(url.href);
+  await page.getByRole('button',{name:'Prendre le départ'}).waitFor();
+  await menu(0,13);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'profile-button');
+  await menu(0,0);
+  assert.ok(await page.locator('.gp-drawer').isVisible());
+  await menu(0,1);
+  assert.ok(await page.locator('.gp-drawer').isHidden());
+  await page.locator('#sound').uncheck();
+  await page.locator('#view').selectOption('cockpit');
+  await page.locator('#duel').check();
+  assert.ok(await page.locator('#go').isDisabled());
+  assert.ok(await page.locator('#duel-size').isVisible());
+  await page.setViewportSize({width:640,height:390});
+  await page.waitForFunction(()=>!document.querySelector('#go').disabled);
+  assert.equal(await page.locator('#view').inputValue(),'overhead');
+  assert.ok(await page.locator('#view').isDisabled());
+  await page.locator('#second-driver').selectOption('lola');
+  await page.locator('#duel-setup').scrollIntoViewIfNeeded();
+  await snapshot('duel-setup');
+  await click('Prendre le départ');
+  await running();
+  await page.keyboard.press('KeyC');
+  assert.equal(await page.locator('#race').getAttribute('data-camera'),'overhead');
+  assert.ok(await page.locator('#camera').isHidden());
+  assert.ok(await page.locator('#second-hud').isVisible());
+  const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);
+  await page.keyboard.down('KeyN');
+  await page.waitForFunction(()=>document.querySelector('#meter-2').value < .92);
+  await page.keyboard.up('KeyN');
+  assert.equal(await charge(1),1);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(()=>document.querySelector('#meter').value < .92);
+  await page.keyboard.up('Space');
+  const touches=[];
+  for (const [i,key] of ['left','brake','p2-right','p2-boost'].entries()) {
+    const box=await page.locator('[data-input="'+key+'"]').boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x+box.width<=640,key);
+    touches.push({id:i+1,x:box.x+box.width/2,y:box.y+box.height/2});
+  }
+  const session=await page.context().newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touches});
+  await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===4);
+  await snapshot('duel-input');
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('heading',{name:'En pause'}).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Reprendre'}).isHidden());
+  await page.setViewportSize({width:640,height:390});
+  await click('Reprendre');
+  await click('Pause');
+  await click('Retour au garage');
+  console.log('Duel · two identical drivers, independent keyboards, four touches, resize and overhead lock passed');
+
+  await page.locator('#controls-1').selectOption('pad');
+  await page.locator('#controls-2').selectOption('pad');
+  await click('Prendre le départ');
+  await page.getByText(/J1 · Relâche/).waitFor();
+  await menu(1);
+  await page.getByText(/J2 · Relâche/).waitFor();
+  await menu(1);
+  assert.ok(await page.locator('#panel').isVisible(),'one pad cannot own both seats');
+  await menu(0);
+  await running();
+  await menu(1);
+  await page.getByRole('heading',{name:'En pause'}).waitFor();
+  await menu(1,0);
+  await running();
+  await page.evaluate(()=>{window.pads[0].buttons[0].pressed=true;});
+  await page.waitForFunction(()=>document.querySelector('#meter-2').value<.92);
+  assert.equal(await charge(1),1);
+  await page.evaluate(()=>{window.pads[0]=null;});
+  await page.getByText(/Manette déconnectée.*J2/).waitFor();
+  await snapshot('duel-unplugged');
+  await menu(1);
+  assert.ok(await page.locator('#panel').isVisible(),'J1 cannot steal J2');
+  await menu(2);
+  await running();
+  await page.evaluate(()=>{window.pads[2]=null;});
+  await click('J2 · Utiliser le clavier ou le tactile');
+  await running();
+  assert.ok(await page.locator('#touch-1').isHidden());
+  assert.ok(await page.locator('#touch-2').isVisible());
+  await click('Pause');
+  await click('Retour au garage');
+  for (const mode of ['timeTrial','grandPrix']) {
+    await page.locator('#mode').selectOption(mode);
+    assert.ok(await page.locator('#duel').isDisabled());
+    assert.equal(await page.locator('#view').inputValue(),'cockpit');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Duel · pad ownership, pause, reassignment, keyboard fallback and solo modes passed');
+} catch (error) {
+  console.error(errors,await page.locator('body').innerText());
+  await snapshot('duel-error');
+  throw error;
+} finally {
+  await browser.close();
+}

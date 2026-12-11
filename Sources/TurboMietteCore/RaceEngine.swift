@@ -9,6 +9,8 @@ import Foundation
 public final class RaceEngine {
     public private(set) var track: BreakfastTrack
     public let mode: RaceMode
+    private var campaign: GrandPrixRun?
+    public var grandPrixStatus: GrandPrixStatus? { campaign?.status }
     public private(set) var personalGhost: RaceGhost?
     public private(set) var checkpointDelta: Double?
     public private(set) var improvedRecord = false
@@ -75,6 +77,8 @@ public final class RaceEngine {
     private var accumulator: Double = 0
     private var demoAccumulator: Double = 0
     private let fixedStep = 1.0 / 120.0
+    private let initialSeed: UInt64
+    private var podiums: [[String]] = []
     private var randomState: UInt64
     private struct Recovery {
         var remaining: Double
@@ -84,11 +88,12 @@ public final class RaceEngine {
     private var recoveryCounts: [String: Int] = [:]
     private var humansFinishedAt: Double?
 
-    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil) {
+    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil, grandPrix: Bool = false) {
         self.mode = mode
         self.track = mode.itinerary.first ?? track
         self.difficulty = difficulty
-        self.randomState = seed == 0 ? 42 : seed
+        self.initialSeed = seed == 0 ? 42 : seed
+        self.randomState = initialSeed
         let humanDrivers = (mode == .timeTrial ? nil : secondPlayer).map { [player, $0] } ?? [player]
         var available = Driver.roster.filter { candidate in !humanDrivers.contains { $0.id == candidate.id } }
         // Every personality can appear in the opposing pack. The seed keeps replays and tests reproducible.
@@ -97,6 +102,11 @@ public final class RaceEngine {
                 let other = min(index, Int(randomUnit() * Double(index + 1)))
                 available.swapAt(index, other)
             }
+        }
+        if grandPrix, mode == .freeLaps, secondPlayer == nil,
+           let chapter = GrandPrixChapter.all.first(where: { $0.trackID == track.id }) {
+            campaign = GrandPrixRun(chapter: chapter)
+            available = GrandPrixStyle.rivals(for: chapter, excluding: player)
         }
         let drivers = mode == .timeTrial ? humanDrivers : humanDrivers + Array(available.prefix(4 - humanDrivers.count))
         racers = drivers.enumerated().map { index, driver in
@@ -153,13 +163,17 @@ public final class RaceEngine {
     }
 
     private func resetGrid() {
+        if let chapter = campaign?.chapter { campaign = GrandPrixRun(chapter: chapter) }
         let heading = atan2(track.route[1].y - track.route[0].y, track.route[1].x - track.route[0].x)
         let forward = TMVector(x: cos(heading), y: sin(heading))
         let sideways = TMVector(x: -forward.y, y: forward.x)
+        // A one-slot rotation puts J2 behind J1 in the second round. In a duel,
+        // move the pair together, cycling both drivers through all four slots.
+        let duel = racers.count == 4 && racers[1].playerIndex == 1
+        let rotation = [0, 3, 1, 2][(roundNumber - 1) % 4]
         for index in racers.indices {
             let old = racers[index]
-            // Rotate lane advantage after every round, while keeping character identity stable.
-            let slot = (index + roundNumber - 1) % racers.count
+            let slot = duel ? (index ^ rotation) : (index + roundNumber - 1) % racers.count
             let lane = slot % 2 == 0 ? -35.0 : 35.0
             let row = Double(slot / 2) * 70
             racers[index] = RacerState(id: old.id, driver: old.driver, playerIndex: old.playerIndex,
@@ -263,6 +277,10 @@ public final class RaceEngine {
             results.append(RaceResult(racerID: racer.id, driver: racer.driver, rank: results.count + 1, finishTime: time, isDNF: false))
             emit(.finishedRacer, racerID: racer.id)
         }
+        if campaign != nil, let player = racers.first,
+           !player.isFinished || arrivals.contains(where: { $0.index == 0 }) {
+            campaign?.observe(player, input: input, time: roundTime, dt: dt, recoveries: recoveryCount(for: player.id))
+        }
         updateCamera(dt: dt)
         if mode == .timeTrial {
             let racer = racers[0]
@@ -295,7 +313,7 @@ public final class RaceEngine {
         var controls = input
         controls.steering = clamped(input.steering.isFinite ? input.steering : 0, -1, 1)
         controls.throttle = clamped(input.throttle.isFinite ? input.throttle : 0, 0, 1)
-        if mode != .freeLaps && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
+        if (mode != .freeLaps || campaign != nil) && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
             // Straight-line stabilization only: no lookahead, obstacle avoidance or corner following.
             // A released control can correct a small wobble, never choose the next turn for the player.
             let previous = track.route[(racer.checkpoint - 1 + track.route.count) % track.route.count]
@@ -310,16 +328,37 @@ public final class RaceEngine {
     }
 
     private func aiInput(for racer: RacerState) -> RaceInput {
-        let steering = routeSteering(for: racer)
+        let style = campaign != nil && !racer.isHuman ? GrandPrixStyle(driverID: racer.driver.id) : nil
+        let free = style != nil && hasClearRun(for: racer)
+        let steering = routeSteering(for: racer, style: free ? style : nil)
         let turn = abs(steering)
         let throttle = turn > 0.85 ? 0.67 : 1.0
         let allowed = !racer.surface.slippery && racer.surface != .ruler
         let boostReady = racer.boostCharge > (racer.isBoosting ? 0.02 : 0.86)
+        if let style {
+            let early = style == .sprint
+            let canBoost = free && allowed && turn < 0.16 && boostReady
+            let boost = canBoost && (early ? roundTime > 0.55 : difficulty == .spicy && roundTime > 4)
+            let pace = style == .defend && turn > 0.60 ? 0.74 : throttle
+            return RaceInput(steering: steering, throttle: pace, boost: boost)
+        }
         let boost = difficulty == .spicy && turn < 0.16 && boostReady && allowed && roundTime > 4
         return RaceInput(steering: steering, throttle: throttle, boost: boost)
     }
 
-    private func routeSteering(for racer: RacerState) -> Double {
+    private func hasClearRun(for racer: RacerState) -> Bool {
+        guard racer.collisionCooldown == 0, !racer.surface.slippery, racer.surface != .ruler,
+              !racer.isFalling, racer.jumpHeight == 0 else { return false }
+        let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+        let side = TMVector(x: -forward.y, y: forward.x)
+        return !racers.contains { other in
+            guard other.id != racer.id, !other.isFalling, !other.isEliminated else { return false }
+            let delta = other.position - racer.position
+            return (-30...195).contains(delta.dot(forward)) && abs(delta.dot(side)) < 60
+        }
+    }
+
+    private func routeSteering(for racer: RacerState, style: GrandPrixStyle?) -> Double {
         // AI navigation has its own dense itinerary; humans only owe the visible gates.
         let lookahead = max(85, min(160, racer.speed * 0.42))
         var target = point(onRouteAt: racer.navigationProgress + lookahead)
@@ -328,7 +367,25 @@ public final class RaceEngine {
         let routeDirection = (target - racer.position).normalized
         let lateral = TMVector(x: -routeDirection.y, y: routeDirection.x)
         if racer.surface != .ruler && !track.gaps.contains(where: { $0.center.distance(to: racer.position) < 400 }) {
-            target += lateral * racer.aiOffset
+            var offset = racer.aiOffset
+            if let style, style != .sprint, track.elevation(at: racer.position) == 0 {
+                let ahead = point(onRouteAt: racer.navigationProgress + lookahead + 100)
+                let bend = (ahead - target).normalized.dot(lateral)
+                // Defenders hold the inside line. Cutters aim farther through a
+                // bend, only on open terrain with enough room to rejoin.
+                if abs(bend) > 0.12 {
+                    let inside = bend > 0 ? 1.0 : -1.0
+                    let proposed = inside * track.roadWidth * (style == .cut ? 0.15 : 0.08)
+                    let point = target + lateral * proposed
+                    let clear = track.isSupported(point) && track.elevation(at: point) == 0
+                        && !track.surface(at: point).slippery && !track.obstacles.contains { obstacle in
+                        let local = (point - obstacle.center).rotated(by: -obstacle.rotation)
+                        return abs(local.x) < obstacle.size.x / 2 + 35 && abs(local.y) < obstacle.size.y / 2 + 35
+                    }
+                    if clear { offset = proposed }
+                }
+            }
+            target += lateral * offset
         }
         // A local detour around cereal/sugar makes the pack lively while preserving its route order.
         for obstacle in track.obstacles where obstacle.size.x < 130 && obstacle.size.y < 130 {
@@ -711,6 +768,7 @@ public final class RaceEngine {
 
     private func publishResults() {
         guard phase == .finishing, let winner = roundWinnerID else { return }
+        if mode.awardsCup { podiums.append(results.filter { !$0.isDNF }.map(\.racerID)) }
         if mode == .championship { scores[winner, default: 0] += 1 }
         phaseTime = 0
         if !mode.awardsCup {
@@ -741,3 +799,62 @@ public final class RaceEngine {
         return Double(randomState >> 11) / 9_007_199_254_740_992
     }
 }
+
+extension RaceEngine {
+    /// Save only after points were published, before the next grid starts.
+    public var cupResume: CupResume? {
+        guard mode.awardsCup, phase == .roundOver,
+              BreakfastTrack.allCircuits.contains(where: { $0.id == track.id }) else { return nil }
+        let itinerary = mode.itinerary.map(\.id)
+        return CupResume(rules: CupResume.currentRules, mode: mode.rawValue,
+            difficulty: difficulty.rawValue, trackID: track.id,
+            nextTrackID: mode.isCircuitCup ? itinerary[roundNumber] : track.id,
+            driverIDs: racers.map { $0.driver.id }, humanCount: racers.filter(\.isHuman).count,
+            roundNumber: roundNumber, scores: scores, seed: String(initialSeed),
+            itinerary: itinerary, podiums: podiums)
+    }
+
+    /// Restore directly to the next countdown. Never republish the saved podium.
+    public convenience init?(resuming save: CupResume) {
+        guard save.rules == CupResume.currentRules,
+              let mode = RaceMode(rawValue: save.mode), mode.awardsCup,
+              let difficulty = RaceDifficulty(rawValue: save.difficulty),
+              let seed = UInt64(save.seed), seed > 0, String(seed) == save.seed,
+              let track = BreakfastTrack.allCircuits.first(where: { $0.id == save.trackID }),
+              (1...2).contains(save.humanCount), save.driverIDs.count == 4,
+              let player = Driver.roster.first(where: { $0.id == save.driverIDs[0] }) else { return nil }
+        let second = save.humanCount == 2 ? Driver.roster.first { $0.id == save.driverIDs[1] } : nil
+        self.init(player: player, secondPlayer: second, difficulty: difficulty, seed: seed, track: track, mode: mode)
+        guard let ranks = save.validatedRanks(for: self) else { return nil }
+        // Only the roster shuffle and grid offsets use the seeded generator. Replay
+        // those draws in order, preserving lanes and the next race's AI behaviour.
+        for _ in 0..<save.roundNumber {
+            phase = .roundOver
+            startNextRound()
+        }
+        cupRanks = ranks
+        scores = save.scores
+        podiums = save.podiums
+    }
+}
+
+#if BALANCE_BENCHMARK
+extension RaceEngine {
+    /// Offline experiment only. Keep the four driver indices and their seeded
+    /// offsets fixed, rotating the normal starting lanes around the test driver.
+    convenience init(benchmarkGrid: [Driver], playerIndex: Int, slot: Int,
+                     difficulty: RaceDifficulty, seed: UInt64, track: BreakfastTrack) {
+        precondition(benchmarkGrid.count == 4 && Set(benchmarkGrid.map(\.id)).count == 4)
+        precondition(benchmarkGrid.indices.contains(playerIndex) && benchmarkGrid.indices.contains(slot))
+        self.init(player: benchmarkGrid[playerIndex], difficulty: difficulty, seed: seed, track: track)
+        racers = benchmarkGrid.enumerated().map { index, driver in
+            RacerState(id: driver.id, driver: driver, playerIndex: index == playerIndex ? 0 : nil,
+                       position: .zero, heading: 0)
+        }
+        scores = Dictionary(uniqueKeysWithValues: benchmarkGrid.map { ($0.id, 0) })
+        roundNumber = 1 + (slot + racers.count - playerIndex) % racers.count
+        resetGrid()
+        roundNumber = 1
+    }
+}
+#endif

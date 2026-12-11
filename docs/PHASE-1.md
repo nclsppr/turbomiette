@@ -1,6 +1,6 @@
 # Phase 1 · Fiabilité et Apple TV
 
-Base de l’audit du 11 décembre 2026, `3827205`. Les corrections sont isolées de la production. Le jalon reste ouvert jusqu’au passage sur boîtier physique.
+Base de l’audit du 11 décembre 2026, `3827205`. Les corrections ont été intégrées par la PR 6. Voir le [bilan des phases suivantes](PHASES-2-5.md). Le jalon reste ouvert jusqu’au passage sur boîtier physique.
 
 | Lot du plan | Comportement attendu | Vérification |
 | --- | --- | --- |

@@ -79,3 +79,121 @@ dialog:has(.race-podium) #panel-actions {
 .boost-track::after { content: ''; position: absolute; left: var(--boost-start,20%); top: 0; bottom: 0; width: 2px; background: white; }
 #boost-fill { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 .boost-meter meter { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Garage and controller choices */
+.mast #help { margin-left: 0; }
+@media (max-width: 760px) {
+  .mast { flex-wrap: wrap; gap: 8px; }
+  .mast h1 { flex: 1 0 45%; }
+  .mast #profile-button { margin-left: 0; }
+}
+#config .duel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.duel-toggle input { width: 20px; height: 20px; margin: 0; cursor: pointer; }
+#duel-setup {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 9px 12px 12px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff9e6;
+  background: #18244b;
+}
+#duel-setup legend { float: left; width: 100%; padding: 0 0 8px; font-size: 15px; font-weight: 850; }
+.second-head { display: flex; align-items: center; gap: 10px; clear: both; margin-bottom: 12px; }
+.second-head label { flex: 1; min-width: 0; }
+.second-head img { border: 2px solid #ffe43b; border-radius: 10px; }
+#duel-setup label { font-size: 13px; font-weight: 850; }
+#duel-setup label:first-child { color: #62f5f2; }
+#duel-setup label:last-child { color: #ffe43b; }
+#duel-setup select { margin-top: 4px; font-size: 14px; letter-spacing: normal; text-transform: none; }
+#duel-setup .selects { grid-template-columns: repeat(auto-fit,minmax(136px,1fr)); gap: 7px; }
+#duel-help, #duel-size { margin: 6px 0 0; white-space: pre-line; font-size: 13px; line-height: 1.5; }
+#duel-size { color: #ffe43b; font-weight: bold; }
+#view:disabled { opacity: .8; }
+#go:disabled { cursor: not-allowed; }
+
+/* Shared overview. J1 stays at the left edge and J2 at the right. */
+.player-hud { display: contents; }
+.player-hud .boost-meter { position: fixed; }
+#touch-1 { flex: 1; }
+#race:not([data-duel=true]) [data-input=brake] { margin-left: auto; }
+#first-hud, #touch-1 { --seat: #62f5f2; }
+#second-hud, #touch-2 { --seat: #ffe43b; }
+#touch-2 { margin-left: auto; }
+#race[data-duel=true] .hud {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) max-content minmax(0,1fr);
+  gap: 6px;
+}
+#race[data-duel=true] .player-hud {
+  display: block;
+  width: min(100%, 340px);
+  border-top: 3px solid var(--seat);
+  background: #10172df2;
+  border-radius: 10px;
+}
+#second-hud { justify-self: end; }
+#race[data-duel=true] .timing {
+  max-width: none;
+  padding: 4px 8px;
+  gap: 3px 8px;
+  background: transparent;
+  font-size: clamp(12px,1.3vw,15px);
+}
+#race[data-duel=true] .timing b { color: var(--seat); }
+#race[data-duel=true] .timing strong { font-size: 18px; color: white; }
+#race[data-duel=true] .timing time { margin-left: auto; }
+#race[data-duel=true] .timing .next-gate { color: var(--seat); }
+#race[data-duel=true] .timing span:empty { display: none; }
+#gate-arrow-2 { display: inline-grid; place-content: center; font-size: 1.1em; }
+#race[data-duel=true] .boost-meter {
+  position: static;
+  transform: none;
+  width: 100%;
+  grid-template-columns: min-content max-content 1fr max-content;
+  align-items: center;
+  padding: 3px 8px 6px;
+  background: transparent;
+}
+#race[data-duel=true] .boost-meter.earned { background: #a1ffe3; }
+#race[data-duel=true] .boost-meter span { font-size: 11px; white-space: nowrap; letter-spacing: .02em; }
+#race[data-duel=true] .boost-meter b { font: bold 12px monospace; grid-column: 4; grid-row: 1; }
+#race[data-duel=true] .boost-track { grid-column: 3; grid-row: 1; }
+#boost-fill-2 { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
+#race[data-duel=true] .touch>div { flex: none; gap: clamp(3px,.7vw,10px); }
+#race[data-duel=true] .touch button {
+  min-width: clamp(46px,7vw,84px);
+  height: clamp(50px,8vw,82px);
+  padding: 3px;
+  font-size: clamp(13px,1.6vw,19px);
+  border-color: var(--seat);
+}
+#race[data-duel=true] .touch button.boost { background: var(--seat); }
+#race[data-duel=true] .touch button.is-held { color: #fff; background: #9c1454; }
+@media (max-width: 700px) {
+  #race[data-duel=true] .timing { padding: 4px 6px; gap: 3px 5px; }
+  #race[data-duel=true] .timing .next-gate { gap: 2px; }
+  #race[data-duel=true] .race-actions button { padding: 5px; }
+  #race[data-duel=true] .boost-meter { grid-template-columns: max-content 1fr max-content; }
+  #race[data-duel=true] .boost-meter>span:first-child { display: none; }
+  #race[data-duel=true] .boost-meter b { grid-column: 3; }
+  #race[data-duel=true] .boost-track { grid-column: 2; }
+}
+#panel[open]:has(.race-settings) { display: flex; flex-direction: column; }
+#panel:has(.race-settings) #panel-body { min-height: 0; overflow-y: auto; }
+#panel:has(.race-settings) #panel-actions { flex-shrink: 0; }
+@media (max-height: 540px) {
+  #panel:has(.race-settings) { max-height: 95svh; padding: 14px; }
+  #panel:has(.race-settings) #panel-title { font-size: 26px; margin-bottom: 4px; }
+  #panel:has(.race-settings) #panel-actions { margin-top: 8px; grid-template-columns: 1fr 1fr; }
+}
+.pad-focus:focus { outline: 4px solid #009fff !important; outline-offset: 3px; }

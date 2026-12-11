@@ -9,6 +9,7 @@ final class RaceWorld {
     let camera = Entity()
     var cars: [String: Entity] = [:]
     var showGhost = true
+    var braking = [false, false]
     private var ghostCar: Entity?
     var reduceMotion = false
     var cameraMode: RaceCameraMode = .overview
@@ -49,7 +50,7 @@ final class RaceWorld {
     private var roofMarkers: [String: Entity] = [:]
 
     func build(engine: RaceEngine) {
-        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.mode != .freeLaps)
+        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.mode != .freeLaps || engine.grandPrixStatus != nil)
         root.addChild(table)
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
         if localPlayerCount == 1, let player = engine.player {
@@ -147,6 +148,15 @@ final class RaceWorld {
         viewportHeight = baseViewportHeight
         updateProjection(engine: engine, dt: 0)
         sync(engine: engine, dt: 0)
+    }
+
+    func screenPoint(for racer: RacerState, engine: RaceEngine, size: CGSize) -> CGPoint {
+        let point = RaceCameraFraming.projectedPosition(racer.position,
+            elevation: engine.track.elevation(at: racer.position) + racer.jumpHeight * 65,
+            cameraElevation: cameraElevation)
+        let offset = point - engine.cameraCenter
+        return CGPoint(x: size.width * (0.5 + offset.x / engine.viewportSize.x),
+                       y: size.height * (0.5 - offset.y / engine.viewportSize.y))
     }
 
     private func updateProjection(engine: RaceEngine, dt: Double) {
@@ -265,8 +275,9 @@ final class RaceWorld {
                 ring.orientation = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
             }
             if let lamps = lampReferences[racer.id] {
-                let braking = dt > 0 && racer.speed > 10 &&
+                let slowing = dt > 0 && racer.speed > 10 &&
                     (previousSpeeds[racer.id] ?? racer.speed) - racer.speed > 90 * dt
+                let braking = racer.playerIndex.map { self.braking[$0] && engine.phase == .racing && !racer.isFinished } ?? slowing
                 RacingCarPolish.update(brakeLamps: lamps.brake, turboGlow: lamps.turbo,
                     boosting: racer.isBoosting, braking: braking)
             }
@@ -540,5 +551,29 @@ struct CarShowcase: View {
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
         .accessibilityLabel("Le bolide de \(Driver.roster[index].name) en trois dimensions")
+    }
+}
+
+/// Screen-space labels keep a fixed size even when the shared camera zooms out.
+struct RaceDriverBadges: View {
+    let session: GameSession
+    var body: some View {
+        GeometryReader { geometry in
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                ForEach(session.engine.racers.filter { $0.isHuman && !$0.isFalling && !$0.isFinished }) { racer in
+                    let point = session.world.screenPoint(for: racer, engine: session.engine, size: geometry.size)
+                    let fontSize = max(11, min(30, geometry.size.height * 0.027)) * (session.preferences.largeText ? 1.2 : 1)
+                    Text(racer.isPlayer ? "J1" : "J2")
+                        .font(.system(size: fontSize, weight: .black, design: .rounded))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(racer.isPlayer ? Palette.cyan : Palette.mint, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 2))
+                        .position(x: point.x, y: point.y + (racer.isPlayer ? -1 : 1) * (fontSize * 2.3))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }

@@ -5,7 +5,7 @@ import {createServer} from 'vite';
 // Exercise the production Web Audio nodes without playing sound on the host.
 const server = await createServer({server: {host: '127.0.0.1', port: 0}, logLevel: 'error'});
 await server.listen();
-const browser = await chromium.launch({channel: 'chrome', args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}), args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required']});
 try {
   const page = await browser.newPage();
   await page.goto(server.resolvedUrls.local[0]);

@@ -12,15 +12,17 @@ struct TVRaceResults: View {
     private var next: Bool { engine.phase == .roundOver }
 
     var body: some View {
-        VStack(spacing: 34) {
+        VStack(spacing: 22) {
             if engine.mode == .timeTrial {
-                Text(engine.improvedRecord ? "Record personnel !" : "Contre-la-montre")
+                Text(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre")
                     .font(.title.bold()).foregroundStyle(Palette.yellow)
                 Text(RaceTimeText.format(engine.player?.finishTime)).font(.largeTitle.monospacedDigit())
                 TrialBreakdown(session: session)
-                Text(session.saveFailed ? "Sauvegarde impossible sur cette Apple TV."
-                     : "Le fantôme local peut être effacé si l’Apple TV manque de place.")
-                    .font(.caption)
+                if !session.guest {
+                    Text(session.saveFailed ? "Sauvegarde impossible sur cette Apple TV."
+                         : "Le fantôme local peut être effacé si l’Apple TV manque de place.")
+                        .font(.caption)
+                }
             } else {
                 if let winner = engine.racers.first(where: { $0.id == ((next || !engine.mode.awardsCup) ? engine.roundWinnerID : engine.winnerID) }) {
                     Label(winner.driver.name + (next || !engine.mode.awardsCup ? " gagne la manche !" : " remporte la coupe !"),
@@ -30,16 +32,27 @@ struct TVRaceResults: View {
                 HStack(alignment: .top, spacing: 48) {
                     RacePodium(results: engine.results, track: engine.track, mode: engine.mode,
                                racers: engine.racers, compact: false)
-                    if engine.mode.awardsCup { standings }
+                    if engine.grandPrixStatus != nil {
+                        GrandPrixPodium(session: session)
+                    } else if engine.mode.awardsCup { standings }
                 }
             }
+            if let warning = LocalCareer.shared.warning { Text(warning).font(.caption) }
+            RaceReplay(session: session)
             HStack(spacing: 42) {
-                Button(next ? "Manche suivante" : "Rejouer") {
-                    if next || !engine.mode.awardsCup { session.nextRound() }
-                    else { restart() }
+                if let advance = session.career.advance {
+                    Button("Chapitre suivant", action: advance)
+                        .buttonStyle(ArcadeButtonStyle()).focused($primaryFocused)
+                        .accessibilityIdentifier("nextChapterButton")
+                    Button("Rejouer", action: session.nextRound).accessibilityIdentifier("playAgainButton")
+                } else {
+                    Button(next ? "Manche suivante" : "Rejouer") {
+                        if next || !engine.mode.awardsCup { session.nextRound() }
+                        else { restart() }
+                    }
+                    .buttonStyle(ArcadeButtonStyle()).focused($primaryFocused)
+                    .accessibilityIdentifier(next ? "nextRoundButton" : "playAgainButton")
                 }
-                .buttonStyle(ArcadeButtonStyle()).focused($primaryFocused)
-                .accessibilityIdentifier(next ? "nextRoundButton" : "playAgainButton")
                 Button("Retour au garage", action: leave)
             }
         }

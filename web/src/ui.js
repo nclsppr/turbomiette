@@ -1,10 +1,16 @@
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
+import {ControllerSeats, bindings, readControls} from './controls.js';
+import {raceSettings} from './race-settings.js';
+import {setupGrandPrix} from './grand-prix.js';
+import {decodeGrid} from './progress-book.js';
+import {createPadMenu} from './pad-menu.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
 const rules = {
+  grandPrix: 'Trois objectifs par circuit. Termine la course pour garder tes étoiles.',
   championship: 'Remporte trois manches pour gagner la coupe.',
   promenadeCup: 'Square, forêt et jardin de Noël. Chaque place rapporte des points.',
   houseCup: 'Cuisine, chambre, garage. Marque des points dans chaque pièce.',
@@ -12,10 +18,20 @@ const rules = {
   timeTrial: 'Trois tours en solitaire pour battre ton record personnel.'
 };
 const keys = new Set(), pointers = new Map();
-let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey, gamepadFrame;
+let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
-let boostPulseUntil = 0;
-let activePad, waitingForPad = false, priorMenus = new Set(), priorPadCamera = false;
+let campaign, seats, priorPadCamera = false;
+const duel = byId('duel'), secondDriver = byId('second-driver');
+const duelSpace = matchMedia('(min-width: 560px) and (min-height: 320px)');
+const secondHud = byId('first-hud').cloneNode(true);
+secondHud.id = 'second-hud';
+secondHud.hidden = true;
+for (const el of secondHud.querySelectorAll('[id]')) el.id += '-2';
+document.querySelector('.hud').append(secondHud);
+byId('hud-player-2').hidden = false;
+byId('hud-player-2').textContent = 'J2';
+byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
+const boostPulseUntil = [0,0];
 let pauseAfterLoad = false, lostPadOnPodium = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
@@ -47,6 +63,28 @@ function closePanel() {
   modalKind = null;
   if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
 }
+function config() {
+  return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
+    duel:duel.checked, secondDriver:duel.checked ? secondDriver.value : null};
+}
+function updateDuel() {
+  const soloOnly = ['timeTrial','grandPrix'].includes(byId('mode').value);
+  if (soloOnly) duel.checked = false;
+  byId('duel-option').hidden = soloOnly;
+  duel.disabled = soloOnly;
+  byId('duel-setup').hidden = !duel.checked;
+  byId('view').disabled = duel.checked;
+  if (duel.checked) byId('view').value = 'overhead';
+  else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
+  if (secondDriver.value) byId('second-image').src = './art/' + secondDriver.value + '.webp';
+  const keyboard = ['Q/D ou flèches · Maj · Espace','J/L · M · N'];
+  const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
+    (byId('controls-'+(i+1)).value === 'pad' ? 'Options ou Menu pour rejoindre au départ' : keys));
+  byId('duel-help').textContent = instructions.join('\n');
+  byId('duel-size').hidden = duelSpace.matches;
+  if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
+  campaign?.garage(config());
+}
 function chooseTrack(id) {
   if (!catalog?.tracks.some(t => t.id === id)) return;
   trackID = id;
@@ -55,6 +93,7 @@ function chooseTrack(id) {
   byId('track-image').src = './art/' + id + '.webp';
   byId('track-place').textContent = track.subtitle || trackLabels[id];
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  campaign?.garage(config());
 }
 function openBoard() {
   const difficulty=byId('difficulty');
@@ -71,6 +110,7 @@ function chooseDriver(id) {
   byId('pilot-image').src = './art/' + id + '.webp';
   for (const b of byId('drivers').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   store('driver', id);
+  campaign?.garage(config());
 }
 function changeMode() {
   const mode = byId('mode').value;
@@ -79,6 +119,7 @@ function changeMode() {
   // The garage is interactive while the engine and its catalog are downloading.
   // populate() reapplies the latest selection when the track buttons exist.
   if (!catalog) return;
+  updateDuel();
   const itinerary = catalog.cups[mode];
   for (const b of byId('tracks').children) b.disabled = !!itinerary;
   chooseTrack(itinerary?.[0] ?? pref('track','breakfast'));
@@ -89,33 +130,40 @@ function populate() {
     b.dataset.id = t.id; b.setAttribute('aria-label', t.name); byId('tracks').append(b);
   }
   for (const d of catalog.drivers) {
+    secondDriver.add(new Option(d.name,d.id));
     const b = makeButton('', () => chooseDriver(d.id));
     b.setAttribute('aria-label', d.name); b.title = d.name; b.dataset.id = d.id;
     const img = document.createElement('img'); img.src = './art/' + d.id + '.webp'; img.alt = '';
     b.append(img); byId('drivers').append(b);
   }
+  secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
+  campaign = setupGrandPrix({catalog, startResume, chooseTrack, changeMode, say, leave, start});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
-  changeMode(); byId('go').disabled = false; byId('go').textContent = 'Prendre le départ';
+  changeMode(); byId('go').textContent = 'Prendre le départ';
 }
 function timeText(seconds, precision = 1) {
   if (seconds == null || !Number.isFinite(seconds)) return '—';
   const scale = 10 ** precision, ticks = Math.floor(Math.max(0, seconds) * scale);
   return Math.floor(ticks / (60 * scale)) + ':' + ((ticks % (60 * scale)) / scale).toFixed(precision).padStart(3 + precision, '0');
 }
-function driverName(id) { return catalog?.drivers.find(d=>d.id===id)?.name ?? id; }
+function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
+function entrantName(s, id) {
+  const index = s.racerIDs.indexOf(id);
+  return (s.duel && (index === 0 || index === 1) ? 'J'+(index+1)+' · ' : '') + driverName(id);
+}
 function leaderboard(rows) {
   const ol = document.createElement('ol');
   for (const row of rows) { const li=document.createElement('li'); li.textContent=row; ol.append(li); }
   return ol;
 }
-function racePodium(results, circuit) {
+function racePodium(state, circuit) {
   const list = document.createElement('ol');
   list.className = 'race-podium';
   list.setAttribute('role','list');
   list.setAttribute('aria-label','Classement de ' + circuit);
-  for (const result of results) {
+  for (const result of state.results) {
     const item = document.createElement('li');
-    const name = result.name || driverName(result.id);
+    const name = entrantName(state,result.id);
     const time = result.isDNF ? 'Abandon' : timeText(result.finishTime,2);
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
     item.setAttribute('aria-label', [name, place, result.medalName, time].filter(Boolean).join(', '));
@@ -144,7 +192,7 @@ function racePodium(results, circuit) {
   return list;
 }
 function finish(s) {
-  const trial = s.mode === 'timeTrial', cup = catalog.cups[s.mode], free = s.mode === 'freeLaps';
+  const trial = s.mode === 'timeTrial', cup = catalog.cups[s.mode], free = s.mode === 'freeLaps', chapter = s.mode === 'grandPrix';
   const canContinue = s.phase === 'roundOver';
   const content = [];
   if (trial) {
@@ -153,7 +201,7 @@ function finish(s) {
     const circuit = catalog.tracks.find(track => track.id === s.track).name;
     const heading = document.createElement('h3');
     heading.textContent = circuit;
-    content.push(heading, racePodium(s.results, circuit));
+    content.push(heading, racePodium(s, circuit));
   }
   if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));
   if (trial && s.recordStatus) {
@@ -168,18 +216,20 @@ function finish(s) {
     const delta = Number(s.checkpointDelta);
     content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
   }
-  if (!trial && !free && s.standings.length) {
+  if (!trial && !free && !chapter && s.standings.length) {
     const heading = document.createElement('h3');
     heading.textContent = 'Classement général';
     content.push(heading);
     if (s.phase === 'finished' && s.winnerID) {
-      content.push(paragraph(driverName(s.winnerID) + (cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
+      content.push(paragraph(entrantName(s,s.winnerID) + (cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
-    content.push(leaderboard(s.standings.map(r => (r.name || driverName(r.id)) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
+    content.push(leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
   }
-  const title = trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
+  const title = chapter ? 'Grand Prix' : trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);
-  showPanel('results', title, content, [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]]);
+  const actions = [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]];
+  campaign.results(s,content,actions);
+  showPanel('results', title, content, actions);
 }
 function renderState(s) {
   lastState = s; if (!racing) return;
@@ -194,43 +244,49 @@ function renderState(s) {
     camera.textContent = 'Vue';
     camera.removeAttribute('title');
   }
-  const trial = byId('mode').value === 'timeTrial';
-  byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
-  byId('hud-lap').textContent = (s.mode === 'freeLaps' ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
-  const car = s.racers[0];
-  const finishResult = car.finished && s.results.find(result => result.id === car.id);
-  const courseTarget = finishResult ? 'Arrivé' : (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
-  byId('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;
-  const circuit = catalog.tracks.find(track => track.id === s.track);
-  const target = s.nextGate ? circuit.checkpoints[s.nextGate - 1] : circuit.finish;
-  const dx = target.x - car.x, dy = target.y - car.y;
-  const angle = s.cameraMode === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
-  byId('gate-arrow').style.visibility = finishResult ? 'hidden' : '';
-  byId('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
+  renderHud(s,0);
+  if (s.duel) renderHud(s,1);
   drawMinimap?.(s, s.cameraMode === 'cockpit');
-  byId('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
-  byId('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
-  const charge = car.boost;
-  const labels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
-  const status = labels[car.turboState];
-  const percent = Math.round(charge * 100) + ' %';
-  const meter = byId('meter');
-  meter.value = charge;
-  meter.setAttribute('aria-valuetext', percent + ', ' + status);
-  meter.parentElement.dataset.state = car.turboState;
-  meter.parentElement.style.setProperty('--boost-start', (car.boostStartCharge * 100) + '%');
-  byId('boost-state').textContent = status;
-  byId('boost-percent').textContent = percent;
-  byId('boost-fill').style.transform = 'scaleX(' + charge + ')';
-  if (s.phase === 'countdown') boostPulseUntil = 0;
-  if (s.events & 16) boostPulseUntil = s.roundTime + .55;
-  byId('meter').parentElement.classList.toggle('earned', s.roundTime < boostPulseUntil);
+  campaign.onState(s);
   const signal = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.countdown))) : s.phase === 'finishing' ? 'Arrivée !' : '';
   if (byId('signal').textContent !== signal) byId('signal').textContent = signal;
   if (s.phase === 'roundOver' || s.phase === 'finished') {
     const k = [s.track,s.round,s.phase].join('/');
     if (resultKey !== k) { resultKey = k; clearInput(); finish(s); }
   } else resultKey = null;
+}
+function renderHud(s,index) {
+  const car = s.racers[index];
+  const field = name => byId(name + (index ? '-2' : ''));
+  const trial = s.mode === 'timeTrial';
+  field('hud-rank').textContent = trial ? 'Chrono' : car.rank === 1 ? '1ᵉʳ' : (car.rank || 1) + 'ᵉ';
+  field('hud-lap').textContent = (s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3);
+  const finishResult = car.finished && s.results.find(result => result.id === car.id);
+  const courseTarget = finishResult ? 'Arrivé' : (car.missedCheckpoint ? 'Porte manquée · ' : '') + (car.nextGate ? 'Porte ' + car.nextGate : 'Arrivée');
+  field('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;
+  const circuit = catalog.tracks.find(track => track.id === s.track);
+  const target = car.nextGate ? circuit.checkpoints[car.nextGate - 1] : circuit.finish;
+  const dx = target.x - car.x, dy = target.y - car.y;
+  const angle = s.cameraMode === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
+  field('gate-arrow').style.visibility = finishResult ? 'hidden' : '';
+  field('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
+  field('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
+  field('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
+  const charge = car.boost;
+  const labels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
+  const status = labels[car.turboState];
+  const percent = Math.round(charge * 100) + ' %';
+  const meter = field('meter');
+  meter.value = charge;
+  meter.setAttribute('aria-valuetext', percent + ', ' + status);
+  meter.parentElement.dataset.state = car.turboState;
+  meter.parentElement.style.setProperty('--boost-start', (car.boostStartCharge * 100) + '%');
+  field('boost-state').textContent = status;
+  field('boost-percent').textContent = percent;
+  field('boost-fill').style.transform = 'scaleX(' + charge + ')';
+  if (s.phase === 'countdown') boostPulseUntil[index] = 0;
+  if (car.events & 16) boostPulseUntil[index] = s.roundTime + .55;
+  field('meter').parentElement.classList.toggle('earned', s.roundTime < boostPulseUntil[index]);
 }
 function clearInput() {
   pressedCodes.clear(); keys.clear(); pointers.clear();
@@ -241,76 +297,89 @@ function connectedPads() {
   try { return [...(navigator.getGamepads?.() || [])].filter(pad => pad && pad.connected !== false); }
   catch { return []; }
 }
-const padKey = pad => pad.index + '/' + pad.id;
-const menusDown = pads => new Set(pads.filter(pad => pad.buttons[9]?.pressed).map(padKey));
-const driving = pad => Math.abs(pad.axes[0] || 0) > .13 || [0,1,3,14,15].some(i => pad.buttons[i]?.pressed);
 function padLost() {
-  activePad = undefined; priorPadCamera = false; waitingForPad = true;
-  priorMenus = menusDown(connectedPads());
+  priorPadCamera = false;
   // Keep the result visible. The next grid must wait for an explicit choice.
   if (['roundOver','finished'].includes(lastState?.phase)) lostPadOnPodium = true;
   else if (modalKind === 'pause') showPause();
   else pauseRace();
 }
 window.addEventListener('gamepaddisconnected', event => {
-  if (racing && activePad === padKey(event.gamepad)) padLost();
+  if (racing && seats.disconnect(event.gamepad,connectedPads())) padLost();
 });
-function updateInput() {
+function updateInput(pads = connectedPads()) {
   if (!engine || !racing || starting) return;
-  const pads = connectedPads();
-  const previous = priorMenus;
-  priorMenus = menusDown(pads);
-  const pressedMenu = pad => priorMenus.has(padKey(pad)) && !previous.has(padKey(pad));
-  let pad = pads.find(p => padKey(p) === activePad);
-  if (activePad && !pad) { padLost(); return; }
-  if (panel.open && modalKind !== 'pause') return;
-  if (!pad) {
-    // Never inherit another player's held controls after a disconnect. A fresh
-    // Menu press with the stick released explicitly claims the replacement.
-    pad = waitingForPad ? pads.find(p => pressedMenu(p) && !driving(p))
-      : pads.find(p => pressedMenu(p) || driving(p));
-    if (pad) {
-      activePad = padKey(pad);
-      if (waitingForPad) {
-        waitingForPad = false;
-        if (paused) resume();
-        return;
-      }
-    }
-  }
-  const menuPressed = pad && pressedMenu(pad);
+  const {assigned, menu, lost, joined} = seats.poll(pads, !panel.open || modalKind === 'pause');
+  if (lost) { padLost(); return; }
   if (paused || panel.open) {
-    if (modalKind === 'pause' && menuPressed) resume();
+    if (modalKind === 'pause') {
+      if (joined && seats.waiting >= 0) showPause();
+      else if (joined || menu) resume();
+    }
     return;
   }
-  const pending = new Set([...keys,...pointers.values()]);
-  const stick = pad?.axes?.[0] || 0;
-  const left = pending.has('left') || pad?.buttons[14]?.pressed;
-  const right = pending.has('right') || pad?.buttons[15]?.pressed;
-  const value = Number(!!left) - Number(!!right);
-  engine.setInput({steering:value || (Math.abs(stick)>.13 ? -stick : 0),
-    brake:pending.has('brake') || !!pad?.buttons[1]?.pressed, boost:pending.has('boost') || !!pad?.buttons[0]?.pressed});
-  const c = !!pad?.buttons[3]?.pressed;
-  if (menuPressed) pauseRace();
+  if (seats.waiting >= 0 || menu) { pauseRace(); return; }
+  engine.setInput(readControls(seats.slots,assigned,new Set([...keys,...pointers.values()])));
+  const c = !!assigned[0]?.buttons[3]?.pressed;
   if (c && !priorPadCamera) flipCamera();
   priorPadCamera=c;
 }
+const navigate = createPadMenu();
+function back(root) {
+  if (root === garage) return;
+  if (root !== panel) root.close();
+  else if (modalKind === 'pause') resume();
+  else if (modalKind === 'results') leave();
+  else closePanel();
+}
 function pollPad() {
-  if (!racing) return;
-  updateInput(); gamepadFrame=requestAnimationFrame(pollPad);
+  requestAnimationFrame(pollPad);
+  if (document.hidden || starting) return;
+  const pads = connectedPads();
+  if (racing) updateInput(pads);
+  const scope = panel.open ? panel : racing ? null : document.querySelector('dialog[open]') || garage;
+  const eligible = racing && scope ? pads.filter(pad=>seats.owns(pad)) : pads;
+  navigate(scope,eligible,back);
 }
 function flipCamera() {
-  if (starting || !racing) return;
+  if (starting || !racing || duel.checked) return;
   selectedCamera = selectedCamera === 'cockpit' ? 'overhead' : 'cockpit';
   byId('view').value=selectedCamera; store('view',selectedCamera); engine?.setCamera(selectedCamera);
 }
 function resume() {
-  if (document.hidden) return;
+  if (document.hidden || seats.waiting >= 0 || (duel.checked && !duelSpace.matches)) return;
   closePanel(); paused=false; engine?.setPaused(false); byId('screen').focus({preventScroll:true});
 }
+function syncTouch() {
+  byId('touch-1').hidden = duel.checked && seats.slots[0].source === 'pad';
+  byId('touch-2').hidden = !duel.checked || seats.slots[1].source === 'pad';
+}
 function showPause() {
-  const message = 'Manette déconnectée. Relâche les commandes et appuie sur Options ou Menu pour choisir ta manette. Tu peux aussi reprendre au clavier ou au tactile.';
-  showPanel('pause','En pause',waitingForPad ? [paragraph(message)] : [],[['Reprendre',resume],['Changer de vue',()=>{flipCamera();resume();}],['Retour au garage',leave]]);
+  const content = [], actions = [];
+  const waiting = seats.waiting;
+  if (duel.checked && !duelSpace.matches) {
+    content.push(paragraph(byId('duel-size').textContent));
+  } else if (waiting >= 0) {
+    const player = 'J' + (waiting+1);
+    const reason = seats.slots[waiting].lost ? 'Manette déconnectée. ' : '';
+    content.push(paragraph(reason + player + ' · Relâche les commandes et appuie sur Options ou Menu pour prendre le volant.'));
+    actions.push([player + ' · Utiliser le clavier ou le tactile', () => {
+      seats.useKeyboard(waiting);
+      if (duel.checked) {
+        const id='controls-'+(waiting+1);
+        byId(id).value='local';
+        store(id,'local');
+      }
+      syncTouch();
+      if (seats.waiting >= 0) showPause(); else resume();
+    }]);
+  } else {
+    actions.push(['Reprendre',resume]);
+    if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
+    content.push(raceSettings());
+  }
+  actions.push(['Retour au garage',leave]);
+  showPanel('pause','En pause',content,actions);
 }
 function pauseRace() {
   if (!racing || paused || panel.open || ['roundOver','finished'].includes(lastState?.phase)) return;
@@ -319,42 +388,69 @@ function pauseRace() {
   paused=true; showPause();
 }
 function leave() {
-  racing=false; starting=false; paused=false; cancelAnimationFrame(gamepadFrame);
+  racing=false; starting=false; paused=false;
   clearInput(); engine?.stop(); closePanel(); race.hidden=true; garage.hidden=false;
-  byId('go').disabled=false; byId('go').textContent='Prendre le départ'; byId('go').focus({preventScroll:true});
+  updateDuel(); byId('go').textContent='Prendre le départ'; byId('go').focus({preventScroll:true});
 }
 function raceError(error) {
   if (racing) leave();
   const msg = error instanceof Error ? error.message : String(error);
   say('Impossible de lancer la course. ' + msg);
 }
-async function start(nextRound = false) {
-  if (!engine || starting) return;
-  if (racing) { clearInput(); cancelAnimationFrame(gamepadFrame); }
+async function startResume(raw) {
+  const save = decodeGrid(raw);
+  if (!save || racing || starting || !catalog.tracks.some(t => t.id === save.trackID)
+    || !save.driverIDs.every(id => catalog.drivers.some(d => d.id === id))) return false;
+  byId('mode').value = save.mode;
+  byId('difficulty').value = save.difficulty === 'picnic' ? 'picnic' : 'espresso';
+  duel.checked = save.humanCount === 2;
+  if (duel.checked) secondDriver.value = save.driverIDs[1];
+  chooseDriver(save.driverIDs[0]);
+  changeMode();
+  if (save.mode === 'championship') chooseTrack(save.trackID);
+  return start(false,raw);
+}
+async function start(nextRound = false, resumeJSON = null, approved = false) {
+  if (!engine || starting) return false;
+  const options = config();
+  function confirmReplacement() {
+    if (approved) return true;
+    showPanel('replace','Une coupe en cours',[paragraph('Une nouvelle course remplacera la sauvegarde de cette épreuve au prochain podium.')],
+      [['Annuler',closePanel],['Nouvelle coupe',()=>{closePanel();start(false,null,true);}]]);
+    return false;
+  }
+  if (!nextRound && campaign.starting({...options,resuming:resumeJSON != null,confirmReplacement}) === false) return false;
+  if (racing) clearInput();
   if (!nextRound) {
-    activePad = undefined; priorPadCamera = false; priorMenus.clear(); waitingForPad = false;
-    selectedCamera=byId('view').value;
+    priorPadCamera = false;
+    const sources = duel.checked ? [byId('controls-1').value,byId('controls-2').value] : ['auto'];
+    seats = new ControllerSeats(sources,connectedPads());
+    selectedCamera=duel.checked ? 'overhead' : byId('view').value;
   }
   starting=true; racing=true; paused=false; lastState=null; resultKey=null;
-  pauseAfterLoad = nextRound && lostPadOnPodium;
+  pauseAfterLoad = (nextRound && lostPadOnPodium) || seats.waiting >= 0 || (duel.checked && !duelSpace.matches);
   lostPadOnPodium = false;
+  race.dataset.duel = String(duel.checked);
+  byId('camera').hidden = duel.checked;
+  byId('hud-player').hidden = !duel.checked;
+  secondHud.hidden = !duel.checked;
+  syncTouch();
   closePanel(); say(''); garage.hidden=true; race.hidden=false;
   byId('signal').textContent='Préparation du circuit…';
   try {
     if (nextRound) await engine.nextRound();
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
-      await engine.start({track:trackID,driver:driverID,difficulty:byId('difficulty').value,mode:byId('mode').value,camera:selectedCamera});
+      await engine.start({...options,camera:selectedCamera,resume:resumeJSON,guest:campaign.guest});
     }
     byId('screen').focus({preventScroll:true});
-  } catch(e) { raceError(e); }
+    return true;
+  } catch(e) { raceError(e); return false; }
   finally {
     starting=false;
     if (racing && (pauseAfterLoad || document.hidden)) pauseRace();
-    if (racing) pollPad();
   }
 }
-const bindings={ArrowLeft:'left',KeyA:'left',KeyQ:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'brake',ShiftRight:'brake',Space:'boost'};
 // Keep the physical keys separate so releasing either shift does not cancel the other.
 const pressedCodes=new Set();
 function keyEvent(e,down) {
@@ -377,24 +473,39 @@ for (const b of document.querySelectorAll('[data-input]')) {
   const up=e=>{pointers.delete(e.pointerId);if (![...pointers.values()].includes(key)) b.classList.remove('is-held');updateInput();};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 }
-panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind==='help'||modalKind==='records')closePanel();});
+panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
 byId('pause').onclick=pauseRace;byId('camera').onclick=flipCamera;
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
   paragraph('Clavier · Flèches ou Q/D pour tourner, Maj pour freiner, Espace pour le turbo, C pour la caméra et P pour la pause.'),
+  paragraph('Duel · Choisis les commandes de chaque pilote au garage. J2 utilise J et L pour tourner, M pour freiner et N pour le turbo. Chaque manette rejoint à son tour avec Options ou Menu.'),
   paragraph('Tactile · Maintiens les boutons. Tu peux tourner et freiner en même temps.'),
   paragraph('Manette · Stick gauche pour tourner, ✕ ou A pour le turbo, ○ ou B pour le frein, △ ou Y pour la vue et Options ou Menu pour la pause.'),
+  paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.'),
   paragraph('Pour gagner du turbo, tiens un dérapage au frein et redresse ta voiture sans rien toucher.')
 ],[['Retour au garage',closePanel]]);
 byId('mode').addEventListener('change',()=>{store('mode',byId('mode').value);changeMode();});
 for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
+duel.addEventListener('change',updateDuel);
+secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});
+for (const id of ['controls-1','controls-2']) {
+  byId(id).value = pref(id,'local') === 'pad' ? 'pad' : 'local';
+  byId(id).addEventListener('change',()=>{store(id,byId(id).value);updateDuel();});
+}
+byId('difficulty').addEventListener('change',()=>campaign?.garage(config()));
+duelSpace.addEventListener('change',()=>{
+  if (!racing) { updateDuel(); return; }
+  if (!duel.checked) return;
+  if (modalKind === 'pause') showPause();
+  else if (!duelSpace.matches) pauseRace();
+});
 byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
   try {
     const {initializeGame}=await import('./game.js');
     engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError});
-    catalog=engine.catalog; drawMinimap=makeMinimap(byId('minimap'),catalog); populate();
+    catalog=engine.catalog; drawMinimap=makeMinimap(byId('minimap'),catalog); populate(); pollPad();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
 }
 initialize();

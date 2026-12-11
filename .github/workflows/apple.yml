@@ -7,6 +7,8 @@ on:
       - "web/public/audio/**"
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
+      - "scripts/*apple-release.py"
+      - "scripts/tv-brand.cjs"
       - "Tests/**"
       - "worker/**"
       - "TurboMiette.xcodeproj/**"
@@ -21,6 +23,8 @@ on:
       - "web/public/audio/**"
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
+      - "scripts/*apple-release.py"
+      - "scripts/tv-brand.cjs"
       - "Tests/**"
       - "worker/**"
       - "TurboMiette.xcodeproj/**"
@@ -46,6 +50,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Vérifier les icônes et les métadonnées des trois plateformes
+        run: |
+          python3 scripts/apple-release.py check
+          python3 scripts/test-apple-release.py
       - run: xcodebuild -version && xcodebuild -showsdks
       - run: bash scripts/build.sh tvos
       - run: bash scripts/build.sh tvos-device

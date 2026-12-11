@@ -82,6 +82,9 @@ try:
                     track, phase, fps, p95, mem, thermal = match.groups()
                     samples.append(dict(wallSeconds=round(time.monotonic()-t0, 2), track=track, phase=phase,
                                         fps=float(fps), p95_ms=float(p95), footprintMiB=int(mem), thermal=int(thermal)))
+                    p99 = re.search(r"p99_ms=([\d.]+)", line)
+                    if p99:
+                        samples[-1]["p99_ms"] = float(p99.group(1))
                     if len(samples) in (1, 5) or len(samples) % 12 == 0:
                         print(samples[-1], flush=True)
 finally:

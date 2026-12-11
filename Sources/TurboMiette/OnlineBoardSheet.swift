@@ -50,7 +50,8 @@ struct TrialBreakdown: View {
                      + (s.deltaMs < 0 ? "gagnées" : "perdues") + " sur ton fantôme.").font(.caption)
             }
             if let legacy = session.legacyTime { Text("Anciennes règles · record local " + RaceTimeText.format(legacy)).font(.caption) }
-            if !session.demo {
+            if session.guest { Text("Mode invité · chrono non enregistré.").font(.caption) }
+            else if !session.demo {
                 if let ticket = session.rankedTicket {
                     if let status = records.messages[ticket] {
                         Text(status).font(.caption)
