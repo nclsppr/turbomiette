@@ -13,7 +13,8 @@ if (!web || !names[track]) throw new Error('Unknown browser or track');
 await mkdir(directory,{recursive:true});
 const launch = { headless: !process.env.BROWSER_QA_DISPLAY };
 if (web === chromium) {
-  launch.channel = engineName === 'edge' ? 'msedge' : 'chrome';
+  if (process.env.CHROME_BIN && engineName==='chrome') launch.executablePath=process.env.CHROME_BIN;
+  else launch.channel = engineName === 'edge' ? 'msedge' : 'chrome';
   if (process.env.BROWSER_QA_SOFTWARE) launch.args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 }
 if (engineName === 'firefox' && process.env.BROWSER_QA_SOFTWARE) {
@@ -135,6 +136,7 @@ try {
   const podiumMedals = [track + '-gold', 'silver', 'bronze'];
   assert.deepEqual(medals, rows.map((row, i) => row.includes('Abandon') ? null : podiumMedals[i] ?? null));
   assert.equal(await page.locator('#hud-lap').textContent(),'Tour 3/3');
+  await page.locator('.victory-lane img').evaluate(image=>image.decode());
   report.results=rows;
   report.medals=medals;
   report.laps=await page.evaluate(()=>[...window.observedLaps]);

@@ -102,6 +102,7 @@ function chooseTrack(id) {
   const track = catalog.tracks.find(t => t.id === id);
   const seasonal = ['season','special'].includes(byId('mode').value);
   const stage = seasonal && catalog.season.stages.find(s=>s.trackID===id);
+  if (stage && byId('mode').value==='special') store('special-track',id);
   previewCircuit(track,stage?catalog.season.stages.indexOf(stage):catalog.tracks.indexOf(track),stage || null);
   byId('online-board').hidden=seasonal;
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
@@ -140,13 +141,14 @@ function changeMode() {
   for (const b of byId('tracks').children) {
     b.disabled = !!itinerary || mode==='season' || (seasonal && !stages.some(s=>s.trackID===b.dataset.id));
   }
-  const stage = mode==='special' && stages.find(s=>s.trackID===remembered) || stages[0];
+  const specialTrack=pref('special-track',remembered);
+  const stage = mode==='special' && stages.find(s=>s.trackID===specialTrack) || stages[0];
   const fallback=catalog.tracks.some(t=>t.id===remembered)?remembered:catalog.tracks[0].id;
   chooseTrack(seasonal ? stage.trackID : (itinerary?.[0] ?? fallback));
 }
 function populate() {
   for (const t of catalog.tracks) {
-    const b = makeButton(trackLabels[t.id] || t.name, () => { chooseTrack(t.id); store('track', t.id); });
+    const b = makeButton(trackLabels[t.id] || t.name, () => { chooseTrack(t.id); if(byId('mode').value!=='special') store('track', t.id); });
     const image=document.createElement('img');image.alt='';image.src='./art/'+t.id+'.webp';
     const name=document.createElement('span');name.textContent=b.textContent;
     b.replaceChildren(image,name);
@@ -224,6 +226,15 @@ function finish(s) {
     const circuit = s.seasonTrack?.title ?? catalog.tracks.find(track => track.id === s.track).name;
     const heading = document.createElement('h3');
     heading.textContent = circuit;
+    const leader=s.results.find(result=>result.rank===1 && !result.isDNF);
+    const winner=leader && s.racers.find(car=>car.id===leader.id);
+    if(winner) {
+      const photo=document.createElement('img');
+      photo.alt='';
+      photo.src=gameAssetURL('./art/vehicles/'+winner.driverID+'.webp');
+      heading.className='victory-lane';
+      heading.append(photo);
+    }
     content.push(heading, racePodium(s, circuit));
   }
   if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));

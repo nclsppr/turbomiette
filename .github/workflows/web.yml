@@ -57,6 +57,9 @@ jobs:
         run: |
           node web/scripts/test-duel.mjs
           node web/scripts/test-progression.mjs
+          node web/scripts/test-season.mjs
+          node web/scripts/test-sharing.mjs
+          node web/scripts/test-translations.mjs --swift
       - name: Check official ranks through the podium at 60 and 4 Hz
         run: node web/scripts/qualify-finishes.mjs finishes.json
       - uses: actions/upload-artifact@v4
@@ -104,10 +107,13 @@ jobs:
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/ -o /dev/null
           node web/scripts/qualify-grand-prix.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
           node web/scripts/qualify-duel.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
+          node web/scripts/qualify-collection.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
+          node web/scripts/qualify-sharing.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
       - name: Verify audio, driving cues, two-car mix and next-track prefetch
         run: |
           mkdir -p web/public/runtime
           cp web/dist/runtime/race.wasm web/public/runtime/race.wasm
+          node web/scripts/qualify-language.mjs
           npm --prefix web run test:audio
           node web/scripts/qualify-race-effects.mjs .build/career-proof
       - uses: actions/upload-artifact@v4

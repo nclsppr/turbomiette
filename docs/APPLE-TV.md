@@ -2,6 +2,12 @@
 
 **Cible de développement** — Apple TV 4K sous tvOS 26 ou ultérieur. Le schéma partagé `TurboMietteTV` utilise le même moteur Swift, les mêmes circuits RealityKit et les mêmes boucles AAC que les autres clients Apple. Sous tvOS 26, l’éclairage conserve les ombres fixes. Les cascades d’ombres, le réglage de la courbe de rendu et le halo sélectif sont réservés à tvOS 27 et aux versions ultérieures. Les essais physiques détermineront les générations de boîtiers à prendre en charge.
 
+## Saison et collection
+
+La [phase 6 Studio](PHASE-6.md) ajoute au garage une leçon, la Coupe des flocons et ses trois spéciales, les carrosseries Raid et Sprint et huit succès. Les profils du boîtier restent locaux. Dans **Réglages**, on peut choisir la langue, ajuster la zone neutre et la sensibilité et intervertir le frein et le turbo séparément sur manette et sur Siri Remote. La confirmation du pilote sur la grille reste le bouton ✕ ou le clic central.
+
+Avant diffusion, tester la leçon et les trois podiums de saison à la télécommande, puis avec chaque manette PlayStation. Vérifier le retour du focus au garage, l’inversion des commandes et une coupure Bluetooth en cours de manche. Les tests de logique sous Linux ne couvrent pas les entrées physiques du boîtier.
+
 ## Essayer la cuisine
 
 Dans Xcode, ouvrir `TurboMiette.xcodeproj`, sélectionner **TurboMietteTV** et choisir une Apple TV. Sur matériel, renseigner l’équipe de signature et jumeler l’appareil. Les commandes suivantes préparent des builds Debug sans signature et un essai sur simulateur.

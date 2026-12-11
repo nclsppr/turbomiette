@@ -1,0 +1,104 @@
+import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {createEngine} from '../src/engine.js';
+import {progressBook} from '../src/progress-book.js';
+
+const url=new URL(process.argv[2]),output=process.argv[3];
+url.searchParams.set('quality','low');
+url.searchParams.delete('demo');
+const engine=await createEngine(await fetch(new URL('./runtime/race.wasm',url)));
+const storage={};
+const book=progressBook(engine.catalog.grandPrix,{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v});
+engine.start({mode:'special',specialStageID:'seau-express',seed:42});
+for(let i=0;i<1200;i++) {
+  const state=engine.step(.25,{},1.65,true,true);
+  if(state.phase==='finished') {
+    book.podium({id:'first-stage',owner:0},state);
+    break;
+  }
+}
+assert.deepEqual(book.player(0).stages,['seau-express']);
+const browser=await chromium.launch({
+  ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]
+});
+const page=await browser.newPage({viewport:{width:1366,height:850}});
+page.setDefaultTimeout(90000);
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+async function capture(name) {
+  if(!output)return;
+  await mkdir(output,{recursive:true});
+  await page.screenshot({path:join(output,name+'.png'),fullPage:true});
+}
+try {
+  await page.addInitScript(saved=>{
+    for(const [k,v] of Object.entries(saved))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
+  },storage);
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  await page.locator('#sound').uncheck();
+  await page.locator('#season-button').click();
+  assert.equal(await page.inputValue('#mode'),'season');
+  assert.equal(await page.textContent('#season-score'),'1 / 3');
+  assert.equal(await page.locator('.stage-list>div>*').count(),3);
+  assert.ok(await page.locator('#duel').isDisabled());
+  await page.selectOption('#mode','special');
+  await page.locator('.stage-list button').last().click();
+  assert.equal(await page.textContent('#track-name'),'Étoile polaire');
+  await page.waitForFunction(()=>document.querySelector('#track-image').complete);
+  await page.waitForTimeout(420);
+  await capture('etoile-polaire');
+  for(const lang of ['fr','en']) {
+    if(lang==='en')await page.locator('#language').click();
+    for(const width of [320,360,390,768,960,1100,1366]) {
+      await page.setViewportSize({width,height:800});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
+      assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#tracks span')].every(el=>el.scrollWidth<=el.clientWidth+1)),'clipped track at '+width);
+    }
+  }
+  await page.locator('#language').click();
+  await page.setViewportSize({width:390,height:844});
+  await capture('mobile-speciale');
+  await page.locator('#workshop').click();
+  assert.ok(await page.locator('[data-kit=sprint]').isDisabled());
+  await page.waitForTimeout(320);
+  await capture('atelier');
+  await page.locator('.kit-choice[data-kit=raid]').click();
+  assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
+  await page.reload();
+  await page.locator('#go:enabled').waitFor();
+  assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
+  assert.equal(await page.textContent('#track-name'),'Étoile polaire');
+  await page.locator('#go').click();
+  await page.waitForFunction(()=>document.querySelector('#signal').textContent==='' && document.querySelector('#hud-lap').textContent==='Tour 1/2');
+  await capture('speciale-mobile');
+  await page.locator('#pause').click();
+  await page.getByRole('button',{name:'Retour au garage',exact:true}).click();
+  await page.locator('#help').click();
+  await page.locator('.bindings summary').click();
+  const left=page.locator('.key-grid button').first();
+  await left.click();
+  await page.keyboard.press('KeyZ');
+  assert.equal(await left.textContent(),'Z');
+  await page.setViewportSize({width:720,height:450});
+  await page.locator('#panel-actions button').first().click();
+  await page.locator('#coach').waitFor();
+  assert.match(await page.innerText('#coach'),/Tourne/);
+  await page.keyboard.down('KeyZ');
+  await page.waitForFunction(()=>document.querySelector('#coach').textContent.includes('Freine'));
+  await page.keyboard.up('KeyZ');
+  await capture('lecon');
+  await page.locator('#pause').click();
+  await page.getByRole('button',{name:'Retour au garage',exact:true}).click();
+  assert.ok(await page.locator('#coach').isHidden());
+  await page.locator('#help').click();
+  await page.locator('.bindings summary').click();
+  await page.locator('.bindings > button').click();
+  assert.equal(await left.textContent(),'←');
+  assert.deepEqual(errors,[]);
+  console.log('Season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
+} finally { await browser.close(); }

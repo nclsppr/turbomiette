@@ -103,7 +103,8 @@ export function progressBook(chapters, storage) {
       }
     }
     const season = state.seasonStatus;
-    if (season && ['season','special'].includes(state.mode)) {
+    if (season && ['season','special'].includes(state.mode) &&
+        state.results.some(r=>r.id===state.racerIDs[0] && r.rank && !r.isDNF)) {
       const earn = (items,id) => { if (typeof id === 'string' && !items.includes(id)) items.push(id); };
       earn(p.stages,season.stageID);
       if (final && !season.standalone) {

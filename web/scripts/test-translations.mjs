@@ -45,6 +45,8 @@ const examples = [
   ['Porte 2 oubliée','Gate 2 missed'],
   ['Chapitre 1 · Le minuteur de Rita · 2 objectifs sur 3','Chapter 1 · Rita’s Timer · 2 goals out of 3'],
   ['J2 · Choisis tes commandes','P2 · Select your controls'],
+  ['M · N. Chaque manette rejoint à son tour avec Options ou Menu.',
+    'M · N. Each controller joins in turn with Options or Menu.'],
   ['1ᵉʳ','1st'],['2ᵉ','2nd'],['3ᵉ','3rd'],['4ᵉ','4th'],
   ['Meilleur tour · T2 en 0:34.112','Best lap · L2 in 0:34.112'],
   ['★ 0/3   ·   Lola · Tout droit, turbo maintenant !','★ 0/3   ·   Lola · Straight ahead, turbo now!'],

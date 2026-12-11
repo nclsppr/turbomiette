@@ -124,6 +124,17 @@ jobs:
           - id: cockpit
             label: Caméras sur six circuits
             test: testCockpitSwitchPauseAndNavigationOnAllSixTracks
+        include:
+          - runtime: "27.2"
+            journey:
+              id: atelier
+              label: Leçon en anglais
+              test: testEnglishCollectionOffersAnInteractiveSoloLesson
+          - runtime: "27.2"
+            journey:
+              id: saison
+              label: Coupe des flocons
+              test: testSeasonFinishesOnThreeSpecialLayouts
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       IOS_RUNTIME: ${{ matrix.runtime }}

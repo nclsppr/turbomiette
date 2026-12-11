@@ -1,6 +1,6 @@
 # Turbo Miette · textes de boutique et de bêta
 
-Brouillons à confronter à la version retenue. La traduction de cette fiche ne déclare pas de langue supplémentaire dans le jeu. Les spécificités Apple TV doivent être confirmées sur appareil avant publication.
+Brouillons à confronter à la version retenue. Le jeu propose le [français et l’anglais](LOCALISATION.md) dans les réglages. Les spécificités Apple TV doivent être confirmées sur appareil avant publication.
 
 ## Fiche française
 
@@ -19,9 +19,10 @@ Le petit déjeuner vient de devenir un circuit. Prends le volant de la Popcornet
 - Huit pilotes et autant de bolides. Essaie une voiture plus agile ou tente le tout pour le tout en ligne droite.
 - Dix-huit objectifs dans le Grand Prix des Miettes. Apprends à traverser la fente de la table et à sortir d’une épingle sur la glace.
 - Deux coupes de trois courses et un duel local à deux sur le même écran.
+- La Coupe des flocons et ses trois tracés spéciaux en solo. Débloque des carrosseries grâce à tes exploits.
 - Une vue au volant en solo, une vue aérienne pour repérer les raccourcis et un fantôme pour battre ton propre chrono.
 
-Joue sans créer de compte. En contre-la-montre, tu peux choisir de publier ton temps sous un pseudonyme pour tenter d’entrer dans les dix premiers. Ton parcours fantôme reste sur ton appareil.
+Joue sans créer de compte. En contre-la-montre, tu peux choisir de publier ton temps sous un pseudonyme pour tenter d’entrer dans les dix premiers. Sur iPhone, iPad et Mac, exporte ton fantôme pour défier un ami hors classement.
 
 **Mots-clés**
 
@@ -48,9 +49,10 @@ Breakfast is a racetrack. Jump into Lola’s tiny roadster, dodge the cup and sa
 - Eight drivers with different cars. Try a tighter turn or go for speed on the straights.
 - Eighteen Grand Prix objectives, from crossing the gap in the table to tackling an icy hairpin.
 - Two three-race cups and a local duel for two players sharing one screen.
+- Three solo special stages in the Snowflake Cup. Earn achievements to unlock new body kits.
 - A cockpit view for solo racing, an overhead view to spot shortcuts and a personal ghost to chase in time trials.
 
-Play without creating an account. In a time trial, you can choose to submit your time under a nickname and go for a top ten spot. Your ghost stays on your device.
+Play without creating an account. In a time trial, you can choose to submit your time under a nickname and go for a top ten spot. On iPhone, iPad and Mac, export your ghost to challenge a friend in an unranked race.
 
 **Keywords**
 
@@ -74,6 +76,6 @@ Choose a driver and finish the kitchen race. Brake and boost while turning. Fini
 
 Le [manifeste Apple](../Sources/TurboMiette/PrivacyInfo.xcprivacy) déclare l’identifiant utilisateur et le contenu de jeu liés pour le fonctionnement de l’app. Il ne déclare aucun suivi publicitaire. Les préférences locales utilisent UserDefaults pour le motif CA92.1. Contrôler ces réponses dans App Store Connect après tout changement de collecte.
 
-En contre-la-montre connecté, le client demande un ticket avec le circuit, le pilote du jeu, le mode, la difficulté et la version des règles. Le ticket est valable sept jours. La publication volontaire envoie les temps de passage, le ticket et un identifiant aléatoire d’installation. Si l’envoi est interrompu, il peut être retenté après reconnexion. Le service utilise une empreinte de cet identifiant et conserve le meilleur temps de chaque catégorie. Le Top 10 montre le pseudonyme généré, le bolide et le temps. Les profils de jeu et les fantômes restent locaux. Le classement repose sur l’installation et non sur les profils locaux de chaque pilote.
+En contre-la-montre connecté, le client demande un ticket avec le circuit, le pilote du jeu, le mode, la difficulté et la version des règles. Le ticket est valable sept jours. La publication volontaire envoie les temps de passage, le ticket et un identifiant aléatoire d’installation. Si l’envoi est interrompu, il peut être retenté après reconnexion. Le service utilise une empreinte de cet identifiant et conserve le meilleur temps de chaque catégorie. Le Top 10 montre le pseudonyme généré, le bolide et le temps. Les profils et les fantômes restent locaux jusqu’à un éventuel export de fichier par le joueur sur iPhone, iPad ou Mac. Ces fichiers ne sont pas joints à la publication du chrono. Le classement repose sur l’installation.
 
 Avant diffusion, confirmer les durées de conservation du service de classement et de ses journaux techniques, la procédure d’effacement, l’URL publique de confidentialité et l’URL d’assistance. La durée de validité d’un ticket ne fixe pas celle d’un record publié.
