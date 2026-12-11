@@ -9,9 +9,14 @@ final class EnduranceProfile {
     static let shared = EnduranceProfile()
     private var intervals: [Double] = []
     private var elapsed = 0.0
+    private var reportedFirstFrame = false
 
     func frame(dt: Double, engine: RaceEngine) {
         guard dt.isFinite, dt > 0 else { return }
+        if !reportedFirstFrame {
+            FileHandle.standardOutput.write(Data("TM_PROFILE_READY\n".utf8))
+            reportedFirstFrame = true
+        }
         intervals.append(dt * 1000)
         elapsed += dt
         guard elapsed >= 10 else { return }

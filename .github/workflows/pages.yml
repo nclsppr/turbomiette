@@ -19,8 +19,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Test the racing rules
-        run: swift test
       - name: Install the matching Swift WebAssembly SDK
         run: >
           swift sdk install
@@ -35,6 +33,8 @@ jobs:
           name: swift-wasm
           path: web/public/runtime/race.wasm
           retention-days: 7
+      - name: Test the racing rules
+        run: swift test
       - name: Compare native and browser race replays
         run: npm --prefix web test
       - name: Bundle the web game
