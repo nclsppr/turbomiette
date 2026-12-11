@@ -75,7 +75,12 @@ function cockpitParts(model) {
     if (name.includes('movingcockpitsteeringwheel')) wheel = node;
     if (name.startsWith('boostchargelamp')) lamps.push(node);
   });
-  return { wheel, lamps };
+  lamps.sort((a,b) => key(a).localeCompare(key(b), 'en', {numeric:true}));
+  const materials = new Set();
+  for (const lamp of lamps) lamp.traverse(part => {
+    if (part.isMesh && part.material?.color) materials.add(part.material);
+  });
+  return { wheel, lamps, materials };
 }
 
 async function raceAssets(state, cameraMode) {
@@ -284,6 +289,11 @@ export async function makeRaceRenderer(canvas) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
       if (gauges?.wheel) gauges.wheel.rotation.z = reduced ? 0 : .46 * (input.steering || 0);
+      if (gauges && gauges.state !== player.turboState) {
+        gauges.state = player.turboState;
+        const color = player.turboState === 'active' ? '#54eaff' : player.turboState === 'ready' ? '#79f6cc' : '#ffe43b';
+        for (const material of gauges.materials) material.color.set(color);
+      }
       gauges?.lamps.forEach((lamp, i) => { lamp.visible = player.boost * gauges.lamps.length > i; });
     } else {
       previousEyeHeight = previousEyeHeight === undefined || reduced ? c.y : T.MathUtils.lerp(previousEyeHeight, c.y, 1 - Math.exp(-dt * 6));

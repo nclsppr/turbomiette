@@ -42,6 +42,15 @@ try {
   await page.keyboard.down('Space');
   await page.waitForFunction(charge=>document.getElementById('meter').value < charge-.08,chargeAfterTouch,{timeout:15000});
   await page.keyboard.up('Space');
+  const visual = await page.evaluate(() => {
+    const meter = document.querySelector('#meter');
+    const track = document.querySelector('.boost-track').getBoundingClientRect();
+    return { value: meter.value, visible: document.querySelector('#boost-fill').getBoundingClientRect().width / track.width,
+      percent: document.querySelector('#boost-percent').textContent, accessible: meter.getAttribute('aria-valuetext') };
+  });
+  assert.ok(Math.abs(visual.value - visual.visible) < .01, 'painted turbo width tracks the simulated charge');
+  assert.equal(visual.percent, Math.round(100 * visual.value) + ' %');
+  assert.ok(visual.accessible.startsWith(visual.percent));
   await page.keyboard.press('KeyP');
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   const frozen=await page.locator('#hud-time').textContent();

@@ -69,6 +69,21 @@ public struct RaceInput: Equatable, Sendable {
     }
 }
 
+/// The charge is independent of whether the current controls can engage the turbo.
+public enum TurboState: Int, Sendable {
+    case charging, ready, active, release, unavailable
+
+    public var label: String {
+        switch self {
+        case .charging: return "Recharge"
+        case .ready: return "Prêt"
+        case .active: return "Actif"
+        case .release: return "Relâcher"
+        case .unavailable: return "En attente"
+        }
+    }
+}
+
 public enum RacePhase: String, Sendable { case countdown, racing, finishing, roundOver, finished }
 
 public enum RaceMedal: String, Codable, Sendable {
@@ -141,6 +156,36 @@ public struct RacerState: Identifiable, Sendable {
     public internal(set) var finishTime: Double?
     public internal(set) var boostCharge: Double = 1
     public internal(set) var isBoosting = false
+    public static let boostStartCharge = 0.20
+    private static let boostCutoff = 0.005
+    private(set) var boostNeedsRelease = false
+    private(set) var boostBraking = false
+
+    public func turboState(during phase: RacePhase) -> TurboState {
+        guard phase == .racing, !isFalling, !isEliminated, !isFinished else { return .unavailable }
+        if isBoosting { return .active }
+        if boostNeedsRelease { return .release }
+        if boostCharge <= Self.boostStartCharge { return .charging }
+        return boostBraking ? .unavailable : .ready
+    }
+
+    mutating func updateBoost(_ input: RaceInput, dt: Double) {
+        if !input.boost { boostNeedsRelease = false }
+        boostBraking = input.brake
+        let threshold = isBoosting ? Self.boostCutoff : Self.boostStartCharge
+        isBoosting = input.boost && !input.brake && !boostNeedsRelease && boostCharge > threshold
+        if isBoosting {
+            boostCharge = max(0, boostCharge - dt * 0.48)
+            if boostCharge <= Self.boostCutoff {
+                boostCharge = 0
+                isBoosting = false
+                boostNeedsRelease = true
+            }
+        } else {
+            if input.boost && !input.brake && boostCharge <= Self.boostStartCharge { boostNeedsRelease = true }
+            boostCharge = min(1, boostCharge + dt * 0.105)
+        }
+    }
     public internal(set) var jumpHeight: Double = 0
     public internal(set) var progress: Double = 0
     public var completedLaps: Int { lapProgress.completedLaps }

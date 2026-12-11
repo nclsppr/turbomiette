@@ -60,7 +60,9 @@
     </div>
     <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
     <div id="signal" aria-live="polite"></div>
-    <div class="boost-meter"><span>Turbo</span><meter id="meter" min="0" max="1" value="1">100 %</meter></div>
+    <div class="boost-meter"><span>Turbo</span><span id="boost-state">En attente</span><b id="boost-percent">100 %</b>
+      <span class="boost-track"><span id="boost-fill"></span></span>
+      <meter id="meter" aria-label="Réserve de turbo" min="0" max="1" value="1">100 %</meter></div>
     <div class="touch"><div><button data-input="left" aria-label="Gauche">◀</button><button data-input="right" aria-label="Droite">▶</button></div><div><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div></div>
   </section>
   <dialog id="panel" aria-labelledby="panel-title"><h2 id="panel-title"></h2><div id="panel-body"></div><div id="panel-actions"></div></dialog>

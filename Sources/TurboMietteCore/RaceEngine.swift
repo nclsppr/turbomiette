@@ -338,13 +338,8 @@ public final class RaceEngine {
             emit(.jump, racerID: racer.id)
         }
         let wasBoosting = racer.isBoosting
-        racer.isBoosting = input.boost && racer.boostCharge > (wasBoosting ? 0.005 : 0.20) && !input.brake
-        if racer.isBoosting {
-            racer.boostCharge = max(0, racer.boostCharge - dt * 0.48)
-            if !wasBoosting { emit(.boost, racerID: racer.id) }
-        } else {
-            racer.boostCharge = min(1, racer.boostCharge + dt * 0.105)
-        }
+        racer.updateBoost(input, dt: dt)
+        if racer.isBoosting && !wasBoosting { emit(.boost, racerID: racer.id) }
         let onJam = racer.surface == .jam && racer.jumpHeight < 0.15
         let onCoffee = (racer.surface == .coffee || racer.surface == .oil) && racer.jumpHeight < 0.15
         let gap = max(0, (leader?.progress ?? racer.progress) - racer.progress - 180)

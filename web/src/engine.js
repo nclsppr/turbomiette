@@ -16,6 +16,7 @@ export async function createEngine(source) {
     : await WebAssembly.instantiate(response ? await response.arrayBuffer() : source, imports);
   wasi.initialize(result.instance);
   const api = result.instance.exports;
+  const threshold = api.tm_boost_start_charge?.() ?? .20;
   function readJSON(pointer) {
     if (!pointer) return null;
     return decoder.decode(new Uint8Array(api.memory.buffer, pointer, api.tm_json_length()));
@@ -67,7 +68,10 @@ export async function createEngine(source) {
       // A cached older module ends at the original 19-value racer rows.
       const rescueMark = v + 6 < data.length && Number.isFinite(data[v+3])
         ? {x:data[v+3], y:data[v+4], z:data[v+5], scale:data[v+6]} : null;
-      return { id, name: drivers.get(id).name, color: drivers.get(id).color, x: data[k], y: data[k + 1], height: data[k + 2],
+      const turboCode = data[24 + meta.racerIDs.length * 26 + i];
+      const turboState = ['charging','ready','active','release','unavailable'][turboCode] ??
+        (phase !== 'racing' || data[k+11] || data[k+12] || data[k+13] ? 'unavailable' : data[k+7] ? 'active' : data[k+6] > threshold ? 'ready' : 'charging');
+      return { turboState, boostStartCharge: threshold, id, name: drivers.get(id).name, color: drivers.get(id).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],
         eliminated: !!data[k + 12], finished: !!data[k + 13], recovery: data[k + 14],

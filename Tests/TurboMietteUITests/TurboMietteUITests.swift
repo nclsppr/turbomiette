@@ -253,6 +253,10 @@ final class TurboMietteUITests: XCTestCase {
         assertRaceCanvasIsVisible(in: screenshot)
         assertRaceCanvasFillsDisplay(in: screenshot)
         app.buttons["Droite J2"].press(forDuration: 0.15)
+        for index in 0...1 {
+            let gauge = app.descendants(matching: .any)["turboGauge-\(index)"]
+            XCTAssertTrue((gauge.value as? String)?.contains("pour cent") == true)
+        }
         app.buttons["Turbo J2"].press(forDuration: 0.15)
         tap("pauseButton", in: app)
         XCTAssertTrue(app.buttons["resumeButton"].waitForExistence(timeout: 5))
@@ -277,7 +281,10 @@ final class TurboMietteUITests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Malia Doux, ")).firstMatch
         XCTAssertTrue(hud.waitForExistence(timeout: 5))
         app.buttons["Droite"].press(forDuration: 0.15)
-        app.buttons["Turbo"].press(forDuration: 0.15)
+        let gauge = app.descendants(matching: .any)["turboGauge-0"]
+        XCTAssertTrue((gauge.value as? String)?.contains("pour cent") == true)
+        app.buttons["Turbo"].press(forDuration: 0.75)
+        XCTAssertTrue((gauge.value as? String)?.contains("pour cent") == true)
         assertRaceCanvasIsVisible(in: capture("15-Malia-Pampy-course-chambre", app: app))
         tap("pauseButton", in: app)
         tap("Retour au garage", in: app)
