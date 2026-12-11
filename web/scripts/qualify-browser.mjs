@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 
 const [site, engineName = 'chrome', directory = '../.build/browser-qa', track = 'breakfast'] = process.argv.slice(2);
-if (!site) throw new Error('Usage: node scripts/qualify-browser.mjs URL chrome|firefox|webkit OUTPUT [trackID]');
+if (!site) throw new Error('Usage: node scripts/qualify-browser.mjs URL chrome|edge|firefox|webkit OUTPUT [trackID]');
 const names = { breakfast: 'Tartines en cavale', 'unicorn-bedroom': 'Dodo Rodéo', 'garage-workshop': 'Boucan au garage' };
-const web = {chrome:chromium,firefox,webkit}[engineName];
+const web = {chrome:chromium,edge:chromium,firefox,webkit}[engineName];
 if (!web || !names[track]) throw new Error('Unknown browser or track');
 await mkdir(directory,{recursive:true});
 const launch = { headless: !process.env.BROWSER_QA_DISPLAY };
-if (engineName === 'chrome') {
-  launch.channel = 'chrome';
+if (web === chromium) {
+  launch.channel = engineName === 'edge' ? 'msedge' : 'chrome';
   if (process.env.BROWSER_QA_SOFTWARE) launch.args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 }
 if (engineName === 'firefox' && process.env.BROWSER_QA_SOFTWARE) {
@@ -31,7 +31,7 @@ page.on('response',response=>{if(response.status()>=400)responses.push([response
 const url=new URL(site); url.searchParams.set('demo','1');
 if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
 const prefix=engineName+'-'+track+(url.searchParams.get('renderer') ? '-'+url.searchParams.get('renderer') : '');
-const report = {url:url.href, browser:engineName, version:browser.version(),track,autopilot:true,viewport:page.viewportSize(),softwareRequested:!!process.env.BROWSER_QA_SOFTWARE};
+const report = {url:url.href, browser:engineName, platform:process.platform, version:browser.version(),track,autopilot:true,viewport:page.viewportSize(),softwareRequested:!!process.env.BROWSER_QA_SOFTWARE};
 if (process.env.EXPECTED_REVISION) {
   const check=new URL('revision.txt',url); check.searchParams.set('run',process.env.EXPECTED_REVISION);
   for (let attempt=0; attempt<12; attempt++) {
