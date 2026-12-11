@@ -71,3 +71,7 @@ Retrouve les trois circuits avec la même voiture, la même graine et les mêmes
 | iPad Pro M4 physique | L’appareil jumelé demande son code avant installation. La mesure sur iPad reste ouverte. |
 
 Les relevés précisent l’exécutable, la caméra, le navigateur et les conditions de chaque essai. [Mesures et protocole](docs/proofs/VALIDATION.md)
+
+## Publication App Store
+
+La publication sur l’App Store pour iPhone, iPad et Mac est la dernière étape prévue, après les corrections et les essais du jeu. La version web est déjà accessible depuis le bouton Jouer.

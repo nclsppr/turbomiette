@@ -20,6 +20,8 @@ Sur macOS 27.3, deux essais du cockpit avec la surimpression Metal activée ont 
 
 Le lanceur de profilage désactive désormais la surimpression sur Mac, y compris si le shell lui transmet des valeurs actives. Le schéma Xcode partagé et la version distribuée utilisent le lancement normal. Le profilage iPad peut activer le HUD séparément avec `--metal-hud`. [Lanceur corrigé](../../scripts/profile-release.py)
 
+Le même exécutable qui avait quitté pendant le deuxième essai a ensuite couru 905,90 s en cockpit dans les trois pièces avec le collecteur corrigé. Les 90 relevés thermiques sont nominaux, le pic mémoire est de 924 Mio, et le processus est resté vivant jusqu’à la fin des 15 minutes. [Relevé de stabilité, empreinte du binaire comprise](mac-stability-27.3.json)
+
 ## Courses sur le site publié
 
 La révision web `305cd61` sert les 19 modèles, les 50 textures et les deux boucles audio. Les empreintes des modèles et des textures correspondent à celles du dépôt. Le moteur WebAssembly utilise un téléchargement gzip de 3,76 Mo. [Reçu du site public](web/public-assets.json) · [Publication GitHub Pages](https://github.com/nclsppr/turbomiette/actions/runs/48794398803)
@@ -67,5 +69,9 @@ Sur iPhone 17 Pro simulé avec iOS 27.0, les deux parcours XCUITest du 11 décem
 Sur iPhone 18 Pro simulé dans GitHub Actions, plusieurs essais iOS 27.2 se sont interrompus pendant une allocation de tampon par le service graphique Metal du simulateur (code 102). Le journal conserve le nom des parcours et les appels concernés. [Diagnostics du simulateur hébergé](ios-simulator/ci-metal-27.2.json)
 
 La révision suivante du simulateur réutilise le panorama de la pièce avec une sonde d’environnement globale. La Coupe en duel (70,02 s) et le contre-la-montre (30,30 s) passent sur l’iPhone 17 Pro simulé local. Le cadrage de la chambre montre la même texture de couette, les quatre bolides et la prochaine porte. [Essai et comparaison des couleurs](ios-simulator/sonde-globale.json) · [Capture après modification](ios-simulator/coupe-chambre-duel-sonde.webp)
+
+Avec cette même sonde, les deux chronos passent sur iPhone 18 Pro simulé dans GitHub Actions. Les deux Coupes se terminent en erreur Metal 102 au niveau de la liaison XPC du pilote. Sur iOS 27.0, le pilote demandait une variante du pipeline. Sur iOS 27.2, il demandait le tampon de visibilité pour le rendu. [Résultats hébergés par version et scénario](ios-simulator/ci-metal-matrix.json) · [Exécution GitHub](https://github.com/nclsppr/turbomiette/actions/runs/48799619281)
+
+Sur la révision `5c65c53`, les contre-la-montre hébergés réussissent sous iOS 27.0 et 27.2. Les deux Coupes en duel s’interrompent dans le service Metal du simulateur distant. [Quatre parcours, résultats et piles filtrées](ios-simulator/ci-metal-matrix.json)
 
 La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.
