@@ -11,6 +11,8 @@ const references = native.stdout.trim().split('\n').map(line => JSON.parse(line)
 assert.equal(references.length, 6);
 const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm', import.meta.url)));
 assert.equal(engine.catalog.drivers.length, 8);
+assert.equal(engine.ghostKey('garage-workshop', 'lola', 'picnic'), 'turbo-miette.ghost.v3.garage-workshop.lola.picnic');
+assert.equal(engine.ghostKey('breakfast', 'lola', 'picnic'), 'turbo-miette.ghost.v2.breakfast.lola.picnic');
 assert.equal(engine.catalog.tracks.length, references.length);
 for (const reference of references) {
   const track = engine.catalog.tracks[reference.track].id;
@@ -20,6 +22,10 @@ for (const reference of references) {
   let state;
   for (let tick = 1; tick <= 90000; tick++) {
     state = engine.step(1 / 60, {}, 1.65, true, true);
+    if (state.racers[0].finished) {
+      const expected = reference.results.find(r => r.id === state.racers[0].id);
+      assert.equal(state.rank, expected.rank, track + ' official rank must hold through AI grace period');
+    }
     for (const [i, racer] of state.racers.entries()) {
       const last = passages[i].at(-1);
       if (!last || last[1] !== racer.laps || last[2] !== racer.gates) {
@@ -114,6 +120,12 @@ assert.equal(state.results.length, 1);
 assert.equal(state.results[0].medal, undefined, 'A time trial only awards a finishing time');
 assert.equal(state.improvedRecord, true);
 const ghost = engine.ghostJSON();
+assert.ok(engine.validGhost(ghost, 12));
+assert.equal(engine.validGhost(ghost, 11), false);
+assert.equal(engine.validGhost('broken', 12), false);
+const corrupt = JSON.parse(ghost);
+corrupt.frames[2].time = corrupt.frames[1].time;
+assert.equal(engine.validGhost(JSON.stringify(corrupt), 12), false);
 assert.equal(JSON.parse(ghost).key, engine.ghostKey(trial.track, trial.driver, trial.difficulty));
 assert.equal(state.trial.splitsMs.length,12);
 assert.equal(state.trial.lapsMs.reduce((sum,t)=>sum+t,0),state.trial.splitsMs.at(-1));

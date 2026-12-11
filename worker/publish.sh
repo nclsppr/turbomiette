@@ -24,10 +24,15 @@ candidate=$(jq -ser '
 wrangler versions deploy "$candidate@100%" --yes --message "$GITHUB_SHA"
 
 site=https://turbomiette.com
+check_board() {
+    local track=$1 rules=$2
+    curl -fsS --max-time 8 "$site/api/leaderboard?track=$track&difficulty=picnic&rules=$rules" |
+        jq -e --arg track "$track" --argjson rules "$rules" '(.entries|type) == "array" and .track == $track and .rules == $rules' >/dev/null
+}
 for attempt in {1..30}; do
     if [[ "$(curl -fsS --max-time 8 "$site/revision.txt?release=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
        curl -fsS --max-time 8 "$site/api/health" | jq -e --arg candidate "$candidate" '.ready == true and .version == $candidate' >/dev/null &&
-       curl -fsS --max-time 8 "$site/api/leaderboard?track=breakfast&difficulty=picnic&rules=2" | jq -e '(.entries|type) == "array" and .rules == 2' >/dev/null; then
+       check_board breakfast 2 && check_board garage-workshop 2 && check_board garage-workshop 3; then
         exit 0
     fi
     sleep 5

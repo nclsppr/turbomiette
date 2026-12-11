@@ -29,6 +29,8 @@ try {
   await writeFile(join(assets,'index.html'),'<!doctype html><title>Chronos</title><script type="module">import {retryPending} from "/client.js"; await retryPending(); window.ready=true;</script>');
   const config=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
   delete config.routes;
+  // Both browsers, the API checks and the Swift probe share the same loopback IP.
+  config.ratelimits[0].simple.limit=90;
   config.main=join(root,'worker/scores.js');config.assets.directory=assets;
   config.d1_databases[0].migrations_dir=join(root,'worker/migrations');
   await writeFile(configFile,JSON.stringify(config));
@@ -52,17 +54,28 @@ try {
   [code,info]=await health();assert.equal(code,503);assert.equal(info.ready,false);
   call('d1','execute','turbomiette-scores','--local','--command',"UPDATE d1_migrations SET name='0001_time_trials.sql'");
   const base={track:'breakfast',difficulty:'picnic',driver:'lola',mode:'timeTrial',rules};
-  const getBoard=async(difficulty)=> (await fetch(origin+'/api/leaderboard?'+new URLSearchParams({track:'breakfast',difficulty,rules}))).json();
+  const getBoard=async(difficulty,track='breakfast',version=rules)=> (await fetch(origin+'/api/leaderboard?'+new URLSearchParams({track,difficulty,rules:version}))).json();
   assert.equal((await post('runs',{...base,mode:'houseCup'})).status,400);
   assert.equal((await post('runs',{...base,rules:1})).status,400);
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
+  assert.equal((await post('runs',{...base,rules:3})).status,400);
+  for (const track of ['breakfast','unicorn-bedroom','sandbox-square','forest-picnic','christmas-garden']) {
+    assert.equal((await getBoard('picnic',track)).rules,2);
+    assert.equal((await fetch(origin+'/api/leaderboard?track='+track+'&difficulty=picnic&rules=3')).status,400);
+  }
+  browser=await chromium.launch({...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),headless:true,args:['--enable-unsafe-swiftshader']});
   const owner=await browser.newContext(), spectator=await browser.newContext();
   const a=await owner.newPage(), b=await spectator.newPage();
   for(const p of [a,b]) {await p.goto(origin);await p.waitForFunction(()=>window.ready);}
   const start=(p,config)=>p.evaluate(async config=>(await import('/client.js')).beginTrial(config),config);
   const ticket=await start(a,base), second=await start(a,base), slower=await start(b,base), faster=await start(a,base);
+  const tie=await start(a,{...base,driver:'papi'});
+  const forest=await start(a,{...base,track:'forest-picnic'});
+  const garage='garage-workshop';
+  const oldGarage=(await (await post('runs',{...base,track:garage})).json()).ticket;
+  const currentGarage=await start(a,{...base,track:garage});
+  assert.ok(oldGarage && currentGarage);
   const splits=Array.from({length:12},(_,i)=>(i+1)*2000);
-  assert.ok(ticket && second && slower);
+  assert.ok(ticket && second && slower && faster && tie && forest);
   const attempt={rules,ticket,splitsMs:splits,identity:crypto.randomUUID()};
   assert.equal((await post('results',attempt)).status,422); // Could not already have completed three laps.
   // Age the isolated tickets without waiting for several full real-time laps.
@@ -70,35 +83,84 @@ try {
   assert.equal((await post('results',{...attempt,splitsMs:[1]})).status,422);
   assert.equal((await post('results',{...attempt,splitsMs:[...splits.slice(0,11),1]})).status,422);
   assert.equal((await post('results',{...attempt,splitsMs:[5,...splits.slice(1)]})).status,422);
-  const publish=(p,ticket,splitsMs)=>p.evaluate(async ({ticket,splitsMs})=>{
+  const publish=(p,ticket,splitsMs,track='breakfast')=>p.evaluate(async ({ticket,splitsMs,track})=>{
     const messages=[];
-    const ok=await (await import('/client.js')).publishTrial(ticket,splitsMs,s=>messages.push(s));
+    const ok=await (await import('/client.js')).publishTrial(ticket,splitsMs,s=>messages.push(s),track);
     return {ok,messages};
-  },{ticket,splitsMs});
+  },{ticket,splitsMs,track});
   await owner.setOffline(true);
   assert.equal(await start(a,base),null);
   const pending=await publish(a,ticket,splits);assert.equal(pending.ok,true);assert.match(pending.messages.at(-1),/attente/);
+  // A pre-upgrade V2 garage result is already queued. It must keep its rules
+  // and player ID when the current build drains both versions on restart.
+  await a.evaluate(({ticket,splitsMs,garage})=>{
+    const identity=JSON.parse(localStorage.getItem('turbo-online-v2/installation'));
+    localStorage.setItem('turbo-online-v2/pending/'+ticket,JSON.stringify({ticket,identity,splitsMs,rules:2}));
+    localStorage.setItem('turbo-online-v2/board/'+garage+'/picnic',JSON.stringify({track:garage,difficulty:'picnic',entries:[],rules:2}));
+  },{ticket:oldGarage,splitsMs:splits,garage});
+  const garageBoard=p=>p.evaluate(async track=>(await import('/client.js')).readBoard(track,'picnic'),garage);
+  assert.deepEqual(await garageBoard(a),{board:null,cached:true});
+  assert.equal((await post('results',{...attempt,ticket:oldGarage,rules:3})).status,400);
+  assert.equal((await post('results',{...attempt,ticket:currentGarage,rules:2})).status,400);
+  const newPending=await publish(a,currentGarage,splits.map(t=>t+1000),garage);
+  assert.match(newPending.messages.at(-1),/attente/);
   assert.deepEqual((await getBoard('picnic')).entries,[]);
   await a.close();await owner.setOffline(false);
   const restarted=await owner.newPage();await restarted.goto(origin);await restarted.waitForFunction(()=>window.ready);
   let entries=(await getBoard('picnic')).entries;assert.equal(entries.length,1);assert.equal(entries[0].timeMs,24000);
   assert.equal((await post('results',attempt)).status,409);
+  const alias=entries[0].alias;
+  assert.deepEqual((await getBoard('picnic',garage,2)).entries,[{alias,driver:'lola',timeMs:24000}]);
+  const current=await garageBoard(restarted);
+  assert.equal(current.cached,false); assert.equal(current.board.rules,3);
+  assert.deepEqual(current.board.entries,[{alias,driver:'lola',timeMs:25000}]);
+  await owner.setOffline(true);
+  assert.deepEqual(await garageBoard(restarted),{board:current.board,cached:true});
+  await owner.setOffline(false);
+  const replay=await publish(restarted,ticket,splits);
+  assert.equal(replay.messages.at(-1),'Record en ligne confirmé pour '+alias+' · 0:24,000. Top 10 · place 1.');
   const slowerSplits=splits.map(t=>t+1000);
-  await publish(restarted,second,slowerSplits);
+  const unchanged=await publish(restarted,second,slowerSplits);
+  assert.equal(unchanged.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:24,000. Top 10 · place 1.');
+  const equal=await publish(restarted,tie,splits);
+  assert.equal(equal.messages.at(-1),'Record en ligne égalé. '+alias+' conserve son chrono de 0:24,000. Top 10 · place 1.');
+  assert.deepEqual((await getBoard('picnic')).entries,entries);
   for(const result of await Promise.all([publish(b,slower,slowerSplits),publish(b,slower,slowerSplits)])) assert.equal(result.ok,true);
   entries=(await getBoard('picnic')).entries;assert.deepEqual(entries.map(row=>row.timeMs),[24000,25000]);
   assert.notEqual(entries[0].alias,entries[1].alias);assert.deepEqual((await getBoard('spicy')).entries,[]);
   const board=(p)=>p.evaluate(async()=>(await import('/client.js')).readBoard('breakfast','picnic'));
   assert.equal((await board(b)).cached,false);await spectator.setOffline(true);
   const cached=await board(b);assert.equal(cached.cached,true);assert.equal(cached.board.entries.length,2);assert.ok(cached.board.updatedAt);
-  await publish(restarted,faster,splits.map(t=>t*.75));
+  const improved=await publish(restarted,faster,splits.map(t=>t*.75));
+  assert.equal(improved.messages.at(-1),'Publié sous le nom '+alias+' · 0:18,000. Top 10 · place 1.');
+  const lateRetry=await publish(restarted,ticket,splits);
+  assert.equal(lateRetry.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:18,000. Top 10 · place 1.');
   assert.deepEqual((await getBoard('picnic')).entries.map(row=>row.timeMs),[18000,25000]);
+  // An older V2 Worker acknowledges the submission without a best-time verdict.
+  await restarted.route('**/api/results',route=>route.fulfill({json:{alias}}),{times:1});
+  const legacy=await publish(restarted,crypto.randomUUID(),splits);
+  assert.equal(legacy.messages.at(-1),'Chrono reçu pour '+alias+'.');
+  await restarted.route('**/api/results',route=>route.fulfill({json:{alias,outcome:'updated',bestTimeMs:24000}}),{times:1});
+  const unranked=await publish(restarted,crypto.randomUUID(),splits);
+  assert.equal(unranked.messages.at(-1),'Publié sous le nom '+alias+' · 0:24,000.');
+  assert.equal(await restarted.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('turbo-online-v2/pending/'))),false);
   // Populate a separate local category for stable ties and the public ten-row boundary.
   call('d1','execute','turbomiette-scores','--local','--command',
     "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<14) INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT printf('p%02d',i),printf('test%02d',i),'forest-picnic','picnic',2,'lola',40000,15-i FROM n");
   const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
+  const forestSplits=splits.map(t=>t+16000);
+  const outside=await publish(restarted,forest,forestSplits,'forest-picnic');
+  assert.equal(outside.messages.at(-1),'Publié sous le nom '+alias+' · 0:40,000. Hors Top 10.');
+  assert.deepEqual((await getBoard('picnic','forest-picnic')).entries,bounded.entries);
+  // Nine earlier identical times still precede the player. Replaying a receipt
+  // now gives the same tenth place as the public board without changing the best.
+  call('d1','execute','turbomiette-scores','--local','--command',
+    "UPDATE records SET time_ms=41000 WHERE track='forest-picnic' AND player BETWEEN 'p01' AND 'p05'");
+  const tenth=await publish(restarted,forest,forestSplits,'forest-picnic');
+  assert.equal(tenth.messages.at(-1),'Record en ligne confirmé pour '+alias+' · 0:40,000. Top 10 · place 10.');
+  assert.equal((await getBoard('picnic','forest-picnic')).entries[9].alias,alias);
   if (process.env.SCORES_GAME_DIST) {
     console.log('Opening the leaderboard in the bundled game.');
     const garage=await browser.newPage();
@@ -109,6 +171,11 @@ try {
     await garage.locator('#panel-body ol li').first().waitFor();
     assert.equal(await garage.locator('#panel-body ol li').count(),2);
     await garage.keyboard.press('Escape');
+    await garage.locator('#tracks [data-id="garage-workshop"]').click();
+    await garage.locator('#online-board').click();
+    const garageTime=await garage.locator('#panel-body ol li').first().textContent();
+    assert.match(garageTime,/0:25[.,]00/); // V3 only, even though V2 is faster.
+    await garage.keyboard.press('Escape');
     await garage.locator('#tracks [data-id="forest-picnic"]').click();
     await garage.locator('#online-board').click();
     await garage.locator('#panel-body ol li').first().waitFor();
@@ -116,14 +183,18 @@ try {
     await garage.close();
   }
   if (process.env.APPLE_SCORES_PROBE) {
+    call('d1','execute','turbomiette-scores','--local','--command',
+      "INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT player,alias,'sandbox-square','spicy',2,driver,16000,achieved FROM records WHERE track='forest-picnic' AND player LIKE 'p%'");
     const probe=spawn(process.env.APPLE_SCORES_PROBE,[origin],{stdio:'inherit'});
     const [exitCode]=await once(probe,'exit');
     assert.equal(exitCode,0);
     const shared=await getBoard('spicy');
     assert.equal(shared.entries[0].driver,'malia');
     assert.equal(shared.entries[0].timeMs,12000);
+    assert.deepEqual((await getBoard('spicy',garage,2)).entries,[]);
+    assert.deepEqual((await getBoard('spicy',garage,3)).entries,[{alias:shared.entries[0].alias,driver:'papi',timeMs:18000}]);
   }
-  console.log('Cloudflare D1 · two browsers, versioned gates, replay, best-only, offline restart, cached leaderboard passed.');
+  console.log('Cloudflare D1 · two browsers, garage V2/V3, replay, best-only, Top 10 receipts, offline restart, cached leaderboard passed.');
 } finally {
   if(browser) await browser.close();
   if (server?.pid && server.exitCode === null && server.signalCode === null) {

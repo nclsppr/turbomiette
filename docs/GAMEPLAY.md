@@ -20,9 +20,13 @@ Les grilles de départ montrent le championnat à gauche et les tours libres à 
 
 Le départ et la sauvegarde du fantôme fonctionnent sur l’appareil. Au départ d’une course connectée, le jeu demande un ticket. Tu peux choisir de publier ce chrono après l’arrivée. En cas de coupure, la demande est conservée et réessayée à la reconnexion, y compris si tu quittes le jeu. Le ticket reste valable sept jours. Une course commencée hors ligne compte pour ton record local. Hors connexion, la date indique quand le tableau en mémoire a été consulté pour la dernière fois.
 
+À Boucan au garage, la roue de secours couchée et les pots de peinture utilisent désormais des collisions rondes. Les anciens chronos du garage restent séparés en version 2. Les nouvelles courses y utilisent la version 3. Les cinq autres circuits conservent leurs records en version 2.
+
 ## Franchir l’arrivée
 
 Chaque circuit demande **trois tours**, après un compte à rebours de trois secondes. Chaque voiture obtient son temps réel lorsqu’elle franchit la ligne dans le bon sens, après avoir validé les trois portes dans l’ordre. La proximité de la ligne ne suffit pas : il faut traverser son plan. Couper le milieu du circuit ou tourner autour du départ ne donne aucun tour gratuit.
+
+Deux voitures peuvent franchir la ligne pendant le même pas de 1/120 seconde. Le moteur classe d’abord celle qui a franchi le plan le plus tôt dans ce pas. À fraction exactement égale, l’identifiant stable du pilote départage les voitures. Le contre-la-montre conserve la mesure de fin de pas pour les chronos et les passages.
 
 La course attend **l’arrivée de tous les joueurs locaux**. En duel, J1 peut terminer et conserver son chrono pendant que J2 poursuit sa course. Aucun plafond de 90 secondes n’arrête un joueur qui n’a pas fini. Lorsque le dernier joueur local arrive, les IA disposent encore de cinq secondes au maximum ; celles qui ne terminent pas sont indiquées **DNF**, sans rang d’arrivée ni temps inventé. Les DNF sont présentées après les finisseurs, dans l’ordre de leur progression validée.
 

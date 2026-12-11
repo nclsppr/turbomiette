@@ -42,13 +42,16 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   function ghostKey() {
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
-  function notify() { onState({ ...state, backend: view.backend, demo, rankedTicket, legacyTime }); }
+  function notify() {
+    onState({ ...state, backend: view.backend, cameraMode: view.cameraMode,
+      cockpitUnavailable: view.cockpitUnavailable, demo, rankedTicket, legacyTime });
+  }
   async function finishRecord(token) {
     if (!demo && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
       ghostSaved = true;
       const record = engine.ghostJSON();
       let recordStatus;
-      try { recordStatus = await saveGhostIfFaster(record); } catch { recordStatus = 'unavailable'; }
+      try { recordStatus = await saveGhostIfFaster(record, engine.validGhost); } catch { recordStatus = 'unavailable'; }
       if (generation !== token) return;
       state.recordStatus = recordStatus;
     }
@@ -77,12 +80,14 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   async function loadRace(token) {
     state = engine.step(0, emptyInput(), aspect(), motion.matches);
-    await view.load(state);
+    try { await view.load(state); }
+    catch (error) { if (token === generation) throw error; return; }
     if (token !== generation) return;
     previous = undefined; lastPhase = null; notified = 0;
-    audio.play(); void audio.setTrack(state.track);
-    running = true; paused = false; ghostSaved = false;
-    notify(); raf = requestAnimationFrame(frame);
+    // A blur or a hidden tab during loading must survive the round transition.
+    running = true; ghostSaved = false;
+    setPaused(paused || document.hidden);
+    notify();
   }
   function stop() {
     generation++; running = false; paused = false; previous = undefined; input = emptyInput();
@@ -91,12 +96,13 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   async function start(config = {}) {
     stop(); audio.open();
     options = { track: 'breakfast', driver: 'lola', difficulty: 'picnic', mode: 'championship', ...config };
+    view.setCamera(options.camera);
     let ghost;
     rankedTicket = null; legacyTime = null;
     const token = generation;
     if (!demo && options.mode === 'timeTrial') {
       void beginTrial(options).then(ticket=>{ if (generation === token) rankedTicket = ticket; });
-      const currentKey = ghostKey(), oldKey = currentKey.replace('.ghost.v2.', '.ghost.v1.');
+      const currentKey = ghostKey(), oldKey = currentKey.replace(/\.ghost\.v(\d+)\./, (_, v) => '.ghost.v' + (Number(v) - 1) + '.');
       const [current, old] = await Promise.all([readGhost(currentKey), readGhost(oldKey)]);
       if (generation !== token) return;
       ghost = current;
@@ -125,7 +131,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   document.addEventListener('visibilitychange', visibility);
   return { catalog: engine.catalog, backend: view.backend, start, nextRound, stop, setPaused,
-    setCamera(value) { const result = view.setCamera(value); result?.catch(onError); },
+    setCamera(value) { view.setCamera(value); },
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },
     setGhost(value) { view.setGhost(value); },

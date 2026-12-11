@@ -35,15 +35,22 @@ export async function createEngine(source) {
     return readJSON(api.tm_ghost_key(catalog.tracks.findIndex(t => t.id === track),
       catalog.drivers.findIndex(d => d.id === driver), difficulty === 'picnic' ? 0 : 1));
   }
+  function writeGhost(record) {
+    if (typeof record !== 'string' || record.length > 4 * 1024 * 1024) return false;
+    const bytes = encoder.encode(record);
+    const pointer = api.tm_input_buffer(bytes.length);
+    if (!pointer) return false;
+    new Uint8Array(api.memory.buffer, pointer, bytes.length).set(bytes);
+    return true;
+  }
+  function validGhost(record, splitCount) {
+    return writeGhost(record) && api.tm_valid_ghost(splitCount) === 1;
+  }
   function start({ track = 'breakfast', driver = 'lola', difficulty = 'picnic', mode = 'championship', seed, ghost } = {}) {
     const trackIndex = catalog.tracks.findIndex(item => item.id === track);
     const driverIndex = catalog.drivers.findIndex(item => item.id === driver);
     if (trackIndex < 0 || driverIndex < 0 || !modes.includes(mode)) throw new Error('Cette configuration de course est inconnue.');
-    if (typeof ghost === 'string' && ghost.length <= 4 * 1024 * 1024) {
-      const bytes = encoder.encode(ghost);
-      const pointer = api.tm_input_buffer(bytes.length);
-      if (pointer) new Uint8Array(api.memory.buffer, pointer, bytes.length).set(bytes);
-    }
+    if (ghost) writeGhost(ghost);
     const raceSeed = seed ?? globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
     if (!api.tm_start(trackIndex, driverIndex, difficulty === 'picnic' ? 0 : 1, modes.indexOf(mode), raceSeed)) {
       throw new Error('Impossible de préparer cette course.');
@@ -56,7 +63,10 @@ export async function createEngine(source) {
     if (!ptr) throw new Error('La course n’a pas démarré.');
     let data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
     const phase = phases[data[0]];
-    if (metaPhase !== phase || meta.round !== data[3]) {
+    // The first car can finish while the AI is still racing. Fetch its authoritative
+    // result once at the crossing, without waiting for the end of the grace period.
+    const needsFinishRank = data[24 + 13] && !meta.results.some(r => r.id === meta.racerIDs[0]);
+    if (metaPhase !== phase || meta.round !== data[3] || needsFinishRank) {
       refreshMeta();
       metaPhase = phase;
       // Encoding metadata can grow Wasm memory and detach the preceding view.
@@ -92,6 +102,6 @@ export async function createEngine(source) {
       checkpoints: player.gates, nextGate: player.gates === data[22] ? 0 : player.gates + 1, rank: currentRank,
       missedCheckpoint: player.missedCheckpoint, driftChargeReady: player.driftChargeReady, boost: player.boost };
   }
-  return { catalog, ghostKey, start, step, nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
+  return { catalog, ghostKey, validGhost, start, step, nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
     ghostJSON() { return readJSON(api.tm_ghost()); } };
 }

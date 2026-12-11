@@ -41,22 +41,35 @@ final class GameSession: ObservableObject {
     private var lastCountdown = 4
     private var controllerPauseDown = false
     private var cameraSwitchDown = false
-    private var controllerSlots: [GCController?] = [nil, nil]
+    private let controllers: ControllerInput
+    private var sceneActive = true
+    @Published private(set) var waitingForPlayer: Int?
+    #if os(tvOS)
+    @Published private(set) var exitFromGrid = false
+    #endif
+    var controllerLabels: [String?] { controllers.labels }
+    var showingResults: Bool { engine.phase == .roundOver || engine.phase == .finished }
     private var isStopped = false
 
     init(driver: Driver, difficulty: RaceDifficulty, sound: Bool, demo: Bool = false, secondDriver: Driver? = nil, track: BreakfastTrack = .standard, cameraMode: RaceCameraMode = .overview, mode: RaceMode = .championship) {
         let key = RaceGhost.storageKey(trackID: track.id, driverID: driver.id, difficulty: difficulty)
         let ghost = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: key) : nil
-        let oldKey = key.replacingOccurrences(of: ".ghost.v2.", with: ".ghost.v1.")
+        let oldKey = RaceGhost.previousStorageKey(trackID: track.id, driverID: driver.id, difficulty: difficulty)
         legacyTime = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: oldKey)?.finishTime : nil
         engine = RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: demo ? 3 : UInt64.random(in: 1...UInt64.max), track: track, mode: mode, ghost: ghost)
         audio = ArcadeAudio(trackID: engine.track.id)
+        controllers = ControllerInput(players: engine.racers.filter(\.isHuman).count, demo: demo)
         self.demo = demo
         self.soundEnabled = sound
         self.cameraMode = cameraMode.effectiveMode(localPlayerCount: engine.racers.filter(\.isHuman).count)
         world.cameraMode = self.cameraMode
         world.build(engine: engine)
         audio.setEnabled(sound)
+        if let waiting = controllers.waitingFor {
+            waitingForPlayer = waiting
+            paused = true
+            engine.paused = true
+        }
     }
 
     private func beginRankedAttempt() {
@@ -72,9 +85,9 @@ final class GameSession: ObservableObject {
     }
 
     func start() {
-        beginRankedAttempt()
         isStopped = false
-        audio.start()
+        if !showingResults && engine.roundTime == 0 && rankedTicket == nil { beginRankedAttempt() }
+        if !paused && sceneActive { audio.start() }
         GCController.startWirelessControllerDiscovery(completionHandler: nil)
     }
 
@@ -88,11 +101,43 @@ final class GameSession: ObservableObject {
     }
 
     func setPaused(_ value: Bool) {
-        guard !isStopped else { return }
+        guard !isStopped, !showingResults, paused != value else { return }
+        if !value {
+            guard sceneActive, controllers.waitingFor == nil else { return }
+            controllers.releaseBeforeDriving()
+        }
         paused = value
         engine.paused = value
         clearInput()
         if value { audio.stop() } else { audio.start() }
+    }
+
+    func setSceneActive(_ active: Bool) {
+        guard !isStopped, sceneActive != active else { return }
+        sceneActive = active
+        clearInput()
+        if showingResults {
+            // Keep the podium and any pending score submission on screen.
+            if active { audio.start() } else { audio.stop() }
+        } else if !active {
+            setPaused(true)
+        }
+    }
+
+    func controllerDisconnected(_ controller: GCController) {
+        guard !isStopped, controllers.disconnect(controller) else { return }
+        updateControllerStatus()
+    }
+
+    func useLocalControls() {
+        controllers.useLocalControls()
+        updateControllerStatus()
+    }
+
+    private func updateControllerStatus() {
+        guard !showingResults else { return }
+        if waitingForPlayer != controllers.waitingFor { waitingForPlayer = controllers.waitingFor }
+        if waitingForPlayer != nil { setPaused(true) }
     }
 
     func toggleSound() {
@@ -112,6 +157,7 @@ final class GameSession: ObservableObject {
     func nextRound() {
         clearInput()
         let previousTrack = engine.track.id
+        controllers.releaseBeforeDriving()
         engine.startNextRound()
         beginRankedAttempt()
         if previousTrack != engine.track.id {
@@ -127,6 +173,7 @@ final class GameSession: ObservableObject {
             audio.setEnabled(soundEnabled)
             audio.start()
         }
+        updateControllerStatus()
         world.prepareGhost(engine: engine)
         saveFailed = false
         boostPulseUntil.removeAll(keepingCapacity: true)
@@ -146,43 +193,39 @@ final class GameSession: ObservableObject {
     func tick(dt rawDT: Double) {
         guard !isStopped else { return }
         let dt = rawDT.isFinite ? min(0.25, max(0, rawDT)) : 0
-        let connected = GCController.controllers().filter { $0.extendedGamepad != nil }
-        for slot in controllerSlots.indices {
-            if let assigned = controllerSlots[slot], !connected.contains(where: { $0 === assigned }) { controllerSlots[slot] = nil }
-        }
-        for controller in connected where !controllerSlots.contains(where: { $0 === controller }) {
-            if let slot = controllerSlots.firstIndex(where: { $0 == nil }) { controllerSlots[slot] = controller }
-        }
-        let pad = controllerSlots[0]?.extendedGamepad
-        let pad2 = controllerSlots[1]?.extendedGamepad
+        guard sceneActive else { return }
+        controllers.poll(racing: !paused && !showingResults, allowJoin: !showingResults)
+        updateControllerStatus()
         let keyboard = GCKeyboard.coalesced?.keyboardInput
         func key(_ code: GCKeyCode) -> Bool { keyboard?.button(forKeyCode: code)?.isPressed ?? false }
         #if os(macOS)
-        let pauseDown = (pad?.buttonMenu.isPressed ?? false) || (pad2?.buttonMenu.isPressed ?? false)
+        let pauseDown = controllers.pause
+        let cameraDown = controllers.camera
         #else
-        let pauseDown = (pad?.buttonMenu.isPressed ?? false) || (pad2?.buttonMenu.isPressed ?? false) || key(.escape) || key(.keyP)
+        let pauseDown = controllers.pause || key(.escape) || key(.keyP)
+        let cameraDown = controllers.camera || key(.keyC)
         #endif
-        if pauseDown && !controllerPauseDown { setPaused(!paused) }
+        if pauseDown && !controllerPauseDown {
+            #if os(tvOS)
+            // UIKit may also deliver Back via onExitCommand. Never toggle twice.
+            if waitingForPlayer != nil { exitFromGrid = true }
+            else { setPaused(true) }
+            #else
+            setPaused(!paused)
+            #endif
+        }
         controllerPauseDown = pauseDown
-        #if os(macOS)
-        let cameraDown = pad?.buttonY.isPressed ?? false
-        #else
-        let cameraDown = (pad?.buttonY.isPressed ?? false) || key(.keyC)
-        #endif
-        if cameraDown && !cameraSwitchDown { toggleCamera() }
+        if cameraDown && !cameraSwitchDown && !paused && !showingResults { toggleCamera() }
         cameraSwitchDown = cameraDown
         guard !paused else { return }
         elapsed += dt
-        var steering = (steerLeft || keys.contains(123) || keys.contains(0) || keys.contains(12) || key(.leftArrow) || key(.keyA) || key(.keyQ) ? 1.0 : 0)
+        let steering = (steerLeft || keys.contains(123) || keys.contains(0) || keys.contains(12) || key(.leftArrow) || key(.keyA) || key(.keyQ) ? 1.0 : 0)
             - (steerRight || keys.contains(124) || keys.contains(2) || key(.rightArrow) || key(.keyD) ? 1.0 : 0)
-        if let pad, abs(pad.leftThumbstick.xAxis.value) > 0.1 { steering = -Double(pad.leftThumbstick.xAxis.value) }
-        let input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift) || (pad?.buttonB.isPressed ?? false), boost: boosting || keys.contains(49) || key(.spacebar) || (pad?.buttonA.isPressed ?? false))
+        var input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift),
+                              boost: boosting || keys.contains(49) || key(.spacebar))
         var second = RaceInput(steering: (secondLeft || keys.contains(38) || key(.keyJ) ? 1 : 0) - (secondRight || keys.contains(40) || key(.keyL) ? 1 : 0), brake: secondBrake || keys.contains(46) || key(.keyM), boost: secondBoost || keys.contains(45) || key(.keyN))
-        if let pad2 {
-            if abs(pad2.leftThumbstick.xAxis.value) > 0.1 { second.steering = -Double(pad2.leftThumbstick.xAxis.value) }
-            second.boost = second.boost || pad2.buttonA.isPressed
-            second.brake = second.brake || pad2.buttonB.isPressed
-        }
+        controllers.merge(into: &input, player: 0)
+        controllers.merge(into: &second, player: 1)
         if EnduranceProfile.enabled { EnduranceProfile.shared.frame(dt: rawDT, engine: engine) }
         if demo { engine.updateDemo(dt: dt) }
         else { engine.update(dt: dt, input: input, secondInput: second) }
@@ -248,8 +291,11 @@ struct RaceScreen: View {
     @ObservedObject var session: GameSession
     let onExit: () -> Void
     let onWin: () -> Void
-    let restartDemo: () -> Void
+    let restart: () -> Void
     @State private var recordedWin = false
+    #if os(tvOS)
+    @FocusState private var resumeFocused: Bool
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -261,6 +307,12 @@ struct RaceScreen: View {
                 GeometryReader { canvas in
                     RaceRealityView(session: session)
                         .id(session.engine.track.id)
+                        #if targetEnvironment(simulator)
+                        // Reduce the virtual GPU's render targets, keeping the native
+                        // canvas aspect, the HUD and every touch target at full size.
+                        .frame(width: canvas.size.width / 2, height: canvas.size.height / 2)
+                        .scaleEffect(2)
+                        #endif
                         .frame(width: canvas.size.width, height: canvas.size.height)
                         .onAppear { session.world.resize(size: canvas.size, engine: session.engine) }
                         .onChange(of: session.engine.track.id) { _, _ in session.world.resize(size: canvas.size, engine: session.engine) }
@@ -270,19 +322,25 @@ struct RaceScreen: View {
                 .allowsHitTesting(false)
                 .accessibilityLabel("Circuit \(session.engine.track.name) en trois dimensions")
                 VStack(spacing: 0) {
+                    #if os(tvOS)
+                    if !session.paused && !session.showingResults { tvHUD }
+                    #else
                     hud(compact: compact)
+                    #endif
                     Spacer()
                     if !session.message.isEmpty {
                         Text(session.message).font(.system(.headline, design: .rounded).weight(.black))
                             .padding(12).background(Palette.yellow, in: Capsule()).padding(.bottom, 12)
                     }
+                    #if !os(tvOS)
                     if session.engine.phase == .racing || session.engine.phase == .countdown {
                         controls(metrics: RaceControlMetrics(availableSize: CGSize(
                             width: geometry.size.width - (compact ? 32 : 52),
                             height: geometry.size.height), compact: compact))
                     }
+                    #endif
                 }.padding(.horizontal, compact ? 16 : 26).padding(.top, compact ? 9 : 18).padding(.bottom, compact ? 12 : 24)
-                if session.engine.phase == .countdown {
+                if session.engine.phase == .countdown && !session.paused {
                     VStack(spacing: 8) {
                         Text("ON NE JOUE PAS AVEC LA NOURRITURE.")
                             .font(.system(compact ? .caption : .subheadline, design: .monospaced).bold())
@@ -302,7 +360,10 @@ struct RaceScreen: View {
                         .background(Palette.ink.opacity(0.85), in: Capsule())
                         .allowsHitTesting(false)
                 }
-                if session.paused { pausePanel }
+                if session.paused {
+                    if let waiting = session.waitingForPlayer { controllerPanel(player: waiting) }
+                    else { pausePanel }
+                }
                 ZStack {
                     if !session.paused && (session.engine.phase == .roundOver || session.engine.phase == .finished) {
                         resultPanel(compact: geometry.size.height < 650, availableHeight: geometry.size.height)
@@ -310,7 +371,11 @@ struct RaceScreen: View {
                     }
                 }
                 .animation(.easeOut(duration: reduceMotion ? 0 : 0.55), value: session.engine.phase)
-                #if os(macOS)
+                #if os(tvOS)
+                if !session.showingResults && (!session.paused || session.waitingForPlayer != nil) {
+                    ControllerCapture()
+                }
+                #elseif os(macOS)
                 KeyboardCapture(session: session).frame(width: 0, height: 0)
                 #endif
             }.foregroundStyle(Palette.ink)
@@ -320,20 +385,100 @@ struct RaceScreen: View {
                     session.world.sync(engine: session.engine, dt: 0)
                 }
         }
+        #if os(tvOS)
+        .onChange(of: session.exitFromGrid) { _, leave in
+            if leave { session.stop(); onExit() }
+        }
+        .onExitCommand {
+            if session.showingResults || session.waitingForPlayer != nil { session.stop(); onExit() }
+            else { session.setPaused(true) }
+        }
+        #endif
+        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { notification in
+            if let controller = notification.object as? GCController { session.controllerDisconnected(controller) }
+        }
         .onAppear { session.start() }
         .onDisappear { session.stop() }
         .onChange(of: session.engine.phase) { _, phase in
             if EnduranceProfile.enabled {
                 if phase == .roundOver { session.nextRound() }
-                if phase == .finished { restartDemo() }
+                if phase == .finished { restart() }
                 return
             }
-            if phase == .finished && session.engine.mode.awardsCup && !recordedWin && session.engine.winnerID == session.engine.racers.first(where: \.isPlayer)?.id {
+            if phase == .finished, session.engine.mode.awardsCup, !session.demo, !recordedWin,
+               session.engine.racers.contains(where: { $0.isHuman && $0.id == session.engine.winnerID }) {
                 recordedWin = true; onWin()
             }
         }
     }
 
+    #if os(tvOS)
+    private var tvHUD: some View {
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(session.engine.track.name)
+                Text(raceModeLabel).foregroundStyle(Palette.yellow)
+                Text(RaceTimeText.format(session.engine.roundTime)).monospacedDigit()
+                if session.engine.mode == .timeTrial {
+                    if let delta = session.engine.checkpointDelta {
+                        Text(String(format: "%+.2f s", locale: Locale.current, delta)).monospacedDigit()
+                            .foregroundStyle(delta <= 0 ? Palette.mint : Palette.yellow)
+                    } else if let record = session.engine.referenceTime {
+                        Text("Record " + RaceTimeText.format(record))
+                    }
+                }
+                if session.cameraMode == .cockpit {
+                    RaceMinimap(engine: session.engine).frame(width: 210, height: 110)
+                }
+            }
+            .padding(18).background(Palette.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
+            Spacer()
+            ForEach(session.engine.racers.filter(\.isHuman)) { racer in
+                tvDriver(racer)
+            }
+        }
+        .font(.system(size: 28, weight: .bold, design: .rounded))
+        .foregroundStyle(Palette.paper)
+    }
+
+    private func tvDriver(_ racer: RacerState) -> some View {
+        let engine = session.engine
+        let color = racer.isPlayer ? Palette.cyan : Palette.mint
+        let count = engine.track.checkpoints.count
+        let index = racer.passedCheckpoints
+        let next = index < count ? engine.track.checkpoints[index] : engine.track.finishLine
+        let delta = next.center - racer.position
+        let dy = engine.track.elevation(at: next.center) - engine.track.elevation(at: racer.position)
+        let angle = session.cameraMode == .cockpit
+            ? -RaceCockpitCamera.bearing(to: next.center, from: racer.position, heading: racer.heading)
+            : atan2(delta.x, delta.y + dy * tan(.pi / 12))
+        return VStack(alignment: .leading, spacing: 8) {
+            Text((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name).foregroundStyle(color)
+            if engine.mode != .timeTrial {
+                let official = engine.results.first { $0.racerID == racer.id }?.rank
+                let rank = official ?? (1 + engine.racers.filter { $0.id != racer.id && ($0.isFinished || $0.progress > racer.progress) }.count)
+                Text("Position \(rank)/\(engine.racers.count)").monospacedDigit()
+            }
+            if racer.isFinished {
+                Text("Arrivé · " + RaceTimeText.format(racer.finishTime))
+            } else {
+                Text("Tour \(racer.completedLaps + 1)/\(engine.lapsToFinish)")
+                HStack(spacing: 14) {
+                    Image(systemName: "arrow.up").rotationEffect(.radians(angle))
+                    Text(index == count ? "Arrivée" : "Porte \(index + 1)" + (racer.missedCheckpoint ? " oubliée" : ""))
+                }.foregroundStyle(Palette.yellow)
+                HStack {
+                    Text("Turbo · " + racer.turboState(during: engine.phase).label)
+                    Text("\(Int((100 * racer.boostCharge).rounded())) %").monospacedDigit()
+                }
+                ProgressView(value: racer.boostCharge).tint(color)
+                if racer.driftChargeReady { Text("Relâche le frein").foregroundStyle(Palette.mint) }
+            }
+        }
+        .frame(width: 370, alignment: .leading)
+        .padding(18).background(Palette.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
+    }
+    #else
     private func hud(compact: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
@@ -455,6 +600,8 @@ struct RaceScreen: View {
         return progress + (racer.passedCheckpoints == count ? ", prochaine étape : arrivée" : ", prochaine porte : \(racer.passedCheckpoints + 1)")
     }
 
+    #endif
+
     private var raceModeLabel: String {
         switch session.engine.mode {
         case .freeLaps: "TOURS LIBRES"
@@ -473,6 +620,7 @@ struct RaceScreen: View {
         }
     }
 
+    #if !os(tvOS)
     @ViewBuilder
     private func controls(metrics: RaceControlMetrics) -> some View {
         if session.engine.racers.contains(where: { $0.playerIndex == 1 }) {
@@ -549,12 +697,65 @@ struct RaceScreen: View {
         }
     }
 
+    #endif
+
+    private func controllerPanel(player: Int) -> some View {
+        ZStack {
+            Palette.ink.opacity(0.82).ignoresSafeArea()
+            VStack(spacing: 18) {
+                Text("J\(player + 1) · Choisis tes commandes")
+                    .font(.system(.title, design: .rounded).weight(.black))
+                    .accessibilityIdentifier("controllerJoin-\(player)")
+                #if os(tvOS)
+                Text("Appuie sur ✕ (A) ou sur le centre de la télécommande.")
+                    .foregroundStyle(Palette.yellow)
+                Text("Siri Remote · Gauche/droite pour tourner, clic central pour freiner, Lecture/Pause pour le turbo. Retour pour la pause.")
+                Text("PlayStation · Stick gauche ou croix pour tourner, ○ ou L2 pour freiner, ✕ pour le turbo, Options pour la pause.")
+                if session.supportsCockpit { Text("Change de vue avec △ ou dans la pause.") }
+                if !session.supportsCockpit {
+                    Text("Chaque pilote utilise sa propre commande.").foregroundStyle(Palette.cyan)
+                }
+                ForEach(Array(session.controllerLabels.enumerated()), id: \.offset) { index, label in
+                    if let label { Text("J\(index + 1) · " + label).foregroundStyle(Palette.mint) }
+                }
+                Text("Retour · Garage").font(.caption)
+                #else
+                Text("Manette déconnectée. Appuie sur ✕ (A) pour en associer une.")
+                #if os(macOS)
+                Button("Continuer au clavier") { session.useLocalControls() }
+                #else
+                Button("Continuer avec les commandes tactiles") { session.useLocalControls() }
+                #endif
+                Button("Retour au garage") { session.stop(); onExit() }
+                #endif
+            }
+            .padding(28).foregroundStyle(Palette.paper).multilineTextAlignment(.center)
+            .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 28))
+            #if os(tvOS)
+            .frame(maxWidth: 1300)
+            #endif
+        }
+    }
+
     private var pausePanel: some View {
         ZStack {
             Palette.ink.opacity(0.5).ignoresSafeArea()
             VStack(spacing: 20) {
+                #if os(tvOS)
+                let atStart = session.engine.phase == .countdown && session.engine.phaseTime == 3
+                Text(atStart ? "Sur la grille !" : "Pause café.")
+                    .font(.system(.largeTitle, design: .rounded).weight(.black))
+                ForEach(Array(session.controllerLabels.enumerated()), id: \.offset) { index, label in
+                    if let label { Text("J\(index + 1) · " + label).foregroundStyle(Palette.mint) }
+                }
+                Button(atStart ? "AU DÉPART" : "ON REPREND") { session.setPaused(false) }
+                    .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
+                    .focused($resumeFocused)
+                    .onAppear { resumeFocused = true }
+                #else
                 Text("Pause café.").font(.system(.largeTitle, design: .rounded).weight(.black))
                 Text("La table peut bien attendre.")
+                #endif
                 if session.supportsCockpit {
                     Button(session.cameraMode == .cockpit ? "Caméra : vue pilote · changer" : "Caméra : vue aérienne · changer") { session.toggleCamera() }
                         .frame(minHeight: 44).accessibilityIdentifier("pauseCameraButton")
@@ -564,7 +765,9 @@ struct RaceScreen: View {
                 if session.engine.mode == .timeTrial, session.engine.referenceTime != nil {
                     Toggle("Afficher le fantôme", isOn: $session.ghostVisible).fixedSize()
                 }
+                #if !os(tvOS)
                 Button("ON REPREND") { session.setPaused(false) }.buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
+                #endif
                 Button(session.soundEnabled ? "Couper le son" : "Activer le son") { session.toggleSound() }
                 Button("Retour au garage") { session.stop(); onExit() }
             }.padding(35).foregroundStyle(Palette.paper).background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 25))
@@ -577,6 +780,9 @@ struct RaceScreen: View {
         let winner = session.engine.racers.first { $0.id == (finished ? session.engine.winnerID : session.engine.roundWinnerID) }
         return ZStack {
             Palette.ink.opacity(0.42).ignoresSafeArea()
+            #if os(tvOS)
+            TVRaceResults(session: session, restart: restart, leave: { session.stop(); onExit() })
+            #else
             if session.engine.mode != .championship {
                 SpecialRaceResult(session: session, compact: compact, onExit: { session.stop(); onExit() })
             } else {
@@ -588,10 +794,12 @@ struct RaceScreen: View {
                               onExit: { session.stop(); onExit() })
                 .id("\(session.id)-\(session.engine.roundNumber)-\(winner?.id ?? "none")")
             }
+            #endif
         }
     }
 }
 
+#if !os(tvOS)
 /// Large thumb targets on iPad, sized from the actual window rather than its display.
 @MainActor
 private struct RaceControlMetrics {
@@ -653,6 +861,8 @@ struct HoldButton: View {
         #endif
     }
 }
+
+#endif
 
 #if os(macOS)
 struct KeyboardCapture: NSViewRepresentable {

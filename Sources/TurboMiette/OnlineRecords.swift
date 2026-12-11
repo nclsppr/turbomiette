@@ -14,10 +14,10 @@ struct OnlineBoard: Codable {
 @MainActor
 final class OnlineRecords: ObservableObject {
     static let shared = OnlineRecords()
-    private static let rules = TimeTrialAttempt.rulesVersion
     private let defaults: UserDefaults
     private let base: URL
     private let network: URLSession
+    // Installation and pending submissions survive changes to individual tracks.
     private let prefix = "turbo.online.v2."
     private let monitor = NWPathMonitor()
     private var sending = Set<String>()
@@ -29,7 +29,32 @@ final class OnlineRecords: ObservableObject {
     }
     private struct Ticket: Decodable { let ticket: String }
     private struct Submission: Codable { let ticket, identity: String; let splitsMs: [Int]; let rules: Int }
-    private struct Receipt: Decodable { let alias: String }
+    private struct Receipt: Decodable {
+        let alias: String
+        // Earlier V2 Workers only returned the alias.
+        let outcome: String?
+        let bestTimeMs: Int?
+        let rank: Int?
+        let inTop10: Bool?
+
+        private var placement: String {
+            if let rank, (1...10).contains(rank) { return " Top 10 · place \(rank)." }
+            return inTop10 == false ? " Hors Top 10." : ""
+        }
+
+        var message: String {
+            let fallback = "Chrono reçu pour " + alias + "."
+            guard let ms = bestTimeMs, ms > 0 else { return fallback }
+            let time = String(format: "%d:%02d,%03d", ms / 60000, (ms / 1000) % 60, ms % 1000)
+            switch outcome {
+            case "updated": return "Publié sous le nom \(alias) · \(time)." + placement
+            case "equal": return "Record en ligne égalé. \(alias) conserve son chrono de \(time)." + placement
+            case "slower": return "Chrono plus lent. \(alias) conserve son record en ligne de \(time)." + placement
+            case "confirmed": return "Record en ligne confirmé pour \(alias) · \(time)." + placement
+            default: return fallback
+            }
+        }
+    }
     private struct ServiceError: Error { let status: Int }
 
     init(base: URL = URL(string: "https://turbomiette.com/api/")!, defaults: UserDefaults = .standard, network: URLSession = .shared, observeConnectivity: Bool = true) {
@@ -61,29 +86,36 @@ final class OnlineRecords: ObservableObject {
     }
 
     func begin(track: String, difficulty: RaceDifficulty, driver: String) async -> String? {
-        let run = Run(track: track, difficulty: difficulty.rawValue, driver: driver, rules: Self.rules)
+        let run = Run(track: track, difficulty: difficulty.rawValue, driver: driver, rules: TimeTrialAttempt.rulesVersion(for: track))
         let result: Ticket? = try? await request("runs", body: JSONEncoder().encode(run))
         return result?.ticket
     }
 
     func board(track: String, difficulty: RaceDifficulty) async -> (OnlineBoard?, cached: Bool) {
-        let key = prefix + "board." + track + "." + difficulty.rawValue
+        let rules = TimeTrialAttempt.rulesVersion(for: track)
+        let key = prefix + "board." + track + "." + difficulty.rawValue + (rules == 2 ? "" : ".v\(rules)")
+        func matches(_ board: OnlineBoard) -> Bool {
+            board.track == track && board.difficulty == difficulty.rawValue && board.rules == rules
+        }
         do {
-            let query = ["track":track, "difficulty":difficulty.rawValue, "rules":String(Self.rules)]
+            let query = ["track":track, "difficulty":difficulty.rawValue, "rules":String(rules)]
             let board: OnlineBoard = try await request("leaderboard", query: query.map { URLQueryItem(name: $0.key, value: $0.value) })
-            guard board.track == track, board.difficulty == difficulty.rawValue, board.rules == Self.rules else { throw ServiceError(status: 0) }
+            guard matches(board) else { throw ServiceError(status: 0) }
             defaults.set(try JSONEncoder().encode(board), forKey: key)
             return (board, false)
         } catch {
-            return (defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(OnlineBoard.self, from: $0) }, true)
+            guard let data = defaults.data(forKey: key),
+                  let board = try? JSONDecoder().decode(OnlineBoard.self, from: data),
+                  matches(board) else { return (nil, true) }
+            return (board, true)
         }
     }
 
-    func publish(ticket: String, splitsMs: [Int]) async {
+    func publish(ticket: String, track: String, splitsMs: [Int]) async {
         let identityKey = prefix + "installation"
         let identity = defaults.string(forKey: identityKey) ?? UUID().uuidString.lowercased()
         defaults.set(identity, forKey: identityKey)
-        let submission = Submission(ticket: ticket, identity: identity, splitsMs: splitsMs, rules: Self.rules)
+        let submission = Submission(ticket: ticket, identity: identity, splitsMs: splitsMs, rules: TimeTrialAttempt.rulesVersion(for: track))
         guard let body = try? JSONEncoder().encode(submission) else { return }
         let key = prefix + "pending." + ticket
         defaults.set(body, forKey: key)
@@ -104,7 +136,7 @@ final class OnlineRecords: ObservableObject {
         do {
             let receipt: Receipt = try await request("results", body: body)
             defaults.removeObject(forKey: key)
-            messages[ticket] = "Publié sous le nom " + receipt.alias + "."
+            messages[ticket] = receipt.message
         } catch let error as ServiceError where [400,403,409,410,422].contains(error.status) {
             defaults.removeObject(forKey: key)
             messages[ticket] = "Cette tentative reste dans tes résultats locaux."

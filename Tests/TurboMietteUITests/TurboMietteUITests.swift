@@ -129,12 +129,12 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    func testCockpitSwitchPauseAndNavigationOnAllThreeTracks() throws {
+    func testCockpitSwitchPauseAndNavigationOnAllSixTracks() throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
-        for trackArgument in ["", "--bedroom", "--workshop"] {
+        for trackArgument in ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"] {
             let app = XCUIApplication()
             app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO", "--race", "--cockpit"]
             if !trackArgument.isEmpty { app.launchArguments.append(trackArgument) }

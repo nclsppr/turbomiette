@@ -113,6 +113,6 @@ La qualification du chantier doit conserver les règles et commandes actuelles, 
 
 ## Apple TV et distribution
 
-Le portage Apple TV reste une étude, avec probes de septembre, pas une version livrée. Le projet et le package actuels ne déclarent pas tvOS. L’étude identifie le focus, les profils de télécommande, la déconnexion/reconnexion de manette, l’audio, les icônes TV et Top Shelf, puis les essais matériels. Le nouveau mode perspective ajouterait son propre besoin de profilage et de confort sur télévision ; les résultats iOS/Mac ne le couvrent pas. Voir [APPLE-TV.md](APPLE-TV.md), lignes 3–5, 13–18, 36 et 46–56.
+Depuis ce bilan d’octobre, le projet déclare une cible et un schéma de développement tvOS 26. Voir [le prototype et son protocole sur boîtier](APPLE-TV.md) et [les vérifications de la phase 1](PHASE-1.md).
 
 La priorité de livraison est donc : révision locale identifiable, checks frais, parcours cockpit et duel, performance matérielle, signature actuelle, puis qualification TestFlight. Un binaire compilé, une installation locale, une archive de développement, un traitement Apple et une application disponible aux testeurs constituent cinq preuves différentes.

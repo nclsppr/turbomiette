@@ -144,7 +144,7 @@ final class ArcadeAudio {
         lastStartAttempt = Date()
         prepare()
         do {
-            #if os(iOS)
+            #if os(iOS) || os(tvOS)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
@@ -173,7 +173,7 @@ final class ArcadeAudio {
         motor.stop()
         voices.forEach { $0.stop() }
         engine.stop()
-        #if os(iOS)
+        #if os(iOS) || os(tvOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         #endif
     }

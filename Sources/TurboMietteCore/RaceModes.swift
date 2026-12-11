@@ -33,14 +33,22 @@ public struct RaceGhost: Codable, Sendable {
     let frames: [Frame]
 
     public static func storageKey(trackID: String, driverID: String, difficulty: RaceDifficulty) -> String {
-        "turbo-miette.ghost.v\(TimeTrialAttempt.rulesVersion).\(trackID).\(driverID).\(difficulty.rawValue)"
+        storageKey(trackID, driverID, difficulty, version: TimeTrialAttempt.rulesVersion(for: trackID))
+    }
+
+    public static func previousStorageKey(trackID: String, driverID: String, difficulty: RaceDifficulty) -> String {
+        storageKey(trackID, driverID, difficulty, version: TimeTrialAttempt.rulesVersion(for: trackID) - 1)
+    }
+
+    private static func storageKey(_ trackID: String, _ driverID: String, _ difficulty: RaceDifficulty, version: Int) -> String {
+        "turbo-miette.ghost.v\(version).\(trackID).\(driverID).\(difficulty.rawValue)"
     }
 
     public func isCompatible(with other: RaceGhost) -> Bool {
         valid(for: other.key, splitCount: other.splits.count)
     }
 
-    func valid(for key: String, splitCount: Int) -> Bool {
+    public func valid(for key: String, splitCount: Int) -> Bool {
         guard self.key == key, finishTime.isFinite, finishTime > 0, splits.count == splitCount,
               splits.last == finishTime, frames.count >= 2, frames.count <= GhostRecorder.capacity,
               frames.first?.time == 0, frames.last?.time == finishTime else { return false }

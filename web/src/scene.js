@@ -132,7 +132,8 @@ async function raceAssets(state, cameraMode) {
   if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + state.racers[0].id]);
   const loaded = await Promise.allSettled(entries.map(async ([name, path]) => [name, (await loader.loadAsync(files(path + '.glb'))).scene]));
   const successful = loaded.filter(item => item.status === 'fulfilled').map(item => item.value);
-  const failed = loaded.find(item => item.status === 'rejected');
+  // The driver can still race overhead if the optional dashboard is unavailable.
+  const failed = loaded.find((item, index) => item.status === 'rejected' && entries[index][0] !== 'cockpit');
   if (failed) {
     for (const [, model] of successful) disposeTree(model);
     throw new Error('Un modèle du circuit n’a pas pu être chargé.', { cause: failed.reason });
@@ -272,22 +273,32 @@ export async function makeRaceRenderer(canvas) {
       ghost.visible = false; scene.add(ghost);
     }
     const cockpit = models.get('cockpit');
+    const cockpitUnavailable = mode === 'cockpit' && !cockpit;
+    if (cockpitUnavailable) mode = 'overhead';
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    current = { scene, cars, enclosures, marker, ghost, cockpit, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
+    current = { scene, cars, enclosures, marker, ghost, cockpit, cockpitUnavailable, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
       keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
   }
+  function cameraMode() {
+    return mode === 'cockpit' && current?.cockpit ? 'cockpit' : 'overhead';
+  }
   function setCamera(value) {
     mode = value === 'cockpit' ? 'cockpit' : 'overhead';
     const race = current;
+    if (race) race.cockpitUnavailable = false;
     if (mode === 'cockpit' && race && !race.cockpit && !race.cockpitPending) {
       race.cockpitPending = true;
       return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(gltf => {
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
         race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
+      }).catch(() => {
+        if (current !== race || mode !== 'cockpit') return;
+        mode = 'overhead';
+        race.cockpitUnavailable = true;
       }).finally(() => { race.cockpitPending = false; });
     }
   }
@@ -295,7 +306,7 @@ export async function makeRaceRenderer(canvas) {
     if (!current) return;
     const aspect = resize();
     const { scene, cars, marker, ghost, keyLight, gauges } = current;
-    const driverView = mode === 'cockpit', c = state.camera, player = state.racers[0];
+    const driverView = cameraMode() === 'cockpit', c = state.camera, player = state.racers[0];
     current.sparks(player, dt, (state.events & 16) !== 0, reduced);
     current.enclosures.forEach(node => { node.visible = driverView; });
     if (current.cockpit) current.cockpit.visible = driverView;
@@ -381,5 +392,7 @@ export async function makeRaceRenderer(canvas) {
     renderer.render(scene, driverView ? perspective : overview);
   }
   return { backend, load, draw, clear, setCamera, setGhost(value) { withGhost = !!value; },
+    get cameraMode() { return cameraMode(); },
+    get cockpitUnavailable() { return !!current?.cockpitUnavailable; },
     dispose() { clear(); renderer.dispose(); } };
 }

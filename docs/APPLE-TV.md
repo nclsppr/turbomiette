@@ -1,4 +1,53 @@
-# Étude de portage Apple TV
+# Prototype Apple TV
+
+**Cible de développement** — Apple TV 4K sous tvOS 26 ou ultérieur. Le schéma partagé `TurboMietteTV` utilise le même moteur Swift, les mêmes circuits RealityKit et les mêmes boucles AAC que les autres clients Apple. Sous tvOS 26, l’éclairage conserve les ombres fixes. Les cascades d’ombres, le réglage de la courbe de rendu et le halo sélectif sont réservés à tvOS 27 et aux versions ultérieures. Les essais physiques détermineront les générations de boîtiers à prendre en charge.
+
+## Essayer la cuisine
+
+Dans Xcode, ouvrir `TurboMiette.xcodeproj`, sélectionner **TurboMietteTV** et choisir une Apple TV. Sur matériel, renseigner l’équipe de signature et jumeler l’appareil. Les commandes suivantes préparent des builds Debug sans signature et un essai sur simulateur.
+
+```sh
+bash scripts/build.sh tvos
+bash scripts/build.sh tvos-device
+bash scripts/check-tv-simulator.sh
+```
+
+Le dernier script crée un simulateur temporaire, choisit la sortie 1080p si disponible et exécute deux démonstrations en cuisine. Il exige un relevé pendant la course puis contrôle que le processus répond encore après la capture. Une sortie avant la seconde vue ne dispense pas de la tester.
+
+Sur les simulateurs iOS et tvOS, la scène de course utilise une demi-résolution par axe, des contacts au sol et des matériaux allégés. L’interface reste à pleine résolution. Sur appareil, le rendu complet est conservé. Ce réglage a été introduit après une interruption sur le simulateur 4K et des pertes du service Metal 102 sur des iPhone simulés. Journaux et captures sont dans `.build/tv-proof`. Un avertissement et `unavailable.txt` signalent un essai non exécuté si le runtime manque. Une capture demande une vérification visuelle. Les arguments de lancement `--race --demo --endurance --overview` et `--race --demo --endurance --cockpit` permettent de répéter les mesures. Retirer ces arguments pour jouer.
+
+## Jouer depuis le canapé
+
+Le garage permet de choisir pilote, épreuve, circuit, difficulté, caméra et son. Un clic confirme la sélection. Choisir **Prendre le départ**, puis relâcher la touche et appuyer à nouveau pour rejoindre la grille. En duel, J2 rejoint avec une commande distincte. Sélectionner **Au départ** pour lancer le décompte. Le duel utilise une vue partagée et le contre-la-montre se joue en solo.
+
+| Action | DualSense et DualShock 4 | Siri Remote |
+| --- | --- | --- |
+| Naviguer, confirmer | Stick ou croix directionnelle, puis ✕ | Surface ou anneau, puis clic central |
+| Rejoindre la grille | ✕ | Clic central |
+| Tourner | Stick gauche ou croix directionnelle | Axe horizontal ou gauche/droite de l’anneau selon le profil |
+| Freiner | ○ ou L2 | Clic central maintenu |
+| Turbo | ✕ | Lecture/Pause |
+| Pause | Options | Retour |
+| Vue solo | △ ou menu Pause | Menu Pause |
+
+Les commandes passent par Game Controller. Le jeu détecte les capacités du périphérique, sans dépendance au gyroscope. La zone neutre initiale du stick est de 12 %. Le turbo épuisé exige de relâcher la touche et de dépasser 20 % de charge. La perte d’un contrôleur actif suspend la course. Une confirmation réattribue la place réservée, puis **On reprend** relance la simulation. Les commandes de menu ne doivent ni freiner ni dépenser du turbo.
+
+## Recette sur Apple TV physique
+
+1. Refaire le trajet garage → cuisine → pause → cockpit → vue aérienne → podium → revanche → garage avec la Siri Remote seule, puis avec chaque manette. Vérifier la lisibilité à trois mètres, le focus et le retour depuis le Top 10.
+2. Essayer le mode tactile et le mode clic seul. Tenir gauche ou droite pendant le freinage puis le turbo. Vérifier que Lecture/Pause et Retour ne déclenchent qu’une action.
+3. En duel, éteindre J1 en virage puis J2 au podium. Vérifier l’absence de permutation et exiger une nouvelle validation sur la grille. Répéter après veille et déconnexion Bluetooth.
+4. Essayer les deux coupes, les tours libres et le chrono. Couper le réseau, puis purger le cache entre deux lancements. Les fantômes tvOS sont récupérables par le système en cas de manque d’espace. Un fantôme absent doit permettre de repartir.
+5. Contrôler les douze boucles de circuit sur HDMI et casque Bluetooth, avec et sans son. Tester une interruption au décompte, en course et au podium.
+6. Relever modèle, tvOS, SHA, écran, mode Jeu, périphérique et profil de rendu. Filmer 50 changements de direction par périphérique. Objectifs à confirmer sur matériel, médiane sous 80 ms et p95 sous 120 ms.
+
+La distribution nécessite encore les assets TV en couches, le visuel Top Shelf, la signature, une archive et la validation App Store Connect. Voir [le suivi de la phase 1](PHASE-1.md).
+
+---
+
+## Historique de l’étude de septembre 2026
+
+Les constats ci-dessous décrivent la révision expérimentale de septembre et sa mise à jour documentaire d’octobre. Les limites de cette étude ne décrivent pas la cible actuelle.
 
 Étude du 8 septembre 2026, sur le code local de Turbo Miette, Xcode 26.6 et son SDK **tvOS 26.5**, avec une cible de compilation expérimentale `arm64-apple-tvos26`. Aucune cible tvOS n’a été ajoutée au projet ; aucune application Apple TV n’a été exécutée, archivée ou publiée.
 
@@ -6,7 +55,7 @@ Mise à jour documentaire du 4 octobre 2026 : le jeu compte **huit pilotes et tr
 
 **Un portage natif vers tvOS 26 est réaliste en conservant SwiftUI, RealityKit et le moteur de course.** Deux incompatibilités précises ont été reproduites par le compilateur : `realityViewCameraControls` et `DragGesture` ne sont pas disponibles sur tvOS. Le reste du travail concerne surtout le focus, les commandes de salon, les assets système et la validation sur matériel.
 
-## Ce qui est réutilisable
+### Ce qui est réutilisable
 
 | Partie actuelle | Constat vérifié | Travail de portage |
 | --- | --- | --- |
@@ -19,7 +68,7 @@ Mise à jour documentaire du 4 octobre 2026 : le jeu compte **huit pilotes et tr
 
 Apple déclare `RealityView` disponible à partir de **tvOS 26**. Le SDK local donne la même disponibilité pour la caméra orthographique ; il contient aussi un modèle de projet « Game / RealityKit » pour tvOS. Ce n’est donc pas un besoin de réécrire le rendu en SceneKit ou en WebView. Sources : [RealityView](https://developer.apple.com/documentation/realitykit/realityview), [notes de tvOS 26](https://developer.apple.com/documentation/tvos-release-notes/tvos-26-release-notes) et interfaces locales du SDK détaillées plus bas.
 
-## Commandes et focus
+### Commandes et focus
 
 Lors du probe de septembre, les commandes `HoldButton` utilisaient `DragGesture(minimumDistance: 0)`, indisponible sur tvOS. Depuis, leur branche iOS utilise [DrivingTouchButton](../Sources/TurboMiette/DrivingTouchButton.swift), un `UIControl` UIKit activé dès `beginTracking` ; le fallback hors iOS de [GameSession.swift](../Sources/TurboMiette/GameSession.swift) contient encore le geste SwiftUI. Le diagnostic de compilation historique reste pertinent pour ce fallback, mais n’est pas un nouveau test du code actuel. La variante télévision devrait retirer les boutons de conduite tactiles et présenter une légende de manette, en conservant des boutons natifs pour les menus, la pause et la revanche.
 
@@ -31,7 +80,7 @@ Le bouton Retour de la télécommande doit ouvrir la pause ou remonter dans le m
 
 Le projet reste un jeu à **deux humains locaux**, même si Apple TV peut connecter davantage de manettes : les deux emplacements de `GameSession` et les deux entrées de `RaceEngine.update` fixent ce périmètre. Apple indique jusqu’à quatre manettes Bluetooth simultanées, ou une seule si l’Apple TV utilise aussi un accessoire audio Bluetooth ; le duo devra être testé avec une sortie TV/HDMI et avec les configurations audio réellement annoncées. Source : [connexion des manettes, assistance Apple](https://support.apple.com/en-la/111099).
 
-## Projet, assets et rendu de salon
+### Projet, assets et rendu de salon
 
 Le projet actuel annonce seulement `iphoneos iphonesimulator macosx`, les familles d’appareils `1,2` et des minimums iOS 18/macOS 15. Le package ne déclare que ces deux plateformes. Une future cible Apple TV devra disposer de ses réglages `appletvos/appletvsimulator`, d’un minimum tvOS 26, de sa famille d’appareil TV, de sa configuration de signature et de sa sélection d’assets. Sources locales : [project.pbxproj](../TurboMiette.xcodeproj/project.pbxproj), [Package.swift](../Package.swift), [Info.plist](../Resources/Info.plist).
 
@@ -41,7 +90,7 @@ La version télévision devrait garder le circuit plein écran, agrandir les tex
 
 Les notes de tvOS 26 signalent des limites de certains nœuds ShaderGraph selon la famille GPU et un problème de `entity(at:in:)`. Le rendu actuel emploie des matériaux natifs et place les commandes dans SwiftUI ; il n’utilise pas cette sélection d’entité pour conduire. Ces points ne constituent donc pas un blocage identifié dans ce code, mais justifient de vérifier les générations matérielles que le portage choisira de prendre en charge. Source : [section RealityKit des notes de tvOS 26](https://developer.apple.com/documentation/tvos-release-notes/tvos-26-release-notes).
 
-## Preuves de compilation ciblées
+### Preuves de compilation ciblées
 
 Les expériences restent dans `.build/tvos-study`, hors du projet livré. `results.json`, `adapted-result.json` et `adapted-controls-result.json` conservent les commandes et codes de sortie.
 
@@ -61,7 +110,7 @@ Références locales exactes sous `/Applications/Xcode.app/Contents/Developer/Pl
 - `RealityFoundation.framework/Modules/RealityFoundation.swiftmodule/arm64-apple-tvos.swiftinterface` : `OrthographicCameraComponent`, disponible tvOS 26.
 - `GameController.framework/Headers/GCKeyboard.h` : API clavier disponible tvOS 14 et suivants.
 
-## Recommandation et étapes nécessaires
+### Recommandation et étapes nécessaires
 
 1. **Prototype natif tvOS 26** : créer une cible lors d’un chantier de portage autorisé, partager le Core et les scènes, conditionner les deux API incompatibles, configurer l’audio et les profils de manettes. Ne pas changer le comportement des cibles Mac/iOS.
 2. **Parcours de salon complet** : focus des huit pilotes et des trois circuits, association de deux manettes, retour/pause, déconnexion/reconnexion, choix et changement de vue solo, fin des deux pilotes, classement et revanche. Vérifier aussi le son coupé, la reprise après mise en veille et Réduire les animations.

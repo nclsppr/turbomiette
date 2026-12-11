@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+// Use the bundled game and real Wasm. Only the controllers, visibility changes
+// and failing/slow asset responses are synthetic.
+const url = new URL(process.argv[2]);
+url.searchParams.set('quality', 'low');
+url.searchParams.set('demo', '1');
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN ? {executablePath: process.env.CHROME_BIN} : {channel: 'chrome'}),
+  args: process.env.BROWSER_QA_SOFTWARE ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
+});
+const page = await browser.newPage({viewport: {width: 640, height: 420}});
+page.setDefaultTimeout(90000);
+const errors = [];
+page.on('requestfailed', request => console.warn('Request failed', request.url(), request.failure()?.errorText));
+page.on('pageerror', error => errors.push(error.message));
+const click = name => page.getByRole('button', {name, exact:true}).click();
+const paused = () => page.getByRole('heading', {name:'En pause'}).waitFor();
+const waitForResume = () => page.locator('#panel').waitFor({state:'hidden'});
+const waitCamera = camera => page.waitForFunction(mode => document.querySelector('#race').dataset.camera === mode &&
+  document.querySelector('#signal').textContent !== 'Préparation du circuit…', camera);
+const pollInput = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+const dashboard = '**/models/cockpits/*.glb*';
+async function hold(pattern) {
+  const response = Promise.withResolvers();
+  await page.route(pattern, async route => {
+    if (await response.promise) await route.continue();
+    else await route.fulfill({status:404});
+  }, {times:1});
+  return {requested:page.waitForRequest(pattern), release:response.resolve};
+}
+try {
+  await page.addInitScript(() => {
+    window.pads = [0,1].map(index => ({
+      id:'DualSense', index, connected:true, axes:[0], buttons:Array.from({length:16}, () => ({pressed:false}))
+    }));
+    Object.defineProperty(navigator, 'getGamepads', {value: () => window.pads});
+  });
+  await page.goto(url.href);
+  await page.locator('#sound').uncheck();
+  await page.locator('#mode').selectOption('houseCup');
+  await click('Prendre le départ');
+  await waitCamera('overhead');
+
+  // Both controllers have the same model name. Lose the active slot while
+  // another controller is holding Menu. Only a fresh, neutral press can resume.
+  await page.evaluate(() => { window.pads[0].buttons[9].pressed = true; });
+  await paused();
+  await page.evaluate(() => { window.pads[0].buttons[9].pressed = false; });
+  await pollInput();
+  await click('Reprendre');
+  await page.evaluate(() => { window.pads[0] = null; window.pads[1].buttons[9].pressed = true; });
+  await paused();
+  await page.getByText(/Manette déconnectée/).waitFor();
+  const clock = await page.locator('#hud-time').textContent();
+  await page.evaluate(() => { window.pads[1].buttons[9].pressed = false; window.pads[1].axes[0] = .8; });
+  await pollInput();
+  await page.evaluate(() => { window.pads[1].buttons[9].pressed = true; });
+  await pollInput();
+  assert.equal(await page.locator('#hud-time').textContent(),clock);
+  assert.ok(await page.locator('#panel').isVisible());
+  await page.evaluate(() => { window.pads[1].buttons[9].pressed = false; window.pads[1].axes[0] = 0; });
+  await pollInput();
+  await page.evaluate(() => { window.pads[1].buttons[9].pressed = true; });
+  await waitForResume();
+  await page.evaluate(() => { window.pads[1].buttons[9].pressed = false; });
+  console.log('Active controller lost and explicitly reassigned');
+
+  // Lola wins the first round with seed 42. Check the actual HUD while
+  // the other cars finish, including when a 404 occurs on the last lap.
+  await page.evaluate(() => {
+    window.afterFinish = new Set();
+    window.earlyFinish = false;
+    new MutationObserver(() => {
+      if (document.querySelector('#hud-gate').textContent === 'Arrivé') {
+        if (!document.querySelector('#signal').textContent && !document.querySelector('#panel').open) window.earlyFinish = true;
+        window.afterFinish.add(document.querySelector('#hud-rank').textContent + ' ' + document.querySelector('#hud-time').textContent);
+      }
+    }).observe(document.querySelector('#hud-time'), {childList:true});
+  });
+  await page.waitForFunction(() => document.querySelector('#hud-lap').textContent === 'Tour 3/3',
+    null, {timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
+  const failed = await hold(dashboard);
+  await click('Changer de caméra');
+  await failed.requested;
+  assert.equal(await page.locator('#race').getAttribute('data-camera'), 'overhead');
+  failed.release(false);
+  await page.getByText('Réessayer', {exact:true}).waitFor();
+  await click('Changer de caméra');
+  await waitCamera('cockpit');
+  await click('Changer de caméra');
+  await waitCamera('overhead');
+  console.log('Cockpit failure, fallback and retry passed');
+
+  const advance = page.getByRole('button',{name:'Manche suivante'});
+  await advance.waitFor({timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
+  assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
+  const places = await page.evaluate(() => [...window.afterFinish]);
+  assert.equal(places.length, 1, JSON.stringify(places));
+  assert.match(places[0], /^1ᵉʳ 0:36\.2$/);
+  console.log('Official rank and clock unchanged until the podium', places[0]);
+  const disconnectAtPodium = process.env.DISCONNECT_AT_PODIUM === '1';
+  if (disconnectAtPodium) {
+    await page.evaluate(() => { window.pads[1] = null; });
+    await pollInput();
+    assert.ok(await advance.isVisible());
+  }
+  const next = await hold('**/models/tracks/unicorn-bedroom.glb*');
+  await advance.click();
+  await next.requested;
+  if (!disconnectAtPodium) await page.evaluate(() => {
+    for (const hidden of [true,false]) {
+      Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    delete document.hidden;
+  });
+  next.release(true);
+  await paused();
+  if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
+  await page.waitForTimeout(650);
+  assert.equal(await page.locator('#signal').textContent(),'3');
+  await click('Reprendre');
+  await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
+  console.log(disconnectAtPodium ? 'Losing a pad on the podium preserved the next countdown'
+    : 'Interruption during the second track load preserved the countdown');
+
+  const stale = await hold(dashboard);
+  await click('Changer de caméra');
+  await stale.requested;
+  await click('Pause');
+  await click('Retour au garage');
+  await page.locator('#view').selectOption('overhead');
+  await click('Prendre le départ');
+  await waitCamera('overhead');
+  const missing = page.waitForResponse(r => r.url().includes('/cockpits/') && r.status() === 404);
+  stale.release(false);
+  await missing;
+  await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
+  assert.ok(await page.locator('#race').isVisible());
+  assert.equal(await page.locator('#camera').textContent(),'Vue');
+  assert.deepEqual(errors,[]);
+  console.log('An old dashboard failure cannot abort a new race');
+} catch (error) {
+  console.error('Page errors', errors, 'visible game text', await page.locator('body').innerText());
+  throw error;
+} finally {
+  await browser.close();
+}

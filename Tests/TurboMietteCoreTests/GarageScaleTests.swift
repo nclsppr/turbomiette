@@ -85,3 +85,35 @@ final class GarageScaleTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(engine.results.first { $0.racerID == second }).isDNF)
     }
 }
+
+extension GarageScaleTests {
+    func testRoundGaragePropsClearTheirCornersButStillStopHeadOnImpacts() throws {
+        let props = BreakfastTrack.garageWorkshop.obstacles
+        for id in ["spare-tire", "paint-tin", "paint-tin-two"] {
+            let obstacle = try XCTUnwrap(props.first { $0.id == id })
+            let radius = obstacle.size.x / 2
+            let corner = TMVector(x: -radius - 5, y: radius + 5)
+            XCTAssertGreaterThan(corner.length, radius + 19)
+            for mode in [RaceMode.championship, .freeLaps, .timeTrial] {
+                XCTAssertFalse(hits(obstacle, offset: corner, mode: mode), "\(id) in \(mode)")
+                XCTAssertTrue(hits(obstacle, offset: TMVector(x: -radius - 18, y: 0), mode: mode), "\(id) in \(mode)")
+            }
+        }
+        let wheels = props.filter { $0.id.hasPrefix("bicycle-") }
+        XCTAssertEqual(wheels.count, 2)
+        XCTAssertTrue(wheels.allSatisfy { $0.footprint == .rectangle })
+    }
+
+    private func hits(_ obstacle: TrackObstacle, offset: TMVector, mode: RaceMode) -> Bool {
+        func p(_ x: Double, _ y: Double) -> TMVector { TMVector(x: x, y: y) }
+        // The first grid lane is 35 units below the route's starting point.
+        let start = obstacle.center + offset + p(0, 35)
+        let course = BreakfastTrack(id: "contact", name: "", subtitle: "", size: p(5000, 5000),
+            route: [start, start + p(1000, 0), start + p(1000, 1000), start + p(0, 1000)],
+            roadWidth: 250, obstacles: [obstacle], hazards: [], gaps: [])
+        let engine = RaceEngine(player: Driver.roster[0], track: course, mode: mode)
+        for _ in 0..<12 { engine.update(dt: 0.25) }
+        engine.update(dt: 1.0 / 120)
+        return engine.events.contains { $0.kind == .collision && $0.racerID == engine.player?.id }
+    }
+}

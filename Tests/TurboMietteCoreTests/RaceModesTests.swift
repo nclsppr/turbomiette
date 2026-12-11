@@ -5,6 +5,16 @@ import XCTest
 final class RaceModesTests: XCTestCase {
     let lola = Driver.roster[6]
 
+    func testOnlyGarageStartsANewGhostCategory() {
+        for track in BreakfastTrack.allCircuits {
+            let version = track.id == "garage-workshop" ? 3 : 2
+            let key = RaceGhost.storageKey(trackID: track.id, driverID: "lola", difficulty: .picnic)
+            let previous = RaceGhost.previousStorageKey(trackID: track.id, driverID: "lola", difficulty: .picnic)
+            XCTAssertEqual(key, "turbo-miette.ghost.v\(version).\(track.id).lola.picnic")
+            XCTAssertEqual(previous, "turbo-miette.ghost.v\(version - 1).\(track.id).lola.picnic")
+        }
+    }
+
     func testTimeTrialReplayMatchesAValidFinishAndKeepsGhostOutOfRace() throws {
         let engine = RaceEngine(player: lola, secondPlayer: Driver.roster[0], seed: 3, mode: .timeTrial)
         XCTAssertEqual(engine.racers.count, 1)

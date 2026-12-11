@@ -53,19 +53,20 @@ public enum GarageLayout {
 extension BreakfastTrack {
     public static let garageWorkshop: BreakfastTrack = {
         func obstacle(_ id: String, _ kind: ObstacleKind, _ x: Double, _ y: Double,
-                      _ width: Double, _ depth: Double, rotation: Double = 0) -> TrackObstacle {
+                      _ width: Double, _ depth: Double, rotation: Double = 0,
+                      footprint: TrackObstacle.Footprint = .rectangle) -> TrackObstacle {
             TrackObstacle(id: id, kind: kind, center: GarageLayout.scenePoint(x: x, y: y),
-                size: HouseholdScale.point(x: width, y: depth), rotation: rotation + .pi)
+                size: HouseholdScale.point(x: width, y: depth), rotation: rotation + .pi, footprint: footprint)
         }
         var obstacles = GarageLayout.benchLegCenters.enumerated().map { index, center in
             TrackObstacle(id: "workbench-leg-\(index)", kind: .workbenchLeg, center: center,
                 size: HouseholdScale.point(x: 0.065, y: 0.065))
         }
         obstacles += [
-            obstacle("spare-tire", .tire, 2.36, 2.04, GarageLayout.tireDiameter, GarageLayout.tireDiameter),
+            obstacle("spare-tire", .tire, 2.36, 2.04, GarageLayout.tireDiameter, GarageLayout.tireDiameter, footprint: .ellipse),
             obstacle("open-toolbox", .toolbox, 1.35, 1.57, GarageLayout.toolboxLength, 0.23, rotation: -0.12),
-            obstacle("paint-tin", .paintCan, 1.91, 1.83, GarageLayout.paintCanDiameter, GarageLayout.paintCanDiameter),
-            obstacle("paint-tin-two", .paintCan, 2.08, 1.60, 0.13, 0.13),
+            obstacle("paint-tin", .paintCan, 1.91, 1.83, GarageLayout.paintCanDiameter, GarageLayout.paintCanDiameter, footprint: .ellipse),
+            obstacle("paint-tin-two", .paintCan, 2.08, 1.60, 0.13, 0.13, footprint: .ellipse),
             obstacle("dad-left-shoe", .shoe, 0.43, 3.10, GarageLayout.shoeLength, 0.115, rotation: 0.34),
             obstacle("dad-right-shoe", .shoe, 0.53, 2.92, GarageLayout.shoeLength, 0.115, rotation: -0.16),
             obstacle("lost-screwdriver", .screwdriver, 1.93, 3.19, 0.24, 0.035, rotation: -0.54),

@@ -40,6 +40,10 @@ extension Color {
 
 struct ArcadeButtonStyle: ButtonStyle {
     var color: Color = Palette.yellow
+    #if os(tvOS)
+    @Environment(\.isFocused) private var isFocused
+    #endif
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.headline, design: .rounded).weight(.black).italic())
@@ -52,6 +56,21 @@ struct ArcadeButtonStyle: ButtonStyle {
             .offset(y: configuration.isPressed ? 5 : 0)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 19))
+            #if os(tvOS)
+            .overlay {
+                if isFocused {
+                    RoundedRectangle(cornerRadius: 26).stroke(Palette.paper, lineWidth: 6).padding(-8)
+                }
+            }
+            #endif
+    }
+}
+
+extension RaceMode {
+    func steeringHelp(spicy: Bool) -> String {
+        if self == .freeLaps { return "Tours libres · Aucune correction de trajectoire. À toi de trouver le chemin des portes." }
+        return spicy ? "Pilotage libre. Rivaux mordants. Assume tes virages."
+                     : "Tu choisis les virages. L’aide corrige seulement les petites dérives."
     }
 }
 
@@ -81,9 +100,15 @@ struct MainMenu: View {
         Group {
             if let session {
                 RaceScreen(session: session, onExit: { page = 1; self.session = nil }, onWin: { wins += 1 },
-                           restartDemo: { session.stop(); startRace(demo: true) })
+                           restart: { session.stop(); startRace(demo: session.demo) })
                     .id(session.id)
             } else {
+                #if os(tvOS)
+                TVGarage(selected: $selected, secondSelected: $secondSelected, duo: $duo,
+                         raceMode: $raceMode, selectedTrack: $selectedTrack, spicy: $spicy,
+                         cameraPreference: $cameraPreference, soundEnabled: $soundEnabled,
+                         showBoard: $showBoard, wins: wins, start: { startRace() })
+                #else
                 GeometryReader { geometry in
                     let compact = geometry.size.height < 560
                     ZStack {
@@ -113,13 +138,16 @@ struct MainMenu: View {
                 #if os(macOS)
                 .frame(minWidth: 820, minHeight: 580)
                 #endif
+                #endif
             }
         }
         .sheet(isPresented: $showBoard) { OnlineBoardSheet(track: chosenTrack, difficulty: spicy ? .spicy : .picnic) }
         .task { await OnlineRecords.shared.retryPending() }
+        #if !os(tvOS)
         .sheet(isPresented: $showHelp) { help }
+        #endif
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active { session?.setPaused(true) }
+            session?.setSceneActive(newPhase == .active)
         }
         .onAppear {
             let args = ProcessInfo.processInfo.arguments
@@ -137,6 +165,7 @@ struct MainMenu: View {
         }
     }
 
+    #if !os(tvOS)
     private func header(compact: Bool) -> some View {
         HStack(spacing: 10) {
             Button { page = 0 } label: {
@@ -389,7 +418,7 @@ struct MainMenu: View {
                         Text(RaceDifficulty.picnic.title).tag(false)
                         Text(RaceDifficulty.spicy.title).tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
-                    Text(spicy ? "Pilotage libre. Rivaux mordants. Assume tes virages." : "Tu choisis les virages. L’aide corrige seulement les petites dérives.")
+                    Text(raceMode.steeringHelp(spicy: spicy))
                         .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
                     if duo {
                         Label("Vue partagée pour les deux pilotes", systemImage: "person.2.fill")
@@ -443,11 +472,12 @@ struct MainMenu: View {
                 Text("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite.")
                 Text("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque.")
                 Text("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. En championnat, trois manches gagnées donnent la coupe. En Coupe de la maison, les points des trois pièces s’additionnent. En contre-la-montre, tu cours contre ton meilleur chrono.")
-                Text("Tartine tranquille stabilise les petites dérives, mais ne tourne pas à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo.")
+                Text("En dehors des Tours libres, Tartine tranquille stabilise les petites dérives sans tourner à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo.")
                 Label("Tactile : flèches, FREIN et TURBO.", systemImage: "hand.tap")
                 Label("Clavier : ← → ou Q/D (A/D), Maj pour freiner, Espace pour le turbo, Échap ou P pour la pause.", systemImage: "keyboard")
                 Text("Duel local : partage les commandes tactiles, utilise J/L + N (turbo) + M (frein) pour J2 au clavier, ou branche deux manettes.")
-                Label("Manette : stick gauche, A pour le turbo, B pour le frein, Menu pour la pause.", systemImage: "gamecontroller")
+                Label("Manette · Stick gauche ou croix directionnelle, A pour le turbo, B ou gâchette gauche pour le frein, Menu pour la pause.", systemImage: "gamecontroller")
+                Label("PlayStation · Croix pour le turbo, Rond ou L2 pour freiner, Triangle pour la vue, Options pour la pause.", systemImage: "gamecontroller.fill")
                 Label("Vue pilote en solo : choisis-la au départ ou avec le bouton volant en course. C au clavier, Y à la manette. La mini-carte montre les portes ; la flèche suit ton regard. Le réglage Réduire les animations stabilise le champ de vision.", systemImage: "steeringwheel")
                 Text("La confiture ralentit, le café dérape, la tartine fait sauter. Les tasses et les céréales font de très mauvais pare-chocs.")
                 Button("C’EST PARTI") { showHelp = false }.buttonStyle(ArcadeButtonStyle())
@@ -455,12 +485,16 @@ struct MainMenu: View {
         }.frame(minWidth: 340, idealWidth: 580).background(Palette.cobalt).foregroundStyle(Palette.paper)
     }
 
+    #endif
+
     private func startRace(demo: Bool = false) {
         let args = ProcessInfo.processInfo.arguments
         let preferredMode = args.contains("--cockpit") ? RaceCameraMode.cockpit
             : args.contains("--overview") ? .overview : RaceCameraMode(rawValue: cameraPreference) ?? .overview
         session = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic, sound: soundEnabled, demo: demo, secondDriver: duo ? Driver.roster[secondSelected] : nil, track: chosenTrack, cameraMode: preferredMode, mode: raceMode)
     }
+
+    #if !os(tvOS)
     private func eyebrow(_ text: String) -> some View {
         Text(text).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)
     }
@@ -490,6 +524,7 @@ struct MainMenu: View {
             .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity)
             .foregroundStyle(Palette.ink).background(color, in: Capsule())
     }
+    #endif
 }
 
 struct ArcadeBackdrop: View {

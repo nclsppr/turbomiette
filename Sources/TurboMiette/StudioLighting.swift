@@ -21,12 +21,13 @@ enum StudioLighting {
     private static let environmentName = "Turbo Miette studio environment"
     private static var contactMaterial: UnlitMaterial?
     private static let contactMesh = MeshResource.generatePlane(width: 1, depth: 1)
-    private static let supportsSelectiveBloom = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true
     // The simulator's GPU can reject RealityKit's programmable shadow-caster
     // pipeline. The scene already has soft ground contacts for cars and props.
     #if targetEnvironment(simulator)
-    private static let supportsShadowPass = supportsSelectiveBloom
+    private static let supportsSelectiveBloom = false
+    private static let supportsShadowPass = false
     #else
+    private static let supportsSelectiveBloom = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true
     private static let supportsShadowPass = true
     #endif
 
@@ -84,7 +85,7 @@ enum StudioLighting {
         let target = bounds.center
         let radius = max(12, max(bounds.extents.x, bounds.extents.z) * 0.70)
         if supportsShadowPass {
-            if #available(iOS 27.0, macOS 27.0, *) {
+            if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
                 sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
                 sun.shadow?.cascades = .fixed(3, bias: 0.35)
             } else {
@@ -111,7 +112,7 @@ enum StudioLighting {
         root.addChild(fill)
         // Local coloured bounce gives the toys a readable warm/cool separation.
         // Two shadowless lights complement the single sun shadow map.
-        if room != .studio && !room.outdoors {
+        if supportsShadowPass && room != .studio && !room.outdoors {
             let stage = room == .kitchen ? SIMD3<Float>(9.6, 0, -4.4)
                 : room == .bedroom ? SIMD3<Float>(12, 1.5, -17)
                 : SIMD3<Float>(16, 0, -24)
@@ -128,10 +129,31 @@ enum StudioLighting {
         enableModelShadows(in: root)
     }
 
+    #if targetEnvironment(simulator)
+    // Keep silhouettes, base textures, UVs and transparency on the simulator.
+    // Avoid compiling a distinct advanced lighting pipeline for each surface.
+    private static let defaultNormal = PhysicallyBasedMaterial().normal
+    static func prepareSimulatorMaterials(in entity: Entity) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { source in
+                guard var surface = source as? PhysicallyBasedMaterial else { return source }
+                surface.normal = defaultNormal
+                surface.roughness = .init(floatLiteral: max(0.55, surface.roughness.scale))
+                surface.clearcoat = .init(floatLiteral: 0)
+                surface.anisotropyLevel = .init(floatLiteral: 0)
+                surface.sheen = nil
+                return surface
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { prepareSimulatorMaterials(in: child) }
+    }
+    #endif
+
     /// Recent OS releases offer selective bloom. Older supported systems retain
     /// the same geometry, HDR reflections and lighting without this final pass.
     static func configureFinish(root: Entity, camera: Entity) {
-        if #available(iOS 27.0, macOS 27.0, *) {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *) {
             camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
                 toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
             guard supportsSelectiveBloom else { return }
@@ -154,7 +176,7 @@ enum StudioLighting {
     }
 
     static func setConservingEffects(_ conserve: Bool, on root: Entity, cameraMode: RaceCameraMode = .overview) {
-        if #available(iOS 27.0, macOS 27.0, *),
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, *),
            let sun = root.findEntity(named: "Turbo Miette key light") as? DirectionalLight {
             // Perspective benefits from separate near/far shadow maps. The
             // shallow orthographic view gains little from rendering all three.
