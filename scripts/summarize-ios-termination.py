@@ -1,4 +1,4 @@
-"""Export an allowlisted diagnosis from the ephemeral iOS Simulator test runner."""
+"""Export an allowlisted diagnosis from the ephemeral Apple Simulator test runner."""
 import json
 import re
 import subprocess
@@ -26,7 +26,7 @@ def token(value):
 
 
 def termination(report):
-    if report.get("procName") != "TurboMiette":
+    if report.get("procName") not in {"TurboMiette", "TurboMietteTV"}:
         return None
     term = report.get("termination", {})
     exc = report.get("exception", {})
@@ -72,7 +72,7 @@ def termination(report):
 
 def jetsam(report):
     return [{"reason": token(item["reason"]), "residentPages": token(item.get("rpages"))}
-            for item in report.get("processes", []) if item.get("name") == "TurboMiette" and item.get("reason")]
+            for item in report.get("processes", []) if item.get("name") in {"TurboMiette", "TurboMietteTV"} and item.get("reason")]
 
 
 def system_observations():

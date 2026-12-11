@@ -12,7 +12,9 @@ bash scripts/build.sh tvos-device
 bash scripts/check-tv-simulator.sh
 ```
 
-Le dernier script crée un simulateur temporaire, exécute deux démonstrations en cuisine et attend un relevé de simulation pour chaque vue. Journaux et captures sont dans `.build/tv-proof`. Un avertissement et `unavailable.txt` signalent un essai non exécuté si le runtime manque. Une capture demande une vérification visuelle. Les arguments de lancement `--race --demo --endurance --overview` et `--race --demo --endurance --cockpit` permettent de répéter les mesures. Retirer ces arguments pour jouer.
+Le dernier script crée un simulateur temporaire, choisit la sortie 1080p si disponible et exécute deux démonstrations en cuisine. Il exige un relevé pendant la course puis contrôle que le processus répond encore après la capture. Une sortie avant la seconde vue ne dispense pas de la tester.
+
+Sur les simulateurs iOS et tvOS, la scène de course utilise une demi-résolution par axe, des contacts au sol et des matériaux allégés. L’interface reste à pleine résolution. Sur appareil, le rendu complet est conservé. Ce réglage a été introduit après une interruption sur le simulateur 4K et des pertes du service Metal 102 sur des iPhone simulés. Journaux et captures sont dans `.build/tv-proof`. Un avertissement et `unavailable.txt` signalent un essai non exécuté si le runtime manque. Une capture demande une vérification visuelle. Les arguments de lancement `--race --demo --endurance --overview` et `--race --demo --endurance --cockpit` permettent de répéter les mesures. Retirer ces arguments pour jouer.
 
 ## Jouer depuis le canapé
 

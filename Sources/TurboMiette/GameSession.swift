@@ -307,6 +307,12 @@ struct RaceScreen: View {
                 GeometryReader { canvas in
                     RaceRealityView(session: session)
                         .id(session.engine.track.id)
+                        #if targetEnvironment(simulator)
+                        // Reduce the virtual GPU's render targets, keeping the native
+                        // canvas aspect, the HUD and every touch target at full size.
+                        .frame(width: canvas.size.width / 2, height: canvas.size.height / 2)
+                        .scaleEffect(2)
+                        #endif
                         .frame(width: canvas.size.width, height: canvas.size.height)
                         .onAppear { session.world.resize(size: canvas.size, engine: session.engine) }
                         .onChange(of: session.engine.track.id) { _, _ in session.world.resize(size: canvas.size, engine: session.engine) }

@@ -92,7 +92,11 @@ final class RaceWorld {
         prepareGhost(engine: engine)
         fireworks = RaceFireworks(root: root)
         racingVFX = RacingVFX(parent: root, racerIDs: engine.racers.map(\.id))
+        #if targetEnvironment(simulator)
+        StudioLighting.prepareSimulatorMaterials(in: root)
+        #else
         StudioLighting.configureFinish(root: root, camera: camera)
+        #endif
         StudioLighting.setConservingEffects(conserveEffects, on: root)
         resize(size: CGSize(width: 1180, height: 780), engine: engine)
     }
@@ -401,7 +405,9 @@ struct RaceRealityView: View {
             world.prepareCockpitLighting()
             content.renderingEffects.motionBlur = .disabled
             content.renderingEffects.cameraGrain = .disabled
+            #if !targetEnvironment(simulator)
             content.renderingEffects.antialiasing = .multisample4X
+            #endif
             content.renderingEffects.depthOfField = .disabled
             session.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak session] event in
                 MainActor.assumeIsolated { session?.tick(dt: event.deltaTime) }
@@ -475,7 +481,9 @@ struct TableShowcase: View {
                 }
                 content.renderingEffects.motionBlur = .disabled
                 content.renderingEffects.cameraGrain = .disabled
+                #if !targetEnvironment(simulator)
                 content.renderingEffects.antialiasing = .multisample4X
+                #endif
             }
         }
         .background(Color(hex: 0x1028A8))
@@ -524,7 +532,9 @@ struct CarShowcase: View {
             content.add(root)
             await StudioLighting.prepareEnvironment(on: root)
             content.renderingEffects.cameraGrain = .disabled
+            #if !targetEnvironment(simulator)
             content.renderingEffects.antialiasing = .multisample4X
+            #endif
         }
         .background(Palette.mint.opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
         .clipShape(RoundedRectangle(cornerRadius: 20))
