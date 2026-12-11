@@ -21,4 +21,4 @@ Les images ont été inspectées en entier : principaux repères présents, véh
 
 `TrackSelectionArtwork.swift` affiche la carte entière avec `scaledToFit`, en vignette dans chaque bouton de circuit et en grand pour le choix actif. Chaque grande image possède un libellé accessible décrivant ses principaux repères. `BreakfastTrack.name` alimente les boutons, le titre, le HUD et les annonces : les noms restent identiques du menu à la course.
 
-Le parcours et ses règles conservent leur rendu et leur fonctionnement RealityKit. Les [preuves d’interface](../../../docs/qa/track-selection/README.md) distinguent captures de sélection, rendu natif et illustrations.
+Le parcours et ses règles conservent leur rendu et leur fonctionnement RealityKit. Les vues natives en cuisine et dans la chambre qui ont guidé ces premières illustrations sont archivées avec leur script de capture. [Références du diorama](References/README.md)

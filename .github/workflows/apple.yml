@@ -39,6 +39,8 @@ jobs:
           persist-credentials: false
       - name: Jouer le chrono et la coupe en duel sur iPhone simulé
         run: |
+          set -o pipefail
+          mkdir -p .build
           xcodebuild -version
           xcodebuild -project TurboMiette.xcodeproj -scheme TurboMiette \
             -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
@@ -46,7 +48,14 @@ jobs:
             -jobs 2 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
             -only-testing:TurboMietteUITests/TurboMietteUITests/testSelectTimeTrialAndDriveFromTheCircuitMenu \
             -only-testing:TurboMietteUITests/TurboMietteUITests/testHouseCupRebuildsTheCourseForTheSecondRoom \
-            CODE_SIGNING_ALLOWED=NO test
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee .build/ui.log
+      - name: Identifier une éventuelle terminaison sur le simulateur
+        if: always()
+        run: |
+          if [[ -f .build/modes.xcresult/Info.plist ]]; then
+            xcrun xcresulttool export diagnostics --path .build/modes.xcresult --output-path .build/ui-diagnostics || echo "Diagnostic Xcode indisponible"
+          fi
+          python3 scripts/summarize-ios-termination.py
       - name: Extraire le bilan et les captures
         if: always() && hashFiles('.build/modes.xcresult/Info.plist') != ''
         run: |

@@ -2,9 +2,9 @@
 
 Direction commune au 8 septembre 2026 : des petits bolides de collection qui prennent toute la maison pour un championnat du monde. Le cobalt profond accueille le jaune acidulé, le cyan et le rose du nouveau logo approuvé. Les volumes bombés, les reflets de peinture et les grandes roues rendent les jouets attirants pour les enfants ; l'excès de sérieux et la mauvaise foi sportive donnent une seconde lecture aux ados. L'inspiration Micro Machines concerne l'échelle domestique, les rivalités et le plaisir de rouler parmi les objets.
 
-Mise à jour du 4 octobre 2026 : distinction entre identité active et sources archivées, et ajout de la vue pilote solo sur les trois circuits. Les preuves de septembre restent datées ; celles de la nouvelle révision sont suivies dans [qa/first-person](qa/first-person/README.md).
+Le 4 octobre 2026, la vue pilote a rejoint les trois circuits solo. Les cadrages actuels en vue pilote et en vue aérienne sont consultables pour chaque pièce. [Galerie des courses](proofs/README.md)
 
-Mise à jour des 5–6 octobre : palette plus saturée dans les trois pièces et les deux vues, voitures vernies avec livrées numérotées, étincelles de dérive, jets de turbo et feux d'artifice aux vraies arrivées. Le [rapport de la passe artistique](qa/art-pass/README.md) conserve les comparaisons natives et distingue lumière PBR/HDR, bloom et ray tracing.
+La passe des 5 et 6 octobre a renforcé la saturation des trois pièces et des deux vues. Les voitures vernies portent leurs livrées numérotées. Des étincelles accompagnent la dérive, les jets signalent le turbo et les feux d’artifice célèbrent les arrivées. [Techniques de rendu](RENDERING-RESEARCH.md)
 
 ## Identité active et sources historiques
 
@@ -44,7 +44,7 @@ Le petit-déjeuner garde ses matières naturelles : bois miel, pain doré, café
 
 ## Huit pilotes, huit carrosseries
 
-Les sept premiers modèles possèdent une construction dédiée dans [WorldArt.swift](../Sources/TurboMiette/WorldArt.swift). Le huitième, La Bricabrac de Malia, est construit dans [MaliaCarArt.swift](../Sources/TurboMiette/MaliaCarArt.swift) et appelé par la même fabrique. Les [sept rendus natifs archivés](qa/diecast/README.md) documentent les maillages et matières des sept premiers hors interface : six rendus initiaux, puis une preuve distincte de Lola consignée dans le même manifeste. Le dossier de preuve distinct de Malia est [qa/malia-car/README.md](qa/malia-car/README.md).
+Les sept premières voitures sont construites dans `WorldArt`. La même fabrique appelle `MaliaCarArt` pour La Bricabrac et ses deux occupants. Les huit maillages sont photographiés avec les mêmes paramètres de caméra et d’éclairage pour permettre la comparaison des silhouettes. [Fabrique des voitures](../Sources/TurboMiette/WorldArt.swift) · [Géométrie de Malia](../Sources/TurboMiette/MaliaCarArt.swift) · [Les huit équipages](proofs/after/eight-drivers.webp)
 
 | Pilote / bolide | Silhouette jouable | Caractère |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Les [portraits des sept premiers bolides](../Resources/Art/Vehicles/README.md) s
 
 Les deux illustrations de Malia et Pampy sont intégrées, avec les fichiers source [driver-malia.png](../Resources/Art/Avatars/driver-malia.png) et [malia-vehicle.png](../Resources/Art/Vehicles/malia-vehicle.png). Leur direction conserve le fond cobalt, l'échelle de jouet, les grandes lunettes de Malia et le pelage orange de Pampy. Le portrait mesure 1254 × 1254 pixels ; la voiture 1448 × 1086 pixels. Les deux PNG RGB ont été inspectés visuellement et copiés à l’identique dans `DriverMalia` et `VehicleMalia`. Leurs fiches, prompts initiaux, corrections de couleur et empreintes sont archivés avec les sources.
 
-La course utilise les vrais maillages procéduraux RealityKit. Les images de garage ont davantage de détail de surface, d'expressivité et de finesse photographique. Les modèles jouables conservent couleurs et grandes silhouettes avec une géométrie adaptée à leur taille à l'écran. Ils ne reproduisent pas exactement chaque illustration : le toit du van est bleu clair, aucun pilote détaillé n’est visible derrière les verrières fermées et les casques des voitures ouvertes restent simplifiés. Les [preuves die-cast](qa/diecast/README.md) montrent les sept premiers modèles, dont le casque étoilé et le mégaphone du roadster de Lola. Le modèle de Malia ajoute deux occupants stylisés visibles dans une carrosserie ouverte.
+La course utilise les vrais maillages procéduraux RealityKit. Les images de garage ont davantage de détail de surface, d'expressivité et de finesse photographique. Les modèles jouables conservent couleurs et grandes silhouettes avec une géométrie adaptée à leur taille à l'écran. Ils ne reproduisent pas exactement chaque illustration : le toit du van est bleu clair, aucun pilote détaillé n’est visible derrière les verrières fermées et les casques des voitures ouvertes restent simplifiés. Le casque étoilé et le mégaphone distinguent le roadster de Lola. Le modèle de Malia ajoute deux occupants stylisés visibles dans une carrosserie ouverte. [Lola](proofs/after/car-lola-front-three-quarter.webp) · [Malia et Pampy](proofs/after/car-malia-front-three-quarter.webp)
 
 ## Illustrations de sélection des circuits
 
@@ -81,7 +81,7 @@ Chaque illustration part d’un rendu du circuit réellement construit. Après u
 | **Dodo Rodéo** | Les licornes n’ont pas le permis. | [dodo-rodeo.png](../Resources/Art/Tracks/dodo-rodeo.png) |
 | **Boucan au garage** | Papa avait pourtant tout rangé. | [boucan-au-garage.png](../Resources/Art/Tracks/boucan-au-garage.png) |
 
-Les trois nouvelles illustrations sont des PNG RGB de **1586 × 992 pixels**, intégrés aux imagesets `TrackTartinesEnCavale`, `TrackDodoRodeo` et `TrackBoucanAuGarage`. Les copies Xcode sont identiques aux sources. Les [références natives refaites](../Resources/Art/Tracks/References), les prompts et le [manifeste de génération](../Resources/Art/Tracks/generation-manifest.json) conservent leur provenance. Les deux vues antérieures à la refonte sont [archivées séparément](../Resources/Art/Tracks/Archive/2026-09-08-diorama). Dans l’interface, les noms et accroches restent du texte SwiftUI distinct des images ; leur contrôle à l’écran est suivi séparément dans [QA.md](QA.md).
+Les trois nouvelles illustrations sont des PNG RGB de **1586 × 992 pixels** en cuisine et au garage, **1585 × 992 pixels** dans la chambre, intégrés aux imagesets `TrackTartinesEnCavale`, `TrackDodoRodeo` et `TrackBoucanAuGarage`. Les copies Xcode sont identiques aux sources. Les [références natives refaites](../Resources/Art/Tracks/References), les prompts et le [manifeste de génération](../Resources/Art/Tracks/generation-manifest.json) conservent leur provenance. Les deux vues antérieures à la refonte sont [archivées séparément](../Resources/Art/Tracks/Archive/2026-09-08-diorama). Dans l’interface, les noms et accroches restent du texte SwiftUI distinct des images.
 
 ## Matières, lumière et lisibilité
 
@@ -105,7 +105,7 @@ La règle commune est **une unité de rendu pour 12,5 cm réels**, soit 800 unit
 
 La maison de poupées et l’établi conservent leur toit ou plateau opaque. En vue aérienne, un cercle pointillé montre la position du joueur pendant l’occultation ; la caméra solo suit la voiture humaine et celle du duel garde les deux joueurs visibles en tenant compte de leurs hauteurs. La vue pilote passe au niveau de la voiture sous ces objets. Les huit silhouettes extérieures et leurs points d’attache de roues restent les mêmes sur les trois circuits ; le propre modèle extérieur est masqué quand on conduit depuis le cockpit.
 
-Les anciens dossiers [cuisine](qa/kitchen/README.md) et [chambre](qa/bedroom/README.md) sont des archives de la version précédente. Les nouvelles preuves doivent distinguer mesures physiques, rendus natifs, parcours dans l’application et illustrations de sélection.
+Les références de septembre montrent les proportions de la cuisine et de la chambre à cette date. La galerie de décembre suit le même pilote dans les trois pièces, en vue aérienne et depuis le cockpit. [Archives du diorama](../Resources/Art/Tracks/Archive/2026-09-08-diorama/README.md) · [Comparaison en course](proofs/README.md)
 
 ## La mauvaise foi sportive
 
@@ -115,4 +115,4 @@ Les pilotes prennent une course minuscule beaucoup trop au sérieux. Une phrase 
 
 ## Niveau de preuve
 
-Les sources d'image des sept premiers pilotes et bolides, prompts, exports vectoriels et sept rendus RealityRenderer sont archivés. Ces derniers prouvent le rendu de ces sept modèles hors interface ; le manifeste distingue le lot initial de six et l'ajout de Lola, avec leurs empreintes de sources respectives. Ils ne constituent pas une preuve du nouveau modèle de Malia ; celle-ci est consignée séparément dans [qa/malia-car/README.md](qa/malia-car/README.md). Ses deux illustrations sont générées et intégrées avec leur palette distincte. Les seize anciennes preuves de cuisine et de chambre conservent les sources et cadrages de leur version ; elles ne valident pas les trois circuits refondus. Les [nouveaux rendus natifs](qa/human-scale/native) disposent de manifestes de sources et de mesures physiques ; leur cadrage et leurs empreintes correspondent aux références utilisées pour les trois illustrations refaites. La vérification de la nouvelle interface sur iPhone, iPad et Mac, les commandes tactiles, la lisibilité en mouvement et la fluidité sur appareil sont des contrôles distincts, suivis dans [QA.md](QA.md). Aucun rendu fixe ne garantit une fréquence d'images ou une équivalence photographique avec les illustrations de garage.
+Le dépôt conserve les illustrations, les prompts et les empreintes des huit pilotes et de leurs bolides. Les références natives utilisées pour refaire les trois illustrations de circuits sont accompagnées de leur protocole. Les comparaisons de décembre montrent Lola et Malia en détail, les huit véhicules côte à côte, les trois circuits depuis les deux caméras et deux séquences de conduite. La qualification sur appareil précise les conditions des mesures de cadence. [Références des circuits](../Resources/Art/Tracks/References/README.md) · [Comparaison des captures](proofs/README.md) · [Qualification Apple et web](APPLE-WEB.md)

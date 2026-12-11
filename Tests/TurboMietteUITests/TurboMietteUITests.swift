@@ -1,5 +1,8 @@
 import XCTest
 import CoreGraphics
+#if targetEnvironment(simulator)
+import Metal
+#endif
 #if os(iOS)
 import UIKit
 #endif
@@ -7,6 +10,14 @@ import UIKit
 /// Ordinary selection and controls journeys; the championship alone uses a real driving bot.
 @MainActor
 final class TurboMietteUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        #if targetEnvironment(simulator)
+        // Ask the simulated device itself, before the game launches.
+        print("TM_SIMULATOR_METAL=" + (MTLCreateSystemDefaultDevice()?.name ?? "unavailable"))
+        #endif
+    }
+
     func testSelectTimeTrialAndDriveFromTheCircuitMenu() throws {
         continueAfterFailure = false
         let app = launchGame()

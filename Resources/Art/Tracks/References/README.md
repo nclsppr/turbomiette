@@ -10,7 +10,7 @@ Trois vues RealityRenderer de 1600 × 1000 pixels, produites le 8 septembre 2026
 
 Les voitures mesurent réellement 6,1 à 7,35 cm dans le repère physique partagé. Les arches mesurent 10 cm de haut et reprennent les largeurs réellement validées par le moteur. Les badges indiquent **1** en jaune, **2** en cyan, **3** en rose et **FIN** en jaune. Le badge 2 de la chambre se trouve du côté dégagé de la maison de poupées.
 
-Le [manifeste de sources](source-manifest.json) relie les vues aux fichiers compilés. Les [mesures natives et sept cadrages par map](../../../../docs/qa/checkpoints/native/) conservent les dimensions des maillages, les réglages des caméras, les empreintes des PNG et les nombres de matériaux texturés : vue générale, départ, échelle des voitures, trois portes en caméra de course et passage sous un décor.
+Le [manifeste de sources](source-manifest.json) relie les vues aux fichiers compilés. Lors de la reproduction locale, le banc relève pour sept cadrages par circuit les dimensions des maillages, les réglages des caméras, les empreintes des PNG et les nombres de matériaux texturés : vue générale, départ, échelle des voitures, trois portes en caméra de course et passage sous un décor.
 
 Reproduction à la racine du projet : `bash scripts/render-human-scale.sh docs/qa/checkpoints/native all`. Le runner construit les sources Core et artistiques, attend huit images GPU, exporte directement les pixels Metal et vérifie que les sources n'ont pas changé pendant le rendu. La vue d'ensemble reprend le cadrage de présentation ; les voitures y sont disposées à quatre endroits du parcours. Ce placement contrôlé ne représente pas une course enregistrée.
 
