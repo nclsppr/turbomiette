@@ -121,7 +121,7 @@ enum KitchenArt {
         for column in 0..<22 {
             for row in 0..<4 {
                 metricBox(room, [0.148, 0.148, 0.012], [-0.325 + Double(column) * 0.15, 0.98 + Double(row) * 0.15, -KitchenLayout.backWallY + 0.01],
-                          [pink, yellow, cyan, white][(column / 3 + row) % 4], kind: .ceramic)
+                          [0x8CB9BA, 0xF4DEC0, 0xAFD8D1, white][(column / 3 + row) % 4], kind: .ceramic)
             }
         }
         // Above the sink, a 1.10 m window makes the countertop readable as a
@@ -145,6 +145,11 @@ enum KitchenArt {
         let width = KitchenLayout.chairSeatWidth, depth = KitchenLayout.chairSeatDepth
         metricBox(chair, [width, 0.030, depth], [0, KitchenLayout.chairSeatHeight - 0.044, 0], 0xB99360, kind: .wood)
         metricBox(chair, [width - 0.025, 0.028, depth - 0.025], [0, KitchenLayout.chairSeatHeight - 0.014, -0.005], color, kind: .fabric)
+        // The small welt catches the window light around each upholstered seat.
+        for side in [-1.0, 1.0] {
+            metricBox(chair, [width - 0.040, 0.004, 0.006], [0, KitchenLayout.chairSeatHeight - 0.009, side * (depth / 2 - 0.015) - 0.005], 0xEDDEB9, kind: .fabric)
+            metricBox(chair, [0.006, 0.004, depth - 0.040], [side * (width / 2 - 0.015), KitchenLayout.chairSeatHeight - 0.009, -0.005], 0xEDDEB9, kind: .fabric)
+        }
         for x in [-width * 0.40, width * 0.40] {
             for z in [-depth * 0.39, depth * 0.39] {
                 let leg = rod(chair, [m(x), m(0.435), m(z)], [m(x * 1.05), m(0.0), m(z * 1.10)], m(0.018), 0xB78E5C)
@@ -232,7 +237,13 @@ enum KitchenArt {
         metricBox(cabinet, [width + 0.035, 0.030, depth + 0.025], [0, KitchenLayout.cabinetHeight - 0.015, 0], 0xE4D4B1, kind: .wood)
         for index in 0..<6 {
             let x = -width / 2 + 0.275 + Double(index) * 0.55
-            metricBox(cabinet, [0.532, 0.728, 0.025], [x, 0.493, depth / 2 - 0.029], index.isMultiple(of: 3) ? 0x1875EF : cyan, kind: .wood)
+            metricBox(cabinet, [0.532, 0.728, 0.025], [x, 0.493, depth / 2 - 0.029], index.isMultiple(of: 3) ? 0x1955A8 : 0x246DB0, kind: .wood)
+            if index != 3 {
+                for edge in [-1.0, 1.0] {
+                    metricBox(cabinet, [0.018, 0.61, 0.009], [x + edge * 0.216, 0.49, depth / 2 - 0.012], 0x2F78AF, kind: .wood)
+                    metricBox(cabinet, [0.45, 0.019, 0.009], [x, 0.49 + edge * 0.303, depth / 2 - 0.012], 0x2F78AF, kind: .wood)
+                }
+            }
             if index != 3 { metricBox(cabinet, [0.14, 0.013, 0.025], [x, 0.775, depth / 2 - 0.006], 0xDADDD4, kind: .metal) }
         }
         // The basin is a recessed dark interior with a thin steel rim, at the

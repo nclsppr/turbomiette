@@ -437,6 +437,7 @@ struct TableShowcase: View {
                 let aspect = Float(geometry.size.width / max(1, geometry.size.height))
                 let framing = track.id == "unicorn-bedroom" ? BedroomArt.framing(aspect: aspect)
                     : track.id == "garage-workshop" ? GarageArt.framing(aspect: aspect)
+                    : OutdoorArt.Setting(rawValue: track.id) != nil ? OutdoorArt.framing(track: track, aspect: aspect)
                     : KitchenFraming.showcase(overview: overview, aspect: aspect)
                 projection.scale = framing.scale
                 projection.scaleDirection = .vertical

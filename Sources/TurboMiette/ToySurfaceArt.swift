@@ -57,7 +57,7 @@ enum ToySurfaceArt {
 
     static func blueWorkshopResin() -> PhysicallyBasedMaterial {
         var m = painted("Blue workshop resin flakes", size: 512, roughness: 0.73, coat: 0.10) { c, size in
-            c.setFillColor(red: 0.17, green: 0.43, blue: 0.64, alpha: 1)
+            c.setFillColor(red: 0.32, green: 0.45, blue: 0.53, alpha: 1)
             c.fill(CGRect(x: 0, y: 0, width: size, height: size))
             var random = PaintRandom(seed: 319)
             for _ in 0..<2900 {

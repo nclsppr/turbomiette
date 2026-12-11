@@ -100,6 +100,16 @@ enum GarageArt {
         for z in [y - 0.30, y + 0.30] {
         box(world, [2.10, 0.10, 0.035], [x, 0.80, z], yellow, kind: .metal)
         }
+        // A replaceable end-grain edging protects the worktop; the steel
+        // washers and black cross slots catch the workshop light from below.
+        for edge in [-1.0, 1.0] {
+            box(world, [0.014,0.043,0.69], [x+edge*1.092,0.876,y], 0x9C603B, kind: .wood, roughness: 0.77)
+            for n in 0..<6 {
+                let px = x-0.94+Double(n)*0.374
+                cylinder(world, radius: 0.009, height: 0.0014, position: [px,0.901,y+edge*0.32], color: 0xC6B599, kind: .metal, roughness: 0.41, metallic: 0.78)
+                box(world,[0.012,0.0007,0.0016],[px,0.902,y+edge*0.32],0x725F4F,kind:.metal)
+            }
+        }
         // Rolled-steel apron and the two bolted mounting plates locate the
         // workbench from wheel height. Everything attaches to the existing legs.
         box(world, [2.12, 0.027, 0.016], [x, 0.843, y + 0.332], steel, kind: .metal,
@@ -301,11 +311,15 @@ enum GarageArt {
             position: [0, 0.192, 0], color: 0x505966, kind: .rubber)
         _ = ring(item, outer: inner + 0.017, inner: inner, height: 0.006,
             position: [0, 0.193, 0], color: 0x545C67, kind: .rubber)
+        for side in 0..<2 {
+            let rimRadius = outer * (side == 0 ? 0.74 : 0.83)
+            _ = ring(item, outer: rimRadius, inner: rimRadius-0.0035, height: 0.0025, position: [0,0.191,0], color: 0x454947, kind: .rubber)
+        }
         for index in 0..<40 {
             let angle = Double(index) * .pi / 20
             let tread = box(item, [0.035, 0.16, 0.005], [cos(angle) * (outer + 0.0005), 0.09, sin(angle) * (outer + 0.0005)],
                 0x151E29, kind: .rubber, roughness: 0.94)
-            tread.orientation = simd_quatf(angle: Float(-angle + .pi / 2), axis: [0, 1, 0])
+            tread.orientation = simd_quatf(angle: Float(-angle + .pi / 2), axis: [0, 1, 0]) * simd_quatf(angle: index.isMultiple(of: 2) ? 0.17 : -0.17, axis: [0, 0, 1])
         }
     }
 

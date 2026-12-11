@@ -9,9 +9,17 @@ const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function studioEnvironment(track) {
-  const values = { breakfast: [1, .49, .21], 'unicorn-bedroom': [.73, .37, .82], 'garage-workshop': [.28, .54, .76] };
-  const bounceColor = values[track];
+const lighting = {
+  breakfast: { bounce: [.12,.37,.46], sky: '#cbe0e6', sun: '#ffe7bd', direction: [-.95,1.28,-.66] },
+  'unicorn-bedroom': { bounce: [.48,.14,.40], sky: '#d5c7e9', sun: '#ffe8da', direction: [.58,1.52,-.86] },
+  'garage-workshop': { bounce: [.12,.26,.48], sky: '#73889e', sun: '#ffdcb2', direction: [-.58,1.13,.95] },
+  'sandbox-square': { outdoor: true, bounce: [.44,.37,.19], sky: '#9cc9d9', sun: '#ffe7bd', direction: [-.80,1.53,-.55] },
+  'forest-picnic': { outdoor: true, bounce: [.30,.38,.22], sky: '#c6d6c1', sun: '#ffe3ae', direction: [-1.12,1.27,.55] },
+  'christmas-garden': { outdoor: true, night: true, bounce: [.27,.36,.53], sky: '#465977', sun: '#dee7ff', direction: [.69,1.45,-1.02] },
+};
+
+function studioEnvironment(profile) {
+  const bounceColor = profile.bounce;
   const w = 256, h = 128;
   const pixels = new Uint16Array(w * h * 4);
   // Linear radiance from the same window, mullions and strip lights as StudioLighting.swift.
@@ -20,6 +28,12 @@ function studioEnvironment(track) {
     const v = 1 - y / (h - 1);
     for (let x = 0; x < w; x++) {
       const u = x / w, i = 4 * (y * w + x);
+      if (profile.outdoor) {
+        const glow = lobe(u,v,.23,.33,.09,.09,2) * 4, horizon = Math.exp(-(((v-.48)/.17)**2)), day = profile.night ? .45 : 1;
+        for (let k=0; k<3; k++) pixels[i+k] = T.DataUtils.toHalfFloat(bounceColor[k]*.65 + [.32,.43,.60][k]*(1-v)*day + [.72,.64,.48][k]*horizon*day + [1,.88,.72][k]*glow);
+        pixels[i+3] = T.DataUtils.toHalfFloat(1);
+        continue;
+      }
       const window = lobe(u, v, .22, .34, .095, .15, 8) * Math.min(1, Math.abs(u - .22) / .007) * Math.min(1, Math.abs(v - .34) / .012) * 7.6;
       const softbox = 2.2 * lobe(u, v, .51, .31, .042, .16, 8);
       const strip = 1.3 * lobe(u, v, .84, .45, .022, .20, 4);
@@ -141,10 +155,11 @@ export async function makeRaceRenderer(canvas) {
     const models = await raceAssets(state, mode);
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
-    scene.background = new T.Color(state.track === 'garage-workshop' ? '#73889e' : state.track === 'unicorn-bedroom' ? '#d5c7e9' : '#cbe0e6');
-    scene.environment = studioEnvironment(state.track);
+    const profile = lighting[state.track];
+    scene.background = new T.Color(profile.sky);
+    scene.environment = studioEnvironment(profile);
     scene.environmentIntensity = .85;
-    const keyLight = new T.DirectionalLight(state.track === 'garage-workshop' ? '#ffe2ba' : '#fff1db', 2.0);
+    const keyLight = new T.DirectionalLight(profile.sun, 2.0);
     keyLight.castShadow = !lightProfile;
     keyLight.shadow.mapSize.set(1024, 1024);
     Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
@@ -157,6 +172,9 @@ export async function makeRaceRenderer(canvas) {
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
       if (state.mode === 'freeLaps' && key(node).startsWith('zonerouteguide')) node.visible = false;
+    });
+    track.traverse(node => {
+      if (/^zone(flatart|routeguide)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
     const cars = new Map();
@@ -216,7 +234,7 @@ export async function makeRaceRenderer(canvas) {
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
     current = { scene, cars, enclosures, marker, ghost, cockpit, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
-      keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
+      keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
   }
@@ -284,7 +302,7 @@ export async function makeRaceRenderer(canvas) {
     marker.visible = !driverView && !player.falling && !player.eliminated;
     marker.position.set(player.x / 100, player.height + .025, -player.y / 100);
     const shadowX = Math.round(c.x * 32) / 32, shadowZ = Math.round(c.z * 32) / 32;
-    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.set(shadowX - 10, c.y + 25, shadowZ - 13);
+    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.copy(keyLight.target.position).add(current.keyDirection);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }

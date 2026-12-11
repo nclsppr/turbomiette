@@ -20,7 +20,7 @@ turbomiette_pbr_assets() {
 from pathlib import Path
 import json,sys
 root,provenance=Path(sys.argv[1]),Path(sys.argv[2])
-paths=sorted(p for p in root.rglob('*') if p.is_file() and (p.suffix.lower()=='.png' or p.name=='Contents.json'))
+paths=sorted(p for p in root.rglob('*') if p.is_file() and (p.suffix.lower() in ('.png','.jpg') or p.name=='Contents.json'))
 assert any(p.suffix.lower()=='.png' for p in paths), 'SurfaceTextures contains no PNG maps'
 for contents in root.glob('*.dataset/Contents.json'):
     records=json.loads(contents.read_text()).get('data',[])

@@ -28,6 +28,12 @@ enum WorldArt {
     }
 
     static func makeTable(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
+        if let setting = OutdoorArt.Setting(rawValue: track.id) {
+            let world = OutdoorArt.makeWorld(track: track, setting: setting)
+            addCheckpointGates(to: world, track: track)
+            world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
+            return world
+        }
         if track.id == "unicorn-bedroom" {
             let world = BedroomArt.makeWorld(track: track, showRoute: showRoute)
             addCheckpointGates(to: world, track: track)
@@ -662,6 +668,7 @@ enum WorldArt {
             torus(body, radius: 0.327, tube: 0.008, at: [0, 0.31, 0], color: 0x04BFDE, roughness: 0.26)
         case "cereal":
             torus(object, radius: 0.335, tube: 0.16, at: [0, 0.16, 0], color: 0xD9A34F, roughness: 0.9)
+                .model?.materials = [SurfaceCraft.material(.cereal, repeatCount: [4, 1])]
             for index in 0..<11 {
                 let angle = Float(index) * .pi * 2 / 11
                 sphere(object, size: [0.064, 0.022, 0.039], at: [cos(angle) * 0.335, 0.313, sin(angle) * 0.335], color: index % 2 == 0 ? 0xEAC16E : 0xBC833C, roughness: 1)
@@ -669,15 +676,17 @@ enum WorldArt {
         case "spoon":
             sphere(object, size: [0.37, 0.056, 0.88], at: [-0.306, 0.045, 0], color: 0xB8C7CC, roughness: 0.21, metallic: 0.78)
             sphere(object, size: [0.30, 0.02, 0.69], at: [-0.318, 0.076, 0], color: 0xDCE3E0, roughness: 0.17, metallic: 0.82)
-            box(object, size: [0.66, 0.027, 0.22], at: [0.13, 0.055, 0], color: 0xBACBD0, roughness: 0.23, metallic: 0.8)
+            box(object, size: [0.66, 0.027, 0.22], at: [0.13, 0.055, 0], color: 0xBACBD0, roughness: 0.23, metallic: 0.8, surface: .metal)
             sphere(object, size: [0.14, 0.03, 0.29], at: [0.43, 0.055, 0], color: 0xBACBD0, roughness: 0.23, metallic: 0.8)
         case "butter":
             sphere(object, size: [1.12, 0.05, 1.20], at: [0, 0.035, 0], color: 0x77D7F1, roughness: 0.2)
             box(object, size: [0.80, 0.23, 0.70], at: [0, 0.16, 0], color: 0xF3D477, roughness: 0.42)
+                .model?.materials = [SurfaceCraft.material(.butter)]
             box(object, size: [0.76, 0.012, 0.66], at: [0, 0.276, 0], color: 0xFFE49A, roughness: 0.36)
             for x: Float in [-0.15, 0.10, 0.26] { box(object, size: [0.006, 0.003, 0.57], at: [x, 0.284, 0], color: 0xEACA72, roughness: 0.54, rounded: false) }
         case "sugar":
             box(object, size: [0.91, 0.83, 0.91], at: [0, 0.415, 0], color: 0xF2F0DE, roughness: 0.97)
+                .model?.materials = [SurfaceCraft.material(.sugar, repeatCount: [2, 2])]
             for index in 0..<23 {
                 let x = Float(index * 17 % 79) / 100 - 0.39
                 let z = Float(index * 31 % 79) / 100 - 0.39
@@ -760,8 +769,9 @@ enum WorldArt {
             marker.orientation = simd_quatf(angle: angle, axis: [0, 1, 0])
             parent.addChild(marker)
             let width = Float(gate.width) * 0.01
-            let height: Float = 0.80 // A ten-centimetre toy, above every car.
-            let postRadius: Float = 0.036
+            let outdoor = OutdoorArt.Setting(rawValue: track.id) != nil
+            let height: Float = outdoor ? 1.22 : 0.80
+            let postRadius: Float = outdoor ? 0.075 : 0.036
             let side = TMVector(x: -gate.forward.y, y: gate.forward.x)
             for sign: Float in [-1, 1] {
                 let lateral = sign * (width / 2 + postRadius)
@@ -770,15 +780,26 @@ enum WorldArt {
                 cylinder(marker, radius: postRadius * 2.1, height: 0.030,
                          at: [0, footHeight + 0.015, lateral], color: ink, roughness: 0.36)
                 cylinder(marker, radius: postRadius, height: height - footHeight,
-                         at: [0, (height + footHeight) / 2, lateral], color: porcelain, roughness: 0.28)
+                         at: [0, (height + footHeight) / 2, lateral], color: outdoor ? color : porcelain, roughness: 0.28)
                 for band in 0..<4 {
                     cylinder(marker, radius: postRadius + 0.001, height: 0.07,
-                             at: [0, height - 0.13 - Float(band) * 0.16, lateral], color: color, roughness: 0.25)
+                             at: [0, height - 0.13 - Float(band) * 0.16, lateral], color: outdoor ? porcelain : color, roughness: 0.25)
                 }
                 sphere(marker, size: [0.11, 0.11, 0.11], at: [0, height, lateral], color: color, roughness: 0.2)
             }
-            box(marker, size: [0.095, 0.075, width + postRadius * 2], at: [0, height, 0], color: color, roughness: 0.25)
-            box(marker, size: [0.099, 0.015, width + postRadius * 2], at: [0, height - 0.025, 0], color: ink, roughness: 0.3)
+            if outdoor {
+                // A coloured tubular arch is visible at wheel height against trees or snow.
+                let count = 18, span = width / 2 + postRadius
+                for segment in 0..<count {
+                    let a = Float(segment) * .pi / Float(count), b = Float(segment+1) * .pi / Float(count)
+                    let start = SIMD3<Float>(0, height + 0.37 * sin(a), span * cos(a))
+                    let end = SIMD3<Float>(0, height + 0.37 * sin(b), span * cos(b))
+                    rod(marker, from: start, to: end, radius: postRadius * 1.3, color: finish && segment.isMultiple(of: 3) ? ink : color)
+                }
+            } else {
+                box(marker, size: [0.095, 0.075, width + postRadius * 2], at: [0, height, 0], color: color, roughness: 0.25)
+                box(marker, size: [0.099, 0.015, width + postRadius * 2], at: [0, height - 0.025, 0], color: ink, roughness: 0.3)
+            }
             // A top-facing number stays upright in the race camera on every
             // orientation, including the garage's rotated scenery coordinates.
             // Put the number beside the opening so it never hides a car as
@@ -789,6 +810,7 @@ enum WorldArt {
             box(marker, size: [0.065, 0.055, 0.30], at: [0, height, badgeSide * (width / 2 + 0.15)], color: color, roughness: 0.25)
             let badge = Entity()
             badge.position = [0, height + 0.045, badgeSide * (width / 2 + 0.30)]
+            if outdoor { badge.scale = [1.32, 1.32, 1.32] }
             badge.orientation = simd_quatf(angle: -angle, axis: [0, 1, 0])
             marker.addChild(badge)
             cylinder(badge, radius: finish ? 0.34 : 0.25, height: 0.042, at: [0, 0, 0], color: ink, roughness: 0.25)
@@ -842,6 +864,7 @@ enum WorldArt {
             if let hazard = track.hazards.last(where: { $0.contains(point) }) {
                 let width = Float(hazard.size.x) * 0.01
                 switch hazard.kind {
+                case .wood, .cloth, .ice: markerHeight = Float(track.elevation(at: point)) * 0.01 + 0.022
                 case .jam: markerHeight = 0.025 + width * 0.026
                 case .coffee, .oil: markerHeight = 0.025 + width * 0.007
                 case .toast: markerHeight = 0.025 + width * 0.12

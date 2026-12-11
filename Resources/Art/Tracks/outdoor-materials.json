@@ -1,0 +1,80 @@
+{
+  "tool": "OpenAI built-in ImageGen",
+  "generated": "2026-12-11",
+  "usage": "Original generated bitmap art; cropped from three source atlases and compressed as JPEG in Xcode data assets. The web exporter emits shared colour textures from the same pixels.",
+  "atlases": [
+    {
+      "name": "Panoramas",
+      "promptSummary": "Three landscape strips: sunny French playground park, a sunlit woodland and a blue-hour snowy cottage garden with golden string lights. Distant environment only, viewed from the seat of a die-cast car. Warm miniature-racing key art, no racers or arches. Each strip mirrored once horizontally to join at the back of the dome.",
+      "assets": [
+        {
+          "name": "SquareHorizon",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SquareHorizon.dataset/SquareHorizon.jpg",
+          "sha256": "ae91d0377beaa80d2013e631b2e41c2b5fa95aaf4f20a616d0eebbf85953fcba"
+        },
+        {
+          "name": "ForestHorizon",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/ForestHorizon.dataset/ForestHorizon.jpg",
+          "sha256": "6dadffa4aee327be09a361c1e8456a909f9b9db1d4154050e1a1701530ea4964"
+        },
+        {
+          "name": "GardenHorizon",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/GardenHorizon.dataset/GardenHorizon.jpg",
+          "sha256": "cef46d130d24693942fa7acac79882a9ee983a163253168d637df597ac06d83c"
+        }
+      ]
+    },
+    {
+      "name": "Grounds",
+      "promptSummary": "Four orthographic PBR colour tiles: honey playground sand with shallow wheel marks; leaf litter and woodland soil; blue-white wind-carved snow; moss, meadow grass and clover. Even lighting.",
+      "assets": [
+        {
+          "name": "SquareSand",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SquareSand.dataset/SquareSand.jpg",
+          "sha256": "7f0102ecf4f5f0dfcc46792e1e8bbf5a31fe087a89d97005a92639710600fe83"
+        },
+        {
+          "name": "ForestSoil",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/ForestSoil.dataset/ForestSoil.jpg",
+          "sha256": "9e211d01e8c1b02c7416fc43cb0eaa343642f303e73dfd6cabde5a4e7152bf43"
+        },
+        {
+          "name": "GardenSnow",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/GardenSnow.dataset/GardenSnow.jpg",
+          "sha256": "63b052f8705ac092adb62edaf82d3b1a4942adbb83f6465a0aeb2b73c68c9dad"
+        },
+        {
+          "name": "MeadowGrass",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/MeadowGrass.dataset/MeadowGrass.jpg",
+          "sha256": "ec5c67d9d05bb5e7256c576c14d7efdfd00d95378a4f819db6cc96e65501e8f0"
+        }
+      ]
+    },
+    {
+      "name": "Objects",
+      "promptSummary": "Four PBR colour tiles: honey willow picnic basket weave; dark Nordmann fir needles with a dusting of snow; layered broadleaf canopy; fissured vertical oak bark. Even lighting.",
+      "assets": [
+        {
+          "name": "PicnicWicker",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/PicnicWicker.dataset/PicnicWicker.jpg",
+          "sha256": "671cdbc72da6f63d5c572890ca84d9dca09e375d1848a77a2f32dfb8176fd7e6"
+        },
+        {
+          "name": "FirNeedles",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/FirNeedles.dataset/FirNeedles.jpg",
+          "sha256": "28a9ed5a2f686809cf4571092d0ebbd66d26f8772f627ac33c0ef53a2a506af7"
+        },
+        {
+          "name": "CanopyLeaves",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/CanopyLeaves.dataset/CanopyLeaves.jpg",
+          "sha256": "80febebeb80e1b93c5c823ef445166a4432f0b96e3e0c6d35ed20d56b7c75b42"
+        },
+        {
+          "name": "OakBark",
+          "path": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/OakBark.dataset/OakBark.jpg",
+          "sha256": "4f0aced37daec98c6fd72ad47439c6c7ea6c3918a22aecee6b2db562607511ae"
+        }
+      ]
+    }
+  ]
+}
