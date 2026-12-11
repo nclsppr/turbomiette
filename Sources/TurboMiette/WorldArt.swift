@@ -51,10 +51,11 @@ enum WorldArt {
                 let cx = (cutsX[x] + cutsX[x + 1]) / 2
                 let cz = (cutsZ[z] + cutsZ[z + 1]) / 2
                 guard !track.gaps.contains(where: { $0.contains(TMVector(x: Double(cx * 100), y: Double(cz * 100))) }) else { continue }
-                SurfaceMaterials.box(world,
+                let top = SurfaceMaterials.box(world,
                     sizeWorld: [cutsX[x + 1] - cutsX[x], Float(HouseholdScale.world(meters: KitchenLayout.tableThickness)), cutsZ[z + 1] - cutsZ[z]],
                     origin: [cx, -Float(HouseholdScale.world(meters: KitchenLayout.tableThickness)) / 2 - 0.004, -cz],
                     kind: .oak, name: "Continuous oak tabletop around physical gaps")
+                top.model?.materials = [SurfaceMaterials.breakfastOak()]
             }
         }
         // The calibrated oak maps supply the grain. Extra painted grain or
@@ -236,7 +237,9 @@ enum WorldArt {
         sphere(head, size: [0.040, 0.067, 0.102], at: [0.061, 0.012, 0], color: 0xECC29D, roughness: 0.62)
         for side: Float in [-1, 1] {
             sphere(head, size: [0.017, 0.045, 0.061], at: [0.077, 0.033, side * 0.027], color: 0x102044, roughness: 0.26)
-            sphere(head, size: [0.012, 0.032, 0.047], at: [0.085, 0.035, side * 0.027], color: 0x153E67, roughness: 0.10, metallic: 0.35)
+            sphere(head, size: [0.012, 0.032, 0.047], at: [0.085, 0.035, side * 0.027], color: 0x295178, roughness: 0.20, metallic: 0.22)
+            let gleam = sphere(head, size: [0.0015, 0.003, 0.024], at: [0.091, 0.041, side * 0.027], color: 0xADF0F4, roughness: 0.24)
+            gleam.orientation = simd_quatf(angle: side * 0.16, axis: [1, 0, 0])
             sphere(car, size: [0.026, 0.025, 0.027], at: [0.025, 0.258, side * 0.036], color: pink, roughness: 0.27)
             rod(car, from: [-0.060, 0.242, side * 0.052], to: [0.019, 0.253, side * 0.038], radius: 0.015, color: cyan)
         }
@@ -255,7 +258,7 @@ enum WorldArt {
             let center = SIMD2<Float>(-0.025, 0.060)
             let outline: [SIMD2<Float>] = (0..<10).map { point in
                 let angle = Float(point) * .pi / 5 + .pi / 2
-                let radius: Float = point % 2 == 0 ? 0.030 : 0.013
+                let radius: Float = point % 2 == 0 ? 0.035 : 0.015
                 return center + SIMD2<Float>(cos(angle), sin(angle)) * radius
             }
             // Subdivide before projecting so the sticker follows the curved
@@ -630,6 +633,7 @@ enum WorldArt {
         case "cup", "mug":
             let body = Entity(); body.position.x = -0.07; object.addChild(body)
             lathe(body, profile: [(0, 0.01), (0.28, 0.01), (0.32, 0.08), (0.355, 0.6), (0.349, 0.635), (0.321, 0.642), (0.307, 0.61), (0.28, 0.11), (0, 0.09)], color: porcelain, roughness: 0.17, surface: .ceramic)
+            if let cup = body.children.first as? ModelEntity { cup.model?.materials = [ToySurfaceArt.breakfastCeramic()] }
             let drink = LiquidSurfaces.drink(radius: 0.302)
             drink.position = [0, 0.585, 0]; body.addChild(drink)
             let handle = torus(object, radius: 0.155, tube: 0.044, at: [0.333, 0.355, 0], color: porcelain, roughness: 0.18)
@@ -666,13 +670,7 @@ enum WorldArt {
         case "jam", "coffee":
             object.addChild(LiquidSurfaces.spill(kind == "jam" ? .jam : .coffee))
         case "toast":
-            box(object, size: [0.95, 0.070, 0.91], at: [0, 0.04, 0], color: 0xAF733E, roughness: 0.88)
-            box(object, size: [0.84, 0.028, 0.79], at: [0, 0.085, 0], color: 0xE3B670, roughness: 0.94)
-            for index in 0..<32 {
-                let x = Float(index * 29 % 74) / 100 - 0.37
-                let z = Float(index * 13 % 70) / 100 - 0.35
-                sphere(object, size: [0.013 + Float(index % 3) * 0.006, 0.003, 0.019], at: [x, 0.100, z], color: index % 4 == 0 ? 0xA9743F : 0xCD9B55, roughness: 1)
-            }
+            object.addChild(ToySurfaceArt.breakfastToast())
             let pat = box(object, size: [0.30, 0.025, 0.29], at: [0.055, 0.113, -0.02], color: 0xF8D87C, roughness: 0.45)
             pat.orientation = simd_quatf(angle: 0.17, axis: [0, 1, 0])
         case "ruler":
@@ -701,7 +699,7 @@ enum WorldArt {
     }
 
     private static func makeHelmet(parent: Entity, index: Int, at position: SIMD3<Float>, color: UInt32) {
-        let head = Entity(); head.position = position; parent.addChild(head)
+        let head = Entity(); head.name = "Driver head"; head.position = position; parent.addChild(head)
         sphere(head, size: [0.135, 0.145, 0.135], at: [0, 0.021, 0], color: color, roughness: 0.3)
         sphere(head, size: [0.041, 0.069, 0.099], at: [0.060, 0.012, 0], color: index == 1 ? 0x9D775B : 0xE3B187, roughness: 0.64)
         box(head, size: [0.018, 0.032, 0.116], at: [0.076, 0.031, 0], color: index == 1 ? 0x58B6C4 : 0x343947, roughness: 0.17)

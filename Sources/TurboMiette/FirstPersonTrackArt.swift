@@ -48,7 +48,7 @@ enum FirstPersonTrackArt {
             let roomWidth = maxX - minX, roomDepth = frontZ - backZ
             let floor = Float(KitchenLayout.floorHeight) * 0.01
             let height = Float(HouseholdScale.world(meters: KitchenLayout.roomHeight))
-            let wall = HouseholdMaterials.material(kind: .paper, color: 0xF4F7F2, roughness: 0.90, repeatCount: [10, 5])
+            let wall = HouseholdMaterials.material(kind: .paper, color: 0xF0E7CD, roughness: 0.90, repeatCount: [10, 5])
             for x in [minX - 0.32, maxX + 0.32] {
                 box(group, [0.60, height, roomDepth], [x, floor + height / 2, (frontZ + backZ) / 2], wall)
             }

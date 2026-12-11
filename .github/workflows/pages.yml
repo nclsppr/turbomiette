@@ -1,0 +1,62 @@
+name: Turbo Miette Web
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Test the racing rules
+        run: swift test
+      - name: Install the matching Swift WebAssembly SDK
+        run: >
+          swift sdk install
+          https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
+          --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+      - name: Install web dependencies
+        run: npm ci --prefix web
+      - name: Compile the shared simulation
+        run: npm --prefix web run build:wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swift-wasm
+          path: web/public/runtime/race.wasm
+          retention-days: 7
+      - name: Compare native and browser race replays
+        run: npm --prefix web test
+      - name: Bundle the web game
+        run: npm --prefix web run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  publish:
+    needs: qualify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages-production
+      cancel-in-progress: false
+    steps:
+      - name: Publish the qualified build
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -33,8 +33,8 @@ enum StudioLighting {
             }
         }
         var sunColor: UInt32 { self == .garage ? 0xFFE2BA : self == .bedroom ? 0xFFF1E5 : 0xFFEACB }
-        var sunPower: Float { self == .garage ? 1950 : self == .bedroom ? 1900 : 2100 }
-        var windowPower: Float { self == .garage ? 7.5 : self == .bedroom ? 7.0 : 8.0 }
+        var sunPower: Float { self == .garage ? 1660 : self == .bedroom ? 1640 : 1830 }
+        var windowPower: Float { self == .garage ? 6.4 : self == .bedroom ? 5.9 : 6.8 }
     }
 
     private static func room(in root: Entity) -> Room {
@@ -63,13 +63,19 @@ enum StudioLighting {
             sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
             sun.shadow?.cascades = .fixed(3, bias: 0.35)
         }
-        sun.look(at: target, from: target + [-radius * 0.65, radius * 1.8, -radius * 0.85], relativeTo: nil)
+        let keyDirection: SIMD3<Float> = switch room {
+        case .kitchen: [-0.95, 1.28, -0.66]
+        case .bedroom: [0.58, 1.52, -0.86]
+        case .garage: [-0.58, 1.13, 0.95]
+        case .studio: [-0.65, 1.8, -0.85]
+        }
+        sun.look(at: target, from: target + keyDirection * radius, relativeTo: nil)
         root.addChild(sun)
 
         let fill = DirectionalLight()
         fill.name = "Turbo Miette fill light"
         fill.light.color = color(room == .bedroom ? 0xE5D9FF : 0xC3DEFF)
-        fill.light.intensity = 260
+        fill.light.intensity = room == .garage ? 200 : 235
         fill.look(at: target, from: target + [radius, radius, -radius], relativeTo: nil)
         root.addChild(fill)
         // Local coloured bounce gives the toys a readable warm/cool separation.
@@ -218,7 +224,7 @@ enum StudioLighting {
                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
             do {
-                let texture = try TextureResource(image: cgImage, withName: "Soft contact opacity", options: .init(semantic: .color))
+                let texture = try artTexture(image: cgImage, withName: "Soft contact opacity", options: .init(semantic: .color))
                 var value = UnlitMaterial()
                 value.color = .init(tint: .white, texture: .init(texture))
                 value.blending = .transparent(opacity: .init(floatLiteral: 1))

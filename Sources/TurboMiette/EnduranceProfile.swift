@@ -1,0 +1,33 @@
+import Darwin
+import Foundation
+import TurboMietteCore
+
+/// Opt-in local measurements for a continuous demo race. The normal game never records samples.
+@MainActor
+final class EnduranceProfile {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--endurance") && ProcessInfo.processInfo.arguments.contains("--demo")
+    static let shared = EnduranceProfile()
+    private var intervals: [Double] = []
+    private var elapsed = 0.0
+
+    func frame(dt: Double, engine: RaceEngine) {
+        guard dt.isFinite, dt > 0 else { return }
+        intervals.append(dt * 1000)
+        elapsed += dt
+        guard elapsed >= 10 else { return }
+        let sorted = intervals.sorted()
+        var vm = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: vm) / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &vm) { ptr in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        let footprint = result == KERN_SUCCESS ? Int(vm.phys_footprint >> 20) : -1
+        let stats = String(format: "fps=%.2f p95_ms=%.2f", Double(intervals.count) / elapsed, sorted[Int(Double(sorted.count - 1) * 0.95)])
+        let line = "TM_PROFILE track=\(engine.track.id) phase=\(engine.phase.rawValue) \(stats) footprint_mib=\(footprint) thermal=\(ProcessInfo.processInfo.thermalState.rawValue)\n"
+        FileHandle.standardOutput.write(Data(line.utf8))
+        elapsed = 0
+        intervals.removeAll(keepingCapacity: true)
+    }
+}

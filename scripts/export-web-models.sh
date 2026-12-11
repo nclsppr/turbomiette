@@ -1,0 +1,59 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+source scripts/pbr-assets.sh
+turbomiette_pbr_assets "$PWD"
+cache="$PWD/.build/web-model-export"
+mkdir -p "$cache"
+arch="$(uname -m)"
+xcrun swiftc -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
+    -target "$arch-apple-macos15.0" Sources/TurboMietteCore/*.swift \
+    -emit-module-path "$cache/TurboMietteCore.swiftmodule" -o "$cache/libTurboMietteCore.dylib"
+art_sources=(Sources/TurboMiette/{ArtTexture,BedroomArt,CockpitArt,FirstPersonTrackArt,GarageArt,HouseholdMaterials,KitchenScene,LiquidSurfaces,MaliaCarArt,RacingCarPolish,StudioLighting,SurfaceMaterials,SurfaceTextureGeometry,ToySurfaceArt,TrackArtPolish,WorldArt}.swift)
+xcrun swiftc -O -whole-module-optimization -num-threads 2 -swift-version 6 -parse-as-library -D RACE_RENDER_CAPTURE -D WEB_ASSET_EXPORT \
+    -target "$arch-apple-macos15.0" -I "$cache" -L "$cache" -lTurboMietteCore \
+    -Xlinker -rpath -Xlinker "$cache" "${art_sources[@]}" scripts/export-web-models.swift -o "$cache/export"
+destination="${1:-web/public/models}"
+"$cache/export" "$cache/raw"
+mkdir -p "$destination"/{tracks,cars,cockpits,textures}
+# Only resources referenced by a released GLB are copied, after optimization.
+# The shared source-image registry also sees Apple-only textures at build time.
+# Preserve the runtime joints and the one-metre culling groups. glTF keeps
+# shared textures external and uses MeshoptDecoder, bundled with Three.js.
+for kind in tracks cars cockpits; do
+    for model in "$cache/raw/$kind/"*.glb; do
+        final="$destination/$kind/$(basename "$model")"
+        npm exec --yes --package=gltfpack@1.3.0 -- gltfpack -i "$model" -o "$final.tmp.glb" -tr -kn -mi -cc -ce ext -vp 16 -si 0.65 -se 0.0007
+        mv "$final.tmp.glb" "$final"
+    done
+done
+
+python3 - "$cache/raw" "$destination" <<'PYTHON'
+import json
+from pathlib import Path
+import shutil
+import struct
+import sys
+
+source, output = map(Path, sys.argv[1:])
+used = set()
+for asset in sorted(output.glob('*/*.glb')):
+    data = asset.read_bytes()
+    magic, version, total, json_size, header = struct.unpack_from('<5I', data)
+    assert (magic, version, total, header) == (0x46546C67, 2, len(data), 0x4E4F534A), asset
+    doc = json.loads(data[20:20+json_size])
+    assert 'EXT_meshopt_compression' in doc['extensionsRequired'], asset
+    names = {node.get('name', '') for node in doc['nodes']}
+    if asset.parent.name == 'cars':
+        assert sum(name.startswith('wheel-') for name in names) == 4, asset
+    if asset.parent.name == 'tracks':
+        assert 'CockpitEnclosure' in names and any(n.startswith('Zone ') for n in names), asset
+    for image in doc.get('images', []):
+        target = (asset.parent / image['uri']).resolve()
+        target.relative_to((output/'textures').resolve())
+        used.add(target.name)
+for filename in sorted(used):
+    shutil.copyfile(source/'textures'/filename, output/'textures'/filename)
+print(f'Validated models, preserved pivots and {len(used)} shared material maps.')
+PYTHON

@@ -117,17 +117,11 @@ enum BedroomArt {
         let quiltCenter = point(HouseholdScale.point(x: 0.65, y: 2.35), height: bed.startHeight)
         SurfaceMaterials.box(world, sizeWorld: [width - 0.02, 0.045, 11.2], origin: quiltCenter + [0, -0.005, 0],
             kind: .cotton, tint: navy, name: "Fuchsia cyan cobalt patchwork cotton duvet")
-        for row in 0..<8 {
-            for col in 0..<5 {
-                let pos = quiltCenter + SIMD3<Float>(Float(col - 2) * 1.42, 0.022, Float(row) * 1.38 - 4.86)
-                let patchColor = [pink, cyan, navy][(row + col / 2) % 3]
-                SurfaceMaterials.box(world, sizeWorld: [1.38, 0.012, 1.34], origin: pos,
-                    kind: .cotton, tint: patchColor, name: "Cotton jersey patch with metric weave")
-                if (row * 5 + col) % 6 == 0 { star(world, size: 0.27, position: pos + [0, 0.014, 0], color: 0xFFF3C9, normal: [0, 1, 0]) }
-            }
-        }
-        for fold in 0..<5 {
-            sphere(world, [width - 0.08, 0.045, 0.11], quiltCenter + [0, 0.02, Float(fold) * 2.1 - 4.6], pink, material: .fabric, repeats: [9, 1])
+        ToySurfaceArt.quilt(in: world, center: quiltCenter, colors: [pink, cyan, navy])
+        for patch in stride(from: 0, to: 40, by: 6) {
+            let x = Float(patch % 5 - 2) * 1.42
+            let z = Float(patch / 5) * 1.38 - 4.86
+            star(world, size: 0.27, position: quiltCenter + [x, 0.056, z], color: 0xFFEAB2, normal: [0, 1, 0])
         }
         // Small soft overhang at the foot: the full mattress is never disguised
         // as a square race platform, and both ramps meet its actual top.
@@ -215,6 +209,15 @@ enum BedroomArt {
             box(world, [halfPassage * 2, eave - gateHeight, wall],
                 c + [0, gateHeight + (eave - gateHeight) / 2, front * halfZ], cyan)
             box(world, [halfPassage * 2 + 0.15, 0.09, 0.12], c + [0, gateHeight, front * halfZ], yellow)
+            // A scalloped theatre valance turns the tunnel into the focal
+            // point of the toy house. Even its lowest edge clears the opening.
+            let valanceY = gateHeight + 0.19
+            box(world, [halfPassage * 2 + 0.20, 0.19, 0.13], c + [0, valanceY + 0.07, front * (halfZ + 0.025)], white)
+            for scallop in -3...3 {
+                let x = Float(scallop) * halfPassage / 3.6
+                sphere(world, [halfPassage * 0.37, 0.19, 0.13], c + [x, valanceY - 0.008, front * (halfZ + 0.065)],
+                       scallop.isMultiple(of: 2) ? 0xFFC665 : 0xFFF0C4)
+            }
             for side: Float in [-1, 1] {
                 box(world, [0.07, gateHeight, 0.12], c + [side * (halfPassage + 0.035), gateHeight / 2, front * halfZ], white)
             }

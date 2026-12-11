@@ -199,9 +199,9 @@ enum HouseholdMaterials {
         do {
             let name = "Household \(kind.rawValue)"
             let value = Maps(
-                albedo: try TextureResource(image: cgImage(albedo, color: true), withName: name + " albedo", options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
-                normal: try TextureResource(image: cgImage(normal, color: false), withName: name + " normal", options: .init(semantic: .normal, mipmapsMode: .allocateAndGenerateAll)),
-                roughness: try TextureResource(image: cgImage(rough, color: false), withName: name + " roughness", options: .init(semantic: .raw, mipmapsMode: .allocateAndGenerateAll)))
+                albedo: try artTexture(image: cgImage(albedo, color: true), withName: name + " albedo", options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
+                normal: try artTexture(image: cgImage(normal, color: false), withName: name + " normal", options: .init(semantic: .normal, mipmapsMode: .allocateAndGenerateAll)),
+                roughness: try artTexture(image: cgImage(rough, color: false), withName: name + " roughness", options: .init(semantic: .raw, mipmapsMode: .allocateAndGenerateAll)))
             maps[kind] = value
             return value
         } catch {

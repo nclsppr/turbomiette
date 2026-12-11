@@ -8,6 +8,8 @@ final class RaceWorld {
     let root = Entity()
     let camera = Entity()
     var cars: [String: Entity] = [:]
+    var showGhost = true
+    private var ghostCar: Entity?
     var reduceMotion = false
     var cameraMode: RaceCameraMode = .overview
     private(set) var effectiveCameraMode: RaceCameraMode = .overview
@@ -21,7 +23,7 @@ final class RaceWorld {
     private var cameraRoundNumber = 0
     private var cameraRecoveryCount = 0
     private var cameraSubjects: [TMVector] = []
-    private var wheels: [String: [Entity]] = [:]
+    private var vehicleMotion: [String: VehicleMotion] = [:]
     private var lampReferences: [String: (brake: Entity?, turbo: Entity?)] = [:]
     private var previousSpeeds: [String: Double] = [:]
     private var racingVFX: RacingVFX?
@@ -70,7 +72,7 @@ final class RaceWorld {
             car.name = racer.id
             root.addChild(car)
             cars[racer.id] = car
-            wheels[racer.id] = car.children.filter { $0.name.hasPrefix("wheel") }
+            vehicleMotion[racer.id] = VehicleMotion(car: car)
             lampReferences[racer.id] = (car.findEntity(named: RacingCarPolish.brakeLampsName),
                                        car.findEntity(named: RacingCarPolish.turboGlowName))
             let indicatorName = engine.track.id == "garage-workshop" ? "Garage under-bench indicator" : "Bedroom under-roof indicator"
@@ -84,6 +86,7 @@ final class RaceWorld {
             root.addChild(ring)
             shadows[racer.id] = ring
         }
+        prepareGhost(engine: engine)
         fireworks = RaceFireworks(root: root)
         racingVFX = RacingVFX(parent: root, racerIDs: engine.racers.map(\.id))
         StudioLighting.configureFinish(root: root, camera: camera)
@@ -171,6 +174,7 @@ final class RaceWorld {
     func sync(engine: RaceEngine, dt: Double) {
         if effectsRound != engine.roundNumber {
             effectsRound = engine.roundNumber
+            for motion in vehicleMotion.values { motion.reset() }
             celebratedRacers.removeAll(keepingCapacity: true)
             celebratedChampionship = false
             fireworks?.reset()
@@ -257,10 +261,11 @@ final class RaceWorld {
                     BedroomArt.updateIndicator(marker, at: racer.position, active: active)
                 }
             }
-            for child in wheels[racer.id] ?? [] {
-                child.orientation = simd_quatf(angle: Float(time * racer.speed * 0.08), axis: [0, 0, 1]) * simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+            if !engine.paused {
+                vehicleMotion[racer.id]?.update(racer: racer, dt: dt, reduceMotion: reduceMotion)
             }
         }
+        updateGhost(engine)
         racingVFX?.update(engine: engine, cars: cars, dt: dt, reduceMotion: reduceMotion, conserveEffects: conserveEffects)
         fireworks?.update(dt: dt, paused: engine.paused, reduceMotion: reduceMotion, conserveEffects: conserveEffects)
         if reduceMotion {
@@ -281,6 +286,39 @@ final class RaceWorld {
         }
     }
 
+    func prepareGhost(engine: RaceEngine) {
+        guard ghostCar == nil, engine.referenceTime != nil, let player = engine.player else { return }
+        let ghost = WorldArt.makeCar(driver: player.driver)
+        ghost.name = "Personal best ghost"
+        let material = UnlitMaterial(color: TMNativeColor(red: 0.40, green: 0.94, blue: 1, alpha: 1))
+        func tint(_ entity: Entity) {
+            if var model = entity.components[ModelComponent.self] {
+                model.materials = model.materials.map { _ in material }
+                entity.components.set(model)
+            }
+            for child in entity.children { tint(child) }
+        }
+        tint(ghost)
+        ghost.components.set(OpacityComponent(opacity: 0.32))
+        root.addChild(ghost)
+        ghostCar = ghost
+        ghostCar?.isEnabled = false
+    }
+
+    private func updateGhost(_ engine: RaceEngine) {
+        guard showGhost, let pose = engine.ghostPose, let player = engine.player,
+              pose.position.distance(to: player.position) > (effectiveCameraMode == .cockpit ? 53 : 12) else {
+            ghostCar?.isEnabled = false
+            return
+        }
+        let surface = engine.track.surface(at: pose.position)
+        let contact = surface == .ruler ? KitchenLayout.rulerContactHeight : surface == .toast ? KitchenLayout.toastContactHeight : 0
+        let height = engine.track.elevation(at: pose.position) * 0.01 + HouseholdScale.world(meters: contact) + pose.jumpHeight * 0.65
+        ghostCar?.isEnabled = true
+        ghostCar?.position = [Float(pose.position.x * 0.01), Float(height), Float(-pose.position.y * 0.01)]
+        ghostCar?.orientation = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
+    }
+
     private func resetCelebrationLighting() {
         celebrationExposure = 0
         guard installedExposure != 0 else { return }
@@ -296,7 +334,7 @@ final class RaceWorld {
     func effect(event: RaceEvent, engine: RaceEngine) -> Bool {
         guard !reduceMotion, let racer = engine.racers.first(where: { $0.id == event.racerID }) else { return false }
         if event.kind == .finishedRacer || event.kind == .roundWon {
-            let champion = event.kind == .roundWon && engine.phase == .finished
+            let champion = event.kind == .roundWon && engine.phase == .finished && engine.mode != .timeTrial
             guard event.kind == .roundWon || racer.isHuman else { return false }
             if champion {
                 guard !celebratedChampionship else { return false }
@@ -333,13 +371,14 @@ func addLighting(to root: Entity) {
 struct RaceRealityView: View {
     let session: GameSession
     var body: some View {
-        RealityView { [session] content in
+        RealityView { [session, world = session.world] content in
             content.camera = .virtual
-            session.world.camera.removeFromParent()
-            content.add(session.world.root)
-            content.add(session.world.camera)
-            await StudioLighting.prepareEnvironment(on: session.world.root)
-            session.world.prepareCockpitLighting()
+            world.camera.removeFromParent()
+            content.add(world.root)
+            content.add(world.camera)
+            await StudioLighting.prepareEnvironment(on: world.root)
+            guard !Task.isCancelled, world === session.world else { return }
+            world.prepareCockpitLighting()
             content.renderingEffects.motionBlur = .disabled
             content.renderingEffects.cameraGrain = .disabled
             content.renderingEffects.antialiasing = .multisample4X

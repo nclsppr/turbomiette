@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11193e">
+  <meta name="description" content="Huit pilotes miniatures, trois pièces à traverser. Joue à Turbo Miette dans ton navigateur.">
+  <title>Turbo Miette · Le garage</title>
+  <link rel="icon" type="image/webp" href="./art/lola.webp">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="garage">
+    <header class="mast">
+      <img class="brand" src="./art/title.webp" alt="Turbo Miette" width="640" height="480">
+      <h1>Le garage</h1>
+      <button id="help" class="outline" type="button">Commandes</button>
+    </header>
+    <div class="grid">
+      <section class="track-box" aria-label="Choix du circuit">
+        <div class="poster">
+          <img id="track-image" src="./art/breakfast.webp" alt="" width="1280" height="800">
+          <div class="track-caption"><p id="track-place">La cuisine</p><h2 id="track-name">Tartines en cavale</h2></div>
+        </div>
+        <div id="tracks" class="tracks" aria-label="Circuit"></div>
+      </section>
+      <section class="setup" aria-labelledby="pilot-name">
+        <div class="pilot-head">
+          <img id="pilot-image" src="./art/lola.webp" alt="" width="96" height="96">
+          <div><p class="label">Pilote</p><h2 id="pilot-name">Lola Pop</h2><p id="vehicle-name">La Popcornette</p></div>
+        </div>
+        <div id="drivers" class="drivers" aria-label="Choisir le pilote"></div>
+        <form id="config">
+          <label for="mode">Épreuve</label>
+          <select id="mode"><option value="championship">Championnat</option><option value="houseCup">Coupe de la maison</option><option value="timeTrial">Contre-la-montre</option></select>
+          <p id="mode-rule">Remporte trois manches pour gagner la coupe.</p>
+          <div class="selects"><div><label for="difficulty">Difficulté</label>
+            <select id="difficulty"><option value="picnic">Tartine tranquille</option><option value="espresso">Café serré</option></select></div>
+            <div><label for="view">Caméra</label><select id="view"><option value="overhead">Vue aérienne</option><option value="cockpit">Vue pilote</option></select></div></div>
+          <div class="options"><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>
+          <button id="go" class="primary" type="submit" disabled>Chargement…</button>
+          <p id="status" role="status" hidden></p>
+        </form>
+      </section>
+    </div>
+    <footer><span>Petites voitures. Grand bazar.</span><a href="https://github.com/nclsppr/turbomiette">Le projet sur GitHub ↗</a></footer>
+  </main>
+
+  <section id="race" aria-label="Course" hidden>
+    <canvas id="screen" aria-label="Circuit 3D" tabindex="0"></canvas>
+    <div class="hud">
+      <div class="timing"><strong id="hud-rank"></strong><span id="hud-lap"></span><span id="hud-gate"></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
+      <div class="race-actions"><button id="camera" aria-label="Changer de caméra">Vue</button><button id="pause">Pause</button></div>
+    </div>
+    <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
+    <div id="signal" aria-live="polite"></div>
+    <div class="boost-meter"><span>Turbo</span><meter id="meter" min="0" max="1" value="1">100 %</meter></div>
+    <div class="touch"><div><button data-input="left" aria-label="Gauche">◀</button><button data-input="right" aria-label="Droite">▶</button></div><div><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div></div>
+  </section>
+  <dialog id="panel" aria-labelledby="panel-title"><h2 id="panel-title"></h2><div id="panel-body"></div><div id="panel-actions"></div></dialog>
+  <script type="module" src="./src/ui.js"></script>
+</body></html>

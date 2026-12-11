@@ -102,7 +102,7 @@ enum SurfaceMaterials {
         do {
             func texture(_ role: String, semantic: TextureResource.Semantic) throws -> TextureResource {
                 let name = kind.assetPrefix + role
-                return try TextureResource(image: image(named: name, in: .main), withName: name,
+                return try artTexture(image: image(named: name, in: .main), withName: name,
                     options: .init(semantic: semantic, mipmapsMode: .allocateAndGenerateAll))
             }
             let value = try Maps(color: kind == .plaster ? nil : texture("Color", semantic: .color),
@@ -114,6 +114,28 @@ enum SurfaceMaterials {
             logger.error("PBR maps unavailable for \(kind.rawValue, privacy: .public); procedural fallback: \(error.localizedDescription, privacy: .public)")
             return nil
         }
+    }
+
+    /// Dairy-wax finish softens the grain across the starting grid while
+    /// retaining the original metric UVs, relief and roughness of the oak.
+    static func breakfastOak() -> PhysicallyBasedMaterial {
+        if let m = materials["breakfast wax finish"] { return m }
+        var m = material(.oak)
+        if let original = try? image(named: "SurfaceOakColor", in: .main),
+           let c = CGContext(data: nil, width: original.width, height: original.height, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+            let frame = CGRect(x: 0, y: 0, width: original.width, height: original.height)
+            c.draw(original, in: frame)
+            c.setFillColor(red: 0.79, green: 0.64, blue: 0.46, alpha: 0.34); c.fill(frame)
+            if let img = c.makeImage(), let texture = try? artTexture(image: img, withName: "Waxed breakfast oak",
+                options: .init(semantic: .color)), let originalColor = m.baseColor.texture {
+                m.baseColor.texture = .init(texture, sampler: originalColor.sampler)
+            }
+        }
+        m.clearcoat = .init(floatLiteral: 0.12); m.clearcoatRoughness = .init(floatLiteral: 0.42)
+        materials["breakfast wax finish"] = m
+        return m
     }
 
     private static func image(named name: String, in bundle: Bundle) throws -> CGImage {
