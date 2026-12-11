@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-11",
+  "device": "iPhone 17 Pro (Simulator)",
+  "iOS": "27.0",
+  "Xcode": "27.2",
+  "buildConfiguration": "Debug",
+  "baseRevision": "046167d5aaec46335bf0e88f47b77099c7159689",
+  "modifiedSourceBlobs": {
+    "Sources/TurboMiette/SpecialRaceResult.swift": "2895d5cb715224009c1b07fa99f7f31ec23d703e",
+    "Tests/TurboMietteUITests/TurboMietteUITests.swift": "49ede7a4d4e20145775aac9f1fde069adb295de9"
+  },
+  "result": "Passed",
+  "passedTests": 2,
+  "failedTests": 0,
+  "testsWallSeconds": {
+    "testHouseCupRebuildsTheCourseForTheSecondRoom": 69.963,
+    "testSelectTimeTrialAndDriveFromTheCircuitMenu": 28.41
+  },
+  "screenshots": [
+    "coupe-classement.webp",
+    "coupe-chambre-duel.webp"
+  ]
+}

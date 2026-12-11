@@ -63,6 +63,8 @@ struct SpecialRaceResult: View {
         .padding(16).frame(maxWidth: 500, maxHeight: 390).foregroundStyle(Palette.paper)
         .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.yellow, lineWidth: 2))
-        .padding(12).accessibilityIdentifier("specialRaceResult")
+        .padding(12)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("specialRaceResult")
     }
 }

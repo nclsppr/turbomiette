@@ -16,4 +16,6 @@ Dans Chrome 158 sur Mac, Malia a pris le départ en contre-la-montre dans la cha
 
 ## Appareils iOS et iPadOS
 
+Sur iPhone 17 Pro simulé avec iOS 27.0, les deux parcours XCUITest du 11 décembre 2026 passent. Le premier termine la cuisine en duel, actionne « Circuit suivant » et retrouve les équipages dans la chambre. Le second choisit le contre-la-montre dans le garage, tourne, met la course en pause et reprend. [Résultat Xcode](ios-simulator/race-modes.json) · [Classement dans la cuisine](ios-simulator/coupe-classement.webp) · [Départ dans la chambre](ios-simulator/coupe-chambre-duel.webp)
+
 L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.
