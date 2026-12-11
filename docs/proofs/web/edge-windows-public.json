@@ -1,0 +1,41 @@
+{
+  "url": "https://nclsppr.github.io/turbomiette/?renderer=webgl2&demo=1&quality=low",
+  "browser": "edge",
+  "platform": "win32",
+  "version": "158.0.4370.61",
+  "track": "breakfast",
+  "autopilot": true,
+  "viewport": {
+    "width": 640,
+    "height": 420
+  },
+  "softwareRequested": true,
+  "revision": "305cd619889628990c5a090e353a73f99cefa24f",
+  "garageReadyMs": 1434,
+  "clickToGoMs": 27427,
+  "graphics": {
+    "backend": "WebGL 2",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "sceneColors": {
+    "cockpit": 106,
+    "overhead": 87
+  },
+  "results": [
+    "Lola Pop · 0:36.28",
+    "Baron Beurre · 0:37.75",
+    "Rita Piment · 0:38.06",
+    "Malia Doux · 0:38.85"
+  ],
+  "laps": [
+    "Tour 1/3",
+    "Tour 2/3",
+    "Tour 3/3"
+  ],
+  "frames": 157,
+  "frameIntervalP95Ms": 1968.6999999999825,
+  "meanFps": 0.6099309185248841,
+  "transferredBytes": 7368774,
+  "backend": "WebGL 2",
+  "pass": true
+}

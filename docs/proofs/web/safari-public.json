@@ -1,0 +1,27 @@
+{
+  "url": "https://nclsppr.github.io/turbomiette/?demo=1",
+  "expectedRevision": "305cd619889628990c5a090e353a73f99cefa24f",
+  "macOS": "27.0.1",
+  "pass": true,
+  "servedRevision": "305cd619889628990c5a090e353a73f99cefa24f",
+  "browser": "Safari",
+  "browserVersion": "27.0.1",
+  "clickToGridSeconds": 18.952,
+  "backend": "WebGL 2",
+  "renderer": "Apple GPU",
+  "laps": [
+    "Tour 1/3",
+    "Tour 2/3",
+    "Tour 3/3"
+  ],
+  "results": [
+    "Lola Pop · 0:36.28",
+    "Baron Beurre · 0:37.75",
+    "Rita Piment · 0:38.06",
+    "Malia Doux · 0:38.85"
+  ],
+  "clickToResultsSeconds": 82.084,
+  "frameIntervalP95Ms": 26,
+  "frames": 2367,
+  "meanFps": 54.56934710438952
+}

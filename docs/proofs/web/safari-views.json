@@ -1,0 +1,21 @@
+{
+  "pass": true,
+  "servedRevision": "305cd619889628990c5a090e353a73f99cefa24f",
+  "url": "https://nclsppr.github.io/turbomiette/?demo=1",
+  "frames": {
+    "overhead": {
+      "colors": 75,
+      "method": "WebGL 2 readPixels",
+      "width": 960,
+      "height": 626
+    },
+    "cockpit": {
+      "colors": 114,
+      "method": "WebGL 2 readPixels",
+      "width": 960,
+      "height": 626
+    }
+  },
+  "browserVersion": "27.0.1",
+  "backend": "WebGL 2"
+}

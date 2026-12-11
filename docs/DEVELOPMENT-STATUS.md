@@ -1,5 +1,7 @@
 # Point de développement — 4–6 octobre 2026
 
+Le bilan de décembre 2026 réunit les essais et les captures partageables du jeu publié. Les chemins sous `qa/` dans cette archive renvoient aux journaux conservés localement. [Essais Apple et web](proofs/VALIDATION.md) · [Galerie avant/après](proofs/README.md)
+
 Turbo Miette possède une base jouable cohérente : trois circuits, huit pilotes, quatre voitures par course, solo et duel local, classement chronométré et championnat. La révision des 4–5 octobre ajoute une **Vue pilote solo à la première personne** sur les trois circuits, avec cockpit 3D, mini-carte et repères depuis le siège. Le travail restant porte principalement sur sa qualification matérielle, la robustesse des manettes et la distribution. La qualité visuelle recherchée est une 3D de jouets soignée, dans des pièces aux proportions humaines ; elle doit préserver la réponse des commandes et la clarté du parcours.
 
 Ce point repose sur une lecture des sources, des tests et des preuves locales les 4–5 octobre 2026, puis une relecture des fichiers ajoutés pour la caméra et le rendu, y compris la dernière retouche de décor. Les validations de septembre citées ci-dessous sont des preuves historiques : elles ne prouvent pas automatiquement la version modifiée aujourd’hui. Les tests, builds et captures de la nouvelle révision sont suivis dans [la validation première personne](qa/first-person/README.md). Aucun déploiement, publication, upload ou envoi externe n’est réalisé par cet audit.

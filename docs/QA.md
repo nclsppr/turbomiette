@@ -1,5 +1,7 @@
 # Validation actuelle
 
+Le bilan de décembre 2026 réunit les essais et les captures partageables du jeu publié. Les chemins sous `qa/` dans cette archive renvoient aux journaux conservés localement. [Essais Apple et web](proofs/VALIDATION.md) · [Galerie avant/après](proofs/README.md)
+
 La **passe artistique des 5–6 octobre 2026** enrichit les trois maps, les huit voitures et les effets de course dans les deux vues. Le [rapport artistique](qa/art-pass/README.md) identifie la source finale, les comparaisons natives, les arrivées réelles et les checks de cette révision.
 
 La révision des **4–5 octobre 2026** prépare la **Vue pilote à la première personne**, en solo sur les trois circuits : cockpit 3D, caméra perspective stable, panneaux et mini-carte. Les **83 tests Core** passent, ainsi que les builds Debug Mac/iOS Simulator et les parcours UI ciblés iPhone/iPad. Le [rapport première personne](qa/first-person/README.md) conserve les résultats exacts, les captures et les limites de qualification matérielle.

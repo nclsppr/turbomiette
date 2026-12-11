@@ -32,7 +32,7 @@ Le bouton de changement de caméra en course, l’action du menu Pause, **C** au
 
 L’horizon ne prend pas le roulis ou la rotation d’une voiture qui chute ; la caméra suit doucement la pente et retrouve sa position à la remise en piste. Le turbo élargit légèrement le champ de vision. **Réduire les animations** conserve le champ de vision normal, supprime cette inclinaison de caméra et les animations secondaires du cockpit. Le décor reçoit des faces complémentaires et les portes des panneaux lisibles depuis le siège. Les surfaces, obstacles, tours et raccourcis restent ceux du même circuit.
 
-Voir [le bilan de développement](DEVELOPMENT-STATUS.md) et [les preuves de la révision première personne](qa/first-person/README.md) pour le périmètre de validation, les captures et les limites matérielles.
+Les prises en vue pilote et les essais sur appareils permettent de comparer les trois pièces et la cadence au volant. [Galerie en course](proofs/README.md) · [Mesures sur appareils](proofs/VALIDATION.md)
 
 ## Trois circuits
 
@@ -119,4 +119,4 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-pa
 
 Les tests couvrent les trois circuits, leurs proportions et leurs arrivées réelles, les championnats complets, l’attente du second joueur au-delà de 90 secondes, les DNF des IA, la décélération avant résultats, les pauses, les cadences de simulation 30/120 mises à jour par seconde, les commandes manuelles, les collisions, les surfaces, le pont, les sauts, la continuité des rampes et de la passerelle, les dégagements du garage et les caméras solo/duel. Ils vérifient aussi qu’une voiture sans direction ne termine pas et qu’une remise en piste ne crée pas de progrès gratuit. Les tests de caméra pilote vérifient sa pose, les pentes, les angles, le turbo et les changements d’état ; ils ne mesurent pas la cadence d’affichage ou le confort sur appareil.
 
-Les [mesures comparatives et leur protocole](qa/racing-revision/README.md) utilisent des commandes simulées déterministes, sur huit tirages de rivaux. Elles distinguent le temps effectivement piloté, le chrono d’arrivée, l’attente éventuelle des IA et la présentation des résultats. Ces tests du moteur ne remplacent pas une partie sur appareil ou une vérification du rendu.
+Les anciennes mesures locales (`qa/racing-revision/README.md`) utilisent des commandes simulées déterministes, sur huit tirages de rivaux. Elles distinguent le temps effectivement piloté, le chrono d’arrivée, l’attente éventuelle des IA et la présentation des résultats. Ces tests du moteur ne remplacent pas une partie sur appareil ou une vérification du rendu.

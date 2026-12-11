@@ -4,6 +4,8 @@
 
 **[Jouer dans le navigateur](https://nclsppr.github.io/turbomiette/)** · [Règles de course](docs/GAMEPLAY.md) · [Technologies et compilation web](docs/APPLE-WEB.md)
 
+Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le jeu web proposent les mêmes circuits. Les flèches dirigent la voiture, Maj freine et Espace déclenche le turbo. Pour un ordinateur moins puissant, le profil allégé réduit les ombres et la définition. [Jouer en qualité allégée](https://nclsppr.github.io/turbomiette/?quality=low)
+
 ![Lola sur la ligne de départ de Turbo Miette](Resources/Art/Title/turbo-miette-title-approved.png)
 
 ## Le garage
@@ -51,12 +53,19 @@ Le jeu utilise RealityKit, SwiftUI et AVAudioEngine sur Apple. Le navigateur aff
 
 Retrouve les trois circuits avec la même voiture, la même graine et les mêmes cadrages. Les deux clips suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
 
+![Dans le cockpit de Lola sur la table de la cuisine, pendant une course sur le site public](docs/proofs/web/public-cockpit.webp)
+
+[Voir la même course en vue aérienne](docs/proofs/web/public-overhead.webp)
+
 ## Résultats mesurés
 
 | Essai | Résultat |
 | --- | --- |
 | Mac M1 Pro, RealityKit, vue aérienne | 15 min 06 s dans les trois pièces, 77,7 images/s sur les intervalles Metal observés, 16,67 ms au 95ᵉ percentile. Pic de 778 Mio, état thermique nominal. |
-| Chrome 158 sur M1 Pro, WebGPU, profil allégé, serveur local | Trois tours en cuisine à 960 × 620. Moyenne de 59,5 images/s, intervalle de 16,7 ms au 95ᵉ percentile. |
+| Mac M1 Pro, RealityKit, cockpit | 72,3 images/s en moyenne sur les trois circuits au premier plan pendant 3 min 38 s, 25 ms au 95ᵉ percentile. Sur l’essai thermique de 15 min 06 s, pic de 756 Mio et état nominal. |
+| Chrome 158 sur M1 Pro, WebGPU, site public | Trois tours en cuisine à 960 × 620. Les profils automatique et allégé atteignent tous deux 60,0 images/s en moyenne et 16,8 ms au 95ᵉ percentile. |
+| Safari 27.0.1 sur macOS hébergé, site public | Trois tours en WebGL 2 sur GPU Apple, 54,6 images/s en moyenne et 26 ms au 95ᵉ percentile. |
+| Microsoft Edge 158 sur Windows, site public | Trois tours et quatre arrivées en WebGL 2. Le runner utilise le rendu logiciel SwiftShader. [Capture de la course sur Windows](docs/proofs/web/edge-windows-overhead.webp) |
 | iPhone 17 Pro simulé, iOS 27.0 | Les deux parcours d’interface passent. Le duel en Coupe enchaîne la cuisine et la chambre. En contre-la-montre, le test conduit avec le tactile, met en pause et repart. |
 | iPad Pro M4 physique | L’appareil jumelé demande son code avant installation. La mesure sur iPad reste ouverte. |
 

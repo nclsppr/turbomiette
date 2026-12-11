@@ -10,6 +10,37 @@ Sur macOS 27.3, l’application Release a enchaîné les trois pièces en vue a�
 
 Le HUD Metal fournit 68 861 intervalles de présentation sur 886,23 s observées, soit 77,7 images/s en moyenne et 16,67 ms au 95ᵉ percentile. Les changements de pièce recréent la vue et réinitialisent son compteur. Sur les séquences où la continuité du compteur a pu être vérifiée, 26 120 intervalles donnent 76,4 images/s et le même 95ᵉ percentile. [Collecteur](../../scripts/profile-release.py) · [Calcul des intervalles](../../scripts/summarize-endurance.py)
 
+En cockpit, la version finale a enchaîné les trois pièces pendant 905,58 s. Première mise à jour de la scène à 3,50 s, pic de 756 Mio et 89 relevés thermiques nominaux. La fenêtre était parfois en arrière-plan. Les rappels de scène sont alors descendus à une médiane de 10,06/s sur l’ensemble de l’essai. Un premier passage avec la surimpression de diagnostic Metal s’était interrompu à 455,64 s dans `libMTLHud` (`safeAreaInsets`). La mesure d’endurance complète utilise `--no-metal-hud`. [Relevé de 15 minutes en cockpit](mac-m1-pro-cockpit.json)
+
+Un second essai a gardé le cockpit au premier plan sur les trois circuits pendant 217,53 s. Les 104 contrôles de fenêtre ont confirmé que le jeu était actif. Sur les 15 374 intervalles de présentation Metal observés, la moyenne atteint 72,25 images/s, la médiane 16,67 ms et le 95ᵉ percentile 25,00 ms. Certaines images dépassent donc le budget de 16,67 ms visé à 60 images/s. [Cadence au premier plan, détails par circuit](mac-m1-pro-cockpit-foreground.json)
+
+## Courses sur le site publié
+
+La révision web `305cd61` sert les 19 modèles, les 50 textures et les deux boucles audio. Les empreintes des modèles et des textures correspondent à celles du dépôt. Le moteur WebAssembly utilise un téléchargement gzip de 3,76 Mo. [Reçu du site public](web/public-assets.json) · [Publication GitHub Pages](https://github.com/nclsppr/turbomiette/actions/runs/48794398803)
+
+Les contrôles partent d’un garage neuf. Ils sélectionnent Lola, entrent en course, vérifient la pause et la caméra, puis lisent chaque tour et les quatre places à l’arrivée. Les captures des deux caméras doivent montrer au moins douze couleurs distinctes au centre de la piste. La conduite de démonstration utilise les mêmes portes, collisions et adversaires que la partie au clavier. [Vue pilote en cuisine](web/public-cockpit.webp) · [Classement de cette manche](web/public-results.webp)
+
+| Plateforme et profil | Clic → conduite ou grille¹ | Cadence en course | Résultat |
+| --- | ---: | --- | --- |
+| Chrome 158, Mac M1 Pro, WebGPU automatique | 14,00 s | 60,0 images/s, p95 16,8 ms | [3 tours, 4 arrivées](web/chrome-mac-public.json) |
+| Chrome 158, Mac M1 Pro, WebGPU allégé | 10,45 s | 60,0 images/s, p95 16,8 ms | [3 tours, 4 arrivées](web/chrome-mac-public-low.json) |
+| Safari 27.0.1, macOS 27.0.1 hébergé, WebGL 2 sur GPU Apple | 18,95 s (grille) | 54,6 images/s, p95 26 ms | [3 tours, 4 arrivées](web/safari-public.json) |
+| Edge 158, Windows, WebGL 2 allégé et SwiftShader | 27,43 s | 0,61 image/s en rendu logiciel | [3 tours, 4 arrivées](web/edge-windows-public.json) |
+| Chrome 159, Linux, WebGL 2 allégé et SwiftShader | 38,72 s | 0,45 image/s en rendu logiciel | [3 tours, 4 arrivées](web/chrome-linux-public.json) |
+| Firefox 162, Linux, WebGL 2 allégé et llvmpipe | 43,22 s | 0,37 image/s en rendu logiciel | [3 tours, 4 arrivées](web/firefox-linux-public.json) |
+
+¹ Chrome, Edge et Firefox chronomètrent du clic à la première image de conduite, décompte compris. Safari chronomètre du clic à l’affichage du premier tour sur la grille. Sur le M1 Pro, la page du garage s’est affichée en 9,90 s lors de l’essai par défaut et en 3,32 s lors de l’essai allégé. Les passages dans les deux profils ont transféré 7,37 Mo chacun. Sur le runner Windows, le garage s’est affiché en 1,43 s. Ces durées dépendent du réseau, du navigateur et du matériel. La cadence web mesure les intervalles de `requestAnimationFrame`. Les trois runners Windows et Linux calculaient chaque image sur le CPU. La fluidité d’un PC Windows équipé d’une carte graphique reste à mesurer. [Course sur Edge, Chrome et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/48795730214)
+
+Le test de persistance utilise deux véritables enregistrements WebAssembly de Lola en cuisine. Deux onglets Chrome enregistrent simultanément 36,28 s et 38,60 s. Une nouvelle session Chrome retrouve le meilleur des deux, et le moteur affiche son fantôme au départ suivant. Le dossier de Malia reste indépendant. [Résultat de persistance](web/ghost-persistence.json) · [Reproduire le test](../../scripts/check-web-ghosts.mjs)
+
+Sur le runner macOS, SafariDriver a pu suivre les tours et le classement. Une seconde course lit directement le tampon WebGL de chaque caméra pour vérifier les images composées par le GPU. [Vue aérienne de Safari](web/safari-overhead.webp) · [Cockpit de Safari](web/safari-cockpit.webp) · [Relevé des deux images](web/safari-views.json) · [Essai Safari](https://github.com/nclsppr/turbomiette/actions/runs/48796620303)
+
+## La Coupe avec Malia
+
+Depuis le garage, Chrome sur M1 Pro a chargé successivement les modèles de la cuisine, de la chambre et du garage et parcouru les neuf tours de la Coupe avec Malia. Après la deuxième manche, Lola et Baron avaient chacun trois points. Lola est passée devant grâce à sa place dans la chambre. Rita a remporté le garage en 1 min 27,99 s, devant Malia en 1 min 28,21 s. Malia a gagné la Coupe avec 11 points, devant Rita (10), Lola (5) et Baron (4). L’essai utilise le site local et le code web de la révision `305cd61`. [Résultats des trois manches](web/coupe-malia.json)
+
+![Malia à deux secondes de course dans chacune des trois pièces, en vue aérienne](web/coupe-trois-circuits.webp)
+
 ## Commandes et reprise
 
 Dans Chrome 158 sur Mac, Malia a pris le départ en contre-la-montre dans la chambre, commandes de démonstration désactivées. Le banc tactile utilise un écran émulé de 844 × 390. Un deuxième essai avec deux vrais onglets Chrome a vérifié la mise en pause automatique. L’horloge indiquait 0:00.9 au départ et au retour de l’onglet. Après reprise, le turbo s’est rechargé alors que la touche Espace pressée avant le changement d’onglet n’avait pas encore été relâchée. [Test tactile et clavier](../../web/scripts/qualify-input.mjs) · [Test de changement d’onglet](../../web/scripts/qualify-tabs.py)
@@ -18,4 +49,4 @@ Dans Chrome 158 sur Mac, Malia a pris le départ en contre-la-montre dans la cha
 
 Sur iPhone 17 Pro simulé avec iOS 27.0, les deux parcours XCUITest du 11 décembre 2026 passent. Le premier termine la cuisine en duel, actionne « Circuit suivant » et retrouve les équipages dans la chambre. Le second choisit le contre-la-montre dans le garage, tourne, met la course en pause et reprend. [Résultat Xcode](ios-simulator/race-modes.json) · [Classement dans la cuisine](ios-simulator/coupe-classement.webp) · [Départ dans la chambre](ios-simulator/coupe-chambre-duel.webp)
 
-L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.
+La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.
