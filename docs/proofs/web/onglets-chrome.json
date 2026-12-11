@@ -1,0 +1,17 @@
+{
+  "url": "http://localhost:4217/?renderer=webgl2&quality=low",
+  "pass": true,
+  "chrome": "158.0.8127.108",
+  "transitions": [
+    {
+      "clock": "0:00.9",
+      "state": "hidden"
+    },
+    {
+      "clock": "0:00.9",
+      "state": "visible"
+    }
+  ],
+  "chargeAtPause": 0.7519999999999998,
+  "chargeAfterResume": 0.7804999999999973
+}

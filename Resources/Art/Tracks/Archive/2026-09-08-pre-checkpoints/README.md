@@ -16,4 +16,4 @@ L’inspection compare les principaux repères et rapports d’échelle, pas une
 
 `TrackSelectionArtwork.swift` affiche chaque image entière avec `scaledToFit`, en vignette et dans le grand aperçu actif. Les noms, descriptions et accroches restent du texte SwiftUI. `TrackPresentation.swift` associe les trois images à leurs circuits ; `BreakfastTrack.name` alimente aussi le HUD.
 
-Les [preuves actuelles](../../../docs/qa/human-scale/README.md) distinguent rendu natif, sélection SwiftUI, conduite et illustrations. Les anciens visuels aux proportions de diorama sont conservés dans [Archive](Archive/2026-09-08-diorama/README.md).
+Les [captures natives de cette version](References/README.md) donnent l’échelle et le cadrage utilisés lors de la génération. Les anciens visuels aux proportions de diorama sont conservés dans [Archive](../2026-09-08-diorama/README.md).

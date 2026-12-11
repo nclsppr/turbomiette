@@ -7,7 +7,7 @@
 - SHA-256 : `ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199`.
 - Source conservée octet pour octet ; aucune extraction, recolorisation ou reconstruction du logo fourni.
 
-Lola Pop et La Popcornette reprennent ses couleurs, son casque étoilé, son roadster ouvert et son mégaphone. L’icône de l’application reste la voiture jaune sur tartine de `Resources/AppIcon-master.png`, également conservée intacte.
+Lola Pop et La Popcornette reprennent ses couleurs, son casque étoilé, son roadster ouvert et son mégaphone. La voiture jaune sur tartine de `Resources/AppIcon-master.png` est la première icône du projet. L’icône active reprend Lola et son roadster. [Origine des calques et projet Icon Composer](../IconComposer/README.md)
 
 `turbo-miette-title-red-previous.png` conserve la précédente proposition rouge fournie par l’utilisateur. Elle n’est plus utilisée dans l’application. `turbo-miette-title-master.png` et `title-prompt.txt` conservent une exploration générée antérieure : son damier est peint dans un fichier RGB, elle ne constitue donc pas un logo transparent et n’est pas intégrée dans l’app.
 

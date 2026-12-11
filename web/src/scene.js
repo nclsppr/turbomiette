@@ -1,0 +1,288 @@
+import {makeDriftSparks} from './drift-effect.js';
+import * as T from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const files = path => new URL('./models/' + path, document.baseURI).href;
+const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function studioEnvironment(track) {
+  const values = { breakfast: [1, .49, .21], 'unicorn-bedroom': [.73, .37, .82], 'garage-workshop': [.28, .54, .76] };
+  const bounceColor = values[track];
+  const w = 256, h = 128;
+  const pixels = new Uint16Array(w * h * 4);
+  // Linear radiance from the same window, mullions and strip lights as StudioLighting.swift.
+  const lobe = (u, v, cx, cy, rx, ry, exp) => Math.exp(-(((u - cx) / rx) ** exp) - (((v - cy) / ry) ** exp));
+  for (let y = 0; y < h; y++) {
+    const v = 1 - y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / w, i = 4 * (y * w + x);
+      const window = lobe(u, v, .22, .34, .095, .15, 8) * Math.min(1, Math.abs(u - .22) / .007) * Math.min(1, Math.abs(v - .34) / .012) * 7.6;
+      const softbox = 2.2 * lobe(u, v, .51, .31, .042, .16, 8);
+      const strip = 1.3 * lobe(u, v, .84, .45, .022, .20, 4);
+      const bounce = 1.25 * lobe(u, v, .70, .58, .23, .21, 2);
+      const ceiling = Math.max(0, 1 - v * 1.6);
+      pixels[i] = T.DataUtils.toHalfFloat(.09 + .29 * ceiling + window + .45 * softbox + strip + bounceColor[0] * bounce);
+      pixels[i + 1] = T.DataUtils.toHalfFloat(.11 + .32 * ceiling + .93 * window + .78 * softbox + .37 * strip + bounceColor[1] * bounce);
+      pixels[i + 2] = T.DataUtils.toHalfFloat(.15 + .38 * ceiling + .80 * window + softbox + .22 * strip + bounceColor[2] * bounce);
+      pixels[i + 3] = T.DataUtils.toHalfFloat(1);
+    }
+  }
+  const image = new T.DataTexture(pixels, w, h, T.RGBAFormat, T.HalfFloatType);
+  image.mapping = T.EquirectangularReflectionMapping;
+  image.needsUpdate = true;
+  return image;
+}
+
+function disposeTree(root) {
+  const geometries = new Set(), materials = new Set(), textures = new Set();
+  root.traverse(node => {
+    if (node.geometry) geometries.add(node.geometry);
+    if (node.material) for (const material of [].concat(node.material)) {
+      materials.add(material);
+      for (const texture of Object.values(material)) if (texture?.isTexture) textures.add(texture);
+    }
+  });
+  geometries.forEach(item => item.dispose());
+  materials.forEach(item => item.dispose());
+  textures.forEach(texture => { texture.dispose(); texture.source?.data?.close?.(); });
+}
+
+function contactMaterial() {
+  const size = 32, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r2 = ((x + .5 - size / 2) / (size / 2)) ** 2 + ((y + .5 - size / 2) / (size / 2)) ** 2;
+      const i = 4 * (y * size + x);
+      pixels.fill(255, i, i + 3);
+      pixels[i + 3] = 155 * Math.max(0, 1 - r2) ** 2;
+    }
+  }
+  const map = new T.DataTexture(pixels, size, size);
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return new T.MeshBasicMaterial({ color: '#202540', map, transparent: true, depthWrite: false });
+}
+
+function cockpitParts(model) {
+  let wheel;
+  const lamps = [];
+  model.traverse(node => {
+    const name = key(node);
+    if (name.includes('movingcockpitsteeringwheel')) wheel = node;
+    if (name.startsWith('boostchargelamp')) lamps.push(node);
+  });
+  return { wheel, lamps };
+}
+
+async function raceAssets(state, cameraMode) {
+  const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + r.id])];
+  if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + state.racers[0].id]);
+  const loaded = await Promise.allSettled(entries.map(async ([name, path]) => [name, (await loader.loadAsync(files(path + '.glb'))).scene]));
+  const successful = loaded.filter(item => item.status === 'fulfilled').map(item => item.value);
+  const failed = loaded.find(item => item.status === 'rejected');
+  if (failed) {
+    for (const [, model] of successful) disposeTree(model);
+    throw new Error('Un modèle du circuit n’a pas pu être chargé.', { cause: failed.reason });
+  }
+  return new Map(successful);
+}
+
+export async function makeRaceRenderer(canvas) {
+  const query = new URLSearchParams(location.search);
+  const forceWebGL = query.get('renderer') === 'webgl2';
+  let lightProfile = query.get('quality') === 'low';
+  const renderer = new T.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL,
+    powerPreference: 'high-performance' });
+  await renderer.init();
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .92;
+  renderer.shadowMap.enabled = !lightProfile;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+  const perspective = new T.PerspectiveCamera(72, 1, .015, 90);
+  const overview = new T.OrthographicCamera(-6, 6, 4.2, -4.2, .015, 100);
+  let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
+  let previousEyeHeight, slowSeconds = 0, pixelRatio = 1;
+  const mobile = matchMedia('(pointer:coarse)').matches;
+  const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
+  pixelRatio = lightProfile ? Math.min(1, maxRatio) : maxRatio;
+  renderer.setPixelRatio(pixelRatio);
+  const target = new T.Vector3(), look = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1), turn = new T.Quaternion();
+  function resize() {
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    if (w !== width || h !== height) {
+      width = w; height = h;
+      renderer.setSize(w, h, false); perspective.aspect = w / h; perspective.updateProjectionMatrix();
+    }
+    return w / h;
+  }
+  function clear() {
+    version++;
+    if (current) {
+      current.scene.environment?.dispose();
+      current.keyLight.shadow.dispose();
+      if (current.cockpit) { perspective.remove(current.cockpit); disposeTree(current.cockpit); }
+      disposeTree(current.scene);
+      current = null;
+    }
+  }
+  async function load(state) {
+    clear();
+    const generation = version;
+    const models = await raceAssets(state, mode);
+    if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
+    const scene = new T.Scene();
+    scene.background = new T.Color(state.track === 'garage-workshop' ? '#73889e' : state.track === 'unicorn-bedroom' ? '#d5c7e9' : '#cbe0e6');
+    scene.environment = studioEnvironment(state.track);
+    scene.environmentIntensity = .85;
+    const keyLight = new T.DirectionalLight(state.track === 'garage-workshop' ? '#ffe2ba' : '#fff1db', 2.0);
+    keyLight.castShadow = !lightProfile;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
+    keyLight.shadow.bias = -.0004; keyLight.shadow.normalBias = .018;
+    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff5df', '#687491', .42));
+    const fill = new T.DirectionalLight('#accdea', .65); fill.position.set(6, 4, 3); scene.add(fill);
+    const track = models.get('track'), enclosures = [];
+    track.traverse(node => {
+      if (node.isMesh) { node.receiveShadow = true; node.castShadow = true; }
+      if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
+      if (key(node).includes('indicator')) node.visible = false;
+    });
+    scene.add(track);
+    const cars = new Map();
+    const shade = contactMaterial(), patch = new T.PlaneGeometry(.72, .46);
+    for (const racer of state.racers) {
+      const object = models.get(racer.id);
+      const wheels = [], brakes = [], jets = [], heads = [];
+      const headNames = ['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'];
+      object.traverse(node => {
+        if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+        const name = key(node);
+        if (node.name.toLowerCase().startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone() });
+        if (headNames.includes(name)) heads.push({ node, rest: node.quaternion.clone() });
+        if (name.includes('carbrakelamps')) brakes.push(node);
+        if (name.includes('carturboglow')) jets.push(node);
+      });
+      const root = object.children[0] ?? object, suspension = new T.Group();
+      for (const part of [...root.children]) {
+        if (!wheels.some(w => w.node === part)) suspension.add(part);
+      }
+      root.add(suspension);
+      const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
+      const contact = new T.Mesh(patch, shade);
+      contact.rotation.order = 'YXZ';
+      contact.rotation.x = -Math.PI / 2;
+      scene.add(contact);
+      cars.set(racer.id, { pose, contact, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
+    }
+    // A compact marker keeps the human car visible below the dollhouse/garage roof.
+    const marker = new T.Mesh(new T.RingGeometry(.29, .317, 40), new T.MeshBasicMaterial({
+      color: '#62f5f2', depthTest: false, depthWrite: false, transparent: true, opacity: .8 }));
+    marker.rotation.x = -Math.PI / 2; marker.renderOrder = 8; scene.add(marker);
+    let ghost;
+    if (state.mode === 'timeTrial') {
+      ghost = models.get(state.racers[0].id).clone(true);
+      const glass = new T.MeshBasicMaterial({ color: '#bdfbff', transparent: true, opacity: .25, depthWrite: false });
+      ghost.traverse(node => { if (node.isMesh) { node.material = glass; node.castShadow = false; node.receiveShadow = false; } });
+      ghost.visible = false; scene.add(ghost);
+    }
+    const cockpit = models.get('cockpit');
+    if (cockpit) perspective.add(cockpit);
+    scene.add(perspective);
+    current = { scene, cars, enclosures, marker, ghost, cockpit, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
+      keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
+    previousEyeHeight = undefined;
+    resize();
+  }
+  function setCamera(value) {
+    mode = value === 'cockpit' ? 'cockpit' : 'overhead';
+    const race = current;
+    if (mode === 'cockpit' && race && !race.cockpit && !race.cockpitPending) {
+      race.cockpitPending = true;
+      return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(gltf => {
+        if (current !== race) { disposeTree(gltf.scene); return; }
+        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
+      }).finally(() => { race.cockpitPending = false; });
+    }
+  }
+  function draw(state, dt, reduced, input) {
+    if (!current) return;
+    const aspect = resize();
+    const { scene, cars, marker, ghost, keyLight, gauges } = current;
+    const driverView = mode === 'cockpit', c = state.camera, player = state.racers[0];
+    current.sparks(player, dt, (state.events & 16) !== 0, reduced);
+    current.enclosures.forEach(node => { node.visible = driverView; });
+    if (current.cockpit) current.cockpit.visible = driverView;
+    for (const racer of state.racers) {
+      const car = cars.get(racer.id);
+      car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
+      car.pose.position.set(racer.x / 100, racer.height, -racer.y / 100);
+      car.contact.visible = car.pose.visible && !racer.falling;
+      car.contact.position.set(car.pose.position.x, racer.height - racer.jumpHeight * .65 + .009, car.pose.position.z);
+      car.contact.rotation.y = racer.heading;
+      car.pose.rotation.set(reduced ? 0 : racer.drift * .055, racer.heading,
+        racer.pitch + (racer.falling && !reduced ? state.roundTime * 6 : 0), 'YZX');
+      const elapsed = Math.min(dt, .1), airborne = racer.jumpHeight > .02;
+      car.wheelAngle = (car.wheelAngle + elapsed * racer.speed * .14) % (2 * Math.PI);
+      turn.setFromAxisAngle(zAxis, -car.wheelAngle);
+      car.wheels.forEach(wheel => wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest));
+      if (reduced || racer.falling) { car.compression = 0; car.tilt = 0; }
+      else if (elapsed > 0) {
+        if (car.airborne && !airborne) car.compression = -.022;
+        car.compression *= Math.exp(-elapsed * 11);
+        const acceleration = (racer.speed - (car.lastSpeed ?? racer.speed)) / elapsed;
+        const tilt = T.MathUtils.clamp(acceleration * .00022, -.10, .08) + (racer.jumpHeight || 0) * .07;
+        car.tilt += (tilt - car.tilt) * (1 - Math.exp(-elapsed * 12));
+      }
+      car.airborne = airborne; car.suspension.position.y = car.compression; car.suspension.rotation.z = car.tilt;
+      turn.setFromAxisAngle(zAxis, -car.tilt * .7);
+      car.heads.forEach(head => head.node.quaternion.multiplyQuaternions(turn, head.rest));
+      car.brakes.forEach(node => { node.visible = racer.speed > 10 && car.lastSpeed - racer.speed > 90 * dt; });
+      car.jets.forEach(node => { node.visible = racer.boosting; });
+      car.lastSpeed = racer.speed;
+    }
+    if (ghost) {
+      ghost.visible = withGhost && !!state.ghost;
+      if (state.ghost) {
+        ghost.position.set(state.ghost.x / 100, state.ghost.height, -state.ghost.y / 100);
+        ghost.rotation.y = state.ghost.heading;
+      }
+    }
+    marker.visible = !driverView && !player.falling && !player.eliminated;
+    marker.position.set(player.x / 100, player.height + .025, -player.y / 100);
+    const shadowX = Math.round(c.x * 32) / 32, shadowZ = Math.round(c.z * 32) / 32;
+    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.set(shadowX - 10, c.y + 25, shadowZ - 13);
+    if (driverView) {
+      perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
+      if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
+      if (gauges?.wheel) gauges.wheel.rotation.z = reduced ? 0 : .46 * (input.steering || 0);
+      gauges?.lamps.forEach((lamp, i) => { lamp.visible = player.boost * gauges.lamps.length > i; });
+    } else {
+      previousEyeHeight = previousEyeHeight === undefined || reduced ? c.y : T.MathUtils.lerp(previousEyeHeight, c.y, 1 - Math.exp(-dt * 6));
+      target.set(c.x, previousEyeHeight, c.z);
+      overview.position.copy(target).add(look.set(0, 9, 9 * .26795));
+      overview.lookAt(target);
+      overview.top = c.height / 2; overview.bottom = -overview.top;
+      overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
+    }
+    renderer.render(scene, driverView ? perspective : overview);
+    const threshold = pixelRatio > .8 ? 1 / 41 : 1 / 27;
+    if (dt > threshold) slowSeconds += Math.min(dt, .1);
+    else slowSeconds = Math.max(0, slowSeconds - dt * .7);
+    if (slowSeconds > 2) {
+      slowSeconds = 0;
+      if (pixelRatio > .8) {
+        pixelRatio = Math.max(.8, pixelRatio * .85);
+        renderer.setPixelRatio(pixelRatio);
+      } else if (!lightProfile) {
+        lightProfile = true;
+        keyLight.castShadow = false;
+        renderer.shadowMap.enabled = false;
+      }
+    }
+  }
+  return { backend, load, draw, clear, setCamera, setGhost(value) { withGhost = !!value; },
+    dispose() { clear(); renderer.dispose(); } };
+}

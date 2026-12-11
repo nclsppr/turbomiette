@@ -1,0 +1,30 @@
+{
+  "url": "http://127.0.0.1:4217/?quality=low&demo=1",
+  "browser": "chrome",
+  "version": "158.0.8127.108",
+  "track": "breakfast",
+  "autopilot": true,
+  "viewport": {
+    "width": 960,
+    "height": 620
+  },
+  "softwareRequested": false,
+  "garageReadyMs": 486,
+  "clickToGoMs": 7746,
+  "graphics": {
+    "backend": "WebGPU",
+    "renderer": "metal-3"
+  },
+  "results": [
+    "Lola Pop · 0:36.29",
+    "Baron Beurre · 0:37.75",
+    "Rita Piment · 0:38.08",
+    "Malia Doux · 0:38.86"
+  ],
+  "frames": 2406,
+  "frameIntervalP95Ms": 16.700000000004366,
+  "meanFps": 59.50776247350485,
+  "transferredBytes": 19020109,
+  "backend": "WebGPU",
+  "pass": true
+}

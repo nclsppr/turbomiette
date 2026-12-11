@@ -59,6 +59,7 @@ final class CockpitArt {
                            at: [sin(a) * 0.029, cos(a) * 0.029, 0.008], material: trim)
             mark.orientation = simd_quatf(angle: -a, axis: [0, 0, 1])
         }
+        speedNeedle.name = "Speed needle"
         speedNeedle.position.z = 0.010; gauge.addChild(speedNeedle)
         box(speedNeedle, size: [0.0025, 0.029, 0.002], at: [0, 0.011, 0], material: trim)
         sphere(gauge, size: [0.009, 0.009, 0.004], at: [0, 0, 0.013], material: metal)

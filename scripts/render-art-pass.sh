@@ -4,15 +4,20 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 source scripts/pbr-assets.sh
 variant="${1:-candidate}"
-case "$variant" in candidate|baseline) ;; *) echo "Usage: $0 candidate|baseline [output-directory] [benchmark|captures-only]" >&2; exit 2 ;; esac
+case "$variant" in candidate|reference|baseline) ;; *) echo "Usage: $0 candidate|reference|baseline [output-directory] [benchmark|captures-only|driving-proof]" >&2; exit 2 ;; esac
 task_build="$PWD/.build/art-pass-native/$variant"
 output="${2:-$PWD/.build/art-pass-captures/$variant}"
 capture_mode="${3:-benchmark}"
-case "$capture_mode" in benchmark|captures-only) ;; *) echo "Invalid capture mode: $capture_mode" >&2; exit 2 ;; esac
+case "$capture_mode" in benchmark|captures-only|driving-proof) ;; *) echo "Invalid capture mode: $capture_mode" >&2; exit 2 ;; esac
 mkdir -p "$task_build" "$output"
 source_root="$PWD/Sources"
 defines=(-D RACE_RENDER_CAPTURE)
-if [[ "$variant" == baseline ]]; then
+if [[ "$variant" == reference ]]; then
+    reference_root="$(mktemp -d "$task_build/reference.XXXXXX")"
+    git archive "${TM_REFERENCE_COMMIT:-a155597}" Sources docs/TEXTURE-SOURCES.json | tar -xf - -C "$reference_root"
+    source_root="$reference_root/Sources"
+    defines+=(-D ART_PASS_REFERENCE)
+elif [[ "$variant" == baseline ]]; then
     baseline_root="$(mktemp -d "$task_build/baseline-source.XXXXXX")"
     snapshot="${TM_ART_BASELINE_ARCHIVE:-$PWD/../turbomiette-artifacts/2026-10-05-art-pass/before/project.tar.gz}"
     # Only the archived source tree is restored, never the user's checkout.
@@ -24,7 +29,7 @@ if [[ "$variant" == baseline ]]; then
     defines+=(-D ART_PASS_BASELINE)
 fi
 turbomiette_pbr_assets "$(dirname "$source_root")"
-if [[ "$variant" == candidate && -f "$source_root/TurboMiette/SurfaceMaterials.swift" ]]; then
+if [[ "$variant" != baseline && -f "$source_root/TurboMiette/SurfaceMaterials.swift" ]]; then
     defines+=(-D MATERIAL_CAPTURE)
 fi
 python3 - "$task_build" "$source_root" "$variant" <<'PY'
@@ -37,15 +42,18 @@ manifest={'variant':variant,'sourceRoot':str(source.resolve()),'textureAssetRoot
 (build/'source-manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
 PY
 xcrun swiftc --version > "$task_build/swift-version.txt"
-xcrun swiftc -O -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
+xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
     -target arm64-apple-macos15.0 "$source_root"/TurboMietteCore/*.swift \
     -emit-module-path "$task_build/TurboMietteCore.swiftmodule" -o "$task_build/libTurboMietteCore.dylib"
-xcrun swiftc -O -swift-version 6 -parse-as-library "${defines[@]}" -target arm64-apple-macos15.0 \
+xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 -parse-as-library "${defines[@]}" -target arm64-apple-macos15.0 \
     -I "$task_build" -L "$task_build" -lTurboMietteCore \
     -Xlinker -rpath -Xlinker "$task_build" \
     "$source_root"/TurboMiette/*.swift scripts/render-art-pass.swift -o "$task_build/render"
 "$task_build/render" "$output" "$capture_mode"
-if [[ "$variant" == candidate ]]; then
+if [[ "$capture_mode" == driving-proof ]]; then
+    ffmpeg -hide_banner -loglevel error -y -threads 1 -framerate 20 -i "$output/driving-frames/frame-%03d.png" \
+        -frames:v 80 -vf 'scale=960:600' -c:v libx264 -threads 2 -crf 22 -pix_fmt yuv420p -movflags +faststart "$output/driving.mp4"
+elif [[ "$variant" != baseline ]]; then
     if command -v ffmpeg >/dev/null 2>&1; then
         ffmpeg -hide_banner -loglevel warning -y -framerate 20 \
             -i "$output/kitchen-fireworks-frames/frame-%03d.png" -frames:v 80 \
@@ -69,7 +77,7 @@ capture=json.loads((output/'capture-manifest.json').read_text())
 for record in capture['captures']+capture['videoFrames']:
     file=output/record['file']
     assert hashlib.sha256(file.read_bytes()).hexdigest()==record['sha256'], 'PNG changed: '+str(file)
-clip=output/'kitchen-fireworks-cockpit.mp4'
+clip=output/('driving.mp4' if capture['mode']=='driving-proof' else 'kitchen-fireworks-cockpit.mp4')
 media={'variant':manifest['variant'],'nativeMotionFrames':len(capture['videoFrames']),
        'clip':{'file':clip.name,'sha256':hashlib.sha256(clip.read_bytes()).hexdigest(),'frameRate':20,'frameCount':80,'durationSeconds':4,'encoding':'H.264 from native RealityRenderer PNG frames, no montage or compositing'} if clip.is_file() else None}
 (output/'media-manifest.json').write_text(json.dumps(media,indent=2,sort_keys=True)+'\n')

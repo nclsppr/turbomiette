@@ -1,0 +1,16 @@
+{
+  "version": "158.0.8127.108",
+  "url": "http://127.0.0.1:4217/?quality=low&renderer=webgl2",
+  "viewport": {
+    "width": 844,
+    "height": 390
+  },
+  "track": "unicorn-bedroom",
+  "driver": "malia",
+  "demo": false,
+  "steerAndBrake": true,
+  "chargeAfterTouch": 0.7919999999999998,
+  "keyboardBoost": true,
+  "pauseFrozen": true,
+  "cockpitVisible": true
+}

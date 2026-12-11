@@ -1,5 +1,8 @@
 import XCTest
 import CoreGraphics
+#if targetEnvironment(simulator)
+import Metal
+#endif
 #if os(iOS)
 import UIKit
 #endif
@@ -7,6 +10,52 @@ import UIKit
 /// Ordinary selection and controls journeys; the championship alone uses a real driving bot.
 @MainActor
 final class TurboMietteUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        #if targetEnvironment(simulator)
+        // Ask the simulated device itself, before the game launches.
+        print("TM_SIMULATOR_METAL=" + (MTLCreateSystemDefaultDevice()?.name ?? "unavailable"))
+        #endif
+    }
+
+    func testSelectTimeTrialAndDriveFromTheCircuitMenu() throws {
+        continueAfterFailure = false
+        let app = launchGame()
+        tap("playButton", in: app)
+        tap("chooseTrackButton", in: app)
+        tap("raceModePicker", in: app)
+        tap("Contre-la-montre", in: app)
+        tap("startRaceButton", in: app)
+        XCTAssertTrue(app.staticTexts["CHRONO"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.buttons["Gauche"].exists)
+        XCTAssertTrue(app.otherElements["racerHUD-player0"].exists)
+        XCTAssertFalse(app.otherElements["racerHUD-player1"].exists)
+        tap("pauseButton", in: app)
+        tap("resumeButton", in: app)
+        app.terminate()
+    }
+
+    func testHouseCupRebuildsTheCourseForTheSecondRoom() throws {
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
+                               "--race", "--demo", "--house-cup", "--duel"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["COUPE 1/3"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 210))
+        capture("Coupe-classement-premiere-manche", app: app)
+        tap("nextRoundButton", in: app)
+        XCTAssertTrue(app.staticTexts["COUPE 2/3"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.staticTexts["DODO RODÉO"].exists)
+        XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Gauche J2"].exists)
+        assertRaceCanvasIsVisible(in: capture("Coupe-deuxieme-circuit-duel", app: app))
+        app.terminate()
+    }
+
     func testCameraCanBeSelectedBeforeStartingFromCircuitMenu() throws {
         continueAfterFailure = false
         let app = launchGame()

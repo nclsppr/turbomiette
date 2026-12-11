@@ -1,6 +1,10 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
-public struct TMVector: Equatable, Hashable, Sendable {
+public struct TMVector: Equatable, Hashable, Codable, Sendable {
     public var x: Double
     public var y: Double
     public init(x: Double, y: Double) { self.x = x; self.y = y }

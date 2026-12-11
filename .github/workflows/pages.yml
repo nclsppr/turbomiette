@@ -1,0 +1,108 @@
+name: Turbo Miette Web
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "Sources/TurboMietteCore/**"
+      - "Tests/TurboMietteCoreTests/**"
+      - "Package.swift"
+      - ".github/workflows/pages.yml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the matching Swift WebAssembly SDK
+        run: >
+          swift sdk install
+          https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
+          --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+      - name: Install web dependencies
+        run: npm ci --prefix web
+      - name: Compile the shared simulation
+        run: npm --prefix web run build:wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swift-wasm
+          path: web/public/runtime/race.wasm
+          retention-days: 7
+      - name: Test the racing rules
+        run: swift test
+      - name: Compare native and browser race replays
+        run: npm --prefix web test
+      - name: Bundle the web game
+        run: |
+          npm --prefix web run build
+          echo "$GITHUB_SHA" > web/dist/revision.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  preview-race:
+    needs: qualify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: .build/pages
+      - run: mkdir -p web/dist && tar -xf .build/pages/artifact.tar -C web/dist
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chrome
+        working-directory: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check selenium==4.55.0
+      - name: Play a full local race on the exact build
+        env:
+          BROWSER_QA_SOFTWARE: 1
+        run: |
+          python3 -m http.server 8080 --directory web/dist >.build/server.log 2>&1 &
+          node web/scripts/qualify-browser.mjs 'http://localhost:8080/?renderer=webgl2' chrome .build/preview-proof
+          node web/scripts/qualify-input.mjs 'http://localhost:8080/?renderer=webgl2' .build/preview-proof
+          BROWSER_QA_DISPLAY=1 xvfb-run -a python web/scripts/qualify-tabs.py 'http://localhost:8080/?renderer=webgl2&quality=low' .build/preview-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-race
+          path: .build/preview-proof
+          retention-days: 7
+
+  publish:
+    needs: preview-race
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages-production
+      cancel-in-progress: false
+    steps:
+      - name: Publish the qualified build
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,16 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let exports = ["catalog", "ghost_key", "start", "step", "meta", "next", "ghost", "input_buffer", "json_length", "frame_count"]
+let package = Package(
+    name: "TurboMietteBrowser",
+    platforms: [.macOS(.v15)],
+    dependencies: [.package(name: "TurboMiette", path: "..")],
+    targets: [.executableTarget(
+        name: "RaceBridge",
+        dependencies: [.product(name: "TurboMietteCore", package: "TurboMiette")],
+        path: "Bridge",
+        linkerSettings: [.unsafeFlags(["-Xclang-linker", "-mexec-model=reactor"]
+            + exports.flatMap { ["-Xlinker", "--export=tm_" + $0] }, .when(platforms: [.wasi]))]
+    )]
+)

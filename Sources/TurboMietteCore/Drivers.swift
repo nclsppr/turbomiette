@@ -1,5 +1,3 @@
-import Foundation
-
 public struct Driver: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
@@ -87,7 +85,7 @@ public struct RaceResult: Identifiable, Equatable, Sendable {
     }
 }
 public struct RaceEvent: Sendable {
-    public enum Kind: String, Sendable { case collision, boost, fall, eliminated, jump, raceStarted, finishedRacer, roundWon }
+    public enum Kind: String, Sendable { case collision, boost, driftReward, fall, eliminated, jump, raceStarted, finishedRacer, roundWon }
     public let kind: Kind
     public let racerID: String?
     public let intensity: Double
@@ -127,6 +125,11 @@ public struct RacerState: Identifiable, Sendable {
     var jumpTime: Double = 0
     var jumpCooldown: Double = 0
     var collisionCooldown: Double = 0
+    var driftChargeTime: Double = 0
+    public var driftChargeReady: Bool { driftChargeTime >= 0.18 }
+    var driftExitTime: Double = 0
+    var driftDirection: Double = 0
+    var driftLockout: Double = 0
     var aiOffset: Double = 0
     var aiRecovery: Double = 0
     public internal(set) var fallTime: Double = 0

@@ -1,0 +1,70 @@
+{
+  "capture": {
+    "size": [
+      1600,
+      1000
+    ],
+    "gpu": "Apple M1 Pro",
+    "seed": 42,
+    "physicsHz": 120,
+    "simulationUpdateHz": 60,
+    "clipHz": 20,
+    "clipSize": [
+      960,
+      600
+    ]
+  },
+  "maxComparedPositionDeltaCore": 0.0,
+  "before": {
+    "clips": 80,
+    "stills": 14,
+    "sourcePNG": {
+      "kitchen-overhead-start": "8d898dc2c9a1d7a1452425dc563103c4d6871f10b5e03cf1c6e53717b45e57e8",
+      "kitchen-cockpit-passage": "d1fa04996a561728201fdac304460a54ab0d8003a1fc9744f4d85edb25f38b10",
+      "bedroom-overhead-start": "3934c49ccaddce5cb65f0278062f8722c917e6e8ecd26b496d583e29a4408f0f",
+      "bedroom-cockpit-ramp": "ab725567c78c6d01e7b6051bcef014313e0f49fc31e7d9c1b5d29bee74d802ac",
+      "garage-overhead-passage": "af628be329ae3ca38606869ecf1c19682c2e1b0fdbc09a361e2a32410c49ed82",
+      "garage-cockpit-passage": "f2e25bae4f818b74570aac249eca35390ee5113fb6d47c517326c6e9671d3071",
+      "car-rita-front-three-quarter": "ec1bda03f0dd1ffdf960ec508b8f1189e78cebc12677842e76378a68bcc83164",
+      "car-bob-front-three-quarter": "c21e8b6087cb2a102fd62c169014ca05a9dd5f8a2d0963b83cdc6a5b0496a76b",
+      "car-papi-front-three-quarter": "232ddb5f9852ccd359ed76000572b90332ffe92c39f7562672ddefc327803204",
+      "car-gigi-front-three-quarter": "d6c7d325fb01e4d54dca068a22241633dea3aba5c487b956cf2ec5880c7c508a",
+      "car-prune-front-three-quarter": "a783595542687d4b5fff55b25e8ae4ed87bc05e0f61d07faf75f77c8d95b6929",
+      "car-baron-front-three-quarter": "40102bb3d6ddfad9134f1ebeb09e85683ce9e42c8dca4a65f8254fa27975e1e7",
+      "car-lola-front-three-quarter": "d7c942916b72ee0d7b5819e58994b9caa24f6610832b2b23a69a71dc552231b3",
+      "car-malia-front-three-quarter": "2b390cc1f124d445ff43d57cdc92d930d31fdc2609f744225d6327b528dc51b7"
+    },
+    "clipsSHA256": "31098d45a0eeb0409262294ad0e3d51a000cd4f3d5f26add28137f59fbf05fb1",
+    "finishSeconds": {
+      "breakfast": 36.28333333333192,
+      "unicorn-bedroom": 70.46666666666881,
+      "garage-workshop": 81.23333333334405
+    }
+  },
+  "after": {
+    "clips": 80,
+    "stills": 14,
+    "sourcePNG": {
+      "kitchen-overhead-start": "d249e690173a9fe039db58da61d62866b490e354cb4e02d4b4b4b7584520b355",
+      "kitchen-cockpit-passage": "a07fa01d0e45bc2dbd42e0f02dffd87a5b614b4690a997bf17ef5292aa3a45ac",
+      "bedroom-overhead-start": "2706aeb679239f25eb21f364f411d02521fe6ac8692297e8167c3cbb15208b8e",
+      "bedroom-cockpit-ramp": "b769bba310bf731a5d649b61bcd5940e3b4f11f85bf8df4a69864c020939d477",
+      "garage-overhead-passage": "d64c6c31b4cae14cd4c37f6d343b773ab782a3847acdc99c00c96e464973a217",
+      "garage-cockpit-passage": "ba1f14ff7ddf94f6ca7f53c9629aa9e9f20cb672a1daec2d61ce8a5ab383c8d6",
+      "car-rita-front-three-quarter": "9bc23957b1854c5ab56538c325424a427a5e3e0de84210a9b537f89e86dbaf41",
+      "car-bob-front-three-quarter": "c9b14d7f26bdbdcc9b0c68e769b5a40dfb844cd5804299c6bed7e2f25a618953",
+      "car-papi-front-three-quarter": "8500dae10925dc5b0e572eed6463294a661977e33e961727fad91a01b618e010",
+      "car-gigi-front-three-quarter": "99216bfb8642eb5c09838738c2f5a405075de8c585c242a7aa43867961294c00",
+      "car-prune-front-three-quarter": "cf85965468cfd877b41f1a0f07a2bba97397c8dc38d466ab89195313902441d9",
+      "car-baron-front-three-quarter": "0468f6f7c998016ed8c80c54ff84aacdfd220c2c9fee242258a6aa748362442e",
+      "car-lola-front-three-quarter": "95b1a0c755d448a33067ef8244fc12c73a6379897f5ed08e17f5931daa320a68",
+      "car-malia-front-three-quarter": "f87f01da698ce8c395a276d1ba3d80d13f064ffc332811662f2afec14f54567f"
+    },
+    "clipsSHA256": "3bddc38744c9fe275daf59ff398e947da2548afe97cce5af8c529a62e94cd270",
+    "finishSeconds": {
+      "breakfast": 36.28333333333192,
+      "unicorn-bedroom": 70.46666666666881,
+      "garage-workshop": 81.23333333334405
+    }
+  }
+}

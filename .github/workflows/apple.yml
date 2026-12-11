@@ -1,0 +1,87 @@
+name: Turbo Miette Apple
+on:
+  pull_request:
+    paths:
+      - "Sources/**"
+      - "Resources/**"
+      - "Tests/**"
+      - "TurboMiette.xcodeproj/**"
+      - "Package.swift"
+      - ".github/workflows/apple.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - "Resources/**"
+      - "Tests/**"
+      - "TurboMiette.xcodeproj/**"
+      - "Package.swift"
+      - ".github/workflows/apple.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-modes-${{ github.ref }}
+  # Let a simulator already driving a complete race finish and publish its result.
+  cancel-in-progress: false
+
+jobs:
+  ios-race-modes:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Jouer le chrono et la coupe en duel sur iPhone simulé
+        run: |
+          set -o pipefail
+          mkdir -p .build
+          xcodebuild -version
+          xcodebuild -project TurboMiette.xcodeproj -scheme TurboMiette \
+            -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath .build/ui -resultBundlePath .build/modes.xcresult \
+            -jobs 2 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+            -only-testing:TurboMietteUITests/TurboMietteUITests/testSelectTimeTrialAndDriveFromTheCircuitMenu \
+            -only-testing:TurboMietteUITests/TurboMietteUITests/testHouseCupRebuildsTheCourseForTheSecondRoom \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee .build/ui.log
+      - name: Identifier une éventuelle terminaison sur le simulateur
+        if: always()
+        run: |
+          if [[ -f .build/modes.xcresult/Info.plist ]]; then
+            xcrun xcresulttool export diagnostics --path .build/modes.xcresult --output-path .build/ui-diagnostics || echo "Diagnostic Xcode indisponible"
+          fi
+          python3 scripts/summarize-ios-termination.py
+      - name: Extraire le bilan et les captures
+        if: always() && hashFiles('.build/modes.xcresult/Info.plist') != ''
+        run: |
+          mkdir -p .build/ui-proof
+          xcrun xcresulttool get test-results summary --path .build/modes.xcresult > .build/ui-summary.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          summary = json.loads(Path(".build/ui-summary.json").read_text())
+          fields = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
+          clean = {k: summary.get(k) for k in fields}
+          clean.update(device="iPhone 18 Pro (Simulator)", os="iOS 27.2", revision=os.environ["GITHUB_SHA"])
+          Path(".build/ui-proof/summary.json").write_text(json.dumps(clean, indent=2) + "\n")
+          PY
+          xcrun xcresulttool export attachments --filter '*.png' --path .build/modes.xcresult --output-path .build/ui-images
+          find .build/ui-images -name '*.png' -exec cp '{}' .build/ui-proof/ \;
+          python3 - <<'PY'
+          import json
+          with open(".build/ui-proof/summary.json") as f:
+              result = json.load(f)
+          assert result["totalTestCount"] == 2 and result["passedTests"] == 2, result
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-race-modes
+          path: .build/ui-proof
+          if-no-files-found: warn
+          retention-days: 14

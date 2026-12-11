@@ -1,4 +1,8 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Physical dimensions are in metres. The room, obstacles, renderer and tests
 /// all use this single layout; a 7–8 cm car never changes scale between rooms.

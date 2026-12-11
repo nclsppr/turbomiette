@@ -63,6 +63,7 @@ struct MainMenu: View {
     @State private var selectingSecond = false
     @State private var secondSelected = 1
     @State private var selectedTrack = 0
+    @State private var raceMode = RaceMode.championship
     @State private var showHelp = false
     @State private var session: GameSession?
     @AppStorage("soundEnabled") private var soundEnabled = true
@@ -78,7 +79,8 @@ struct MainMenu: View {
     var body: some View {
         Group {
             if let session {
-                RaceScreen(session: session, onExit: { page = 1; self.session = nil }, onWin: { wins += 1 })
+                RaceScreen(session: session, onExit: { page = 1; self.session = nil }, onWin: { wins += 1 },
+                           restartDemo: { session.stop(); startRace(demo: true) })
                     .id(session.id)
             } else {
                 GeometryReader { geometry in
@@ -120,7 +122,9 @@ struct MainMenu: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("--bedroom") { selectedTrack = 1 }
             if args.contains("--workshop") { selectedTrack = 2 }
-            if args.contains("--duel") { duo = true }
+            if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
+            if args.contains("--time-trial") { raceMode = .timeTrial }
+            if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
             if args.contains("--race") && session == nil { startRace(demo: args.contains("--demo")) }
             if args.contains("--garage") { page = 1 }
             if args.contains("--track") { page = 2 }
@@ -203,7 +207,10 @@ struct MainMenu: View {
                     Text("Solo").tag(false)
                     Text("Duel local").tag(true)
                 }.pickerStyle(.segmented).labelsHidden().frame(width: compact ? 175 : 205)
-                    .onChange(of: duo) { _, value in if !value { selectingSecond = false } }
+                    .onChange(of: duo) { _, value in
+                        if !value { selectingSecond = false }
+                        if value && raceMode == .timeTrial { raceMode = .championship }
+                    }
             }
             if duo {
                 HStack(spacing: 10) {
@@ -292,6 +299,16 @@ struct MainMenu: View {
 
     private func circuit(compact: Bool, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 20) {
+            HStack {
+                Picker("Épreuve", selection: $raceMode) {
+                    Text("Championnat").tag(RaceMode.championship)
+                    Text("Coupe de la maison").tag(RaceMode.houseCup)
+                    if !duo { Text("Contre-la-montre").tag(RaceMode.timeTrial) }
+                }.pickerStyle(.menu).tint(Palette.yellow).accessibilityIdentifier("raceModePicker")
+                Text(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+                     : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe.")
+                    .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper)
+            }.onChange(of: raceMode) { _, value in if value == .houseCup { selectedTrack = 0 } }
             HStack(spacing: 12) {
                 ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
                     Button { selectedTrack = index } label: {
@@ -318,6 +335,7 @@ struct MainMenu: View {
                         .accessibilityLabel(track.name)
                         .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
                         .accessibilityIdentifier("track-\(index)")
+                        .disabled(raceMode == .houseCup)
                 }
             }
             HStack(alignment: .center, spacing: compact ? 20 : 32) {
@@ -409,8 +427,8 @@ struct MainMenu: View {
                     .font(.system(.largeTitle, design: .rounded).weight(.black).italic())
                 Text("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite.")
                 Text("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque.")
-                Text("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. Le premier gagne un point ; trois points et la coupe est à toi.")
-                Text("Tartine tranquille stabilise les petites dérives, mais ne tourne pas à ta place. Anticipe les flèches et freine avant les virages serrés.")
+                Text("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. En championnat, trois manches gagnées donnent la coupe. En Coupe de la maison, les points des trois pièces s’additionnent. En contre-la-montre, tu cours contre ton meilleur chrono.")
+                Text("Tartine tranquille stabilise les petites dérives, mais ne tourne pas à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo.")
                 Label("Tactile : flèches, FREIN et TURBO.", systemImage: "hand.tap")
                 Label("Clavier : ← → ou Q/D (A/D), Maj pour freiner, Espace pour le turbo, Échap ou P pour la pause.", systemImage: "keyboard")
                 Text("Duel local : partage les commandes tactiles, utilise J/L + N (turbo) + M (frein) pour J2 au clavier, ou branche deux manettes.")
@@ -426,7 +444,7 @@ struct MainMenu: View {
         let args = ProcessInfo.processInfo.arguments
         let preferredMode = args.contains("--cockpit") ? RaceCameraMode.cockpit
             : args.contains("--overview") ? .overview : RaceCameraMode(rawValue: cameraPreference) ?? .overview
-        session = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic, sound: soundEnabled, demo: demo, secondDriver: duo ? Driver.roster[secondSelected] : nil, track: chosenTrack, cameraMode: preferredMode)
+        session = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic, sound: soundEnabled, demo: demo, secondDriver: duo ? Driver.roster[secondSelected] : nil, track: chosenTrack, cameraMode: preferredMode, mode: raceMode)
     }
     private func eyebrow(_ text: String) -> some View {
         Text(text).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)

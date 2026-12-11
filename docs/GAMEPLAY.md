@@ -1,6 +1,14 @@
 # Turbo Miette — règles et pilotage
 
-Le jeu propose trois circuits, huit personnages et des championnats à quatre voitures. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Il n’y a pas de mode en ligne.
+Le jeu propose trois circuits, huit personnages, deux coupes à quatre voitures et un contre-la-montre individuel. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Il n’y a pas de mode en ligne.
+
+## Choisir une épreuve
+
+Dans le sélecteur de circuit, le menu **Épreuve** propose trois formats.
+
+- **Championnat**. Choisis une pièce. Chaque victoire de manche rapporte un point. Le premier pilote à trois points gagne la coupe.
+- **Coupe de la maison**. Les quatre mêmes pilotes enchaînent la cuisine, la chambre et le garage, en solo ou en duel. Chaque arrivée rapporte 4, 3, 2 ou 1 point, selon le rang. Un abandon de l’IA rapporte zéro. Le plus grand total remporte la coupe. En cas d’égalité, le classement de la dernière manche départage les pilotes, puis celui de la précédente.
+- **Contre-la-montre**. Seul en piste, termine trois tours pour enregistrer ton temps. À la prochaine tentative, chaque porte indique ton avance ou ton retard sur ce record. Le fantôme suit le parcours enregistré, y compris les sauts et les interruptions dues aux chutes. On peut le traverser et le masquer dans le menu Pause. Chaque circuit, pilote, difficulté et version de la physique possède son propre record sur l’appareil.
 
 ## Franchir l’arrivée
 
@@ -8,7 +16,7 @@ Chaque circuit demande **trois tours**, après un compte à rebours de trois sec
 
 La course attend **l’arrivée de tous les joueurs locaux**. En duel, J1 peut terminer et conserver son chrono pendant que J2 poursuit sa course. Aucun plafond de 90 secondes n’arrête un joueur qui n’a pas fini. Lorsque le dernier joueur local arrive, les IA disposent encore de cinq secondes au maximum ; celles qui ne terminent pas sont indiquées **DNF**, sans rang d’arrivée ni temps inventé. Les DNF sont présentées après les finisseurs, dans l’ordre de leur progression validée.
 
-Les voitures décélèrent pendant 2,5 secondes avant l’affichage des résultats. Le classement conserve l’ordre d’arrivée et les chronos individuels ; son premier pilote gagne un point. Le premier à trois points remporte la coupe. Chaque résultat reste affiché jusqu’à ce que l’on demande la manche suivante. Les places de départ tournent à chaque manche.
+Les voitures décélèrent pendant 2,5 secondes avant l’affichage des résultats. Le classement conserve l’ordre d’arrivée et les chronos individuels ; en championnat, son premier pilote gagne un point. Le premier à trois points remporte cette épreuve. Chaque résultat reste affiché jusqu’à ce que l’on demande la manche suivante. Les places de départ tournent à chaque manche.
 
 ## Rester dans la course
 
@@ -36,7 +44,9 @@ Les voitures gardent leur taille de miniatures de poche d’une pièce à l’au
 
 ## Commandes
 
-La voiture accélère toute seule. La gauche et la droite se comprennent depuis le siège du pilote. Le frein ralentit, resserre le rayon de braquage et facilite les dérapages. Le turbo augmente la vitesse tant qu’il reste de la charge. Il se recharge entre les poussées ; une jauge vide doit remonter au-dessus de 20 % pour relancer un turbo.
+La voiture accélère toute seule. La gauche et la droite se comprennent depuis le siège du pilote. Le frein ralentit, resserre le rayon de braquage et facilite les dérapages. Le turbo augmente la vitesse tant qu’il reste de la charge. Il se recharge entre les poussées. Une jauge vide doit remonter au-dessus de 20 % pour relancer un turbo.
+
+Pour gagner jusqu’à **15 % de charge** dans un virage, freine en braquant, maintiens la dérive jusqu’au signal « Relâche le frein », puis relâche et redresse les roues. La voiture doit retrouver rapidement son adhérence. Un choc, une chute, un saut ou un passage dans le café, l’huile ou la confiture interrompt la manœuvre. Le bouton Turbo permet ensuite de choisir quand dépenser cette réserve.
 
 | Action | Écran tactile | Clavier Mac J1 | Clavier Mac J2 | Manette |
 | --- | --- | --- | --- | --- |

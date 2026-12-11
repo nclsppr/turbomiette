@@ -195,7 +195,7 @@ enum KitchenArt {
         finish.baseColor = .init(tint: .white)
         finish.roughness = .init(floatLiteral: 0.18)
         finish.clearcoat = .init(floatLiteral: 0.7); finish.clearcoatRoughness = .init(floatLiteral: 0.13)
-        if let image = context.makeImage(), let texture = try? TextureResource(image: image, withName: "Kitchen distant garden", options: .init(semantic: .color)) {
+        if let image = context.makeImage(), let texture = try? artTexture(image: image, withName: "Kitchen distant garden", options: .init(semantic: .color)) {
             finish.baseColor.texture = .init(texture)
             finish.emissiveColor = .init(color: .white, texture: .init(texture))
             finish.emissiveIntensity = 0.20

@@ -25,14 +25,7 @@ enum GarageArt {
         let width = GarageLayout.roomWidth, depth = GarageLayout.roomDepth
         let floor = box(world, [width, 0.05, depth], [width / 2, -0.025, depth / 2], 0x137ED0,
             kind: .plastic, roughness: 0.58, repeatCount: [Float(width / 0.25), Float(depth / 0.25)], name: "Blue resin garage floor 3.8 by 4.6 metres")
-        // A workshop's satin resin keeps a soft window reflection. The glossy
-        // toy-plastic coat would wash the blue route out at a driver's angle.
-        // Retain the shared albedo, normal, roughness map and metric repeats.
-        if var finish = floor.model?.materials.first as? PhysicallyBasedMaterial {
-            finish.clearcoat = .init(floatLiteral: 0.12)
-            finish.clearcoatRoughness = .init(floatLiteral: 0.48)
-            floor.model?.materials = [finish]
-        }
+        floor.model?.materials = [ToySurfaceArt.blueWorkshopResin()]
         box(world, [width + 0.12, 2.4, 0.10], [width / 2, 1.2, -0.055], 0xEAE4D5,
             kind: .concrete, roughness: 0.85, repeatCount: [15, 10], name: "Back wall 2.4 metres high", scan: .plaster)
         box(world, [0.10, 2.4, depth], [-0.055, 1.2, depth / 2], 0xD3DADD,
@@ -106,6 +99,18 @@ enum GarageArt {
         }
         for z in [y - 0.30, y + 0.30] {
         box(world, [2.10, 0.10, 0.035], [x, 0.80, z], yellow, kind: .metal)
+        }
+        // Rolled-steel apron and the two bolted mounting plates locate the
+        // workbench from wheel height. Everything attaches to the existing legs.
+        box(world, [2.12, 0.027, 0.016], [x, 0.843, y + 0.332], steel, kind: .metal,
+            roughness: 0.33, metallic: 0.73, name: "Brushed steel workbench bead")
+        for center in GarageLayout.benchLegCenters {
+            let px = GarageLayout.roomWidth - HouseholdScale.meters(core: center.x)
+            let py = GarageLayout.roomDepth - HouseholdScale.meters(core: center.y)
+            box(world, [0.066, 0.044, 0.067], [px, 0.034, py], steel, kind: .metal, roughness: 0.42, metallic: 0.72)
+            for h in [0.18, 0.20] {
+                box(world, [0.066, 0.009, 0.066], [px, h, py], yellow, kind: .plastic, roughness: 0.42)
+            }
         }
         // One bench drawer. It is above a child's head at car scale, not a
         // floor obstacle masquerading as furniture.

@@ -21,13 +21,13 @@ enum RacingCarPolish {
     private static var materials: [String: PhysicallyBasedMaterial] = [:]
 
     static func paint(_ color: UInt32, roughness: Float = 0.19, metallic: Float = 0.24) -> PhysicallyBasedMaterial {
-        material(color, roughness: roughness, metallic: metallic, coat: 0.94)
+        material(color, roughness: roughness, metallic: metallic, coat: 0.70)
     }
 
     static func glass(_ color: UInt32 = 0x12375A) -> PhysicallyBasedMaterial {
         // Opaque tinted glazing gives a clean reflection without sorting eight
         // overlapping transparent car bodies or hiding the miniature roofline.
-        material(color, roughness: 0.085, metallic: 0.18, coat: 1)
+        material(color, roughness: 0.16, metallic: 0.08, coat: 0.74)
     }
 
     static func headlight(_ color: UInt32 = 0xFFF6CB) -> PhysicallyBasedMaterial {
@@ -101,6 +101,23 @@ enum RacingCarPolish {
         let blades = ModelEntity(mesh: spokes, materials: [paint(rimColor, roughness: 0.22, metallic: index == 7 ? 0.10 : 0.70)])
         blades.name = "Original alloy wheel spokes"
         wheel.addChild(blades)
+        // Discontinuous sidewall printing remains legible while the tyre
+        // rotates. It follows the outer rubber face at the native wheel pivot.
+        let sidewall = cachedMesh("tyre face print \(side)") {
+            var geometry = Geometry()
+            for arc in 0..<2 {
+                for step in 0..<12 {
+                    let a = Float(arc) * .pi + 0.30 + Float(step) * 0.077
+                    let b = a + 0.077
+                    let y = side * 0.505
+                    geometry.polygon([[cos(a)*0.433,y,sin(a)*0.433],[cos(a)*0.449,y,sin(a)*0.449],
+                        [cos(b)*0.449,y,sin(b)*0.449],[cos(b)*0.433,y,sin(b)*0.433]], normal: [0,side,0])
+                }
+            }
+            return geometry.resource("Twin arcs of sidewall printing")
+        }
+        let print = ModelEntity(mesh: sidewall, materials: [material(index == 6 ? 0xFFE9AC : 0x8B9BA4, roughness: 0.77)])
+        wheel.addChild(print)
         let blocks = cachedMesh(index == 3 ? "Buggy chunky tread" : "Road tyre siping") {
             var geometry = Geometry()
             let count = index == 3 ? 12 : 18
@@ -271,7 +288,7 @@ enum RacingCarPolish {
         value.metallic = .init(floatLiteral: metallic)
         value.specular = .init(floatLiteral: 0.55)
         value.clearcoat = .init(floatLiteral: coat)
-        value.clearcoatRoughness = .init(floatLiteral: 0.11)
+        value.clearcoatRoughness = .init(floatLiteral: 0.18)
         if emission > 0 { value.emissiveColor = .init(color: tint); value.emissiveIntensity = emission }
         materials[key] = value
         return value

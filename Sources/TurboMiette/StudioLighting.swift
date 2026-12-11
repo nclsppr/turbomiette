@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Metal
 import OSLog
 import RealityKit
 import TurboMietteCore
@@ -20,6 +21,14 @@ enum StudioLighting {
     private static let environmentName = "Turbo Miette studio environment"
     private static var contactMaterial: UnlitMaterial?
     private static let contactMesh = MeshResource.generatePlane(width: 1, depth: 1)
+    private static let supportsSelectiveBloom = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true
+    // The simulator's GPU can reject RealityKit's programmable shadow-caster
+    // pipeline. The scene already has soft ground contacts for cars and props.
+    #if targetEnvironment(simulator)
+    private static let supportsShadowPass = supportsSelectiveBloom
+    #else
+    private static let supportsShadowPass = true
+    #endif
 
     private enum Room: String {
         case kitchen, bedroom, garage, studio
@@ -33,8 +42,8 @@ enum StudioLighting {
             }
         }
         var sunColor: UInt32 { self == .garage ? 0xFFE2BA : self == .bedroom ? 0xFFF1E5 : 0xFFEACB }
-        var sunPower: Float { self == .garage ? 1950 : self == .bedroom ? 1900 : 2100 }
-        var windowPower: Float { self == .garage ? 7.5 : self == .bedroom ? 7.0 : 8.0 }
+        var sunPower: Float { self == .garage ? 1660 : self == .bedroom ? 1640 : 1830 }
+        var windowPower: Float { self == .garage ? 6.4 : self == .bedroom ? 5.9 : 6.8 }
     }
 
     private static func room(in root: Entity) -> Room {
@@ -57,19 +66,27 @@ enum StudioLighting {
         let bounds = root.visualBounds(relativeTo: nil)
         let target = bounds.center
         let radius = max(12, max(bounds.extents.x, bounds.extents.z) * 0.70)
-        sun.shadow = DirectionalLightComponent.Shadow(
-            shadowProjection: .fixed(zNear: 0.1, zFar: radius * 5, orthographicScale: radius), depthBias: 0.65)
-        if #available(iOS 27.0, macOS 27.0, *) {
-            sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
-            sun.shadow?.cascades = .fixed(3, bias: 0.35)
+        if supportsShadowPass {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
+                sun.shadow?.cascades = .fixed(3, bias: 0.35)
+            } else {
+                sun.shadow = .init(shadowProjection: .fixed(zNear: 0.1, zFar: radius * 5, orthographicScale: radius), depthBias: 0.65)
+            }
         }
-        sun.look(at: target, from: target + [-radius * 0.65, radius * 1.8, -radius * 0.85], relativeTo: nil)
+        let keyDirection: SIMD3<Float> = switch room {
+        case .kitchen: [-0.95, 1.28, -0.66]
+        case .bedroom: [0.58, 1.52, -0.86]
+        case .garage: [-0.58, 1.13, 0.95]
+        case .studio: [-0.65, 1.8, -0.85]
+        }
+        sun.look(at: target, from: target + keyDirection * radius, relativeTo: nil)
         root.addChild(sun)
 
         let fill = DirectionalLight()
         fill.name = "Turbo Miette fill light"
         fill.light.color = color(room == .bedroom ? 0xE5D9FF : 0xC3DEFF)
-        fill.light.intensity = 260
+        fill.light.intensity = room == .garage ? 200 : 235
         fill.look(at: target, from: target + [radius, radius, -radius], relativeTo: nil)
         root.addChild(fill)
         // Local coloured bounce gives the toys a readable warm/cool separation.
@@ -95,13 +112,14 @@ enum StudioLighting {
     /// the same geometry, HDR reflections and lighting without this final pass.
     static func configureFinish(root: Entity, camera: Entity) {
         if #available(iOS 27.0, macOS 27.0, *) {
+            camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
+                toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
+            guard supportsSelectiveBloom else { return }
             var bloom = BloomOptionsComponent()
             bloom.strength = 0.20
             bloom.threshold = 0.90
             bloom.blurRadius = 3
             camera.components.set(bloom)
-            camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
-                toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
             for name in ["Pooled finish fireworks", "Pooled candy racing sparks and turbo jets"] {
                 root.findEntity(named: name)?.components.set(BloomComponent(scope: .hierarchical))
             }
@@ -172,6 +190,10 @@ enum StudioLighting {
     }
 
     static func enableModelShadows(in root: Entity) {
+        guard supportsShadowPass else {
+            disableShadows(in: root)
+            return
+        }
         if ["Shared handmade race decorations", "Pooled finish fireworks",
             "Pooled candy racing sparks and turbo jets", "Soft miniature tire contact"].contains(root.name) {
             disableShadows(in: root)
@@ -218,7 +240,7 @@ enum StudioLighting {
                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
             do {
-                let texture = try TextureResource(image: cgImage, withName: "Soft contact opacity", options: .init(semantic: .color))
+                let texture = try artTexture(image: cgImage, withName: "Soft contact opacity", options: .init(semantic: .color))
                 var value = UnlitMaterial()
                 value.color = .init(tint: .white, texture: .init(texture))
                 value.blending = .transparent(opacity: .init(floatLiteral: 1))

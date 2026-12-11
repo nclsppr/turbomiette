@@ -11,7 +11,7 @@ Buggy ouvert en briques de construction emboîtables : capot et ailes violet iri
 
 Contrôle visuel effectué : véhicule entier dans le cadre, perspective cohérente des essieux, deux occupants distincts, tenons et joints de briques visibles, aucun texte ni marque. La quatrième roue est masquée par la carrosserie dans ce trois-quarts.
 
-Cette illustration appartient au garage. Le modèle jouable est une géométrie RealityKit distincte, décrite dans [les preuves natives](../../../docs/qa/malia-car/README.md), avec des formes simplifiées pour la course.
+Cette illustration appartient au garage. Le modèle jouable est une géométrie RealityKit distincte, avec des formes simplifiées pour la course. [Géométrie de Malia et Pampy](../../../Sources/TurboMiette/MaliaCarArt.swift) · [Capture du modèle en course](../../../docs/proofs/after/car-malia-front-three-quarter.webp)
 
 La première palette rose/cyan/jaune a été remplacée à la demande de l’utilisateur pour distinguer Malia de Lola Pop. La [correction de couleur](malia-color-correction.json) conserve les formes, visages et cadrages. Le manifeste initial reste archivé ; les images livrées utilisent violet iris `#8254DE`, menthe `#A7E4BC` et abricot `#FFAA64` comme couleurs de référence. Les nuances des images générées varient avec leur éclairage.
 

@@ -1,9 +1,39 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Deterministic 120 Hz simulation, independent of SpriteKit and screen refresh rate.
 /// Call `update` with wall-clock seconds; a single frame is capped at 250 ms after interruptions.
 public final class RaceEngine {
-    public let track: BreakfastTrack
+    public private(set) var track: BreakfastTrack
+    public let mode: RaceMode
+    public private(set) var personalGhost: RaceGhost?
+    public private(set) var checkpointDelta: Double?
+    public private(set) var improvedRecord = false
+    public var ghostPose: GhostPose? {
+        guard mode == .timeTrial, phase == .racing else { return nil }
+        return referenceGhost?.pose(at: roundTime)
+    }
+    public var referenceTime: Double? { referenceGhost?.finishTime }
+    private var referenceGhost: RaceGhost?
+    private var recorder = GhostRecorder()
+    private var cupRanks: [String: [Int]] = [:]
+    public var standings: [RacerState] {
+        racers.sorted { left, right in
+            let a = scores[left.id, default: 0], b = scores[right.id, default: 0]
+            if a != b { return a > b }
+            let leftRanks = cupRanks[left.id, default: []].reversed()
+            let rightRanks = cupRanks[right.id, default: []].reversed()
+            if !leftRanks.elementsEqual(rightRanks) { return leftRanks.lexicographicallyPrecedes(rightRanks) }
+            return left.id < right.id
+        }
+    }
+    private var ghostKey: String {
+        RaceGhost.storageKey(trackID: track.id, driverID: racers[0].driver.id, difficulty: difficulty)
+    }
+
     public let difficulty: RaceDifficulty
     public let pointsToWin = 3
     public let aiFinishGraceDuration: Double = 5
@@ -42,6 +72,7 @@ public final class RaceEngine {
         return aiInput(for: racer)
     }
     private var accumulator: Double = 0
+    private var demoAccumulator: Double = 0
     private let fixedStep = 1.0 / 120.0
     private var randomState: UInt64
     private struct Recovery {
@@ -53,11 +84,12 @@ public final class RaceEngine {
     private var rejoinProtection: [String: Double] = [:]
     private var humansFinishedAt: Double?
 
-    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard) {
-        self.track = track
+    public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil) {
+        self.mode = mode
+        self.track = mode == .houseCup ? .standard : track
         self.difficulty = difficulty
         self.randomState = seed == 0 ? 42 : seed
-        let humanDrivers = secondPlayer.map { [player, $0] } ?? [player]
+        let humanDrivers = (mode == .timeTrial ? nil : secondPlayer).map { [player, $0] } ?? [player]
         var available = Driver.roster.filter { candidate in !humanDrivers.contains { $0.id == candidate.id } }
         // Every personality can appear in the opposing pack. The seed keeps replays and tests reproducible.
         if available.count > 1 {
@@ -66,12 +98,15 @@ public final class RaceEngine {
                 available.swapAt(index, other)
             }
         }
-        let drivers = humanDrivers + Array(available.prefix(4 - humanDrivers.count))
+        let drivers = mode == .timeTrial ? humanDrivers : humanDrivers + Array(available.prefix(4 - humanDrivers.count))
         racers = drivers.enumerated().map { index, driver in
             let id = index == 1 && driver.id == player.id ? driver.id + "-p2" : driver.id
             return RacerState(id: id, driver: driver, playerIndex: index < humanDrivers.count ? index : nil, position: .zero, heading: 0)
         }
         for racer in racers { scores[racer.id] = 0 }
+        if mode == .timeTrial, let ghost, ghost.valid(for: ghostKey, splitCount: track.lapsToFinish * (track.checkpoints.count + 1)) {
+            personalGhost = ghost
+        }
         resetGrid()
     }
 
@@ -90,8 +125,31 @@ public final class RaceEngine {
         }
     }
 
+    /// Sample the demonstration driver at 60 Hz even when rendering stalls.
+    /// Each sample still drives two normal 120 Hz physics steps.
+    public func updateDemo(dt: Double) {
+        guard !paused, dt.isFinite, dt > 0 else { return }
+        let interval = 2 * fixedStep
+        demoAccumulator += min(dt, 0.25)
+        while demoAccumulator + 1e-10 >= interval {
+            demoAccumulator -= interval
+            let first = demoInput(for: racers[0].id)
+            let second = racers.first { $0.playerIndex == 1 }.map { demoInput(for: $0.id) }
+            update(dt: interval, input: first, secondInput: second)
+        }
+    }
+
     public func startNextRound() {
-        guard phase == .roundOver else { return }
+        if mode == .timeTrial {
+            guard phase == .finished else { return }
+        } else {
+            guard phase == .roundOver else { return }
+            if mode == .houseCup {
+                let tour: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
+                let index = tour.firstIndex { $0.id == track.id } ?? 0
+                track = tour[(index + 1) % tour.count]
+            }
+        }
         roundNumber += 1
         resetGrid()
     }
@@ -121,6 +179,14 @@ public final class RaceEngine {
         recoveryCounts.removeAll()
         rejoinProtection.removeAll()
         accumulator = 0
+        demoAccumulator = 0
+        if mode == .timeTrial {
+            referenceGhost = personalGhost
+            recorder = GhostRecorder()
+            checkpointDelta = nil
+            improvedRecord = false
+            recorder.record(racers[0], time: 0, recovery: 0, hidden: false, splitCount: 0)
+        }
         events.removeAll(keepingCapacity: true)
     }
 
@@ -143,7 +209,7 @@ public final class RaceEngine {
         guard phase == .racing else { phaseTime += dt; return }
         roundTime += dt
         phaseTime = roundTime
-        var movements: [(index: Int, start: TMVector)] = []
+        var movements: [(index: Int, start: TMVector, input: RaceInput)] = []
         for index in racers.indices {
             let id = racers[index].id
             if racers[index].isFinished { coastRacer(at: index, dt: dt); continue }
@@ -170,14 +236,34 @@ public final class RaceEngine {
                 controls = aiInput(for: racers[index])
             }
             let start = racers[index].position
-            if moveRacer(at: index, dt: dt, input: controls) { movements.append((index, start)) }
+            if moveRacer(at: index, dt: dt, input: controls) { movements.append((index, start, controls)) }
         }
         resolveCarCollisions()
         // Include contact displacement in gate crossings. A recovery teleport never
         // enters this list, and finishing cars can't lose a crossing between frames.
-        for (index, start) in movements { validateMovement(at: index, from: start) }
+        for (index, start, controls) in movements {
+            validateMovement(at: index, from: start)
+            if racers[index].isHuman && !racers[index].isFinished {
+                let gained = racers[index].updateDriftReward(controls, dt: dt, recovering: recoveries[racers[index].id] != nil)
+                if gained > 0 { emit(.driftReward, racerID: racers[index].id, intensity: gained) }
+            }
+        }
         updateCamera(dt: dt)
         checkEliminations(dt: dt)
+        if mode == .timeTrial {
+            let racer = racers[0]
+            let splits = racer.completedLaps * (track.checkpoints.count + 1) + racer.passedCheckpoints
+            let previousSplitCount = recorder.splits.count
+            recorder.record(racer, time: roundTime, recovery: recoveryCount(for: racer.id),
+                            hidden: recoveries[racer.id] != nil, splitCount: splits, finish: racer.isFinished)
+            if splits > previousSplitCount, let referenceGhost, splits <= referenceGhost.splits.count {
+                checkpointDelta = roundTime - referenceGhost.splits[splits - 1]
+            }
+            if racer.isFinished, personalGhost.map({ roundTime < $0.finishTime }) ?? true {
+                personalGhost = recorder.result(key: ghostKey, time: roundTime)
+                improvedRecord = true
+            }
+        }
         let humans = racers.filter(\.isHuman)
         if humans.allSatisfy(\.isFinished) {
             if humansFinishedAt == nil { humansFinishedAt = roundTime }
@@ -346,6 +432,7 @@ public final class RaceEngine {
                 normal = dx < dy ? TMVector(x: relative.x >= 0 ? 1 : -1, y: 0) : TMVector(x: 0, y: relative.y >= 0 ? 1 : -1)
                 overlap = min(dx, dy) + radius
             }
+            racer.driftLockout = 0.45
             normal = normal.rotated(by: obstacle.rotation)
             racer.position += normal * overlap
             let incoming = racer.velocity.dot(normal)
@@ -374,6 +461,8 @@ public final class RaceEngine {
                 let difference = racers[right].position - racers[left].position
                 let distance = difference.length
                 guard distance < 38 else { continue }
+                racers[left].driftLockout = 0.45
+                racers[right].driftLockout = 0.45
                 let normal = distance > 0.01 ? difference / distance : TMVector(x: 0, y: 1)
                 let correction = normal * ((38 - distance) / 2)
                 racers[left].position += -correction
@@ -468,6 +557,9 @@ public final class RaceEngine {
 
     private func recordIncident(at index: Int, falling: Bool) {
         let racer = racers[index]
+        racers[index].driftChargeTime = 0
+        racers[index].driftExitTime = 0
+        racers[index].driftLockout = 0.45
         racers[index].isFalling = falling
         racers[index].fallTime = 0
         racers[index].isBoosting = false
@@ -579,13 +671,24 @@ public final class RaceEngine {
 
     private func publishResults() {
         guard phase == .finishing, let winner = roundWinnerID else { return }
-        scores[winner, default: 0] += 1
+        if mode == .championship { scores[winner, default: 0] += 1 }
         phaseTime = 0
-        if scores[winner, default: 0] >= pointsToWin {
+        if mode == .timeTrial {
+            phase = .finished
+        } else if mode == .houseCup {
+            for result in results {
+                scores[result.racerID, default: 0] += result.rank.map { 5 - $0 } ?? 0
+                cupRanks[result.racerID, default: []].append(result.rank ?? 5)
+            }
+            if roundNumber == 3 {
+                winnerID = standings.first?.id
+                phase = .finished
+            } else { phase = .roundOver }
+        } else if scores[winner, default: 0] >= pointsToWin {
             winnerID = winner
             phase = .finished
         } else { phase = .roundOver }
-        emit(.roundWon, racerID: winner)
+        emit(.roundWon, racerID: winnerID ?? winner)
     }
 
     private func emit(_ kind: RaceEvent.Kind, racerID: String? = nil, intensity: Double = 1) {

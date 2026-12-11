@@ -1,0 +1,19 @@
+{
+  "name": "turbo-miette-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/check-assets.mjs && vite build --base=./",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "test": "node scripts/test-engine.mjs"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "vite": "8.4.2"
+  }
+}

@@ -7,8 +7,12 @@ import TurboMietteCore
 final class GameSession: ObservableObject {
     let id = UUID()
     let engine: RaceEngine
-    let audio: ArcadeAudio
-    let world = RaceWorld()
+    private(set) var audio: ArcadeAudio
+    private(set) var world = RaceWorld()
+    @Published var saveFailed = false
+    @Published var ghostVisible = true {
+        didSet { world.showGhost = ghostVisible }
+    }
     let demo: Bool
     @Published var revision = 0
     @Published var paused = false
@@ -29,18 +33,22 @@ final class GameSession: ObservableObject {
     private var elapsed = 0.0
     private var hudElapsed = 0.0
     private var messageUntil = 0.0
+    private var boostPulseUntil: [Int: Double] = [:]
+    func showsBoostPulse(for player: Int) -> Bool { elapsed < boostPulseUntil[player, default: 0] }
     private var lastCountdown = 4
     private var controllerPauseDown = false
     private var cameraSwitchDown = false
     private var controllerSlots: [GCController?] = [nil, nil]
     private var isStopped = false
 
-    init(driver: Driver, difficulty: RaceDifficulty, sound: Bool, demo: Bool = false, secondDriver: Driver? = nil, track: BreakfastTrack = .standard, cameraMode: RaceCameraMode = .overview) {
-        engine = RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: UInt64.random(in: 1...UInt64.max), track: track)
-        audio = ArcadeAudio(theme: track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
+    init(driver: Driver, difficulty: RaceDifficulty, sound: Bool, demo: Bool = false, secondDriver: Driver? = nil, track: BreakfastTrack = .standard, cameraMode: RaceCameraMode = .overview, mode: RaceMode = .championship) {
+        let key = RaceGhost.storageKey(trackID: track.id, driverID: driver.id, difficulty: difficulty)
+        let ghost = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: key) : nil
+        engine = RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: demo ? 3 : UInt64.random(in: 1...UInt64.max), track: track, mode: mode, ghost: ghost)
+        audio = ArcadeAudio(theme: engine.track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
         self.demo = demo
         self.soundEnabled = sound
-        self.cameraMode = cameraMode.effectiveMode(localPlayerCount: secondDriver == nil ? 1 : 2)
+        self.cameraMode = cameraMode.effectiveMode(localPlayerCount: engine.racers.filter(\.isHuman).count)
         world.cameraMode = self.cameraMode
         world.build(engine: engine)
         audio.setEnabled(sound)
@@ -85,7 +93,24 @@ final class GameSession: ObservableObject {
 
     func nextRound() {
         clearInput()
+        let previousTrack = engine.track.id
         engine.startNextRound()
+        if previousTrack != engine.track.id {
+            subscription?.cancel()
+            subscription = nil
+            let reduced = world.reduceMotion
+            world = RaceWorld()
+            world.cameraMode = cameraMode
+            world.reduceMotion = reduced
+            world.build(engine: engine)
+            audio.stop()
+            audio = ArcadeAudio(theme: engine.track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
+            audio.setEnabled(soundEnabled)
+            audio.start()
+        }
+        world.prepareGhost(engine: engine)
+        saveFailed = false
+        boostPulseUntil.removeAll(keepingCapacity: true)
         lastCountdown = 4
         message = ""
         world.resetCameraMotion()
@@ -132,16 +157,16 @@ final class GameSession: ObservableObject {
         var steering = (steerLeft || keys.contains(123) || keys.contains(0) || keys.contains(12) || key(.leftArrow) || key(.keyA) || key(.keyQ) ? 1.0 : 0)
             - (steerRight || keys.contains(124) || keys.contains(2) || key(.rightArrow) || key(.keyD) ? 1.0 : 0)
         if let pad, abs(pad.leftThumbstick.xAxis.value) > 0.1 { steering = -Double(pad.leftThumbstick.xAxis.value) }
-        var input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift) || (pad?.buttonB.isPressed ?? false), boost: boosting || keys.contains(49) || key(.spacebar) || (pad?.buttonA.isPressed ?? false))
-        if demo, let player = engine.racers.first(where: \.isPlayer) { input = engine.demoInput(for: player.id) }
+        let input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift) || (pad?.buttonB.isPressed ?? false), boost: boosting || keys.contains(49) || key(.spacebar) || (pad?.buttonA.isPressed ?? false))
         var second = RaceInput(steering: (secondLeft || keys.contains(38) || key(.keyJ) ? 1 : 0) - (secondRight || keys.contains(40) || key(.keyL) ? 1 : 0), brake: secondBrake || keys.contains(46) || key(.keyM), boost: secondBoost || keys.contains(45) || key(.keyN))
         if let pad2 {
             if abs(pad2.leftThumbstick.xAxis.value) > 0.1 { second.steering = -Double(pad2.leftThumbstick.xAxis.value) }
             second.boost = second.boost || pad2.buttonA.isPressed
             second.brake = second.brake || pad2.buttonB.isPressed
         }
-        if demo, let player = engine.racers.first(where: { $0.playerIndex == 1 }) { second = engine.demoInput(for: player.id) }
-        engine.update(dt: dt, input: input, secondInput: second)
+        if EnduranceProfile.enabled { EnduranceProfile.shared.frame(dt: rawDT, engine: engine) }
+        if demo { engine.updateDemo(dt: dt) }
+        else { engine.update(dt: dt, input: input, secondInput: second) }
         world.sync(engine: engine, dt: dt)
         let count = Int(ceil(engine.phaseTime))
         if engine.phase == .countdown && count != lastCountdown { lastCountdown = count; audio.play(effect: .countdown) }
@@ -149,6 +174,13 @@ final class GameSession: ObservableObject {
             switch event.kind {
             case .collision: audio.play(effect: .collision)
             case .boost: audio.play(effect: .boost)
+            case .driftReward:
+                if let racer = engine.racers.first(where: { $0.id == event.racerID && $0.isHuman }) {
+                    boostPulseUntil[racer.playerIndex ?? 0] = elapsed + 0.55
+                    let prefix = racer.playerIndex == 1 ? "J2 · " : ""
+                    message = prefix + "DÉRAPAGE · TURBO +\(Int((event.intensity * 100).rounded())) %"
+                    messageUntil = elapsed + 1.1
+                }
             case .raceStarted: audio.play(effect: .go)
             case .eliminated, .fall:
                 audio.play(effect: .elimination)
@@ -160,8 +192,16 @@ final class GameSession: ObservableObject {
                 }
             case .roundWon:
                 clearInput()
-                audio.play(effect: engine.phase == .finished ? .champion : .win)
+                if engine.mode != .timeTrial || engine.improvedRecord {
+                    audio.play(effect: engine.phase == .finished && engine.mode != .timeTrial ? .champion : .win)
+                }
             case .finishedRacer:
+                if !demo, engine.mode == .timeTrial, engine.improvedRecord, let ghost = engine.personalGhost {
+                    Task {
+                        do { try await TimeTrialRecords.shared.save(ghost) }
+                        catch { saveFailed = true }
+                    }
+                }
                 audio.play(effect: .finish)
                 if let racer = engine.racers.first(where: { $0.id == event.racerID && $0.isHuman }) {
                     let othersRacing = engine.racers.contains { $0.isHuman && !$0.isFinished }
@@ -185,6 +225,7 @@ struct RaceScreen: View {
     @ObservedObject var session: GameSession
     let onExit: () -> Void
     let onWin: () -> Void
+    let restartDemo: () -> Void
     @State private var recordedWin = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -196,8 +237,10 @@ struct RaceScreen: View {
                 // area first left black strips below and beside the 3D surface.
                 GeometryReader { canvas in
                     RaceRealityView(session: session)
+                        .id(session.engine.track.id)
                         .frame(width: canvas.size.width, height: canvas.size.height)
                         .onAppear { session.world.resize(size: canvas.size, engine: session.engine) }
+                        .onChange(of: session.engine.track.id) { _, _ in session.world.resize(size: canvas.size, engine: session.engine) }
                         .onChange(of: canvas.size) { _, size in session.world.resize(size: size, engine: session.engine) }
                 }
                 .ignoresSafeArea()
@@ -257,7 +300,12 @@ struct RaceScreen: View {
         .onAppear { session.start() }
         .onDisappear { session.stop() }
         .onChange(of: session.engine.phase) { _, phase in
-            if phase == .finished && !recordedWin && session.engine.winnerID == session.engine.racers.first(where: \.isPlayer)?.id {
+            if EnduranceProfile.enabled {
+                if phase == .roundOver { session.nextRound() }
+                if phase == .finished { restartDemo() }
+                return
+            }
+            if phase == .finished && session.engine.mode != .timeTrial && !recordedWin && session.engine.winnerID == session.engine.racers.first(where: \.isPlayer)?.id {
                 recordedWin = true; onWin()
             }
         }
@@ -269,12 +317,21 @@ struct RaceScreen: View {
                 Text(session.engine.track.name.uppercased())
                     .font(.system(size: compact ? 10 : 12, weight: .black, design: .monospaced))
                     .lineLimit(1).minimumScaleFactor(0.75)
-                Text("MANCHE \(session.engine.roundNumber)")
+                Text(session.engine.mode == .timeTrial ? "CHRONO" : session.engine.mode == .houseCup ? "COUPE \(session.engine.roundNumber)/3" : "MANCHE \(session.engine.roundNumber)")
                     .font(.system(compact ? .title3 : .title2, design: .rounded).weight(.black))
                 Text(raceTimingLabel)
                     .font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
                     .foregroundStyle(Palette.cyan)
                     .monospacedDigit()
+                if session.engine.mode == .timeTrial {
+                    if let delta = session.engine.checkpointDelta {
+                        Text(String(format: "%+.2f s", locale: Locale.current, delta)).font(.caption.bold().monospacedDigit())
+                            .foregroundStyle(delta <= 0 ? Palette.mint : Palette.yellow)
+                            .accessibilityLabel("Écart au record, \(String(format: "%+.2f", locale: Locale.current, delta)) secondes")
+                    } else if let record = session.engine.referenceTime {
+                        Text("Record " + RaceTimeText.format(record)).font(.caption.monospacedDigit())
+                    }
+                }
                 if session.cameraMode == .cockpit {
                     Text("VUE PILOTE").font(.system(size: 8, weight: .black, design: .rounded))
                         .foregroundStyle(Palette.yellow).accessibilityIdentifier("cockpitModeIndicator")
@@ -290,9 +347,14 @@ struct RaceScreen: View {
                         Text(racer.driver.name.components(separatedBy: " ").first ?? "")
                             .font(.system(size: compact ? 11 : 13, weight: .black, design: .rounded))
                     }
-                    HStack(spacing: 4) {
-                        ForEach(0..<3) { n in Circle().fill(n < session.engine.scores[racer.id, default: 0] ? Palette.yellow : Palette.paper.opacity(0.2)).frame(width: 8, height: 8) }
+                    if session.engine.mode == .houseCup {
+                        Text("\(session.engine.scores[racer.id, default: 0]) pts").font(.caption.bold())
+                    } else if session.engine.mode == .championship {
+                        HStack(spacing: 4) {
+                            ForEach(0..<3) { n in Circle().fill(n < session.engine.scores[racer.id, default: 0] ? Palette.yellow : Palette.paper.opacity(0.2)).frame(width: 8, height: 8) }
+                        }
                     }
+                    if racer.driftChargeReady { Text("RELÂCHE LE FREIN").font(.caption2.bold()).foregroundStyle(Palette.mint) }
                     if racer.isHuman { Text(racer.isPlayer ? "TOI" : "J2").font(.system(size: 8, weight: .black, design: .monospaced)) }
                     Text(racer.isFinished ? "ARRIVÉ · \(RaceTimeText.format(racer.finishTime))" : "TOUR \(min(session.engine.lapsToFinish, racer.completedLaps + 1))/\(session.engine.lapsToFinish)")
                         .font(.system(size: 8, weight: .black, design: .rounded))
@@ -375,7 +437,7 @@ struct RaceScreen: View {
         case .countdown: return "\(session.engine.lapsToFinish) TOURS · PORTES 1 → 2 → 3"
         case .racing: return "\(RaceTimeText.format(session.engine.roundTime)) · \(session.engine.lapsToFinish) TOURS"
         case .finishing: return "TOUT LE MONDE À TABLE"
-        case .roundOver, .finished: return "PREMIER À 3 POINTS"
+        case .roundOver, .finished: return session.engine.mode == .championship ? "PREMIER À 3 POINTS" : session.engine.mode == .houseCup ? "COUPE DE LA MAISON" : "CONTRE-LA-MONTRE"
         }
     }
 
@@ -400,28 +462,34 @@ struct RaceScreen: View {
                 #endif
                 HoldButton(label: "Frein", symbol: "pause", color: Palette.paper, size: metrics.solo, held: $session.braking)
                 VStack(spacing: 6) {
-                    let charge = session.engine.racers.first(where: \.isPlayer)?.boostCharge ?? 0
-                    ProgressView(value: charge).tint(Palette.yellow).frame(width: metrics.turbo)
-                        .accessibilityLabel("Réserve de turbo").accessibilityValue("\(Int(charge * 100)) pour cent")
+                    turboGauge(player: 0, width: metrics.turbo)
                     HoldButton(label: "Turbo", symbol: "bolt.fill", color: Palette.yellow, size: metrics.turbo, held: $session.boosting)
                 }
             }
         }
     }
 
+    private func turboGauge(player: Int, width: CGFloat) -> some View {
+        let charge = session.engine.racers.first(where: { $0.playerIndex == player })?.boostCharge ?? 0
+        let earned = session.showsBoostPulse(for: player)
+        return ProgressView(value: charge)
+            .tint(earned ? Palette.mint : Palette.yellow)
+            .frame(width: width)
+            .scaleEffect(x: 1, y: earned && !reduceMotion ? 1.7 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: earned)
+            .accessibilityLabel(player == 0 ? "Réserve de turbo" : "Réserve de turbo J2")
+            .accessibilityValue("\(Int(charge * 100)) pour cent")
+    }
+
     private func playerControls(second: Bool, metrics: RaceControlMetrics) -> some View {
         let size = metrics.duel
         let color = second ? Palette.mint : Palette.paper
-        let charge = session.engine.racers.first(where: { $0.playerIndex == (second ? 1 : 0) })?.boostCharge ?? 0
         return VStack(spacing: 8) {
             HStack(spacing: 12) {
                 Text(second ? "JOUEUR 2" : "JOUEUR 1")
                     .font(.system(size: max(9, size * 0.115), weight: .black, design: .rounded))
                     .padding(5).background(color, in: Capsule())
-                ProgressView(value: charge).tint(Palette.yellow)
-                    .frame(width: size * 1.1)
-                    .accessibilityLabel(second ? "Réserve de turbo J2" : "Réserve de turbo")
-                    .accessibilityValue("\(Int(charge * 100)) pour cent")
+                turboGauge(player: second ? 1 : 0, width: size * 1.1)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: 8), count: metrics.duelColumns), spacing: 8) {
                 HoldButton(label: second ? "Gauche J2" : "Gauche", symbol: "arrow.turn.up.left", color: color, size: size, held: second ? $session.secondLeft : $session.steerLeft)
@@ -444,6 +512,9 @@ struct RaceScreen: View {
                 } else {
                     Text("Vue partagée pour les deux pilotes.").font(.caption)
                 }
+                if session.engine.mode == .timeTrial, session.engine.referenceTime != nil {
+                    Toggle("Afficher le fantôme", isOn: $session.ghostVisible).fixedSize()
+                }
                 Button("ON REPREND") { session.setPaused(false) }.buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
                 Button(session.soundEnabled ? "Couper le son" : "Activer le son") { session.toggleSound() }
                 Button("Retour au garage") { session.stop(); onExit() }
@@ -457,13 +528,17 @@ struct RaceScreen: View {
         let winner = session.engine.racers.first { $0.id == (finished ? session.engine.winnerID : session.engine.roundWinnerID) }
         return ZStack {
             Palette.ink.opacity(0.42).ignoresSafeArea()
-            ResultCelebration(driver: winner?.driver, isChampion: finished,
+            if session.engine.mode != .championship {
+                SpecialRaceResult(session: session, onExit: { session.stop(); onExit() })
+            } else {
+                ResultCelebration(driver: winner?.driver, isChampion: finished,
                               points: winner.map { session.engine.scores[$0.id, default: 0] } ?? 0,
                               round: session.engine.roundNumber, compact: compact,
                               results: session.engine.results, availableHeight: availableHeight,
                               onNextRound: { session.nextRound() },
                               onExit: { session.stop(); onExit() })
                 .id("\(session.id)-\(session.engine.roundNumber)-\(winner?.id ?? "none")")
+            }
         }
     }
 }

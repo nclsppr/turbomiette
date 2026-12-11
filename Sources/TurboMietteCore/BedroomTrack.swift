@@ -1,4 +1,8 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Real household dimensions, shared by the collision course and its native art.
 /// Coordinates are metres converted through HouseholdScale; the 7–8 cm cars

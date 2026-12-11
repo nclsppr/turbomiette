@@ -154,9 +154,9 @@ enum LiquidSurfaces {
                     shouldInterpolate: true, intent: .defaultIntent)!
         }
         do {
-            let albedo = try TextureResource(image: image(color, color: true), withName: "Liquid \(key) absorption", options: .init(semantic: .color))
-            let normal = try TextureResource(image: image(normals, color: false), withName: "Liquid \(key) capillary normal", options: .init(semantic: .normal))
-            let rough = try TextureResource(image: image(roughness, color: false), withName: "Liquid \(key) roughness", options: .init(semantic: .raw))
+            let albedo = try artTexture(image: image(color, color: true), withName: "Liquid \(key) absorption", options: .init(semantic: .color))
+            let normal = try artTexture(image: image(normals, color: false), withName: "Liquid \(key) capillary normal", options: .init(semantic: .normal))
+            let rough = try artTexture(image: image(roughness, color: false), withName: "Liquid \(key) roughness", options: .init(semantic: .raw))
             result.baseColor.texture = .init(albedo)
             result.normal = .init(texture: .init(normal))
             result.roughness = .init(scale: 1, texture: .init(rough))
@@ -198,7 +198,7 @@ enum LiquidSurfaces {
                     y = 0.004 + pow(fraction, 14) * 0.015
                 } else if kind == .jam {
                     let pulp = max(0, sin(x * 23 + 1.3) * cos(z * 26 - 0.4))
-                    y = 0.002 + (1 - pow(fraction, 5)) * (0.014 + pulp * 0.012)
+                    y = 0.002 + (1 - pow(fraction, 5)) * (0.018 + pulp * 0.021)
                 } else {
                     // Narrow convex rim, with its outermost edge on the table.
                     y = 0.001 + (1 - fraction) * 0.003 + exp(-pow((fraction - 0.90) / 0.07, 2)) * 0.004
@@ -222,7 +222,7 @@ enum LiquidSurfaces {
             let angle = Float(index) * 2.399963, r = sqrt(Float(index + 1) / 23) * 0.33
             let x = cos(angle) * r, z = sin(angle) * r
             let pulp = max(0, sin(x * 23 + 1.3) * cos(z * 26 - 0.4))
-            let y = 0.002 + (1 - pow(r / 0.44, 5)) * (0.014 + pulp * 0.012)
+            let y = 0.002 + (1 - pow(r / 0.44, 5)) * (0.018 + pulp * 0.021)
             let start = UInt32(positions.count)
             for ring in 0...4 {
                 let a = Float(ring) * .pi / 4

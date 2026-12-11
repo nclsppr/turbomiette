@@ -1,0 +1,48 @@
+name: Safari · course publique
+on:
+  workflow_run:
+    workflows: ["Turbo Miette Web"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safari-public-course
+  cancel-in-progress: true
+
+jobs:
+  public-race:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.event != 'pull_request')
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PUBLISHED_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Préparer le navigateur du runner
+        run: |
+          python -m pip install --disable-pip-version-check selenium==4.55.0
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+      - name: Jouer une manche sur GitHub Pages
+        run: python web/scripts/qualify-safari.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safari-public-race
+          path: .build/safari-public-race
+          if-no-files-found: warn
+          retention-days: 14
