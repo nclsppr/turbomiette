@@ -16,10 +16,11 @@ const configFile=join(dir,'wrangler.json'), state=join(dir,'state');
 const cli=process.env.WRANGLER || 'npx';
 const args=process.env.WRANGLER ? [] : ['--yes','wrangler@4.173.1'];
 const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};
-const call=(...command)=>execFileSync(cli,[...args,...command,'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:'pipe'});
+const call=(...command)=>execFileSync(cli,[...args,...command,'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:'pipe',timeout:180000});
 const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
 const port=socket.address().port;await new Promise(r=>socket.close(r));
 const origin='http://127.0.0.1:'+port, rules=2;
+const ownProcessGroup = process.platform !== 'win32';
 let browser,server,logs='';
 try {
   await mkdir(assets);
@@ -31,8 +32,9 @@ try {
   config.main=join(root,'worker/scores.js');config.assets.directory=assets;
   config.d1_databases[0].migrations_dir=join(root,'worker/migrations');
   await writeFile(configFile,JSON.stringify(config));
+  console.log('Applying the migration to the isolated D1 database.');
   call('d1','migrations','apply','turbomiette-scores','--local');
-  server=spawn(cli,[...args,'dev','--local','--port',String(port),'--config',configFile,'--persist-to',state],{env,cwd:dir,stdio:['ignore','pipe','pipe']});
+  server=spawn(cli,[...args,'dev','--local','--port',String(port),'--config',configFile,'--persist-to',state],{env,cwd:dir,detached:ownProcessGroup,stdio:['ignore','pipe','pipe']});
   server.stdout.on('data',d=>logs+=d);server.stderr.on('data',d=>logs+=d);
   let ready=false;
   for(let i=0;i<120;i++){
@@ -41,6 +43,7 @@ try {
     await delay(250);
   }
   assert.ok(ready,logs);
+  console.log('Local Worker ready. Checking score writes and reads.');
   const post=async(path,data)=>fetch(origin+'/api/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
   const health=async()=>fetch(origin+'/api/health').then(async response=>[response.status,await response.json()]);
   let [code,info]=await health();
@@ -97,6 +100,7 @@ try {
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
   if (process.env.SCORES_GAME_DIST) {
+    console.log('Opening the leaderboard in the bundled game.');
     const garage=await browser.newPage();
     await garage.goto(origin+'/game/?renderer=webgl2&quality=low');
     await garage.waitForFunction(()=>!document.querySelector('#go').disabled);
@@ -122,6 +126,22 @@ try {
   console.log('Cloudflare D1 · two browsers, versioned gates, replay, best-only, offline restart, cached leaderboard passed.');
 } finally {
   if(browser) await browser.close();
-  if(server && server.exitCode===null){const end=once(server,'exit');server.kill('SIGTERM');await Promise.race([end,delay(2500)]);}
+  if (server?.pid && server.exitCode === null && server.signalCode === null) {
+    const stopped = once(server, 'exit');
+    // npx, Wrangler and workerd inherit these pipes. Terminate our whole server group.
+    const stop = signal => {
+      try {
+        if (ownProcessGroup) process.kill(-server.pid, signal);
+        else server.kill(signal);
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
+    };
+    stop('SIGTERM');
+    await Promise.race([stopped, delay(2500, undefined, {ref:false})]);
+    if (server.exitCode === null && server.signalCode === null) stop('SIGKILL');
+    server.stdout.destroy();
+    server.stderr.destroy();
+  }
   await rm(dir,{recursive:true,force:true});
 }
