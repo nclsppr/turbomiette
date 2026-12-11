@@ -187,7 +187,7 @@ final class GameSession: ObservableObject {
                 if let racerID = event.racerID, let racer = engine.racers.first(where: { $0.id == racerID && $0.isHuman }) {
                     let recovering = engine.recoveryTimeRemaining(for: racerID) > 0
                     let player = racer.playerIndex == 1 ? "J2 · " : ""
-                    message = player + (recovering ? "OUPS ! LE GRILLE-PAIN TE RENVOIE EN PISTE." : "SOUS LA TABLE ! LA REVANCHE ARRIVE.")
+                    message = player + (recovering ? "CHUTE ! RETOUR EN PISTE…" : "SOUS LA TABLE ! LA REVANCHE ARRIVE.")
                     messageUntil = elapsed + (recovering ? 1.8 : 2.5)
                 }
             case .roundWon:

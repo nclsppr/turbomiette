@@ -1,3 +1,4 @@
+import { gameAssetURL } from './asset-url.js';
 import { createEngine } from './engine.js';
 import { makeRaceRenderer } from './scene.js';
 import { raceAudio } from './audio.js';
@@ -7,7 +8,7 @@ async function fetchRaceEngine() {
   const root = new URL('./runtime/', document.baseURI);
   if (typeof DecompressionStream === 'function') {
     // Serve a small, streamable payload even on static hosts that do not compress Wasm.
-    const response = await fetch(new URL('race.wasm.gz', root));
+    const response = await fetch(gameAssetURL('race.wasm.gz', root));
     if (response.ok && response.body) {
       // Some static servers mark .gz as Content-Encoding: gzip. Fetch already
       // unwraps that transport encoding, while others serve the gzip file itself.
@@ -24,7 +25,7 @@ async function fetchRaceEngine() {
       return new Response(stream, {headers: {'Content-Type': 'application/wasm'}});
     }
   }
-  return fetch(new URL('race.wasm', root));
+  return fetch(gameAssetURL('race.wasm', root));
 }
 
 export async function initializeGame(canvas, { onState = () => {}, onError = () => {} } = {}) {

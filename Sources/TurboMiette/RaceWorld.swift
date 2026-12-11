@@ -40,12 +40,12 @@ final class RaceWorld {
     private var viewportHeight: Float = 8.4
     private var baseViewportHeight: Float = 8.4
     private var cameraElevation: Double = 0
-    private var time: Double = 0
     private var shadows: [String: Entity] = [:]
     private var kitchenAmbience: KitchenAmbience?
     private var liquidAmbience: LiquidAmbience?
     private var thermalElapsed = 1.0
     private var conserveEffects = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
+    private var rescueMarkers: [String: Entity] = [:]
     private var roofMarkers: [String: Entity] = [:]
 
     func build(engine: RaceEngine) {
@@ -82,6 +82,9 @@ final class RaceWorld {
                 root.addChild(marker)
                 roofMarkers[racer.id] = marker
             }
+            let rescue = WorldArt.makeRecoveryMarker()
+            root.addChild(rescue)
+            rescueMarkers[racer.id] = rescue
             let ring = StudioLighting.makeCarContact()
             root.addChild(ring)
             shadows[racer.id] = ring
@@ -199,7 +202,6 @@ final class RaceWorld {
         liquidAmbience?.update(dt: dt, racers: engine.racers, paused: engine.paused, reduceMotion: reduceMotion || conserveEffects)
         selectCameraMode()
         updateProjection(engine: engine, dt: dt)
-        if engine.phase == .racing || engine.phase == .finishing { time += dt }
         if effectiveCameraMode == .cockpit, let player = engine.player {
             let recoveryCount = engine.recoveryCount(for: player.id)
             if cameraRoundNumber != engine.roundNumber || cameraRecoveryCount != recoveryCount {
@@ -231,18 +233,28 @@ final class RaceWorld {
             let surfaceHeight: Float = racer.surface == .ruler
                 ? Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
                 : racer.surface == .toast ? Float(HouseholdScale.world(meters: KitchenLayout.toastContactHeight)) : 0
+            let rescue = racer.recoveryVisual(at: engine.roundTime, reduceMotion: reduceMotion)
             let height = racer.isFalling
                 ? Float(racer.fallOriginElevation) * 0.01 - Float(racer.fallTime * racer.fallTime) * 5.5
                 : elevation + Float(racer.jumpHeight) * 0.65 + surfaceHeight
-            car.position = [Float(racer.position.x) * 0.01, height, -Float(racer.position.y) * 0.01]
+            car.position = [Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01]
+            car.scale = SIMD3(repeating: Float(rescue.modelScale))
+            if let marker = rescueMarkers[racer.id] {
+                marker.isEnabled = rescue.markerCenter != nil
+                if let center = rescue.markerCenter {
+                    let floor = racer.isFalling ? racer.fallOriginElevation : engine.track.elevation(at: center)
+                    marker.position = [Float(center.x) * 0.01, Float(floor) * 0.01 + 0.012, -Float(center.y) * 0.01]
+                    marker.scale = SIMD3(repeating: Float(rescue.markerScale))
+                }
+            }
             let ahead = TMVector(x: cos(racer.heading), y: sin(racer.heading)) * 12
             let heightChange = engine.track.elevation(at: racer.position + ahead) - engine.track.elevation(at: racer.position - ahead)
             let pitch = abs(heightChange) < 60 && !racer.isFalling ? Float(atan2(heightChange, 24)) : 0
             let bank = reduceMotion ? 0 : Float(racer.drift) * 0.055
             car.orientation = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0]) * simd_quatf(angle: pitch, axis: [0, 0, 1]) * simd_quatf(angle: bank, axis: [1, 0, 0])
-            if racer.isFalling { car.orientation *= simd_quatf(angle: Float(time) * 6, axis: [0, 0, 1]) }
+            if rescue.roll != 0 { car.orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
             if let ring = shadows[racer.id] {
-                ring.isEnabled = !racer.isEliminated && !(effectiveCameraMode == .cockpit && racer.isPlayer)
+                ring.isEnabled = !racer.isEliminated && !racer.isFalling && !(effectiveCameraMode == .cockpit && racer.isPlayer)
                 ring.position.x = car.position.x
                 ring.position.y = elevation + surfaceHeight + 0.009
                 ring.position.z = car.position.z

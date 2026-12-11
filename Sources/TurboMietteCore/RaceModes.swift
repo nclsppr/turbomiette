@@ -129,3 +129,46 @@ extension RacerState {
         return 0
     }
 }
+
+
+struct RaceReentryMark: Sendable {
+    let position: TMVector
+    let time: Double
+}
+
+/// Both renderers sample this animation from the simulation clock, including after a pause.
+public struct RaceRecoveryVisual: Sendable {
+    public fileprivate(set) var modelScale = 1.0
+    public fileprivate(set) var lift = 0.0
+    public fileprivate(set) var roll = 0.0
+    public fileprivate(set) var markerCenter: TMVector?
+    public fileprivate(set) var markerScale = 1.0
+}
+
+extension RacerState {
+    public func recoveryVisual(at time: Double, reduceMotion: Bool) -> RaceRecoveryVisual {
+        var visual = RaceRecoveryVisual()
+        if isFalling {
+            // The ring closes at the lip while the car drops. Rotation starts at impact.
+            let shrink = min(1, fallTime / 0.48)
+            if !reduceMotion {
+                visual.modelScale = 1 - 0.78 * shrink * shrink
+                visual.roll = min(fallTime, 0.65) * 4
+                visual.markerScale = 1.25 - 0.7 * shrink
+            }
+            if fallTime < 0.48 { visual.markerCenter = position }
+        } else if let mark = reentryMark, !isEliminated {
+            let age = time - mark.time
+            guard age >= 0 && age < 0.65 else { return visual }
+            visual.markerCenter = mark.position
+            if !reduceMotion {
+                let t = min(1, age / 0.32)
+                let ease = t * t * (3 - 2 * t)
+                visual.modelScale = 0.34 + 0.66 * ease
+                visual.lift = 0.18 * (1 - ease)
+                visual.markerScale = 0.72 + 0.58 * age / 0.65
+            }
+        }
+        return visual
+    }
+}

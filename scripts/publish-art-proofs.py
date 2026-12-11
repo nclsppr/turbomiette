@@ -53,12 +53,47 @@ def write_set(source, target, record, shots):
             "finishSeconds": {r["track"]: r["roundTimeSeconds"] for r in record["replays"]}}
 
 
+def write_quilt_comparison(args):
+    paths = (args.reference, args.candidate)
+    records = [json.loads((root / "capture-manifest.json").read_text()) for root in paths]
+    old, new = records
+    if any(r["mode"] != "quilt-proof" for r in records) or any(old[k] != new[k] for k in ("gpu", "pixelSize", "seed")):
+        raise ValueError("Incompatible quilt capture sets")
+    result = {"base": args.quilt_reference, "capture": "RealityRenderer", "dimensions": new["pixelSize"],
+              "gpu": new["gpu"], "seed": new["seed"], "shots": {}}
+    args.destination.mkdir(parents=True, exist_ok=True)
+    for tag, name in (("overhead", "bedroom-overhead-start"), ("cockpit", "bedroom-cockpit-start"), ("hem", "bedroom-quilt-hem")):
+        a, b = [next(shot for shot in r["captures"] if shot["file"] == name + ".png") for r in records]
+        keys = ("cameraPositionWorld", "cameraOrientationQuaternion", "fieldOfViewDegrees", "orthographicVerticalHalfScale",
+                "positionCore", "replayFrame", "passedCheckpoints")
+        if any(a[k] != b[k] for k in keys):
+            raise ValueError(f"Camera or race state changed in {name}")
+        detail = {k: b[k] for k in keys}
+        for path, phase, shot in zip(paths, ("before", "after"), (a, b)):
+            raw = path / shot["file"]
+            if digest(raw) != shot["sha256"]:
+                raise ValueError(f"Native source hash mismatch for {raw.name}")
+            filename = tag + "-" + phase + ".webp"
+            with Image.open(raw) as image:
+                rgb = image.convert("RGB")
+                rgb.thumbnail((1100, 688), Image.Resampling.LANCZOS)
+                rgb.save(args.destination / filename, quality=88, method=5)
+            detail[phase + "SourceSHA256"] = shot["sha256"]
+            detail[phase + "WebPSHA256"] = digest(args.destination / filename)
+        result["shots"][tag] = detail
+    (args.destination / "captures.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--quilt-reference", help="compare the three quilt stills against the specified art revision")
     args = parser.parse_args()
+    if args.quilt_reference:
+        write_quilt_comparison(args)
+        return
     old, old_shots = read_capture(args.reference)
     new, new_shots = read_capture(args.candidate)
     report = {"capture": {"size": old["pixelSize"], "gpu": old["gpu"], "seed": old["seed"],

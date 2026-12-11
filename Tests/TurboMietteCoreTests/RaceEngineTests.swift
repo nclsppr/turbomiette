@@ -195,6 +195,43 @@ final class RaceEngineTests: XCTestCase {
         XCTAssertTrue(grounded.player!.isFalling)
     }
 
+    func testOnlyARealFallAnimatesTheCarAndMarksItsActualReturnPoint() throws {
+        let gap = TrackGap(id: "seam", center: TMVector(x: 720, y: 500), size: TMVector(x: 100, y: 1000))
+        let race = RaceEngine(player: Driver.roster[0], difficulty: .spicy, track: emptyTrack(gaps: [gap]))
+        func visual(_ reduced: Bool = false) throws -> RaceRecoveryVisual {
+            try XCTUnwrap(race.player).recoveryVisual(at: race.roundTime, reduceMotion: reduced)
+        }
+        XCTAssertNil(try visual().markerCenter)
+        for _ in 0..<900 {
+            race.update(dt: 1.0 / 120)
+            if race.player!.isFalling && race.player!.fallTime > 0.20 { break }
+        }
+        XCTAssertTrue(race.player!.isFalling)
+        XCTAssertLessThan(try visual().modelScale, 1)
+        XCTAssertEqual(try visual().markerCenter, race.player!.position)
+        XCTAssertEqual(try visual(true).roll, 0)
+        for _ in 0..<240 {
+            race.update(dt: 1.0 / 120)
+            if !race.player!.isFalling { break }
+        }
+        let landing = try XCTUnwrap(try visual().markerCenter)
+        XCTAssertEqual(landing, race.player!.position)
+        XCTAssertTrue(race.track.isSupported(landing))
+        XCTAssertGreaterThan(try visual().lift, 0)
+        XCTAssertEqual(try visual(true).modelScale, 1)
+        XCTAssertEqual(try visual(true).markerCenter, landing)
+        race.paused = true
+        let scale = try visual().modelScale
+        race.update(dt: 0.25)
+        XCTAssertEqual(try visual().modelScale, scale)
+        race.paused = false
+        drive(race, seconds: 0.4)
+        XCTAssertEqual(try visual().modelScale, 1)
+        XCTAssertEqual(try visual().markerCenter, landing)
+        drive(race, seconds: 0.3)
+        XCTAssertNil(try visual().markerCenter)
+    }
+
     func testEarlyFallReturnsToSupportedValidatedRouteAndPauseFreezesRecovery() {
         let gap = TrackGap(id: "open-seam", center: TMVector(x: 720, y: 500), size: TMVector(x: 100, y: 1000))
         let engine = RaceEngine(player: Driver.roster[0], difficulty: .spicy, track: emptyTrack(gaps: [gap]))
@@ -266,16 +303,43 @@ final class RaceEngineTests: XCTestCase {
         XCTAssertEqual(engine.player!.checkpoint, 1)
     }
 
-    func testOffscreenRivalsRejoinWithoutBeingPermanentlyEliminated() {
-        let engine = RaceEngine(player: Driver.roster[6], seed: 1)
-        engine.viewportSize = TMVector(x: 340, y: 300)
-        for _ in 0..<Int(40 * 60) {
-            engine.update(dt: 1.0 / 60, input: routeInput(engine))
+    func testBedroomCupRivalsKeepRacingAcrossLapLinesAndWindowResizes() {
+        let lola = Driver.roster.first { $0.id == "lola" }!
+        let standard = RaceEngine(player: lola, seed: 3, mode: .houseCup)
+        let resized = RaceEngine(player: lola, seed: 3, mode: .houseCup)
+        XCTAssertTrue(standard.racers.contains { $0.id == "papi" })
+        for engine in [standard, resized] {
+            for _ in 0..<1200 where engine.phase != .roundOver { engine.updateDemo(dt: 0.1) }
+            XCTAssertEqual(engine.phase, .roundOver)
+            engine.startNextRound()
+            XCTAssertEqual(engine.track.id, "unicorn-bedroom")
+            _ = engine.drainEvents()
         }
-        XCTAssertEqual(engine.phase, .racing)
-        XCTAssertFalse(engine.racers.contains(where: \.isEliminated))
-        XCTAssertTrue(engine.racers.contains { !$0.isHuman && engine.recoveryCount(for: $0.id) > 0 })
-        XCTAssertTrue(engine.events.contains { $0.kind == .eliminated })
+
+        var laps = Set<Int>()
+        var falls: [String: Int] = [:]
+        var maximumDivergence = 0.0
+        for frame in 0..<1800 {
+            // Alternating narrow and wide framings must never move a rival on the track.
+            resized.viewportSize = frame % 60 < 30 ? TMVector(x: 340, y: 300) : TMVector(x: 1800, y: 900)
+            standard.updateDemo(dt: 0.1)
+            resized.updateDemo(dt: 0.1)
+            for (reference, observed) in zip(standard.racers, resized.racers) {
+                maximumDivergence = max(maximumDivergence, reference.position.distance(to: observed.position))
+            }
+            for event in resized.drainEvents() where event.kind == .fall {
+                if let id = event.racerID { falls[id, default: 0] += 1 }
+            }
+            laps.insert(resized.player!.completedLaps)
+            if resized.phase == .roundOver { break }
+        }
+        XCTAssertEqual(laps, Set([0, 1, 2, 3]))
+        XCTAssertEqual(resized.phase, .roundOver)
+        XCTAssertEqual(maximumDivergence, 0, accuracy: 1e-8)
+        for racer in resized.racers {
+            XCTAssertEqual(resized.recoveryCount(for: racer.id), falls[racer.id, default: 0],
+                           "A racing car can only be repositioned after a real fall: \(racer.id)")
+        }
     }
 
     func testHumanStaysInsideActualNarrowViewportAfterResize() {
@@ -526,8 +590,8 @@ final class RaceEngineTests: XCTestCase {
     }
 
     func testAIGraceProducesDNFWithoutAnInventedTime() {
-        let engine = RaceEngine(player: Driver.roster[6], seed: 1)
-        engine.viewportSize = TMVector(x: 340, y: 300)
+        // Prune's longer garage race leaves two drivers beyond the grace period.
+        let engine = RaceEngine(player: Driver.roster[4], seed: 1, track: .garageWorkshop)
         finish(engine)
         let unfinished = engine.results.filter(\.isDNF)
         XCTAssertFalse(unfinished.isEmpty, "This seed must exercise the grace-period DNF path.")

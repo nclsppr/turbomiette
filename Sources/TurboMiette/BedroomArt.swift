@@ -98,7 +98,12 @@ enum BedroomArt {
         let mattressThickness = Float(UnicornBedroomLayout.mattressThickness) * 0.01
         box(world, [width + 0.24, frameTop - frameBottom, depth + 0.24],
             [center.x, (frameTop + frameBottom) / 2, center.z], navy, material: .wood, repeats: [3, 6]).name = "90 × 200 cm cobalt bed frame"
-        box(world, [width, mattressThickness, depth], center + [0, -mattressThickness / 2, 0], white, material: .fabric, repeats: [9, 20]).name = "Full child mattress — 200 cm long"
+        let quiltDepth: Float = 11.2
+        let recess: Float = 0.15
+        box(world, [width, mattressThickness - recess, depth], center + [0, -(mattressThickness + recess)/2, 0],
+            white, material: .fabric, repeats: [9,20]).name = "Mattress under compressed cotton"
+        box(world, [width, recess, depth-quiltDepth], center + [0,-recess/2,-quiltDepth/2],
+            white, material: .fabric, repeats: [9,6]).name = "Exposed mattress at pillow"
         // Four 6 cm square legs meet the underside of the wooden bed frame.
         for x: Float in [-width / 2 + 0.30, width / 2 - 0.30] {
             for z: Float in [-depth / 2 + 0.30, depth / 2 - 0.30] {
@@ -112,22 +117,11 @@ enum BedroomArt {
             star(world, size: 0.38, position: [center.x + Float(i - 2) * 1.08, 5.98, center.z - depth / 2 + 0.025], color: rainbow[i])
         }
         box(world, [width + 0.26, 0.54, 0.24], [center.x, 3.14, center.z + depth / 2 + 0.10], navy)
-        // A 140 cm duvet leaves a 60 cm sleeping/head zone. Its shallow folds
-        // suggest cotton without turning the drivable foot into a staircase.
         let quiltCenter = point(HouseholdScale.point(x: 0.65, y: 2.35), height: bed.startHeight)
-        SurfaceMaterials.box(world, sizeWorld: [width - 0.02, 0.045, 11.2], origin: quiltCenter + [0, -0.005, 0],
-            kind: .cotton, tint: navy, name: "Fuchsia cyan cobalt patchwork cotton duvet")
-        ToySurfaceArt.quilt(in: world, center: quiltCenter, colors: [pink, cyan, navy])
-        for patch in stride(from: 0, to: 40, by: 6) {
-            let x = Float(patch % 5 - 2) * 1.42
-            let z = Float(patch / 5) * 1.38 - 4.86
-            star(world, size: 0.27, position: quiltCenter + [x, 0.056, z], color: 0xFFEAB2, normal: [0, 1, 0])
+        let appliquePositions = ToySurfaceArt.quilt(in: world, center: quiltCenter, colors: [pink, cyan, navy])
+        for position in appliquePositions {
+            star(world, size: 0.27, position: position, color: 0xFFEAB2, normal: [0, 1, 0])
         }
-        // Small soft overhang at the foot: the full mattress is never disguised
-        // as a square race platform, and both ramps meet its actual top.
-        SurfaceMaterials.box(world, sizeWorld: [width - 0.08, 0.56, 0.05],
-            origin: [center.x, center.y - 0.28, center.z + depth / 2 + 0.015], kind: .cotton, tint: pink,
-            name: "Cotton duvet overhang")
     }
 
     private static func makeRamp(in world: Entity, zone: TrackElevationZone) {
@@ -490,7 +484,7 @@ enum BedroomArt {
     }
 
     private static func addRoute(in world: Entity, track: BreakfastTrack) {
-        var marks: [UInt32: [SIMD3<Float>]] = [:]
+        var marks: [UInt32: [[SIMD3<Float>]]] = [:]
         var index = 0
         for i in track.route.indices {
             let start = track.route[i], end = track.route[(i + 1) % track.route.count]
@@ -503,11 +497,13 @@ enum BedroomArt {
                 let a = p - tangent * 10, b = p + tangent * 10
                 let vertices = [point(a + lateral, height: track.elevation(at: a) + 3), point(b + lateral, height: track.elevation(at: b) + 3),
                                 point(b - lateral, height: track.elevation(at: b) + 3), point(a - lateral, height: track.elevation(at: a) + 3)]
-                marks[index % 2 == 0 ? navy : white, default: []] += vertices
+                marks[index % 2 == 0 ? navy : white, default: []] += ToySurfaceArt.quiltTape(vertices, lift: 0.006) ?? [vertices]
                 index += 1
             }
         }
-        for (color, vertices) in marks { quads(world, vertices: vertices, color: color, name: "Bedroom tape route \(color)") }
+        for (color, faces) in marks {
+            polygons(world, faces, color: color, name: "Bedroom tape route \(color)")
+        }
     }
 
     private static func point(_ p: TMVector, height: Double) -> SIMD3<Float> { [Float(p.x) * 0.01, Float(height) * 0.01, -Float(p.y) * 0.01] }
@@ -545,22 +541,34 @@ enum BedroomArt {
         _ = model(parent, mesh: resource, size: [radius, height, radius], position: position, color: color)
     }
 
-    private static func quad(_ parent: Entity, _ vertices: [SIMD3<Float>], color: UInt32, name: String) { quads(parent, vertices: vertices, color: color, name: name) }
+    private static func quad(_ parent: Entity, _ vertices: [SIMD3<Float>], color: UInt32, name: String) {
+        polygons(parent, [vertices], color: color, name: name)
+    }
 
-    private static func quads(_ parent: Entity, vertices: [SIMD3<Float>], color: UInt32, name: String) {
+    private static func polygons(_ parent: Entity, _ faces: [[SIMD3<Float>]], color: UInt32, name: String) {
         let resource = mesh(name) {
-            var normals: [SIMD3<Float>] = [], indices: [UInt32] = []
-            for i in stride(from: 0, to: vertices.count, by: 4) {
-                var normal = simd_normalize(simd_cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]))
-                let base = UInt32(i)
-                if normal.y < 0 {
-                    normal = -normal; indices += [base, base + 2, base + 1, base, base + 3, base + 2]
-                } else { indices += [base, base + 1, base + 2, base, base + 2, base + 3] }
-                normals += Array(repeating: normal, count: 4)
+            var vertices: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], uv: [SIMD2<Float>] = [], indices: [UInt32] = []
+            for face in faces {
+                let base = UInt32(vertices.count)
+                let cross = simd_cross(face[1] - face[0], face[2] - face[0])
+                let n: SIMD3<Float> = simd_length_squared(cross) > 1e-12 ? simd_normalize(cross) : [0, 1, 0]
+                vertices += face
+                normals += Array(repeating: n.y >= 0 ? n : -n, count: face.count)
+                if face.count == 4 {
+                    uv += [[0, 0], [1, 0], [1, 1], [0, 1]]
+                } else {
+                    // The repeating plastic map is periodic. Store only its local
+                    // period so the GLB retains precision across the whole room.
+                    let tile = SIMD2<Float>(floor(face[0].x), floor(face[0].z))
+                    uv += face.map { SIMD2<Float>($0.x, $0.z) - tile }
+                }
+                for i in 1..<(face.count - 1) {
+                    let a = base + UInt32(i), b = a + 1
+                    indices += n.y >= 0 ? [base, a, b] : [base, b, a]
+                }
             }
             var descriptor = MeshDescriptor(name: name)
-            descriptor.positions = MeshBuffers.Positions(vertices); descriptor.normals = MeshBuffers.Normals(normals)
-            descriptor.textureCoordinates = .init((0..<(vertices.count / 4)).flatMap { _ in [SIMD2<Float>(0, 0), [1, 0], [1, 1], [0, 1]] })
+            descriptor.positions = .init(vertices); descriptor.normals = .init(normals); descriptor.textureCoordinates = .init(uv)
             descriptor.primitives = .triangles(indices); return try! MeshResource.generate(from: [descriptor])
         }
         _ = model(parent, mesh: resource, size: [1, 1, 1], position: .zero, color: color)

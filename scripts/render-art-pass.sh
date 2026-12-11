@@ -4,15 +4,22 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 source scripts/pbr-assets.sh
 variant="${1:-candidate}"
-case "$variant" in candidate|reference|baseline) ;; *) echo "Usage: $0 candidate|reference|baseline [output-directory] [benchmark|captures-only|driving-proof]" >&2; exit 2 ;; esac
+case "$variant" in candidate|reference|baseline) ;; *) echo "Usage: $0 candidate|reference|baseline [output-directory] [benchmark|captures-only|driving-proof|quilt-proof]" >&2; exit 2 ;; esac
 task_build="$PWD/.build/art-pass-native/$variant"
 output="${2:-$PWD/.build/art-pass-captures/$variant}"
 capture_mode="${3:-benchmark}"
-case "$capture_mode" in benchmark|captures-only|driving-proof) ;; *) echo "Invalid capture mode: $capture_mode" >&2; exit 2 ;; esac
+case "$capture_mode" in benchmark|captures-only|driving-proof|quilt-proof) ;; *) echo "Invalid capture mode: $capture_mode" >&2; exit 2 ;; esac
 mkdir -p "$task_build" "$output"
 source_root="$PWD/Sources"
 defines=(-D RACE_RENDER_CAPTURE)
-if [[ "$variant" == reference ]]; then
+if [[ "$variant" == candidate && "$capture_mode" == quilt-proof && -n "${TM_REFERENCE_COMMIT:-}" ]]; then
+    # Compare only the duvet. Both captures run identical race and camera code,
+    # even when the working tree is also being used to revise the simulation.
+    quilt_root="$(mktemp -d "$task_build/quilt.XXXXXX")"
+    git archive "$TM_REFERENCE_COMMIT" Sources docs/TEXTURE-SOURCES.json | tar -xf - -C "$quilt_root"
+    cp Sources/TurboMiette/{BedroomArt,ToySurfaceArt,TrackArtPolish}.swift "$quilt_root/Sources/TurboMiette/"
+    source_root="$quilt_root/Sources"
+elif [[ "$variant" == reference ]]; then
     reference_root="$(mktemp -d "$task_build/reference.XXXXXX")"
     git archive "${TM_REFERENCE_COMMIT:-a155597}" Sources docs/TEXTURE-SOURCES.json | tar -xf - -C "$reference_root"
     source_root="$reference_root/Sources"
@@ -53,7 +60,7 @@ xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 
 if [[ "$capture_mode" == driving-proof ]]; then
     ffmpeg -hide_banner -loglevel error -y -threads 1 -framerate 20 -i "$output/driving-frames/frame-%03d.png" \
         -frames:v 80 -vf 'scale=960:600' -c:v libx264 -threads 2 -crf 22 -pix_fmt yuv420p -movflags +faststart "$output/driving.mp4"
-elif [[ "$variant" != baseline ]]; then
+elif [[ "$variant" != baseline && "$capture_mode" != quilt-proof ]]; then
     if command -v ffmpeg >/dev/null 2>&1; then
         ffmpeg -hide_banner -loglevel warning -y -framerate 20 \
             -i "$output/kitchen-fireworks-frames/frame-%03d.png" -frames:v 80 \

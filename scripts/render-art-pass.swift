@@ -17,7 +17,8 @@ struct RenderArtPass {
     static let dt = 1.0 / 60.0
     static let warmup = 8, measured = 32
     static let drivingProof = CommandLine.arguments.dropFirst(2).first == "driving-proof"
-    static var capturesOnly: Bool { drivingProof || CommandLine.arguments.dropFirst(2).first == "captures-only" }
+    static let quiltProof = CommandLine.arguments.dropFirst(2).first == "quilt-proof"
+    static var capturesOnly: Bool { drivingProof || quiltProof || CommandLine.arguments.dropFirst(2).first == "captures-only" }
     static let proofViews: Set<String> = [
         "kitchen-overhead-start", "kitchen-cockpit-passage",
         "bedroom-overhead-start", "bedroom-cockpit-ramp",
@@ -106,6 +107,7 @@ struct RenderArtPass {
 
         func capture(_ label: String, camera: Entity, metadata: [String: Any],
                      sceneSync: () -> Void = {}) async throws {
+            if quiltProof && label == "bedroom-overhead-map-wide" { return }
             if drivingProof && !proofViews.contains(label) && !label.hasSuffix("-front-three-quarter") { return }
             var scene: [Double] = [], callback: [Double] = [], endToEnd: [Double] = []
             for frame in 0..<(capturesOnly ? warmup : warmup + measured) {
@@ -149,7 +151,7 @@ struct RenderArtPass {
                 "physicsHz": 120, "replayUpdateHz": 60, "seed": 42,
                 "startedAt": ISO8601DateFormatter().string(from: startedAt),
                 "finishedAt": ISO8601DateFormatter().string(from: Date()),
-                "mode": drivingProof ? "driving-proof" : (capturesOnly ? "captures-only" : "benchmark"),
+                "mode": quiltProof ? "quilt-proof" : drivingProof ? "driving-proof" : (capturesOnly ? "captures-only" : "benchmark"),
                 "concurrentWork": concurrentWork, "measurementSuppressed": capturesOnly,
                 "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
                 "thermalStateAtCompletion": String(describing: ProcessInfo.processInfo.thermalState),
@@ -185,6 +187,11 @@ struct RenderArtPass {
         #endif
         let pass = try Pass(destination: destination)
         print("Native art pass: \(variant), GPU \(pass.gpu.name)")
+        if quiltProof {
+            try await captureTrack(name: "bedroom", track: .unicornBedroom, pass: pass)
+            try pass.finish()
+            return
+        }
         for (name, track) in [("kitchen", BreakfastTrack.standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)] {
             try await captureTrack(name: name, track: track, pass: pass)
         }
@@ -288,6 +295,22 @@ struct RenderArtPass {
         world.camera.components.set(originalProjection); world.camera.transform = transform
         captured.insert("overhead-map-wide")
         try await pair("start")
+        if quiltProof {
+            world.cameraMode = .overview
+            world.sync(engine: engine, dt: 0)
+            world.camera.components.remove(OrthographicCameraComponent.self)
+            var lens = PerspectiveCameraComponent()
+            lens.fieldOfViewInDegrees = 50
+            lens.near = 0.02
+            lens.far = 80
+            world.camera.components.set(lens)
+            let target: SIMD3<Float> = [5.5, 3.92, -15.0]
+            world.camera.look(at: target, from: [7.6, 5.14, -9.60], relativeTo: nil)
+            var record = state("quilt-foot-inspection")
+            record["framingSource"] = "Fixed inspection camera at the foot of the bed"
+            try await pass.capture("bedroom-quilt-hem", camera: world.camera, metadata: record)
+            return
+        }
 
         for frame in 1...24000 {
             replayFrame = frame

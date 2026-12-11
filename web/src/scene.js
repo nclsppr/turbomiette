@@ -1,9 +1,11 @@
+import { gameAssetURL } from './asset-url.js';
 import {makeDriftSparks} from './drift-effect.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const loadingManager = new T.LoadingManager().setURLModifier(url => gameAssetURL(url));
+const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -153,8 +155,24 @@ export async function makeRaceRenderer(canvas) {
     scene.add(track);
     const cars = new Map();
     const shade = contactMaterial(), patch = new T.PlaneGeometry(.72, .46);
+    const rescueRim = new T.TorusGeometry(.37, .016, 8, 40);
+    rescueRim.rotateX(-Math.PI / 2);
+    const beaconGeometry = new T.BoxGeometry(.07, .11, .028);
+    const rimMaterial = new T.MeshBasicMaterial({color: 0xffe24b});
+    const beaconMaterial = new T.MeshBasicMaterial({color: 0xfff3b5});
     for (const racer of state.racers) {
       const object = models.get(racer.id);
+      const rescue = new T.Group();
+      const rim = new T.Mesh(rescueRim, rimMaterial);
+      rim.position.y = .018;
+      rescue.add(rim);
+      for (const side of [-1, 1]) {
+        const tab = new T.Mesh(beaconGeometry, beaconMaterial);
+        tab.position.set(0, .065, side * .37);
+        rescue.add(tab);
+      }
+      rescue.visible = false;
+      scene.add(rescue);
       const wheels = [], brakes = [], jets = [], heads = [];
       const headNames = ['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'];
       object.traverse(node => {
@@ -175,7 +193,7 @@ export async function makeRaceRenderer(canvas) {
       contact.rotation.order = 'YXZ';
       contact.rotation.x = -Math.PI / 2;
       scene.add(contact);
-      cars.set(racer.id, { pose, contact, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
+      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
     }
     // A compact marker keeps the human car visible below the dollhouse/garage roof.
     const marker = new T.Mesh(new T.RingGeometry(.29, .317, 40), new T.MeshBasicMaterial({
@@ -218,12 +236,19 @@ export async function makeRaceRenderer(canvas) {
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
-      car.pose.position.set(racer.x / 100, racer.height, -racer.y / 100);
+      car.pose.position.set(racer.x / 100, racer.height + racer.rescueLift, -racer.y / 100);
+      car.pose.scale.setScalar(racer.rescueScale);
+      car.rescue.visible = !!racer.rescueMark;
+      if (racer.rescueMark) {
+        const mark = racer.rescueMark;
+        car.rescue.position.set(mark.x, mark.y, mark.z);
+        car.rescue.scale.setScalar(mark.scale);
+      }
       car.contact.visible = car.pose.visible && !racer.falling;
       car.contact.position.set(car.pose.position.x, racer.height - racer.jumpHeight * .65 + .009, car.pose.position.z);
       car.contact.rotation.y = racer.heading;
       car.pose.rotation.set(reduced ? 0 : racer.drift * .055, racer.heading,
-        racer.pitch + (racer.falling && !reduced ? state.roundTime * 6 : 0), 'YZX');
+        racer.pitch + racer.rescueRoll, 'YZX');
       const elapsed = Math.min(dt, .1), airborne = racer.jumpHeight > .02;
       car.wheelAngle = (car.wheelAngle + elapsed * racer.speed * .14) % (2 * Math.PI);
       turn.setFromAxisAngle(zAxis, -car.wheelAngle);

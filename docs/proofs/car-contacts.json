@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-11",
+  "baseline": "ac061d17011f1c076169a7c5c2d96616c3840a7a",
+  "race": {
+    "mode": "houseCup",
+    "seed": 3,
+    "difficulty": "picnic",
+    "racers": [
+      "lola",
+      "papi",
+      "malia",
+      "prune"
+    ],
+    "aspectRatio": 1.65,
+    "inputHz": 60,
+    "physicsHz": 120,
+    "sampleHz": 60,
+    "lapsPerRoom": 3
+  },
+  "metric": "Maximum minimum separating-axis translation of the oriented model footprints, in Core units (100 per rendered unit). Samples include each active pair, grid to end of coasting, whenever their vertical body intervals intersect and both cars are on the course.",
+  "tracks": [
+    {
+      "track": "breakfast",
+      "beforeMaxPenetration": 37.335,
+      "afterMaxPenetration": 0,
+      "beforePairSamplesAbovePointOne": 3108,
+      "afterPairSamplesAbovePointOne": 0,
+      "afterPlayerLaps": 3,
+      "finishLinePassagesSeconds": [
+        12.0,
+        23.5,
+        34.983
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "beforeMaxPenetration": 25.611,
+      "afterMaxPenetration": 0,
+      "beforePairSamplesAbovePointOne": 1894,
+      "afterPairSamplesAbovePointOne": 0,
+      "afterPlayerLaps": 3,
+      "finishLinePassagesSeconds": [
+        24.517,
+        48.583,
+        72.633
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "beforeMaxPenetration": 36.487,
+      "afterMaxPenetration": 0,
+      "beforePairSamplesAbovePointOne": 1603,
+      "afterPairSamplesAbovePointOne": 0,
+      "afterPlayerLaps": 3,
+      "finishLinePassagesSeconds": [
+        28.833,
+        56.2,
+        83.433
+      ]
+    }
+  ],
+  "bedroomFinishApproach": {
+    "criteria": "Last gate passed, Lola within 400 units of finish, Papi ahead of her heading and both racing. Baseline replay.",
+    "beforeMinimumPivotSpacingByLap": [
+      1560.908,
+      578.014,
+      38.0
+    ],
+    "beforeMaximumPenetrationByLap": [
+      0,
+      0,
+      24.755
+    ]
+  },
+  "timeTrial": {
+    "physicsVersion": 1,
+    "sha256OfMatchingBeforeAndAfter": {
+      "ghost-breakfast": "10541afc3a37f0ae71238cb58865a21579e39c2b6758ab39e506cb6addb20880",
+      "ghost-unicorn-bedroom": "7a77a83b225f67a14f4e5c659ce0f5c77b860acea011b7fd9078733bafe46d95",
+      "ghost-garage-workshop": "9f26b33c59e01fe5a960cb892589d78cf1f2e8cda0962ce600a98d7efcc3f9de",
+      "trial-recoveries": "9ef4df43dc05dc7004e8c8e76c9656f5a923e8bf6295ec504582fa17c4e6cb1e"
+    },
+    "comparison": "Ghost records are complete sorted-key native JSON for the three official courses. The recovery trace contains 1200 consecutive 120 Hz time-trial ticks crossing an unbridged gap, including position, heading, jump, fall state, number of recoveries and recovery time."
+  },
+  "tests": {
+    "command": "swift test -j 2 --filter CarContactTests",
+    "baselineComparison": "Extract the baseline Package.swift, Sources/TurboMietteCore and Tests/TurboMietteCoreTests. Copy the new CarContact.swift and CarContactTests.swift into their corresponding directories and run the same command. The cup regression reports the baseline penetration for each room.",
+    "fullCoreTestsPassed": 92
+  }
+}

@@ -81,7 +81,6 @@ public final class RaceEngine {
     }
     private var recoveries: [String: Recovery] = [:]
     private var recoveryCounts: [String: Int] = [:]
-    private var rejoinProtection: [String: Double] = [:]
     private var humansFinishedAt: Double?
 
     public init(player: Driver, secondPlayer: Driver? = nil, difficulty: RaceDifficulty = .picnic, seed: UInt64 = 42, track: BreakfastTrack = .standard, mode: RaceMode = .championship, ghost: RaceGhost? = nil) {
@@ -177,7 +176,6 @@ public final class RaceEngine {
         humansFinishedAt = nil
         recoveries.removeAll()
         recoveryCounts.removeAll()
-        rejoinProtection.removeAll()
         accumulator = 0
         demoAccumulator = 0
         if mode == .timeTrial {
@@ -202,6 +200,7 @@ public final class RaceEngine {
         if phase == .finishing {
             phaseTime += dt
             for index in racers.indices { coastRacer(at: index, dt: dt) }
+            resolveCarCollisions()
             updateCamera(dt: dt)
             if phaseTime >= finishingDuration { publishResults() }
             return
@@ -213,7 +212,6 @@ public final class RaceEngine {
         for index in racers.indices {
             let id = racers[index].id
             if racers[index].isFinished { coastRacer(at: index, dt: dt); continue }
-            rejoinProtection[id] = max(0, rejoinProtection[id, default: 0] - dt)
             if var recovery = recoveries[id] {
                 recovery.remaining -= dt
                 if racers[index].isFalling { racers[index].fallTime += dt }
@@ -249,7 +247,6 @@ public final class RaceEngine {
             }
         }
         updateCamera(dt: dt)
-        checkEliminations(dt: dt)
         if mode == .timeTrial {
             let racer = racers[0]
             let splits = racer.completedLaps * (track.checkpoints.count + 1) + racer.passedCheckpoints
@@ -352,7 +349,7 @@ public final class RaceEngine {
         let onCoffee = (racer.surface == .coffee || racer.surface == .oil) && racer.jumpHeight < 0.15
         let gap = max(0, (leader?.progress ?? racer.progress) - racer.progress - 180)
         let catchup = racer.isHuman ? 1 : 1 + min(0.14, gap / 3000)
-        let baseSpeed = (racer.isHuman ? 330.0 : (difficulty == .picnic ? 310.0 : 333.0)) * racer.driver.speed * catchup
+        let baseSpeed = (racer.isHuman ? 330.0 : (difficulty == .picnic ? 320.0 : 333.0)) * racer.driver.speed * catchup
         let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * (onJam ? 0.48 : 1)
         let desiredSpeed = maxSpeed * clamped(input.throttle, 0, 1) * (input.brake ? 0.30 : 1)
         let acceleration = input.brake ? 5.5 : (onJam ? 4.0 : 2.2)
@@ -376,7 +373,7 @@ public final class RaceEngine {
         racers[index] = racer
         if fell {
             racers[index].fallOriginElevation = previousElevation
-            recordIncident(at: index, falling: true)
+            beginFall(at: index)
         }
         return !fell
     }
@@ -386,7 +383,7 @@ public final class RaceEngine {
         if abs(track.elevation(at: racer.position) - track.elevation(at: start)) > 45 ||
             (!track.isSupported(racer.position) && racer.jumpHeight < 0.10) {
             racers[index].fallOriginElevation = track.elevation(at: start)
-            recordIncident(at: index, falling: true)
+            beginFall(at: index)
             return
         }
         updateNavigation(for: &racer)
@@ -450,34 +447,41 @@ public final class RaceEngine {
 
     private func resolveCarCollisions() {
         guard racers.count > 1 else { return }
-        for left in 0..<(racers.count - 1) {
-            for right in (left + 1)..<racers.count {
-                guard !racers[left].isEliminated, !racers[right].isEliminated,
-                      !racers[left].isFinished, !racers[right].isFinished,
-                      recoveries[racers[left].id] == nil, recoveries[racers[right].id] == nil,
-                      rejoinProtection[racers[left].id, default: 0] == 0,
-                      rejoinProtection[racers[right].id, default: 0] == 0,
-                      racers[left].jumpHeight < 0.25, racers[right].jumpHeight < 0.25 else { continue }
-                let difference = racers[right].position - racers[left].position
-                let distance = difference.length
-                guard distance < 38 else { continue }
-                racers[left].driftLockout = 0.45
-                racers[right].driftLockout = 0.45
-                let normal = distance > 0.01 ? difference / distance : TMVector(x: 0, y: 1)
-                let correction = normal * ((38 - distance) / 2)
-                racers[left].position += -correction
-                racers[right].position += correction
-                let relativeSpeed = (racers[right].velocity - racers[left].velocity).dot(normal)
-                if relativeSpeed < 0 {
-                    let impulse = normal * (-relativeSpeed * 0.68)
-                    racers[left].velocity += -impulse
-                    racers[right].velocity += impulse
-                    if racers[left].collisionCooldown == 0 {
-                        emit(.collision, racerID: racers[left].id, intensity: min(1, -relativeSpeed / 220))
-                        racers[left].collisionCooldown = 0.3
+        // A contact can push a third car. Revisit the six possible pairs until
+        // they separate, with a fixed iteration bound for dense four-car packs.
+        for _ in 0..<8 {
+            var touched = false
+            for left in 0..<(racers.count - 1) where !racers[left].isEliminated && recoveries[racers[left].id] == nil {
+                for right in (left + 1)..<racers.count where !racers[right].isEliminated && recoveries[racers[right].id] == nil {
+                    guard let contact = CarContact.between(racers[left], racers[right], on: track) else { continue }
+                    touched = true
+                    racers[left].driftLockout = 0.45
+                    racers[right].driftLockout = 0.45
+                    // A returning car can steer clear of the hazard without the
+                    // next arrival shoving it back into the fall. Both remain solid.
+                    let leftMark = racers[left].reentryMark?.time ?? -Double.infinity
+                    let rightMark = racers[right].reentryMark?.time ?? -Double.infinity
+                    let leftProtected = roundTime - leftMark < 1.5
+                    let rightProtected = roundTime - rightMark < 1.5
+                    var leftShare = 0.5
+                    if leftProtected && (!rightProtected || leftMark < rightMark) { leftShare = 0 }
+                    if rightProtected && (!leftProtected || rightMark < leftMark) { leftShare = 1 }
+                    let correction = contact.normal * (contact.depth + 0.001)
+                    racers[left].position += -correction * leftShare
+                    racers[right].position += correction * (1 - leftShare)
+                    let relativeSpeed = (racers[right].velocity - racers[left].velocity).dot(contact.normal)
+                    if relativeSpeed < 0 {
+                        let impulse = contact.normal * (-relativeSpeed * 1.36)
+                        racers[left].velocity += -impulse * leftShare
+                        racers[right].velocity += impulse * (1 - leftShare)
+                        if racers[left].collisionCooldown == 0 {
+                            emit(.collision, racerID: racers[left].id, intensity: min(1, -relativeSpeed / 220))
+                            racers[left].collisionCooldown = 0.3
+                        }
                     }
                 }
             }
+            if !touched { break }
         }
     }
 
@@ -534,33 +538,12 @@ public final class RaceEngine {
         cameraCenter.y = clamped(cameraCenter.y, center.y - half.y * 0.55, center.y + half.y * 0.55)
     }
 
-    private func checkEliminations(dt: Double) {
-        guard roundTime > 3 else { return }
-        let half = visibleHalfSize
-        // The 24-unit allowance waits until the whole car has left the actual visible rectangle.
-        let halfWidth = half.x + 24
-        let halfHeight = half.y + 24
-        let grace = difficulty == .picnic ? 2.8 : 1.6
-        let leadingProgress = leader?.progress ?? 0
-        for index in racers.indices where !racers[index].isEliminated && !racers[index].isFinished && recoveries[racers[index].id] == nil {
-            let delta = racers[index].position - cameraCenter
-            // A human-focused camera must never eliminate the leading AI for driving ahead of it.
-            // Human framing belongs to the renderer; resizing/zoom interpolation cannot kill a player.
-            let behind = racers[index].progress < leadingProgress - 180
-            let outside = !racers[index].isHuman && behind && (abs(delta.x) > halfWidth || abs(delta.y) > halfHeight)
-            racers[index].offscreenTime = outside ? racers[index].offscreenTime + dt : max(0, racers[index].offscreenTime - dt * 2)
-            if racers[index].offscreenTime > grace && rejoinProtection[racers[index].id, default: 0] == 0 {
-                recordIncident(at: index, falling: false)
-            }
-        }
-    }
-
-    private func recordIncident(at index: Int, falling: Bool) {
+    private func beginFall(at index: Int) {
         let racer = racers[index]
         racers[index].driftChargeTime = 0
         racers[index].driftExitTime = 0
         racers[index].driftLockout = 0.45
-        racers[index].isFalling = falling
+        racers[index].isFalling = true
         racers[index].fallTime = 0
         racers[index].isBoosting = false
         // Return behind the last mandatory gate, keeping all earned gates and laps.
@@ -573,19 +556,24 @@ public final class RaceEngine {
         recoveries[racer.id] = Recovery(remaining: difficulty == .picnic ? 0.85 : 1.2,
             distance: max(Double(racer.completedLaps) * track.routeLength, reached - 100))
         recoveryCounts[racer.id, default: 0] += 1
-        emit(falling ? .fall : .eliminated, racerID: racer.id)
+        emit(.fall, racerID: racer.id)
     }
 
     private func rejoinRacer(at index: Int, distance: Double) {
         var racer = racers[index]
         var chosenDistance = max(0, distance)
-        var position = point(onRouteAt: chosenDistance)
+        var safePosition: TMVector?
         // Search only backwards along validated route history for a supported, unoccupied place.
         search: for back in stride(from: 0.0, through: 480.0, by: 30.0) {
             let candidateDistance = max(Double(racer.completedLaps) * track.routeLength, distance - back)
             let origin = point(onRouteAt: candidateDistance)
             let tangent = (point(onRouteAt: candidateDistance + 1) - origin).normalized
             let lateral = TMVector(x: -tangent.y, y: tangent.x)
+            // Match the segment selected below, including the first at a new lap.
+            let withinLap = candidateDistance.truncatingRemainder(dividingBy: track.routeLength)
+            let approach = withinLap > 0
+                ? origin - point(onRouteAt: candidateDistance - min(0.001, withinLap)) : tangent
+            let heading = atan2(approach.y, approach.x)
             for offset in [0.0, -42, 42, -68, 68] {
                 let candidate = origin + lateral * offset
                 let supported = [TMVector.zero, TMVector(x: 20, y: 0), TMVector(x: -20, y: 0),
@@ -598,11 +586,29 @@ public final class RaceEngine {
                     }
                     return abs(relative.x) < expanded.x && abs(relative.y) < expanded.y
                 }
-                let occupied = racers.contains { $0.id != racer.id && !$0.isEliminated && recoveries[$0.id] == nil && $0.position.distance(to: candidate) < 55 }
-                if supported && !blocked && !occupied {
-                    chosenDistance = candidateDistance; position = candidate; break search
+                guard supported && !blocked else { continue }
+                var arriving = racer
+                arriving.position = candidate
+                arriving.heading = heading
+                arriving.jumpHeight = 0
+                arriving.surface = track.surface(at: candidate)
+                let occupied = racers.contains { other in
+                    other.id != racer.id && !other.isEliminated && recoveries[other.id] == nil
+                        && CarContact.between(arriving, other, on: track, clearance: 4) != nil
+                }
+                if !occupied {
+                    chosenDistance = candidateDistance
+                    safePosition = candidate
+                    break search
                 }
             }
+        }
+        // Preserve the solitary time-trial recovery and its versioned recordings.
+        // In a race, a blocked landing waits until the traffic clears.
+        let soloFallback = mode == .timeTrial ? point(onRouteAt: chosenDistance) : nil
+        guard let position = safePosition ?? soloFallback else {
+            recoveries[racer.id] = Recovery(remaining: 0.1, distance: distance)
+            return
         }
         let length = track.routeLength
         let lap = Int(chosenDistance / length)
@@ -633,10 +639,10 @@ public final class RaceEngine {
         racer.isEliminated = false; racer.isFalling = false; racer.fallTime = 0; racer.fallOriginElevation = 0
         racer.jumpHeight = 0; racer.jumpTime = 0; racer.jumpCooldown = 0.6
         racer.isBoosting = false; racer.boostCharge = min(racer.boostCharge, 0.6)
-        racer.offscreenTime = 0; racer.drift = 0; racer.collisionCooldown = 0.3
+        racer.drift = 0; racer.collisionCooldown = 0.3
         racer.surface = track.surface(at: position)
+        racer.reentryMark = RaceReentryMark(position: position, time: roundTime)
         racers[index] = racer
-        rejoinProtection[racer.id] = 1.5
     }
 
     private var visibleHalfSize: TMVector {

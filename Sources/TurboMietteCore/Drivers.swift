@@ -116,7 +116,6 @@ public struct RacerState: Identifiable, Sendable {
     var lapProgress = LapProgress()
     public internal(set) var surface: SurfaceKind = .table
     public internal(set) var drift: Double = 0
-    public internal(set) var offscreenTime: Double = 0
     var checkpoint: Int = 1
     var checkpointDistance: Double = 0
     /// Dense guide progress is only used by AI steering, never by lap validation.
@@ -132,5 +131,6 @@ public struct RacerState: Identifiable, Sendable {
     var driftLockout: Double = 0
     var aiOffset: Double = 0
     var aiRecovery: Double = 0
+    var reentryMark: RaceReentryMark?
     public internal(set) var fallTime: Double = 0
 }

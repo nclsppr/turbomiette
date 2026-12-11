@@ -44,6 +44,8 @@ jobs:
       - name: Compare native and browser race replays
         run: npm --prefix web test
       - name: Bundle the web game
+        env:
+          VITE_GAME_REVISION: ${{ github.sha }}
         run: |
           npm --prefix web run build
           echo "$GITHUB_SHA" > web/dist/revision.txt

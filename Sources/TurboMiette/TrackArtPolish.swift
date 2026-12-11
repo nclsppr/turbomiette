@@ -70,8 +70,13 @@ enum TrackArtPolish {
             }
         }
 
-        func polygon(_ points: [TMVector], color: UInt32, lift: Double = 0) {
-            batches[color, default: Batch()].polygon(points.map { surface($0, lift: lift) })
+        func polygon(_ points: [TMVector], color: UInt32, lift: Double = 0, flexibleTape: Bool = false) {
+            let vertices = points.map { surface($0, lift: lift) }
+            if bedroom, flexibleTape, let patches = ToySurfaceArt.quiltTape(vertices, lift: 0.004 + Float(lift) * 0.01) {
+                for patch in patches { batches[color, default: Batch()].polygon(patch) }
+            } else {
+                batches[color, default: Batch()].polygon(vertices)
+            }
         }
 
         // Narrow 7 mm tape strips leave the domestic material exposed. Short
@@ -98,7 +103,7 @@ enum TrackArtPolish {
                     guard (heights.max()! - heights.min()!) < start.distance(to: end) * 0.85 + 2 else { continue }
                     // The smaller alternating sections read as cut tape,
                     // with one distinct colour rhythm for each room.
-                    polygon(points, color: ribbonColors[(piece / (garage ? 5 : 4)) % 2])
+                    polygon(points, color: ribbonColors[(piece / (garage ? 5 : 4)) % 2], flexibleTape: true)
                 }
                 piece += 1
             }
@@ -177,8 +182,8 @@ enum TrackArtPolish {
                           center + forward * length, center + side * width, center - forward * length + side * width, center]
             guard clear(points + [center]) else { continue }
             // Two convex halves form a crisp chevron without fan overlap.
-            polygon([points[0], points[1], points[2], points[5]], color: garage ? yellow : paper, lift: 0.1)
-            polygon([points[5], points[2], points[3], points[4]], color: garage ? yellow : paper, lift: 0.1)
+            polygon([points[0], points[1], points[2], points[5]], color: garage ? yellow : paper, lift: 0.1, flexibleTape: true)
+            polygon([points[5], points[2], points[3], points[4]], color: garage ? yellow : paper, lift: 0.1, flexibleTape: true)
         }
 
         for color in batches.keys.sorted() {

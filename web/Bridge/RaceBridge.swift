@@ -22,8 +22,8 @@ private enum Session {
     static let phases: [RacePhase] = [.countdown, .racing, .finishing, .roundOver, .finished]
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
-    // 24 values for the camera/HUD, then 19 values per car. See engine.js.
-    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 24 + 19 * 4)
+    // Keep the original camera and racer rows in place. Recovery visuals follow the last car.
+    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 24 + (19 + 7) * 4)
     static var json: UnsafeMutablePointer<UInt8>?
     static var jsonCount = 0
     static var input: UnsafeMutablePointer<UInt8>?
@@ -171,7 +171,7 @@ func ghostData() -> UnsafeMutablePointer<UInt8>? {
 }
 
 @MainActor @_cdecl("tm_frame_count")
-func frameCount() -> Int32 { Int32(24 + (Session.engine?.racers.count ?? 0) * 19) }
+func frameCount() -> Int32 { Int32(24 + (Session.engine?.racers.count ?? 0) * (19 + 7)) }
 
 @MainActor @_cdecl("tm_step")
 func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
@@ -247,6 +247,15 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         f[16] = abs(slope) < 60 && !racer.isFalling ? atan2(slope, 24) : 0
         f[17] = racer.progress
         f[18] = racer.jumpHeight
+        let visual = racer.recoveryVisual(at: e.roundTime, reduceMotion: reduceMotion != 0)
+        let v = out.advanced(by: 24 + 19 * e.racers.count + 7 * index)
+        v[0] = visual.modelScale
+        v[1] = visual.lift
+        v[2] = visual.roll
+        v[3] = visual.markerCenter.map { $0.x / 100 } ?? .nan
+        v[4] = visual.markerCenter.map { (racer.isFalling ? racer.fallOriginElevation / 100 : Session.elevation($0, track: e.track)) + 0.012 } ?? 0
+        v[5] = visual.markerCenter.map { -$0.y / 100 } ?? 0
+        v[6] = visual.markerScale
     }
     return out
 }

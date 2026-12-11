@@ -158,6 +158,18 @@ enum WorldArt {
 
     /// Original die-cast silhouettes. +X is forward; wheel attachment
     /// points and names intentionally retain the race renderer's contract.
+    static func makeRecoveryMarker() -> Entity {
+        let marker = Entity()
+        marker.name = "Return to the track"
+        _ = torus(marker, radius: 0.37, tube: 0.016, at: [0, 0.018, 0], color: 0xFFE24B, roughness: 0.48)
+        for side: Float in [-1, 1] {
+            _ = box(marker, size: [0.07, 0.11, 0.028], at: [0, 0.065, side * 0.37],
+                    color: 0xFFF3B5, roughness: 0.48)
+        }
+        marker.isEnabled = false
+        return marker
+    }
+
     static func makeCar(driver: Driver) -> Entity {
         let car = Entity()
         car.name = "car-\(driver.id)"

@@ -128,10 +128,11 @@ function renderState(s) {
   const trial = byId('mode').value === 'timeTrial';
   byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
   byId('hud-lap').textContent = 'Tour ' + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
-  byId('hud-gate').textContent = (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
+  const car = s.racers[0];
+  const courseTarget = (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
+  byId('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;
   const circuit = catalog.tracks.find(track => track.id === s.track);
   const target = s.nextGate ? circuit.checkpoints[s.nextGate - 1] : circuit.finish;
-  const car = s.racers[0];
   const dx = target.x - car.x, dy = target.y - car.y;
   const angle = selectedCamera === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
   byId('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';

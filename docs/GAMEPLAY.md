@@ -20,9 +20,13 @@ Les voitures décélèrent pendant 2,5 secondes avant l’affichage des résulta
 
 ## Rester dans la course
 
-Une chute entraîne une **remise en piste**, même tard dans la manche : 0,85 seconde en Tartine tranquille, 1,2 seconde en Café serré. La voiture revient sur une zone libre et soutenue, avant son dernier point de passage validé, avec moins d’élan et une réserve de turbo limitée à 60 %. Ce retour coûte de la distance ; il ne valide aucun point de passage et n’accorde aucun tour. Une brève protection contre les autres voitures évite les collisions en chaîne au retour ; les obstacles restent solides.
+Une chute entraîne une **remise en piste**, même tard dans la manche. Le retour peut commencer après 0,85 seconde en Tartine tranquille et 1,2 seconde en Café serré. Si la place est occupée, la voiture attend un emplacement libre. Elle revient sur une zone soutenue, avant son dernier point de passage validé, avec moins d’élan et une réserve de turbo limitée à 60 %. Ce retour coûte de la distance ; il ne valide aucun point de passage et n’accorde aucun tour. Pendant les 1,5 premières secondes du retour, les autres bolides lui laissent de la place au contact. Si deux voitures reviennent à la suite, la première garde cette priorité.
 
-En vue aérienne solo, la caméra suit la voiture humaine, avec une petite anticipation liée à sa vitesse réelle. En duel, elle suit le centre des joueurs encore en course et dézoome pour les garder visibles. Dès qu’un joueur termine, le cadre accompagne celui qui reste. Une variation de cadrage ou de taille de fenêtre n’élimine pas un humain. Les IA distancées hors du cadre aérien sont remises en piste après un délai ; une IA en tête ne disparaît pas simplement parce qu’elle est en avance sur la caméra du joueur. La vue pilote conserve ces mêmes règles de course et de récupération.
+Le moteur utilise la longueur, la largeur et le cap de chaque bolide pour séparer leurs roues et leurs carrosseries, y compris pendant la décélération après la ligne. Sur une rampe ou en plein saut, le contact dépend aussi de leur hauteur. Une voiture assez haute peut passer au-dessus d’une autre. [Mesures sur les trois circuits](proofs/car-contacts.json)
+
+À la chute, un cercle se resserre au bord et le bolide bascule. Au retour, le même cercle marque la place où la voiture réapparaît et reprend sa taille. Avec « Réduire les animations », le cercle reste fixe et la voiture conserve sa taille.
+
+En vue aérienne solo, la caméra suit la voiture humaine, avec une petite anticipation liée à sa vitesse réelle. En duel, elle suit le centre des joueurs encore en course et dézoome pour les garder visibles. Dès qu’un joueur termine, le cadre accompagne celui qui reste. Les adversaires poursuivent leur course au-delà du champ de vision. On peut les retrouver au virage suivant ou les rattraper sur un tour. En vue pilote comme en vue aérienne, seule une chute entraîne une remise en piste.
 
 ## Choisir sa vue
 
@@ -60,8 +64,8 @@ Le duel affiche les commandes tactiles du second joueur. Deux manettes permetten
 
 ## Deux façons de courir
 
-- **Tartine tranquille** : une aide légère atténue les petites oscillations sur une ligne droite lorsque la direction est relâchée. Elle n’anticipe pas les virages et ne contourne pas les obstacles. Toute direction manuelle, même faible, prend entièrement la main ; le frein désactive l’aide. Les rivaux roulent un peu moins vite et leur délai de retour hors écran est de 2,8 secondes.
-- **Café serré** : aucune correction de direction. Les rivaux roulent plus vite et utilisent le turbo dans les lignes droites. Leur délai de retour hors écran est de 1,6 seconde.
+- **Tartine tranquille** : une aide légère atténue les petites oscillations sur une ligne droite lorsque la direction est relâchée. Elle n’anticipe pas les virages et ne contourne pas les obstacles. Toute direction manuelle, même faible, prend entièrement la main ; le frein désactive l’aide. Les rivaux roulent un peu moins vite.
+- **Café serré** : aucune correction de direction. Les rivaux roulent plus vite et utilisent le turbo dans les lignes droites.
 
 Les rivaux distancés peuvent accélérer légèrement pour maintenir les échanges. Le joueur doit diriger sa voiture dans les deux modes : relâcher toutes les commandes ne permet plus de faire le tour du circuit. La pause fige la course, les chronos, les comptes à rebours, les remises en piste et la transition d’arrivée.
 

@@ -63,11 +63,16 @@ export async function createEngine(source) {
     }
     const racers = meta.racerIDs.map((id, i) => {
       const k = 24 + i * 19;
+      const v = 24 + meta.racerIDs.length * 19 + i * 7;
+      // A cached older module ends at the original 19-value racer rows.
+      const rescueMark = v + 6 < data.length && Number.isFinite(data[v+3])
+        ? {x:data[v+3], y:data[v+4], z:data[v+5], scale:data[v+6]} : null;
       return { id, name: drivers.get(id).name, color: drivers.get(id).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],
         eliminated: !!data[k + 12], finished: !!data[k + 13], recovery: data[k + 14],
-        driftChargeReady: !!data[k + 15], pitch: data[k + 16], progress: data[k + 17], jumpHeight: data[k + 18] };
+        driftChargeReady: !!data[k + 15], pitch: data[k + 16], progress: data[k + 17], jumpHeight: data[k + 18],
+        rescueScale: data[v] ?? 1, rescueLift: data[v+1] ?? 0, rescueRoll: data[v+2] ?? 0, rescueMark };
     });
     const player = racers[0];
     const currentRank = meta.results.find(r => r.id === player.id)?.rank ??
