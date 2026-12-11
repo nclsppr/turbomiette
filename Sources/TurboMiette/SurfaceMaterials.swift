@@ -94,6 +94,12 @@ enum SurfaceMaterials {
                 _ = try image(named: kind.assetPrefix + role, in: bundle)
             }
         }
+        for name in ["SquareSand","ForestSoil","GardenSnow","MeadowGrass","PicnicWicker","FirNeedles","CanopyLeaves","OakBark"] {
+            _ = try image(named: name, in: bundle)
+        }
+        for name in ["SquareHorizon","ForestHorizon","GardenHorizon"] {
+            _ = try image(named: name, in: bundle, minimumDimension: 256)
+        }
     }
 
     private static func load(_ kind: Kind) -> Maps? {
@@ -127,7 +133,7 @@ enum SurfaceMaterials {
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
             let frame = CGRect(x: 0, y: 0, width: original.width, height: original.height)
             c.draw(original, in: frame)
-            c.setFillColor(red: 0.79, green: 0.64, blue: 0.46, alpha: 0.34); c.fill(frame)
+            c.setFillColor(red: 0.87, green: 0.62, blue: 0.34, alpha: 0.34); c.fill(frame)
             if let img = c.makeImage(), let texture = try? artTexture(image: img, withName: "Waxed breakfast oak",
                 options: .init(semantic: .color)), let originalColor = m.baseColor.texture {
                 m.baseColor.texture = .init(texture, sampler: originalColor.sampler)
@@ -138,7 +144,7 @@ enum SurfaceMaterials {
         return m
     }
 
-    private static func image(named name: String, in bundle: Bundle) throws -> CGImage {
+    static func image(named name: String, in bundle: Bundle, minimumDimension: Int = 512) throws -> CGImage {
         let data: Data
         if let root = ProcessInfo.processInfo.environment["TM_TEXTURE_ASSET_ROOT"] {
             // Direct swiftc render tools have no compiled asset catalogue. They
@@ -155,7 +161,7 @@ enum SurfaceMaterials {
         }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
-              image.width >= 512, image.height >= 512 else { throw assetError(name) }
+              image.width >= minimumDimension, image.height >= minimumDimension else { throw assetError(name) }
         return image
     }
 

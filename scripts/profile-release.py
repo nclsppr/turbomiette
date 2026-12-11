@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure a real Apple Release app running repeated three-room demo cups."""
+"""Measure a real Apple Release app running repeated three-stage demo cups."""
 import argparse
 import hashlib
 import json
@@ -19,6 +19,7 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--device", help="CoreDevice identifier for the already installed iPad build")
 parser.add_argument("--seconds", type=int, default=900)
 parser.add_argument("--cockpit", action="store_true")
+parser.add_argument("--promenade", action="store_true", help="Drive the square, forest and Christmas garden")
 # Previous invocations can continue to opt out explicitly. The overlay is now
 # off by default because its layer teardown crashes on macOS 27.3.
 overlay = parser.add_mutually_exclusive_group()
@@ -37,7 +38,7 @@ info = plistlib.loads(entry.read_bytes())
 if info.get("CFBundleIdentifier") != "fr.pieper.turbomiette":
     parser.error("Expected the Turbo Miette app")
 binary = (app if args.device else app / "Contents/MacOS") / info["CFBundleExecutable"]
-flags = ["--race", "--demo", "--house-cup", "--endurance", "-soundEnabled", "NO",
+flags = ["--race", "--demo", "--promenade-cup" if args.promenade else "--house-cup", "--endurance", "-soundEnabled", "NO",
          "-raceCameraMode", "cockpit" if args.cockpit else "overview"]
 env = os.environ.copy()
 env.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
@@ -95,7 +96,7 @@ finally:
     selector.close()
 
 result = dict(platform="iPadOS" if args.device else "macOS", camera="cockpit" if args.cockpit else "overview",
-              requestedSeconds=args.seconds, prematureExitCode=premature_exit, metalHudEnabled=args.metal_hud,
+              cup="promenade" if args.promenade else "house", requestedSeconds=args.seconds, prematureExitCode=premature_exit, metalHudEnabled=args.metal_hud,
               executableSHA256=hashlib.sha256(binary.read_bytes()).hexdigest(),
               durationSeconds=round(time.monotonic()-t0, 2), launchToFirstSceneUpdateSeconds=first,
               metalHudRows=hud_rows, samples=samples)

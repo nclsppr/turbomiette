@@ -6,7 +6,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/check-assets.mjs && vite build --base=./",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "test": "node scripts/test-engine.mjs"
+    "test": "node scripts/test-engine.mjs",
+    "test:audio": "node scripts/qualify-audio.mjs"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",

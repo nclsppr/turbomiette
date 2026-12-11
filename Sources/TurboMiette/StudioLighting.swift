@@ -32,21 +32,38 @@ enum StudioLighting {
 
     private enum Room: String {
         case kitchen, bedroom, garage, studio
+        case square = "sandbox-square", forest = "forest-picnic", christmas = "christmas-garden"
+
+        var outdoors: Bool { self == .square || self == .forest || self == .christmas }
 
         var bounce: SIMD3<Float> {
             switch self {
             case .kitchen: [0.12, 0.37, 0.46]
             case .bedroom: [0.48, 0.14, 0.40]
             case .garage: [0.12, 0.26, 0.48]
+            case .square: [0.44, 0.37, 0.19]
+            case .forest: [0.30, 0.38, 0.22]
+            case .christmas: [0.27, 0.36, 0.53]
             case .studio: [0.27, 0.33, 0.42]
             }
         }
-        var sunColor: UInt32 { self == .garage ? 0xFFE2BA : self == .bedroom ? 0xFFF1E5 : 0xFFEACB }
+        var sunColor: UInt32 {
+            switch self {
+            case .forest: 0xFFE3AE
+            case .christmas: 0xDEE7FF
+            case .garage: 0xFFDCB2
+            case .bedroom: 0xFFE8DA
+            default: 0xFFE7BD
+            }
+        }
         var sunPower: Float { self == .garage ? 1660 : self == .bedroom ? 1640 : 1830 }
         var windowPower: Float { self == .garage ? 6.4 : self == .bedroom ? 5.9 : 6.8 }
     }
 
     private static func room(in root: Entity) -> Room {
+        for setting in OutdoorArt.Setting.allCases where root.name == setting.rawValue || root.findEntity(named: setting.rawValue) != nil {
+            if let room = Room(rawValue: setting.rawValue) { return room }
+        }
         if root.name == "Unicorn bedroom with raised bed" || root.findEntity(named: "Unicorn bedroom with raised bed") != nil { return .bedroom }
         if root.name == "Human-scale garage workshop" || root.findEntity(named: "Human-scale garage workshop") != nil { return .garage }
         if root.findEntity(named: "Human-scale fitted kitchen") != nil { return .kitchen }
@@ -78,6 +95,9 @@ enum StudioLighting {
         case .kitchen: [-0.95, 1.28, -0.66]
         case .bedroom: [0.58, 1.52, -0.86]
         case .garage: [-0.58, 1.13, 0.95]
+        case .square: [-0.80, 1.53, -0.55]
+        case .forest: [-1.12, 1.27, 0.55]
+        case .christmas: [0.69, 1.45, -1.02]
         case .studio: [-0.65, 1.8, -0.85]
         }
         sun.look(at: target, from: target + keyDirection * radius, relativeTo: nil)
@@ -91,7 +111,7 @@ enum StudioLighting {
         root.addChild(fill)
         // Local coloured bounce gives the toys a readable warm/cool separation.
         // Two shadowless lights complement the single sun shadow map.
-        if room != .studio {
+        if room != .studio && !room.outdoors {
             let stage = room == .kitchen ? SIMD3<Float>(9.6, 0, -4.4)
                 : room == .bedroom ? SIMD3<Float>(12, 1.5, -17)
                 : SIMD3<Float>(16, 0, -24)
@@ -227,6 +247,9 @@ enum StudioLighting {
         case .kitchen: track = .standard
         case .bedroom: track = .unicornBedroom
         case .garage: track = .garageWorkshop
+        case .square, .forest, .christmas:
+            guard let outdoor = BreakfastTrack.allCircuits.first(where: { $0.id == room.rawValue }) else { return }
+            track = outdoor
         case .studio: return
         }
         let group = Entity(); group.name = "Soft static object contacts"
@@ -259,7 +282,7 @@ enum StudioLighting {
             }
         }
         let supported: Set<ObstacleKind> = [.plate, .cup, .butter, .pillow, .plush, .toyChest, .bookStack, .toolbox, .paintCan, .shoe, .cableReel]
-        for obstacle in track.obstacles where supported.contains(obstacle.kind) {
+        for obstacle in track.obstacles where room.outdoors || supported.contains(obstacle.kind) {
             let contact = ModelEntity(mesh: contactMesh, materials: [material])
             contact.name = "Soft contact under \(obstacle.id)"
             contact.position = [Float(obstacle.center.x) * 0.01,
@@ -289,6 +312,16 @@ enum StudioLighting {
             let v = Float(y) / Float(height - 1)
             for x in 0..<width {
                 let u = Float(x) / Float(width)
+                if room.outdoors {
+                    let horizon = exp(-pow((v - 0.48) / 0.17, 2))
+                    let sunlight = exp(-pow((u - 0.23) / 0.09, 2) - pow((v - 0.33) / 0.09, 2))
+                    let daylight: Float = room == .christmas ? 0.45 : 1
+                    let rgb = room.bounce * 0.65 + SIMD3<Float>(0.32, 0.43, 0.60) * (1 - v) * daylight
+                        + SIMD3<Float>(0.72, 0.64, 0.48) * horizon * daylight + SIMD3<Float>(1, 0.88, 0.72) * sunlight * 4
+                    let offset = (y * width + x) * 4
+                    pixels[offset] = rgb.x; pixels[offset + 1] = rgb.y; pixels[offset + 2] = rgb.z
+                    continue
+                }
                 let ceiling = max(0, 1 - v * 1.6)
                 let window = exp(-pow((u - 0.22) / 0.095, 8) - pow((v - 0.34) / 0.15, 8))
                 let mullion = min(1, abs(u - 0.22) / 0.007) * min(1, abs(v - 0.34) / 0.012)

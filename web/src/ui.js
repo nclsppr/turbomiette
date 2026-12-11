@@ -1,10 +1,12 @@
+import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
-const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage' };
+const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
 const rules = {
   championship: 'Remporte trois manches pour gagner la coupe.',
+  promenadeCup: 'Square, forêt et jardin de Noël. Chaque place rapporte des points.',
   houseCup: 'Cuisine, chambre, garage. Marque des points dans chaque pièce.',
   freeLaps: 'Choisis ton chemin. Franchis les portes 1, 2 et 3 puis la ligne, pendant trois tours.',
   timeTrial: 'Trois tours en solitaire pour battre ton record personnel.'
@@ -53,6 +55,13 @@ function chooseTrack(id) {
   byId('track-place').textContent = track.subtitle || trackLabels[id];
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
 }
+function openBoard() {
+  const difficulty=byId('difficulty');
+  showPanel('records','Top 10 · '+byId('track-name').textContent,[
+    paragraph(difficulty.selectedOptions[0].textContent), boardView(trackID,difficulty.value,timeText,driverName)
+  ],[['Retour au garage',closePanel]]);
+}
+byId('online-board').onclick=openBoard;
 function chooseDriver(id) {
   const d = catalog?.drivers.find(x => x.id === id); if (!d) return;
   driverID = id;
@@ -66,9 +75,12 @@ function changeMode() {
   const mode = byId('mode').value;
   byId('mode-rule').textContent = rules[mode];
   byId('ghost-option').hidden = mode !== 'timeTrial';
-  const cup = mode === 'houseCup';
-  for (const b of byId('tracks').children) b.disabled = cup;
-  chooseTrack(cup ? 'breakfast' : pref('track','breakfast'));
+  // The garage is interactive while the engine and its catalog are downloading.
+  // populate() reapplies the latest selection when the track buttons exist.
+  if (!catalog) return;
+  const itinerary = catalog.cups[mode];
+  for (const b of byId('tracks').children) b.disabled = !!itinerary;
+  chooseTrack(itinerary?.[0] ?? pref('track','breakfast'));
 }
 function populate() {
   for (const t of catalog.tracks) {
@@ -131,7 +143,7 @@ function racePodium(results, circuit) {
   return list;
 }
 function finish(s) {
-  const trial = s.mode === 'timeTrial', house = s.mode === 'houseCup', free = s.mode === 'freeLaps';
+  const trial = s.mode === 'timeTrial', cup = catalog.cups[s.mode], free = s.mode === 'freeLaps';
   const canContinue = s.phase === 'roundOver';
   const content = [];
   if (trial) {
@@ -142,6 +154,7 @@ function finish(s) {
     heading.textContent = circuit;
     content.push(heading, racePodium(s.results, circuit));
   }
+  if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));
   if (trial && s.recordStatus) {
     const recordText = {
       saved: 'Nouveau record personnel enregistré.',
@@ -159,7 +172,7 @@ function finish(s) {
     heading.textContent = 'Classement général';
     content.push(heading);
     if (s.phase === 'finished' && s.winnerID) {
-      content.push(paragraph(driverName(s.winnerID) + (house ? ' remporte la Coupe de la maison.' : ' remporte le championnat.')));
+      content.push(paragraph(driverName(s.winnerID) + (cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
     content.push(leaderboard(s.standings.map(r => (r.name || driverName(r.id)) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
   }
@@ -306,7 +319,7 @@ for (const b of document.querySelectorAll('[data-input]')) {
   const up=e=>{pointers.delete(e.pointerId);if (![...pointers.values()].includes(key)) b.classList.remove('is-held');updateInput();};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 }
-panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind==='help')closePanel();});
+panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind==='help'||modalKind==='records')closePanel();});
 byId('pause').onclick=pauseRace;byId('camera').onclick=flipCamera;
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),

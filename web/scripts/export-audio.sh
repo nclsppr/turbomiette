@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
-# macOS build-time extract of the game's original compositions, never played on the build host.
+# Pre-render the same gapless AAC loops used by the Apple and browser players.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p web/public/audio
-cp Sources/TurboMiette/ArcadeAudio.swift "$work/ArcadeAudio.swift"
-cat >> "$work/ArcadeAudio.swift" <<'SWIFT'
-@main @MainActor
-private struct ExportLoops {
+cat > "$work/render.swift" <<'SWIFT'
+import AVFoundation
+import Foundation
+
+@main struct ExportScore {
     static func main() throws {
-        let audio = ArcadeAudio()
-        let dir = URL(fileURLWithPath: CommandLine.arguments[1])
-        try audio.writeArcadeLoop(dir)
-        let samples = ArcadeMusic.makeBedroomSamples(sampleRate: 44100)
-        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
-        buffer.frameLength = buffer.frameCapacity
-        buffer.floatChannelData![0].update(from: samples, count: samples.count)
-        try save(buffer, to: dir.appendingPathComponent("bedroom.caf"))
-    }
-    static func save(_ buffer: AVAudioPCMBuffer, to url: URL) throws {
-        let file = try AVAudioFile(forWriting: url, settings: buffer.format.settings)
-        try file.write(from: buffer)
-    }
-}
-private extension ArcadeAudio {
-    func writeArcadeLoop(_ dir: URL) throws {
-        try ExportLoops.save(makeMusic(), to: dir.appendingPathComponent("arcade.caf"))
+        let destination = URL(fileURLWithPath: CommandLine.arguments[1])
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+        for theme in ToyTheme.allCases {
+            for finalLap in [false, true] {
+                let samples = ArcadeMusic.render(theme, finalLap: finalLap, sampleRate: format.sampleRate)
+                let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
+                buffer.frameLength = buffer.frameCapacity
+                samples.withUnsafeBufferPointer { source in
+                    buffer.floatChannelData![0].update(from: source.baseAddress!, count: source.count)
+                }
+                let name = theme.rawValue + (finalLap ? "-final" : "")
+                let file = try AVAudioFile(forWriting: destination.appendingPathComponent(name + ".caf"), settings: format.settings)
+                try file.write(from: buffer)
+            }
+        }
     }
 }
 SWIFT
-xcrun swiftc -O -parse-as-library "$work/ArcadeAudio.swift" Sources/TurboMiette/ArcadeMusic.swift -o "$work/export"
-"$work/export" "$work"
-for loop in arcade bedroom; do
-    ffmpeg -y -loglevel error -i "$work/$loop.caf" -c:a aac -b:a 96k -movflags +faststart "web/public/audio/$loop.m4a"
+xcrun swiftc -O -parse-as-library Sources/TurboMiette/ArcadeMusic.swift "$work/render.swift" -o "$work/render"
+"$work/render" "$work"
+mkdir -p web/public/audio
+for score in "$work"/*.caf; do
+    name=$(basename "$score" .caf)
+    ffmpeg -y -loglevel error -i "$score" -c:a aac -b:a 96k -movflags +faststart "web/public/audio/$name.m4a"
 done

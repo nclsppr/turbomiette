@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 
 const [site, engineName = 'chrome', directory = '../.build/browser-qa', track = 'breakfast'] = process.argv.slice(2);
 if (!site) throw new Error('Usage: node scripts/qualify-browser.mjs URL chrome|edge|firefox|webkit OUTPUT [trackID]');
-const names = { breakfast: 'Tartines en cavale', 'unicorn-bedroom': 'Dodo Rodéo', 'garage-workshop': 'Boucan au garage' };
+const names = { breakfast: 'Tartines en cavale', 'unicorn-bedroom': 'Dodo Rodéo', 'garage-workshop': 'Boucan au garage',
+  'sandbox-square': 'Pelle Position', 'forest-picnic': 'Miettes en sous-bois', 'christmas-garden': 'Mon beau dérapage' };
 const web = {chrome:chromium,edge:chromium,firefox,webkit}[engineName];
 if (!web || !names[track]) throw new Error('Unknown browser or track');
 await mkdir(directory,{recursive:true});

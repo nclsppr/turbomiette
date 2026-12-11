@@ -1,0 +1,1299 @@
+{
+  "viewport": [
+    960,
+    620
+  ],
+  "entries": [
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 626,
+      "overhead": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 953,
+      "errors": []
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 454,
+      "overhead": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 927,
+      "errors": []
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 460,
+      "overhead": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 764,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 666,
+      "overhead": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 912,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 521,
+      "overhead": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 903,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 512,
+      "overhead": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 789,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "sandbox-square",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 464,
+      "overhead": {
+        "pose": [
+          817.257690036511,
+          307.00570383783116,
+          0.04707535712117411
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          817.257690036511,
+          307.00570383783116,
+          0.04707535712117411
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 891,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "forest-picnic",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 432,
+      "overhead": {
+        "pose": [
+          848.6974499920334,
+          378.74283331409333,
+          0.03252589575904942
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          848.6974499920334,
+          378.74283331409333,
+          0.03252589575904942
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 807,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "christmas-garden",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 476,
+      "overhead": {
+        "pose": [
+          855.0442154073521,
+          355.0196366067848,
+          0.036011343231649694
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          855.0442154073521,
+          355.0196366067848,
+          0.036011343231649694
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 767,
+      "errors": []
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 512,
+      "overhead": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1123,
+      "errors": []
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 576,
+      "overhead": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1206,
+      "errors": []
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 482,
+      "overhead": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1112,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 584,
+      "overhead": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          529.1775257311284,
+          137.18921977318064,
+          0.09094503689757925
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1197,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 511,
+      "overhead": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          674.8355944233801,
+          1544.6242634756352,
+          -0.0820133058786146
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1219,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 435,
+      "overhead": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          2047.3001591611012,
+          685.3353850959041,
+          -3.109513465493877
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1127,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "sandbox-square",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 468,
+      "overhead": {
+        "pose": [
+          817.257690036511,
+          307.00570383783116,
+          0.04707535712117411
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          817.257690036511,
+          307.00570383783116,
+          0.04707535712117411
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 950,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "forest-picnic",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 495,
+      "overhead": {
+        "pose": [
+          848.6974499920334,
+          378.74283331409333,
+          0.03252589575904942
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          848.6974499920334,
+          378.74283331409333,
+          0.03252589575904942
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 1001,
+      "errors": []
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "christmas-garden",
+      "browser": "158.0.8127.108",
+      "backend": "WebGPU",
+      "coldMs": 474,
+      "overhead": {
+        "pose": [
+          855.0442154073521,
+          355.0196366067848,
+          0.036011343231649694
+        ],
+        "p95ms": 16.7,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "cockpit": {
+        "pose": [
+          855.0442154073521,
+          355.0196366067848,
+          0.036011343231649694
+        ],
+        "p95ms": 16.8,
+        "medianMs": 16.7,
+        "frames": 180
+      },
+      "sampledTotalRssMiB": 813,
+      "errors": []
+    }
+  ],
+  "seed": 42,
+  "simulationHz": 60,
+  "notes": "Fixed-step demonstration, local Vite, 180 requestAnimationFrame intervals per camera in a fresh browser process per course and quality profile. Total Chrome RSS can double-count shared pages.",
+  "units": {
+    "p95ms": "Milliseconds between requestAnimationFrame callbacks while racing",
+    "coldMs": "Local renderer/WASM load through first render plus two frames, cold browser process",
+    "sampledTotalRssMiB": "Sum of Chrome process RSS after both views"
+  },
+  "artCommit": "83cae47",
+  "baselineCommit": "0139f7d",
+  "device": "Apple M1 Pro",
+  "platform": "macOS",
+  "coldTrials": [
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 1,
+      "coldMs": 432,
+      "sampledTotalRssMiB": 1086
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 1,
+      "coldMs": 464,
+      "sampledTotalRssMiB": 1128
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 1,
+      "coldMs": 428,
+      "sampledTotalRssMiB": 1169
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 1,
+      "coldMs": 443,
+      "sampledTotalRssMiB": 1181
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 1,
+      "coldMs": 429,
+      "sampledTotalRssMiB": 1030
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 1,
+      "coldMs": 490,
+      "sampledTotalRssMiB": 1033
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 1,
+      "coldMs": 555,
+      "sampledTotalRssMiB": 1085
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 1,
+      "coldMs": 541,
+      "sampledTotalRssMiB": 1130
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 1,
+      "coldMs": 601,
+      "sampledTotalRssMiB": 1159
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 1,
+      "coldMs": 495,
+      "sampledTotalRssMiB": 1200
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 1,
+      "coldMs": 422,
+      "sampledTotalRssMiB": 1049
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 1,
+      "coldMs": 421,
+      "sampledTotalRssMiB": 1050
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 2,
+      "coldMs": 433,
+      "sampledTotalRssMiB": 1134
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 2,
+      "coldMs": 403,
+      "sampledTotalRssMiB": 1084
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 2,
+      "coldMs": 402,
+      "sampledTotalRssMiB": 1188
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 2,
+      "coldMs": 403,
+      "sampledTotalRssMiB": 1170
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 2,
+      "coldMs": 393,
+      "sampledTotalRssMiB": 1033
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 2,
+      "coldMs": 380,
+      "sampledTotalRssMiB": 1029
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 2,
+      "coldMs": 487,
+      "sampledTotalRssMiB": 1134
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 2,
+      "coldMs": 432,
+      "sampledTotalRssMiB": 1083
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 2,
+      "coldMs": 487,
+      "sampledTotalRssMiB": 1183
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 2,
+      "coldMs": 483,
+      "sampledTotalRssMiB": 1172
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 2,
+      "coldMs": 425,
+      "sampledTotalRssMiB": 1058
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 2,
+      "coldMs": 419,
+      "sampledTotalRssMiB": 1044
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 3,
+      "coldMs": 397,
+      "sampledTotalRssMiB": 1078
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 3,
+      "coldMs": 411,
+      "sampledTotalRssMiB": 1126
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 3,
+      "coldMs": 395,
+      "sampledTotalRssMiB": 1163
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 3,
+      "coldMs": 407,
+      "sampledTotalRssMiB": 1172
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 3,
+      "coldMs": 377,
+      "sampledTotalRssMiB": 1028
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 3,
+      "coldMs": 396,
+      "sampledTotalRssMiB": 1030
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 3,
+      "coldMs": 455,
+      "sampledTotalRssMiB": 1084
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 3,
+      "coldMs": 481,
+      "sampledTotalRssMiB": 1134
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 3,
+      "coldMs": 487,
+      "sampledTotalRssMiB": 1159
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 3,
+      "coldMs": 504,
+      "sampledTotalRssMiB": 1175
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 3,
+      "coldMs": 449,
+      "sampledTotalRssMiB": 1055
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 3,
+      "coldMs": 451,
+      "sampledTotalRssMiB": 1050
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 4,
+      "coldMs": 410,
+      "sampledTotalRssMiB": 1120
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 4,
+      "coldMs": 375,
+      "sampledTotalRssMiB": 1074
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 4,
+      "coldMs": 408,
+      "sampledTotalRssMiB": 1182
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 4,
+      "coldMs": 405,
+      "sampledTotalRssMiB": 1164
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 4,
+      "coldMs": 387,
+      "sampledTotalRssMiB": 1033
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 4,
+      "coldMs": 380,
+      "sampledTotalRssMiB": 1034
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 4,
+      "coldMs": 491,
+      "sampledTotalRssMiB": 1134
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 4,
+      "coldMs": 465,
+      "sampledTotalRssMiB": 1085
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 4,
+      "coldMs": 521,
+      "sampledTotalRssMiB": 1093
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 4,
+      "coldMs": 520,
+      "sampledTotalRssMiB": 1001
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 4,
+      "coldMs": 487,
+      "sampledTotalRssMiB": 1067
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 4,
+      "coldMs": 475,
+      "sampledTotalRssMiB": 1051
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 5,
+      "coldMs": 413,
+      "sampledTotalRssMiB": 1084
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "breakfast",
+      "repeat": 5,
+      "coldMs": 455,
+      "sampledTotalRssMiB": 1140
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 5,
+      "coldMs": 426,
+      "sampledTotalRssMiB": 1187
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "unicorn-bedroom",
+      "repeat": 5,
+      "coldMs": 440,
+      "sampledTotalRssMiB": 1215
+    },
+    {
+      "label": "baseline",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 5,
+      "coldMs": 404,
+      "sampledTotalRssMiB": 1051
+    },
+    {
+      "label": "candidate",
+      "quality": "low",
+      "track": "garage-workshop",
+      "repeat": 5,
+      "coldMs": 421,
+      "sampledTotalRssMiB": 1039
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 5,
+      "coldMs": 475,
+      "sampledTotalRssMiB": 1089
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "breakfast",
+      "repeat": 5,
+      "coldMs": 516,
+      "sampledTotalRssMiB": 1144
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 5,
+      "coldMs": 516,
+      "sampledTotalRssMiB": 1196
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "unicorn-bedroom",
+      "repeat": 5,
+      "coldMs": 530,
+      "sampledTotalRssMiB": 1235
+    },
+    {
+      "label": "baseline",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 5,
+      "coldMs": 460,
+      "sampledTotalRssMiB": 1054
+    },
+    {
+      "label": "candidate",
+      "quality": "auto",
+      "track": "garage-workshop",
+      "repeat": 5,
+      "coldMs": 464,
+      "sampledTotalRssMiB": 1072
+    }
+  ],
+  "coldTrialsMethod": "Five new Chrome processes for each track/quality/version, alternating baseline and candidate order by repetition. Initialisation to first rendered grid plus two animation frames. RSS sampled after cockpit initialisation. All three house tracks, low and automatic quality.",
+  "iceHairpin": {
+    "artCommit": "9925c3a",
+    "approach": "Time trial with Lola, automatic steering for 635 simulation steps, then 35 steps with steer 0.4. Front and overhead cameras at the same pose.",
+    "entries": [
+      {
+        "label": "candidate",
+        "quality": "low",
+        "track": "christmas-garden",
+        "browser": "158.0.8127.108",
+        "backend": "WebGPU",
+        "coldMs": 374,
+        "overhead": {
+          "pose": [
+            2435.5722653073212,
+            1330.9693857700008,
+            2.451288394277853
+          ],
+          "p95ms": 16.7,
+          "medianMs": 16.7,
+          "frames": 180
+        },
+        "cockpit": {
+          "pose": [
+            2435.5722653073212,
+            1330.9693857700008,
+            2.451288394277853
+          ],
+          "p95ms": 16.8,
+          "medianMs": 16.7,
+          "frames": 180
+        },
+        "sampledTotalRssMiB": 1006,
+        "errors": []
+      },
+      {
+        "label": "candidate",
+        "quality": "auto",
+        "track": "christmas-garden",
+        "browser": "158.0.8127.108",
+        "backend": "WebGPU",
+        "coldMs": 399,
+        "overhead": {
+          "pose": [
+            2435.5722653073212,
+            1330.9693857700008,
+            2.451288394277853
+          ],
+          "p95ms": 16.7,
+          "medianMs": 16.7,
+          "frames": 180
+        },
+        "cockpit": {
+          "pose": [
+            2435.5722653073212,
+            1330.9693857700008,
+            2.451288394277853
+          ],
+          "p95ms": 16.8,
+          "medianMs": 16.7,
+          "frames": 180
+        },
+        "sampledTotalRssMiB": 1008,
+        "errors": []
+      }
+    ]
+  },
+  "courseAssets": {
+    "breakfast": {
+      "modelBytes": 1773856,
+      "uniqueTextures": 43,
+      "modelAndTexturesBytes": 3411001,
+      "modelSha256": "3bbe26dbfbe51d09e18e3e254847dcb086d3aa778836170255a3a6be35fc1329"
+    },
+    "christmas-garden": {
+      "modelBytes": 293884,
+      "uniqueTextures": 25,
+      "modelAndTexturesBytes": 1969966,
+      "modelSha256": "550de682a9dfa2aa1d0a1b8f62625e45c931999a9bcf99bde75467669f0bd8ed"
+    },
+    "forest-picnic": {
+      "modelBytes": 250876,
+      "uniqueTextures": 21,
+      "modelAndTexturesBytes": 2167117,
+      "modelSha256": "85007ce9f5b2f2ecf59019004aa483e5c5d7879702c9438313fdc8bf8aaad497"
+    },
+    "garage-workshop": {
+      "modelBytes": 422256,
+      "uniqueTextures": 34,
+      "modelAndTexturesBytes": 2728875,
+      "modelSha256": "eee2b13c450e72460bbd710631caaef93b144a6751a15b9be4b3630eac2a47d6"
+    },
+    "sandbox-square": {
+      "modelBytes": 229408,
+      "uniqueTextures": 17,
+      "modelAndTexturesBytes": 2125443,
+      "modelSha256": "4cff4fb878fb77f485d740ab7d7dbb412b364dff6bd0392171ed904922b7cc29"
+    },
+    "unicorn-bedroom": {
+      "modelBytes": 511904,
+      "uniqueTextures": 18,
+      "modelAndTexturesBytes": 1724466,
+      "modelSha256": "3b279eadafed3bf9a5f9c6c6ee7b8724203acbc6fa821e9204f79dac6fadbb68"
+    }
+  },
+  "outerEdges": {
+    "native": {
+      "renderer": "RealityKit",
+      "viewport": [
+        1360,
+        626
+      ],
+      "captures": 12,
+      "uncoveredBackgroundPixels": 0,
+      "totalPixels": 10216320
+    },
+    "web": {
+      "renderer": "Chrome WebGPU",
+      "viewports": [
+        [
+          1360,
+          626
+        ],
+        [
+          1600,
+          450
+        ]
+      ],
+      "qualities": [
+        "auto",
+        "low"
+      ],
+      "cornersPerCircuit": 4,
+      "circuits": 3,
+      "captures": 48,
+      "uncoveredBackgroundPixels": 0,
+      "totalPixels": 37712640
+    },
+    "iPhone": {
+      "device": "iPhone 17 Pro simulator, iOS 27.0",
+      "displayPixels": [
+        2622,
+        1206
+      ],
+      "launchArguments": [
+        "--race",
+        "--duel",
+        "--sandbox-square",
+        "-soundEnabled",
+        "NO",
+        "-raceCameraMode",
+        "overview"
+      ],
+      "method": "No steering input. simctl io captured the landscape device at five wall clock times after launch. Black is max(R,G,B) < 4. The right edge region covers x=95–100% and y=1/3–2/3 of the display. The iPhone system cutout can be black at some sampling times.",
+      "frames": {
+        "before": [
+          {
+            "timeSinceLaunch": 8,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 12,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0122
+          },
+          {
+            "timeSinceLaunch": 16,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 20,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 1.0,
+            "rightCenterBlackFraction": 1.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.2011
+          },
+          {
+            "timeSinceLaunch": 24,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 1.0,
+            "rightCenterBlackFraction": 1.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.2011
+          }
+        ],
+        "after": [
+          {
+            "timeSinceLaunch": 8,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 12,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 16,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 20,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0
+          },
+          {
+            "timeSinceLaunch": 24,
+            "width": 2622,
+            "height": 1206,
+            "rightMiddleBlackFraction": 0.0,
+            "rightCenterBlackFraction": 0.0,
+            "bottomMiddleBlackFraction": 0.0,
+            "overallBlackFraction": 0.0122
+          }
+        ]
+      },
+      "sha256": {
+        "before": "c74624ae59cbf507a68496fe2acaa062f73e758670051a70e57efaa4bbd52381",
+        "after": "20cc74eb3680cb06421846a68564ae54e2cb939bbf6607197dea59ebfcd273fb"
+      },
+      "outdoorArtSHA256": "79c8ebb0287303e82b48d8df0a52186046280c1fca0a14c9919e30cce1ca503b"
+    }
+  }
+}

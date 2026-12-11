@@ -18,7 +18,7 @@ enum ExportTextureLibrary {
         let filename = name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
         // JPEG preserves the calibrated RGB values (including the green roughness
         // channel sampled by glTF). Preserve alpha on the radial contact decal.
-        let alpha = name == "Soft contact opacity"
+        let alpha = name == "Soft contact opacity" || name == "Thawing pool of ice"
         let file = filename + (alpha ? ".png" : ".jpg")
         let url = directory.appendingPathComponent(file) as CFURL
         guard let dest = CGImageDestinationCreateWithURL(url, (alpha ? UTType.png : .jpeg).identifier as CFString, 1, nil) else {
@@ -95,7 +95,7 @@ private final class GLB {
         }
         var info: JSON = ["index": index]
         if scale != [1, 1] {
-            info["extensions"] = ["KHR_texture_transform": ["scale": [scale.x, scale.y]]]
+            info["extensions"] = ["KHR_texture_transform": ["scale": [scale.x, scale.y], "offset": [0, 1 - scale.y]]]
             extensions.insert("KHR_texture_transform")
         }
         return info
@@ -111,6 +111,12 @@ private final class GLB {
             if let t = p.roughness.texture { pbr["metallicRoughnessTexture"] = texture(t, scale: scale) }
             if p.clearcoat.scale > 0 {
                 ext["KHR_materials_clearcoat"] = ["clearcoatFactor": p.clearcoat.scale, "clearcoatRoughnessFactor": p.clearcoatRoughness.scale]
+            }
+            if let sheen = p.sheen {
+                ext["KHR_materials_sheen"] = ["sheenColorFactor": Array(color(sheen.tint).prefix(3)), "sheenRoughnessFactor": 0.75]
+            }
+            if p.anisotropyLevel.scale > 0 {
+                ext["KHR_materials_anisotropy"] = ["anisotropyStrength": p.anisotropyLevel.scale, "anisotropyRotation": p.anisotropyAngle.scale * Float.pi * 2]
             }
             if p.emissiveIntensity > 0 {
                 let rgb = color(p.emissiveColor.color).prefix(3).map { min(1, $0 * p.emissiveIntensity) }
@@ -165,7 +171,8 @@ private final class GLB {
                     attrs["NORMAL"] = accessor(ns.flatMap(\.array), type: "VEC3", component: 5126, count: ns.count)
                 }
                 if let uv = part.textureCoordinates?.elements {
-                    attrs["TEXCOORD_0"] = accessor(uv.flatMap { [$0.x, $0.y] }, type: "VEC2", component: 5126, count: uv.count)
+                    // RealityKit UV zero is the lower image edge; glTF starts at the top.
+                    attrs["TEXCOORD_0"] = accessor(uv.flatMap { [$0.x, 1 - $0.y] }, type: "VEC2", component: 5126, count: uv.count)
                 }
                 let index = points.count < 65536 ? accessor(tris.map(UInt16.init), type: "SCALAR", component: 5123, count: tris.count)
                     : accessor(tris, type: "SCALAR", component: 5125, count: tris.count)
@@ -244,7 +251,26 @@ private enum ExportError: Error { case unsupportedMaterial(String), missingMesh,
             if let model = node.components[ModelComponent.self] {
                 let t = node.transformMatrix(relativeTo: nil)
                 let c = t * SIMD4<Float>(model.mesh.bounds.center, 1)
-                let key = "Zone \(isGuide ? "RouteGuide " : "")\(Int(floor(c.x / 8))) \(Int(floor(c.z / 8)))"
+                let noShadow = isGuide || node.name.hasPrefix("Handmade flat art") || model.materials.allSatisfy { $0 is UnlitMaterial }
+                if node.name == "Outdoor surrounding ground" {
+                    // gltfpack derives its position precision from scene bounds.
+                    // Contract this one quad around its centre while packing.
+                    // instance-track restores its scale on the retained pivot.
+                    let contraction: Float = 64
+                    let pivot = Entity()
+                    pivot.name = "Zone Surroundings scale " + String(Int(contraction))
+                    let quad = Entity()
+                    quad.components.set(model)
+                    quad.transform = Transform(matrix: t)
+                    pivot.position = quad.position
+                    quad.position = .zero
+                    quad.scale /= [contraction, 1, contraction]
+                    pivot.addChild(quad)
+                    root.addChild(pivot)
+                    return
+                }
+                let layer = isGuide ? "RouteGuide " : noShadow ? "FlatArt " : ""
+                let key = "Zone \(layer)\(Int(floor(c.x / 8))) \(Int(floor(c.z / 8)))"
                 let cell = cells[key] ?? Entity()
                 if cells[key] == nil { cells[key] = cell; cell.name = key; root.addChild(cell) }
                 let copy = Entity(); copy.components.set(model); copy.transform = Transform(matrix: t)
@@ -266,7 +292,7 @@ private enum ExportError: Error { case unsupportedMaterial(String), missingMesh,
             try GLB().save(WorldArt.makeCar(driver: driver), url: root.appendingPathComponent("cars/\(driver.id).glb"))
             try GLB().save(CockpitArt(driver: driver).root, url: root.appendingPathComponent("cockpits/\(driver.id).glb"))
         }
-        for track in [BreakfastTrack.standard, .unicornBedroom, .garageWorkshop] {
+        for track in BreakfastTrack.allCircuits {
             let scene = Entity(); scene.name = track.id
             let table = WorldArt.makeTable(track: track)
             StudioLighting.addDirectLights(to: table)

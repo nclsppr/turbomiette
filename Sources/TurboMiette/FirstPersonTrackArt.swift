@@ -16,7 +16,9 @@ enum FirstPersonTrackArt {
     static func make(track: BreakfastTrack) -> Entity {
         let group = Entity(); group.name = "First person room enclosure and checkpoint signs"
         let width = Float(track.size.x) * 0.01, depth = Float(track.size.y) * 0.01
-        if track.id == "unicorn-bedroom" {
+        if let setting = OutdoorArt.Setting(rawValue: track.id) {
+            OutdoorArt.horizon(track: track, setting: setting, in: group)
+        } else if track.id == "unicorn-bedroom" {
             let height = Float(UnicornBedroomLayout.wallHeight) * 0.01
             let wallpaper = HouseholdMaterials.material(kind: .paper, color: 0xD6F1FF, roughness: 0.91, repeatCount: [6, 4])
             box(group, [0.16, height, depth + 0.32], [width + 0.08, height / 2, -depth / 2], wallpaper)
@@ -61,7 +63,9 @@ enum FirstPersonTrackArt {
         for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
             let finish = index == track.checkpoints.count
             let sign = Entity(); sign.name = finish ? "Cockpit finish sign" : "Cockpit checkpoint sign \(index + 1)"
-            sign.position = [Float(gate.center.x) * 0.01, Float(track.elevation(at: gate.center)) * 0.01 + 1.025, -Float(gate.center.y) * 0.01]
+            let outside = OutdoorArt.Setting(rawValue: track.id) != nil
+            sign.position = [Float(gate.center.x) * 0.01, Float(track.elevation(at: gate.center)) * 0.01 + (outside ? 1.67 : 1.025), -Float(gate.center.y) * 0.01]
+            if outside { sign.scale = [1.30,1.30,1.30] }
             sign.orientation = simd_quatf(angle: Float(atan2(gate.forward.y, gate.forward.x)), axis: [0, 1, 0])
             group.addChild(sign)
             let label = finish ? "FIN" : String(index + 1)

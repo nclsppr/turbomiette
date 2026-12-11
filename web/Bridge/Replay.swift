@@ -1,10 +1,11 @@
 #if !os(WASI)
 import Foundation
+import TurboMietteCore
 
 @MainActor
 enum Replay {
     static func verify() {
-        for track in 0..<3 {
+        for track in BreakfastTrack.allCircuits.indices {
             _ = start(Int32(track), 6, 0, 0, 42)
             var timeline = [[Double]]()
             var passages = Array(repeating: [[Int]](), count: 4)

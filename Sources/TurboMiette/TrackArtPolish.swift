@@ -45,7 +45,14 @@ enum TrackArtPolish {
         var guideBatches: [UInt32: Batch] = [:]
         var cardBatches: [UInt32: Batch] = [:]
         let bedroom = track.id == "unicorn-bedroom", garage = track.id == "garage-workshop"
-        let ribbonColors = garage ? [yellow, paper] : bedroom ? [pink, cyan] : [pink, yellow]
+        let ribbonColors: [UInt32] = switch track.id {
+        case "garage-workshop": [yellow, paper]
+        case "unicorn-bedroom": [pink, cyan]
+        case "sandbox-square": [0xCB673C, 0x3B9292]
+        case "forest-picnic": [0xC35F46, 0xFFE3AA]
+        case "christmas-garden": [0xC94251, 0x398771]
+        default: [pink, yellow]
+        }
 
         func surface(_ point: TMVector, lift: Double = 0) -> SIMD3<Float> {
             // The quilt is a few millimetres above the Core bed plane. Four
@@ -146,6 +153,12 @@ enum TrackArtPolish {
                     // Each star point is a triangle, keeping the concave
                     // silhouette correct without a polygon tessellator.
                     for star in 0..<10 { shape([[0, 0], points[star], points[(star + 1) % 10]], cobalt) }
+                } else if OutdoorArt.Setting(rawValue: track.id) != nil {
+                    shape([[-0.030,-0.025],[-0.026,-0.031],[0.033,0.026],[0.028,0.030]], 0x447251)
+                    for i in 0..<3 {
+                        let shift = Double(i) * 0.015 - 0.020
+                        shape([[shift,shift],[shift-0.017,shift+0.006],[shift-0.020,shift+0.020],[shift-0.004,shift+0.015]], 0x447251)
+                    }
                 } else if garage {
                     // Open spanner head, shaft, and ring end as solid strips.
                     shape([[-0.031, -0.005], [0.023, -0.005], [0.023, 0.005], [-0.031, 0.005]], cobalt)

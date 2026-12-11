@@ -20,12 +20,13 @@ struct SpecialRaceResult: View {
                         if let best = engine.referenceTime {
                             Text("Record précédent · " + RaceTimeText.format(best))
                         }
+                        TrialBreakdown(session: session)
                         if session.saveFailed {
                             Text("Ce chrono reste disponible pendant la partie. L’enregistrement sur l’appareil a échoué.")
                                 .font(.caption)
                         }
-                    } else if engine.mode == .houseCup {
-                        Text(engine.phase == .finished ? "Coupe de la maison" : "Coupe de la maison · \(engine.roundNumber)/3")
+                    } else if engine.mode.isCircuitCup {
+                        Text(engine.phase == .finished ? engine.mode.cupTitle : engine.mode.cupTitle + " · \(engine.roundNumber)/3")
                             .font(.system(.title2, design: .rounded).bold())
                         if engine.phase == .finished, let champion = engine.standings.first {
                             Label(champion.driver.name + " remporte la coupe !", systemImage: "trophy.fill")
@@ -50,7 +51,7 @@ struct SpecialRaceResult: View {
             }
             Button("Retour au garage", action: onExit).frame(minHeight: 40)
         }
-        .padding(16).frame(maxWidth: engine.mode == .houseCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
+        .padding(16).frame(maxWidth: engine.mode.isCircuitCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
         .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.yellow, lineWidth: 2))
         .padding(12)
@@ -62,7 +63,7 @@ struct SpecialRaceResult: View {
         switch engine.mode {
         case .timeTrial: "REJOUER LE CHRONO"
         case .freeLaps: "REJOUER"
-        case .houseCup where engine.phase == .roundOver: "CIRCUIT SUIVANT"
+        case .houseCup where engine.phase == .roundOver, .promenadeCup where engine.phase == .roundOver: "CIRCUIT SUIVANT"
         default: nil
         }
     }

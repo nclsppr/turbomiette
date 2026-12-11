@@ -16,3 +16,5 @@ web/dist/
 .wrangler/
 *.mobileprovision
 *.p12
+
+/wrangler.release.json

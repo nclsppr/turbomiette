@@ -90,11 +90,14 @@ public enum RaceMedal: String, Codable, Sendable {
     case breakfastGold = "breakfast-gold"
     case bedroomGold = "unicorn-bedroom-gold"
     case garageGold = "garage-workshop-gold"
+    case squareGold = "sandbox-square-gold"
+    case forestGold = "forest-picnic-gold"
+    case christmasGold = "christmas-garden-gold"
     case silver, bronze
 
     public var name: String {
         switch self {
-        case .breakfastGold, .bedroomGold, .garageGold: "Médaille d’or"
+        case .breakfastGold, .bedroomGold, .garageGold, .squareGold, .forestGold, .christmasGold: "Médaille d’or"
         case .silver: "Médaille d’argent"
         case .bronze: "Médaille de bronze"
         }
@@ -120,12 +123,7 @@ public struct RaceResult: Identifiable, Equatable, Sendable {
         guard !isDNF, finishTime != nil, mode != .timeTrial else { return nil }
         switch rank {
         case 1:
-            switch trackID {
-            case "breakfast": return .breakfastGold
-            case "unicorn-bedroom": return .bedroomGold
-            case "garage-workshop": return .garageGold
-            default: return nil
-            }
+            return RaceMedal(rawValue: trackID + "-gold")
         case 2: return .silver
         case 3: return .bronze
         default: return nil

@@ -1,7 +1,17 @@
 public enum RaceMode: String, CaseIterable, Sendable {
-    case championship, houseCup, timeTrial, freeLaps
+    case championship, houseCup, timeTrial, freeLaps, promenadeCup
 
-    public var awardsCup: Bool { self == .championship || self == .houseCup }
+    public var itinerary: [BreakfastTrack] {
+        switch self {
+        case .houseCup: BreakfastTrack.houseCircuits
+        case .promenadeCup: BreakfastTrack.outdoorCircuits
+        default: []
+        }
+    }
+
+    public var isCircuitCup: Bool { self == .houseCup || self == .promenadeCup }
+    public var cupTitle: String { self == .promenadeCup ? "Coupe en promenade" : "Coupe de la maison" }
+    public var awardsCup: Bool { self == .championship || isCircuitCup }
 }
 
 public struct GhostPose: Codable, Equatable, Sendable {
@@ -23,7 +33,7 @@ public struct RaceGhost: Codable, Sendable {
     let frames: [Frame]
 
     public static func storageKey(trackID: String, driverID: String, difficulty: RaceDifficulty) -> String {
-        "turbo-miette.ghost.v1.\(trackID).\(driverID).\(difficulty.rawValue)"
+        "turbo-miette.ghost.v\(TimeTrialAttempt.rulesVersion).\(trackID).\(driverID).\(difficulty.rawValue)"
     }
 
     public func isCompatible(with other: RaceGhost) -> Bool {
@@ -103,7 +113,7 @@ extension RacerState {
     mutating func updateDriftReward(_ input: RaceInput, dt: Double, recovering: Bool) -> Double {
         driftLockout = max(0, driftLockout - dt)
         guard !recovering, driftLockout == 0, speed > 72, jumpHeight == 0,
-              surface != .oil, surface != .coffee, surface != .jam else {
+              !surface.slippery, surface != .jam else {
             driftChargeTime = 0
             driftExitTime = 0
             return 0

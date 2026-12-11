@@ -15,14 +15,16 @@ import UniformTypeIdentifiers
         let destination = URL(fileURLWithPath: arguments.dropFirst().first ?? "docs/qa/human-scale/native", isDirectory: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let filter = arguments.count > 2 ? arguments[2] : "all"
+        let checkPerimeter = filter == "outer-edges"
         let gpu = MTLCreateSystemDefaultDevice()!
         print("GPU: \(gpu.name)")
         let renderer = try RealityRenderer()
         renderer.cameraSettings.colorBackground = .color(NSColor(red: 0.045, green: 0.085, blue: 0.23, alpha: 1).cgColor)
+        if checkPerimeter { renderer.cameraSettings.colorBackground = .color(NSColor.magenta.cgColor) }
         renderer.cameraSettings.antialiasing = .multisample4X
         renderer.cameraSettings.isToneMappingEnabled = true
-        let width = 1600, height = 1000
-        let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
+        let width = checkPerimeter ? 1360 : 1600, height = checkPerimeter ? 626 : 1000
+        let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)] + BreakfastTrack.outdoorCircuits.map { ($0.id, $0) }
         var carMeasurements: [[String: Any]] = []
         for driver in Driver.roster {
             let car = WorldArt.makeCar(driver: driver)
@@ -33,7 +35,7 @@ import UniformTypeIdentifiers
             carMeasurements.append(["driver": driver.id, "metersXYZ": [meters.x, meters.y, meters.z]])
             print("CAR \(driver.id): \(meters) metres")
         }
-        for (name, track) in tracks where filter == "all" || filter == name {
+        for (name, track) in tracks where filter == "all" || filter == name || (checkPerimeter && OutdoorArt.Setting(rawValue: track.id) != nil) {
             renderer.entities.removeAll()
             let world = WorldArt.makeTable(track: track)
             var measurements: [[String: Any]] = []
@@ -67,11 +69,16 @@ import UniformTypeIdentifiers
                 world.addChild(car); cars.append(car)
             }
             let camera = Entity(); world.addChild(camera)
+            let cockpit = CockpitArt(driver: roster[0])
+            let enclosure = FirstPersonTrackArt.make(track: track)
+            cockpit.root.isEnabled = false; enclosure.isEnabled = false
+            camera.addChild(cockpit.root); world.addChild(enclosure)
             StudioLighting.addDirectLights(to: world)
             renderer.entities.append(world); renderer.activeCamera = camera
             await StudioLighting.prepareEnvironment(on: world)
             let framing = name == "bedroom" ? BedroomArt.framing(aspect: 1.6)
                 : name == "garage" ? GarageArt.framing(aspect: 1.6)
+                : OutdoorArt.Setting(rawValue: track.id) != nil ? OutdoorArt.framing(track: track, aspect: 1.6)
                 : KitchenFraming.showcase(overview: true, aspect: 1.6)
             let focus = track.route[0]
             let focusPosition = point(focus, height: track.elevation(at: focus))
@@ -88,6 +95,8 @@ import UniformTypeIdentifiers
                 detailPoint = UnicornBedroomLayout.houseCenter
             } else if name == "garage" {
                 detailPoint = GarageLayout.benchCenter
+            } else if OutdoorArt.Setting(rawValue: track.id) != nil {
+                detailPoint = track.obstacles.first?.center
             } else {
                 detailPoint = track.hazards.first(where: { $0.kind == .ruler })?.center
             }
@@ -99,6 +108,27 @@ import UniformTypeIdentifiers
                 views.append(("liquid-\(hazard.kind.rawValue)-race", 4.2, target, [0, 9, 9 * 0.26795]))
                 views.append(("liquid-\(hazard.kind.rawValue)-detail", 1.75, target, [3.5, 4, 5]))
             }
+            let engine = RaceEngine(player: roster[0], track: track)
+            var seat = RaceCockpitCamera()
+            let pose = seat.update(racer: engine.racers[0], track: track, dt: 1.0 / 60, reduceMotion: true)
+            views.append(("cockpit-start", 0, SIMD3<Float>(pose.worldTarget), SIMD3<Float>(pose.worldPosition - pose.worldTarget)))
+            if let ice = track.hazards.first(where: { $0.kind == .ice }) {
+                // Capture the thawing edge from the approach; leave the fir in frame.
+                let at = point(ice.center, height: track.elevation(at: ice.center))
+                views.insert(("ice-hairpin", 2.8, at, [5.5, 5.2, -4]), at: views.count-1)
+            }
+            if checkPerimeter {
+                // Use the largest duel projection (opposite corners), then
+                // place it right at each edge, further out than the race camera.
+                let aspect = Double(width) / Double(height)
+                let height = RaceCameraFraming.requiredHeight(subjects: [.zero, track.size],
+                    center: track.size * 0.5, aspectRatio: aspect)
+                let offset = SIMD3<Float>(0, 9, 9 * 0.26795)
+                let corners: [(String, TMVector)] = [
+                    ("west-south", .zero), ("east-south", .init(x: track.size.x, y: 0)),
+                    ("east-north", track.size), ("west-north", .init(x: 0, y: track.size.y))]
+                views = corners.map { ("perimeter-" + $0.0, Float(height / 200), point($0.1, height: 0), offset) }
+            }
             var captures: [[String: Any]] = []
             for (viewName, scale, target, offset) in views {
                 if viewName.hasPrefix("liquid-") {
@@ -107,7 +137,9 @@ import UniformTypeIdentifiers
                 }
                 if viewName == "signature-passage", let detailPoint {
                     let offset = name == "kitchen" ? HouseholdScale.core(meters: KitchenLayout.rulerContactHeight) : 0
-                    cars[0].position = point(detailPoint, height: track.elevation(at: detailPoint) + offset)
+                    let nearestRoute = track.route.min { $0.distance(to: detailPoint) < $1.distance(to: detailPoint) }
+                    let approach = OutdoorArt.Setting(rawValue: track.id) == nil ? detailPoint : (nearestRoute ?? track.route[0])
+                    cars[0].position = point(approach, height: track.elevation(at: approach) + offset)
                     cars[0].orientation = simd_quatf(angle: name == "bedroom" ? .pi / 2 : 0, axis: [0, 1, 0])
                     if let marker = world.findEntity(named: "Bedroom under-roof indicator") {
                         BedroomArt.updateIndicator(marker, at: detailPoint, active: true)
@@ -119,7 +151,15 @@ import UniformTypeIdentifiers
                 var projection = OrthographicCameraComponent()
                 projection.scale = scale; projection.scaleDirection = .vertical
                 projection.near = 0.01; projection.far = 160
-                camera.components.set(projection)
+                if viewName == "cockpit-start" {
+                    enclosure.isEnabled = true; cockpit.root.isEnabled = true; cars[0].isEnabled = false
+                    cockpit.update(racer: engine.racers[0], phase: engine.phase, dt: 1.0 / 60, reduceMotion: true)
+                    camera.components.remove(OrthographicCameraComponent.self)
+                    var seatProjection = PerspectiveCameraComponent()
+                    seatProjection.fieldOfViewInDegrees = Float(pose.fieldOfViewInDegrees)
+                    seatProjection.near = 0.015; seatProjection.far = 100
+                    camera.components.set(seatProjection)
+                } else { camera.components.set(projection) }
                 camera.look(at: target, from: target + offset, relativeTo: nil)
                 let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: width, height: height, mipmapped: false)
                 descriptor.storageMode = .shared; descriptor.usage = [.renderTarget, .shaderRead, .shaderWrite]
@@ -151,7 +191,14 @@ import UniformTypeIdentifiers
             let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: destination.appendingPathComponent("\(name)-manifest.json"))
             print("MATERIALS \(name): \(texturedModels)/\(models) textured, \(normalMappedModels) normal mapped")
-            precondition(texturedModels > 100 && normalMappedModels > 100, "Missing room surface textures")
+            if OutdoorArt.Setting(rawValue: track.id) != nil {
+                let ground = world.findEntity(named: "Playable ground")?.components[ModelComponent.self]
+                let surface = ground?.materials.first as? PhysicallyBasedMaterial
+                precondition(surface?.baseColor.texture != nil && surface?.normal.texture != nil, "Outdoor ground missing its material maps")
+                for prop in track.obstacles { precondition(world.findEntity(named: prop.id) != nil, "Missing scenery for " + prop.id) }
+            } else {
+                precondition(texturedModels > 100 && normalMappedModels > 100, "Missing room surface textures")
+            }
         }
     }
 

@@ -5,6 +5,7 @@ on:
       - "Sources/**"
       - "Resources/**"
       - "Tests/**"
+      - "worker/**"
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
       - "scripts/summarize-ios-termination.py"
@@ -15,6 +16,7 @@ on:
       - "Sources/**"
       - "Resources/**"
       - "Tests/**"
+      - "worker/**"
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
       - "scripts/summarize-ios-termination.py"
@@ -30,6 +32,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  score-client:
+    name: Classement partagé Apple et web
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npx playwright install chrome
+        working-directory: web
+      - run: bash worker/check-apple-scores.sh
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
   ios-race-modes:
     name: iOS ${{ matrix.runtime }} · ${{ matrix.journey.label }}
     runs-on: xcode-27

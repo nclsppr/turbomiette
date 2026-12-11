@@ -27,7 +27,7 @@ enum BedroomArt {
         let w = Float(track.size.x) * 0.01, d = Float(track.size.y) * 0.01
         // Full-height rear/left walls are the two retained faces of a cutaway
         // 3.4 × 3.8 m room. Their scale makes every die-cast car visibly tiny.
-        box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2], 0xCEAD88, material: .wood, repeats: [8, 12])
+        box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2], 0xD2A275, material: .wood, repeats: [8, 12])
         let wallHeight = Float(UnicornBedroomLayout.wallHeight) * 0.01
         box(world, [w + 0.32, wallHeight, 0.16], [w / 2, wallHeight / 2, -d - 0.08], 0xEACFDF, material: .paper, repeats: [6, 4])
         box(world, [0.16, wallHeight, d + 0.32], [-0.08, wallHeight / 2, -d / 2], 0xE2D7EB, material: .paper, repeats: [6, 4])
@@ -44,6 +44,7 @@ enum BedroomArt {
         }
         sphere(world, [12.0, 0.055, 9.6], [14.1, 0.015, -9.0], cyan, material: .fabric, repeats: [15, 12])
         sphere(world, [11.65, 0.057, 9.25], [14.1, 0.018, -9.0], pink, material: .fabric, repeats: [15, 12])
+            .model?.materials = [SurfaceCraft.material(.terry, repeatCount: [12, 9])]
         for i in 0..<9 {
             let x = Float(i) * 2.82 + 1.4
             star(world, size: 0.42, position: [x, 9.0 + Float(i % 3) * 0.85, -d + 0.012], color: rainbow[i % 6])
@@ -224,13 +225,19 @@ enum BedroomArt {
             quad(world, [[c.x, peak, frontZ], [c.x, peak, backZ],
                          [c.x + side * (halfX + overhang), eave, backZ],
                          [c.x + side * (halfX + overhang), eave, frontZ]],
-                 color: side < 0 ? navy : purple, name: "Opaque dollhouse roof \(side)")
+                 color: side < 0 ? 0xA46A9F : 0xB975AE, name: "Opaque dollhouse roof \(side)")
             // Nine shingle rows add tangible detail at the toy's real scale.
             for row in 1..<9 {
                 let t = Float(row) / 9
                 let x = c.x + side * (halfX + overhang) * t
                 let y = peak + (eave - peak) * t + 0.012
-                rod(world, [x, y, frontZ], [x, y, backZ], 0.015, cyan)
+                rod(world, [x, y, frontZ], [x, y, backZ], 0.021, 0xD695AD)
+                for column in 0..<6 {
+                    let seam = (Float(column) + (row.isMultiple(of: 2) ? 0.35 : 0.8)) / 6
+                    let z = backZ + (frontZ - backZ) * seam
+                    let stepX = side * (halfX + overhang) / 9
+                    rod(world, [x,y,z], [x-stepX,y+(peak-eave)/9,z], 0.010, 0x9C6D9E)
+                }
             }
             rod(world, [c.x, peak + 0.02, frontZ], [c.x + side * (halfX + overhang), eave + 0.02, frontZ], 0.035, white)
         }
@@ -299,6 +306,7 @@ enum BedroomArt {
                     // actual surface response from lacquer to cloth/paper/wood.
                     var textured = HouseholdMaterials.material(kind: family, color: 0xFFFFFF, roughness: 0.82,
                         repeatCount: family == .fabric ? [4, 4] : [2, 2])
+                    if kind == .plush { textured = SurfaceCraft.material(.velvet, repeatCount: [5, 5]) }
                     textured.baseColor.tint = material.baseColor.tint
                     model.model?.materials = [textured]
                 }
@@ -316,7 +324,7 @@ enum BedroomArt {
         let h = Float(layout.wardrobeHeight) * 0.01
         box(world, [w, h, d], c + [0, h / 2, 0], navy).name = "80 × 48 × 180 cm wardrobe"
         for side: Float in [-1, 1] {
-            box(world, [w / 2 - 0.10, h - 0.35, 0.09], c + [side * w / 4, h / 2, d / 2 + 0.025], side < 0 ? cyan : yellow)
+            box(world, [w / 2 - 0.10, h - 0.35, 0.09], c + [side * w / 4, h / 2, d / 2 + 0.025], side < 0 ? 0xBC8BBA : 0xCE9AC5, material: .wood)
             rod(world, c + [side * 0.20, h * 0.53, d / 2 + 0.15],
                 c + [side * 0.20, h * 0.60, d / 2 + 0.15], 0.035, yellow)
         }
@@ -341,9 +349,10 @@ enum BedroomArt {
         box(world, [7.8, 0.16, 0.66], [21.5, 7.70, -30.10], white)
         rod(world, [17.0, 17.4, -29.90], [26.0, 17.4, -29.90], 0.045, 0xDAB99D)
         for side: Float in [-1, 1] {
-            for fold in 0..<5 {
-                sphere(world, [0.35, 10.45, 0.30], [21.5 + side * (3.65 + Float(fold) * 0.22), 12.05, -29.80], fold % 2 == 0 ? pink : purple, material: .fabric, repeats: [1, 10])
-            }
+            let cloth = model(world, mesh: SurfaceCraft.curtain(), size: [1.65, 10.45, 0.53],
+                              position: [21.5 + side * 3.99, 12.05, -29.74], color: 0xB9578F, kind: .fabric, repeats: [2, 9])
+            cloth.name = "Gathered berry curtain"
+
         }
         // Two ordinary 25 cm dolls and a scattered 22 cm cardigan occupy safe
         // inner corners of the circuit rather than shrinking the room to toys.

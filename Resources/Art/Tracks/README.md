@@ -1,12 +1,20 @@
 # Les circuits illustrés de TurboMiette
 
-Trois illustrations originales mises à jour le 8 septembre 2026 avec l’outil intégré `image_gen`, après l’ajout des portes obligatoires. Les images précédentes servent de cibles d’édition ; les [rendus natifs avec portes](References/README.md) donnent la position, l’axe et la couleur des nouvelles arches. La finition 3D acidulée héritée du logo approuvé est conservée.
+Les trois illustrations de la Coupe de la maison ont été mises à jour le 8 septembre 2026 avec l’outil intégré `image_gen`, après l’ajout des portes obligatoires. Les images précédentes servent de cibles d’édition ; les [rendus natifs avec portes](References/README.md) donnent la position, l’axe et la couleur des nouvelles arches. La finition 3D acidulée héritée du logo approuvé est conservée.
 
 | Circuit | Illustration | Accroche | Asset Xcode |
 | --- | --- | --- | --- |
 | **Tartines en cavale** | [tartines-en-cavale.png](tartines-en-cavale.png) | Ne débarrasse surtout pas. | `TrackTartinesEnCavale` |
 | **Dodo Rodéo** | [dodo-rodeo.png](dodo-rodeo.png) | Les licornes n’ont pas le permis. | `TrackDodoRodeo` |
 | **Boucan au garage** | [boucan-au-garage.png](boucan-au-garage.png) | Papa avait pourtant tout rangé. | `TrackBoucanAuGarage` |
+
+La Coupe en promenade ajoute trois affiches originales créées avec ImageGen. Chaque image associe les arches de course et les voitures miniatures à un objet jouable du circuit.
+
+| Circuit | Illustration | Passage |
+| --- | --- | --- |
+| Pelle Position | [Le square](sandbox-square.png) | Le seau, le râteau et la planche dans le bac à sable. |
+| Miettes en sous-bois | [Le pique-nique](forest-picnic.png) | La nappe à carreaux, le panier et la racine à franchir. |
+| Mon beau dérapage | [Le jardin de Noël](christmas-garden.png) | Le sapin éclairé et l’épingle au bord de la glace. |
 
 Les PNG opaques mesurent **1586 × 992 pixels** pour la cuisine et le garage, **1585 × 992 pixels** pour la chambre. Leurs copies Xcode sont identiques aux sources, sans recadrage, redimensionnement ni retouche manuelle. Les [prompts complets](prompts.json), [empreintes et références](generation-manifest.json) sont conservés. Huit appels intégrés ont produit trois premières éditions et cinq corrections ciblées des axes et badges.
 

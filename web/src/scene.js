@@ -9,9 +9,17 @@ const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function studioEnvironment(track) {
-  const values = { breakfast: [1, .49, .21], 'unicorn-bedroom': [.73, .37, .82], 'garage-workshop': [.28, .54, .76] };
-  const bounceColor = values[track];
+const lighting = {
+  breakfast: { bounce: [.12,.37,.46], sky: '#cbe0e6', sun: '#ffe7bd', direction: [-.95,1.28,-.66] },
+  'unicorn-bedroom': { bounce: [.48,.14,.40], sky: '#d5c7e9', sun: '#ffe8da', direction: [.58,1.52,-.86] },
+  'garage-workshop': { bounce: [.12,.26,.48], sky: '#73889e', sun: '#ffdcb2', direction: [-.58,1.13,.95] },
+  'sandbox-square': { outdoor: true, bounce: [.44,.37,.19], sky: '#9cc9d9', sun: '#ffe7bd', direction: [-.80,1.53,-.55] },
+  'forest-picnic': { outdoor: true, bounce: [.30,.38,.22], sky: '#c6d6c1', sun: '#ffe3ae', direction: [-1.12,1.27,.55] },
+  'christmas-garden': { outdoor: true, night: true, bounce: [.27,.36,.53], sky: '#465977', sun: '#dee7ff', direction: [.69,1.45,-1.02] },
+};
+
+function studioEnvironment(profile) {
+  const bounceColor = profile.bounce;
   const w = 256, h = 128;
   const pixels = new Uint16Array(w * h * 4);
   // Linear radiance from the same window, mullions and strip lights as StudioLighting.swift.
@@ -20,6 +28,12 @@ function studioEnvironment(track) {
     const v = 1 - y / (h - 1);
     for (let x = 0; x < w; x++) {
       const u = x / w, i = 4 * (y * w + x);
+      if (profile.outdoor) {
+        const glow = lobe(u,v,.23,.33,.09,.09,2) * 4, horizon = Math.exp(-(((v-.48)/.17)**2)), day = profile.night ? .45 : 1;
+        for (let k=0; k<3; k++) pixels[i+k] = T.DataUtils.toHalfFloat(bounceColor[k]*.65 + [.32,.43,.60][k]*(1-v)*day + [.72,.64,.48][k]*horizon*day + [1,.88,.72][k]*glow);
+        pixels[i+3] = T.DataUtils.toHalfFloat(1);
+        continue;
+      }
       const window = lobe(u, v, .22, .34, .095, .15, 8) * Math.min(1, Math.abs(u - .22) / .007) * Math.min(1, Math.abs(v - .34) / .012) * 7.6;
       const softbox = 2.2 * lobe(u, v, .51, .31, .042, .16, 8);
       const strip = 1.3 * lobe(u, v, .84, .45, .022, .20, 4);
@@ -37,17 +51,47 @@ function studioEnvironment(track) {
   return image;
 }
 
+const sourceMaterials = new WeakMap();
+
+// On a CPU rasterizer, light the model's original color textures with the scene lights.
+// Keep the original material for releasing its entire texture set when the race ends.
+function useDiffuseLighting(model) {
+  const converted = new Map();
+  function diffuse(material) {
+    if (!material.isMeshStandardMaterial) return material;
+    if (converted.has(material)) return converted.get(material);
+    const simple = new T.MeshLambertMaterial();
+    T.Material.prototype.copy.call(simple, material);
+    simple.color.copy(material.color);
+    simple.emissive.copy(material.emissive);
+    simple.emissiveIntensity = material.emissiveIntensity;
+    simple.map = material.map;
+    simple.emissiveMap = material.emissiveMap;
+    simple.alphaMap = material.alphaMap;
+    converted.set(material, simple);
+    sourceMaterials.set(simple, material);
+    return simple;
+  }
+  model.traverse(node => {
+    if (node.isMesh) node.material = Array.isArray(node.material) ? node.material.map(diffuse) : diffuse(node.material);
+  });
+}
+
 function disposeTree(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
   root.traverse(node => {
     if (node.geometry) geometries.add(node.geometry);
     if (node.material) for (const material of [].concat(node.material)) {
       materials.add(material);
-      for (const texture of Object.values(material)) if (texture?.isTexture) textures.add(texture);
+      const source = sourceMaterials.get(material);
+      if (source) materials.add(source);
     }
   });
   geometries.forEach(item => item.dispose());
-  materials.forEach(item => item.dispose());
+  for (const material of materials) {
+    for (const texture of Object.values(material)) if (texture?.isTexture) textures.add(texture);
+    material.dispose();
+  }
   textures.forEach(texture => { texture.dispose(); texture.source?.data?.close?.(); });
 }
 
@@ -103,6 +147,13 @@ export async function makeRaceRenderer(canvas) {
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL,
     powerPreference: 'high-performance' });
   await renderer.init();
+  const gl = renderer.backend.gl;
+  const gpuInfo = gl?.getExtension('WEBGL_debug_renderer_info');
+  const adapter = renderer.backend.device?.adapterInfo;
+  const gpuName = gpuInfo ? gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL) : adapter?.description;
+  const software = adapter?.isFallbackAdapter === true ||
+    /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(gpuName || '');
+  if (software) lightProfile = true;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .92;
   renderer.shadowMap.enabled = !lightProfile;
@@ -114,7 +165,7 @@ export async function makeRaceRenderer(canvas) {
   let previousEyeHeight, slowSeconds = 0, pixelRatio = 1;
   const mobile = matchMedia('(pointer:coarse)').matches;
   const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
-  pixelRatio = lightProfile ? Math.min(1, maxRatio) : maxRatio;
+  pixelRatio = software ? Math.min(.6, maxRatio) : lightProfile ? Math.min(1, maxRatio) : maxRatio;
   renderer.setPixelRatio(pixelRatio);
   const target = new T.Vector3(), look = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1), turn = new T.Quaternion();
   function resize() {
@@ -141,15 +192,20 @@ export async function makeRaceRenderer(canvas) {
     const models = await raceAssets(state, mode);
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
-    scene.background = new T.Color(state.track === 'garage-workshop' ? '#73889e' : state.track === 'unicorn-bedroom' ? '#d5c7e9' : '#cbe0e6');
-    scene.environment = studioEnvironment(state.track);
+    const profile = lighting[state.track];
+    scene.background = new T.Color(profile.sky);
+    if (software) {
+      for (const model of models.values()) useDiffuseLighting(model);
+    } else {
+      scene.environment = studioEnvironment(profile);
+    }
     scene.environmentIntensity = .85;
-    const keyLight = new T.DirectionalLight(state.track === 'garage-workshop' ? '#ffe2ba' : '#fff1db', 2.0);
+    const keyLight = new T.DirectionalLight(profile.sun, 2.0);
     keyLight.castShadow = !lightProfile;
     keyLight.shadow.mapSize.set(1024, 1024);
     Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
     keyLight.shadow.bias = -.0004; keyLight.shadow.normalBias = .018;
-    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff5df', '#687491', .42));
+    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff5df', '#687491', software ? 1.15 : .42));
     const fill = new T.DirectionalLight('#accdea', .65); fill.position.set(6, 4, 3); scene.add(fill);
     const track = models.get('track'), enclosures = [];
     track.traverse(node => {
@@ -157,6 +213,9 @@ export async function makeRaceRenderer(canvas) {
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
       if (state.mode === 'freeLaps' && key(node).startsWith('zonerouteguide')) node.visible = false;
+    });
+    track.traverse(node => {
+      if (/^zone(flatart|routeguide|surroundings)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
     const cars = new Map();
@@ -216,7 +275,7 @@ export async function makeRaceRenderer(canvas) {
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
     current = { scene, cars, enclosures, marker, ghost, cockpit, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
-      keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
+      keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
   }
@@ -227,6 +286,7 @@ export async function makeRaceRenderer(canvas) {
       race.cockpitPending = true;
       return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(gltf => {
         if (current !== race) { disposeTree(gltf.scene); return; }
+        if (software) useDiffuseLighting(gltf.scene);
         race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
       }).finally(() => { race.cockpitPending = false; });
     }
@@ -284,7 +344,7 @@ export async function makeRaceRenderer(canvas) {
     marker.visible = !driverView && !player.falling && !player.eliminated;
     marker.position.set(player.x / 100, player.height + .025, -player.y / 100);
     const shadowX = Math.round(c.x * 32) / 32, shadowZ = Math.round(c.z * 32) / 32;
-    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.set(shadowX - 10, c.y + 25, shadowZ - 13);
+    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.copy(keyLight.target.position).add(current.keyDirection);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }

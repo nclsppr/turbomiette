@@ -18,12 +18,12 @@ struct RaceBridge {
 
 @MainActor
 private enum Session {
-    static let tracks: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
+    static let tracks = BreakfastTrack.allCircuits
     static let phases: [RacePhase] = [.countdown, .racing, .finishing, .roundOver, .finished]
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
     // Keep the original camera and racer rows in place. Recovery visuals follow the last car.
-    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 24 + (19 + 7 + 1) * 4)
+    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 26 + (19 + 7 + 1) * 4)
     static var json: UnsafeMutablePointer<UInt8>?
     static var jsonCount = 0
     static var input: UnsafeMutablePointer<UInt8>?
@@ -89,6 +89,10 @@ private struct BrowserTrack: Encodable {
 }
 
 private struct BrowserCatalog: Encodable {
+    let modes = RaceMode.allCases.map(\.rawValue)
+    let cups = Dictionary(uniqueKeysWithValues: RaceMode.allCases.filter(\.isCircuitCup).map {
+        ($0.rawValue, $0.itinerary.map(\.id))
+    })
     let tracks: [BrowserTrack]
     let drivers: [BrowserDriver]
 }
@@ -147,6 +151,7 @@ private struct BrowserRaceInfo: Encodable {
     let standings: [BrowserStanding]
     let laps, round: Int
     let winnerID, roundWinnerID: String?
+    let trial: TimeTrialAttempt?
     let referenceTime: Double?
     let improvedRecord: Bool
 }
@@ -165,7 +170,7 @@ func metadata() -> UnsafeMutablePointer<UInt8>? {
     return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: engine.mode.rawValue,
         racerIDs: engine.racers.map(\.id), scores: engine.scores, results: results, standings: standings,
         laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
-        roundWinnerID: engine.roundWinnerID, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
+        roundWinnerID: engine.roundWinnerID, trial: engine.completedTrial, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
 }
 
 @MainActor @_cdecl("tm_ghost")
@@ -178,7 +183,7 @@ func ghostData() -> UnsafeMutablePointer<UInt8>? {
 func boostStartCharge() -> Double { RacerState.boostStartCharge }
 
 @MainActor @_cdecl("tm_frame_count")
-func frameCount() -> Int32 { Int32(24 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
+func frameCount() -> Int32 { Int32(26 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
 
 @MainActor @_cdecl("tm_step")
 func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
@@ -265,5 +270,9 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         v[6] = visual.markerScale
         out[24 + 26 * e.racers.count + index] = Double(racer.turboState(during: e.phase).rawValue)
     }
+    let tires = TireSound(racer: p, track: e.track, phase: e.phase)
+    let soundIndex = 24 + 27 * e.racers.count
+    out[soundIndex] = tires.cutoff
+    out[soundIndex + 1] = tires.volume
     return out
 }

@@ -49,6 +49,11 @@ public enum ObstacleKind: String, Sendable, CaseIterable {
     case plate, cup, cereal, spoon, butter, sugar, napkin
     case toyBlock, pillow, plush, bookStack, dollHouseWall, toyChest, bedRail
     case toolbox, tire, paintCan, screwdriver, workbenchLeg, shoe, cableReel
+    case outdoorRound, outdoorBox
+
+    var hasRoundFootprint: Bool {
+        self == .plate || self == .cup || self == .cereal || self == .outdoorRound
+    }
 }
 
 public struct TrackObstacle: Identifiable, Sendable {
@@ -62,8 +67,19 @@ public struct TrackObstacle: Identifiable, Sendable {
     }
 }
 
-public enum SurfaceKind: String, Sendable, CaseIterable { case table, jam, coffee, toast, ruler, oil }
-public enum HazardKind: String, Sendable, CaseIterable { case jam, coffee, toast, ruler, oil }
+public enum SurfaceKind: String, Sendable, CaseIterable {
+    case table, jam, coffee, toast, ruler, oil, sand, earth, snow, wood, cloth, ice
+
+    var slippery: Bool { self == .oil || self == .coffee || self == .ice }
+    var rollingSpeedFactor: Double {
+        switch self {
+        case .sand: 0.92
+        case .snow: 0.95
+        default: 1
+        }
+    }
+}
+public enum HazardKind: String, Sendable, CaseIterable { case jam, coffee, toast, ruler, oil, wood, cloth, ice }
 
 public struct TrackHazard: Identifiable, Sendable {
     public let id: String
@@ -124,12 +140,16 @@ public struct CheckpointGate: Equatable, Sendable {
     }
 }
 
+public enum TrackBoundary: Sendable { case drop, lowBarrier }
+
 public struct BreakfastTrack: Sendable {
     public let id: String
     public let name: String
     public let subtitle: String
     public let size: TMVector
     public let route: [TMVector]
+    public let boundary: TrackBoundary
+    public let ground: SurfaceKind
     public let roadWidth: Double
     public let obstacles: [TrackObstacle]
     public let hazards: [TrackHazard]
@@ -143,9 +163,12 @@ public struct BreakfastTrack: Sendable {
     public init(id: String, name: String, subtitle: String, size: TMVector, route: [TMVector], roadWidth: Double,
                 obstacles: [TrackObstacle], hazards: [TrackHazard], gaps: [TrackGap], lapsToFinish: Int = 3,
                 elevationZones: [TrackElevationZone] = [], checkpoints: [CheckpointGate]? = nil,
-                finishLine: CheckpointGate? = nil) {
+                finishLine: CheckpointGate? = nil, ground: SurfaceKind = .table,
+                boundary: TrackBoundary = .drop) {
         precondition(route.count >= 3 && route.indices.allSatisfy { route[$0].distance(to: route[($0 + 1) % route.count]) > 0 })
         self.id = id; self.name = name; self.subtitle = subtitle; self.size = size
+        self.boundary = boundary
+        self.ground = ground
         self.route = route; self.roadWidth = roadWidth; self.obstacles = obstacles
         self.hazards = hazards; self.gaps = gaps; self.lapsToFinish = max(1, lapsToFinish)
         self.elevationZones = elevationZones
@@ -208,7 +231,7 @@ public struct BreakfastTrack: Sendable {
         for hazard in hazards.reversed() where hazard.contains(point) {
             return SurfaceKind(rawValue: hazard.kind.rawValue) ?? .table
         }
-        return .table
+        return ground
     }
     public func isSupported(_ point: TMVector) -> Bool {
         guard point.x > 18, point.y > 18, point.x < size.x - 18, point.y < size.y - 18 else { return false }

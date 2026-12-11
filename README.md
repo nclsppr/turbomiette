@@ -1,6 +1,6 @@
 # Turbo Miette
 
-**Petites voitures. Grand bazar.** Un jeu de course arcade en 3D pour iPhone, iPad, Mac et navigateur. Choisis l’un des huit pilotes, prends le volant d’une miniature et traverse la maison à hauteur des roues.
+**Petites voitures. Grand bazar.** Un jeu de course arcade en 3D pour iPhone, iPad, Mac et navigateur. Choisis l’un des huit pilotes, prends le volant d’une miniature et traverse la maison, le square, la forêt et le jardin à hauteur des roues.
 
 **[Jouer dans le navigateur](https://turbomiette.com/)** · [Règles de course](docs/GAMEPLAY.md) · [Technologies et compilation web](docs/APPLE-WEB.md)
 
@@ -15,6 +15,9 @@ Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le
 | **Tartines en cavale** | Sauter sur une tartine, franchir la fente de la table et slalomer entre la vaisselle du petit-déjeuner. |
 | **Dodo Rodéo** | Dévaler la couette et rejoindre la maison de poupées au bas de la rampe. |
 | **Boucan au garage** | Passer entre les pieds de l’établi, les outils et la flaque d’huile du garage. |
+| **Pelle Position** | Slalomer entre le seau et le râteau du square puis monter sur une planche du bac à sable. |
+| **Miettes en sous-bois** | Prendre la grande courbe sur la nappe, contourner le panier et franchir une racine. |
+| **Mon beau dérapage** | Suivre les lanternes et négocier l’épingle du sapin, entre neige et glace. |
 
 Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque étoilé. Malia conduit La Bricabrac avec Pampy à ses côtés. Les huit bolides ont leur silhouette, leur vitesse et leur adhérence. En solo, on peut passer de la vue aérienne au cockpit à tout moment. Le duel Apple partage la caméra aérienne entre les deux joueurs. [Les huit pilotes](docs/CHARACTERS.md)
 
@@ -22,10 +25,11 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 
 - **Championnat.** Quatre voitures, trois tours par manche. Le premier pilote à trois manches gagnées remporte la coupe.
 - **Coupe de la maison.** La même grille enchaîne cuisine, chambre et garage. Les places rapportent 4, 3, 2 et 1 points. Un abandon en rapporte zéro. La manche la plus récente départage les égalités.
-- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Les records sont locaux au navigateur ou à l’installation Apple.
+- **Coupe en promenade.** Courir au square, en forêt puis au pied du sapin illuminé. Les mêmes quatre pilotes se disputent les points pendant les trois manches.
+- **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Le fantôme reste sur l’appareil. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
 - **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel sur Apple, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
-Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or de la pièce. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
+Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or du circuit. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. En extérieur, l’or porte un seau de square, un panier de pique-nique ou un sapin décoré. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
 
 Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux portes, les raccourcis sont libres. Un dérapage maîtrisé peut rendre jusqu’à 15 % de charge de turbo.
 
@@ -39,7 +43,7 @@ Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux p
 | Caméra | C | Y |
 | Pause | P ou Échap | Menu |
 
-La voiture accélère automatiquement. Sur écran tactile, les boutons se maintiennent et se combinent. En duel Apple, J2 utilise J/L, M pour freiner et N pour le turbo, les commandes tactiles de droite ou une seconde manette.
+La jauge de turbo affiche la réserve en pourcentage. Après épuisement, relâche la commande et réappuie quand la charge dépasse 20 %. La voiture accélère automatiquement. Sur écran tactile, les boutons se maintiennent et se combinent. En duel Apple, J2 utilise J/L, M pour freiner et N pour le turbo, les commandes tactiles de droite ou une seconde manette.
 
 ## Lancer la version Apple
 
@@ -54,7 +58,9 @@ Le jeu utilise RealityKit, SwiftUI et AVAudioEngine sur Apple. Le navigateur aff
 
 ## Voir la différence
 
-Retrouve les trois circuits avec la même voiture, la même graine et les mêmes cadrages. Les deux clips suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
+Les six circuits se découvrent en vue générale et depuis le cockpit. Les planches comparent le rendu Apple et celui du navigateur, puis reprennent les mêmes cadrages dans les trois pièces avant et après le travail des matières. [Voir les six circuits](docs/proofs/promenade-art/README.md)
+
+Les clips de la première Coupe de la maison suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
 
 Dans la chambre, suis Papi depuis le cockpit de Lola au passage du premier tour. Les deux carrosseries gardent leur place sur la couette matelassée. Si une voiture tombe du lit, elle bascule et un cercle jaune indique où elle reprend la course. [Passage de Papi sur la ligne](docs/proofs/bedroom-race/README.md) · [Vidéo de la chute et du retour](docs/proofs/bedroom-race/bed-recovery.mp4) · [Couette vue du cockpit](docs/proofs/quilt/cockpit-after.webp)
 
@@ -66,6 +72,7 @@ Dans la chambre, suis Papi depuis le cockpit de Lola au passage du premier tour.
 
 | Essai | Résultat |
 | --- | --- |
+| Chrome 158 sur M1 Pro, six circuits | À 960 × 620 sur serveur local en WebGPU, le 95ᵉ percentile des intervalles d’affichage va de 16,7 à 16,8 ms aux poses mesurées. Chaque décor et ses textures totalisent moins de 4 Mio. [Comparaison des scènes et des chargements](docs/proofs/promenade-art/README.md) |
 | Mac M1 Pro, RealityKit, vue aérienne | 15 min 06 s dans les trois pièces, 77,7 images/s sur les intervalles Metal observés, 16,67 ms au 95ᵉ percentile. Pic de 778 Mio, état thermique nominal. |
 | Mac M1 Pro, RealityKit, cockpit | 72,3 images/s en moyenne sur les trois circuits au premier plan pendant 3 min 38 s, 25 ms au 95ᵉ percentile. Sur l’essai thermique de 15 min 06 s, pic de 756 Mio et état nominal. |
 | Chrome 158 sur M1 Pro, WebGPU, site public | Trois tours en cuisine à 960 × 620. Les profils automatique et allégé atteignent tous deux 60,0 images/s en moyenne et 16,8 ms au 95ᵉ percentile. |
