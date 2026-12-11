@@ -110,6 +110,26 @@
     748,
     748
   ],
+  "sceneUpdateWindowsByTrack": {
+    "breakfast": {
+      "count": 18,
+      "medianFPS": 75.09,
+      "minimumFPS": 46.94,
+      "windowsUnder60FPS": 1
+    },
+    "garage-workshop": {
+      "count": 37,
+      "medianFPS": 80.0,
+      "minimumFPS": 70.47,
+      "windowsUnder60FPS": 0
+    },
+    "unicorn-bedroom": {
+      "count": 34,
+      "medianFPS": 77.07,
+      "minimumFPS": 61.14,
+      "windowsUnder60FPS": 0
+    }
+  },
   "metalLayers": [
     {
       "layer": 1,

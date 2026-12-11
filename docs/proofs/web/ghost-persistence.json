@@ -1,0 +1,11 @@
+{
+  "pass": true,
+  "course": "breakfast",
+  "driver": "lola",
+  "finishTime": 36.28333333333192,
+  "otherFinishTime": 38.59999999999845,
+  "bestSurvivesTwoTabs": true,
+  "bestSurvivesRestart": true,
+  "separateDriverKey": true,
+  "playbackFromPersistedGhost": true
+}

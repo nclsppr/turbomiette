@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+from statistics import median
 import tempfile
 
 spec = importlib.util.spec_from_file_location('metal', Path(__file__).with_name('analyze-metal-hud.py'))
@@ -58,6 +59,13 @@ result = {k:v for k,v in data.items() if k != 'samples'}
 result['observedTrackIDs'] = sorted({s['track'] for s in data['samples']})
 result['thermalSamples'] = {str(n):sum(s['thermal']==n for s in data['samples']) for n in range(4)}
 result['sampledFootprintMiB'] = [s['footprintMiB'] for s in data['samples']]
+result['sceneUpdateWindowsByTrack'] = {}
+for track in result['observedTrackIDs']:
+    windows = [sample for sample in data['samples'] if sample['track'] == track]
+    rates = [sample['fps'] for sample in windows]
+    result['sceneUpdateWindowsByTrack'][track] = dict(
+        count=len(rates), medianFPS=round(median(rates), 2), minimumFPS=min(rates),
+        windowsUnder60FPS=sum(rate < 60 for rate in rates))
 result['metalLayers'] = segments
 if frames: result['presented'] = distribution(frames)
 if validated: result['counterValidatedSubset'] = distribution(validated)

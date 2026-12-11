@@ -1,0 +1,110 @@
+{
+  "mode": "dedicated foreground window",
+  "releaseExecutableSHA256": "8007fbcbe620e2c87fee5020234185fd42bf2eaba69b982b4203e85862d9a895",
+  "elapsedSeconds": 217.53,
+  "focusPolls": 104,
+  "foregroundPolls": 104,
+  "platform": "macOS",
+  "camera": "cockpit",
+  "metalHudRows": 212,
+  "medianSceneFPS": 72.02,
+  "maxFootprintMiB": 740,
+  "worstThermalState": 0,
+  "fullyForegroundSampleWindows": 21,
+  "sampleWindowCount": 21,
+  "observedTrackIDs": [
+    "breakfast",
+    "garage-workshop",
+    "unicorn-bedroom"
+  ],
+  "thermalSamples": {
+    "0": 21,
+    "1": 0,
+    "2": 0,
+    "3": 0
+  },
+  "sampledFootprintMiB": [
+    567,
+    569,
+    568,
+    587,
+    715,
+    717,
+    717,
+    718,
+    718,
+    721,
+    721,
+    740,
+    713,
+    713,
+    713,
+    712,
+    712,
+    713,
+    712,
+    713,
+    713
+  ],
+  "sceneUpdateWindowsByTrack": {
+    "breakfast": {
+      "count": 4,
+      "medianFPS": 69.74,
+      "minimumFPS": 64.97,
+      "windowsUnder60FPS": 0
+    },
+    "garage-workshop": {
+      "count": 9,
+      "medianFPS": 75.44,
+      "minimumFPS": 67.52,
+      "windowsUnder60FPS": 0
+    },
+    "unicorn-bedroom": {
+      "count": 8,
+      "medianFPS": 70.32,
+      "minimumFPS": 69.64,
+      "windowsUnder60FPS": 0
+    }
+  },
+  "metalLayers": [
+    {
+      "layer": 1,
+      "reportedBatches": 45,
+      "samples": 3147,
+      "counterValidation": "HUD counters are discontinuous under both known interpretations; do not aggregate missing or mixed layers"
+    },
+    {
+      "layer": 2,
+      "reportedBatches": 83,
+      "samples": 5863,
+      "counterValidation": "HUD counters are discontinuous under both known interpretations; do not aggregate missing or mixed layers"
+    },
+    {
+      "layer": 3,
+      "reportedBatches": 84,
+      "samples": 6364,
+      "counterValidation": "ending-frame-observed-with-boundary-jitter"
+    }
+  ],
+  "presented": {
+    "observedFrames": 15374,
+    "observedSeconds": 212.787,
+    "meanPresentedFPS": 72.25,
+    "presentP50MS": 16.67,
+    "presentP95MS": 25.0,
+    "gpuPositiveSamples": 6330,
+    "gpuPositiveP95MS": 11.77,
+    "over33msPercent": 0.74
+  },
+  "counterValidatedSubset": {
+    "observedFrames": 6364,
+    "observedSeconds": 84.276,
+    "meanPresentedFPS": 75.51,
+    "presentP50MS": 16.67,
+    "presentP95MS": 16.67,
+    "gpuPositiveSamples": 498,
+    "gpuPositiveP95MS": 9.85,
+    "over33msPercent": 0.6
+  },
+  "scope": "Observed HUD interval pairs. View recreation starts a new counter; gaps between layers are excluded. The counter-validated subset also excludes segments with discontinuous batch counters."
+}
