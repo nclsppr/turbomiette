@@ -1,6 +1,6 @@
 # Une simulation, deux rendus
 
-Turbo Miette tourne nativement sur iPhone, iPad et Mac. Le site statique turbomiette.com, hébergé par Cloudflare, exécute le même paquet Swift dans le navigateur. Les entrées, la conduite des rivaux, les portes, la remise en piste et l’attribution des points vivent dans `TurboMietteCore`. La simulation accumule des pas de 1/120 s. Une course enregistrée avec les mêmes commandes et la même graine permet de vérifier les deux cibles.
+Turbo Miette tourne nativement sur iPhone, iPad et Mac. Le site turbomiette.com, hébergé par Cloudflare Workers, exécute le même paquet Swift dans le navigateur. Les entrées, la conduite des rivaux, les portes, la remise en piste et l’attribution des points vivent dans `TurboMietteCore`. La simulation accumule des pas de 1/120 s. Une course enregistrée avec les mêmes commandes et la même graine permet de vérifier les deux cibles.
 
 ## Choix techniques
 
