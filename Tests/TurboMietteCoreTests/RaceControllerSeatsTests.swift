@@ -68,4 +68,14 @@ final class RaceControllerSeatsTests: XCTestCase {
         XCTAssertEqual(Seats.steering(horizontal: -1), 1)
         XCTAssertEqual(Seats.steering(horizontal: -1, digital: 1), -1)
     }
+
+    func testConfiguredSteeringRetainsFullLockAndDigitalPriority() {
+        typealias Seats = RaceControllerSeats<Int>
+        XCTAssertEqual(Seats.steering(horizontal: 0.19, deadZone: 0.20), 0)
+        XCTAssertLessThan(Seats.steering(horizontal: 0.56, sensitivity: 1.5), -0.5)
+        XCTAssertGreaterThan(Seats.steering(horizontal: 0.56, sensitivity: 0.75), -0.5)
+        XCTAssertEqual(Seats.steering(horizontal: -1, deadZone: 0.3, sensitivity: 0.75), 1)
+        XCTAssertEqual(Seats.steering(horizontal: 1, digital: -1, deadZone: 0.2), 1)
+        XCTAssertTrue(Seats.steering(horizontal: 0.56, deadZone: .nan, sensitivity: .infinity).isFinite)
+    }
 }
