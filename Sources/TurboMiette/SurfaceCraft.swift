@@ -8,13 +8,13 @@ import RealityKit
 @MainActor
 enum SurfaceCraft {
     enum Finish: String {
-        case sugar, cereal, butter, velvet, terry, wicker, sand, woodland, snow, grass, leaves, gingham, bark, needles, ice
+        case sugar, cereal, butter, velvet, terry, wicker, sand, woodland, snow, grass, leaves, gingham, bark, needles
 
         var family: HouseholdMaterials.Kind {
             switch self {
             case .gingham, .terry, .velvet: .fabric
             case .wicker, .bark, .needles, .leaves: .wood
-            case .butter, .ice: .ceramic
+            case .butter: .ceramic
             default: .concrete
             }
         }
@@ -34,16 +34,58 @@ enum SurfaceCraft {
             case .gingham: (0xFFF3D6, 0xAA3448, 0xE98582)
             case .bark: (0x875B3E, 0x553D32, 0xB88858)
             case .needles: (0x255B47, 0x174535, 0x689461)
-            case .ice: (0xB6DBE6, 0x87B6CC, 0xE6FFFF)
             }
         }
     }
 
     private static var maps: [Finish: TextureResource] = [:]
     private static var folds: MeshResource?
+    private static var thawingIce: PhysicallyBasedMaterial?
+
+    /// One transparent, cracked sheet. A feathered superellipse follows the
+    /// Core rectangle closely but lets the snow show through its ragged edge.
+    static func icePatch() -> PhysicallyBasedMaterial {
+        if let thawingIce { return thawingIce }
+        var mat = HouseholdMaterials.material(kind: .ceramic, color: 0xC2DFEC, roughness: 0.19)
+        mat.clearcoat = .init(floatLiteral: 0.75); mat.clearcoatRoughness = .init(floatLiteral: 0.18)
+        mat.blending = .transparent(opacity: .init(floatLiteral: 0.86))
+        let side = 256
+        var pixels = [UInt8](repeating: 0, count: side*side*4)
+        for y in 0..<side {
+            for x in 0..<side {
+                let u = (Float(x)+0.5)/Float(side)*2 - 1, v = (Float(y)+0.5)/Float(side)*2 - 1
+                let angle = atan2(v,u)
+                let radius = pow(pow(abs(u),6) + pow(abs(v),6),1/6.0)
+                let edge: Float = 0.91 + 0.025*sin(5*angle) + 0.017*cos(11*angle+0.6) + 0.012*sin(19*angle)
+                let dist = edge-radius
+                let feather = max(0,min(1,dist/0.115))
+                let grain = sin(u*27 + sin(v*13))*cos(v*19-u*6)
+                let crackA = abs(v - 0.15 - u*0.52 - sin(13*u)*0.024)
+                let crackB = abs(u + 0.24 - v*0.26 - cos(15*v)*0.019)
+                let cracks = max(max(0,1-crackA/0.011) * max(0,1-abs(u+0.22)*1.5),
+                                 max(0,1-crackB/0.009) * max(0,1-abs(v-0.42)*2.1))
+                let rim = exp(-pow((dist-0.055)/0.07,2))
+                let alpha = feather * (0.77 + 0.10*rim + 0.03*grain)
+                let frost = min(1,0.42*rim + 0.55*cracks)
+                let rgb = SIMD3<Float>(0.38,0.60,0.75) + SIMD3<Float>(0.53,0.36,0.22)*frost + SIMD3<Float>(repeating:0.018*grain)
+                let i = (y*side+x)*4
+                pixels[i] = UInt8(rgb.x*alpha*255); pixels[i+1] = UInt8(rgb.y*alpha*255)
+                pixels[i+2] = UInt8(rgb.z*alpha*255); pixels[i+3] = UInt8(alpha*255)
+            }
+        }
+        let bytes = Data(pixels)
+        if let provider = CGDataProvider(data: bytes as CFData),
+           let image = CGImage(width: side,height: side,bitsPerComponent: 8,bitsPerPixel: 32,bytesPerRow: side*4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider,decode: nil,shouldInterpolate: true,intent: .defaultIntent),
+           let texture = try? artTexture(image: image,withName: "Thawing pool of ice",options: .init(semantic: .color,mipmapsMode: .allocateAndGenerateAll)) {
+            mat.baseColor = .init(tint: .white, texture: .init(texture))
+        }
+        thawingIce = mat; return mat
+    }
 
     static func material(_ finish: Finish, repeatCount: SIMD2<Float> = [1, 1]) -> PhysicallyBasedMaterial {
-        let roughness: Float = finish == .ice ? 0.18 : finish == .butter ? 0.43 : 0.89
+        let roughness: Float = finish == .butter ? 0.43 : 0.89
         var mat = HouseholdMaterials.material(kind: finish.family, color: 0xFFFFFF, roughness: roughness,
                                                repeatCount: repeatCount)
         if let texture = maps[finish] ?? makeTexture(finish) {
@@ -121,10 +163,10 @@ enum SurfaceCraft {
             if rect.maxY > 256 { c.fillEllipse(in: rect.offsetBy(dx: 0, dy: -256)) }
             if rect.maxX > 256 { c.fillEllipse(in: rect.offsetBy(dx: -256, dy: 0)) }
         }
-        if finish == .ice || finish == .bark || finish == .butter {
-            c.setStrokeColor(color(finish == .ice ? pale : dark, finish == .ice ? 0.55 : 0.24))
+        if finish == .bark || finish == .butter {
+            c.setStrokeColor(color(dark, 0.24))
             c.setLineWidth(finish == .bark ? 2 : 0.7)
-            for _ in 0..<(finish == .ice ? 10 : 24) {
+            for _ in 0..<24 {
                 let x = random() * 256, y = random() * 210
                 c.move(to: CGPoint(x: x, y: y)); c.addQuadCurve(to: CGPoint(x: x + 5, y: y + 32),
                     control: CGPoint(x: x + 9 * random(), y: y + 14)); c.strokePath()

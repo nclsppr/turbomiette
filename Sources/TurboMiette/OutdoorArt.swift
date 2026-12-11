@@ -120,7 +120,7 @@ enum OutdoorArt {
             let w = Float(HouseholdScale.meters(core: hazard.size.x)), d = Float(HouseholdScale.meters(core: hazard.size.y))
             // Ramps draw their own inclined top at the Core surface height.
             if hazard.kind == .wood { continue }
-            let material = hazard.kind == .cloth ? SurfaceCraft.material(.gingham, repeatCount: [w / 0.19, d / 0.19]) : SurfaceCraft.material(.ice, repeatCount: [w / 0.35, d / 0.35])
+            let material = hazard.kind == .cloth ? SurfaceCraft.material(.gingham, repeatCount: [w / 0.19, d / 0.19]) : SurfaceCraft.icePatch()
             let patch = part(meters, plane, [w, 1, d], pos, material, name: hazard.id)
             patch.orientation = simd_quatf(angle: Float(hazard.rotation), axis: [0, 1, 0])
             if hazard.kind == .cloth {

@@ -110,6 +110,11 @@ import UniformTypeIdentifiers
             var seat = RaceCockpitCamera()
             let pose = seat.update(racer: engine.racers[0], track: track, dt: 1.0 / 60, reduceMotion: true)
             views.append(("cockpit-start", 0, SIMD3<Float>(pose.worldTarget), SIMD3<Float>(pose.worldPosition - pose.worldTarget)))
+            if let ice = track.hazards.first(where: { $0.kind == .ice }) {
+                // Capture the thawing edge from the approach; leave the fir in frame.
+                let at = point(ice.center, height: track.elevation(at: ice.center))
+                views.insert(("ice-hairpin", 2.8, at, [5.5, 5.2, -4]), at: views.count-1)
+            }
             var captures: [[String: Any]] = []
             for (viewName, scale, target, offset) in views {
                 if viewName.hasPrefix("liquid-") {

@@ -18,7 +18,7 @@ enum ExportTextureLibrary {
         let filename = name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
         // JPEG preserves the calibrated RGB values (including the green roughness
         // channel sampled by glTF). Preserve alpha on the radial contact decal.
-        let alpha = name == "Soft contact opacity"
+        let alpha = name == "Soft contact opacity" || name == "Thawing pool of ice"
         let file = filename + (alpha ? ".png" : ".jpg")
         let url = directory.appendingPathComponent(file) as CFURL
         guard let dest = CGImageDestinationCreateWithURL(url, (alpha ? UTType.png : .jpeg).identifier as CFString, 1, nil) else {
