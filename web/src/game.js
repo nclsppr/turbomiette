@@ -4,6 +4,7 @@ import { makeRaceRenderer } from './scene.js';
 import { beginTrial } from './online-records.js';
 import { raceAudio } from './audio.js';
 import { readGhost, saveGhostIfFaster } from './ghost-records.js';
+import { preferences } from './race-settings.js';
 
 async function fetchRaceEngine() {
   const root = new URL('./runtime/', document.baseURI);
@@ -44,10 +45,10 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   function notify() {
     onState({ ...state, backend: view.backend, cameraMode: view.cameraMode,
-      cockpitUnavailable: view.cockpitUnavailable, demo, rankedTicket, legacyTime });
+      cockpitUnavailable: view.cockpitUnavailable, demo, guest:!!options.guest, rankedTicket, legacyTime });
   }
   async function finishRecord(token) {
-    if (!demo && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
+    if (!demo && !options.guest && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
       ghostSaved = true;
       const record = engine.ghostJSON();
       let recordStatus;
@@ -62,15 +63,16 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     try {
       const dt = previous === undefined ? 0 : Math.min(.25, (now - previous) / 1000);
       previous = now;
-      state = engine.step(dt, input, aspect(), motion.matches, demo);
-      view.draw(state, dt, motion.matches, input);
+      const reduced = motion.matches || preferences.calm;
+      state = engine.step(dt, input, aspect(), reduced, demo);
+      view.draw(state, dt, reduced, input);
       audio.update(state);
       if (state.phase === 'finished' || state.phase === 'roundOver') {
         audio.stop(); running = false;
         void finishRecord(generation);
         return;
       }
-      if (state.phase !== lastPhase || now - notified > 75 || state.events) {
+      if (state.phase !== lastPhase || now - notified > 75 || state.events || state.racers[1]?.events) {
         notified = now; lastPhase = state.phase; notify();
       }
       if (running) raf = requestAnimationFrame(frame);
@@ -79,8 +81,9 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     }
   }
   async function loadRace(token) {
-    state = engine.step(0, emptyInput(), aspect(), motion.matches);
-    try { await view.load(state); }
+    state = engine.step(0, emptyInput(), aspect(), motion.matches || preferences.calm);
+    if (state.duel) view.setCamera('overhead');
+    try { await view.load(state, engine.catalog); }
     catch (error) { if (token === generation) throw error; return; }
     if (token !== generation) return;
     previous = undefined; lastPhase = null; notified = 0;
@@ -100,7 +103,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     let ghost;
     rankedTicket = null; legacyTime = null;
     const token = generation;
-    if (!demo && options.mode === 'timeTrial') {
+    if (!demo && !options.guest && options.mode === 'timeTrial') {
       void beginTrial(options).then(ticket=>{ if (generation === token) rankedTicket = ticket; });
       const currentKey = ghostKey(), oldKey = currentKey.replace(/\.ghost\.v(\d+)\./, (_, v) => '.ghost.v' + (Number(v) - 1) + '.');
       const [current, old] = await Promise.all([readGhost(currentKey), readGhost(oldKey)]);
@@ -131,7 +134,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   document.addEventListener('visibilitychange', visibility);
   return { catalog: engine.catalog, backend: view.backend, start, nextRound, stop, setPaused,
-    setCamera(value) { view.setCamera(value); },
+    setCamera(value) { if (!state?.duel) view.setCamera(value); },
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },
     setGhost(value) { view.setGhost(value); },

@@ -1,4 +1,4 @@
-const rulesFor = track => track === 'garage-workshop' ? 3 : 2;
+export const rulesFor = track => track === 'garage-workshop' ? 3 : 2;
 // This namespace holds the installation ID and the original versioned submissions.
 const prefix = 'turbo-online-v2/';
 const queue = prefix + 'pending/';

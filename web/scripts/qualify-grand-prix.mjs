@@ -1,0 +1,102 @@
+import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {createEngine} from '../src/engine.js';
+import {progressBook} from '../src/progress-book.js';
+
+// Create a real podium using the exact binary served by the site. Relaunch the
+// application with its primary save damaged and only the backup still readable.
+const url=new URL(process.argv[2]), output=process.argv[3];
+url.searchParams.set('quality','low');
+url.searchParams.delete('demo');
+url.hash='defi=3.garage-workshop.rita.spicy.44128';
+const game=await createEngine(await fetch(new URL('./runtime/race.wasm',url)));
+game.start({driver:'lola',mode:'houseCup',seed:42});
+let state;
+for(let i=0;i<800;i++) {
+  state=game.step(.25,{},1.65,true,true);
+  if(state.phase==='roundOver')break;
+}
+assert.ok(state.cupResume);
+const data={};
+const book=progressBook(game.catalog.grandPrix,{getItem:k=>data[k],setItem:(k,v)=>data[k]=v});
+book.podium({id:'recovery',owner:1,duel:false,previous:null},state);
+const key='turbo-miette.progress.v1';
+data[key]='{truncated';
+const browser=await chromium.launch({
+  ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]
+});
+const page=await browser.newPage({viewport:{width:1120,height:840}});
+page.setDefaultTimeout(90000);
+const errors=[],requests=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('request',req=>requests.push(req.url()));
+const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+async function capture(name) {
+  if(!output)return;
+  await mkdir(output,{recursive:true});
+  await page.screenshot({path:join(output,name+'.png'),fullPage:true});
+}
+async function back() {
+  await page.locator('#pause').click();
+  await click('Retour au garage');
+}
+try {
+  await page.addInitScript(data=>{
+    if(localStorage.getItem('turbo-miette.progress.v1')===null)
+      for(const [k,v] of Object.entries(data))localStorage.setItem(k,v);
+  },data);
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  await page.locator('#sound').uncheck();
+  await click('Profils et options');
+  await click('J2');
+  assert.equal(await page.locator('.gp-courses button').count(),6);
+  assert.match(await page.locator('.gp-drawer').innerText(),/restauré/);
+  await capture('profils');
+  await page.locator('.gp-drawer .race-settings summary').click();
+  await page.locator('.gp-drawer [data-setting=night]').check();
+  await page.locator('.gp-drawer .race-settings summary').click();
+  await click('Invité');
+  assert.equal(await page.locator('.gp-drawer .resume-cup').count(),0);
+  await page.locator('.gp-week button').last().click();
+  assert.equal(await page.locator('#mode').inputValue(),'timeTrial');
+  assert.equal(await page.locator('#difficulty').inputValue(),'espresso');
+  assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),'rita');
+  assert.equal(await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id'),'garage-workshop');
+  await page.locator('#go').click();
+  await page.waitForFunction(()=>document.querySelector('#signal').textContent==='');
+  assert.ok(!requests.some(r=>r.includes('/api/runs')),'Guest cannot start a published attempt');
+  await back();
+  await page.setViewportSize({width:360,height:800});
+  await click('Profils et options');
+  await click('J2');
+  await page.locator('.gp-courses button').first().click();
+  assert.equal(await page.locator('#mode').inputValue(),'grandPrix');
+  assert.equal(await page.locator('.gp-objectives li').count(),3);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await capture('chapitre-mobile');
+  await page.setViewportSize({width:1080,height:790});
+  await capture('chapitre');
+  await page.setViewportSize({width:720,height:450});
+  await click('Profils et options');
+  await page.locator('.gp-drawer .resume-cup').click();
+  await page.waitForFunction(()=>!document.querySelector('#race').hidden && document.querySelector('#signal').textContent==='');
+  assert.ok(requests.some(r=>r.includes('/tracks/unicorn-bedroom.glb')));
+  await capture('reprise');
+  await back();
+  await page.locator('.gp-jump').click();
+  await page.locator('#go').click();
+  await page.locator('#grand-prix-hud').waitFor();
+  assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);
+  await capture('lola');
+  await back();
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.backup'),key),data[key+'.backup']);
+  assert.deepEqual(errors,[]);
+  console.log('Profiles, guest privacy, received challenge, 360px, damaged primary save, round two, live Lola hint passed.');
+} catch(err) {
+  console.error(errors,await page.locator('body').innerText());
+  throw err;
+} finally { await browser.close(); }

@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createEngine} from '../src/engine.js';
+import {ControllerSeats,bindings,readControls} from '../src/controls.js';
+
+const pads=[0,1,2].map(index=>({id:'DualSense',index,axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}));
+const seats=new ControllerSeats(['pad','pad'],pads);
+function menu(index) {
+  pads[index].buttons[9].pressed=true;
+  const action=seats.poll(pads);
+  pads[index].buttons[9].pressed=false;
+  seats.poll(pads);
+  return action;
+}
+assert.ok(menu(1).joined);
+assert.ok(!menu(1).joined);
+assert.equal(seats.waiting,1);
+assert.ok(menu(0).joined);
+assert.equal(seats.waiting,-1);
+pads[1].axes[0]=-.5;
+pads[0].buttons[0].pressed=true;
+const {assigned}=seats.poll([...pads].reverse());
+const drive=readControls(seats.slots,assigned,new Set(['brake','p2-brake']));
+assert.deepEqual(drive,{steering:.5,brake:false,boost:false,padIndex:1,
+  second:{steering:0,brake:false,boost:true,padIndex:0}});
+pads[2].buttons[9].pressed=true;
+assert.ok(seats.poll(pads.slice(1)).lost);
+assert.equal(seats.waiting,1);
+assert.ok(!seats.poll(pads.slice(1)).joined,'held Menu cannot join');
+pads[2].buttons[9].pressed=false;
+seats.poll(pads);
+pads[2].axes[0]=.6;
+assert.ok(!menu(2).joined,'require neutral');
+pads[2].axes[0]=0;
+assert.ok(menu(2).joined);
+assert.deepEqual(seats.poll(pads).assigned.map(p=>p.index),[1,2]);
+assert.ok(seats.disconnect(pads[1],pads));
+seats.useKeyboard(0);
+const mixed=readControls(seats.slots,seats.poll(pads).assigned,new Set([bindings.Space,bindings.KeyN]));
+assert.ok(mixed.boost && !mixed.second.boost);
+assert.equal(mixed.second.padIndex,2);
+const local = new ControllerSeats(['local','local'],pads);
+const keys=new Set(['ArrowLeft','ShiftRight','KeyL','KeyN'].map(key=>bindings[key]));
+const keyboard=readControls(local.slots,local.poll(pads).assigned,keys);
+assert.ok(keyboard.brake && !keyboard.boost && keyboard.steering===1);
+assert.ok(!keyboard.second.brake && keyboard.second.boost && keyboard.second.steering===-1);
+
+const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+const config={driver:'lola',secondDriver:'lola',seed:42};
+for (const mode of ['timeTrial','grandPrix']) assert.throws(()=>engine.start({...config,mode}));
+assert.throws(()=>engine.start({...config,secondDriver:'missing'}));
+engine.start(config);
+for(let i=0;i<12;i++) engine.step(.25);
+const test=engine.step(.25,keyboard);
+const [p1,p2]=test.racers;
+assert.ok(p1.heading>0 && p2.heading<0);
+assert.ok(p2.boost<1 && p1.boost===1);
+assert.ok((p2.events&1) && !(p1.events&1));
+assert.ok(Number.isFinite(p2.tires.volume) && Number.isFinite(p2.tires.cutoff));
+assert.deepEqual(test.racerIDs.slice(0,2),['lola','lola-p2']);
+assert.deepEqual(test.driverIDs.slice(0,2),['lola','lola']);
+assert.deepEqual(test.racers.map(r=>r.playerIndex),[0,1,null,null]);
+
+// Deliberately separate two cars. Two copies of the same demo driver can
+// follow nearly identical lines throughout a cup without needing extra zoom.
+engine.start({driver:'lola',secondDriver:'malia',track:'garage-workshop',seed:42});
+let expanded=false;
+for (let i=0;i<80;i++) {
+  const state=engine.step(.25,{boost:true,second:{brake:true}},1.65,true);
+  expanded ||= state.camera.height>8.4;
+  for (const car of state.racers.slice(0,2)) {
+    assert.ok(Math.abs(car.x/100-state.camera.x)<state.camera.height*1.65/2);
+    assert.ok(Math.abs(car.y/100+state.camera.z)<state.camera.height/2);
+  }
+}
+assert.ok(expanded,'duel camera expands');
+function finishRound(hz=4) {
+  const finishes=new Map();
+  for(let i=0;i<180*hz;i++) {
+    const state=engine.step(1/hz,{},1.65,true,true);
+    if (state.duel) {
+      const humans=state.racers.slice(0,2);
+      if (humans.every(r=>!r.finished)) for (const car of humans) {
+        assert.ok(Math.abs(car.x/100-state.camera.x)<state.camera.height*1.65/2);
+        assert.ok(Math.abs(car.y/100+state.camera.z)<state.camera.height/2);
+      }
+      for (const car of humans) if (car.finished) {
+        const result=state.results.find(r=>r.id===car.id);
+        assert.equal(result.rank,car.rank);
+        if (!finishes.has(car.id)) finishes.set(car.id,result);
+        assert.deepEqual(finishes.get(car.id),result);
+      }
+    }
+    if (state.phase==='roundOver'||state.phase==='finished') {
+      if(state.duel) assert.equal(finishes.size,2);
+      return state;
+    }
+  }
+  assert.fail('Round timeout');
+}
+for(const mode of ['houseCup','promenadeCup']) {
+  engine.start({...config,mode});
+  for(const [index,track] of engine.catalog.cups[mode].entries()) {
+    const state=finishRound();
+    assert.equal(state.track,track);
+    if (index===2) {
+      assert.equal(state.phase,'finished');
+      assert.equal(state.cupResume,undefined);
+      assert.equal(state.winnerID,state.standings[0].id);
+      break;
+    }
+    engine.nextRound();
+    const direct=engine.step(0);
+    assert.throws(()=>engine.start({resume:'bad JSON'}));
+    const corrupt=JSON.parse(state.cupResume);
+    corrupt.scores.lola+=1;
+    assert.throws(()=>engine.start({resume:JSON.stringify(corrupt)}));
+    engine.start({resume:state.cupResume});
+    const resumed=engine.step(0);
+    assert.deepEqual(resumed,direct,'restored grid matches direct advance');
+    assert.deepEqual(resumed.scores,state.scores,'no extra points');
+    assert.equal(resumed.round,index+2);
+  }
+}
+for (const chapter of engine.catalog.grandPrix) {
+  engine.start({mode:'grandPrix',track:chapter.trackID,seed:42});
+  const result=finishRound();
+  assert.ok(!result.duel && result.mode==='grandPrix');
+  assert.equal(result.grandPrixStatus.trackID,chapter.trackID);
+  assert.ok(result.grandPrixStatus.earned.every(id=>chapter.objectives.some(goal=>goal.id===id)));
+}
+console.log('Controller ownership, independent inputs, finish ranks, shared camera, six duel stages, cup recovery and all Grand Prix chapters passed.');

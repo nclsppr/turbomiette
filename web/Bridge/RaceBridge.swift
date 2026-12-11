@@ -22,8 +22,13 @@ private enum Session {
     static let phases: [RacePhase] = [.countdown, .racing, .finishing, .roundOver, .finished]
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
-    // Keep the original camera and racer rows in place. Recovery visuals follow the last car.
-    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 26 + (19 + 7 + 1) * 4)
+    static var sharedHeight = 0.0
+    // Keep the camera and racer rows stable. Append J2's tyres and event mask after J1's tyres.
+    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 29 + (19 + 7 + 1) * 4)
+    static func resetCamera() {
+        cockpit.reset()
+        sharedHeight = 0
+    }
     static var json: UnsafeMutablePointer<UInt8>?
     static var jsonCount = 0
     static var input: UnsafeMutablePointer<UInt8>?
@@ -89,7 +94,8 @@ private struct BrowserTrack: Encodable {
 }
 
 private struct BrowserCatalog: Encodable {
-    let modes = RaceMode.allCases.map(\.rawValue)
+    let modes = RaceMode.allCases.map(\.rawValue) + ["grandPrix"]
+    let grandPrix = GrandPrixChapter.all
     let cups = Dictionary(uniqueKeysWithValues: RaceMode.allCases.filter(\.isCircuitCup).map {
         ($0.rawValue, $0.itinerary.map(\.id))
     })
@@ -112,36 +118,51 @@ func ghostKey(_ track: Int32, _ driver: Int32, _ difficulty: Int32) -> UnsafeMut
 }
 
 @MainActor
-private func consumeGhost() -> RaceGhost? {
+private func consumeInput<T: Decodable>(_ type: T.Type) -> T? {
     guard let buffer = Session.input else { return nil }
     defer { _ = inputBuffer(0) }
-    return try? JSONDecoder().decode(RaceGhost.self, from: Data(bytes: buffer, count: Session.inputCount))
+    return try? JSONDecoder().decode(type, from: Data(bytes: buffer, count: Session.inputCount))
 }
 
 // Called synchronously inside an IndexedDB transaction. Never consult or mutate the
 // current race here: the player may already have started a different trial.
 @MainActor @_cdecl("tm_valid_ghost")
 func validGhost(_ splitCount: Int32) -> Int32 {
-    guard let ghost = consumeGhost() else { return 0 }
+    guard let ghost = consumeInput(RaceGhost.self) else { return 0 }
     // The host checks the storage key against the new record.
     return ghost.valid(for: ghost.key, splitCount: Int(splitCount)) ? 1 : 0
 }
 
 @MainActor @_cdecl("tm_start")
-func start(_ track: Int32, _ driver: Int32, _ difficulty: Int32, _ mode: Int32, _ seed: UInt32) -> Int32 {
+func start(_ track: Int32, _ driver: Int32, _ difficulty: Int32, _ mode: Int32, _ seed: UInt32,
+           _ secondSlot: Int32 = 0) -> Int32 {
+    let grandPrix = Int(mode) == RaceMode.allCases.count
     guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)),
-          RaceMode.allCases.indices.contains(Int(mode)) else { return 0 }
-    let ghost = consumeGhost()
-    Session.cockpit.reset()
-    Session.engine = RaceEngine(player: Driver.roster[Int(driver)], difficulty: difficulty == 0 ? .picnic : .spicy,
-                               seed: UInt64(seed), track: Session.tracks[Int(track)], mode: RaceMode.allCases[Int(mode)], ghost: ghost)
+          (0...Driver.roster.count).contains(Int(secondSlot)),
+          grandPrix || RaceMode.allCases.indices.contains(Int(mode)) else { return 0 }
+    let raceMode: RaceMode = grandPrix ? .freeLaps : RaceMode.allCases[Int(mode)]
+    guard secondSlot == 0 || (!grandPrix && raceMode != .timeTrial) else { return 0 }
+    let second = secondSlot == 0 ? nil : Driver.roster[Int(secondSlot) - 1]
+    let ghost = consumeInput(RaceGhost.self)
+    Session.resetCamera()
+    Session.engine = RaceEngine(player: Driver.roster[Int(driver)], secondPlayer: second,
+                               difficulty: difficulty == 0 ? .picnic : .spicy, seed: UInt64(seed),
+                               track: Session.tracks[Int(track)], mode: raceMode, ghost: ghost, grandPrix: grandPrix)
+    return 1
+}
+
+@MainActor @_cdecl("tm_resume")
+func resumeCup() -> Int32 {
+    guard let saved = consumeInput(CupResume.self), let engine = RaceEngine(resuming: saved) else { return 0 }
+    Session.resetCamera()
+    Session.engine = engine
     return 1
 }
 
 @MainActor @_cdecl("tm_next")
 func next() {
     Session.engine?.startNextRound()
-    Session.cockpit.reset()
+    Session.resetCamera()
 }
 
 private struct BrowserResult: Encodable {
@@ -159,8 +180,12 @@ private struct BrowserStanding: Encodable {
 }
 
 private struct BrowserRaceInfo: Encodable {
-    let track, mode: String
-    let racerIDs: [String]
+    let track, mode, difficulty: String
+    let racerIDs, driverIDs: [String]
+    let duel: Bool
+    let grandPrixStatus: GrandPrixStatus?
+    // Encode once in Swift. A JS parse/stringify round trip would truncate 64-bit state.
+    let cupResume: String?
     let scores: [String: Int]
     let results: [BrowserResult]
     let standings: [BrowserStanding]
@@ -182,8 +207,12 @@ func metadata() -> UnsafeMutablePointer<UInt8>? {
     let standings = engine.standings.map {
         BrowserStanding(id: $0.id, name: $0.driver.name, points: engine.scores[$0.id, default: 0])
     }
-    return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: engine.mode.rawValue,
-        racerIDs: engine.racers.map(\.id), scores: engine.scores, results: results, standings: standings,
+    let resume = engine.cupResume.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
+    let status = engine.grandPrixStatus
+    return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: status == nil ? engine.mode.rawValue : "grandPrix",
+        difficulty: engine.difficulty.rawValue, racerIDs: engine.racers.map(\.id), driverIDs: engine.racers.map { $0.driver.id },
+        duel: engine.racers.contains { $0.playerIndex == 1 }, grandPrixStatus: status, cupResume: resume,
+        scores: engine.scores, results: results, standings: standings,
         laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
         roundWinnerID: engine.roundWinnerID, trial: engine.completedTrial, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
 }
@@ -198,18 +227,39 @@ func ghostData() -> UnsafeMutablePointer<UInt8>? {
 func boostStartCharge() -> Double { RacerState.boostStartCharge }
 
 @MainActor @_cdecl("tm_frame_count")
-func frameCount() -> Int32 { Int32(26 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
+func frameCount() -> Int32 { Int32(29 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
 
 @MainActor @_cdecl("tm_step")
 func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
-          _ aspectRatio: Double, _ reduceMotion: Int32, _ demo: Int32) -> UnsafeMutablePointer<Double>? {
+          _ aspectRatio: Double, _ reduceMotion: Int32, _ demo: Int32,
+          _ secondSteering: Double = 0, _ secondBrake: Int32 = 0, _ secondBoost: Int32 = 0) -> UnsafeMutablePointer<Double>? {
     guard let e = Session.engine, let playerID = e.racers.first?.id else { return nil }
     let aspect = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 1.65
-    let viewportHeight = aspect < 1.1 ? 1150.0 : 840.0
-    e.viewportSize = RaceCameraFraming.viewport(height: viewportHeight, aspectRatio: aspect)
+    let baseHeight = aspect < 1.1 ? 1150.0 : 840.0
+    let secondID = e.racers.first(where: { $0.playerIndex == 1 })?.id
+    e.viewportSize = RaceCameraFraming.viewport(height: max(Session.sharedHeight, baseHeight), aspectRatio: aspect)
     if demo != 0 { e.updateDemo(dt: dt) }
-    else { e.update(dt: dt, input: RaceInput(steering: steering, brake: brake != 0, boost: boost != 0)) }
+    else {
+        e.update(dt: dt, input: RaceInput(steering: steering, brake: brake != 0, boost: boost != 0),
+                 secondInput: RaceInput(steering: secondSteering, brake: secondBrake != 0, boost: secondBoost != 0))
+    }
     guard let p = e.player else { return nil }
+    func elevation(_ car: RacerState) -> Double {
+        car.isFalling ? car.fallOriginElevation : e.track.elevation(at: car.position)
+    }
+    var cameraElevation = elevation(p)
+    var viewportHeight = baseHeight
+    if secondID != nil {
+        let subjects = e.cameraSubjects
+        cameraElevation = subjects.reduce(0.0) { $0 + elevation($1) } / Double(max(1, subjects.count))
+        let projected = subjects.map {
+            RaceCameraFraming.projectedPosition($0.position, elevation: elevation($0), cameraElevation: cameraElevation)
+        }
+        let required = RaceCameraFraming.requiredHeight(subjects: projected, center: e.cameraCenter,
+                                                         aspectRatio: aspect, baseHeight: baseHeight)
+        viewportHeight = RaceCameraFraming.advance(current: Session.sharedHeight, target: required, dt: dt, reduceMotion: reduceMotion != 0)
+        Session.sharedHeight = viewportHeight
+    }
     let pose = Session.cockpit.update(racer: p, track: e.track, dt: dt, reduceMotion: reduceMotion != 0, recoveryCount: e.recoveryCount(for: playerID))
     let phases = Session.phases
     let out = Session.frame
@@ -219,7 +269,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[3] = Double(e.roundNumber)
     out[4] = e.cameraCenter.x
     out[5] = e.cameraCenter.y
-    out[6] = (p.isFalling ? p.fallOriginElevation : e.track.elevation(at: p.position)) / 100
+    out[6] = cameraElevation / 100
     out[7] = viewportHeight / 100
     out[8] = pose.worldPosition.x
     out[9] = pose.worldPosition.y
@@ -234,18 +284,21 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[17] = ghost?.position.y ?? 0
     out[18] = ghost?.heading ?? 0
     out[19] = ghost.map { Session.elevation($0.position, track: e.track) + $0.jumpHeight * 0.65 } ?? 0
-    var events = 0
-    for event in e.drainEvents() where event.racerID == nil || event.racerID == playerID {
+    var events = 0, secondEvents = 0
+    for event in e.drainEvents() {
+        let bit: Int
         switch event.kind {
-        case .boost: events |= 1
-        case .collision: events |= 2
-        case .jump: events |= 4
-        case .fall: events |= 8
-        case .driftReward: events |= 16
-        case .finishedRacer: events |= 32
-        case .raceStarted: events |= 64
-        default: break
+        case .boost: bit = 1
+        case .collision: bit = 2
+        case .jump: bit = 4
+        case .fall: bit = 8
+        case .driftReward: bit = 16
+        case .finishedRacer: bit = 32
+        case .raceStarted: bit = 64
+        default: continue
         }
+        if event.racerID == nil || event.racerID == playerID { events |= bit }
+        if let secondID, event.racerID == secondID { secondEvents |= bit }
     }
     out[20] = Double(events)
     out[21] = Double(e.racers.count)
@@ -289,5 +342,14 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     let soundIndex = 24 + 27 * e.racers.count
     out[soundIndex] = tires.cutoff
     out[soundIndex + 1] = tires.volume
+    if secondID != nil {
+        let other = TireSound(racer: e.racers[1], track: e.track, phase: e.phase)
+        out[soundIndex + 2] = other.cutoff
+        out[soundIndex + 3] = other.volume
+    } else {
+        out[soundIndex + 2] = 400
+        out[soundIndex + 3] = 0
+    }
+    out[soundIndex + 4] = Double(secondEvents)
     return out
 }

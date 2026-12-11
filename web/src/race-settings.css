@@ -1,0 +1,12 @@
+.race-settings { margin-block: 8px; color: inherit; font-size: .925rem; }
+.race-settings summary { cursor: pointer; font-weight: 850; padding: 9px 0; }
+.race-settings summary:focus-visible { outline: 3px solid #009fff; outline-offset: 2px; }
+.race-settings label { display: flex; align-items: center; gap: .55rem; min-height: 38px; cursor: pointer; }
+.race-settings input { margin: 0; accent-color: #1754bd; cursor: pointer; }
+.race-settings input[type=checkbox] { width: 1.15rem; height: 1.15rem; flex: none; }
+.race-settings .mix-level { display:grid; grid-template-columns: minmax(0, 1fr) minmax(65px, 1.1fr) 3.75em; }
+.race-settings .mix-level span { text-align: end; font-variant-numeric: tabular-nums; }
+.race-settings input[type=range] { width: 100%; }
+@media (pointer:coarse) {
+  .race-settings label { min-height: 44px; }
+}
