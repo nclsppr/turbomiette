@@ -18,6 +18,15 @@ page.on('response',response=>{if(response.status()>=400)responses.push([response
 const url=new URL(site); url.searchParams.set('demo','1');
 const prefix=engineName+'-'+track+(url.searchParams.get('renderer') ? '-'+url.searchParams.get('renderer') : '');
 const report = {url:url.href, browser:engineName, version:browser.version(),track,autopilot:true};
+if (process.env.EXPECTED_REVISION) {
+  const check=new URL('revision.txt',url); check.searchParams.set('run',process.env.EXPECTED_REVISION);
+  for (let attempt=0; attempt<12; attempt++) {
+    const response=await fetch(check); report.revision=(await response.text()).trim();
+    if (response.ok && report.revision===process.env.EXPECTED_REVISION)break;
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  assert.equal(report.revision,process.env.EXPECTED_REVISION,'Expected deployment revision');
+}
 try {
   const opening=performance.now();
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});

@@ -121,15 +121,24 @@ final class RaceModesTests: XCTestCase {
                 let scale = hz / 30
                 let turnStart = (bedroom ? 105 : 126) * scale
                 var rewards: [RaceEvent] = []
+                var chargeAtReward: Double?
                 for frame in 0..<(turnStart + 32 * scale) {
                     let braking = (turnStart..<(turnStart + 12 * scale)).contains(frame)
                     let boost = (90 * scale..<(turnStart - 3 * scale)).contains(frame)
                     engine.update(dt: 1.0 / Double(hz), input: RaceInput(
                         steering: braking ? (bedroom ? -1 : 1) : 0, brake: braking, boost: boost))
-                    rewards += engine.drainEvents().filter { $0.kind == .driftReward }
+                    let earned = engine.drainEvents().filter { $0.kind == .driftReward }
+                    if !earned.isEmpty { chargeAtReward = engine.player?.boostCharge }
+                    rewards += earned
                 }
                 XCTAssertEqual(rewards.count, 1, "\(track.id) at \(hz) Hz")
-                XCTAssertEqual(try XCTUnwrap(rewards.first).intensity, 0.15, accuracy: 1e-8)
+                let gained = try XCTUnwrap(rewards.first).intensity
+                XCTAssertGreaterThan(gained, 0)
+                XCTAssertLessThanOrEqual(gained, 0.15 + 1e-8)
+                if gained < 0.15 - 1e-8 {
+                    XCTAssertEqual(try XCTUnwrap(chargeAtReward), 1, accuracy: 1e-8,
+                                   "A partial reward must fill the remaining gauge")
+                }
             }
         }
     }

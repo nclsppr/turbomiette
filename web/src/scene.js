@@ -1,3 +1,4 @@
+import {makeDriftSparks} from './drift-effect.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -167,7 +168,7 @@ export async function makeRaceRenderer(canvas) {
     const cockpit = models.get('cockpit');
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    current = { scene, cars, enclosures, marker, ghost, cockpit, gauges: cockpit && cockpitParts(cockpit),
+    current = { scene, cars, enclosures, marker, ghost, cockpit, sparks: makeDriftSparks(scene), gauges: cockpit && cockpitParts(cockpit),
       keyLight, trackID: state.track, player: state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
@@ -188,6 +189,7 @@ export async function makeRaceRenderer(canvas) {
     const aspect = resize();
     const { scene, cars, marker, ghost, keyLight, gauges } = current;
     const driverView = mode === 'cockpit', c = state.camera, player = state.racers[0];
+    current.sparks(player, dt, (state.events & 16) !== 0, reduced);
     current.enclosures.forEach(node => { node.visible = driverView; });
     if (current.cockpit) current.cockpit.visible = driverView;
     for (const racer of state.racers) {

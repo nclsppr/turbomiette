@@ -7,11 +7,11 @@ turbomiette_pbr_assets "$PWD"
 cache="$PWD/.build/web-model-export"
 mkdir -p "$cache"
 arch="$(uname -m)"
-xcrun swiftc -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
+xcrun swiftc -j 1 -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
     -target "$arch-apple-macos15.0" Sources/TurboMietteCore/*.swift \
     -emit-module-path "$cache/TurboMietteCore.swiftmodule" -o "$cache/libTurboMietteCore.dylib"
 art_sources=(Sources/TurboMiette/{ArtTexture,BedroomArt,CockpitArt,FirstPersonTrackArt,GarageArt,HouseholdMaterials,KitchenScene,LiquidSurfaces,MaliaCarArt,RacingCarPolish,StudioLighting,SurfaceMaterials,SurfaceTextureGeometry,ToySurfaceArt,TrackArtPolish,WorldArt}.swift)
-xcrun swiftc -O -whole-module-optimization -num-threads 2 -swift-version 6 -parse-as-library -D RACE_RENDER_CAPTURE -D WEB_ASSET_EXPORT \
+xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 -parse-as-library -D RACE_RENDER_CAPTURE -D WEB_ASSET_EXPORT \
     -target "$arch-apple-macos15.0" -I "$cache" -L "$cache" -lTurboMietteCore \
     -Xlinker -rpath -Xlinker "$cache" "${art_sources[@]}" scripts/export-web-models.swift -o "$cache/export"
 destination="${1:-web/public/models}"
@@ -24,7 +24,8 @@ mkdir -p "$destination"/{tracks,cars,cockpits,textures}
 for kind in tracks cars cockpits; do
     for model in "$cache/raw/$kind/"*.glb; do
         final="$destination/$kind/$(basename "$model")"
-        npm exec --yes --package=gltfpack@1.3.0 -- gltfpack -i "$model" -o "$final.tmp.glb" -tr -kn -mi -cc -ce ext -vp 16 -si 0.65 -se 0.0007
+        npm exec --yes --package=gltfpack@1.3.0 -- gltfpack -i "$model" -o "$final.tmp.glb" -tr -kn -cc -ce ext -vp 16 -si 0.65 -se 0.0007
+        if [[ "$kind" == tracks ]]; then node web/scripts/instance-track.mjs "$final.tmp.glb"; fi
         mv "$final.tmp.glb" "$final"
     done
 done

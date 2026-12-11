@@ -38,7 +38,9 @@ jobs:
       - name: Compare native and browser race replays
         run: npm --prefix web test
       - name: Bundle the web game
-        run: npm --prefix web run build
+        run: |
+          npm --prefix web run build
+          echo "$GITHUB_SHA" > web/dist/revision.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

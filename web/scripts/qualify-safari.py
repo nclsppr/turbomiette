@@ -1,0 +1,114 @@
+"""Drive the public Turbo Miette game with Apple's Safari WebDriver."""
+import json
+import os
+import platform
+import re
+import time
+from pathlib import Path
+from urllib.request import urlopen
+
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.safari.service import Service
+from selenium.webdriver.support.ui import WebDriverWait
+
+SITE = "https://nclsppr.github.io/turbomiette/"
+OUTPUT = Path(".build/safari-public-race")
+
+
+def wait_for_deployment(expected):
+    # Pages may finish the deployment before its edge serves the new revision.
+    last = None
+    for attempt in range(12):
+        try:
+            with urlopen(f"{SITE}revision.txt?expected={expected}&retry={attempt}", timeout=5) as response:
+                last = response.read(64).decode().strip()
+            if last == expected:
+                return
+        except OSError as error:
+            last = str(error)
+        time.sleep(3)
+    raise RuntimeError(f"Expected Pages revision {expected}, received {last}")
+
+
+def qualify(driver, report):
+    driver.set_window_size(1024, 720)
+    driver.set_page_load_timeout(90)
+    driver.get(report["url"])
+    # All interactions use ordinary frontend actions. The demo supplies only driving input.
+    wait = WebDriverWait(driver, 90)
+    wait.until(lambda wd: wd.find_element(By.ID, "go").text == "Prendre le départ")
+    driver.find_element(By.CSS_SELECTOR, '#drivers [data-id="lola"]').click()
+    driver.find_element(By.CSS_SELECTOR, '#tracks [data-id="breakfast"]').click()
+    sound = driver.find_element(By.ID, "sound")
+    if sound.is_selected():
+        sound.click()
+    driver.save_screenshot(str(OUTPUT / "garage.png"))
+    started = time.monotonic()
+    driver.find_element(By.ID, "go").click()
+    wait.until(lambda wd: wd.find_element(By.ID, "hud-lap").text == "Tour 1/3")
+    report["clickToGridSeconds"] = round(time.monotonic() - started, 3)
+    report["backend"] = driver.find_element(By.ID, "race").get_attribute("data-backend")
+    if not report["backend"]:
+        raise RuntimeError("The live race did not report its renderer")
+    driver.find_element(By.ID, "pause").click()
+    wait.until(lambda wd: wd.find_element(By.ID, "panel-title").text == "En pause")
+    paused = driver.find_element(By.ID, "hud-time").text
+    time.sleep(0.5)
+    assert driver.find_element(By.ID, "hud-time").text == paused, "Clock advanced during pause"
+    driver.find_element(By.CSS_SELECTOR, "#panel-actions button").click()
+    driver.find_element(By.ID, "camera").click()
+    wait.until(lambda wd: wd.find_element(By.ID, "minimap").is_displayed())
+    driver.save_screenshot(str(OUTPUT / "cockpit.png"))
+    driver.find_element(By.ID, "camera").click()
+    laps = {"Tour 1/3"}
+
+    def complete(wd):
+        lap, title, error = wd.execute_script("""
+          return ['hud-lap','panel-title','status'].map(id=>document.getElementById(id).innerText);
+        """)
+        if error and wd.find_element(By.ID, "status").is_displayed():
+            raise RuntimeError(error)
+        laps.add(lap)
+        return title == "Résultat de la manche"
+
+    WebDriverWait(driver, 360, poll_frequency=1).until(complete)
+    rows = [e.text for e in driver.find_elements(By.CSS_SELECTOR, "#panel-body ol:first-of-type li")]
+    assert laps == {"Tour 1/3", "Tour 2/3", "Tour 3/3"}, laps
+    assert len(rows) == 4 and any(re.search(r"Lola Pop.*[0-9]+:[0-9]{2}\.[0-9]{2}", row) for row in rows), rows
+    driver.save_screenshot(str(OUTPUT / "classement.png"))
+    report.update(laps=sorted(laps), results=rows, clickToResultsSeconds=round(time.monotonic() - started, 3))
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    revision = os.environ["PUBLISHED_SHA"]
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("PUBLISHED_SHA must be a full Git commit")
+    driver = None
+    report = {"url": SITE + "?demo=1", "expectedRevision": revision, "macOS": platform.mac_ver()[0], "pass": False}
+    try:
+        wait_for_deployment(revision)
+        report["servedRevision"] = revision
+        driver = webdriver.Safari(service=Service(executable_path="/usr/bin/safaridriver"))
+        report["browser"] = driver.capabilities["browserName"]
+        report["browserVersion"] = driver.capabilities["browserVersion"]
+        qualify(driver, report)
+        report["pass"] = True
+    except Exception as error:
+        report["error"] = str(error)
+        if driver is not None:
+            try:
+                driver.save_screenshot(str(OUTPUT / "failure.png"))
+                report["visibleText"] = driver.find_element(By.TAG_NAME, "body").text
+            except Exception:
+                pass
+        raise
+    finally:
+        (OUTPUT / "course.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        if driver is not None:
+            driver.quit()
+
+
+if __name__ == "__main__":
+    main()

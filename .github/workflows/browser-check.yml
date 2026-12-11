@@ -1,0 +1,43 @@
+name: Published browser race
+on:
+  workflow_run:
+    workflows: ["Turbo Miette Web"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  race:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - name: Install browser
+        working-directory: web
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Race three laps on the published site
+        env:
+          EXPECTED_REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: xvfb-run -a node web/scripts/qualify-browser.mjs 'https://nclsppr.github.io/turbomiette/?renderer=webgl2' ${{ matrix.browser }} .build/browser-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-race-${{ matrix.browser }}
+          path: .build/browser-qa/
+          include-hidden-files: true
+          retention-days: 14
