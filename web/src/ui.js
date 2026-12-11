@@ -129,6 +129,12 @@ function renderState(s) {
   byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
   byId('hud-lap').textContent = 'Tour ' + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
   byId('hud-gate').textContent = (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
+  const circuit = catalog.tracks.find(track => track.id === s.track);
+  const target = s.nextGate ? circuit.checkpoints[s.nextGate - 1] : circuit.finish;
+  const car = s.racers[0];
+  const dx = target.x - car.x, dy = target.y - car.y;
+  const angle = selectedCamera === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
+  byId('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
   drawMinimap?.(s, selectedCamera === 'cockpit');
   byId('hud-time').textContent = timeText(s.roundTime);
   byId('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';

@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: apple-modes-${{ github.ref }}
-  cancel-in-progress: true
+  # Let a simulator already driving a complete race finish and publish its result.
+  cancel-in-progress: false
 
 jobs:
   ios-race-modes:

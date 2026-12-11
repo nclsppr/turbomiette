@@ -15,3 +15,5 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 @media(prefers-reduced-motion:no-preference){.boost-meter.earned meter{transform:scaleY(1.5)}}
 @media(pointer:coarse) and (max-width:640px){.drivers{grid-template-columns:repeat(4,1fr)}.drivers button{aspect-ratio:auto;height:44px}.drivers img{object-position:center 34%}}
 #race[data-camera=cockpit] .boost-meter{top:max(62px,calc(env(safe-area-inset-top) + 60px));bottom:auto;left:max(12px,env(safe-area-inset-left));transform:none}
+.next-gate { display: inline-flex; gap: .3em; align-items: center; color: var(--yellow); }
+#gate-arrow { display: inline-grid; place-content: center; width: 1.1em; height: 1.1em; font-size: 1.1em; line-height: 1; }

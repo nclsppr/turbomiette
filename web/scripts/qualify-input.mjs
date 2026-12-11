@@ -7,10 +7,12 @@ import {join} from 'node:path';
 const [site, dir] = process.argv.slice(2);
 if (!site || !dir) throw new Error('Expected site URL and evidence directory');
 const url=new URL(site);url.searchParams.delete('demo');
+if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
 const browser=await chromium.launch({channel:'chrome', args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
 await mkdir(dir,{recursive:true});
 try {
-  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+  const viewport = process.env.BROWSER_QA_SOFTWARE ? {width:640,height:420} : {width:844,height:390};
+  const page=await browser.newPage({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:1});
   await page.goto(url.href);
   await page.getByRole('button',{name:'Malia Doux',exact:true}).click();
   await page.getByRole('button',{name:'Dodo Rodéo',exact:true}).click();
@@ -28,6 +30,10 @@ try {
   async function touch(names, type='touchStart') {
     await session.send('Input.dispatchTouchEvent',{type,touchPoints:names.map(name=>buttons[name])});
   }
+  await touch(['left']); await touch(['left','brake']);
+  await page.waitForFunction(()=>['left','brake'].every(name=>document.querySelector('[data-input="'+name+'"]').classList.contains('is-held')));
+  await touch([], 'touchEnd');
+  await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===0);
   await touch(['left']); await touch(['left','boost']);
   await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===2 && document.getElementById('meter').value<.82,null,{timeout:15000});
   const chargeAfterTouch=await page.locator('#meter').evaluate(el=>el.value);
@@ -48,6 +54,6 @@ try {
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('button',{name:'Retour au garage'}).click();
   assert.equal(await page.locator('#pilot-name').textContent(),'Malia Doux');
-  const result={version:browser.version(),url:url.href,viewport:'844x390',track:'unicorn-bedroom',driver:'malia',demo:false,chargeAfterTouch,keyboardBoost:true,pauseFrozen:true,cockpitVisible:true};
+  const result={version:browser.version(),url:url.href,viewport,track:'unicorn-bedroom',driver:'malia',demo:false,steerAndBrake:true,chargeAfterTouch,keyboardBoost:true,pauseFrozen:true,cockpitVisible:true};
   await writeFile(join(dir,'mobile-input.json'),JSON.stringify(result,null,2)+'\n'); console.log(result);
 } finally { await browser.close(); }

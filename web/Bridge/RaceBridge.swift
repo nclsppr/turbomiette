@@ -180,8 +180,8 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     let aspect = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 1.65
     let viewportHeight = aspect < 1.1 ? 1150.0 : 840.0
     e.viewportSize = RaceCameraFraming.viewport(height: viewportHeight, aspectRatio: aspect)
-    let input = demo != 0 ? e.demoInput(for: playerID) : RaceInput(steering: steering, brake: brake != 0, boost: boost != 0)
-    e.update(dt: dt, input: input)
+    if demo != 0 { e.updateDemo(dt: dt) }
+    else { e.update(dt: dt, input: RaceInput(steering: steering, brake: brake != 0, boost: boost != 0)) }
     guard let p = e.player else { return nil }
     let pose = Session.cockpit.update(racer: p, track: e.track, dt: dt, reduceMotion: reduceMotion != 0, recoveryCount: e.recoveryCount(for: playerID))
     let phases = Session.phases

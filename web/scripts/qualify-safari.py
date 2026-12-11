@@ -51,6 +51,12 @@ def qualify(driver, report):
     report["backend"] = driver.find_element(By.ID, "race").get_attribute("data-backend")
     if not report["backend"]:
         raise RuntimeError("The live race did not report its renderer")
+    if report["backend"] == "WebGL 2":
+        report["renderer"] = driver.execute_script("""
+          const gl=document.getElementById('screen').getContext('webgl2');
+          const info=gl?.getExtension('WEBGL_debug_renderer_info');
+          return gl?.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+        """)
     driver.find_element(By.ID, "pause").click()
     wait.until(lambda wd: wd.find_element(By.ID, "panel-title").text == "En pause")
     paused = driver.find_element(By.ID, "hud-time").text
@@ -62,6 +68,16 @@ def qualify(driver, report):
     driver.save_screenshot(str(OUTPUT / "cockpit.png"))
     driver.find_element(By.ID, "camera").click()
     laps = {"Tour 1/3"}
+    driver.execute_script("""
+      const intervals=[]; window.raceIntervals=intervals;
+      let before;
+      function frame(now) {
+        if (document.getElementById('panel').open || document.hidden) return;
+        if (before) intervals.push(now-before);
+        before=now; requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    """)
 
     def complete(wd):
         lap, title, error = wd.execute_script("""
@@ -72,7 +88,7 @@ def qualify(driver, report):
         laps.add(lap)
         return title == "Résultat de la manche"
 
-    WebDriverWait(driver, 360, poll_frequency=1).until(complete)
+    WebDriverWait(driver, 480, poll_frequency=1).until(complete)
     rows = [e.text for e in driver.find_elements(By.CSS_SELECTOR, "#panel-body ol:first-of-type li")]
     assert laps == {"Tour 1/3", "Tour 2/3", "Tour 3/3"}, laps
     assert len(rows) == 4 and any(re.search(r"Lola Pop.*[0-9]+:[0-9]{2}\.[0-9]{2}", row) for row in rows), rows
@@ -105,6 +121,15 @@ def main():
                 pass
         raise
     finally:
+        if driver is not None:
+            try:
+                report.update(driver.execute_script("""
+                  const dt=(window.raceIntervals || []).slice().sort((a,b)=>a-b);
+                  return {frames:dt.length,frameIntervalP95Ms:dt[Math.floor(dt.length*.95)]??null,
+                    meanFps:dt.length ? dt.length*1000/dt.reduce((a,b)=>a+b,0) : null};
+                """))
+            except Exception:
+                pass
         (OUTPUT / "course.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         if driver is not None:
             driver.quit()

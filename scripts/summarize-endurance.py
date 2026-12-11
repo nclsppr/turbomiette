@@ -27,6 +27,7 @@ if current:
     groups.append(current)
 segments = []
 frames = []
+validated = []
 with tempfile.TemporaryDirectory() as temp:
     file = Path(temp)/'layer.log'
     for index, group in enumerate(groups, 1):
@@ -40,6 +41,8 @@ with tempfile.TemporaryDirectory() as temp:
         # Gaps between disappearing and newly created layers have no presented-frame data.
         samples = [dict(presentIntervalMS=interval, gpuDurationMS=gpu) for row in rows for interval,gpu in row['pairs']]
         frames.extend(samples)
+        continuous = not counters.startswith('HUD counters are discontinuous')
+        if continuous: validated.extend(samples)
         segments.append(dict(layer=index, reportedBatches=len(rows), samples=len(samples), counterValidation=counters))
 def distribution(samples):
     present = [v['presentIntervalMS'] for v in samples]; gpu = [v['gpuDurationMS'] for v in samples]
@@ -47,7 +50,9 @@ def distribution(samples):
                 meanPresentedFPS=round(1000*len(samples)/sum(present),2),
                 presentP50MS=round(metal.percentile(present,.5),2),
                 presentP95MS=round(metal.percentile(present,.95),2),
-                gpuP95MS=round(metal.percentile(gpu,.95),2),
+                gpuPositiveSamples=sum(x>0 for x in gpu),
+                gpuPositiveP95MS=(round(metal.percentile([x for x in gpu if x>0],.95),2)
+                                  if any(x>0 for x in gpu) else None),
                 over33msPercent=round(100*sum(v>33 for v in present)/len(present),2))
 result = {k:v for k,v in data.items() if k != 'samples'}
 result['observedTrackIDs'] = sorted({s['track'] for s in data['samples']})
@@ -55,5 +60,7 @@ result['thermalSamples'] = {str(n):sum(s['thermal']==n for s in data['samples'])
 result['sampledFootprintMiB'] = [s['footprintMiB'] for s in data['samples']]
 result['metalLayers'] = segments
 if frames: result['presented'] = distribution(frames)
+if validated: result['counterValidatedSubset'] = distribution(validated)
+result['scope'] = 'Observed HUD interval pairs. View recreation starts a new counter; gaps between layers are excluded. The counter-validated subset also excludes segments with discontinuous batch counters.'
 args.out.parent.mkdir(parents=True,exist_ok=True)
 args.out.write_text(json.dumps(result,indent=2)+'\n')

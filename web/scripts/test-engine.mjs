@@ -16,9 +16,16 @@ for (const reference of references) {
   const track = engine.catalog.tracks[reference.track].id;
   engine.start({ track, driver: 'lola', seed: 42 });
   const samples = [];
+  const passages = reference.passages.map(() => []);
   let state;
   for (let tick = 1; tick <= 90000; tick++) {
     state = engine.step(1 / 60, {}, 1.65, true, true);
+    for (const [i, racer] of state.racers.entries()) {
+      const last = passages[i].at(-1);
+      if (!last || last[1] !== racer.laps || last[2] !== racer.gates) {
+        passages[i].push([tick, racer.laps, racer.gates]);
+      }
+    }
     if ([200, 300, 450].includes(tick)) {
       const player = state.racers[0];
       samples.push([player.x, player.y, player.heading, player.laps, player.gates]);
@@ -29,17 +36,27 @@ for (const reference of references) {
     samples[i].forEach((value, j) => assert.ok(Math.abs(value - reference.timeline[i][j]) < 0.001, track + ' early trajectory'));
   }
   assert.equal(state.results.length, 4, track + ' results');
+  for (const [i, expected] of reference.passages.entries()) {
+    assert.equal(passages[i].length, expected.length, track + ' number of gate passages');
+    for (const [n, [tick, lap, gate]] of expected.entries()) {
+      const [actualTick, actualLap, actualGate] = passages[i][n];
+      assert.deepEqual([actualLap, actualGate], [lap, gate], track + ' gate order');
+      assert.ok(Math.abs(actualTick - tick) <= 1, track + ' gate time');
+    }
+  }
   assert.deepEqual(state.results.map(r => [r.id, r.rank, r.isDNF]), reference.results.map(r => [r.id, r.rank ?? null, r.isDNF]));
   for (const [i, racer] of state.results.entries()) {
     if (racer.finishTime !== null) assert.ok(Math.abs(racer.finishTime - reference.results[i].finishTime) <= 1 / 60, track + ' finish time');
   }
-  console.log(track + ' · native/WASM trajectory and three-lap ranking matched');
+  engine.start({ track, driver: 'lola', seed: 42 });
+  assert.deepEqual(finishRound(.25).results, state.results, track + ' demo at 4 Hz vs 60 Hz');
+  console.log(track + ' · native/WASM trajectory, every gate and three-lap ranking matched');
 }
 
-function finishRound() {
+function finishRound(dt = 1 / 60) {
   let state;
   for (let tick = 0; tick < 90000; tick++) {
-    state = engine.step(1 / 60, {}, 1.65, true, true);
+    state = engine.step(dt, {}, 1.65, true, true);
     if (state.phase === 'roundOver' || state.phase === 'finished') return state;
   }
   throw new Error('The autopilot did not finish its race.');

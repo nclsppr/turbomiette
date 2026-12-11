@@ -179,6 +179,42 @@ enum ToySurfaceArt {
                 parent.addChild(panel)
             }
         }
+        // One batch of short, arched stitches. The ends enter the cotton and
+        // the raised center catches light from wheel height without a new collider.
+        var points: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], indices: [UInt32] = []
+        func stitch(x: Float, z: Float, height: Float, alongX: Bool) {
+            let origin = center + SIMD3<Float>(x, height, z)
+            let axis: SIMD3<Float> = alongX ? [1, 0, 0] : [0, 0, -1]
+            let side: SIMD3<Float> = alongX ? [0, 0, 1] : [1, 0, 0]
+            let first = UInt32(points.count)
+            points += [origin - axis * 0.051, origin + side * 0.0105,
+                       origin + [0, 0.010, 0], origin - side * 0.0105, origin + axis * 0.051]
+            normals += [[0, 1, 0], simd_normalize(side + [0, 1, 0]), [0, 1, 0],
+                        simd_normalize(-side + [0, 1, 0]), [0, 1, 0]]
+            for i: UInt32 in [0,1,2, 0,2,3, 1,4,2, 2,4,3] { indices.append(first + i) }
+        }
+        for row in 0..<8 {
+            for col in 0..<5 {
+                let x = Float(col - 2) * 1.42, z = Float(row) * 1.38 - 4.86
+                for index in 0..<9 {
+                    let along = (Float(index) + 0.5) / 9
+                    let edge: Float = 0.025
+                    let height = 0.026 + 0.031 * sin(Float.pi * edge) * sin(Float.pi * along)
+                    stitch(x: x + (along - 0.5) * 1.42, z: z + (edge - 0.5) * 1.38,
+                           height: height, alongX: true)
+                    stitch(x: x + (edge - 0.5) * 1.42, z: z + (along - 0.5) * 1.38,
+                           height: height, alongX: false)
+                }
+            }
+        }
+        var thread = MeshDescriptor(name: "Raised running stitches")
+        thread.positions = .init(points); thread.normals = .init(normals); thread.primitives = .triangles(indices)
+        if let seam = try? MeshResource.generate(from: [thread]) {
+            let cotton = HouseholdMaterials.material(kind: .fabric, color: 0xDABEA9, roughness: 0.88)
+            let sewn = ModelEntity(mesh: seam, materials: [cotton])
+            sewn.name = "Cotton topstitching"
+            parent.addChild(sewn)
+        }
     }
 
     private struct PaintRandom {

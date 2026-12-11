@@ -157,17 +157,16 @@ final class GameSession: ObservableObject {
         var steering = (steerLeft || keys.contains(123) || keys.contains(0) || keys.contains(12) || key(.leftArrow) || key(.keyA) || key(.keyQ) ? 1.0 : 0)
             - (steerRight || keys.contains(124) || keys.contains(2) || key(.rightArrow) || key(.keyD) ? 1.0 : 0)
         if let pad, abs(pad.leftThumbstick.xAxis.value) > 0.1 { steering = -Double(pad.leftThumbstick.xAxis.value) }
-        var input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift) || (pad?.buttonB.isPressed ?? false), boost: boosting || keys.contains(49) || key(.spacebar) || (pad?.buttonA.isPressed ?? false))
-        if demo, let player = engine.racers.first(where: \.isPlayer) { input = engine.demoInput(for: player.id) }
+        let input = RaceInput(steering: steering, brake: braking || keys.contains(56) || key(.leftShift) || (pad?.buttonB.isPressed ?? false), boost: boosting || keys.contains(49) || key(.spacebar) || (pad?.buttonA.isPressed ?? false))
         var second = RaceInput(steering: (secondLeft || keys.contains(38) || key(.keyJ) ? 1 : 0) - (secondRight || keys.contains(40) || key(.keyL) ? 1 : 0), brake: secondBrake || keys.contains(46) || key(.keyM), boost: secondBoost || keys.contains(45) || key(.keyN))
         if let pad2 {
             if abs(pad2.leftThumbstick.xAxis.value) > 0.1 { second.steering = -Double(pad2.leftThumbstick.xAxis.value) }
             second.boost = second.boost || pad2.buttonA.isPressed
             second.brake = second.brake || pad2.buttonB.isPressed
         }
-        if demo, let player = engine.racers.first(where: { $0.playerIndex == 1 }) { second = engine.demoInput(for: player.id) }
         if EnduranceProfile.enabled { EnduranceProfile.shared.frame(dt: rawDT, engine: engine) }
-        engine.update(dt: dt, input: input, secondInput: second)
+        if demo { engine.updateDemo(dt: dt) }
+        else { engine.update(dt: dt, input: input, secondInput: second) }
         world.sync(engine: engine, dt: dt)
         let count = Int(ceil(engine.phaseTime))
         if engine.phase == .countdown && count != lastCountdown { lastCountdown = count; audio.play(effect: .countdown) }

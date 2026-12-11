@@ -19,13 +19,19 @@ if (engineName === 'firefox' && process.env.BROWSER_QA_SOFTWARE) {
   launch.firefoxUserPrefs = {'webgl.force-enabled':true,'webgl.disabled':false};
 }
 const browser = await web.launch(launch);
-const page = await browser.newPage({viewport:{width:960,height:620},deviceScaleFactor:1});
-const faults=[],responses=[];
+const viewport = process.env.BROWSER_QA_SOFTWARE ? {width:640,height:420} : {width:960,height:620};
+const page = await browser.newPage({viewport,deviceScaleFactor:1});
+const faults=[],responses=[],graphicsMessages=[];
+page.on('console',message=>{
+  if (['error','warning'].includes(message.type()) && /webgl|webgpu|swiftshader|context lost|shader/i.test(message.text())
+      && graphicsMessages.length<12) graphicsMessages.push(message.text().slice(0,350));
+});
 page.on('pageerror',error=>faults.push(error.message));
 page.on('response',response=>{if(response.status()>=400)responses.push([response.status(),new URL(response.url()).pathname]);});
 const url=new URL(site); url.searchParams.set('demo','1');
+if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
 const prefix=engineName+'-'+track+(url.searchParams.get('renderer') ? '-'+url.searchParams.get('renderer') : '');
-const report = {url:url.href, browser:engineName, version:browser.version(),track,autopilot:true};
+const report = {url:url.href, browser:engineName, version:browser.version(),track,autopilot:true,viewport:page.viewportSize(),softwareRequested:!!process.env.BROWSER_QA_SOFTWARE};
 if (process.env.EXPECTED_REVISION) {
   const check=new URL('revision.txt',url); check.searchParams.set('run',process.env.EXPECTED_REVISION);
   for (let attempt=0; attempt<12; attempt++) {
@@ -48,9 +54,26 @@ try {
   await page.locator('#sound').uncheck();
   await page.screenshot({path:join(directory,prefix+'-garage.png')});
   const departure=performance.now();
+  await page.evaluate(()=>{
+    const lap=document.getElementById('hud-lap');
+    window.observedLaps=new Set();
+    new MutationObserver(()=>{if (lap.textContent) window.observedLaps.add(lap.textContent);})
+      .observe(lap,{childList:true});
+  });
   await go.click();
   await page.waitForFunction(()=>!document.getElementById('race').hidden && /^Tour /.test(document.getElementById('hud-lap').textContent) && !document.getElementById('signal').textContent,{},{timeout:120000});
   report.clickToGoMs=Math.round(performance.now()-departure);
+  report.graphics=await page.evaluate(async()=>{
+    const backend=document.getElementById('race').dataset.backend;
+    if (backend==='WebGL 2') {
+      const gl=document.getElementById('screen').getContext('webgl2');
+      const info=gl?.getExtension('WEBGL_debug_renderer_info');
+      return {backend,renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl?.getParameter(gl.RENDERER)};
+    }
+    const adapter=await navigator.gpu?.requestAdapter();
+    return {backend,renderer:adapter?.info?.description||adapter?.info?.architecture||adapter?.info?.vendor};
+  });
+  console.log('Active race:',JSON.stringify(report.graphics),'first driving frame',report.clickToGoMs,'ms');
   await page.keyboard.down('ArrowLeft'); await page.keyboard.down('Shift'); await page.waitForTimeout(125);
   await page.keyboard.up('Shift'); await page.keyboard.up('ArrowLeft');
   await page.getByRole('button',{name:'Pause',exact:true}).click();
@@ -72,11 +95,14 @@ try {
     requestAnimationFrame(frame);
   });
   await page.screenshot({path:join(directory,prefix+'-race.png')});
-  await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).waitFor({timeout:240000});
+  const finishTimeout = process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000;
+  await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).waitFor({timeout:finishTimeout});
   const rows=await page.locator('#panel-body ol').first().locator('li').allTextContents();
   assert.equal(rows.length,4); assert(rows.some(row=>row.startsWith('Lola Pop') && !row.includes('Abandon')));
   assert.equal(await page.locator('#hud-lap').textContent(),'Tour 3/3');
   report.results=rows;
+  report.laps=await page.evaluate(()=>[...window.observedLaps]);
+  assert.deepEqual(report.laps,['Tour 1/3','Tour 2/3','Tour 3/3']);
   Object.assign(report,await page.evaluate(()=>{
     const dt=[...window.raceIntervals].sort((a,b)=>a-b);
     const resources=performance.getEntriesByType('resource');
@@ -87,7 +113,7 @@ try {
   assert.deepEqual(faults,[]); assert.deepEqual(responses,[]);
   report.pass=true; console.log(JSON.stringify(report));
 } finally {
-  if(!report.pass) {report.errors=faults;report.failedResponses=responses;report.status=await page.locator('body').innerText().catch(()=>null);await page.screenshot({path:join(directory,prefix+'-failure.png')}).catch(()=>{});}
+  if(!report.pass) {report.graphicsMessages=graphicsMessages;report.errors=faults;report.failedResponses=responses;report.status=await page.locator('body').innerText().catch(()=>null);await page.screenshot({path:join(directory,prefix+'-failure.png')}).catch(()=>{});}
   await writeFile(join(directory,prefix+'.json'),JSON.stringify(report,null,2)+'\n');
   await browser.close();
 }

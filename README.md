@@ -46,3 +46,17 @@ open .build/xcode-macos/Build/Products/Debug/TurboMiette.app
 ```
 
 Le jeu utilise RealityKit, SwiftUI et AVAudioEngine sur Apple. Le navigateur affiche les modèles exportés de RealityKit avec Three.js et exécute le moteur Swift en WebAssembly. Le jeu fonctionne sans compte. [Direction artistique](docs/ART-DIRECTION.md) · [Sources des matériaux](docs/TEXTURE-SOURCES.json) · [Protocole de vérification](docs/APPLE-WEB.md)
+
+## Voir la différence
+
+Retrouve les trois circuits avec la même voiture, la même graine et les mêmes cadrages. Les deux clips suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
+
+## Résultats mesurés
+
+| Essai | Résultat |
+| --- | --- |
+| Mac M1 Pro, RealityKit, vue aérienne | 15 min 06 s dans les trois pièces, 77,7 images/s sur les intervalles Metal observés, 16,67 ms au 95ᵉ percentile. Pic de 778 Mio, état thermique nominal. |
+| Chrome 158 sur M1 Pro, WebGPU, profil allégé, serveur local | Trois tours en cuisine à 960 × 620. Moyenne de 59,5 images/s, intervalle de 16,7 ms au 95ᵉ percentile. |
+| iPad Pro M4 physique | L’appareil jumelé demande son code avant installation. La mesure sur iPad reste ouverte. |
+
+Les relevés précisent l’exécutable, la caméra, le navigateur et les conditions de chaque essai. [Mesures et protocole](docs/proofs/VALIDATION.md)

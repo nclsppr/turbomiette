@@ -72,6 +72,7 @@ public final class RaceEngine {
         return aiInput(for: racer)
     }
     private var accumulator: Double = 0
+    private var demoAccumulator: Double = 0
     private let fixedStep = 1.0 / 120.0
     private var randomState: UInt64
     private struct Recovery {
@@ -124,6 +125,20 @@ public final class RaceEngine {
         }
     }
 
+    /// Sample the demonstration driver at 60 Hz even when rendering stalls.
+    /// Each sample still drives two normal 120 Hz physics steps.
+    public func updateDemo(dt: Double) {
+        guard !paused, dt.isFinite, dt > 0 else { return }
+        let interval = 2 * fixedStep
+        demoAccumulator += min(dt, 0.25)
+        while demoAccumulator + 1e-10 >= interval {
+            demoAccumulator -= interval
+            let first = demoInput(for: racers[0].id)
+            let second = racers.first { $0.playerIndex == 1 }.map { demoInput(for: $0.id) }
+            update(dt: interval, input: first, secondInput: second)
+        }
+    }
+
     public func startNextRound() {
         if mode == .timeTrial {
             guard phase == .finished else { return }
@@ -164,6 +179,7 @@ public final class RaceEngine {
         recoveryCounts.removeAll()
         rejoinProtection.removeAll()
         accumulator = 0
+        demoAccumulator = 0
         if mode == .timeTrial {
             referenceGhost = personalGhost
             recorder = GhostRecorder()
