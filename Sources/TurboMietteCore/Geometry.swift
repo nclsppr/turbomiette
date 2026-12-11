@@ -62,8 +62,13 @@ public struct TrackObstacle: Identifiable, Sendable {
     public let center: TMVector
     public let size: TMVector
     public let rotation: Double
-    public init(id: String, kind: ObstacleKind, center: TMVector, size: TMVector, rotation: Double = 0) {
+    public enum Footprint: Sendable { case rectangle, ellipse }
+    public let footprint: Footprint
+
+    public init(id: String, kind: ObstacleKind, center: TMVector, size: TMVector, rotation: Double = 0,
+                footprint: Footprint? = nil) {
         self.id = id; self.kind = kind; self.center = center; self.size = size; self.rotation = rotation
+        self.footprint = footprint ?? (kind.hasRoundFootprint ? .ellipse : .rectangle)
     }
 }
 

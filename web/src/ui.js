@@ -15,7 +15,8 @@ const keys = new Set(), pointers = new Map();
 let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey, gamepadFrame;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
 let boostPulseUntil = 0;
-let priorPadPause = false, priorPadCamera = false, priorPadConnected = false;
+let activePad, waitingForPad = false, priorMenus = new Set(), priorPadCamera = false;
+let pauseAfterLoad = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
 }
@@ -177,30 +178,37 @@ function finish(s) {
     content.push(leaderboard(s.standings.map(r => (r.name || driverName(r.id)) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
   }
   const title = trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
-  const advance = async () => {
-    closePanel();
-    try { if (canContinue || free) { await engine.nextRound(); } else { await start(); } }
-    catch (e) { raceError(e); }
-  };
+  const advance = () => start(canContinue || free);
   showPanel('results', title, content, [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]]);
 }
 function renderState(s) {
   lastState = s; if (!racing) return;
   race.dataset.backend = s.backend;
-  race.dataset.camera = selectedCamera;
+  race.dataset.camera = s.cameraMode;
+  const camera = byId('camera');
+  if (s.cockpitUnavailable) {
+    selectedCamera = 'overhead';
+    camera.textContent = 'Réessayer';
+    camera.title = 'Vue pilote indisponible. Réessayer.';
+  } else if (camera.title) {
+    camera.textContent = 'Vue';
+    camera.removeAttribute('title');
+  }
   const trial = byId('mode').value === 'timeTrial';
   byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
   byId('hud-lap').textContent = (s.mode === 'freeLaps' ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
   const car = s.racers[0];
-  const courseTarget = (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
+  const finishResult = car.finished && s.results.find(result => result.id === car.id);
+  const courseTarget = finishResult ? 'Arrivé' : (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
   byId('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;
   const circuit = catalog.tracks.find(track => track.id === s.track);
   const target = s.nextGate ? circuit.checkpoints[s.nextGate - 1] : circuit.finish;
   const dx = target.x - car.x, dy = target.y - car.y;
-  const angle = selectedCamera === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
+  const angle = s.cameraMode === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
+  byId('gate-arrow').style.visibility = finishResult ? 'hidden' : '';
   byId('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
-  drawMinimap?.(s, selectedCamera === 'cockpit');
-  byId('hud-time').textContent = timeText(s.roundTime);
+  drawMinimap?.(s, s.cameraMode === 'cockpit');
+  byId('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
   byId('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
   const charge = car.boost;
   const labels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
@@ -229,19 +237,51 @@ function clearInput() {
   document.querySelectorAll('.is-held').forEach(b=>b.classList.remove('is-held'));
   engine?.setInput({steering:0,brake:false,boost:false});
 }
+function connectedPads() {
+  try { return [...(navigator.getGamepads?.() || [])].filter(pad => pad && pad.connected !== false); }
+  catch { return []; }
+}
+const padKey = pad => pad.index + '/' + pad.id;
+const menusDown = pads => new Set(pads.filter(pad => pad.buttons[9]?.pressed).map(padKey));
+const driving = pad => Math.abs(pad.axes[0] || 0) > .13 || [0,1,3,14,15].some(i => pad.buttons[i]?.pressed);
+function padLost() {
+  activePad = undefined; priorPadCamera = false; waitingForPad = true;
+  priorMenus = menusDown(connectedPads());
+  if (modalKind === 'pause') showPause();
+  else pauseRace();
+}
+window.addEventListener('gamepaddisconnected', event => {
+  if (racing && activePad === padKey(event.gamepad)) padLost();
+});
 function updateInput() {
-  if (!engine || !racing) return;
-  const pending = new Set([...keys,...pointers.values()]);
-  let pad;
-  try { pad = [...(navigator.getGamepads?.() || [])].find(Boolean); } catch {}
-  const menuDown = !!pad?.buttons[9]?.pressed;
-  const menuPressed = menuDown && !priorPadPause; priorPadPause = menuDown;
+  if (!engine || !racing || starting) return;
+  const pads = connectedPads();
+  const previous = priorMenus;
+  priorMenus = menusDown(pads);
+  const pressedMenu = pad => priorMenus.has(padKey(pad)) && !previous.has(padKey(pad));
+  let pad = pads.find(p => padKey(p) === activePad);
+  if (activePad && !pad) { padLost(); return; }
+  if (panel.open && modalKind !== 'pause') return;
+  if (!pad) {
+    // Never inherit another player's held controls after a disconnect. A fresh
+    // Menu press with the stick released explicitly claims the replacement.
+    pad = waitingForPad ? pads.find(p => pressedMenu(p) && !driving(p))
+      : pads.find(p => pressedMenu(p) || driving(p));
+    if (pad) {
+      activePad = padKey(pad);
+      if (waitingForPad) {
+        waitingForPad = false;
+        if (paused) resume();
+        return;
+      }
+    }
+  }
+  const menuPressed = pad && pressedMenu(pad);
   if (paused || panel.open) {
     if (modalKind === 'pause' && menuPressed) resume();
     return;
   }
-  if (!pad && priorPadConnected) { priorPadConnected = false; pauseRace(); return; }
-  priorPadConnected = !!pad;
+  const pending = new Set([...keys,...pointers.values()]);
   const stick = pad?.axes?.[0] || 0;
   const left = pending.has('left') || pad?.buttons[14]?.pressed;
   const right = pending.has('right') || pad?.buttons[15]?.pressed;
@@ -258,16 +298,23 @@ function pollPad() {
   updateInput(); gamepadFrame=requestAnimationFrame(pollPad);
 }
 function flipCamera() {
+  if (starting || !racing) return;
   selectedCamera = selectedCamera === 'cockpit' ? 'overhead' : 'cockpit';
   byId('view').value=selectedCamera; store('view',selectedCamera); engine?.setCamera(selectedCamera);
 }
 function resume() {
+  if (document.hidden) return;
   closePanel(); paused=false; engine?.setPaused(false); byId('screen').focus({preventScroll:true});
 }
+function showPause() {
+  const message = 'Manette déconnectée. Relâche les commandes et appuie sur Options ou Menu pour choisir ta manette. Tu peux aussi reprendre au clavier ou au tactile.';
+  showPanel('pause','En pause',waitingForPad ? [paragraph(message)] : [],[['Reprendre',resume],['Changer de vue',()=>{flipCamera();resume();}],['Retour au garage',leave]]);
+}
 function pauseRace() {
-  if (!racing || paused || starting || panel.open || ['roundOver','finished'].includes(lastState?.phase)) return;
-  paused=true; clearInput(); engine.setPaused(true);
-  showPanel('pause','En pause',[],[['Reprendre',resume],['Changer de vue',()=>{flipCamera();resume();}],['Retour au garage',leave]]);
+  if (!racing || paused || panel.open || ['roundOver','finished'].includes(lastState?.phase)) return;
+  clearInput(); engine.setPaused(true);
+  if (starting) { pauseAfterLoad = true; return; }
+  paused=true; showPause();
 }
 function leave() {
   racing=false; starting=false; paused=false; cancelAnimationFrame(gamepadFrame);
@@ -279,22 +326,29 @@ function raceError(error) {
   const msg = error instanceof Error ? error.message : String(error);
   say('Impossible de lancer la course. ' + msg);
 }
-async function start() {
+async function start(nextRound = false) {
   if (!engine || starting) return;
-  if (racing) { clearInput(); engine.stop(); cancelAnimationFrame(gamepadFrame); }
-  starting=true; racing=true; paused=false; lastState=null; resultKey=null; priorPadConnected=false;
+  if (racing) { clearInput(); cancelAnimationFrame(gamepadFrame); }
+  if (!nextRound) {
+    activePad = undefined; priorPadCamera = false; priorMenus.clear(); waitingForPad = false;
+    selectedCamera=byId('view').value;
+  }
+  starting=true; racing=true; paused=false; lastState=null; resultKey=null; pauseAfterLoad=false;
   closePanel(); say(''); garage.hidden=true; race.hidden=false;
   byId('signal').textContent='Préparation du circuit…';
-  selectedCamera=byId('view').value;
-  const mode = byId('mode').value;
   try {
-    engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
-    engine.setCamera(selectedCamera);
-    await engine.start({track:trackID,driver:driverID,difficulty:byId('difficulty').value,mode,camera:selectedCamera});
-    engine.setCamera(selectedCamera);
-    byId('screen').focus({preventScroll:true}); pollPad();
+    if (nextRound) await engine.nextRound();
+    else {
+      engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
+      await engine.start({track:trackID,driver:driverID,difficulty:byId('difficulty').value,mode:byId('mode').value,camera:selectedCamera});
+    }
+    byId('screen').focus({preventScroll:true});
   } catch(e) { raceError(e); }
-  finally { starting=false; if (racing && document.hidden) pauseRace(); }
+  finally {
+    starting=false;
+    if (racing && (pauseAfterLoad || document.hidden)) pauseRace();
+    if (racing) pollPad();
+  }
 }
 const bindings={ArrowLeft:'left',KeyA:'left',KeyQ:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'brake',ShiftRight:'brake',Space:'boost'};
 // Keep the physical keys separate so releasing either shift does not cancel the other.
@@ -325,7 +379,7 @@ byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
   paragraph('Clavier · Flèches ou Q/D pour tourner, Maj pour freiner, Espace pour le turbo, C pour la caméra et P pour la pause.'),
   paragraph('Tactile · Maintiens les boutons. Tu peux tourner et freiner en même temps.'),
-  paragraph('Manette · Stick gauche pour tourner, A pour le turbo, B pour le frein, Y pour la vue et Menu pour la pause.'),
+  paragraph('Manette · Stick gauche pour tourner, ✕ ou A pour le turbo, ○ ou B pour le frein, △ ou Y pour la vue et Options ou Menu pour la pause.'),
   paragraph('Pour gagner du turbo, tiens un dérapage au frein et redresse ta voiture sans rien toucher.')
 ],[['Retour au garage',closePanel]]);
 byId('mode').addEventListener('change',()=>{store('mode',byId('mode').value);changeMode();});

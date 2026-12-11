@@ -1,0 +1,251 @@
+#if os(tvOS)
+import SwiftUI
+import TurboMietteCore
+
+/// The garage edits the same race configuration as the phone and Mac menus.
+/// Moving the focus never changes a setting. A click commits a choice.
+struct TVGarage: View {
+    @Binding var selected: Int
+    @Binding var secondSelected: Int
+    @Binding var duo: Bool
+    @Binding var raceMode: RaceMode
+    @Binding var selectedTrack: Int
+    @Binding var spicy: Bool
+    @Binding var cameraPreference: String
+    @Binding var soundEnabled: Bool
+    @Binding var showBoard: Bool
+    let wins: Int
+    let start: () -> Void
+
+    private enum Editor: String {
+        case driver = "Pilote J1"
+        case second = "Pilote J2"
+        case mode = "Épreuve"
+        case track = "Circuit"
+    }
+    private enum Focus: Hashable {
+        case start, players, difficulty, camera, sound, board
+        case edit(Editor), choice(Int)
+    }
+    @State private var editor: Editor?
+    @State private var returnTo = Focus.start
+    @FocusState private var focus: Focus?
+    private let tracks = BreakfastTrack.allCircuits
+    private var track: BreakfastTrack { tracks[selectedTrack] }
+    private var cockpit: Bool { cameraPreference == RaceCameraMode.cockpit.rawValue }
+    private var modes: [RaceMode] {
+        RaceMode.allCases.filter { !duo || $0 != .timeTrial }
+    }
+
+    var body: some View {
+        ZStack {
+            ArcadeBackdrop()
+            VStack(spacing: 24) {
+                HStack(spacing: 24) {
+                    Image("TitleEmblem").resizable().scaledToFit().frame(width: 160, height: 120)
+                        .accessibilityLabel("Turbo Miette")
+                    Text(editor?.rawValue ?? "Au départ !")
+                        .font(.system(size: 58, weight: .black, design: .rounded).italic())
+                    Spacer()
+                    if wins > 0 {
+                        Label("\(wins) coupe\(wins == 1 ? "" : "s") à la maison", systemImage: "trophy.fill")
+                            .foregroundStyle(Palette.yellow)
+                    }
+                }
+                if let editor {
+                    choices(editor)
+                        .onExitCommand { self.editor = nil }
+                } else {
+                    garage
+                }
+            }
+            .padding(.horizontal, 32)
+            .foregroundStyle(Palette.paper)
+            .font(.system(size: 30, weight: .bold, design: .rounded))
+        }
+        .onChange(of: showBoard) { _, visible in
+            if !visible { focus = .board }
+        }
+    }
+
+    private var garage: some View {
+        HStack(spacing: 74) {
+            VStack(alignment: .leading, spacing: 16) {
+                TrackSelectionArtwork(track: track)
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                Text(track.name)
+                    .font(.system(size: 48, weight: .black, design: .rounded).italic())
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(raceMode.tvRules).foregroundStyle(Palette.yellow)
+                Text(raceMode.steeringHelp(spicy: spicy))
+                    .font(.system(size: 27, weight: .semibold, design: .rounded))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(spacing: 22) {
+                option(.players, "Joueurs", duo ? "Duel local" : "Solo") {
+                    duo.toggle()
+                    if duo && raceMode == .timeTrial { raceMode = .championship }
+                }
+                driver(.driver, index: selected)
+                if duo { driver(.second, index: secondSelected) }
+                option(.edit(.mode), "Épreuve", raceMode.tvName) { edit(.mode) }
+                if !raceMode.isCircuitCup {
+                    option(.edit(.track), "Circuit", track.name) { edit(.track) }
+                }
+                option(.difficulty, "Difficulté", spicy ? RaceDifficulty.spicy.title : RaceDifficulty.picnic.title) {
+                    spicy.toggle()
+                }
+                if !duo {
+                    option(.camera, "Caméra", cockpit ? "Vue pilote" : "Vue aérienne") {
+                        cameraPreference = (cockpit ? RaceCameraMode.overview : .cockpit).rawValue
+                    }
+                }
+                HStack(spacing: 24) {
+                    option(.sound, "Son", soundEnabled ? "Activé" : "Coupé") { soundEnabled.toggle() }
+                    option(.board, "Classement", "Top 10") { showBoard = true }
+                        .accessibilityIdentifier("onlineLeaderboard")
+                }
+                Button(action: start) {
+                    Label("Prendre le départ", systemImage: "flag.checkered")
+                        .font(.system(size: 36, weight: .black, design: .rounded).italic())
+                        .frame(maxWidth: .infinity, minHeight: 84)
+                        .foregroundStyle(Palette.ink).background(Palette.yellow)
+                }
+                .buttonStyle(.card).focused($focus, equals: .start)
+                .accessibilityIdentifier("startRaceButton")
+                Text(duo ? "Vue partagée · Chaque pilote choisit sa commande sur la grille."
+                         : "Choisis ta manette ou la Siri Remote sur la grille.")
+                    .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .defaultFocus($focus, returnTo)
+        .onAppear { focus = returnTo }
+    }
+
+    private func option(_ target: Focus, _ title: String, _ value: String,
+                        avatar: Int? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 18) {
+                Text(title).foregroundStyle(Palette.cyan)
+                Spacer(minLength: 0)
+                if let avatar { DriverAvatar(index: avatar).frame(width: 60, height: 60) }
+                Text(value).foregroundStyle(Palette.paper)
+            }
+            .lineLimit(1).minimumScaleFactor(0.78)
+            .padding(.horizontal, 24).frame(maxWidth: .infinity, minHeight: 68)
+            .background(Palette.ink)
+        }
+        .buttonStyle(.card).focused($focus, equals: target)
+        .accessibilityLabel(title).accessibilityValue(value)
+    }
+
+    private func driver(_ field: Editor, index: Int) -> some View {
+        option(.edit(field), field.rawValue, Driver.roster[index].name, avatar: index) { edit(field) }
+    }
+
+    private func edit(_ field: Editor) {
+        returnTo = .edit(field)
+        editor = field
+    }
+
+    private func choices(_ field: Editor) -> some View {
+        let current: Int
+        let columns: Int
+        let count: Int
+        switch field {
+        case .driver, .second:
+            current = field == .driver ? selected : secondSelected
+            columns = 4
+            count = Driver.roster.count
+        case .track:
+            current = selectedTrack
+            columns = 3
+            count = tracks.count
+        case .mode:
+            current = modes.firstIndex(of: raceMode) ?? 0
+            columns = 1
+            count = modes.count
+        }
+        return VStack(spacing: 32) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 34), count: columns), spacing: 32) {
+                ForEach(0..<count, id: \.self) { index in
+                    Button { choose(field, index: index) } label: {
+                        choiceLabel(field, index: index, chosen: current == index)
+                    }
+                    .buttonStyle(.card)
+                    .focused($focus, equals: .choice(index))
+                    .accessibilityAddTraits(current == index ? .isSelected : [])
+                }
+            }
+            Button("Retour au garage") { editor = nil }
+        }
+        .defaultFocus($focus, .choice(current))
+        .onAppear { focus = .choice(current) }
+    }
+
+    private func choiceLabel(_ field: Editor, index: Int, chosen: Bool) -> some View {
+        VStack(spacing: 8) {
+            if field == .mode {
+                HStack {
+                    Text(modes[index].tvName)
+                    Spacer()
+                    Text(modes[index].tvRules).font(.system(size: 26, weight: .medium, design: .rounded))
+                }
+                .padding(.horizontal, 30).frame(height: 88)
+            } else {
+                if field == .track {
+                    TrackSelectionArtwork(track: tracks[index]).frame(height: 220).accessibilityHidden(true)
+                } else {
+                    DriverAvatar(index: index).frame(height: 220)
+                }
+                HStack {
+                    if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+                    Text(field == .track ? tracks[index].name : Driver.roster[index].name)
+                }
+                .lineLimit(1).minimumScaleFactor(0.8).padding(.bottom, 14)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .foregroundStyle(chosen ? Palette.ink : Palette.paper)
+        .background(chosen ? Palette.yellow : Palette.ink)
+    }
+
+    private func choose(_ field: Editor, index: Int) {
+        switch field {
+        case .driver: selected = index
+        case .second: secondSelected = index
+        case .track: selectedTrack = index
+        case .mode:
+            let mode = modes[index]
+            raceMode = mode
+            if let first = mode.itinerary.first, let start = tracks.firstIndex(where: { $0.id == first.id }) {
+                selectedTrack = start
+            }
+        }
+        editor = nil
+    }
+}
+
+private extension RaceMode {
+    var tvName: String {
+        switch self {
+        case .championship: "Championnat"
+        case .houseCup, .promenadeCup: cupTitle
+        case .freeLaps: "Tours libres"
+        case .timeTrial: "Contre-la-montre"
+        }
+    }
+    var tvRules: String {
+        switch self {
+        case .championship: "Trois manches gagnées et la coupe est à toi."
+        case .houseCup: "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+        case .promenadeCup: "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
+        case .freeLaps: "Passe les trois portes dans l’ordre puis l’arrivée, sur trois tours."
+        case .timeTrial: "Trois tours en solo pour battre ton record."
+        }
+    }
+}
+#endif

@@ -50,7 +50,7 @@ export function trialResultView(state,format,onBoard) {
         };
         window.addEventListener('turbo-publication',update);
         publish.disabled=true; status.textContent='Publication en cours…';
-        const queued=await publishTrial(state.rankedTicket,trial.splitsMs,feedback);
+        const queued=await publishTrial(state.rankedTicket,trial.splitsMs,feedback,state.track);
         if (!queued) { publish.disabled=false;window.removeEventListener('turbo-publication',update); }
       };
       section.append(publish,retry);

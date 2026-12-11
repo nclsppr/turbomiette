@@ -18,7 +18,13 @@ actor TimeTrialRecords {
     }
 
     private nonisolated static func location(key: String) throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+        #if os(tvOS)
+        // The TV may reclaim these replays. A missing file starts a fresh local record.
+        let directory = FileManager.SearchPathDirectory.cachesDirectory
+        #else
+        let directory = FileManager.SearchPathDirectory.applicationSupportDirectory
+        #endif
+        return try FileManager.default.url(for: directory, in: .userDomainMask,
                                     appropriateFor: nil, create: false)
             .appendingPathComponent("TurboMiette/TimeTrials", isDirectory: true)
             .appendingPathComponent(key).appendingPathExtension("json")

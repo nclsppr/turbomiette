@@ -45,6 +45,10 @@ Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux p
 
 La jauge de turbo affiche la réserve en pourcentage. Après épuisement, relâche la commande et réappuie quand la charge dépasse 20 %. La voiture accélère automatiquement. Sur écran tactile, les boutons se maintiennent et se combinent. En duel Apple, J2 utilise J/L, M pour freiner et N pour le turbo, les commandes tactiles de droite ou une seconde manette.
 
+## Jouer sur Apple TV · prototype
+
+Le schéma **TurboMietteTV** vise tvOS 26 et propose les commandes DualSense, DualShock 4 et Siri Remote. Sur la grille, appuie sur ✕ ou sur le centre de la télécommande pour rejoindre, puis confirme le départ. La prise en charge matérielle reste à qualifier. [Commandes et essais Apple TV](docs/APPLE-TV.md) · [Avancement de la phase 1](docs/PHASE-1.md)
+
 ## Lancer la version Apple
 
 Ouvrir `TurboMiette.xcodeproj` dans Xcode 27 ou ultérieur, choisir le schéma **TurboMiette** et une destination Mac, iPhone ou iPad. Pour un appareil physique, sélectionner l’équipe de développement dans Xcode ou fournir `TURBOMIETTE_TEAM` à `xcodebuild`. Les versions minimales sont iOS/iPadOS 18 et macOS 15.

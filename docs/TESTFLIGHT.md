@@ -1,6 +1,12 @@
-# TestFlight — préparation du 8 septembre 2026
+# TestFlight — suivi de la phase 1
 
-Le dernier candidat est le build **0.1.0 (4)** de `fr.pieper.turbomiette`, archivé et signé localement pour iPhone et iPad. Il corrige le retard des commandes tactiles : les boutons reçoivent le toucher dès l’appui avec un contrôle UIKit natif. Il conserve les grandes touches iPad, la musique originale de Dodo Rodéo, le correctif de conduite C, les trois circuits et l’icône native Icon Composer 2. **Il n’est pas disponible dans TestFlight.** Aucun export ni upload du build 4 n’a été lancé ; l’accès App Store Connect reste à établir après le refus rencontré avec le build 2.
+Le projet déclare **0.2.0 (5)**. Le prototype tvOS utilise le même identifiant `fr.pieper.turbomiette`. Cette révision n’a pas été archivée, signée ou téléversée dans le cadre de la phase 1. L’archive 4 plus bas documente uniquement la version précédente.
+
+Avant de préparer le prochain candidat, contrôler les rôles App Store Connect, le numéro de build disponible, les profils et les certificats pour chaque app. Vérifier les fiches de confidentialité avec le manifeste courant, qui déclare un identifiant et des données de jeu liés pour le classement, sans suivi publicitaire. Actualiser les captures des six pistes, les instructions d’assistance et les assets Apple TV. Refaire la validation d’archive et le parcours sur boîtier décrits dans [la grille de validation](PHASE-1.md).
+
+## Historique du 8 septembre 2026
+
+Le candidat de septembre était le build **0.1.0 (4)** de `fr.pieper.turbomiette`, archivé et signé localement pour iPhone et iPad. Il corrige le retard des commandes tactiles : les boutons reçoivent le toucher dès l’appui avec un contrôle UIKit natif. Il conserve les grandes touches iPad, la musique originale de Dodo Rodéo, le correctif de conduite C, les trois circuits et l’icône native Icon Composer 2. **Il n’est pas disponible dans TestFlight.** Aucun export ni upload du build 4 n’a été lancé ; l’accès App Store Connect reste à établir après le refus rencontré avec le build 2.
 
 ## Archive vérifiée
 

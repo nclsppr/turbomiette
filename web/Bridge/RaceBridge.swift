@@ -111,12 +111,27 @@ func ghostKey(_ track: Int32, _ driver: Int32, _ difficulty: Int32) -> UnsafeMut
     return Session.output(Data(key.utf8))
 }
 
+@MainActor
+private func consumeGhost() -> RaceGhost? {
+    guard let buffer = Session.input else { return nil }
+    defer { _ = inputBuffer(0) }
+    return try? JSONDecoder().decode(RaceGhost.self, from: Data(bytes: buffer, count: Session.inputCount))
+}
+
+// Called synchronously inside an IndexedDB transaction. Never consult or mutate the
+// current race here: the player may already have started a different trial.
+@MainActor @_cdecl("tm_valid_ghost")
+func validGhost(_ splitCount: Int32) -> Int32 {
+    guard let ghost = consumeGhost() else { return 0 }
+    // The host checks the storage key against the new record.
+    return ghost.valid(for: ghost.key, splitCount: Int(splitCount)) ? 1 : 0
+}
+
 @MainActor @_cdecl("tm_start")
 func start(_ track: Int32, _ driver: Int32, _ difficulty: Int32, _ mode: Int32, _ seed: UInt32) -> Int32 {
     guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)),
           RaceMode.allCases.indices.contains(Int(mode)) else { return 0 }
-    let ghost = Session.input.flatMap { try? JSONDecoder().decode(RaceGhost.self, from: Data(bytes: $0, count: Session.inputCount)) }
-    _ = inputBuffer(0)
+    let ghost = consumeGhost()
     Session.cockpit.reset()
     Session.engine = RaceEngine(player: Driver.roster[Int(driver)], difficulty: difficulty == 0 ? .picnic : .spicy,
                                seed: UInt64(seed), track: Session.tracks[Int(track)], mode: RaceMode.allCases[Int(mode)], ghost: ghost)

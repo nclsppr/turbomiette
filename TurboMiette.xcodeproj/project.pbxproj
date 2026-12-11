@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
 		A10000000000000000000001 /* TurboMietteCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* TurboMietteCore */; };
+		C10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
+		C10000000000000000000001 /* TurboMietteCore in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000002 /* TurboMietteCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,11 +29,26 @@
 		A10000000000000000000004 /* Resources/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000005 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
 		B10000000000000000000002 /* TurboMietteUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TurboMietteUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000003 /* TurboMietteTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurboMietteTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000004 /* Resources/Info-tvOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Resources/Info-tvOS.plist"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		C10000000000000000000005 /* Exceptions for TurboMietteTV */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				TurboMiette.icon,
+			);
+			target = C1000000000000000000000A /* TurboMietteTV */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000006 /* Sources/TurboMiette */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C10000000000000000000005 /* Exceptions for TurboMietteTV */,
+			);
 			path = Sources/TurboMiette;
 			sourceTree = SOURCE_ROOT;
 		};
@@ -58,6 +75,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C10000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C10000000000000000000001 /* TurboMietteCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -67,6 +92,7 @@
 				A10000000000000000000006 /* Sources/TurboMiette */,
 				B10000000000000000000003 /* Tests/TurboMietteUITests */,
 				A10000000000000000000004 /* Resources/Info.plist */,
+				C10000000000000000000004 /* Resources/Info-tvOS.plist */,
 				A10000000000000000000020 /* audio */,
 				A10000000000000000000005 /* Package.swift */,
 				A10000000000000000000009 /* Products */,
@@ -77,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000003 /* TurboMiette.app */,
+				C10000000000000000000003 /* TurboMietteTV.app */,
 				B10000000000000000000002 /* TurboMietteUITests.xctest */,
 			);
 			name = Products;
@@ -131,6 +158,29 @@
 			productReference = B10000000000000000000002 /* TurboMietteUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		C1000000000000000000000A /* TurboMietteTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1000000000000000000000B /* Build configuration list for PBXNativeTarget "TurboMietteTV" */;
+			buildPhases = (
+				C1000000000000000000000C /* Sources */,
+				C10000000000000000000007 /* Frameworks */,
+				C1000000000000000000000D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000006 /* Sources/TurboMiette */,
+			);
+			name = TurboMietteTV;
+			packageProductDependencies = (
+				C10000000000000000000002 /* TurboMietteCore */,
+			);
+			productName = TurboMietteTV;
+			productReference = C10000000000000000000003 /* TurboMietteTV.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -143,6 +193,9 @@
 				TargetAttributes = {
 					A1000000000000000000000A = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					C1000000000000000000000A = {
+						CreatedOnToolsVersion = 27.0;
 					};
 					B10000000000000000000005 = {
 						CreatedOnToolsVersion = 26.6;
@@ -169,6 +222,7 @@
 			projectRoot = "";
 			targets = (
 				A1000000000000000000000A /* TurboMiette */,
+				C1000000000000000000000A /* TurboMietteTV */,
 				B10000000000000000000005 /* TurboMietteUITests */,
 			);
 		};
@@ -190,6 +244,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1000000000000000000000D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C10000000000000000000021 /* audio in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -201,6 +263,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B10000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1000000000000000000000C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -368,6 +437,54 @@
 			};
 			name = Release;
 		};
+		C10000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = "$(TURBOMIETTE_TEAM)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Resources/Info-tvOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pieper.turbomiette;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		C10000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = "$(TURBOMIETTE_TEAM)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Resources/Info-tvOS.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pieper.turbomiette;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -398,6 +515,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C1000000000000000000000B /* Build configuration list for PBXNativeTarget "TurboMietteTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000000013 /* Debug */,
+				C10000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -409,6 +535,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000002 /* TurboMietteCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000010 /* XCLocalSwiftPackageReference "." */;
+			productName = TurboMietteCore;
+		};
+		C10000000000000000000002 /* TurboMietteCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000010 /* XCLocalSwiftPackageReference "." */;
 			productName = TurboMietteCore;

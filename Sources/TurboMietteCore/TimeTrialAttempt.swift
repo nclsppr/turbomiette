@@ -1,6 +1,9 @@
 /// Timing from the just-completed run, independent of whether the local record improved.
 public struct TimeTrialAttempt: Codable, Equatable, Sendable {
-    public static let rulesVersion = 2
+    /// Only the garage changed its collision boundaries. Other V2 records remain comparable.
+    public static func rulesVersion(for trackID: String) -> Int {
+        trackID == BreakfastTrack.garageWorkshop.id ? 3 : 2
+    }
     public let splitsMs: [Int]
     public let lapsMs: [Int]
     public let bestLapIndex: Int

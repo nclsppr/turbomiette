@@ -28,7 +28,7 @@ export async function readGhost(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-export async function saveGhostIfFaster(record) {
+export async function saveGhostIfFaster(record, validGhost) {
   const candidate = JSON.parse(record);
   const db = await openRecords();
   return new Promise((resolve, reject) => {
@@ -40,8 +40,7 @@ export async function saveGhostIfFaster(record) {
       let best;
       try { best = JSON.parse(read.result); } catch { /* Replace an unreadable entry. */ }
       if (best?.key === candidate.key && best.finishTime > 0 && best.finishTime <= candidate.finishTime &&
-          best.splits?.length === candidate.splits.length && best.splits.at(-1) === best.finishTime &&
-          best.frames?.[0]?.time === 0 && best.frames.at(-1)?.time === best.finishTime) {
+          validGhost(read.result, candidate.splits.length)) {
         status = 'existing';
       } else {
         store.put(record, candidate.key);

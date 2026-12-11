@@ -406,7 +406,11 @@ struct RaceRealityView: View {
             session.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak session] event in
                 MainActor.assumeIsolated { session?.tick(dt: event.deltaTime) }
             }
-        }.realityViewCameraControls(.none).id(session.id)
+        }
+        #if !os(tvOS)
+        .realityViewCameraControls(.none)
+        #endif
+        .id(session.id)
     }
 }
 

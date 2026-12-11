@@ -59,7 +59,10 @@ struct TrialBreakdown: View {
                         }
                     }
                     else {
-                        Button("Publier mon chrono sous un pseudo de jeu") { Task { await records.publish(ticket: ticket, splitsMs: run.splitsMs) } }
+                        Button("Publier mon chrono sous un pseudo de jeu") {
+                            let track = session.engine.track.id
+                            Task { await records.publish(ticket: ticket, track: track, splitsMs: run.splitsMs) }
+                        }
                     }
                 } else { Text("Départ hors ligne · chrono local.").font(.caption) }
             }

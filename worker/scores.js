@@ -1,4 +1,5 @@
-const rules = 2;
+const defaultRules = 2;
+const garageRules = 3;
 const lifetime = 7 * 86400_000;
 // Generous minima in milliseconds for one lap, allowing shortcuts and recoveries.
 const minLap = new Map(Object.entries({
@@ -24,8 +25,10 @@ async function digest(text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
 }
-function category(track, difficulty) {
-  return minLap.has(track) && difficulties.has(difficulty);
+function category(track, difficulty, rules) {
+  // Keep old garage clients and their queued V2 tickets in their own category.
+  return minLap.has(track) && difficulties.has(difficulty) &&
+    (rules === defaultRules || (track === 'garage-workshop' && rules === garageRules));
 }
 function plausible(track, splits) {
   if (!Array.isArray(splits) || splits.length !== 12) return false;
@@ -64,11 +67,12 @@ async function handle(request, env) {
     const applied = new Set(migrations.results.map(row=>row.name));
     const expected = env.REQUIRED_SCORE_MIGRATIONS.split(',');
     const ready = expected.every(name=>applied.has(name));
-    return json({ready,version:env.RELEASE.id,rules}, ready ? 200 : 503);
+    return json({ready,version:env.RELEASE.id,rules:defaultRules,garageRules}, ready ? 200 : 503);
   }
   if (request.method === 'GET' && path === '/api/leaderboard') {
     const track = url.searchParams.get('track'), difficulty = url.searchParams.get('difficulty');
-    if (!category(track, difficulty) || Number(url.searchParams.get('rules')) !== rules) return json({error:'category'},400);
+    const rules = Number(url.searchParams.get('rules'));
+    if (!category(track, difficulty, rules)) return json({error:'category'},400);
     const {results} = await env.SCORES.prepare(
       'SELECT alias,driver,time_ms AS timeMs FROM records WHERE track=? AND difficulty=? AND rules=? ORDER BY time_ms,achieved,player LIMIT 10'
     ).bind(track,difficulty,rules).all();
@@ -83,8 +87,8 @@ async function handle(request, env) {
   if (!body || typeof body !== 'object') return json({error:'body'},400);
   const now = Date.now();
   if (path === '/api/runs') {
-    const {track,difficulty,driver} = body;
-    if (!category(track,difficulty) || !drivers.has(driver) || body.rules !== rules || body.mode !== 'timeTrial') return json({error:'category'},400);
+    const {track,difficulty,driver,rules} = body;
+    if (!category(track,difficulty,rules) || !drivers.has(driver) || body.mode !== 'timeTrial') return json({error:'category'},400);
     const ticket = crypto.randomUUID();
     await env.SCORES.batch([
       env.SCORES.prepare('DELETE FROM tickets WHERE id IN (SELECT id FROM tickets WHERE started < ? ORDER BY started LIMIT 32)').bind(now-lifetime),
@@ -93,26 +97,36 @@ async function handle(request, env) {
     return json({ticket},201);
   }
   const {ticket, splitsMs, identity} = body;
-  if (!uuid.test(ticket) || !uuid.test(identity) || body.rules !== rules) return json({error:'result'},400);
+  if (!uuid.test(ticket) || !uuid.test(identity) || !Number.isInteger(body.rules)) return json({error:'result'},400);
   const db = env.SCORES;
   const run = await db.prepare('SELECT * FROM tickets WHERE id=?').bind(ticket).first();
-  if (!run || run.started < now-lifetime || run.rules !== rules) return json({error:'expired'},410);
+  if (!run || run.started < now-lifetime) return json({error:'expired'},410);
+  if (run.rules !== body.rules || !category(run.track,run.difficulty,run.rules)) return json({error:'category'},400);
   if (!plausible(run.track,splitsMs) || splitsMs[11] > now-run.started+1500) return json({error:'timing'},422);
   const player = await digest(identity.toLowerCase());
   const alias = nouns[parseInt(player.slice(0,4),16) % nouns.length] + ' ' + player.slice(4,9).toUpperCase();
   const receipt = await digest(JSON.stringify([player,splitsMs]));
-  // The ticket consumption and personal-best comparison are in the same D1 transaction.
-  // Concurrent or retried requests with the original payload receive the same receipt.
-  await db.batch([
+  // Keep the V2 receipt digest intact. Read the retained time in the same
+  // transaction so another finish cannot change the verdict between queries.
+  const [record, consumed, snapshot] = await db.batch([
     db.prepare(`INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved)
         SELECT ?,?,track,difficulty,rules,driver,?,? FROM tickets WHERE id=? AND receipt IS NULL
         ON CONFLICT(track,difficulty,rules,player) DO UPDATE SET
           driver=excluded.driver,time_ms=excluded.time_ms,achieved=excluded.achieved
         WHERE excluded.time_ms<records.time_ms`).bind(player,alias,splitsMs[11],now,ticket),
-    db.prepare('UPDATE tickets SET receipt=? WHERE id=? AND receipt IS NULL').bind(receipt,ticket)
+    db.prepare('UPDATE tickets SET receipt=? WHERE id=? AND receipt IS NULL').bind(receipt,ticket),
+    db.prepare(`SELECT t.receipt, r.time_ms AS bestTimeMs FROM tickets t
+        LEFT JOIN records r ON r.track=t.track AND r.difficulty=t.difficulty
+          AND r.rules=t.rules AND r.player=? WHERE t.id=?`).bind(player,ticket)
   ]);
-  const saved = await db.prepare('SELECT receipt FROM tickets WHERE id=?').bind(ticket).first();
-  return saved?.receipt === receipt ? json({alias}) : json({error:'used'},409);
+  const saved = snapshot.results[0];
+  if (saved?.receipt !== receipt) return json({error:'used'},409);
+  // A replay of an already accepted result is not a new tie. Its time may
+  // also have been beaten since the original response was lost.
+  const outcome = record.meta.changes ? 'updated'
+    : saved.bestTimeMs < splitsMs[11] ? 'slower'
+    : consumed.meta.changes ? 'equal' : 'confirmed';
+  return json({alias, outcome, bestTimeMs:saved.bestTimeMs});
 }
 export default {async fetch(request,env) {
   try { return await handle(request,env); }

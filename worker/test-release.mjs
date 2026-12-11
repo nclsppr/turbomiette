@@ -27,11 +27,15 @@ esac
   await mock('curl',`
 case "$*" in
   *revision.txt*) echo sha ;;
-  *api/health*) if [[ "$SCENARIO" == healthy ]]; then echo '{"ready":true,"version":"00000000-0000-4000-8000-000000000002"}'; else echo '{"ready":false,"version":"old"}'; fi ;;
-  *api/leaderboard*) echo '{"entries":[],"rules":2}' ;;
+  *api/health*) if [[ "$SCENARIO" == healthy || "$SCENARIO" == mixed ]]; then echo '{"ready":true,"version":"00000000-0000-4000-8000-000000000002"}'; else echo '{"ready":false,"version":"old"}'; fi ;;
+  *api/leaderboard*track=breakfast*rules=2) echo '{"entries":[],"track":"breakfast","rules":2}' ;;
+  *api/leaderboard*track=garage-workshop*rules=2) echo '{"entries":[],"track":"garage-workshop","rules":2}' ;;
+  *api/leaderboard*track=garage-workshop*rules=3)
+    if [[ "$SCENARIO" == mixed ]]; then echo '{"entries":[],"track":"garage-workshop","rules":2}';
+    else echo '{"entries":[],"track":"garage-workshop","rules":3}'; fi ;;
 esac
 `);
-  for (const scenario of ['healthy','unhealthy','superseded']) {
+  for (const scenario of ['healthy','unhealthy','mixed','superseded']) {
     await rm(join(dir,'promoted'),{force:true});await rm(join(dir,'calls'),{force:true});
     const result=spawnSync('bash',['worker/publish.sh'],{cwd:dir,encoding:'utf8',env:{
       ...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,SCENARIO:scenario,
@@ -41,7 +45,7 @@ esac
     assert.equal(result.status,scenario==='healthy'?0:1,result.stderr);
     const calls=await readFile(join(dir,'calls'),'utf8');
     assert.match(calls,/versions deploy 00000000-0000-4000-8000-000000000002@100%/);
-    assert.equal(calls.includes('versions deploy old@100%'),scenario==='unhealthy');
+    assert.equal(calls.includes('versions deploy old@100%'),scenario==='unhealthy'||scenario==='mixed');
     assert.ok(!calls.includes('d1 migrations apply'));
   }
   console.log('Release · matching Worker and schema, rollback, concurrent replacement passed.');

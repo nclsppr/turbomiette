@@ -14,7 +14,9 @@ struct LapProgress: Sendable {
         missedCheckpoint = false
     }
 
-    mutating func advance(from start: TMVector, to end: TMVector, on track: BreakfastTrack) {
+    /// Returns the fraction of this movement that completed a valid lap, if any.
+    @discardableResult
+    mutating func advance(from start: TMVector, to end: TMVector, on track: BreakfastTrack) -> Double? {
         let gates = track.checkpoints + [track.finishLine]
         let crossings = gates.enumerated().compactMap { index, gate -> (Int, Double)? in
             guard let fraction = gate.crossingFraction(from: start, to: end) else { return nil }
@@ -22,9 +24,11 @@ struct LapProgress: Sendable {
             guard abs(track.elevation(at: position) - track.elevation(at: gate.center)) < 45 else { return nil }
             return (index, fraction)
         }.sorted { $0.1 < $1.1 }
-        for (index, _) in crossings {
+        var lapFraction: Double?
+        for (index, fraction) in crossings {
             if index == track.checkpoints.count {
                 if passedCheckpoints == track.checkpoints.count {
+                    lapFraction = fraction
                     completedLaps += 1
                     passedCheckpoints = 0
                     missedCheckpoint = false
@@ -40,6 +44,7 @@ struct LapProgress: Sendable {
         if (end - track.finishLine.center).dot(track.finishLine.forward) > min(200, track.roadWidth) {
             hasDepartedGrid = true
         }
+        return lapFraction
     }
 
     func lastValidatedDistance(on track: BreakfastTrack) -> Double {

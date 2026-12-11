@@ -638,7 +638,7 @@ final class RaceEngineTests: XCTestCase {
         XCTAssertEqual(engine.results.count, 4)
     }
 
-    func testLapFinishesAtTheLinePlaneRatherThanTheNearbyCheckpointRadius() {
+    func testLapFinishesAtTheLinePlaneRatherThanTheNearbyCheckpointRadius() throws {
         let base = emptyTrack()
         let track = BreakfastTrack(id: "finish-line", name: "Finish", subtitle: "", size: base.size, route: base.route,
                                    roadWidth: 240, obstacles: [], hazards: [], gaps: [], lapsToFinish: 1)
@@ -658,7 +658,8 @@ final class RaceEngineTests: XCTestCase {
                 XCTAssertGreaterThan(lastPosition.y, 500)
                 XCTAssertLessThanOrEqual(player.position.y, 500)
                 XCTAssertEqual(player.completedLaps, 1)
-                XCTAssertEqual(player.finishTime!, engine.roundTime, accuracy: 0.000001)
+                let fraction = try XCTUnwrap(track.finishLine.crossingFraction(from: lastPosition, to: player.position))
+                XCTAssertEqual(player.finishTime!, engine.roundTime - (1 - fraction) / 120, accuracy: 0.000001)
                 break
             }
             lastPosition = player.position

@@ -1,4 +1,5 @@
-const rules = 2;
+const rulesFor = track => track === 'garage-workshop' ? 3 : 2;
+// This namespace holds the installation ID and the original versioned submissions.
 const prefix = 'turbo-online-v2/';
 const queue = prefix + 'pending/';
 function notify(ticket, message) {
@@ -22,9 +23,22 @@ async function request(path, data) {
 }
 export async function beginTrial({track,difficulty,driver}) {
   try {
-    const {ticket} = await request('runs',{track,difficulty:normalize(difficulty),driver,rules,mode:'timeTrial'});
+    const {ticket} = await request('runs',{track,difficulty:normalize(difficulty),driver,rules:rulesFor(track),mode:'timeTrial'});
     return typeof ticket === 'string' ? ticket : null;
   } catch { return null; }
+}
+function receiptMessage({alias,outcome,bestTimeMs}) {
+  const fallback = 'Chrono reçu pour ' + alias + '.';
+  if (!Number.isSafeInteger(bestTimeMs) || bestTimeMs <= 0) return fallback;
+  const time = Math.floor(bestTimeMs / 60000) + ':' +
+    String(Math.floor(bestTimeMs / 1000) % 60).padStart(2,'0') + ',' + String(bestTimeMs % 1000).padStart(3,'0');
+  switch (outcome) {
+    case 'updated': return 'Publié sous le nom ' + alias + ' · ' + time + '.';
+    case 'equal': return 'Record en ligne égalé. ' + alias + ' conserve son chrono de ' + time + '.';
+    case 'slower': return 'Chrono plus lent. ' + alias + ' conserve son record en ligne de ' + time + '.';
+    case 'confirmed': return 'Record en ligne confirmé pour ' + alias + ' · ' + time + '.';
+    default: return fallback;
+  }
 }
 function send(ticket) {
   if (sending.has(ticket)) return sending.get(ticket);
@@ -34,7 +48,7 @@ function send(ticket) {
     try {
       const result = await request('results', data);
       localStorage.removeItem(key);
-      notify(ticket, 'Publié sous le nom ' + result.alias + '.');
+      notify(ticket, receiptMessage(result));
     } catch (e) {
       if ([400,403,409,410,422].includes(e.status)) {
         localStorage.removeItem(key);
@@ -52,12 +66,12 @@ export async function retryPending() {
   try { keys = Object.keys(localStorage).filter(key=>key.startsWith(queue)); } catch { return; }
   for (const key of keys) await send(key.slice(queue.length));
 }
-export async function publishTrial(ticket,splitsMs,report) {
+export async function publishTrial(ticket,splitsMs,report,track) {
   const save = () => {
     const key = prefix + 'installation';
     const identity = get(key) || crypto.randomUUID();
     put(key,identity);
-    put(queue+ticket,{identity,ticket,splitsMs,rules});
+    put(queue+ticket,{identity,ticket,splitsMs,rules:rulesFor(track)});
   };
   try {
     if (navigator.locks) await navigator.locks.request(prefix+'identity',save);
@@ -70,11 +84,17 @@ export async function publishTrial(ticket,splitsMs,report) {
 }
 export async function readBoard(track,difficulty) {
   difficulty = normalize(difficulty);
-  const key = prefix + 'board/' + track + '/' + difficulty;
+  const rules = rulesFor(track);
+  const key = prefix + 'board/' + track + '/' + difficulty + (rules === 2 ? '' : '/v' + rules);
+  const matches = board => Array.isArray(board?.entries) && board.track === track &&
+    board.difficulty === difficulty && board.rules === rules;
   try {
     const board = await request('leaderboard?' + new URLSearchParams({track,difficulty,rules}));
-    if (!Array.isArray(board.entries) || board.track !== track || board.difficulty !== difficulty || board.rules !== rules) throw new Error();
+    if (!matches(board)) throw new Error();
     try { put(key,board); } catch { /* The live table still works. */ }
     return {board,cached:false};
-  } catch { return {board:get(key),cached:true}; }
+  } catch {
+    const board = get(key);
+    return {board:matches(board) ? board : null,cached:true};
+  }
 }

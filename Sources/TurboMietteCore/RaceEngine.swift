@@ -239,12 +239,29 @@ public final class RaceEngine {
         resolveCarCollisions()
         // Include contact displacement in gate crossings. A recovery teleport never
         // enters this list, and finishing cars can't lose a crossing between frames.
+        var arrivals: [(index: Int, fraction: Double)] = []
         for (index, start, controls) in movements {
-            validateMovement(at: index, from: start)
-            if racers[index].isHuman && !racers[index].isFinished {
+            if let fraction = validateMovement(at: index, from: start) {
+                arrivals.append((index, fraction))
+            } else if racers[index].isHuman {
                 let gained = racers[index].updateDriftReward(controls, dt: dt, recovering: recoveries[racers[index].id] != nil)
                 if gained > 0 { emit(.driftReward, racerID: racers[index].id, intensity: gained) }
             }
+        }
+        // The plane crossing orders arrivals within a tick, regardless of controller slot.
+        // Exact ties use the stable driver ID, as in the cup standings.
+        arrivals.sort {
+            $0.fraction == $1.fraction ? racers[$0.index].id < racers[$1.index].id : $0.fraction < $1.fraction
+        }
+        for (index, fraction) in arrivals {
+            // Time trials, including ghost frames and splits, use the end of the tick.
+            let time = mode == .timeTrial ? roundTime : roundTime - (1 - fraction) * dt
+            racers[index].isFinished = true
+            racers[index].finishTime = time
+            racers[index].isBoosting = false
+            let racer = racers[index]
+            results.append(RaceResult(racerID: racer.id, driver: racer.driver, rank: results.count + 1, finishTime: time, isDNF: false))
+            emit(.finishedRacer, racerID: racer.id)
         }
         updateCamera(dt: dt)
         if mode == .timeTrial {
@@ -378,26 +395,20 @@ public final class RaceEngine {
         return !fell
     }
 
-    private func validateMovement(at index: Int, from start: TMVector) {
+    private func validateMovement(at index: Int, from start: TMVector) -> Double? {
         var racer = racers[index]
         resolvePerimeter(for: &racer)
         if abs(track.elevation(at: racer.position) - track.elevation(at: start)) > 45 ||
             (!track.isSupported(racer.position) && racer.jumpHeight < 0.10) {
             racers[index].fallOriginElevation = track.elevation(at: start)
             beginFall(at: index)
-            return
+            return nil
         }
         updateNavigation(for: &racer)
-        racer.lapProgress.advance(from: start, to: racer.position, on: track)
+        let lapFraction = racer.lapProgress.advance(from: start, to: racer.position, on: track)
         racer.progress = racer.lapProgress.distance(at: racer.position, on: track, freeLaps: mode == .freeLaps)
         racers[index] = racer
-        if racer.completedLaps >= lapsToFinish {
-            racers[index].isFinished = true
-            racers[index].finishTime = roundTime
-            racers[index].isBoosting = false
-            results.append(RaceResult(racerID: racer.id, driver: racer.driver, rank: results.count + 1, finishTime: roundTime, isDNF: false))
-            emit(.finishedRacer, racerID: racer.id)
-        }
+        return racer.completedLaps >= lapsToFinish ? lapFraction : nil
     }
 
     /// Outdoor cars brush the rim of the sandpit, forest clearing or snowbank.
@@ -431,7 +442,7 @@ public final class RaceEngine {
             let radius = 19.0
             var normal: TMVector
             var overlap: Double
-            if obstacle.kind.hasRoundFootprint {
+            if obstacle.footprint == .ellipse {
                 // Round artwork must not conceal a square collision box at its corners.
                 let expanded = half + TMVector(x: radius, y: radius)
                 let scaled = TMVector(x: relative.x / expanded.x, y: relative.y / expanded.y)
@@ -604,7 +615,7 @@ public final class RaceEngine {
                 let blocked = track.obstacles.contains { obstacle in
                     let relative = (candidate - obstacle.center).rotated(by: -obstacle.rotation)
                     let expanded = obstacle.size * 0.5 + TMVector(x: 26, y: 26)
-                    if obstacle.kind.hasRoundFootprint {
+                    if obstacle.footprint == .ellipse {
                         return TMVector(x: relative.x / expanded.x, y: relative.y / expanded.y).length < 1
                     }
                     return abs(relative.x) < expanded.x && abs(relative.y) < expanded.y

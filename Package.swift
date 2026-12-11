@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "TurboMiette",
-    platforms: [.iOS(.v18), .macOS(.v15)],
+    platforms: [.iOS(.v18), .macOS(.v15), .tvOS("26.0")],
     products: [.library(name: "TurboMietteCore", targets: ["TurboMietteCore"])],
     targets: [
         .target(name: "TurboMietteCore", path: "Sources/TurboMietteCore"),
