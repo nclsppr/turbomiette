@@ -58,7 +58,9 @@ Le jeu utilise RealityKit, SwiftUI et AVAudioEngine sur Apple. Le navigateur aff
 
 ## Voir la différence
 
-Retrouve les trois circuits avec la même voiture, la même graine et les mêmes cadrages. Les deux clips suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
+Les six circuits se découvrent en vue générale et depuis le cockpit. Les planches comparent le rendu Apple et celui du navigateur, puis reprennent les mêmes cadrages dans les trois pièces avant et après le travail des matières. [Voir les six circuits](docs/proofs/promenade-art/README.md)
+
+Les clips de la première Coupe de la maison suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
 
 Dans la chambre, suis Papi depuis le cockpit de Lola au passage du premier tour. Les deux carrosseries gardent leur place sur la couette matelassée. Si une voiture tombe du lit, elle bascule et un cercle jaune indique où elle reprend la course. [Passage de Papi sur la ligne](docs/proofs/bedroom-race/README.md) · [Vidéo de la chute et du retour](docs/proofs/bedroom-race/bed-recovery.mp4) · [Couette vue du cockpit](docs/proofs/quilt/cockpit-after.webp)
 
@@ -70,6 +72,7 @@ Dans la chambre, suis Papi depuis le cockpit de Lola au passage du premier tour.
 
 | Essai | Résultat |
 | --- | --- |
+| Chrome 158 sur M1 Pro, six circuits | À 960 × 620 sur serveur local en WebGPU, le 95ᵉ percentile des intervalles d’affichage va de 16,7 à 16,8 ms aux poses mesurées. Chaque décor et ses textures totalisent moins de 4 Mio. [Comparaison des scènes et des chargements](docs/proofs/promenade-art/README.md) |
 | Mac M1 Pro, RealityKit, vue aérienne | 15 min 06 s dans les trois pièces, 77,7 images/s sur les intervalles Metal observés, 16,67 ms au 95ᵉ percentile. Pic de 778 Mio, état thermique nominal. |
 | Mac M1 Pro, RealityKit, cockpit | 72,3 images/s en moyenne sur les trois circuits au premier plan pendant 3 min 38 s, 25 ms au 95ᵉ percentile. Sur l’essai thermique de 15 min 06 s, pic de 756 Mio et état nominal. |
 | Chrome 158 sur M1 Pro, WebGPU, site public | Trois tours en cuisine à 960 × 620. Les profils automatique et allégé atteignent tous deux 60,0 images/s en moyenne et 16,8 ms au 95ᵉ percentile. |
