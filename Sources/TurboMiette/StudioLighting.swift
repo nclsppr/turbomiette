@@ -179,9 +179,17 @@ enum StudioLighting {
             let resource = try await task.value
             let light = root.findEntity(named: environmentName) ?? Entity()
             light.name = environmentName
+            #if targetEnvironment(simulator)
+            // This fully virtual scene shares one room panorama. A global probe
+            // avoids one explicit IBL receiver per mesh on the simulator driver.
+            let probe = VirtualEnvironmentProbeComponent.Probe(environment: resource, intensityExponent: 0)
+            light.components.set(VirtualEnvironmentProbeComponent(source: .single(probe)))
+            if light.parent == nil { root.addChild(light) }
+            #else
             light.components.set(ImageBasedLightComponent(source: .single(resource), intensityExponent: 0))
             if light.parent == nil { root.addChild(light) }
             applyEnvironment(light, to: root)
+            #endif
         } catch {
             // Permit a later scene to retry an interrupted or unavailable GPU.
             environments[room] = nil

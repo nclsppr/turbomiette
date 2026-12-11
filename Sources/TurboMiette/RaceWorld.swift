@@ -97,9 +97,11 @@ final class RaceWorld {
     /// RealityView detaches the camera from the root to register its active
     /// virtual camera. Explicitly share the room's cached IBL with its cockpit.
     func prepareCockpitLighting() {
+        #if !targetEnvironment(simulator)
         if let light = root.findEntity(named: "Turbo Miette studio environment"), let cockpit {
             applyEnvironment(light, to: cockpit.root)
         }
+        #endif
         if let cockpit { CockpitArt.configureShadows(in: cockpit.root) }
         if let firstPersonTrack { FirstPersonTrackArt.configureShadows(in: firstPersonTrack) }
     }
