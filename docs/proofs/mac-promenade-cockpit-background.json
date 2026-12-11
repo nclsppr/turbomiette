@@ -1,0 +1,283 @@
+{
+  "platform": "macOS",
+  "camera": "cockpit",
+  "cup": "promenade",
+  "requestedSeconds": 240,
+  "prematureExitCode": null,
+  "metalHudEnabled": false,
+  "executableSHA256": "6fc90bbdd32841674feb417e5f2ad9f73524676801f7bbf3c46e5fb87adde45d",
+  "durationSeconds": 241.02,
+  "launchToFirstSceneUpdateSeconds": 3.19,
+  "metalHudRows": 0,
+  "samples": [
+    {
+      "wallSeconds": 13.14,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 98.35,
+      "p95_ms": 16.74,
+      "footprintMiB": 415,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 23.18,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 99.1,
+      "p95_ms": 16.69,
+      "footprintMiB": 435,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 33.15,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 107.11,
+      "p95_ms": 16.63,
+      "footprintMiB": 435,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 43.16,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 103.15,
+      "p95_ms": 16.69,
+      "footprintMiB": 435,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 53.18,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 110.21,
+      "p95_ms": 16.62,
+      "footprintMiB": 436,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 63.17,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 108.78,
+      "p95_ms": 16.64,
+      "footprintMiB": 435,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 73.81,
+      "track": "forest-picnic",
+      "phase": "countdown",
+      "fps": 101.08,
+      "p95_ms": 16.69,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 83.82,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 90.6,
+      "p95_ms": 16.76,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 93.8,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 99.4,
+      "p95_ms": 16.69,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 103.82,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 103.8,
+      "p95_ms": 16.65,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 113.85,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 104.01,
+      "p95_ms": 16.66,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 123.86,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 103.21,
+      "p95_ms": 16.67,
+      "footprintMiB": 483,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 133.87,
+      "track": "forest-picnic",
+      "phase": "racing",
+      "fps": 93.98,
+      "p95_ms": 16.79,
+      "footprintMiB": 500,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 144.59,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 81.83,
+      "p95_ms": 17.77,
+      "footprintMiB": 604,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 154.63,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 78.24,
+      "p95_ms": 18.74,
+      "footprintMiB": 604,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 164.62,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 79.83,
+      "p95_ms": 18.78,
+      "footprintMiB": 604,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 174.64,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 79.74,
+      "p95_ms": 18.73,
+      "footprintMiB": 603,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 184.61,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 79.93,
+      "p95_ms": 18.81,
+      "footprintMiB": 604,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 194.62,
+      "track": "christmas-garden",
+      "phase": "racing",
+      "fps": 79.84,
+      "p95_ms": 18.94,
+      "footprintMiB": 603,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 204.65,
+      "track": "christmas-garden",
+      "phase": "finishing",
+      "fps": 78.23,
+      "p95_ms": 19.0,
+      "footprintMiB": 611,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 214.66,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 91.4,
+      "p95_ms": 16.8,
+      "footprintMiB": 623,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 224.65,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 98.68,
+      "p95_ms": 16.69,
+      "footprintMiB": 622,
+      "thermal": 0
+    },
+    {
+      "wallSeconds": 234.69,
+      "track": "sandbox-square",
+      "phase": "racing",
+      "fps": 99.78,
+      "p95_ms": 16.71,
+      "footprintMiB": 622,
+      "thermal": 0
+    }
+  ],
+  "medianSceneFPS": 98.68,
+  "maxFootprintMiB": 623,
+  "worstThermalState": 0,
+  "sourceCommit": "9925c3a717037db24af487bb449fcfd9178b0c14",
+  "trackedFilesCleanAtBuild": true,
+  "hardware": "Apple M1 Pro",
+  "memoryGiB": 16,
+  "macOSVersion": "27.3",
+  "macOSBuild": "26C5035r",
+  "configuration": "Release",
+  "launch": "New LaunchServices instance via open -g -n -W. The app ran in the background. The independent NSWorkspace observer sampled whether that instance was frontmost every 0.25 seconds.",
+  "observedFocusSamples": 938,
+  "observedForegroundSamples": 0,
+  "musicEnabledDuringProfile": false,
+  "timing": "Unmodified scripts/profile-release.py sample parser with only the macOS launch command replaced. The launcher forwards stdout on a 50 ms poll. launchToFirstSceneUpdateSeconds includes the launcher and polling. FPS and p95_ms describe intervals between scene updates over successive 10 s windows. No GPU presentation times were collected.",
+  "collectorSHA256": "8233c8fd48a88a4db79ea7d23264e85f6f9b1dba518f90446a6985676a9d113d",
+  "sampledTrackSequence": [
+    "sandbox-square",
+    "forest-picnic",
+    "christmas-garden",
+    "sandbox-square"
+  ],
+  "courseSummary": {
+    "sandbox-square": {
+      "racingSamples": 9,
+      "medianWindowSceneFPS": 99.78,
+      "medianWindowP95ms": 16.69,
+      "worstWindowP95ms": 16.8,
+      "maxFootprintMiB": 623
+    },
+    "forest-picnic": {
+      "racingSamples": 6,
+      "medianWindowSceneFPS": 101.31,
+      "medianWindowP95ms": 16.68,
+      "worstWindowP95ms": 16.79,
+      "maxFootprintMiB": 500
+    },
+    "christmas-garden": {
+      "racingSamples": 6,
+      "medianWindowSceneFPS": 79.84,
+      "medianWindowP95ms": 18.76,
+      "worstWindowP95ms": 18.94,
+      "maxFootprintMiB": 604
+    }
+  },
+  "bundleResourceSHA256": {
+    "Assets.car": "ae98f638aed7a278447cc263f036ec54d4e60112e7f67f8b99c7ad17c832026f",
+    "audio/arcade.m4a": "0139206f5ccb4efea55818f407ed5beeaebac1c1c3affbad1e61d044cc76c769",
+    "audio/bedroom.m4a": "cb6244482cb76abe41aa43677da02b007ec3455cf837ad39d8b784ce3b216e1f",
+    "audio/breakfast-final.m4a": "d68c20129c22bcc2c978f92f6ad324f01b2c48c95c3c6c1709c35f8ddf432b86",
+    "audio/breakfast.m4a": "324a9032d42312823ade6a516c099531dd1e3f6637896cc14f29e362f959f0a7",
+    "audio/christmas-garden-final.m4a": "4e6bfb1406fa408251fc40caa0ef87ef370566c2b80c170c8f508f9d06cdd833",
+    "audio/christmas-garden.m4a": "f0d73de90f66a8d77efca5dda66ff0e14d15a2c2753818783f061be2dae998d0",
+    "audio/forest-picnic-final.m4a": "f41de8a4e8c41730491459ccb28cb920f2de14460d728b6f1add37004dcdbd00",
+    "audio/forest-picnic.m4a": "24c24d87e1d112bf68062f11445822cb112e9b98f45dbd0ec1b5b659f987ae4f",
+    "audio/garage-workshop-final.m4a": "a446d1c6d5e1acfdecb7505eea5cf312263b3b2d8c635c6a6bf0bb004f73219a",
+    "audio/garage-workshop.m4a": "380e9f751db5c82710cda10e095c164f289588352df4b6f39fb835ccc0ea0c46",
+    "audio/sandbox-square-final.m4a": "aa7998df23e8a34d76e9f1950a5db9845069111c22dad64cf81c0768f114f6ec",
+    "audio/sandbox-square.m4a": "4718a2fe6b01d8aa0bdacd4686e4d2766c41bbff96ea25225d40fa145234d662",
+    "audio/unicorn-bedroom-final.m4a": "d4fd9fa400075280b9024a25fc2c9651c657aa1ac4ad3c28c70f18bccc5dcd96",
+    "audio/unicorn-bedroom.m4a": "232642a6e193bbf58f3e2edd61fea5acdfbfc1ae2c192061e588f5a52dcdf069"
+  }
+}
