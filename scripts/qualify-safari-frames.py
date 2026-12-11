@@ -3,14 +3,17 @@ import base64
 import json
 import os
 import struct
+import sys
 import zlib
 from pathlib import Path
-from urllib.request import urlopen
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.safari.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web/scripts"))
+from safari_release import read_public_revision
 
 OUTPUT = Path(".build/safari-public-race")
 
@@ -128,12 +131,11 @@ def main():
     course = json.loads((OUTPUT / "course.json").read_text())
     sha = os.environ["PUBLISHED_SHA"]
     assert course["pass"] and course["servedRevision"] == sha, "Complete public race required"
-    with urlopen(f"https://turbomiette.com/revision.txt?frames={sha}", timeout=15) as check:
-        assert check.read(64).decode().strip() == sha, "The public build changed since the race"
-    report = {"pass": False, "servedRevision": sha, "url": course["url"], "frames": {}}
+    report = {"pass": False, "expectedRevision": sha, "url": course["url"], "frames": {}}
     driver = None
     try:
         driver = webdriver.Safari(service=Service(executable_path="/usr/bin/safaridriver"))
+        report["servedRevision"] = read_public_revision(driver, course["url"], sha, attempts=1)
         driver.set_window_size(1024, 720)
         driver.get(course["url"])
         wait = WebDriverWait(driver, 90)

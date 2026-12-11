@@ -5,30 +5,15 @@ import platform
 import re
 import time
 from pathlib import Path
-from urllib.request import urlopen
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.safari.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
+from safari_release import read_public_revision
 
 SITE = "https://turbomiette.com/"
 OUTPUT = Path(".build/safari-public-race")
-
-
-def wait_for_deployment(expected):
-    # The release may finish before the nearest edge serves the new revision.
-    last = None
-    for attempt in range(12):
-        try:
-            with urlopen(f"{SITE}revision.txt?expected={expected}&retry={attempt}", timeout=5) as response:
-                last = response.read(64).decode().strip()
-            if last == expected:
-                return
-        except OSError as error:
-            last = str(error)
-        time.sleep(3)
-    raise RuntimeError(f"Expected public revision {expected}, received {last}")
 
 
 def qualify(driver, report):
@@ -104,11 +89,10 @@ def main():
     driver = None
     report = {"url": SITE + "?demo=1", "expectedRevision": revision, "macOS": platform.mac_ver()[0], "pass": False}
     try:
-        wait_for_deployment(revision)
-        report["servedRevision"] = revision
         driver = webdriver.Safari(service=Service(executable_path="/usr/bin/safaridriver"))
         report["browser"] = driver.capabilities["browserName"]
         report["browserVersion"] = driver.capabilities["browserVersion"]
+        report["servedRevision"] = read_public_revision(driver, report["url"], revision)
         qualify(driver, report)
         report["pass"] = True
     except Exception as error:
