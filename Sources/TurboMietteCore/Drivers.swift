@@ -52,7 +52,7 @@ public struct Driver: Identifiable, Equatable, Sendable {
 public enum RaceDifficulty: String, CaseIterable, Identifiable, Sendable {
     case picnic, spicy
     public var id: String { rawValue }
-    public var title: String { self == .picnic ? "À la cool" : "Ça croustille" }
+    public var title: String { self == .picnic ? "Tartine tranquille" : "Café serré" }
     public var detail: String {
         self == .picnic ? "Virages assistés, rivaux tranquilles, plus de temps pour revenir." : "Pilotage libre, rivaux mordants. Garde une miette d’avance."
     }

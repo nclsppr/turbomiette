@@ -386,8 +386,8 @@ struct MainMenu: View {
                     }
                     Button("Classement du circuit") { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
                     Picker("Difficulté", selection: $spicy) {
-                        Text("Tartine tranquille").tag(false)
-                        Text("Café serré").tag(true)
+                        Text(RaceDifficulty.picnic.title).tag(false)
+                        Text(RaceDifficulty.spicy.title).tag(true)
                     }.pickerStyle(.segmented).labelsHidden()
                     Text(spicy ? "Pilotage libre. Rivaux mordants. Assume tes virages." : "Tu choisis les virages. L’aide corrige seulement les petites dérives.")
                         .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
