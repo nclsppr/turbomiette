@@ -1,6 +1,6 @@
 # Turbo Miette — règles et pilotage
 
-Le jeu propose six circuits, huit personnages, trois coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Le contre-la-montre propose un classement partagé sur le web et les apps Apple.
+Le jeu propose six circuits, huit personnages, un Grand Prix de six chapitres, trois coupes à quatre voitures, un contre-la-montre individuel et une course en tours libres. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Le contre-la-montre propose un classement partagé sur le web et les apps Apple.
 
 ## Choisir une épreuve
 
@@ -138,3 +138,14 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-pa
 Les tests couvrent les six circuits, leurs proportions et leurs arrivées réelles, les championnats complets, l’attente du second joueur au-delà de 90 secondes, les DNF des IA, la décélération avant résultats, les pauses, les cadences de simulation 30/120 mises à jour par seconde, les commandes manuelles, les collisions, les surfaces, le pont, les sauts, la continuité des rampes et de la passerelle, les dégagements du garage et les caméras solo/duel. Ils vérifient aussi qu’une voiture sans direction ne termine pas et qu’une remise en piste ne crée pas de progrès gratuit. Les tests de caméra pilote vérifient sa pose, les pentes, les angles, le turbo et les changements d’état ; ils ne mesurent pas la cadence d’affichage ou le confort sur appareil.
 
 Les anciennes mesures locales (`qa/racing-revision/README.md`) utilisent des commandes simulées déterministes, sur huit tirages de rivaux. Elles distinguent le temps effectivement piloté, le chrono d’arrivée, l’attente éventuelle des IA et la présentation des résultats. Ces tests du moteur ne remplacent pas une partie sur appareil ou une vérification du rendu.
+
+
+## Grand Prix des Miettes et progression
+
+Dans ce mode solo, la trajectoire est libre. Les portes restent obligatoires pour finir les tours. Chaque circuit a trois objectifs. Les conditions propres à un tour, comme éviter les chutes ou réussir un slalom, repartent à zéro à la ligne suivante. Une étoile déjà gagnée reste acquise. Le profil récupère les nouvelles étoiles au podium. L’accès aux six circuits reste libre. Les trois titres s’obtiennent à 3, 9 et 18 étoiles.
+
+En duel, la grille fait tourner les deux joueurs ensemble, avec inversion de couloir et changement de rangée. Une manche attend toujours les deux arrivées. Une perte de manette suspend la conduite. Sur le web, une pression sur Options avec le stick relâché permet de reprendre la place vacante. À deux, les touches de J2 sont J/L, M et N sur clavier. En AZERTY, le jeu accepte aussi la touche physique à droite de L pour le frein.
+
+Une sauvegarde par profil principal et par épreuve à manches conserve la prochaine grille. Le moteur vérifie l’itinéraire, les pilotes, les podiums, la graine et les points. Une manche interrompue repart de sa grille. Le contre-la-montre conserve ses règles et ses fantômes par pilote du jeu, circuit et difficulté sur l’appareil. Les profils locaux ne créent aucun compte réseau.
+
+Dans le navigateur, le défi de la semaine change le lundi à minuit UTC. Un défi reçu par lien propose un temps personnel sur un autre appareil. Ouvre le lien, sélectionne **Défi reçu**, puis prends le départ. Ce temps n’a pas valeur de record vérifié. Seul le bouton de publication du contre-la-montre envoie un résultat au classement.

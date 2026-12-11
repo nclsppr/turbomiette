@@ -45,8 +45,18 @@ jobs:
           retention-days: 7
       - name: Test the racing rules
         run: swift test
+      - name: Verify the native career store with temporary preferences
+        run: |
+          mkdir -p .build/career
+          swiftc -emit-library -static -emit-module -module-name TurboMietteCore -parse-as-library Sources/TurboMietteCore/*.swift -o .build/career/libTurboMietteCore.a
+          swiftc -I .build/career Sources/TurboMiette/LocalCareer.swift scripts/check-local-career.swift .build/career/libTurboMietteCore.a -o .build/career/check
+          .build/career/check
       - name: Compare native and browser race replays
         run: npm --prefix web test
+      - name: Verify two-player races and Grand Prix saves
+        run: |
+          node web/scripts/test-duel.mjs
+          node web/scripts/test-progression.mjs
       - name: Check official ranks through the podium at 60 and 4 Hz
         run: node web/scripts/qualify-finishes.mjs finishes.json
       - uses: actions/upload-artifact@v4
@@ -66,6 +76,46 @@ jobs:
           path: web/dist
           if-no-files-found: error
           retention-days: 7
+
+  career-preview:
+    needs: qualify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BROWSER_QA_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: static-game
+          path: web/dist
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chrome
+        working-directory: web
+      - name: Check profiles, recovery, controls and controller replacement
+        run: |
+          mkdir -p .build/career-proof
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web/dist >.build/server.log 2>&1 &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/ -o /dev/null
+          node web/scripts/qualify-grand-prix.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
+          node web/scripts/qualify-duel.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
+      - name: Verify audio, driving cues, two-car mix and next-track prefetch
+        run: |
+          mkdir -p web/public/runtime
+          cp web/dist/runtime/race.wasm web/public/runtime/race.wasm
+          npm --prefix web run test:audio
+          node web/scripts/qualify-race-effects.mjs .build/career-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: career-proof
+          path: .build/career-proof
+          retention-days: 14
 
   preview-race:
     needs: qualify
@@ -115,7 +165,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: preview-race
+    needs: [preview-race, career-preview]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
