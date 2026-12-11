@@ -20,7 +20,7 @@ def read_ips(path):
 def token(value):
     if isinstance(value, int):
         return value
-    if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_ -]{1,60}", value):
+    if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_. -]{1,60}", value):
         return value
     return None
 
@@ -32,14 +32,41 @@ def termination(report):
     exc = report.get("exception", {})
     result = {"exception": token(exc.get("type")), "signal": token(exc.get("signal")),
               "namespace": token(term.get("namespace")), "code": token(term.get("code"))}
-    # Framework names from the crashed thread can distinguish a rendering crash
-    # from a failed assertion. Paths, symbols, addresses and UUIDs stay private.
+    # Only Apple framework frames from the reported failing thread are relevant.
     thread = next((t for t in report.get("threads", []) if t.get("triggered")), {})
     images = report.get("usedImages", [])
     result["topImages"] = [
         token(images[n].get("name")) for frame in thread.get("frames", [])[:8]
         if isinstance(n := frame.get("imageIndex"), int) and 0 <= n < len(images)
     ]
+    if term.get("namespace") == "METAL":
+        def display_reason(value):
+            if not isinstance(value, str):
+                return None
+            # Do not publish host paths, device strings, handles or addresses.
+            if "/" in value or "@" in value or len(value) > 400:
+                return None
+            value = re.sub(r"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b0x[0-9a-f]+\b|\b[0-9a-f]{12,}\b", "<id>", value)
+            return " ".join(value.split())
+
+        values = [term.get("indicator", "")]
+        for field in ("reasons", "details"):
+            lines = term.get(field, [])
+            values.extend(lines if isinstance(lines, list) else [lines])
+        for component in ("MTLSimDriver", "Metal", "CoreRE", "libsystem_c.dylib"):
+            lines = report.get("asi", {}).get(component, [])
+            values.extend(lines if isinstance(lines, list) else [lines])
+        result["metalReasons"] = [s for reason in values if (s := display_reason(reason))][:6]
+        result["metalDriverFrames"] = []
+        for frame in thread.get("frames", [])[:18]:
+            index = frame.get("imageIndex")
+            if not isinstance(index, int) or not 0 <= index < len(images):
+                continue
+            if images[index].get("name") not in {"MTLSimDriver", "Metal", "CoreRE", "MetalTools"}:
+                continue
+            symbol = frame.get("symbol", "")
+            if re.fullmatch(r"[a-zA-Z0-9_:+.()&, <>\[\]*~=-]{1,200}", symbol):
+                result["metalDriverFrames"].append(symbol)
     return result
 
 

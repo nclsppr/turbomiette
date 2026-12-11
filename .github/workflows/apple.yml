@@ -7,6 +7,7 @@ on:
       - "Tests/**"
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
+      - "scripts/summarize-ios-termination.py"
       - ".github/workflows/apple.yml"
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "Tests/**"
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
+      - "scripts/summarize-ios-termination.py"
       - ".github/workflows/apple.yml"
   workflow_dispatch:
 
