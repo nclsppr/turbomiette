@@ -1,0 +1,20 @@
+{
+  "Sources/TurboMiette/BedroomArt.swift": "1583f84d4bd3be6fb73999ed1f0639abf8cca5a60032f3930249ea91224841e1",
+  "Sources/TurboMiette/GarageArt.swift": "b400be9521306dbafcfa82c689e780e59938936676e68fa633a40e37dc79e589",
+  "Sources/TurboMiette/HouseholdMaterials.swift": "943fd62400334e6017fe9a0c1346706e6eb80054b4c7f2808c15733cb5c4e3ab",
+  "Sources/TurboMiette/KitchenScene.swift": "d21b003142c782dabdfda2e4c302b1ef6a1f48918d2c1ce4a25a523645f7d032",
+  "Sources/TurboMiette/MaliaCarArt.swift": "fdc5880864d624d891e1e1bdbeb7ac6800740820194beb30de6f5cdc973508a2",
+  "Sources/TurboMiette/StudioLighting.swift": "05e02b2214a8e30dd0d3bf1b5d979253ce748a386bad5f7c7b9ee6bd9adba00e",
+  "Sources/TurboMiette/WorldArt.swift": "774d7d810c8adddd0811c8cd62d86b708bf974820a34a477cc2a1cbaaea4258e",
+  "Sources/TurboMietteCore/BedroomTrack.swift": "6542ad19bc16ee5eb2cc4a73c717141059ccce5963105bf62384660c9f942263",
+  "Sources/TurboMietteCore/Drivers.swift": "7f1fb0b48a1dca16e4f6a8409b457833abeba159ae7ae42dd78f213916eea04c",
+  "Sources/TurboMietteCore/GarageTrack.swift": "8807d2df4fa9a21f0ab6fa2a66b26aabb6846232c55911f2649ef45d32258431",
+  "Sources/TurboMietteCore/Geometry.swift": "213472e04afec55da7a475aeebee19ff2681765a6be8c9bac89e15d605d84865",
+  "Sources/TurboMietteCore/HouseholdScale.swift": "93d54dddcf0438a9f464cc4701b7b1ff4f68d7dd56edbc20ff6b03dcb6364660",
+  "Sources/TurboMietteCore/KitchenTrack.swift": "8a74bfe2fc3a7cd8f22726024427b7cb26ed890f09edb7686c2d2ef6d70102b2",
+  "Sources/TurboMietteCore/LapProgress.swift": "356d2733d6edae2f6ea7b63a2724f8ec1c08ad2501b8bb766339830f3a980a34",
+  "Sources/TurboMietteCore/RaceCameraFraming.swift": "99bcc20dd558e4cae787af69bd2fca3837bebc1938ff1d7a8eab5d537cc63136",
+  "Sources/TurboMietteCore/RaceEngine.swift": "099e5d75b6da38e9bb2cd08fe5810af92bcfc46827301e344fb789e2319a30f5",
+  "scripts/render-human-scale.sh": "403ac71674178e315637e7aefb0b6a969484d4d56991bd431e089d81a77c8047",
+  "scripts/render-human-scale.swift": "58c3652a041510360fc7e07d3013ed51aedc2762229d6fa9b3759bff73575075"
+}

@@ -1,0 +1,17 @@
+{
+  "capturedManifest": "Resources/Art/Tracks/References/source-manifest.json",
+  "capturedManifestSHA256": "e5dc329881457d1185310823197c7b3ab180340d7675e0ea520b605ba0c579ff",
+  "changes": [
+    {
+      "source": "Sources/TurboMietteCore/LapProgress.swift",
+      "capturedSHA256": "356d2733d6edae2f6ea7b63a2724f8ec1c08ad2501b8bb766339830f3a980a34",
+      "currentSHA256": "cbaff12ca56b296c303712285e538fbf49ac59245020b887061bc0b1ee94e792"
+    },
+    {
+      "source": "Sources/TurboMietteCore/RaceEngine.swift",
+      "capturedSHA256": "099e5d75b6da38e9bb2cd08fe5810af92bcfc46827301e344fb789e2319a30f5",
+      "currentSHA256": "2f7009d4cf98348eeb32484cacc5024a3661b9eca651e2c53e0f8f2e1754d281"
+    }
+  ],
+  "explanation": "After canonical capture, only nonvisual lap validation/departure logic changed. No map, mesh, arch, camera or render-source change. Captured source hashes are intentionally retained, not rewritten."
+}

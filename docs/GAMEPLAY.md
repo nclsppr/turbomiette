@@ -1,0 +1,112 @@
+# Turbo Miette — règles et pilotage
+
+Le jeu propose trois circuits, huit personnages et des championnats à quatre voitures. On peut jouer seul face à trois rivaux, ou à deux sur le même écran face à deux rivaux. Les adversaires sont tirés au sort au début du championnat ; ils restent les mêmes jusqu’à la coupe. Il n’y a pas de mode en ligne.
+
+## Franchir l’arrivée
+
+Chaque circuit demande **trois tours**, après un compte à rebours de trois secondes. Chaque voiture obtient son temps réel lorsqu’elle franchit la ligne dans le bon sens, après avoir validé les trois portes dans l’ordre. La proximité de la ligne ne suffit pas : il faut traverser son plan. Couper le milieu du circuit ou tourner autour du départ ne donne aucun tour gratuit.
+
+La course attend **l’arrivée de tous les joueurs locaux**. En duel, J1 peut terminer et conserver son chrono pendant que J2 poursuit sa course. Aucun plafond de 90 secondes n’arrête un joueur qui n’a pas fini. Lorsque le dernier joueur local arrive, les IA disposent encore de cinq secondes au maximum ; celles qui ne terminent pas sont indiquées **DNF**, sans rang d’arrivée ni temps inventé. Les DNF sont présentées après les finisseurs, dans l’ordre de leur progression validée.
+
+Les voitures décélèrent pendant 2,5 secondes avant l’affichage des résultats. Le classement conserve l’ordre d’arrivée et les chronos individuels ; son premier pilote gagne un point. Le premier à trois points remporte la coupe. Chaque résultat reste affiché jusqu’à ce que l’on demande la manche suivante. Les places de départ tournent à chaque manche.
+
+## Rester dans la course
+
+Une chute entraîne une **remise en piste**, même tard dans la manche : 0,85 seconde en Tartine tranquille, 1,2 seconde en Café serré. La voiture revient sur une zone libre et soutenue, avant son dernier point de passage validé, avec moins d’élan et une réserve de turbo limitée à 60 %. Ce retour coûte de la distance ; il ne valide aucun point de passage et n’accorde aucun tour. Une brève protection contre les autres voitures évite les collisions en chaîne au retour ; les obstacles restent solides.
+
+En vue aérienne solo, la caméra suit la voiture humaine, avec une petite anticipation liée à sa vitesse réelle. En duel, elle suit le centre des joueurs encore en course et dézoome pour les garder visibles. Dès qu’un joueur termine, le cadre accompagne celui qui reste. Une variation de cadrage ou de taille de fenêtre n’élimine pas un humain. Les IA distancées hors du cadre aérien sont remises en piste après un délai ; une IA en tête ne disparaît pas simplement parce qu’elle est en avance sur la caméra du joueur. La vue pilote conserve ces mêmes règles de course et de récupération.
+
+## Choisir sa vue
+
+En solo, le sélecteur **Vue aérienne / Vue pilote** se trouve dans le choix du circuit. La vue pilote place une caméra perspective au ras des roues, avec un capot, un volant animé, un compteur et six voyants de turbo en 3D. Elle est disponible sur les trois circuits et pour les huit pilotes. Une mini-carte montre le parcours, les voitures et les portes ; la flèche du HUD indique la prochaine porte relativement à la direction du pilote.
+
+Le bouton de changement de caméra en course, l’action du menu Pause, **C** au clavier ou **Y** à la manette permettent de passer d’une vue à l’autre. Le choix est enregistré pour les prochaines courses. Le duel local conserve la vue aérienne commune aux deux joueurs.
+
+L’horizon ne prend pas le roulis ou la rotation d’une voiture qui chute ; la caméra suit doucement la pente et retrouve sa position à la remise en piste. Le turbo élargit légèrement le champ de vision. **Réduire les animations** conserve le champ de vision normal, supprime cette inclinaison de caméra et les animations secondaires du cockpit. Le décor reçoit des faces complémentaires et les portes des panneaux lisibles depuis le siège. Les surfaces, obstacles, tours et raccourcis restent ceux du même circuit.
+
+Voir [le bilan de développement](DEVELOPMENT-STATUS.md) et [les preuves de la révision première personne](qa/first-person/README.md) pour le périmètre de validation, les captures et les limites matérielles.
+
+## Trois circuits
+
+- **Tartines en cavale** — « Ne débarrasse surtout pas. » Une table de cuisine de 2,40 × 1,10 m, à 75 cm du sol, avec des objets de petit-déjeuner à leur taille ordinaire. Deux passages de règles franchissent la fente de la table ; confiture, café et tartine pimentent le tour.
+- **Dodo Rodéo** — « Les licornes n’ont pas le permis. » Le parcours utilise le pied d’un vrai lit de 90 × 200 cm, à 50 cm du sol. Une rampe arc-en-ciel descend vers les jouets et la maison de poupées ; une seconde permet de revenir sur le matelas. Les rails, jouets et ailes de la maison sont solides. Son toit opaque masque momentanément la voiture.
+- **Boucan au garage** — « Papa avait pourtant tout rangé. » Un sol de garage de 3,8 × 4,6 m, un établi adulte et un vélo contre le mur. Le parcours passe sous le plateau, contourne une roue de secours et franchit une rallonge sur une petite passerelle de bois. Une trace d’huile demande de doser le braquage.
+
+Les voitures gardent leur taille de miniatures de poche d’une pièce à l’autre. Les dimensions des meubles, objets, passages et rampes sont partagées entre le moteur et le rendu, selon les [règles d’échelle](HUMAN-SCALE.md). La hauteur change progressivement sur les rampes ; sortir directement du lit provoque une chute. En vue aérienne, un indicateur suit la position d’une voiture masquée sous la maison de poupées ou l’établi.
+
+## Commandes
+
+La voiture accélère toute seule. La gauche et la droite se comprennent depuis le siège du pilote. Le frein ralentit, resserre le rayon de braquage et facilite les dérapages. Le turbo augmente la vitesse tant qu’il reste de la charge. Il se recharge entre les poussées ; une jauge vide doit remonter au-dessus de 20 % pour relancer un turbo.
+
+| Action | Écran tactile | Clavier Mac J1 | Clavier Mac J2 | Manette |
+| --- | --- | --- | --- | --- |
+| Tourner | Boutons Gauche / Droite | ← / →, Q / D ou A / D | J / L | Stick gauche |
+| Freiner | Frein | Maj | M | B |
+| Turbo | Turbo | Espace | N | A |
+| Pause | Pause | Échap ou P | Échap ou P | Menu |
+| Changer de vue en solo | Bouton caméra ou menu Pause | C | — | Y |
+
+Le duel affiche les commandes tactiles du second joueur. Deux manettes permettent également de jouer ensemble. Les commandes tactiles peuvent être utilisées sur Mac avec la souris ; le clavier ou une manette permettent de tenir plusieurs commandes à la fois.
+
+## Deux façons de courir
+
+- **Tartine tranquille** : une aide légère atténue les petites oscillations sur une ligne droite lorsque la direction est relâchée. Elle n’anticipe pas les virages et ne contourne pas les obstacles. Toute direction manuelle, même faible, prend entièrement la main ; le frein désactive l’aide. Les rivaux roulent un peu moins vite et leur délai de retour hors écran est de 2,8 secondes.
+- **Café serré** : aucune correction de direction. Les rivaux roulent plus vite et utilisent le turbo dans les lignes droites. Leur délai de retour hors écran est de 1,6 seconde.
+
+Les rivaux distancés peuvent accélérer légèrement pour maintenir les échanges. Le joueur doit diriger sa voiture dans les deux modes : relâcher toutes les commandes ne permet plus de faire le tour du circuit. La pause fige la course, les chronos, les comptes à rebours, les remises en piste et la transition d’arrivée.
+
+## Objets et surfaces
+
+| Objet | Effet |
+| --- | --- |
+| Confiture | Réduit la vitesse au sol à environ la moitié. |
+| Café renversé ou huile du garage | Diminue l’adhérence ; la voiture continue de glisser après le braquage. |
+| Tartine | Déclenche un saut si la voiture arrive assez vite. En l’air, elle peut survoler un petit obstacle ou un petit vide. |
+| Règles | Servent de ponts au-dessus de la fente de la table. Les côtés ne sont pas protégés. |
+| Passerelle du garage | Monte progressivement de 4 cm pour franchir une rallonge, puis redescend au sol. |
+| Vaisselle, aliments, jouets, pieds d’établi et objets du garage | Obstacles solides. Les collisions font perdre de l’élan ; on peut rebondir, frotter et se dégager. |
+| Bord de table ou fente sans appui | Chute puis remise en piste, sauf pendant la partie haute d’un saut au-dessus d’un petit vide. |
+
+## Les pilotes
+
+Huit pilotes, huit formes de bolides et huit façons de contester le résultat. Leur humour vient de leur propre mauvaise foi sportive : personne n’assume vraiment son dernier virage. Les noms de voitures et les caractéristiques ci-dessous suivent le modèle `Driver`. L’ajout de Malia conserve les statistiques des sept pilotes précédents.
+
+| Pilote | Bolide et silhouette | Couleur | Vitesse | Adhérence |
+| --- | --- | --- | --- | --- |
+| Rita Piment | **Piment GT**, hotrod au moteur exposé | Rouge piment `#FF4438` | Rapide | Vive |
+| Bob Myrtille | **Bulle Express**, micro-hatch arrondie | Cyan `#00BFEA` | Équilibrée | Stable |
+| Papi Biscotte | **Biscotte Bus**, van vintage au toit haut | Tangerine `#FF942E` | Modérée | Très stable |
+| Gigi Boulon | **Boulon Buggy**, cockpit ouvert et roues écartées | Lime `#B8ED27` | Équilibrée | Équilibrée |
+| Prune Panique | **Panique RS**, carrosserie en coin et grand aileron | Magenta/violet `#D64AF4` | La plus rapide | La plus glissante |
+| Baron Beurre | **Motte GT**, coupé dodu aux ailes bombées | Jaune acidulé `#FFE43B` | Modérée | Très stable |
+| Lola Pop | **La Popcornette**, roadster ouvert au mégaphone | Rose d’interface `#FF2FA8` ; carrosserie cyan, rose et jaune | Rapide | Équilibrée |
+| Malia Doux | **La Bricabrac**, voiture en briques de construction avec Pampy comme copilote | Violet iris `#8254DE`, vert menthe et abricot | Modérée | Très stable |
+
+| Pilote | Personnalité | Réplique |
+| --- | --- | --- |
+| Rita Piment | Mauvaise foi. Plein gaz. | « Si ça brûle, c’est que je suis devant. » |
+| Bob Myrtille | Sang froid. Clim à fond. | « Je te double après ma sieste. » |
+| Papi Biscotte | Quarante ans d’excuses. | « À mon époque, les virages étaient droits. » |
+| Gigi Boulon | Bricolage. Zéro garantie. | « Cette vis ? C’était du poids en trop. » |
+| Prune Panique | Grand talent. Petit plan. | « C’était un raccourci. La table a bougé. » |
+| Baron Beurre | Sa Majesté conteste. | « Deuxième ? Je demande un recomptage des miettes. » |
+| Lola Pop | Fanfare. Zéro discrétion. | « On recommence. Vous n’avez pas assez applaudi. » |
+| Malia Doux | Petites briques. Grandes idées. | « Pampy, le turbo ! Pas le goûter ! » |
+
+Lola Pop est sélectionnée par défaut à l’ouverture du garage. Chaque pilote y possède une biographie, une personnalité et une réplique ; [CHARACTERS.md](CHARACTERS.md) rassemble leurs histoires et leurs petites obsessions. Lola reprend le casque étoilé et le mégaphone du nouveau logo approuvé : elle célèbre la victoire avant le départ et réclame un rappel quand ses passagers en pop-corn n’applaudissent pas assez.
+
+Les avatars et les vues de bolides du garage sont des illustrations générées pour présenter ce casting. La course utilise des modèles 3D RealityKit construits dans le projet. Les silhouettes et les couleurs permettent d’associer chaque illustration à son bolide, sans présenter l’illustration comme une capture du jeu. Les trois pièces partagent des textures de bois, tissu, béton, métal et caoutchouc pour rendre les surfaces reconnaissables. La [direction artistique](ART-DIRECTION.md) décrit ce monde de petites voitures dans une vraie maison ; le [brief créatif](CREATIVE-BRIEF.md) précise sa voix.
+
+## Vérification du moteur
+
+Le moteur Swift est indépendant du rendu et avance par pas fixes de 1/120 seconde. Il ignore les durées invalides et borne une image interrompue à 250 ms, ce qui évite de téléporter les voitures après une interruption de l’application. Le rendu transmet les dimensions visibles en coordonnées de la table ; le moteur choisit les joueurs humains comme sujets de caméra, et le cadre du duel s’adapte à leur séparation.
+
+Depuis le dossier du projet :
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-path .build-xcode-core
+```
+
+Les tests couvrent les trois circuits, leurs proportions et leurs arrivées réelles, les championnats complets, l’attente du second joueur au-delà de 90 secondes, les DNF des IA, la décélération avant résultats, les pauses, les cadences de simulation 30/120 mises à jour par seconde, les commandes manuelles, les collisions, les surfaces, le pont, les sauts, la continuité des rampes et de la passerelle, les dégagements du garage et les caméras solo/duel. Ils vérifient aussi qu’une voiture sans direction ne termine pas et qu’une remise en piste ne crée pas de progrès gratuit. Les tests de caméra pilote vérifient sa pose, les pentes, les angles, le turbo et les changements d’état ; ils ne mesurent pas la cadence d’affichage ou le confort sur appareil.
+
+Les [mesures comparatives et leur protocole](qa/racing-revision/README.md) utilisent des commandes simulées déterministes, sur huit tirages de rivaux. Elles distinguent le temps effectivement piloté, le chrono d’arrivée, l’attente éventuelle des IA et la présentation des résultats. Ces tests du moteur ne remplacent pas une partie sur appareil ou une vérification du rendu.

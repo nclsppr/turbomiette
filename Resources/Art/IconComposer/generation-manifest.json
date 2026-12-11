@@ -1,0 +1,23 @@
+{
+  "alpha" : {
+    "fullyTransparentPixels" : 696953,
+    "height" : 1254,
+    "partiallyTransparentPixels" : 5603,
+    "width" : 1254
+  },
+  "alphaAttempt" : "Edit this exact artwork without redesigning the car or driver. Completely remove the grey checkerboard backdrop in every empty area outside and between the vehicle, toast, megaphone and crumbs. Replace the backdrop with genuine fully transparent alpha pixels in an RGBA PNG. Do not draw a checkerboard: all grey squares must disappear from the actual image. Preserve the detailed subject and its colors, bright cyan/pink/yellow car, little helmeted driver, golden toast, golden crumbs. No new elements. This is a background-removal production task, not a composition variation. Transparent background, no shadow, isolated subject on alpha.",
+  "alphaRetryGeneration" : "original-generation-archive",
+  "chromaGeneration" : "original-generation-archive",
+  "chromaKeyPreparationPrompt" : "Production chroma-key edit of this exact image. Preserve the car, helmeted driver, toast, floating crumbs, shape and all their pixels and composition. Replace ONLY every grey checkerboard background area, including the little holes between the rollbar and megaphone and between tires and toast, with absolutely flat solid chroma key green RGB(0,255,0) #00FF00. Uniform neon green everywhere outside subject. Do not use a checkerboard. Do not add lighting, shadows, gradients, fog or texture to the green background. No green spill onto the subject. Crisp clean separation. Keep original artwork unchanged otherwise. Output square image.",
+  "finalIconJSONSHA256" : "a021db7ed97c04e850364b2652ba8161dc57e1099098235d3f518b5e4fcd9935",
+  "historicalIconSHA256" : "9e45fa6959b98fc9fee4bf09b1d1efe843945ece48e648ac5f46416eb0e0e50a",
+  "iconComposerVersion" : "2.0 (125)",
+  "mode" : "built-in-imagegen",
+  "name" : "TurboMiette / Lola on toast",
+  "note" : "Generation alpha failed twice (painted checkerboard). Final solid key background converted to true RGBA with native CoreGraphics/ImageIO Swift tooling, then padded/resized into the Composer canvas. Original approved title and old app icon unchanged.",
+  "originalGeneration" : "original-generation-archive",
+  "preservedChromaOriginal" : "lola-toast-chroma-original.png",
+  "prompt" : "Create one premium 3D game app icon FOREGROUND ASSET ONLY, with genuine transparent alpha background, 1024x1024 square composition. Use the supplied approved TurboMiette title image as mandatory vehicle and palette reference: Lola's glossy cyan tiny open sports racecar with a hot-pink central hood stripe and bumper accents, lemon-yellow wheels, roll bar and headlights, cream-white number roundel with black 1; tiny fun helmeted female driver with white helmet, magenta star, cyan/pink/yellow panels and opaque dark visor, pink gloves. Preserve this original playful vehicle identity. Dramatic close three-quarter FRONT view driving diagonally toward lower right, chunky cute proportions, two clearly visible oversized black rubber front tires, dominant bright cyan car fills 78 percent of canvas width. Include its single cyan rear toy megaphone with pink bell, compact and safely inside frame. Car jumps just above one small golden buttered toast wedge under the wheels; 4 to 6 large golden crumbs fly behind, not tiny confetti. The car, driver, toast and crumbs form a compact, readable single diagonal silhouette centered in the square with safe 9% clear padding all sides. High-end stylized mobile racing collectible toy, exquisite glossy enamel paint, tactile rubber and crunchy toasted bread, crisp simple material shapes, warm studio highlights and strong dimensional form. Subtle cheeky irreverence and joyful speed. This is a production icon cutout meant to be placed over a saturated royal-blue native background in Apple Icon Composer, NOT a finished rounded-square app icon. No background, no backdrop, no square, no badge, no border, no floor plane, no ground shadow outside subject, no text or wordmark, no letters except the one numeral 1 on hood. No cups, spoons or kitchen scenery. Do not include TurboMiette lettering. Visually consistent with supplied logo, slightly simplified details for 48px legibility. Render genuine transparency in all empty areas; never draw checkerboards or simulate transparency.",
+  "reference" : "../Title/turbo-miette-title-approved.png",
+  "referenceSHA256" : "ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199"
+}

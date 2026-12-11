@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-09-08",
+  "revision": "human-scale-v2",
+  "tool": "built-in image_gen",
+  "intent": "style-transfer from actual human-scale production scenes",
+  "prompts": "prompts.json",
+  "styleReference": "Resources/Art/Title/turbo-miette-title-approved.png",
+  "styleReferenceSHA256": "ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199",
+  "nativeSourceManifest": "References/source-manifest.json",
+  "outputs": [
+    {
+      "source": "Resources/Art/Tracks/tartines-en-cavale.png",
+      "asset": "TrackTartinesEnCavale",
+      "generatedFile": "exec-6a8e646b-2f52-42b0-ab8f-ea8657342f23.png",
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "b639d28f5e7c262efdd5b77e01cd55381cc21e41f1e1c18583537fdaa1423068",
+      "bytes": 1968275,
+      "nativeReference": "Resources/Art/Tracks/References/kitchen-native-reference.png",
+      "nativeReferenceSHA256": "c2052565354b57885668ce3050d30ee5f39e65eea58887a5a5bf1ec372deaf70",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackTartinesEnCavale.imageset"
+    },
+    {
+      "source": "Resources/Art/Tracks/dodo-rodeo.png",
+      "asset": "TrackDodoRodeo",
+      "generatedFile": "exec-d2e134e8-cbde-40dc-bc7e-e8e5f4f3f620.png",
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "47cb95480905bee7631c2d258cdeeaa254fc2aa317ab7f937e5088c622fbe8f5",
+      "bytes": 2067497,
+      "nativeReference": "Resources/Art/Tracks/References/bedroom-native-reference.png",
+      "nativeReferenceSHA256": "48ec34b37aa7d4fb3ffa4d03c3827775c853ada8792b734e1b43a9a436aec51b",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackDodoRodeo.imageset"
+    },
+    {
+      "source": "Resources/Art/Tracks/boucan-au-garage.png",
+      "asset": "TrackBoucanAuGarage",
+      "generatedFile": "exec-79023e1c-1e44-4e6f-adc2-2b8361bde704.png",
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "cacac1249aab8626d366225f366283d5f0a8e582d7da6f0394755d7beaead5c8",
+      "bytes": 2209457,
+      "nativeReference": "Resources/Art/Tracks/References/garage-native-reference.png",
+      "nativeReferenceSHA256": "7fcbebdde9342b3cb18b811632abd86f5babfe511f17f9a9b0460b26591c5d9a",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackBoucanAuGarage.imageset"
+    }
+  ],
+  "garageCorrection": {
+    "draft": "Archive/2026-09-08-human-scale-draft/boucan-bicycle-draft.png",
+    "final": "boucan-au-garage.png",
+    "change": "Targeted imagegen correction of bicycle only; native scene unchanged."
+  }
+}

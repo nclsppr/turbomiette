@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "edit": "Pampy vivid tangerine orange fur, remaining iris/mint/apricot composition unchanged",
+  "referencePreviousImageSHA256": "fbc9ccc5966652b48d5ad7c81227cf422349b8a10fbad95b14094aa02037b459",
+  "previousGenerationManifest": "malia-iris-generation-manifest.json",
+  "prompt": "pampy-orange-correction.json",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "outputs": [
+    {
+      "source": "Resources/Art/Vehicles/malia-vehicle.png",
+      "asset": "VehicleMalia",
+      "generatedFile": "exec-43af3cfd-8a38-4237-9fab-a64373d30b15.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "mode": "RGB",
+      "sha256": "2ca2a1573a4b14c954c6099b55284bda7e031ebeb9c16ff17a8bd695778bbb84",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/VehicleMalia.imageset",
+      "bytes": 1868257
+    }
+  ]
+}

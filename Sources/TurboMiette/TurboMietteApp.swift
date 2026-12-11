@@ -1,0 +1,487 @@
+import SwiftUI
+import RealityKit
+import TurboMietteCore
+
+#if !RACE_RENDER_CAPTURE
+@main
+struct TurboMietteApp: App {
+    var body: some SwiftUI.Scene {
+        WindowGroup {
+            MainMenu()
+                .preferredColorScheme(.dark)
+        }
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 780)
+        .windowResizability(.contentMinSize)
+        #endif
+    }
+}
+#endif
+
+enum Palette {
+    static let paper = Color(hex: 0xF5F8FF)
+    static let ink = Color(hex: 0x091443)
+    static let red = Color(hex: 0xFF4438)
+    static let yellow = Color(hex: 0xFFE43B)
+    static let mint = Color(hex: 0xB8ED27)
+    static let cobalt = Color(hex: 0x1028A8)
+    static let electric = Color(hex: 0x2655F5)
+    static let cyan = Color(hex: 0x00BFEA)
+    static let pink = Color(hex: 0xD64AF4)
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 255) / 255,
+                  green: Double((hex >> 8) & 255) / 255,
+                  blue: Double(hex & 255) / 255)
+    }
+}
+
+struct ArcadeButtonStyle: ButtonStyle {
+    var color: Color = Palette.yellow
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.headline, design: .rounded).weight(.black).italic())
+            .padding(.horizontal, 27).padding(.vertical, 17)
+            .foregroundStyle(Palette.ink)
+            .background(color, in: RoundedRectangle(cornerRadius: 19))
+            .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(Color.white.opacity(0.7), lineWidth: 2))
+            .compositingGroup()
+            .shadow(color: Palette.ink, radius: 0, x: 0, y: configuration.isPressed ? 1 : 6)
+            .offset(y: configuration.isPressed ? 5 : 0)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .contentShape(RoundedRectangle(cornerRadius: 19))
+    }
+}
+
+struct MainMenu: View {
+    @State private var page = 0
+    @State private var selected = 6
+    @State private var spicy = false
+    @State private var duo = false
+    @State private var selectingSecond = false
+    @State private var secondSelected = 1
+    @State private var selectedTrack = 0
+    @State private var showHelp = false
+    @State private var session: GameSession?
+    @AppStorage("soundEnabled") private var soundEnabled = true
+    @AppStorage("championshipWins") private var wins = 0
+    @AppStorage("raceCameraMode") private var cameraPreference = RaceCameraMode.overview.rawValue
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var currentIndex: Int { selectingSecond ? secondSelected : selected }
+    private var currentDriver: Driver { Driver.roster[currentIndex] }
+    private let tracks: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
+    private var chosenTrack: BreakfastTrack { tracks[selectedTrack] }
+
+    var body: some View {
+        Group {
+            if let session {
+                RaceScreen(session: session, onExit: { page = 1; self.session = nil }, onWin: { wins += 1 })
+                    .id(session.id)
+            } else {
+                GeometryReader { geometry in
+                    let compact = geometry.size.height < 560
+                    ZStack {
+                        ArcadeBackdrop()
+                        VStack(spacing: 0) {
+                            header(compact: compact)
+                            if page == 0 {
+                                home(compact: compact, width: geometry.size.width)
+                            } else {
+                                ScrollView {
+                                    Group {
+                                        if page == 1 { garage(compact: compact, width: geometry.size.width) }
+                                        else { circuit(compact: compact, width: geometry.size.width) }
+                                    }
+                                    .padding(.horizontal, compact ? 20 : 38)
+                                    .padding(.vertical, compact ? (page == 2 ? 8 : 12) : 22)
+                                    .frame(maxWidth: 1380)
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .id(page)
+                            }
+                            footer(compact: compact)
+                        }
+                    }
+                    .foregroundStyle(Palette.paper)
+                }
+                #if os(macOS)
+                .frame(minWidth: 820, minHeight: 580)
+                #endif
+            }
+        }
+        .sheet(isPresented: $showHelp) { help }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active { session?.setPaused(true) }
+        }
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--bedroom") { selectedTrack = 1 }
+            if args.contains("--workshop") { selectedTrack = 2 }
+            if args.contains("--duel") { duo = true }
+            if args.contains("--race") && session == nil { startRace(demo: args.contains("--demo")) }
+            if args.contains("--garage") { page = 1 }
+            if args.contains("--track") { page = 2 }
+        }
+    }
+
+    private func header(compact: Bool) -> some View {
+        HStack(spacing: 10) {
+            Button { page = 0 } label: {
+                if page == 0 {
+                    Image(systemName: "flag.checkered.2.crossed").font(.title2.bold()).frame(width: 48, height: 44)
+                } else {
+                    Image("TitleEmblem").resizable().scaledToFit()
+                        .frame(width: compact ? (page == 2 ? 64 : 104) : 154,
+                               height: compact ? (page == 2 ? 48 : 78) : 116)
+                        .accessibilityIdentifier("approvedBrandLogo")
+                }
+            }.buttonStyle(.plain).accessibilityLabel("Accueil Turbo Miette")
+            Spacer()
+            if !compact {
+                Text(page == 0 ? "LE PETIT-DÉJ’ N’AVAIT RIEN DEMANDÉ." : "PETITES VOITURES. GRAND BAZAR.")
+                    .font(.system(.caption, design: .rounded).weight(.black)).tracking(1)
+                    .foregroundStyle(Palette.paper.opacity(0.7))
+            }
+            roundButton(soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill", label: soundEnabled ? "Couper le son" : "Activer le son") { soundEnabled.toggle() }
+            roundButton("questionmark", label: "Comment jouer") { showHelp = true }
+        }
+        .padding(.horizontal, compact ? 18 : 30).padding(.vertical, compact ? 2 : 7)
+    }
+
+    private func home(compact: Bool, width: CGFloat) -> some View {
+        Group {
+            if compact {
+                HStack(spacing: 18) {
+                    titleEmblem.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Petites voitures.\nGrand bazar.")
+                            .font(.system(size: 26, weight: .black, design: .rounded).italic())
+                        Text("Huit pilotes.\nZéro remise en question.")
+                            .font(.system(.subheadline, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
+                        playButton
+                    }.frame(width: min(width * 0.33, 300), alignment: .leading)
+                }.padding(.horizontal, 22).padding(.vertical, 8)
+            } else {
+                VStack(spacing: 12) {
+                    titleEmblem.frame(maxWidth: 820, maxHeight: .infinity)
+                    Text("Petites voitures. Grand bazar.")
+                        .font(.system(.title3, design: .rounded).weight(.black).italic())
+                    playButton
+                    Text("HUIT PILOTES. ZÉRO REMISE EN QUESTION.")
+                        .font(.system(.caption2, design: .rounded).weight(.black)).tracking(1.3)
+                        .foregroundStyle(Palette.paper.opacity(0.7)).padding(.top, 2)
+                }.padding(.horizontal, 26).padding(.bottom, 18)
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var titleEmblem: some View {
+        Image("TitleEmblem").resizable().scaledToFit()
+            .accessibilityIdentifier("approvedBrandLogo")
+            .accessibilityLabel("Turbo Miette : Lola Pop bondit dans son bolide cyan, rose et jaune au milieu du café et des miettes.")
+    }
+
+    private var playButton: some View {
+        Button { page = 1 } label: { Label("À TABLE !", systemImage: "play.fill") }
+            .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playButton")
+    }
+
+    private func garage(compact: Bool, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 12 : 20) {
+            HStack(alignment: .center, spacing: 18) {
+                VStack(alignment: .leading, spacing: 3) {
+                    eyebrow("LE CASTING DES MAUVAISES EXCUSES")
+                    Text("Choisis ton phénomène.")
+                        .font(.system(size: compact ? 25 : 38, weight: .black, design: .rounded).italic())
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                Spacer(minLength: 0)
+                Picker("Mode de jeu", selection: $duo) {
+                    Text("Solo").tag(false)
+                    Text("Duel local").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: compact ? 175 : 205)
+                    .onChange(of: duo) { _, value in if !value { selectingSecond = false } }
+            }
+            if duo {
+                HStack(spacing: 10) {
+                    playerSelector("J1 · \(Driver.roster[selected].name)", active: !selectingSecond) { selectingSecond = false }
+                    playerSelector("J2 · \(Driver.roster[secondSelected].name)", active: selectingSecond) { selectingSecond = true }
+                    Spacer(minLength: 0)
+                    if !compact { Text("MÊME ÉCRAN. PAS LES MÊMES EXCUSES.").font(.system(.caption2, design: .rounded).weight(.black)) }
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 8 : 12), count: width > 650 ? Driver.roster.count : 3), spacing: 12) {
+                ForEach(Array(Driver.roster.enumerated()), id: \.offset) { index, driver in
+                    driverCard(index: index, driver: driver, compact: compact)
+                }
+            }
+            selectedVehicle(compact: compact, width: width)
+        }
+    }
+
+    private func driverCard(index: Int, driver: Driver, compact: Bool) -> some View {
+        let chosen = currentIndex == index
+        return Button {
+            if selectingSecond { secondSelected = index } else { selected = index }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                DriverAvatar(index: index).aspectRatio(1, contentMode: .fit)
+                    .frame(maxHeight: compact ? 92 : 174)
+                    .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(driver.name).font(.system(compact ? .caption : .headline, design: .rounded).weight(.black))
+                        .lineLimit(2).minimumScaleFactor(0.85)
+                        .frame(minHeight: compact ? 30 : 38, alignment: .topLeading)
+                    if !compact {
+                        Text(driver.vehicleName.uppercased()).font(.system(size: 10, weight: .black, design: .rounded))
+                            .foregroundStyle(chosen ? Palette.ink.opacity(0.8) : Color(hex: driver.colorHex)).lineLimit(1)
+                    }
+                    HStack {
+                        Text(String(format: "%02d", index + 1))
+                        Spacer()
+                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    }.font(.system(size: 10, weight: .black, design: .rounded))
+                }.padding(compact ? 8 : 12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(chosen ? Palette.yellow : Palette.ink)
+                    .foregroundStyle(chosen ? Palette.ink : Palette.paper)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(chosen ? Palette.yellow : Color(hex: driver.colorHex).opacity(0.6), lineWidth: chosen ? 4 : 2))
+            .compositingGroup()
+            .shadow(color: Palette.ink.opacity(0.8), radius: 0, x: 0, y: chosen ? 6 : 3)
+            .padding(.bottom, 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(driver.name), \(driver.title)")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("driver-\(index)")
+    }
+
+    private func selectedVehicle(compact: Bool, width: CGFloat) -> some View {
+        HStack(spacing: compact ? 16 : 26) {
+            VehiclePortrait(index: currentIndex)
+                .frame(width: min(width * 0.32, 355), height: compact ? 113 : 205)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay(alignment: .bottomLeading) {
+                    Text(currentDriver.vehicleName.uppercased())
+                        .font(.system(size: compact ? 10 : 13, weight: .black, design: .rounded).italic())
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Palette.ink.opacity(0.92), in: Capsule()).padding(9)
+                }
+            VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+                Text(currentDriver.personalityTag.uppercased())
+                    .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                    .tracking(1).foregroundStyle(currentDriver.id == "malia" ? Color(hex: 0xA7E4BC) : Color(hex: currentDriver.colorHex))
+                Text("« \(currentDriver.quote) »")
+                    .font(.system(size: compact ? 16 : 24, weight: .black, design: .rounded).italic())
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(currentDriver.bio)
+                    .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(Palette.paper.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 20) {
+                    stat("VITESSE", currentDriver.speed / 1.15)
+                    stat("ADHÉRENCE", currentDriver.grip / 1.25)
+                }.frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func circuit(compact: Bool, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 20) {
+            HStack(spacing: 12) {
+                ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                    Button { selectedTrack = index } label: {
+                        HStack(spacing: 9) {
+                            TrackSelectionArtwork(track: track)
+                                .frame(width: compact ? 36 : 72)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("0\(index + 1) · \(track.roomLabel)")
+                                    .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                                Text(track.name)
+                                    .font(.system(size: compact ? 12 : 17, weight: .black, design: .rounded))
+                                    .lineLimit(2).minimumScaleFactor(0.85)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: selectedTrack == index ? "checkmark.circle.fill" : "circle")
+                        }
+                        .padding(compact ? 8 : 15).frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(selectedTrack == index ? Palette.ink : Palette.paper)
+                        .background(selectedTrack == index ? Palette.yellow : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedTrack == index ? Palette.yellow : Palette.cyan, lineWidth: 2))
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(track.name)
+                        .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
+                        .accessibilityIdentifier("track-\(index)")
+                }
+            }
+            HStack(alignment: .center, spacing: compact ? 20 : 32) {
+                VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+                    TrackSelectionArtwork(track: chosenTrack).id(chosenTrack.id)
+                        .accessibilityIdentifier("track-artwork-\(chosenTrack.id)")
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.cyan.opacity(0.8), lineWidth: 3))
+                    HStack {
+                        if !compact {
+                            Text("0\(selectedTrack + 1) / \(chosenTrack.roomLabel)").foregroundStyle(Palette.yellow)
+                            Spacer()
+                        }
+                        Text(chosenTrack.selectionTagline.uppercased())
+                    }.font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
+                    if !compact {
+                        HStack(spacing: 14) {
+                            ForEach(Array(chosenTrack.selectionTraits.enumerated()), id: \.offset) { index, trait in
+                                hazardLabel(trait.symbol, trait.label, [Palette.pink, Palette.yellow, Palette.cyan][index])
+                            }
+                        }.padding(.top, 5)
+                    }
+                }.frame(width: compact ? min(width * 0.4, 260) : width * 0.46)
+                VStack(alignment: .leading, spacing: compact ? 8 : 21) {
+                    eyebrow(chosenTrack.selectionEyebrow)
+                    Text(chosenTrack.name)
+                        .font(.system(size: compact ? 30 : 51, weight: .black, design: .rounded).italic())
+                        .tracking(-1).fixedSize(horizontal: false, vertical: true)
+                    Text(chosenTrack.selectionSummary)
+                        .font(.system(compact ? .subheadline : .title3, design: .rounded).weight(.bold))
+                    if !compact {
+                        Text(chosenTrack.selectionDetails)
+                            .font(.system(.body, design: .rounded)).lineSpacing(3).foregroundStyle(Palette.paper.opacity(0.8))
+                    }
+                    Picker("Difficulté", selection: $spicy) {
+                        Text("Tartine tranquille").tag(false)
+                        Text("Café serré").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden()
+                    Text(spicy ? "Pilotage libre. Rivaux mordants. Assume tes virages." : "Tu choisis les virages. L’aide corrige seulement les petites dérives.")
+                        .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
+                    if duo {
+                        Label("Vue partagée pour les deux pilotes", systemImage: "person.2.fill")
+                            .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
+                    } else {
+                        Picker("Caméra", selection: $cameraPreference) {
+                            Text("Vue aérienne").tag(RaceCameraMode.overview.rawValue)
+                            Text("Vue pilote").tag(RaceCameraMode.cockpit.rawValue)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("cameraModePicker")
+                        Text("Au ras des roues : cockpit 3D et mini-carte. Change de vue pendant la course.")
+                            .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper.opacity(0.8))
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func footer(compact: Bool) -> some View {
+        HStack(spacing: 16) {
+            if page > 0 {
+                Button { page -= 1 } label: { Label("Retour", systemImage: "arrow.left") }
+                    .buttonStyle(.plain).font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .frame(minHeight: 44)
+            } else {
+                Text("NE DÉBARRASSE PAS.").font(.system(.caption2, design: .rounded).weight(.black)).tracking(1)
+            }
+            Spacer()
+            if page == 1 {
+                Button { page = 2 } label: { Label("AU DÉPART", systemImage: "arrow.right") }
+                    .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("chooseTrackButton")
+            } else if page == 2 {
+                Button { startRace() } label: { Label("ON ENVOIE LES MIETTES", systemImage: "flag.checkered") }
+                    .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("startRaceButton")
+            } else {
+                Text(wins > 0 ? "\(wins) COUPE\(wins > 1 ? "S" : "") À LA MAISON" : "ON REFAIT UNE COURSE.")
+                    .font(.system(.caption2, design: .rounded).weight(.black)).foregroundStyle(Palette.yellow)
+            }
+        }
+        .padding(.horizontal, compact ? 22 : 38).padding(.vertical, compact ? 8 : 12)
+        .background(page == 0 ? Color.clear : Palette.ink.opacity(0.7))
+    }
+
+    private var help: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Image("TitleEmblem").resizable().scaledToFit().frame(width: 180, height: 135)
+                    .accessibilityLabel("Turbo Miette").accessibilityIdentifier("approvedBrandLogo")
+                eyebrow("LE CODE DE LA TABLE")
+                Text("Trois portes. Trois tours.\nPuis réclame le trophée.")
+                    .font(.system(.largeTitle, design: .rounded).weight(.black).italic())
+                Text("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite.")
+                Text("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque.")
+                Text("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. Le premier gagne un point ; trois points et la coupe est à toi.")
+                Text("Tartine tranquille stabilise les petites dérives, mais ne tourne pas à ta place. Anticipe les flèches et freine avant les virages serrés.")
+                Label("Tactile : flèches, FREIN et TURBO.", systemImage: "hand.tap")
+                Label("Clavier : ← → ou Q/D (A/D), Maj pour freiner, Espace pour le turbo, Échap ou P pour la pause.", systemImage: "keyboard")
+                Text("Duel local : partage les commandes tactiles, utilise J/L + N (turbo) + M (frein) pour J2 au clavier, ou branche deux manettes.")
+                Label("Manette : stick gauche, A pour le turbo, B pour le frein, Menu pour la pause.", systemImage: "gamecontroller")
+                Label("Vue pilote en solo : choisis-la au départ ou avec le bouton volant en course. C au clavier, Y à la manette. La mini-carte montre les portes ; la flèche suit ton regard. Le réglage Réduire les animations stabilise le champ de vision.", systemImage: "steeringwheel")
+                Text("La confiture ralentit, le café dérape, la tartine fait sauter. Les tasses et les céréales font de très mauvais pare-chocs.")
+                Button("C’EST PARTI") { showHelp = false }.buttonStyle(ArcadeButtonStyle())
+            }.padding(30)
+        }.frame(minWidth: 340, idealWidth: 580).background(Palette.cobalt).foregroundStyle(Palette.paper)
+    }
+
+    private func startRace(demo: Bool = false) {
+        let args = ProcessInfo.processInfo.arguments
+        let preferredMode = args.contains("--cockpit") ? RaceCameraMode.cockpit
+            : args.contains("--overview") ? .overview : RaceCameraMode(rawValue: cameraPreference) ?? .overview
+        session = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic, sound: soundEnabled, demo: demo, secondDriver: duo ? Driver.roster[secondSelected] : nil, track: chosenTrack, cameraMode: preferredMode)
+    }
+    private func eyebrow(_ text: String) -> some View {
+        Text(text).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)
+    }
+    private func stat(_ title: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 9, weight: .black, design: .rounded)).tracking(1)
+            ProgressView(value: value).tint(Palette.yellow)
+        }
+    }
+    private func playerSelector(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(label, action: action).font(.system(.caption, design: .rounded).weight(.black))
+            .padding(.horizontal, 13).padding(.vertical, 9)
+            .foregroundStyle(active ? Palette.ink : Palette.paper)
+            .background(active ? Palette.yellow : Palette.ink, in: Capsule())
+            .buttonStyle(.plain)
+    }
+    private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(.body, design: .rounded).weight(.black))
+                .frame(width: 44, height: 44)
+                .background(Palette.ink.opacity(0.65), in: Circle())
+                .overlay(Circle().strokeBorder(Palette.paper.opacity(0.22), lineWidth: 1))
+        }.buttonStyle(.plain).accessibilityLabel(label)
+    }
+    private func hazardLabel(_ symbol: String, _ title: String, _ color: Color) -> some View {
+        Label(title, systemImage: symbol).font(.system(size: 10, weight: .black, design: .rounded))
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity)
+            .foregroundStyle(Palette.ink).background(color, in: Capsule())
+    }
+}
+
+struct ArcadeBackdrop: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Palette.electric, Palette.cobalt, Palette.ink], startPoint: .topLeading, endPoint: .bottomTrailing)
+            GeometryReader { geometry in
+                Path { path in
+                    let w = geometry.size.width, h = geometry.size.height
+                    path.move(to: CGPoint(x: w * 0.68, y: -h * 0.1))
+                    path.addLine(to: CGPoint(x: w * 0.96, y: -h * 0.1))
+                    path.addLine(to: CGPoint(x: w * 0.42, y: h * 1.1))
+                    path.addLine(to: CGPoint(x: w * 0.14, y: h * 1.1))
+                    path.closeSubpath()
+                }.fill(Color.white.opacity(0.025))
+            }
+        }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct VehiclePortrait: View {
+    let index: Int
+    private let names = ["VehicleRita", "VehicleBob", "VehiclePapi", "VehicleGigi", "VehiclePrune", "VehicleBaron", "VehicleLola", "VehicleMalia"]
+    var body: some View {
+        Image(names[index]).resizable().scaledToFit()
+            .accessibilityLabel("\(Driver.roster[index].vehicleName), le bolide de \(Driver.roster[index].name)")
+    }
+}

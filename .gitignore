@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.build-*.log
+
+.build-xcode-core/
+dist/
+
+.build-*/
+docs/qa/
+node_modules/
+web/dist/
+*.mobileprovision
+*.p12

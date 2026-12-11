@@ -1,0 +1,94 @@
+{
+  "date": "2026-09-08",
+  "purpose": "Actual production-scene references for separately generated track selection illustrations",
+  "renderer": "Apple RealityRenderer",
+  "gpu": "Apple M1 Pro",
+  "renderSettings": {
+    "antialiasing": "multisample4X",
+    "toneMapping": true,
+    "metalFormat": "bgra8Unorm_srgb",
+    "completedGPUFramesBeforeExport": 8
+  },
+  "images": [
+    {
+      "file": "kitchen-native-reference.png",
+      "trackID": "breakfast",
+      "width": 1600,
+      "height": 1000,
+      "sha256": "22fa59cb8ae25fef3f67fca3a180afd414355182d9036ee0b68c03d29a025f57",
+      "orthographicVerticalHalfExtent": 12.2,
+      "cameraTarget": [
+        11.6,
+        0,
+        -7.8
+      ],
+      "cameraOffset": [
+        1,
+        26,
+        12
+      ],
+      "carRouteIndices": [
+        0,
+        3,
+        7,
+        10
+      ]
+    },
+    {
+      "file": "bedroom-native-reference.png",
+      "trackID": "unicorn-bedroom",
+      "width": 1600,
+      "height": 1000,
+      "sha256": "d13f436c740d844140358a9f90841141e6aeef60b127bc9dbe82d2661cb9c9e9",
+      "orthographicVerticalHalfExtent": 12.5,
+      "cameraTarget": [
+        13,
+        0.9,
+        -10.2
+      ],
+      "cameraOffset": [
+        1.5,
+        27,
+        15
+      ],
+      "carRouteIndices": [
+        0,
+        4,
+        6,
+        11
+      ]
+    }
+  ],
+  "cars": [
+    "lola",
+    "malia",
+    "rita",
+    "baron"
+  ],
+  "carPlacement": "Controlled distinct route points; production scale, materials, elevation and next-route-point yaw",
+  "sourceFilesAtRender": {
+    "Sources/TurboMiette/WorldArt.swift": "074e7f7b21f60b89a786a21c93130a808b65e5c5ddc102daf9800be54e2ad23f",
+    "Sources/TurboMiette/MaliaCarArt.swift": "fdc5880864d624d891e1e1bdbeb7ac6800740820194beb30de6f5cdc973508a2",
+    "Sources/TurboMiette/KitchenScene.swift": "5bcd9e58ac14006fc9fb954cb2e9842ea31ca3c562fad10258c5a77fdcba457c",
+    "Sources/TurboMiette/BedroomArt.swift": "c93c154d229af359468ef706edd947c9b2c48beadacbb4286f79e1593236a993",
+    "Sources/TurboMiette/StudioLighting.swift": "dc6af09743990bbb8af7267f71d87a6f139d4024666d2f605ea6dec2d438d155",
+    "Sources/TurboMietteCore/BedroomTrack.swift": "e777a37de9bbeca2c3aa30e2751850ccc92a17299e92a6f56a2e8d9b1c5b034a",
+    "Sources/TurboMietteCore/Drivers.swift": "3d38640e4f83c1f041cca4f76f2164af34acb6e2a3cf6fc49678c4b3661da891",
+    "Sources/TurboMietteCore/Geometry.swift": "c3d795d9af8a3abe926a232b87b111a16a208cc6c4bfb429902815976f688fb6",
+    "Sources/TurboMietteCore/RaceCameraFraming.swift": "bcfbb28f05b4c8de1b50afb50e98570932ee0f08491a5c94361994071e66b929",
+    "Sources/TurboMietteCore/RaceEngine.swift": "a7d65307147364aefea9304fecee493b2effabcd7fdd70f97964cae1b972e3b2",
+    "Resources/Art/Tracks/References/render-track-references.swift": "1d169819f02a2c67e3b3fd43fd8d11d7d1c1fdf056dbcabcfa7a844b73e6d205"
+  },
+  "provenance": [
+    "Production WorldArt.makeTable and WorldArt.makeCar factories",
+    "Production StudioLighting with cached generated environment",
+    "Production KitchenFraming.showcase(overview:true) and BedroomArt.framing",
+    "Direct Metal texture to PNG via ImageIO; no image editing or compositing",
+    "No application geometry, physics, UI, names or existing assets modified"
+  ],
+  "limits": [
+    "These are offscreen native references, not app or gameplay-session screenshots",
+    "No AI generation in these reference files",
+    "No frame-rate or device-performance measurement"
+  ]
+}

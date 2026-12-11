@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "userReference": "User-supplied child photo; visual inspiration only, original not copied into project",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "styleReference": "Resources/Art/Vehicles/lola-vehicle.png",
+  "outputs": [
+    {
+      "source": "Resources/Art/Vehicles/malia-vehicle.png",
+      "asset": "VehicleMalia",
+      "generatedFile": "exec-fdf3cc8d-a3b6-4bc7-b54e-bf3fa7f4dbf9.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "mode": "RGB",
+      "sha256": "fdf200940ab98d1afc9d429c45c2222efe5b1da111e9362b1ae1ce2d13ecdebb",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/VehicleMalia.imageset",
+      "bytes": 1640996
+    }
+  ]
+}

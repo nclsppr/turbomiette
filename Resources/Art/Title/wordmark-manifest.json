@@ -1,0 +1,26 @@
+{
+  "Resources/Art/Title/wordmark-paths.json": {
+    "bytes": 13415,
+    "sha256": "e1cd7c2c79414e3fcccee38aa94b2c8d1dce7406b576c76deae7dcbb5ca48feb"
+  },
+  "Resources/Art/Title/turbo-miette-wordmark.svg": {
+    "bytes": 9421,
+    "sha256": "6c38f323ccb1dcf0bdd45323cbb57da49999dd495d66c90fe183f0e08c1e4521"
+  },
+  "Resources/Art/Title/turbo-miette-wordmark-monochrome.svg": {
+    "bytes": 3354,
+    "sha256": "b85ddeca540163e548838d0a9769b5ec67b955f491532bff197c277a7805bbfb"
+  },
+  "Resources/Art/Title/turbo-miette-wordmark-native.png": {
+    "bytes": 194878,
+    "sha256": "34ece4053495d241b06e792aec889af250e9178b2bf6d37a195b220f01376287"
+  },
+  "Resources/Art/Title/turbo-miette-wordmark-header.png": {
+    "bytes": 13054,
+    "sha256": "973ad2833283caefa5a40faff9e97148a9d428caf0c233300115bf0e8b1ec695"
+  },
+  "Sources/TurboMiette/BrandWordmark.swift": {
+    "bytes": 13866,
+    "sha256": "60128173f713a95577e4dc5c4c0a1ae2ff9b80dbfd1d9767226bdec074a9b2d7"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "intent": "style-transfer from actual production scene renders",
+  "prompts": "prompts.json",
+  "styleReferences": [
+    "Resources/Art/Title/turbo-miette-title-approved.png",
+    "Resources/Art/Vehicles/malia-vehicle.png"
+  ],
+  "outputs": [
+    {
+      "source": "Resources/Art/Tracks/tartines-en-cavale.png",
+      "asset": "TrackTartinesEnCavale",
+      "generatedFile": "exec-d6d0bfd6-d8d1-4c7b-b5d7-a3696ba37c5c.png",
+      "size": [
+        1586,
+        992
+      ],
+      "mode": "RGB",
+      "sha256": "5b9f22edbb098b528f502913a16320034533bc297e3442f1f75170ba3c7017dd",
+      "bytes": 1922251,
+      "nativeReference": "Resources/Art/Tracks/References/kitchen-native-reference.png",
+      "nativeReferenceSHA256": "22fa59cb8ae25fef3f67fca3a180afd414355182d9036ee0b68c03d29a025f57",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackTartinesEnCavale.imageset"
+    },
+    {
+      "source": "Resources/Art/Tracks/dodo-rodeo.png",
+      "asset": "TrackDodoRodeo",
+      "generatedFile": "exec-2bb40cc3-299f-4b62-a0dd-d2c36e91b17f.png",
+      "size": [
+        1586,
+        992
+      ],
+      "mode": "RGB",
+      "sha256": "2d8504d954cf3a2886c58ae172a7806bf8c634ed993180c6e3b827ce9aeabb2b",
+      "bytes": 2386504,
+      "nativeReference": "Resources/Art/Tracks/References/bedroom-native-reference.png",
+      "nativeReferenceSHA256": "d13f436c740d844140358a9f90841141e6aeef60b127bc9dbe82d2661cb9c9e9",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackDodoRodeo.imageset"
+    }
+  ]
+}

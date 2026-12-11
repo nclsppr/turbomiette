@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "edit": "Pampy vivid tangerine orange fur, remaining iris/mint/apricot composition unchanged",
+  "referencePreviousImageSHA256": "dd834f8183f9e2f2252001a8eac67d5c2fa9a3bd7ce9c99b14a406c164b16a3b",
+  "previousGenerationManifest": "malia-iris-generation-manifest.json",
+  "prompt": "pampy-orange-correction.json",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "outputs": [
+    {
+      "source": "Resources/Art/Avatars/driver-malia.png",
+      "asset": "DriverMalia",
+      "generatedFile": "exec-1cf28b6c-3cfc-4e72-ae5d-e81e59bf2166.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "sha256": "264463b4647f9b10184cd70d727f8ad9b29336096681588d86586e74c2419a5f",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverMalia.imageset",
+      "bytes": 2231587
+    }
+  ]
+}

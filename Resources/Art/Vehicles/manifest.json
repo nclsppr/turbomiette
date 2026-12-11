@@ -1,0 +1,66 @@
+{
+  "type": "generated vehicle concept illustrations, not runtime captures",
+  "review": "Each full image inspected visually: complete individual vehicle, distinctive intended silhouette, cobalt ground, consistent toy finish, no text or badges after Gigi/Baron corrections.",
+  "images": [
+    {
+      "driver": "rita",
+      "file": "rita-vehicle.png",
+      "imageSet": "VehicleRita",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1534186,
+      "sha256": "8f735ebf9d49022011e8ffbe24ed0bea13bc3a0eba0517f9f618662edd03adcf"
+    },
+    {
+      "driver": "bob",
+      "file": "bob-vehicle.png",
+      "imageSet": "VehicleBob",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1346456,
+      "sha256": "f17f15d03e2d3176173df04dcc2496ca11164f42489225e60e6f46d40708a31d"
+    },
+    {
+      "driver": "papi",
+      "file": "papi-vehicle.png",
+      "imageSet": "VehiclePapi",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1348208,
+      "sha256": "9b0ffc9c68a031ec8656328dddfe9079e938bb358f8d54bcf2cbfcc10b2bb3e1"
+    },
+    {
+      "driver": "gigi",
+      "file": "gigi-vehicle.png",
+      "imageSet": "VehicleGigi",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1583317,
+      "sha256": "fafb5f9d47d2ef06d11ab0d2edab602abc2f3f724b95b245b06d9b525b3c3458"
+    },
+    {
+      "driver": "prune",
+      "file": "prune-vehicle.png",
+      "imageSet": "VehiclePrune",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1474271,
+      "sha256": "b8b48223f903ce3b67aaddf2c3d6f5a5a68eee4544d9866d8db68db293679d9f"
+    },
+    {
+      "driver": "baron",
+      "file": "baron-vehicle.png",
+      "imageSet": "VehicleBaron",
+      "width": 1448,
+      "height": 1086,
+      "format": "PNG",
+      "bytes": 1706373,
+      "sha256": "9db8f0e8fdfb87e401b018ddbf8a0973a3d03407067cb58bcc3a748555a2f549"
+    }
+  ]
+}

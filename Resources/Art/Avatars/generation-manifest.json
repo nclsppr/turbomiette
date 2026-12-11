@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-09-08",
+  "reference": "Resources/AppIcon-master.png",
+  "tool": "built-in image_gen",
+  "portraits": [
+    {
+      "key": "rita",
+      "asset": "DriverRita",
+      "name": "Rita Piment",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-rita.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverRita.imageset",
+      "sha256": "733451eb9807922c48dd8044d008899119d7dcbf07d2b163aa8731f3489157b1"
+    },
+    {
+      "key": "bob",
+      "asset": "DriverBob",
+      "name": "Bob Myrtille",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-bob.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverBob.imageset",
+      "sha256": "d02ad417e46b926537781d6d0f6d4e529b776fa9d3b106b574f33fc41e803aa8"
+    },
+    {
+      "key": "papi",
+      "asset": "DriverPapi",
+      "name": "Papi Biscotte",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-papi.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverPapi.imageset",
+      "sha256": "a67561ac182896f716af92e813b8c3e31b57567a7ff6e4ff96a1219ee619bebb"
+    },
+    {
+      "key": "gigi",
+      "asset": "DriverGigi",
+      "name": "Gigi Boulon",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-gigi.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverGigi.imageset",
+      "sha256": "32fd4d92eac883f7cfc73aed4851756ef767bc556e3b1ccec8073a6350378f12"
+    },
+    {
+      "key": "prune",
+      "asset": "DriverPrune",
+      "name": "Prune Panique",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-prune.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverPrune.imageset",
+      "sha256": "1fa0cc343a816f3d987ff6e2bd2ca181bad5faa218375a63a9ee3af32acfb5f5"
+    },
+    {
+      "key": "baron",
+      "asset": "DriverBaron",
+      "name": "Baron Beurre",
+      "sourcePath": "original-generation-archive",
+      "repositorySource": "Resources/Art/Avatars/driver-baron.png",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverBaron.imageset",
+      "sha256": "da32d9cf2ec77b4c60ee82cf80368690749e0503fa3f89da30234dbf92e8a54c"
+    }
+  ]
+}

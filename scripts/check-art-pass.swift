@@ -1,0 +1,510 @@
+import AppKit
+import Darwin
+import Foundation
+import RealityKit
+import TurboMietteCore
+import simd
+
+/// Exercises the real Core -> RaceWorld event path without a renderer or images.
+/// All RaceEvents below are emitted by normal physics and drainEvents().
+@main struct CheckArtPass {
+    @MainActor static func main() {
+        setbuf(stdout, nil)
+        let output = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first
+                         ?? NSTemporaryDirectory() + "turbomiette-art-check")
+        var reports: [[String: Any]] = []
+        var failure: String?
+        do {
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
+            for (name, track) in tracks {
+                for (label, mode, duel) in [("solo-overview", RaceCameraMode.overview, false),
+                                             ("solo-cockpit", .cockpit, false),
+                                             ("duel-overview-fallback", .cockpit, true)] {
+                    print("CHECK \(name) / \(label)")
+                    reports.append(try Audit.run(name: name, track: track, label: label, mode: mode, duel: duel,
+                                                 championship: name == "kitchen" && label == "solo-cockpit"))
+                }
+            }
+            try Audit.require(reports.count == 9, "All three maps and all camera/player configurations must run")
+            let suppressedHumanWins = reports.reduce(0) { $0 + ($1["normalHumanWinSuppressed"] as? Int ?? 0) }
+            try Audit.require(suppressedHumanWins > 0, "The replay must cover a human round winner after that human's arrival")
+            let championShows = reports.reduce(0) { $0 + ($1["championShows"] as? Int ?? 0) }
+            try Audit.require(championShows == 1, "Exactly one real three-point championship must be celebrated")
+        } catch { failure = String(describing: error) }
+        let report: [String: Any] = [
+            "status": failure == nil ? "pass" : "failed",
+            "dateUTC": ISO8601DateFormatter().string(from: Date()),
+            "scope": "Native production Core/RaceWorld event integration, no rendering, display FPS, audio listening, or physical-device claim",
+            "os": ProcessInfo.processInfo.operatingSystemVersionString,
+            "stepSeconds": 1.0 / 60,
+            "assertions": Audit.assertionCount,
+            "scenarios": reports,
+            "failure": failure.map { $0 as Any } ?? NSNull()
+        ]
+        do {
+            let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: output.appendingPathComponent("check-result.json"), options: .atomic)
+            print(String(decoding: data, as: UTF8.self))
+            print("REPORT \(output.appendingPathComponent("check-result.json").path)")
+        } catch {
+            fputs("Cannot write native art-pass report: \(error)\n", stderr)
+            exit(1)
+        }
+        if failure != nil { exit(1) }
+    }
+}
+
+@MainActor private enum Audit {
+    static var assertionCount = 0
+    private static let dt = 1.0 / 60
+    private static let viewport = CGSize(width: 1600, height: 1000)
+    private static let maxFramesPerRound = 24_000
+    private static var toneMappingSupported: Bool {
+        if #available(macOS 27.0, *) { return true }
+        return false
+    }
+
+    private static func exposure(in world: RaceWorld) -> Float? {
+        if #available(macOS 27.0, *) { return world.camera.components[ToneMappingComponent.self]?.exposure }
+        return nil
+    }
+
+    private static func checkFreshRacingBurst(engine: RaceEngine, context: String) throws -> [String: Any] {
+        let root = Entity()
+        let effects = RacingVFX(parent: root, racerIDs: [])
+        let fixedIDs = effects.root.children.map { ObjectIdentifier($0) }
+        try require(fixedIDs.count == 144, "\(context): fresh racing fixture must use the actual 72-slot head/tail pool")
+        func rgb(_ color: NSColor) -> SIMD3<Double>? {
+            guard let value = color.usingColorSpace(.sRGB) else { return nil }
+            return [Double(value.redComponent), Double(value.greenComponent), Double(value.blueComponent)]
+        }
+        func inspect(origin: SIMD3<Float>, tint: UInt32, count: Int, label: String) throws {
+            let enabled = effects.root.children.filter(\.isEnabled)
+            try require(effects.activeParticleCount == count, "\(context): \(label) did not expose its exact particle count immediately")
+            try require(enabled.count == count * 2, "\(context): \(label) must immediately enable exactly one head and trail per particle")
+            guard let expected = rgb(nativeColor(tint)) else { throw Failure(description: "\(context): expected racing tint cannot convert to sRGB") }
+            for entity in enabled {
+                let scale = entity.scale
+                try require(scale.x.isFinite && scale.y.isFinite && scale.z.isFinite
+                            && scale.x > 0 && scale.y > 0 && scale.z > 0
+                            && scale.x < 0.16 && scale.y < 0.16 && scale.z < 0.16,
+                            "\(context): \(label) exposed a unit-sized or invalid pooled mesh before the next tick")
+                try require(simd_length(entity.position - origin) < 0.16,
+                            "\(context): \(label) enabled a stale/origin mesh away from the emitted point")
+                guard let model = entity as? ModelEntity, let material = model.model?.materials.first as? PhysicallyBasedMaterial,
+                      let base = rgb(material.baseColor.tint), let emission = rgb(material.emissiveColor.color) else {
+                    throw Failure(description: "\(context): \(label) lacks the real tinted emissive racing material")
+                }
+                try require(simd_length(base - expected) < 0.002 && simd_length(emission - expected) < 0.002
+                            && material.emissiveIntensity > 0,
+                            "\(context): \(label) retained a stale/default material tint before the next tick")
+            }
+            try require(effects.root.children.map { ObjectIdentifier($0) } == fixedIDs,
+                        "\(context): \(label) allocated/replaced scene entities instead of reusing the pool")
+        }
+        let firstOrigin = SIMD3<Float>(4.25, 0.65, -2.8)
+        let firstTint: UInt32 = 0x36E8FF
+        effects.burst(at: firstOrigin, tint: firstTint, count: 8, conserveEffects: false)
+        try inspect(origin: firstOrigin, tint: firstTint, count: 8, label: "fresh burst")
+        let firstPose = poses(in: effects.root)
+        effects.update(engine: engine, cars: [:], dt: 0, reduceMotion: false, conserveEffects: false)
+        try require(poses(in: effects.root) == firstPose, "\(context): dt=0 changed a fresh burst")
+        try inspect(origin: firstOrigin, tint: firstTint, count: 8, label: "fresh burst after dt=0")
+        let originalPause = engine.paused
+        engine.paused = true
+        for _ in 0..<30 { effects.update(engine: engine, cars: [:], dt: dt, reduceMotion: false, conserveEffects: false) }
+        engine.paused = originalPause
+        try require(poses(in: effects.root) == firstPose, "\(context): pause changed a fresh burst before its first tick")
+        try inspect(origin: firstOrigin, tint: firstTint, count: 8, label: "fresh burst after pause")
+        effects.reset()
+        try require(effects.activeParticleCount == 0 && effects.root.children.allSatisfy { !$0.isEnabled },
+                    "\(context): racing reset left a fresh mesh enabled")
+        // Fill every slot so previously-used slots are necessarily reused,
+        // rather than merely selecting untouched slots after reset.
+        let secondOrigin = SIMD3<Float>(9.5, 1.1, -7.25)
+        let secondTint: UInt32 = 0xFF3BA6
+        effects.burst(at: secondOrigin, tint: secondTint, count: 72, conserveEffects: false)
+        try inspect(origin: secondOrigin, tint: secondTint, count: 72, label: "reused full pool after reset")
+        effects.update(engine: engine, cars: [:], dt: 0, reduceMotion: false, conserveEffects: false)
+        try inspect(origin: secondOrigin, tint: secondTint, count: 72, label: "reused pool at dt=0")
+        effects.reset()
+        let economyOrigin = SIMD3<Float>(-2.75, 0.45, 5.25)
+        effects.burst(at: economyOrigin, tint: 0xFFE339, count: 100, conserveEffects: true)
+        try inspect(origin: economyOrigin, tint: 0xFFE339, count: 20, label: "bounded fresh economy burst")
+        effects.reset()
+        return ["status": "passed", "freshCount": 8, "reusedCount": 72, "economyCount": 20,
+                "fixedModels": fixedIDs.count, "zeroDTAndPauseNoUnitMesh": true, "materialTintChecked": true,
+                "scope": "Real RacingVFX burst API and enabled meshes before any positive unpaused update; no synthetic RaceEvent or rendering"]
+    }
+
+    private static func checkShadowTransitions(in world: RaceWorld, engine: RaceEngine, duel: Bool,
+                                               context: String) throws -> [String: Any] {
+        guard #available(macOS 27.0, *) else { return ["status": "not-supported-on-this-OS"] }
+        guard let sun = world.root.findEntity(named: "Turbo Miette key light") as? DirectionalLight,
+              let originalShadow = sun.components[DirectionalLightComponent.Shadow.self] else {
+            throw Failure(description: "\(context): installed production sun shadow component missing")
+        }
+        let originalMode = world.cameraMode
+        let originalViewport = engine.viewportSize
+        defer {
+            world.cameraMode = originalMode
+            world.sync(engine: engine, dt: 0)
+            sun.components.set(originalShadow)
+            engine.viewportSize = originalViewport
+        }
+        func installed(_ count: Int, _ transition: String) throws {
+            guard let shadow = sun.components[DirectionalLightComponent.Shadow.self] else {
+                throw Failure(description: "\(context): \(transition) removed the real sun shadow component")
+            }
+            try require(shadow.cascades == .fixed(count, bias: 0.35),
+                        "\(context): \(transition) did not install the expected \(count) shadow cascade(s)")
+        }
+        let state = ProcessInfo.processInfo.thermalState
+        let machineConserving = state == .serious || state == .critical
+        // Fixed scene fixtures, inspected after actual RaceWorld transitions.
+        // The real thermal branch may keep either view at one cascade. The
+        // direct economy API below covers restoration independently of heat.
+        let modeFixtures: [(RaceCameraMode, Int)] = duel || machineConserving
+            ? [(.overview, 1), (.cockpit, 1), (.overview, 1)]
+            : [(.overview, 1), (.cockpit, 3), (.overview, 1)]
+        for (mode, expected) in modeFixtures {
+            world.cameraMode = mode
+            world.sync(engine: engine, dt: 0)
+            try installed(expected, "RaceWorld camera transition to \(mode.rawValue)")
+            if duel {
+                try require(world.effectiveCameraMode == .overview, "\(context): duel shadow transition must use the effective overview camera")
+            }
+        }
+        let normalFixtures: [(RaceCameraMode, Int)] = duel
+            ? [(.overview, 1), (.cockpit, 1)] : [(.overview, 1), (.cockpit, 3)]
+        for (mode, restoredCount) in normalFixtures {
+            world.cameraMode = mode
+            world.sync(engine: engine, dt: 0)
+            StudioLighting.setConservingEffects(false, on: world.root, cameraMode: world.effectiveCameraMode)
+            try installed(restoredCount, "normal scene in \(mode.rawValue)")
+            StudioLighting.setConservingEffects(true, on: world.root, cameraMode: world.effectiveCameraMode)
+            try installed(1, "economy enabled in \(mode.rawValue)")
+            StudioLighting.setConservingEffects(false, on: world.root, cameraMode: world.effectiveCameraMode)
+            try installed(restoredCount, "normal restoration in \(mode.rawValue)")
+        }
+        return ["status": "passed", "realCameraTransitions": modeFixtures.count,
+                "economyAndRestorationViews": normalFixtures.count,
+                "machineConservingAtStart": machineConserving,
+                "scope": "Installed RealityKit shadow component after camera/economy transitions; no physical heating or GPU cadence measurement"]
+    }
+
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    static func require(_ value: @autoclosure () -> Bool, _ message: String) throws {
+        assertionCount += 1
+        if !value() { throw Failure(description: message) }
+    }
+
+    private struct Pose: Equatable {
+        let name: String
+        let position: SIMD3<Float>
+        let scale: SIMD3<Float>
+        let rotation: SIMD4<Float>
+        let enabled: Bool
+        let lightIntensity: Float?
+    }
+
+    private static func poses(in entity: Entity) -> [Pose] {
+        var result = [Pose(name: entity.name, position: entity.position, scale: entity.scale,
+                           rotation: entity.orientation.vector, enabled: entity.isEnabled,
+                           lightIntensity: entity.components[PointLightComponent.self]?.intensity)]
+        for child in entity.children { result += poses(in: child) }
+        return result
+    }
+
+    static func run(name: String, track: BreakfastTrack, label: String, mode: RaceCameraMode,
+                    duel: Bool, championship: Bool) throws -> [String: Any] {
+        let context = "\(name)/\(label)"
+        let engine = RaceEngine(player: Driver.roster[6], secondPlayer: duel ? Driver.roster[7] : nil,
+                                difficulty: .picnic, seed: 42, track: track)
+        let world = RaceWorld()
+        world.cameraMode = mode
+        world.build(engine: engine)
+        world.resize(size: viewport, engine: engine)
+        let humans = engine.racers.filter(\.isHuman).sorted { ($0.playerIndex ?? 0) < ($1.playerIndex ?? 0) }
+        let humanIDs = Set(humans.map(\.id))
+        try require(humans.count == (duel ? 2 : 1), "\(context): real human count")
+        try require(world.effectiveCameraMode == (duel ? .overview : mode), "\(context): correct effective camera")
+        try require((world.camera.components[PerspectiveCameraComponent.self] != nil) == (!duel && mode == .cockpit),
+                    "\(context): perspective camera installed only for solo cockpit")
+        try require((world.camera.components[OrthographicCameraComponent.self] != nil) == (duel || mode == .overview),
+                    "\(context): overview camera installed without a competing perspective")
+        let shadowTransitions = try checkShadowTransitions(in: world, engine: engine, duel: duel, context: context)
+        let freshRacingBurst = try checkFreshRacingBurst(engine: engine, context: context)
+        guard let fireworkGroup = world.root.findEntity(named: "Pooled finish fireworks"),
+              let racingGroup = world.root.findEntity(named: "Pooled candy racing sparks and turbo jets") else {
+            throw Failure(description: "\(context): production pooled effects are missing")
+        }
+        let fixedFireworkEntities = fireworkGroup.children.count
+        let fixedRacingEntities = racingGroup.children.count
+        try require(fixedFireworkEntities == 521, "\(context): fixed fireworks pool must contain 521 entities")
+        try require(fixedRacingEntities <= 160, "\(context): racing sparks and jets must remain bounded")
+        try require(!world.fireworksAreActive && world.activeFireworkParticleCount == 0, "\(context): no celebration before arrival")
+        if toneMappingSupported {
+            try require(exposure(in: world) == 0, "\(context): initial tone-mapping exposure must be exactly zero")
+        }
+
+        // A fresh world proves the accessibility gate independently of deduplication.
+        let reducedWorld = RaceWorld()
+        reducedWorld.cameraMode = mode
+        reducedWorld.reduceMotion = true
+        let originalViewport = engine.viewportSize
+        reducedWorld.build(engine: engine)
+        reducedWorld.resize(size: viewport, engine: engine)
+        engine.viewportSize = originalViewport
+
+        var frames = 0, peak = 0, humanShows = 0, duplicateRejections = 0
+        var rivalFinishEvents = 0, otherEvents = 0, normalHumanWinSuppressed = 0
+        var championShows = 0, roundWonShows = 0
+        var pausedChecked = false, reducedChecked = false, resetChecked = false
+        var minimumExposure: Float = 0
+        var rounds: [[String: Any]] = []
+
+        func bounded() throws {
+            let count = world.activeFireworkParticleCount
+            try require(count >= 0 && count <= 168, "\(context): fireworks exceeded the 168-star pool (\(count))")
+            peak = max(peak, count)
+            if toneMappingSupported {
+                guard let value = exposure(in: world) else { throw Failure(description: "\(context): production tone-mapping component disappeared") }
+                try require(value.isFinite && value >= -0.65001 && value <= 0,
+                            "\(context): celebration exposure must stay in [-0.65, 0], got \(value)")
+                minimumExposure = min(minimumExposure, value)
+            }
+            if frames.isMultiple(of: 120) {
+                try require(fireworkGroup.children.count == fixedFireworkEntities, "\(context): fireworks allocated extra scene entities")
+                try require(racingGroup.children.count == fixedRacingEntities, "\(context): racing effects allocated extra scene entities")
+                let enabledStars = fireworkGroup.children.filter { $0.name.hasPrefix("Firework star ") && $0.isEnabled }.count
+                try require(enabledStars == count, "\(context): exposed star count differs from real enabled meshes")
+                try require(racingGroup.children.filter(\.isEnabled).count <= 160, "\(context): too many active racing meshes")
+            }
+        }
+
+        func checkPause() throws {
+            guard !pausedChecked, world.activeFireworkParticleCount > 0 else { return }
+            let before = poses(in: fireworkGroup)
+            let racingBefore = poses(in: racingGroup)
+            let roundTime = engine.roundTime
+            let count = world.activeFireworkParticleCount
+            let frozenExposure = exposure(in: world)
+            if toneMappingSupported {
+                try require((frozenExposure ?? 0) < -0.1, "\(context): pause exposure must be tested during a visible party-light cue")
+            }
+            engine.paused = true
+            world.sync(engine: engine, dt: 0)
+            if toneMappingSupported {
+                try require(exposure(in: world) == frozenExposure, "\(context): paused dt=0 changed celebration exposure")
+            }
+            for _ in 0..<90 {
+                engine.update(dt: dt, input: engine.demoInput(for: humans[0].id),
+                              secondInput: duel ? engine.demoInput(for: humans[1].id) : nil)
+                world.sync(engine: engine, dt: dt)
+            }
+            try require(poses(in: fireworkGroup) == before, "\(context): pause changed firework transforms, light, or visibility")
+            try require(poses(in: racingGroup) == racingBefore, "\(context): pause changed racing effects")
+            try require(world.activeFireworkParticleCount == count && engine.roundTime == roundTime, "\(context): paused clocks advanced")
+            if toneMappingSupported {
+                try require(exposure(in: world) == frozenExposure, "\(context): pause advanced the tone-mapping exposure")
+            }
+            engine.paused = false
+            pausedChecked = true
+        }
+
+        func checkReduction(with event: RaceEvent) throws {
+            guard !reducedChecked else { return }
+            let retainedViewport = engine.viewportSize
+            defer { engine.viewportSize = retainedViewport }
+            reducedWorld.sync(engine: engine, dt: dt)
+            try require(!reducedWorld.effect(event: event, engine: engine), "\(context): reduced motion accepted a fresh human arrival")
+            try require(!reducedWorld.fireworksAreActive && reducedWorld.activeFireworkParticleCount == 0, "\(context): reduced motion scheduled a show")
+            if toneMappingSupported {
+                try require(exposure(in: reducedWorld) == 0, "\(context): reduced-motion startup exposure must be exactly zero")
+            }
+            reducedWorld.reduceMotion = false
+            reducedWorld.sync(engine: engine, dt: 0)
+            try require(reducedWorld.effect(event: event, engine: engine), "\(context): blocked event incorrectly consumed deduplication")
+            for _ in 0..<70 { reducedWorld.sync(engine: engine, dt: dt) }
+            try require(reducedWorld.activeFireworkParticleCount > 0, "\(context): fresh real arrival did not animate in the control world")
+            if toneMappingSupported {
+                try require((exposure(in: reducedWorld) ?? 0) < -0.1,
+                            "\(context): reduction must be tested from a real negative celebration exposure")
+            }
+            let retainedPause = engine.paused
+            engine.paused = true
+            reducedWorld.reduceMotion = true
+            reducedWorld.sync(engine: engine, dt: 0)
+            if toneMappingSupported {
+                try require(exposure(in: reducedWorld) == 0, "\(context): reduced motion must restore exposure immediately while paused and dt=0")
+            }
+            reducedWorld.sync(engine: engine, dt: dt)
+            if toneMappingSupported {
+                try require(exposure(in: reducedWorld) == 0, "\(context): paused reduced-motion exposure must remain zero with a positive dt")
+            }
+            engine.paused = retainedPause
+            reducedWorld.sync(engine: engine, dt: 0)
+            if toneMappingSupported {
+                try require(exposure(in: reducedWorld) == 0, "\(context): unpaused reduced-motion exposure must remain zero at dt=0")
+            }
+            try require(!reducedWorld.fireworksAreActive && reducedWorld.activeFireworkParticleCount == 0, "\(context): reduction failed to extinguish a running show")
+            try require(!reducedWorld.effect(event: event, engine: engine), "\(context): reduction restarted an extinguished show")
+            if let group = reducedWorld.root.findEntity(named: "Pooled finish fireworks") {
+                try require(!group.isEnabled && group.children.allSatisfy { !$0.isEnabled }, "\(context): reduction left real firework meshes or light enabled")
+            } else { throw Failure(description: "\(context): reduced-motion control group disappeared") }
+            reducedChecked = true
+        }
+
+        func runRound() throws -> RaceEvent {
+            print("ROUND \(context) / \(engine.roundNumber)")
+            var finishes = Set<String>()
+            var roundEvent: RaceEvent?
+            var ticks = 0
+            while engine.phase != .roundOver && engine.phase != .finished && ticks < maxFramesPerRound {
+                engine.update(dt: dt, input: engine.demoInput(for: humans[0].id),
+                              secondInput: duel ? engine.demoInput(for: humans[1].id) : nil)
+                world.sync(engine: engine, dt: dt)
+                frames += 1; ticks += 1
+                try bounded()
+                for event in engine.drainEvents() {
+                    let racer = engine.racers.first { $0.id == event.racerID }
+                    let beforeCount = world.activeFireworkParticleCount
+                    let beforeActive = world.fireworksAreActive
+                    let starts = world.effect(event: event, engine: engine)
+                    if event.kind == .finishedRacer, let racer, racer.isHuman {
+                        try require(starts, "\(context): round \(engine.roundNumber), \(racer.id) human arrival failed to launch")
+                        try require(finishes.insert(racer.id).inserted, "\(context): duplicate genuine human finish event")
+                        try require(world.fireworksAreActive, "\(context): successful arrival has no active sequence")
+                        humanShows += 1
+                        try checkReduction(with: event)
+                    } else if event.kind == .roundWon, let racer {
+                        roundEvent = event
+                        if engine.phase == .finished {
+                            try require(starts, "\(context): genuine three-point championship failed to launch")
+                            championShows += 1
+                        } else if racer.isHuman {
+                            try require(!starts, "\(context): human roundWon duplicated that driver's arrival show")
+                            normalHumanWinSuppressed += 1
+                        } else {
+                            try require(starts, "\(context): AI round winner did not receive its result celebration")
+                        }
+                        if starts { roundWonShows += 1 }
+                    } else {
+                        try require(!starts, "\(context): \(event.kind.rawValue) incorrectly reported a firework launch")
+                        try require(world.activeFireworkParticleCount == beforeCount && world.fireworksAreActive == beforeActive,
+                                    "\(context): non-celebration event changed the fireworks")
+                        if event.kind == .finishedRacer { rivalFinishEvents += 1 }
+                        else { otherEvents += 1 }
+                    }
+                    if event.kind == .finishedRacer || event.kind == .roundWon {
+                        let count = world.activeFireworkParticleCount
+                        let active = world.fireworksAreActive
+                        try require(!world.effect(event: event, engine: engine), "\(context): exact event replay bypassed deduplication")
+                        try require(world.activeFireworkParticleCount == count && world.fireworksAreActive == active,
+                                    "\(context): rejected duplicate still changed the fireworks")
+                        duplicateRejections += 1
+                    }
+                }
+                try checkPause()
+            }
+            try require(engine.phase == .roundOver || engine.phase == .finished, "\(context): demo did not finish round \(engine.roundNumber) in \(maxFramesPerRound) frames")
+            try require(finishes == humanIDs, "\(context): every human must produce one real arrival per round")
+            try require(engine.racers.filter(\.isHuman).allSatisfy { $0.isFinished && $0.completedLaps == engine.lapsToFinish && ($0.finishTime ?? 0) > 0 },
+                        "\(context): human arrivals must come from all real laps and positive race times")
+            guard let event = roundEvent else { throw Failure(description: "\(context): missing real roundWon event") }
+            rounds.append(["round": engine.roundNumber, "frames": ticks, "roundTime": engine.roundTime,
+                           "phase": engine.phase.rawValue, "winner": engine.roundWinnerID ?? "",
+                           "humanArrivals": finishes.sorted(), "scores": engine.scores])
+            return event
+        }
+
+        let firstRoundEvent = try runRound()
+        try require(pausedChecked && reducedChecked, "\(context): pause and reduction must run on a real arrival")
+        try require(engine.phase == .roundOver, "\(context): first round must permit a normal next-round reset")
+        // Replay the genuine result event into a fresh owner to ensure a live,
+        // already-bursting pool is present when startNextRound resets the world.
+        let resetWorld = RaceWorld()
+        resetWorld.cameraMode = mode
+        let retainedViewport = engine.viewportSize
+        resetWorld.build(engine: engine)
+        resetWorld.resize(size: viewport, engine: engine)
+        try require(resetWorld.effect(event: firstRoundEvent, engine: engine), "\(context): reset probe did not receive a real round result")
+        for _ in 0..<70 { resetWorld.sync(engine: engine, dt: dt) }
+        try require(resetWorld.activeFireworkParticleCount > 0, "\(context): reset must be tested while real stars are active")
+        if toneMappingSupported {
+            try require((exposure(in: resetWorld) ?? 0) < -0.1, "\(context): next-round reset must start from a real negative exposure")
+        }
+        engine.viewportSize = retainedViewport
+        engine.startNextRound()
+        engine.paused = true
+        world.sync(engine: engine, dt: 0)
+        resetWorld.sync(engine: engine, dt: 0)
+        try require(engine.roundNumber == 2 && engine.phase == .countdown, "\(context): next round did not reset normal Core state")
+        try require(!world.fireworksAreActive && world.activeFireworkParticleCount == 0,
+                    "\(context): production owner retained old fireworks into the next round")
+        try require(!resetWorld.fireworksAreActive && resetWorld.activeFireworkParticleCount == 0,
+                    "\(context): next round failed to extinguish the active reset probe")
+        if toneMappingSupported {
+            try require(exposure(in: world) == 0 && exposure(in: resetWorld) == 0,
+                        "\(context): next-round reset must restore exposure immediately while paused and dt=0")
+        }
+        engine.paused = false
+        engine.viewportSize = retainedViewport
+        resetChecked = true
+        _ = try runRound() // New genuine arrivals prove the racer deduplication was cleared.
+
+        if championship {
+            while engine.phase != .finished && rounds.count < 9 {
+                try require(engine.phase == .roundOver, "\(context): championship must advance through ordinary round results")
+                engine.startNextRound()
+                world.sync(engine: engine, dt: 0)
+                try require(!world.fireworksAreActive && world.activeFireworkParticleCount == 0, "\(context): championship next-round reset")
+                if toneMappingSupported {
+                    try require(exposure(in: world) == 0, "\(context): championship next-round exposure must reset at dt=0")
+                }
+                _ = try runRound()
+            }
+            try require(engine.phase == .finished && engine.winnerID != nil, "\(context): genuine championship did not finish within nine rounds")
+            try require(engine.scores[engine.winnerID ?? ""] == 3 && championShows == 1,
+                        "\(context): championship must celebrate exactly the actual three-point winner")
+        }
+        for _ in 0..<480 {
+            engine.update(dt: dt, input: RaceInput(throttle: 0), secondInput: duel ? RaceInput(throttle: 0) : nil)
+            world.sync(engine: engine, dt: dt)
+            frames += 1
+            try bounded()
+            try require(engine.drainEvents().isEmpty, "\(context): settled result emitted additional race events")
+        }
+        try require(!world.fireworksAreActive && world.activeFireworkParticleCount == 0, "\(context): finite show did not completely expire")
+        if toneMappingSupported {
+            try require(minimumExposure < -0.1, "\(context): actual race must exercise the gradual party-light cue")
+            try require(exposure(in: world) == 0, "\(context): finished show must return tone-mapping exposure to exactly zero")
+        }
+        try require(fireworkGroup.children.count == fixedFireworkEntities && racingGroup.children.count == fixedRacingEntities,
+                    "\(context): pooled scene size changed after all races")
+        try require(peak > 0, "\(context): no real enabled firework star was observed")
+        print("PASS \(context): \(rounds.count) real rounds, \(humanShows) human arrivals, peak \(peak)/168 stars")
+        return ["map": track.id, "scenario": label, "seed": 42, "difficulty": engine.difficulty.rawValue, "requestedCamera": mode.rawValue,
+                "effectiveCamera": world.effectiveCameraMode.rawValue, "humanCount": humans.count,
+                "humanFinishShows": humanShows, "duplicateEventRejections": duplicateRejections,
+                "normalHumanWinSuppressed": normalHumanWinSuppressed, "roundWonShows": roundWonShows,
+                "championShows": championShows, "rivalFinishEventsRejected": rivalFinishEvents,
+                "nonCelebrationEventsRejected": otherEvents, "peakFireworkParticles": peak,
+                "fixedFireworkEntities": fixedFireworkEntities, "fixedRacingEntities": fixedRacingEntities,
+                "pauseFrozen": pausedChecked, "reduceMotionCheckedWithFreshEvent": reducedChecked,
+                "activeShowResetOnNextRound": resetChecked, "finiteExpiry": true,
+                "toneMappingChecks": toneMappingSupported ? "passed" : "not-supported-on-this-OS",
+                "minimumExposure": minimumExposure, "pauseExposureFrozen": toneMappingSupported && pausedChecked,
+                "reduceMotionExposureZeroAtPausedZeroDT": toneMappingSupported && reducedChecked,
+                "nextRoundExposureZeroAtPausedZeroDT": toneMappingSupported && resetChecked,
+                "exposureReturnedToZero": toneMappingSupported,
+                "shadowCascadeTransitions": shadowTransitions,
+                "freshRacingBurst": freshRacingBurst,
+                "totalUnpausedFrames": frames, "rounds": rounds]
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "userReference": "User-supplied child photo; visual inspiration only, original not copied into project",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "styleReference": "Resources/Art/Avatars/driver-gigi.png",
+  "outputs": [
+    {
+      "source": "Resources/Art/Avatars/driver-malia.png",
+      "asset": "DriverMalia",
+      "generatedFile": "exec-00c3f314-8bd5-44ac-868c-f2a93751af82.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "sha256": "df734ef2f5d02ab6f976122017ba964f5def8b6a1a0d48f84f58229ab5a5bd54",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverMalia.imageset",
+      "bytes": 2328309
+    }
+  ]
+}

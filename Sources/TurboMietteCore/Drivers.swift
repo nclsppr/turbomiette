@@ -1,0 +1,133 @@
+import Foundation
+
+public struct Driver: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let title: String
+    public let quote: String
+    /// Garage copy; vehicle names do not select physics or rendering behaviour.
+    public let vehicleName: String
+    public let personalityTag: String
+    /// Fictional character story for the garage and casting presentation.
+    public let bio: String
+    public let colorHex: UInt32
+    /// Top-speed multiplier. Grip is steering precision, where 1 is neutral.
+    public let speed: Double
+    public let grip: Double
+    public let portraitIndex: Int
+    public static let roster: [Driver] = [
+        Driver(id: "rita", name: "Rita Piment", title: "Freiner ? Mauvaise habitude.",
+               quote: "Si ça brûle, c’est que je suis devant.", vehicleName: "Piment GT", personalityTag: "Mauvaise foi. Plein gaz.",
+               bio: "Rita mesure le temps de cuisson des tartines en tours de circuit. Elle s’entraîne à doubler le minuteur et accuse le grille-pain de partir avant le feu vert. Son armoire contient onze trophées, dont trois coquetiers remportés toute seule. Elle a peint une ligne d’arrivée devant le frigo : désormais, aller chercher du lait compte comme une victoire.",
+               colorHex: 0xFF4438, speed: 1.08, grip: 0.89, portraitIndex: 0),
+        Driver(id: "bob", name: "Bob Myrtille", title: "Pressé de ne rien faire.",
+               quote: "Je te double après ma sieste.", vehicleName: "Bulle Express", personalityTag: "Sang froid. Clim à fond.",
+               bio: "Bob a installé un hamac entre les rétroviseurs de la Bulle Express. Il prépare ses courses en choisissant une serviette assez moelleuse pour l’arrivée. Son record personnel : trois départs et une sieste sans ouvrir les deux yeux. Il dépasse parfois un rival pour profiter de son ombre, puis regrette immédiatement l’effort.",
+               colorHex: 0x00BFEA, speed: 0.99, grip: 1.08, portraitIndex: 1),
+        Driver(id: "papi", name: "Papi Biscotte", title: "N’a jamais perdu. Selon lui.",
+               quote: "À mon époque, les virages étaient droits.", vehicleName: "Biscotte Bus", personalityTag: "Quarante ans d’excuses.",
+               bio: "Le règlement officiel tient sur une tartine. Celui de Papi occupe trente-deux serviettes, classées par type de confiture. Il transporte un sifflet dans chaque poche et un arbitre en sucre dans la boîte à gants. Toute manœuvre qui le dépasse est « provisoirement interdite ». Il réclame encore un faux départ survenu pendant un petit-déjeuner de 1987.",
+               colorHex: 0xFF942E, speed: 0.95, grip: 1.18, portraitIndex: 2),
+        Driver(id: "gigi", name: "Gigi Boulon", title: "Garantie : un demi-tour.",
+               quote: "Cette vis ? C’était du poids en trop.", vehicleName: "Boulon Buggy", personalityTag: "Bricolage. Zéro garantie.",
+               bio: "Le Boulon Buggy a été assemblé derrière la cafetière avec deux pinces à linge, un fouet et quelque chose qui appartenait au mixeur. Gigi garde les pièces en trop dans une boîte marquée « options ». Elle refuse de réparer le klaxon : il pond un raisin sec à chaque virage, et c’est devenu sa principale fierté.",
+               colorHex: 0xB8ED27, speed: 1.02, grip: 1.02, portraitIndex: 3),
+        Driver(id: "prune", name: "Prune Panique", title: "Tout est calculé. À peu près.",
+               quote: "C’était un raccourci. La table a bougé.", vehicleName: "Panique RS", personalityTag: "Grand talent. Petit plan.",
+               bio: "Prune dessine ses plans de course au dos des boîtes de céréales. Les flèches prennent toute la place ; l’arrivée se trouve généralement sur le rabat. Elle possède un parachute en filtre à café et un certificat de « chute volontaire » signé par elle-même. Son dernier raccourci a traversé le déjeuner du lendemain. Elle le considère toujours comme prometteur.",
+               colorHex: 0xD64AF4, speed: 1.11, grip: 0.83, portraitIndex: 4),
+        Driver(id: "baron", name: "Baron Beurre", title: "Le beurre et l’argent du beurre.",
+               quote: "Deuxième ? Je demande un recomptage des miettes.", vehicleName: "Motte GT", personalityTag: "Sa Majesté conteste.",
+               bio: "Baron Beurre exige qu’on repasse sa serviette de podium avant chaque départ. Il possède une place réservée dans l’assiette, un majordome en biscuit et un certificat de noblesse tamponné avec une pomme de terre. Son bolide ne tombe jamais sous la table : il descend inspecter ses terres. Pour lui, une pénalité est simplement une taxe sur l’élégance.",
+               colorHex: 0xFFE43B, speed: 0.98, grip: 1.12, portraitIndex: 5),
+        Driver(id: "lola", name: "Lola Pop", title: "Applaudissements obligatoires.",
+               quote: "On recommence. Vous n’avez pas assez applaudi.", vehicleName: "La Popcornette", personalityTag: "Fanfare. Zéro discrétion.",
+               bio: "Lola Pop a organisé sa première parade dans un bol de céréales vide. Depuis, elle annonce ses dépassements au mégaphone trois virages à l’avance et célèbre la victoire pendant le compte à rebours. Son casque étoilé sert de boule à facettes miniature. Elle transporte un public de pop-corn dans la Popcornette ; quand personne n’applaudit, elle exige un rappel.",
+               colorHex: 0xFF2FA8, speed: 1.04, grip: 1.0, portraitIndex: 6),
+        Driver(id: "malia", name: "Malia Doux", title: "Notice perdue. Copilote poilu.",
+               quote: "Pampy, le turbo ! Pas le goûter !", vehicleName: "La Bricabrac", personalityTag: "Petites briques. Grandes idées.",
+               bio: "Malia a construit la Bricabrac sans lire la notice : elle servait de couverture à Pampy. Son fidèle Golden Retriever orange est copilote, chef des encouragements et contrôleur officiel des goûters. Au moindre choc, elle annonce une nouvelle version ; Pampy approuve avec sa queue et égare trois pièces. Elle rêve d’un garage assez grand pour une voiture, un panier et toutes les briques « qui vont forcément servir ».",
+               colorHex: 0x8254DE, speed: 0.97, grip: 1.16, portraitIndex: 7)
+    ]
+}
+
+public enum RaceDifficulty: String, CaseIterable, Identifiable, Sendable {
+    case picnic, spicy
+    public var id: String { rawValue }
+    public var title: String { self == .picnic ? "À la cool" : "Ça croustille" }
+    public var detail: String {
+        self == .picnic ? "Virages assistés, rivaux tranquilles, plus de temps pour revenir." : "Pilotage libre, rivaux mordants. Garde une miette d’avance."
+    }
+}
+
+public struct RaceInput: Equatable, Sendable {
+    /// Positive steering turns counterclockwise in world coordinates (towards world +y).
+    public var steering: Double
+    public var throttle: Double
+    public var brake: Bool
+    public var boost: Bool
+    public init(steering: Double = 0, throttle: Double = 1, brake: Bool = false, boost: Bool = false) {
+        self.steering = steering; self.throttle = throttle; self.brake = brake; self.boost = boost
+    }
+}
+
+public enum RacePhase: String, Sendable { case countdown, racing, finishing, roundOver, finished }
+public struct RaceResult: Identifiable, Equatable, Sendable {
+    public var id: String { racerID }
+    public let racerID: String
+    public let driver: Driver
+    /// Finish order, or nil for a driver who did not finish within the AI grace period.
+    public let rank: Int?
+    /// Actual simulation time from GO to the finish line, never an estimated DNF time.
+    public let finishTime: Double?
+    public let isDNF: Bool
+    public init(racerID: String, driver: Driver, rank: Int?, finishTime: Double?, isDNF: Bool) {
+        self.racerID = racerID; self.driver = driver; self.rank = rank
+        self.finishTime = finishTime; self.isDNF = isDNF
+    }
+}
+public struct RaceEvent: Sendable {
+    public enum Kind: String, Sendable { case collision, boost, fall, eliminated, jump, raceStarted, finishedRacer, roundWon }
+    public let kind: Kind
+    public let racerID: String?
+    public let intensity: Double
+}
+
+public struct RacerState: Identifiable, Sendable {
+    public let id: String
+    public let driver: Driver
+    public let playerIndex: Int?
+    public var isPlayer: Bool { playerIndex == 0 }
+    public var isHuman: Bool { playerIndex != nil }
+    public internal(set) var position: TMVector
+    public internal(set) var heading: Double
+    public internal(set) var speed: Double = 0
+    public internal(set) var velocity: TMVector = .zero
+    public internal(set) var isEliminated = false
+    public internal(set) var isFalling = false
+    public internal(set) var fallOriginElevation: Double = 0
+    public internal(set) var isFinished = false
+    public internal(set) var finishTime: Double?
+    public internal(set) var boostCharge: Double = 1
+    public internal(set) var isBoosting = false
+    public internal(set) var jumpHeight: Double = 0
+    public internal(set) var progress: Double = 0
+    public var completedLaps: Int { lapProgress.completedLaps }
+    public var passedCheckpoints: Int { lapProgress.passedCheckpoints }
+    public var missedCheckpoint: Bool { lapProgress.missedCheckpoint }
+    var lapProgress = LapProgress()
+    public internal(set) var surface: SurfaceKind = .table
+    public internal(set) var drift: Double = 0
+    public internal(set) var offscreenTime: Double = 0
+    var checkpoint: Int = 1
+    var checkpointDistance: Double = 0
+    /// Dense guide progress is only used by AI steering, never by lap validation.
+    var navigationProgress: Double = 0
+    var lastSegmentFraction: Double = 0
+    var jumpTime: Double = 0
+    var jumpCooldown: Double = 0
+    var collisionCooldown: Double = 0
+    var aiOffset: Double = 0
+    var aiRecovery: Double = 0
+    public internal(set) var fallTime: Double = 0
+}

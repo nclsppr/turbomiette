@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "edit": "Distinct Malia palette: iris, mint, apricot",
+  "referenceInitialImageSHA256": "fdf200940ab98d1afc9d429c45c2222efe5b1da111e9362b1ae1ce2d13ecdebb",
+  "initialGenerationManifest": "malia-initial-generation-manifest.json",
+  "prompt": "malia-color-correction.json",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "outputs": [
+    {
+      "source": "Resources/Art/Vehicles/malia-vehicle.png",
+      "asset": "VehicleMalia",
+      "generatedFile": "exec-00b089c2-e9f8-4657-8f96-f82d617cfbf4.png",
+      "size": [
+        1448,
+        1086
+      ],
+      "mode": "RGB",
+      "sha256": "fbc9ccc5966652b48d5ad7c81227cf422349b8a10fbad95b14094aa02037b459",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/VehicleMalia.imageset",
+      "bytes": 1726542
+    }
+  ]
+}

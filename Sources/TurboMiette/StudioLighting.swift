@@ -1,0 +1,292 @@
+import CoreGraphics
+import Foundation
+import OSLog
+import RealityKit
+import TurboMietteCore
+#if os(macOS)
+import AppKit
+private typealias StudioColor = NSColor
+#else
+import UIKit
+private typealias StudioColor = UIColor
+#endif
+
+/// Shared lighting for the real game and garage. The environment is a small
+/// original panoramic light map, generated and cached once for the process.
+@MainActor
+enum StudioLighting {
+    private static var environments: [Room: Task<EnvironmentResource, Error>] = [:]
+    private static let logger = Logger(subsystem: "fr.pieper.turbomiette", category: "StudioLighting")
+    private static let environmentName = "Turbo Miette studio environment"
+    private static var contactMaterial: UnlitMaterial?
+    private static let contactMesh = MeshResource.generatePlane(width: 1, depth: 1)
+
+    private enum Room: String {
+        case kitchen, bedroom, garage, studio
+
+        var bounce: SIMD3<Float> {
+            switch self {
+            case .kitchen: [0.12, 0.37, 0.46]
+            case .bedroom: [0.48, 0.14, 0.40]
+            case .garage: [0.12, 0.26, 0.48]
+            case .studio: [0.27, 0.33, 0.42]
+            }
+        }
+        var sunColor: UInt32 { self == .garage ? 0xFFE2BA : self == .bedroom ? 0xFFF1E5 : 0xFFEACB }
+        var sunPower: Float { self == .garage ? 1950 : self == .bedroom ? 1900 : 2100 }
+        var windowPower: Float { self == .garage ? 7.5 : self == .bedroom ? 7.0 : 8.0 }
+    }
+
+    private static func room(in root: Entity) -> Room {
+        if root.name == "Unicorn bedroom with raised bed" || root.findEntity(named: "Unicorn bedroom with raised bed") != nil { return .bedroom }
+        if root.name == "Human-scale garage workshop" || root.findEntity(named: "Human-scale garage workshop") != nil { return .garage }
+        if root.findEntity(named: "Human-scale fitted kitchen") != nil { return .kitchen }
+        return .studio
+    }
+
+    static func addDirectLights(to root: Entity) {
+        guard root.findEntity(named: "Turbo Miette key light") == nil else { return }
+        addContactShading(to: root)
+        let sun = DirectionalLight()
+        let room = room(in: root)
+        sun.name = "Turbo Miette key light"
+        sun.light.color = color(room.sunColor)
+        sun.light.intensity = room.sunPower
+        // Fit the fixed shadow volume to the actual room. The three rooms
+        // share their physical scale but have different dimensions/heights.
+        let bounds = root.visualBounds(relativeTo: nil)
+        let target = bounds.center
+        let radius = max(12, max(bounds.extents.x, bounds.extents.z) * 0.70)
+        sun.shadow = DirectionalLightComponent.Shadow(
+            shadowProjection: .fixed(zNear: 0.1, zFar: radius * 5, orthographicScale: radius), depthBias: 0.65)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
+            sun.shadow?.cascades = .fixed(3, bias: 0.35)
+        }
+        sun.look(at: target, from: target + [-radius * 0.65, radius * 1.8, -radius * 0.85], relativeTo: nil)
+        root.addChild(sun)
+
+        let fill = DirectionalLight()
+        fill.name = "Turbo Miette fill light"
+        fill.light.color = color(room == .bedroom ? 0xE5D9FF : 0xC3DEFF)
+        fill.light.intensity = 260
+        fill.look(at: target, from: target + [radius, radius, -radius], relativeTo: nil)
+        root.addChild(fill)
+        // Local coloured bounce gives the toys a readable warm/cool separation.
+        // Two shadowless lights complement the single sun shadow map.
+        if room != .studio {
+            let stage = room == .kitchen ? SIMD3<Float>(9.6, 0, -4.4)
+                : room == .bedroom ? SIMD3<Float>(12, 1.5, -17)
+                : SIMD3<Float>(16, 0, -24)
+            for (index, offset) in [SIMD3<Float>(-3.5, 2.4, -2), SIMD3<Float>(3, 1.8, 2.5)].enumerated() {
+                let accent = PointLight()
+                accent.name = "Room colour bounce \(index)"
+                accent.position = stage + offset
+                accent.light.color = color(index == 0 ? 0x59E4FF : room == .bedroom ? 0xFF4FA4 : 0xFFBB58)
+                accent.light.intensity = room == .garage ? 360 : 260
+                accent.light.attenuationRadius = 7
+                root.addChild(accent)
+            }
+        }
+        enableModelShadows(in: root)
+    }
+
+    /// Recent OS releases offer selective bloom. Older supported systems retain
+    /// the same geometry, HDR reflections and lighting without this final pass.
+    static func configureFinish(root: Entity, camera: Entity) {
+        if #available(iOS 27.0, macOS 27.0, *) {
+            var bloom = BloomOptionsComponent()
+            bloom.strength = 0.20
+            bloom.threshold = 0.90
+            bloom.blurRadius = 3
+            camera.components.set(bloom)
+            camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
+                toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
+            for name in ["Pooled finish fireworks", "Pooled candy racing sparks and turbo jets"] {
+                root.findEntity(named: name)?.components.set(BloomComponent(scope: .hierarchical))
+            }
+            func lamps(_ entity: Entity) {
+                if entity.name == "Car brake lamps" || entity.name == "Car turbo glow" || entity.name == "Car headlight lens" {
+                    entity.components.set(BloomComponent(scope: .hierarchical))
+                }
+                for child in entity.children { lamps(child) }
+            }
+            lamps(root)
+        }
+    }
+
+    static func setConservingEffects(_ conserve: Bool, on root: Entity, cameraMode: RaceCameraMode = .overview) {
+        if #available(iOS 27.0, macOS 27.0, *),
+           let sun = root.findEntity(named: "Turbo Miette key light") as? DirectionalLight {
+            // Perspective benefits from separate near/far shadow maps. The
+            // shallow orthographic view gains little from rendering all three.
+            sun.shadow?.cascades = .fixed(!conserve && cameraMode == .cockpit ? 3 : 1, bias: 0.35)
+        }
+    }
+
+    static func disableShadows(in root: Entity) {
+        if root.components.has(ModelComponent.self) {
+            root.components.set(DynamicLightShadowComponent(castsShadow: false))
+            root.components.set(GroundingShadowComponent(castsShadow: false, receivesShadow: false))
+        }
+        for child in root.children { disableShadows(in: child) }
+    }
+
+    static func makeCarContact() -> Entity {
+        let contact = ModelEntity(mesh: contactMesh,
+            materials: [contactMaterial ?? UnlitMaterial(color: color(0x182441))])
+        contact.name = "Soft miniature tire contact"
+        contact.scale = [0.66, 1, 0.44]
+        contact.position.y = 0.009
+        disableShadows(in: contact)
+        return contact
+    }
+
+    /// Call after adding the full scene, including the cars. A failed ambient
+    /// upload leaves direct lighting and gameplay intact, and records the error.
+    static func prepareEnvironment(on root: Entity) async {
+        enableModelShadows(in: root)
+        let room = room(in: root)
+        do {
+            let task: Task<EnvironmentResource, Error>
+            if let pending = environments[room] {
+                task = pending
+            } else {
+                let created = Task { @MainActor in
+                    try await EnvironmentResource(equirectangular: environmentImage(room: room), withName: "TurboMiette-\(room.rawValue)-linear-window")
+                }
+                environments[room] = created
+                task = created
+            }
+            let resource = try await task.value
+            let light = root.findEntity(named: environmentName) ?? Entity()
+            light.name = environmentName
+            light.components.set(ImageBasedLightComponent(source: .single(resource), intensityExponent: 0))
+            if light.parent == nil { root.addChild(light) }
+            applyEnvironment(light, to: root)
+        } catch {
+            // Permit a later scene to retry an interrupted or unavailable GPU.
+            environments[room] = nil
+            logger.error("Ambient lighting unavailable: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    static func enableModelShadows(in root: Entity) {
+        if ["Shared handmade race decorations", "Pooled finish fireworks",
+            "Pooled candy racing sparks and turbo jets", "Soft miniature tire contact"].contains(root.name) {
+            disableShadows(in: root)
+            return
+        }
+        if let model = root.components[ModelComponent.self] {
+            // Unlit route marks, UI rings and contact decals must not project
+            // more shadows; only the physical room and toys take part.
+            let physical = !model.materials.allSatisfy { $0 is UnlitMaterial }
+            root.components.set(DynamicLightShadowComponent(castsShadow: physical))
+            root.components.set(GroundingShadowComponent(castsShadow: physical, receivesShadow: physical))
+        }
+        for child in root.children { enableModelShadows(in: child) }
+    }
+
+    /// Static soft contacts complement the sun's directional shadow map.
+    /// One shared 128² decal and mesh, only under substantial objects. This
+    /// works on the minimum OS without an extra full-screen rendering pass.
+    private static func addContactShading(to root: Entity) {
+        let room = room(in: root)
+        let track: BreakfastTrack
+        switch room {
+        case .kitchen: track = .standard
+        case .bedroom: track = .unicornBedroom
+        case .garage: track = .garageWorkshop
+        case .studio: return
+        }
+        let group = Entity(); group.name = "Soft static object contacts"
+        let material: UnlitMaterial
+        if let cached = contactMaterial { material = cached }
+        else {
+            let size = 128
+            var pixels = [UInt8](repeating: 0, count: size * size * 4)
+            for y in 0..<size {
+                for x in 0..<size {
+                    let u = Float(x) / Float(size - 1) * 2 - 1
+                    let v = Float(y) / Float(size - 1) * 2 - 1
+                    let edge = max(0, 1 - (u * u + v * v))
+                    pixels[(y * size + x) * 4 + 3] = UInt8(pow(edge, 1.65) * 64)
+                }
+            }
+            let cgImage = CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+            do {
+                let texture = try TextureResource(image: cgImage, withName: "Soft contact opacity", options: .init(semantic: .color))
+                var value = UnlitMaterial()
+                value.color = .init(tint: .white, texture: .init(texture))
+                value.blending = .transparent(opacity: .init(floatLiteral: 1))
+                contactMaterial = value; material = value
+            } catch {
+                logger.error("Contact shading unavailable: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+        }
+        let supported: Set<ObstacleKind> = [.plate, .cup, .butter, .pillow, .plush, .toyChest, .bookStack, .toolbox, .paintCan, .shoe, .cableReel]
+        for obstacle in track.obstacles where supported.contains(obstacle.kind) {
+            let contact = ModelEntity(mesh: contactMesh, materials: [material])
+            contact.name = "Soft contact under \(obstacle.id)"
+            contact.position = [Float(obstacle.center.x) * 0.01,
+                                Float(track.elevation(at: obstacle.center)) * 0.01 + 0.006,
+                                -Float(obstacle.center.y) * 0.01]
+            contact.scale = [Float(obstacle.size.x) * 0.0135, 1, Float(obstacle.size.y) * 0.0135]
+            contact.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0])
+            group.addChild(contact)
+        }
+        root.addChild(group)
+    }
+
+    private static func applyEnvironment(_ light: Entity, to entity: Entity) {
+        if entity.components.has(ModelComponent.self) {
+            entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light))
+        }
+        for child in entity.children { applyEnvironment(light, to: child) }
+    }
+
+    /// Linear floating-point radiance, including values above one. A wide
+    /// four-pane window produces coherent highlights on glaze, paint and spills.
+    /// Generated once per room; never allocated in the animation loop.
+    private static func environmentImage(room: Room) -> CGImage {
+        let width = 512, height = 256
+        var pixels = [Float](repeating: 1, count: width * height * 4)
+        for y in 0..<height {
+            let v = Float(y) / Float(height - 1)
+            for x in 0..<width {
+                let u = Float(x) / Float(width)
+                let ceiling = max(0, 1 - v * 1.6)
+                let window = exp(-pow((u - 0.22) / 0.095, 8) - pow((v - 0.34) / 0.15, 8))
+                let mullion = min(1, abs(u - 0.22) / 0.007) * min(1, abs(v - 0.34) / 0.012)
+                let bounce = exp(-pow((u - 0.70) / 0.23, 2) - pow((v - 0.58) / 0.21, 2))
+                let softbox = exp(-pow((u - 0.51) / 0.042, 8) - pow((v - 0.31) / 0.16, 8))
+                let strip = exp(-pow((u - 0.84) / 0.022, 4) - pow((v - 0.45) / 0.20, 8))
+                let radiance = SIMD3<Float>(0.09, 0.11, 0.15)
+                    + SIMD3<Float>(0.29, 0.32, 0.38) * ceiling
+                    + SIMD3<Float>(1.0, 0.93, 0.80) * (window * mullion * room.windowPower)
+                    + SIMD3<Float>(0.45, 0.78, 1.0) * softbox * 2.2
+                    + SIMD3<Float>(1.0, 0.37, 0.22) * strip * 1.3
+                    + room.bounce * bounce * 1.25
+                let offset = (y * width + x) * 4
+                pixels[offset] = radiance.x
+                pixels[offset + 1] = radiance.y
+                pixels[offset + 2] = radiance.z
+            }
+        }
+        let data = pixels.withUnsafeBytes { Data($0) }
+        return CGImage(width: width, height: height, bitsPerComponent: 32, bitsPerPixel: 128, bytesPerRow: width * 16,
+                       space: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
+                       bitmapInfo: [.floatComponents, .byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)],
+                       provider: CGDataProvider(data: data as CFData)!, decode: nil,
+                       shouldInterpolate: true, intent: .defaultIntent)!
+    }
+
+    private static func color(_ hex: UInt32) -> StudioColor {
+        StudioColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                    blue: CGFloat(hex & 255) / 255, alpha: 1)
+    }
+}

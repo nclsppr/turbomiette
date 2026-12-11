@@ -1,0 +1,19 @@
+{
+  "Sources/TurboMiette/BedroomArt.swift": "8f3d9c3d3da56513aa607de98a649c274512ac26bad03c803ccc7425f98c65a2",
+  "Sources/TurboMiette/GarageArt.swift": "0333d6dbdfdf68a2b0d99cbff8ec18c93bb4de7857066f670909e585959e2989",
+  "Sources/TurboMiette/HouseholdMaterials.swift": "943fd62400334e6017fe9a0c1346706e6eb80054b4c7f2808c15733cb5c4e3ab",
+  "Sources/TurboMiette/KitchenScene.swift": "d21b003142c782dabdfda2e4c302b1ef6a1f48918d2c1ce4a25a523645f7d032",
+  "Sources/TurboMiette/MaliaCarArt.swift": "fdc5880864d624d891e1e1bdbeb7ac6800740820194beb30de6f5cdc973508a2",
+  "Sources/TurboMiette/StudioLighting.swift": "05e02b2214a8e30dd0d3bf1b5d979253ce748a386bad5f7c7b9ee6bd9adba00e",
+  "Sources/TurboMiette/WorldArt.swift": "a062f0998dd11be574c1d4f7e7965ea465caf640c4c5507d2598492a2de64f8a",
+  "Sources/TurboMietteCore/BedroomTrack.swift": "9bfc4ea624295fdcc3e9b1db978f0b1eaeda70d1c754f07c4caf44331c8282dc",
+  "Sources/TurboMietteCore/Drivers.swift": "3d38640e4f83c1f041cca4f76f2164af34acb6e2a3cf6fc49678c4b3661da891",
+  "Sources/TurboMietteCore/GarageTrack.swift": "14c00eae3e443e32325f52c9bcfbe1ca6b7bec0e748366aa49c4fcf287cbfdf5",
+  "Sources/TurboMietteCore/Geometry.swift": "81e30be3fb7ce090c111db4f057aa9777ee8db65e36a51ae1a6855c89461f1ae",
+  "Sources/TurboMietteCore/HouseholdScale.swift": "93d54dddcf0438a9f464cc4701b7b1ff4f68d7dd56edbc20ff6b03dcb6364660",
+  "Sources/TurboMietteCore/KitchenTrack.swift": "cef6c4df31f07993c1bd5ca3684c879728349ba64d6f1690cc923a3b14ef93b4",
+  "Sources/TurboMietteCore/RaceCameraFraming.swift": "99bcc20dd558e4cae787af69bd2fca3837bebc1938ff1d7a8eab5d537cc63136",
+  "Sources/TurboMietteCore/RaceEngine.swift": "65b380924284a8e38ef701cd12d7d8693bf5ab28e78e6a0b7c871124c26df3a7",
+  "scripts/render-human-scale.sh": "403ac71674178e315637e7aefb0b6a969484d4d56991bd431e089d81a77c8047",
+  "scripts/render-human-scale.swift": "e4d7189ade9a02c812677493c935b4f85bf5d129baa490538aaa6f447cc143dd"
+}

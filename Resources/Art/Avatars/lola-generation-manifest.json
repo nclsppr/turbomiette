@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "userProvidedAnchor": "Resources/Art/Title/turbo-miette-title-approved.png",
+  "outputs": [
+    {
+      "key": "lola-portrait",
+      "refs": [
+        "Resources/Art/Title/turbo-miette-title-approved.png",
+        "Resources/Art/Avatars/driver-gigi.png"
+      ],
+      "source": "Resources/Art/Avatars/driver-lola.png",
+      "asset": "DriverLola",
+      "generatedPath": "original-generation-archive",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "alphaRange": null,
+      "sha256": "bc390af2f66474b0d4ffe851cd758b6d3508d93ae5fd11e28cb4847788c784d0",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverLola.imageset",
+      "bytes": 2024725
+    },
+    {
+      "key": "lola-vehicle",
+      "refs": [
+        "Resources/Art/Title/turbo-miette-title-approved.png",
+        "Resources/Art/Vehicles/rita-vehicle.png",
+        "Resources/Art/Vehicles/baron-vehicle.png"
+      ],
+      "source": "Resources/Art/Vehicles/lola-vehicle.png",
+      "asset": "VehicleLola",
+      "generatedPath": "original-generation-archive",
+      "size": [
+        1448,
+        1086
+      ],
+      "mode": "RGB",
+      "alphaRange": null,
+      "sha256": "3967e96d44830dc963583b1a77931475c9210b66d2fc313179f5cd95581cf197",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/VehicleLola.imageset",
+      "bytes": 1598168
+    }
+  ],
+  "userReferenceSHA256": "ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199"
+}

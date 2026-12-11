@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "userProvidedAnchor": "Resources/Art/Title/turbo-miette-title-approved.png",
+  "userReferenceSHA256": "ceba1ee6d267d84872d39496a344dfa8dc281aa9bc574c4332d1c6a888b6a199",
+  "output": {
+    "key": "lola-vehicle",
+    "refs": [
+      "Resources/Art/Title/turbo-miette-title-approved.png",
+      "Resources/Art/Vehicles/rita-vehicle.png",
+      "Resources/Art/Vehicles/baron-vehicle.png"
+    ],
+    "source": "Resources/Art/Vehicles/lola-vehicle.png",
+    "asset": "VehicleLola",
+    "generatedPath": "original-generation-archive",
+    "size": [
+      1448,
+      1086
+    ],
+    "mode": "RGB",
+    "alphaRange": null,
+    "sha256": "3967e96d44830dc963583b1a77931475c9210b66d2fc313179f5cd95581cf197",
+    "imageSet": "Sources/TurboMiette/Assets.xcassets/VehicleLola.imageset",
+    "bytes": 1598168
+  }
+}

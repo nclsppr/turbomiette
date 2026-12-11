@@ -1,0 +1,17 @@
+{
+  "generator": "image_gen built-in",
+  "corrections": [
+    {
+      "key": "gigi",
+      "prompt": "Use case: precise-object-edit. Edit the attached existing vehicle portrait. Remove ONLY the tiny dark oval badge from the center of the lime front hood/nose, between and below the two headlights. Repaint that tiny badge area as smooth continuous glossy lime bodywork with the correct existing highlight. This must leave an entirely unbranded hood. Keep the mechanical circular cap on the side panel, all wheels, suspension, seats, roll cage, vehicle shape, camera, lighting, cobalt background, cast shadow, framing and exact 4:3 dimensions unchanged. No other edits. No text, new badge or logo.",
+      "input": "original-generation-archive",
+      "output": "original-generation-archive"
+    },
+    {
+      "key": "baron",
+      "prompt": "Use case: precise-object-edit. Edit the attached existing vehicle portrait. Remove ONLY the very faint tiny badge/crest glyph at the middle of the yellow front nose panel, just below the hood's curved lower seam and above the grille. Restore uninterrupted smooth glossy yellow paint there. Keep every other part of the coupe exactly unchanged: shape, grille, lights, windows, wheel design, spoiler, reflections, camera, lighting, cobalt background, cast shadow, framing and exact 4:3 dimensions. No other edits. The finished car must have no badge, crest, logo, letters or text.",
+      "input": "original-generation-archive",
+      "output": "original-generation-archive"
+    }
+  ]
+}

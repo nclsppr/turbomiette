@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-09-08",
+  "tool": "built-in image_gen",
+  "edit": "Distinct Malia palette: iris, mint, apricot",
+  "referenceInitialImageSHA256": "df734ef2f5d02ab6f976122017ba964f5def8b6a1a0d48f84f58229ab5a5bd54",
+  "initialGenerationManifest": "malia-initial-generation-manifest.json",
+  "prompt": "malia-color-correction.json",
+  "userReferenceSHA256": "411d2408183201a0cbaad77b3ffa576f0762977ea443446b07c39258286cec70",
+  "outputs": [
+    {
+      "source": "Resources/Art/Avatars/driver-malia.png",
+      "asset": "DriverMalia",
+      "generatedFile": "exec-bc3ea94a-19fa-4fff-9e34-21999745545c.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "sha256": "dd834f8183f9e2f2252001a8eac67d5c2fa9a3bd7ce9c99b14a406c164b16a3b",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/DriverMalia.imageset",
+      "bytes": 2231821
+    }
+  ]
+}

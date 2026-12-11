@@ -1,0 +1,170 @@
+{
+  "retrievedDate": "2026-10-06",
+  "policy": "Original 1K PNG maps, no baking, recoloring or resizing. Oak/cotton use color, OpenGL normal and calibrated roughness. Plaster uses only normal/roughness under authored clean paint. Original source diffuse preserved externally.",
+  "assets": [
+    {
+      "id": "oak_veneer_01",
+      "source": "https://polyhaven.com/a/oak_veneer_01",
+      "license": "CC0-1.0",
+      "licenseSource": "https://polyhaven.com/license",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "dimensionsMillimeters": [
+        1830.0000429153442,
+        1830.0000429153442
+      ],
+      "files": [
+        {
+          "role": "Color",
+          "assetName": "SurfaceOakColor",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceOakColor.dataset/oak_veneer_01_diff_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/oak_veneer_01/oak_veneer_01_diff_1k.png",
+          "bytes": 5309654,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "4d3459d7bc794f29f8cbe984003bd70b",
+          "sha256": "0f815b3d49d21c4edeea00c8708455ecd904fc747b0c1d3402e52c26fa70cbc9",
+          "usedInGame": true
+        },
+        {
+          "role": "Normal",
+          "assetName": "SurfaceOakNormal",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceOakNormal.dataset/oak_veneer_01_nor_gl_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/oak_veneer_01/oak_veneer_01_nor_gl_1k.png",
+          "bytes": 5045076,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "f46bbdbec255bcb4f053de220e53153f",
+          "sha256": "662d0514253d80a0b68a882ead3dbdcd5ab389d6e0b00bcf22b0f6baa3158877",
+          "usedInGame": true
+        },
+        {
+          "role": "Roughness",
+          "assetName": "SurfaceOakRoughness",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceOakRoughness.dataset/oak_veneer_01_rough_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/oak_veneer_01/oak_veneer_01_rough_1k.png",
+          "bytes": 2590653,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "22378907270b42de54e0f7c5a0415060",
+          "sha256": "35947213050e8e54e9ff6b91cdb5317f5b3560a03e5724d461a73beb89a2aa11",
+          "usedInGame": true
+        }
+      ]
+    },
+    {
+      "id": "cotton_jersey",
+      "source": "https://polyhaven.com/a/cotton_jersey",
+      "license": "CC0-1.0",
+      "licenseSource": "https://polyhaven.com/license",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensionsMillimeters": [
+        263.6027473872483,
+        263.7999951839447
+      ],
+      "files": [
+        {
+          "role": "Color",
+          "assetName": "SurfaceCottonColor",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceCottonColor.dataset/cotton_jersey_diff_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/cotton_jersey/cotton_jersey_diff_1k.png",
+          "bytes": 5436641,
+          "width": 1024,
+          "height": 1025,
+          "bitsPerComponent": 16,
+          "sourceMD5": "1ff7e8a7746e02cf9d25a7a64b543876",
+          "sha256": "fcaa29ddc133f0c807e964cb92abd47983cf6b210d82f63ed557d65dbd678582",
+          "usedInGame": true
+        },
+        {
+          "role": "Normal",
+          "assetName": "SurfaceCottonNormal",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceCottonNormal.dataset/cotton_jersey_nor_gl_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/cotton_jersey/cotton_jersey_nor_gl_1k.png",
+          "bytes": 5460045,
+          "width": 1024,
+          "height": 1025,
+          "bitsPerComponent": 16,
+          "sourceMD5": "919d63b888f8c495b34e8b261dc23f88",
+          "sha256": "d2d3bf79f2dd4214d8efa4c82bec9ce5ef409daea33b7d3add10d4fed08bb5a4",
+          "usedInGame": true
+        },
+        {
+          "role": "Roughness",
+          "assetName": "SurfaceCottonRoughness",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfaceCottonRoughness.dataset/cotton_jersey_rough_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/cotton_jersey/cotton_jersey_rough_1k.png",
+          "bytes": 1979369,
+          "width": 1024,
+          "height": 1025,
+          "bitsPerComponent": 16,
+          "sourceMD5": "8f402095349668efe3a79d0352ee3d61",
+          "sha256": "4c44c3f0efa4d95ce9ee1c86aae12e6f3ac22a46b4c7ee9bc2c55804a7946c41",
+          "usedInGame": true
+        }
+      ]
+    },
+    {
+      "id": "plaster_grey_04",
+      "source": "https://polyhaven.com/a/plaster_grey_04",
+      "license": "CC0-1.0",
+      "licenseSource": "https://polyhaven.com/license",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensionsMillimeters": [
+        1500,
+        1500
+      ],
+      "files": [
+        {
+          "role": "Color",
+          "assetName": "SurfacePlasterColor",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfacePlasterColor.dataset/plaster_grey_04_diff_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/plaster_grey_04/plaster_grey_04_diff_1k.png",
+          "bytes": 6286569,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "0828f8bef277aa95d816423dfb9124ce",
+          "sha256": "01a3523dfb6849f9ae293b7c0ad3cddb453b79848ddab28521abd816be56d0b7",
+          "usedInGame": false
+        },
+        {
+          "role": "Normal",
+          "assetName": "SurfacePlasterNormal",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfacePlasterNormal.dataset/plaster_grey_04_nor_gl_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/plaster_grey_04/plaster_grey_04_nor_gl_1k.png",
+          "bytes": 6345401,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "fb0a48160eca9943ef2eca4f8ad0ea4c",
+          "sha256": "1e4bf1504e6da62b9c921546258ce433f2d5a09f0b38dd96996cb625e957c2da",
+          "usedInGame": true
+        },
+        {
+          "role": "Roughness",
+          "assetName": "SurfacePlasterRoughness",
+          "relativePath": "Sources/TurboMiette/Assets.xcassets/SurfaceTextures/SurfacePlasterRoughness.dataset/plaster_grey_04_rough_1k.png",
+          "downloadURL": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/plaster_grey_04/plaster_grey_04_rough_1k.png",
+          "bytes": 2250422,
+          "width": 1024,
+          "height": 1024,
+          "bitsPerComponent": 16,
+          "sourceMD5": "7bb3e02aab47332489d76bdbfbb16c43",
+          "sha256": "3dfc79750ccc6dd1f9a996e0c1bff38d7e0d97cebe871e76a7e69078f142d959",
+          "usedInGame": true
+        }
+      ],
+      "colorPolicy": "Authored clean wall paint; scanned normal and roughness only. Original scanned diffuse retained externally, excluded from app."
+    }
+  ]
+}
