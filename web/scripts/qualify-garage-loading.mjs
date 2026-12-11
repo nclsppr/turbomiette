@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+// Keep the real Wasm request pending while the user changes race modes twice.
+const [site] = process.argv.slice(2);
+if (!site) throw new Error('Expected the garage URL');
+const browser = await chromium.launch({channel:'chrome', args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let resumeDownload;
+  const download = new Promise(resolve => { resumeDownload = resolve; });
+  await page.route('**/runtime/race.wasm*', async route => { await download; await route.continue(); });
+  const requested = page.waitForRequest(request => new URL(request.url()).pathname.includes('/runtime/race.wasm'));
+  try {
+    await page.goto(site, {waitUntil:'domcontentloaded'});
+    await requested;
+    await page.locator('#mode').selectOption('timeTrial');
+    assert.ok(await page.locator('#ghost-option').isVisible());
+    await page.locator('#mode').selectOption('promenadeCup');
+    assert.ok(await page.locator('#ghost-option').isHidden());
+    assert.ok(await page.locator('#go').isDisabled());
+    assert.deepEqual(errors, []);
+  } finally { resumeDownload(); }
+  await page.getByRole('button',{name:'Prendre le départ'}).waitFor();
+  assert.equal(await page.locator('#mode').inputValue(), 'promenadeCup');
+  assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
+  assert.ok(await page.getByRole('button',{name:'Pelle Position',exact:true}).isDisabled());
+  assert.deepEqual(errors, []);
+  console.log('Delayed catalog: two early mode changes, selected cup and first course retained.');
+} finally { await browser.close(); }

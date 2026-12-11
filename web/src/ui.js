@@ -75,6 +75,9 @@ function changeMode() {
   const mode = byId('mode').value;
   byId('mode-rule').textContent = rules[mode];
   byId('ghost-option').hidden = mode !== 'timeTrial';
+  // The garage is interactive while the engine and its catalog are downloading.
+  // populate() reapplies the latest selection when the track buttons exist.
+  if (!catalog) return;
   const itinerary = catalog.cups[mode];
   for (const b of byId('tracks').children) b.disabled = !!itinerary;
   chooseTrack(itinerary?.[0] ?? pref('track','breakfast'));
