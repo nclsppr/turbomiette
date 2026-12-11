@@ -23,7 +23,7 @@ private enum Session {
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
     // Keep the original camera and racer rows in place. Recovery visuals follow the last car.
-    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 24 + (19 + 7 + 1) * 4)
+    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 26 + (19 + 7 + 1) * 4)
     static var json: UnsafeMutablePointer<UInt8>?
     static var jsonCount = 0
     static var input: UnsafeMutablePointer<UInt8>?
@@ -179,7 +179,7 @@ func ghostData() -> UnsafeMutablePointer<UInt8>? {
 func boostStartCharge() -> Double { RacerState.boostStartCharge }
 
 @MainActor @_cdecl("tm_frame_count")
-func frameCount() -> Int32 { Int32(24 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
+func frameCount() -> Int32 { Int32(26 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
 
 @MainActor @_cdecl("tm_step")
 func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
@@ -268,3 +268,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     }
     return out
 }
+    let tires = TireSound(racer: p, track: e.track, phase: e.phase)
+    let soundIndex = 24 + 27 * e.racers.count
+    out[soundIndex] = tires.cutoff
+    out[soundIndex + 1] = tires.volume

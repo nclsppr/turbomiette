@@ -1,28 +1,29 @@
 import AVFoundation
 import Foundation
 import OSLog
+import TurboMietteCore
 
-/// Original, procedurally composed arcade audio. No recording or network access.
+/// Bundled toy-orchestra loops, miniature motors, tires and short synthesized effects.
 @MainActor
 final class ArcadeAudio {
-    enum Theme: Hashable {
-        case arcade, unicornBedroom
-    }
-
     enum Effect: CaseIterable {
         case collision, boost, countdown, go, elimination, finish, win, champion, firework
     }
 
     private let engine = AVAudioEngine()
-    private let music = AVAudioPlayerNode()
+    private var music: AVAudioPlayer?
+    private var fadingMusic: AVAudioPlayer?
+    private var finalLap = false
+    private var playingFinalLap: Bool?
+    private let tires = AVAudioPlayerNode()
+    private let tireFilter = AVAudioUnitEQ(numberOfBands: 1)
     private let motor = AVAudioPlayerNode()
-    private let musicRate = AVAudioUnitVarispeed()
     private let motorRate = AVAudioUnitVarispeed()
     private let voices = (0..<4).map { _ in AVAudioPlayerNode() }
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     private let logger = Logger(subsystem: "fr.pieper.turbomiette", category: "Audio")
     private var samples: [Effect: AVAudioPCMBuffer] = [:]
-    private var musicBuffer: AVAudioPCMBuffer?
+    private var tireBuffer: AVAudioPCMBuffer?
     private var motorBuffer: AVAudioPCMBuffer?
     private var prepared = false
     private var enabled = true
@@ -30,11 +31,35 @@ final class ArcadeAudio {
     private var voiceIndex = 0
     private var reportedFailure = false
     private var lastStartAttempt = Date.distantPast
-    private let theme: Theme
-    private static var cachedMusic: [Theme: AVAudioPCMBuffer] = [:]
+    private let trackID: String
 
-    init(theme: Theme = .arcade) {
-        self.theme = theme
+    init(trackID: String = "breakfast") { self.trackID = trackID }
+
+    private func startMusic() {
+        let name = trackID + (finalLap ? "-final" : "")
+        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "audio") else {
+            logger.error("Missing bundled score: \(name, privacy: .public)"); return
+        }
+        do {
+            let next = try AVAudioPlayer(contentsOf: url)
+            next.numberOfLoops = -1
+            next.prepareToPlay()
+            if let previous = music {
+                next.currentTime = previous.currentTime.truncatingRemainder(dividingBy: next.duration)
+                fadingMusic?.stop()
+                fadingMusic = previous
+                previous.setVolume(0, fadeDuration: 0.10)
+                Task { [weak self, weak previous] in
+                    try? await Task.sleep(for: .milliseconds(130))
+                    if let previous, self?.fadingMusic === previous { previous.stop(); self?.fadingMusic = nil }
+                }
+            }
+            next.volume = 0
+            next.play()
+            next.setVolume(0.17, fadeDuration: 0.10)
+            music = next
+            playingFinalLap = finalLap
+        } catch { logger.error("Score unavailable: \(error.localizedDescription, privacy: .public)") }
     }
 
     func setEnabled(_ value: Bool) {
@@ -54,17 +79,19 @@ final class ArcadeAudio {
         endPlayback()
     }
 
-    /// Inputs are normalized; intensity raises the music tempo as the race tightens.
-    func update(speed: Double, intensity: Double) {
+    func update(speed: Double, tireSound: TireSound, finalLap newFinalLap: Bool) {
+        let arrangementChanged = finalLap != newFinalLap
+        finalLap = newFinalLap
         guard enabled, requested else { return }
         // Recover after a headphone/device route change without spinning on a missing device.
         if !engine.isRunning, Date().timeIntervalSince(lastStartAttempt) >= 2 { beginPlayback() }
         guard engine.isRunning else { return }
         let speed = Float(min(1, max(0, speed.isFinite ? speed : 0)))
-        let intensity = Float(min(1, max(0, intensity.isFinite ? intensity : 0)))
+        tires.volume = Float(tireSound.volume)
+        tireFilter.bands[0].frequency = Float(tireSound.cutoff)
         motorRate.rate = 0.7 + speed * 2.1
         motor.volume = 0.018 + speed * 0.055
-        musicRate.rate = theme == .unicornBedroom ? 0.98 + intensity * 0.10 : 0.94 + intensity * 0.22
+        if arrangementChanged { startMusic() }
     }
 
     func play(effect: Effect) {
@@ -78,12 +105,16 @@ final class ArcadeAudio {
 
     private func prepare() {
         guard !prepared else { return }
-        engine.attach(music)
+        engine.attach(tires)
         engine.attach(motor)
-        engine.attach(musicRate)
+        engine.attach(tireFilter)
         engine.attach(motorRate)
-        engine.connect(music, to: musicRate, format: format)
-        engine.connect(musicRate, to: engine.mainMixerNode, format: format)
+        let band = tireFilter.bands[0]
+        band.filterType = .lowPass
+        band.frequency = 400
+        band.bypass = false
+        engine.connect(tires, to: tireFilter, format: format)
+        engine.connect(tireFilter, to: engine.mainMixerNode, format: format)
         engine.connect(motor, to: motorRate, format: format)
         engine.connect(motorRate, to: engine.mainMixerNode, format: format)
         for voice in voices {
@@ -91,27 +122,13 @@ final class ArcadeAudio {
             engine.connect(voice, to: engine.mainMixerNode, format: format)
             voice.volume = 0.35
         }
-        // The softer bell/pluck score has more transient headroom than the pulse lead.
-        music.volume = theme == .unicornBedroom ? 0.28 : 0.18
+        tires.volume = 0
         motor.volume = 0.02
         engine.mainMixerNode.outputVolume = 0.72
-        if let cached = Self.cachedMusic[theme] {
-            musicBuffer = cached
-        } else {
-            let buffer: AVAudioPCMBuffer
-            switch theme {
-            case .arcade:
-                buffer = makeMusic()
-            case .unicornBedroom:
-                let samples = ArcadeMusic.makeBedroomSamples(sampleRate: format.sampleRate)
-                buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
-                buffer.frameLength = AVAudioFrameCount(samples.count)
-                samples.withUnsafeBufferPointer { source in
-                    buffer.floatChannelData![0].update(from: source.baseAddress!, count: source.count)
-                }
-            }
-            Self.cachedMusic[theme] = buffer
-            musicBuffer = buffer
+        var seed: UInt32 = 0x7AB1
+        tireBuffer = makeBuffer(seconds: 0.75) { _, _ in
+            seed = 1664525 &* seed &+ 1013904223
+            return Float(seed >> 16) / 32768 - 1
         }
         motorBuffer = makeBuffer(seconds: 0.1) { time, _ in
             // Integer cycles make a seamless 80 Hz miniature motor loop.
@@ -134,11 +151,12 @@ final class ArcadeAudio {
             #endif
             engine.prepare()
             try engine.start()
-            music.stop()
+            tires.stop()
             motor.stop()
-            if let musicBuffer { music.scheduleBuffer(musicBuffer, at: nil, options: [.loops]) }
+            if let tireBuffer { tires.scheduleBuffer(tireBuffer, at: nil, options: [.loops]) }
             if let motorBuffer { motor.scheduleBuffer(motorBuffer, at: nil, options: [.loops]) }
-            music.play()
+            tires.play()
+            if let music, playingFinalLap == finalLap { music.play() } else { startMusic() }
             motor.play()
         } catch {
             if !reportedFailure {
@@ -149,7 +167,9 @@ final class ArcadeAudio {
     }
 
     private func endPlayback() {
-        music.stop()
+        music?.pause()
+        fadingMusic?.stop(); fadingMusic = nil
+        tires.stop()
         motor.stop()
         voices.forEach { $0.stop() }
         engine.stop()
@@ -175,32 +195,6 @@ final class ArcadeAudio {
 
     private func frequency(_ midi: Int) -> Double {
         440 * pow(2, Double(midi - 69) / 12)
-    }
-
-    private func makeMusic() -> AVAudioPCMBuffer {
-        // Eight original bars, at 120 BPM, with pulse lead, bass and noise drums.
-        let melody = [76, 79, 83, 79, 81, 79, 76, 74, 72, 76, 79, 76, 74, 76, 79, 83,
-                      81, 84, 88, 84, 83, 81, 79, 76, 74, 78, 81, 78, 79, 78, 74, 71,
-                      76, 79, 83, 86, 83, 79, 76, 79, 72, 76, 79, 83, 79, 76, 74, 72,
-                      81, 84, 88, 86, 84, 81, 79, 76, 74, 78, 81, 83, 81, 78, 74, 71]
-        let bass = [40, 36, 45, 38, 40, 36, 45, 38]
-        var noise: UInt32 = 0x544D_2026
-        return makeBuffer(seconds: 16) { time, _ in
-            let step = Int(time / 0.25) % melody.count
-            let local = time.truncatingRemainder(dividingBy: 0.25)
-            let leadEnvelope = min(1, local / 0.005) * max(0, 1 - local / 0.21)
-            let lead = pulse(time, frequency: frequency(melody[step]), width: 0.25) * leadEnvelope * 0.21
-            let beat = time.truncatingRemainder(dividingBy: 0.5)
-            let bassEnvelope = min(1, beat / 0.008) * max(0, 1 - beat / 0.43)
-            let bassLine = pulse(time, frequency: frequency(bass[Int(time / 2) % bass.count])) * bassEnvelope * 0.14
-            noise = 1_664_525 &* noise &+ 1_013_904_223
-            let white = Double(noise & 0xFFFF) / 32768 - 1
-            let hat = white * exp(-local * 65) * 0.10
-            let kick = sin(2 * .pi * (55 * beat + 1.9 * (1 - exp(-beat * 40)))) * exp(-beat * 17) * 0.3
-            let backbeat = Int(time / 0.5) % 2 == 1 ? white * exp(-beat * 23) * 0.15 : 0
-            let loopEnvelope = min(1, time / 0.008) * min(1, (16 - time) / 0.008)
-            return Float((lead + bassLine + hat + kick + backbeat) * loopEnvelope)
-        }
     }
 
     private func makeEffect(_ effect: Effect) -> AVAudioPCMBuffer {

@@ -50,7 +50,7 @@ final class GameSession: ObservableObject {
         let oldKey = key.replacingOccurrences(of: ".ghost.v2.", with: ".ghost.v1.")
         legacyTime = mode == .timeTrial && !demo ? TimeTrialRecords.read(key: oldKey)?.finishTime : nil
         engine = RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: demo ? 3 : UInt64.random(in: 1...UInt64.max), track: track, mode: mode, ghost: ghost)
-        audio = ArcadeAudio(theme: engine.track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
+        audio = ArcadeAudio(trackID: engine.track.id)
         self.demo = demo
         self.soundEnabled = sound
         self.cameraMode = cameraMode.effectiveMode(localPlayerCount: engine.racers.filter(\.isHuman).count)
@@ -123,7 +123,7 @@ final class GameSession: ObservableObject {
             world.reduceMotion = reduced
             world.build(engine: engine)
             audio.stop()
-            audio = ArcadeAudio(theme: engine.track.id == BreakfastTrack.unicornBedroom.id ? .unicornBedroom : .arcade)
+            audio = ArcadeAudio(trackID: engine.track.id)
             audio.setEnabled(soundEnabled)
             audio.start()
         }
@@ -234,7 +234,11 @@ final class GameSession: ObservableObject {
         }
         if !message.isEmpty && elapsed > messageUntil { message = "" }
         let player = engine.racers.first(where: \.isPlayer)
-        audio.update(speed: engine.phase == .racing ? (player?.speed ?? 0) / 440 : 0, intensity: engine.phase == .racing ? min(1, engine.roundTime / 50) : 0.1)
+        if let player {
+            let tires = TireSound(racer: player, track: engine.track, phase: engine.phase)
+            audio.update(speed: engine.phase == .racing ? player.speed / 440 : 0, tireSound: tires,
+                         finalLap: engine.phase != .countdown && player.completedLaps >= engine.lapsToFinish - 1)
+        }
         hudElapsed += dt
         if hudElapsed > 0.08 { revision += 1; hudElapsed = 0 }
     }

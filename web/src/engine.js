@@ -79,9 +79,11 @@ export async function createEngine(source) {
         rescueScale: data[v] ?? 1, rescueLift: data[v+1] ?? 0, rescueRoll: data[v+2] ?? 0, rescueMark };
     });
     const player = racers[0];
+    const soundIndex = 24 + 27 * racers.length;
+    const tires = {cutoff: data[soundIndex] ?? 400, volume: data[soundIndex + 1] ?? 0};
     const currentRank = meta.results.find(r => r.id === player.id)?.rank ??
       1 + racers.slice(1).filter(r => r.finished || r.progress > player.progress).length;
-    return { ...meta, phase, countdown: Math.max(1, Math.ceil(data[1])), roundTime: data[2], racers,
+    return { ...meta, tires, phase, countdown: Math.max(1, Math.ceil(data[1])), roundTime: data[2], racers,
       camera: { x: data[4] / 100, z: -data[5] / 100, y: data[6], height: data[7], eye: [data[8], data[9], data[10]],
         forward: [data[11], data[12], data[13]], fov: data[14] },
       checkpointDelta: Number.isFinite(data[15]) ? data[15] : null,

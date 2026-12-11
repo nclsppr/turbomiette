@@ -3,7 +3,7 @@ const local = new URL('../public/', import.meta.url);
 const tracks = ['breakfast', 'unicorn-bedroom', 'garage-workshop'];
 const cars = ['rita', 'bob', 'papi', 'gigi', 'prune', 'baron', 'lola', 'malia'];
 const medals = [...tracks.map(id => id + '-gold'), 'silver', 'bronze'];
-await Promise.all(['runtime/race.wasm', 'runtime/race.wasm.gz', 'audio/bedroom.m4a', 'audio/arcade.m4a', ...tracks.map(id => 'models/tracks/' + id + '.glb'),
+await Promise.all(['runtime/race.wasm', 'runtime/race.wasm.gz', ...tracks.flatMap(id => ['audio/' + id + '.m4a', 'audio/' + id + '-final.m4a']), ...tracks.map(id => 'models/tracks/' + id + '.glb'),
   ...cars.map(id => 'models/cars/' + id + '.glb'), ...cars.map(id => 'models/cockpits/' + id + '.glb'),
   ...medals.map(id => 'art/medals/' + id + '.webp')].map(file => access(new URL(file, local))));
 
