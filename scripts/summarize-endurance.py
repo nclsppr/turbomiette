@@ -61,6 +61,9 @@ result['sampledFootprintMiB'] = [s['footprintMiB'] for s in data['samples']]
 result['metalLayers'] = segments
 if frames: result['presented'] = distribution(frames)
 if validated: result['counterValidatedSubset'] = distribution(validated)
-result['scope'] = 'Observed HUD interval pairs. View recreation starts a new counter; gaps between layers are excluded. The counter-validated subset also excludes segments with discontinuous batch counters.'
+if frames:
+    result['scope'] = 'Observed HUD interval pairs. View recreation starts a new counter; gaps between layers are excluded. The counter-validated subset also excludes segments with discontinuous batch counters.'
+else:
+    result['scope'] = 'Scene-update intervals and sampled process footprint and thermal state. No display presentation intervals were recorded.'
 args.out.parent.mkdir(parents=True,exist_ok=True)
 args.out.write_text(json.dumps(result,indent=2)+'\n')

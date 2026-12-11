@@ -19,6 +19,7 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--device", help="CoreDevice identifier for the already installed iPad build")
 parser.add_argument("--seconds", type=int, default=900)
 parser.add_argument("--cockpit", action="store_true")
+parser.add_argument("--no-metal-hud", action="store_true", help="Collect scene, memory and thermal samples without the Metal overlay")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 app = args.app.resolve()
@@ -31,7 +32,7 @@ flags = ["--race", "--demo", "--house-cup", "--endurance", "-soundEnabled", "NO"
          "-raceCameraMode", "cockpit" if args.cockpit else "overview"]
 env = os.environ.copy()
 env.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
-hud = {"MTL_HUD_ENABLED": "1", "MTL_HUD_LOG_ENABLED": "1"}
+hud = dict.fromkeys(("MTL_HUD_ENABLED", "MTL_HUD_LOG_ENABLED"), "0" if args.no_metal_hud else "1")
 if args.device:
     cmd = ["xcrun", "devicectl", "device", "process", "launch", "--device", args.device,
            "--console", "--terminate-existing", "--environment-variables", json.dumps(hud),
@@ -74,6 +75,7 @@ try:
                     if len(samples) in (1, 5) or len(samples) % 12 == 0:
                         print(samples[-1], flush=True)
 finally:
+    premature_exit = proc.poll()
     if proc.poll() is None:
         proc.send_signal(signal.SIGTERM)
         try:
@@ -84,6 +86,7 @@ finally:
     selector.close()
 
 result = dict(platform="iPadOS" if args.device else "macOS", camera="cockpit" if args.cockpit else "overview",
+              requestedSeconds=args.seconds, prematureExitCode=premature_exit, metalHudEnabled=not args.no_metal_hud,
               executableSHA256=hashlib.sha256(binary.read_bytes()).hexdigest(),
               durationSeconds=round(time.monotonic()-t0, 2), launchToFirstSceneUpdateSeconds=first,
               metalHudRows=hud_rows, samples=samples)
@@ -94,3 +97,5 @@ if samples:
 (args.output / "measurements.json").write_text(json.dumps(result, indent=2) + "\n")
 if not samples:
     raise SystemExit("No scene-update samples were collected.")
+if premature_exit is not None or result["durationSeconds"] + 1 < args.seconds:
+    raise SystemExit(f"The app stopped after {result['durationSeconds']} s of {args.seconds} requested (exit {premature_exit}).")

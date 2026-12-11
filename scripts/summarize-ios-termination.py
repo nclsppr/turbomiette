@@ -64,6 +64,23 @@ def system_observations():
             "indicators": [m for m in markers if m.lower() in query.stdout.lower()]}
 
 
+def rendering_observations(diagnostics):
+    markers = {
+        "selectiveBloomUnsupported": "BloomComponent is not supported",
+        "shadowPipelineCompilationFailed": "meshShadowCasterProgrammableBlending failed compilation",
+        "framebufferFetchUnsupported": "reading from a rendertarget is not supported",
+        "mainRunLoopBusy": "process main thread busy",
+        "imageDecodeFormatMismatch": "kCGImageBlockFormatBGRx8 is called for 48-bpp",
+    }
+    counts = dict.fromkeys(markers, 0)
+    logs = list(diagnostics.rglob("StandardOutputAndStandardError-fr.pieper.turbomiette.txt"))
+    for path in logs:
+        contents = path.read_text(errors="replace")
+        for key, message in markers.items():
+            counts[key] += contents.count(message)
+    return {"logs": len(logs), "occurrences": counts}
+
+
 def main():
     library = Path.home() / "Library"
     roots = [BUILD / "ui-diagnostics", library / "Logs/DiagnosticReports", Path("/Library/Logs/DiagnosticReports")]
@@ -89,7 +106,8 @@ def main():
     text = xcode_log.read_text(errors="replace") if xcode_log.exists() else ""
     metal = re.search(r"TM_SIMULATOR_METAL=([a-zA-Z0-9 ()_-]{1,80})", text)
     report = {"simulatorMetalDevice": metal.group(1).strip() if metal else None, "crashes": crashes,
-              "jetsam": memory_events, "systemLog": system_observations()}
+              "jetsam": memory_events, "systemLog": system_observations(),
+              "appRendering": rendering_observations(BUILD / "ui-diagnostics")}
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(report, indent=2) + "\n")
     print(OUTPUT.read_text())

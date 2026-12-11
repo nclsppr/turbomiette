@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Metal
 import OSLog
 import RealityKit
 import TurboMietteCore
@@ -20,6 +21,14 @@ enum StudioLighting {
     private static let environmentName = "Turbo Miette studio environment"
     private static var contactMaterial: UnlitMaterial?
     private static let contactMesh = MeshResource.generatePlane(width: 1, depth: 1)
+    private static let supportsSelectiveBloom = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true
+    // The simulator's GPU can reject RealityKit's programmable shadow-caster
+    // pipeline. The scene already has soft ground contacts for cars and props.
+    #if targetEnvironment(simulator)
+    private static let supportsShadowPass = supportsSelectiveBloom
+    #else
+    private static let supportsShadowPass = true
+    #endif
 
     private enum Room: String {
         case kitchen, bedroom, garage, studio
@@ -57,11 +66,13 @@ enum StudioLighting {
         let bounds = root.visualBounds(relativeTo: nil)
         let target = bounds.center
         let radius = max(12, max(bounds.extents.x, bounds.extents.z) * 0.70)
-        sun.shadow = DirectionalLightComponent.Shadow(
-            shadowProjection: .fixed(zNear: 0.1, zFar: radius * 5, orthographicScale: radius), depthBias: 0.65)
-        if #available(iOS 27.0, macOS 27.0, *) {
-            sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
-            sun.shadow?.cascades = .fixed(3, bias: 0.35)
+        if supportsShadowPass {
+            if #available(iOS 27.0, macOS 27.0, *) {
+                sun.shadow = .init(shadowProjection: .automatic(maximumDistance: radius * 3), depthBias: 0.45)
+                sun.shadow?.cascades = .fixed(3, bias: 0.35)
+            } else {
+                sun.shadow = .init(shadowProjection: .fixed(zNear: 0.1, zFar: radius * 5, orthographicScale: radius), depthBias: 0.65)
+            }
         }
         let keyDirection: SIMD3<Float> = switch room {
         case .kitchen: [-0.95, 1.28, -0.66]
@@ -101,13 +112,14 @@ enum StudioLighting {
     /// the same geometry, HDR reflections and lighting without this final pass.
     static func configureFinish(root: Entity, camera: Entity) {
         if #available(iOS 27.0, macOS 27.0, *) {
+            camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
+                toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
+            guard supportsSelectiveBloom else { return }
             var bloom = BloomOptionsComponent()
             bloom.strength = 0.20
             bloom.threshold = 0.90
             bloom.blurRadius = 3
             camera.components.set(bloom)
-            camera.components.set(ToneMappingComponent(exposure: 0, toeStrength: 0.30,
-                toeLength: 0.30, shoulderStrength: 1.05, shoulderLength: 0.65, shoulderAngle: 1))
             for name in ["Pooled finish fireworks", "Pooled candy racing sparks and turbo jets"] {
                 root.findEntity(named: name)?.components.set(BloomComponent(scope: .hierarchical))
             }
@@ -178,6 +190,10 @@ enum StudioLighting {
     }
 
     static func enableModelShadows(in root: Entity) {
+        guard supportsShadowPass else {
+            disableShadows(in: root)
+            return
+        }
         if ["Shared handmade race decorations", "Pooled finish fireworks",
             "Pooled candy racing sparks and turbo jets", "Soft miniature tire contact"].contains(root.name) {
             disableShadows(in: root)
