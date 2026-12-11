@@ -4,6 +4,9 @@ on:
     paths:
       - "Sources/**"
       - "Resources/**"
+      - "web/public/audio/**"
+      - "scripts/build.sh"
+      - "scripts/check-tv-simulator.sh"
       - "Tests/**"
       - "worker/**"
       - "TurboMiette.xcodeproj/**"
@@ -15,6 +18,9 @@ on:
     paths:
       - "Sources/**"
       - "Resources/**"
+      - "web/public/audio/**"
+      - "scripts/build.sh"
+      - "scripts/check-tv-simulator.sh"
       - "Tests/**"
       - "worker/**"
       - "TurboMiette.xcodeproj/**"
@@ -32,6 +38,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  apple-tv:
+    name: Apple TV · simulateur et appareil
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version && xcodebuild -showsdks
+      - run: bash scripts/build.sh tvos
+      - run: bash scripts/build.sh tvos-device
+      - name: Vérifier les ressources de la cible tvOS
+        run: |
+          app=.build/xcode-tvos-device/Build/Products/Debug-appletvos/TurboMietteTV.app
+          test -s "$app/TurboMietteTV"
+          test -s "$app/Assets.car"
+          test -s "$app/PrivacyInfo.xcprivacy"
+          plutil -extract GCSupportedGameControllers xml1 -o - "$app/Info.plist"
+          for score in web/public/audio/*.m4a; do
+            cmp "$score" "$app/audio/${score##*/}"
+          done
+
+      - name: Lancer la cuisine en vue aérienne et en vue pilote si le runtime tvOS est installé
+        run: bash scripts/check-tv-simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-tv-simulator
+          path: .build/tv-proof
+          retention-days: 14
+          if-no-files-found: warn
+
   score-client:
     name: Classement partagé Apple et web
     runs-on: xcode-27
@@ -65,6 +105,12 @@ jobs:
           - id: coupe
             label: Coupe en duel
             test: testHouseCupRebuildsTheCourseForTheSecondRoom
+          - id: promenade
+            label: Coupe en promenade
+            test: testPromenadeCupFinishesInTheChristmasGarden
+          - id: cockpit
+            label: Caméras sur six circuits
+            test: testCockpitSwitchPauseAndNavigationOnAllSixTracks
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       IOS_RUNTIME: ${{ matrix.runtime }}
