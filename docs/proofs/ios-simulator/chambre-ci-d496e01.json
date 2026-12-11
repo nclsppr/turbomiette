@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-11",
+  "sourceRevision": "d496e015c77b49c28290aae73bbe5fa51a1fd884",
+  "run": "https://github.com/nclsppr/turbomiette/actions/runs/48806383859",
+  "result": "failure",
+  "runner": "GitHub Actions xcode-27, one runner per iPhone 18 Pro Simulator journey",
+  "Xcode": "27.2",
+  "results": [
+    {
+      "iOS": "27.0",
+      "journey": "chrono",
+      "test": "testSelectTimeTrialAndDriveFromTheCircuitMenu",
+      "result": "Failed",
+      "passedTests": 0,
+      "failedTests": 1,
+      "job": "https://github.com/nclsppr/turbomiette/actions/runs/48806383859/job/150057769969",
+      "testWallSeconds": 177.548,
+      "stage": "Solo HUD present, checking player HUDs",
+      "crashes": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topImages": [
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "CoreRE",
+            "CoreRE"
+          ],
+          "metalReasons": [],
+          "metalDriverFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "-[MTLSimDevice newBufferWithLength:options:pointer:copyBytes:deallocator:]",
+            "re::OcclusionCullingProvider::prepareVisibilityBuffer(re::ConstStringID const&, re::ConstStringID const&, unsigned long, char const*, re::RenderFrame&, unsigned long&)",
+            "re::OcclusionCullingProvider::prepareFrame(char const*, char const*, re::RenderFrame&) const",
+            "re::RenderFrame::emitGraph(char const*, char const*)",
+            "re::RealityEmitterBase::cameraViewHandler(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, char const*, re::CameraView const&)",
+            "void re::RealityEmitterBase::viewHandler<re::CameraView>(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, re::CameraView const&, bool)",
+            "re::RealityEmitterBase::emitCameraGraphs(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, bool)",
+            "re::RenderGraphSimpleForwardEmitter::emitFrameContext(re::RenderFrameContext&, re::RenderFrame&, re::RenderGraphDataStore&)",
+            "re::RealityEmitterBase::handleRenderFrameData(re::RenderFrame&)",
+            "re::RenderGraphEmitterBase::execute(re::RenderManager&)",
+            "re::RealityEmitterBase::execute(re::RenderManager&)",
+            "RERenderGraphEmitterAssetExecute"
+          ]
+        }
+      ],
+      "jetsam": [],
+      "renderLogIndicators": {
+        "selectiveBloomUnsupported": 0,
+        "shadowPipelineCompilationFailed": 1,
+        "framebufferFetchUnsupported": 1,
+        "mainRunLoopBusy": 0,
+        "imageDecodeFormatMismatch": 4
+      }
+    },
+    {
+      "iOS": "27.0",
+      "journey": "coupe",
+      "test": "testHouseCupRebuildsTheCourseForTheSecondRoom",
+      "result": "Failed",
+      "passedTests": 0,
+      "failedTests": 1,
+      "job": "https://github.com/nclsppr/turbomiette/actions/runs/48806383859/job/150057770034",
+      "testWallSeconds": 229.154,
+      "stage": "App launch",
+      "crashes": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topImages": [
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "QuartzCore"
+          ],
+          "metalReasons": [],
+          "metalDriverFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "dispatchOperationWihReply(NSObject<OS_xpc_object>*, NSObject<OS_dispatch_data>*, unsigned long long, void (NSObject<OS_xpc_object>*) block_pointer, void (void const*, unsigned long) block_pointer)",
+            "-[MTLSimDevice newTextureWithDescriptor:iosurface:plane:]",
+            "re::mtl::Layer::nextDrawable() const",
+            "re::RenderFrame::acquireDrawables(re::FixedArray<re::mtl::Drawable>&)",
+            "re::runInLocalAutoreleasePool(std::__1::function<void ()> const&)",
+            "re::RenderThread::threadFuncStatic(void*)"
+          ]
+        }
+      ],
+      "jetsam": [],
+      "renderLogIndicators": {
+        "selectiveBloomUnsupported": 0,
+        "shadowPipelineCompilationFailed": 0,
+        "framebufferFetchUnsupported": 0,
+        "mainRunLoopBusy": 0,
+        "imageDecodeFormatMismatch": 4
+      }
+    },
+    {
+      "iOS": "27.2",
+      "journey": "chrono",
+      "test": "testSelectTimeTrialAndDriveFromTheCircuitMenu",
+      "result": "Failed",
+      "passedTests": 0,
+      "failedTests": 1,
+      "job": "https://github.com/nclsppr/turbomiette/actions/runs/48806383859/job/150057769430",
+      "testWallSeconds": 215.544,
+      "stage": "Solo HUD present, checking player HUDs",
+      "crashes": [
+        {
+          "exception": "EXC_CRASH",
+          "signal": "SIGABRT",
+          "namespace": "METAL",
+          "code": 102,
+          "topImages": [
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "libsystem_kernel.dylib",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "MTLSimDriver",
+            "CoreRE",
+            "CoreRE"
+          ],
+          "metalReasons": [],
+          "metalDriverFrames": [
+            "MTLSimulator_encountered_XPC_error(char const*, int)",
+            "sendXPCMessageWithReplySync(NSObject<OS_xpc_object>*, NSObject<OS_xpc_object>*)",
+            "-[MTLSimDevice newBufferWithLength:options:pointer:copyBytes:deallocator:]",
+            "re::OcclusionCullingProvider::prepareVisibilityBuffer(re::ConstStringID const&, re::ConstStringID const&, unsigned long, char const*, re::RenderFrame&, unsigned long&)",
+            "re::OcclusionCullingProvider::prepareFrame(char const*, char const*, re::RenderFrame&) const",
+            "re::RenderFrame::emitGraph(char const*, char const*)",
+            "re::RealityEmitterBase::cameraViewHandler(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, char const*, re::CameraView const&)",
+            "void re::RealityEmitterBase::viewHandler<re::CameraView>(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, re::CameraView const&, bool)",
+            "re::RealityEmitterBase::emitCameraGraphs(re::RenderFrameContext&, re::RenderSceneContext&, re::RenderFrame&, re::RenderGraphDataStore&, bool)",
+            "re::RenderGraphSimpleForwardEmitter::emitFrameContext(re::RenderFrameContext&, re::RenderFrame&, re::RenderGraphDataStore&)",
+            "re::RealityEmitterBase::handleRenderFrameData(re::RenderFrame&)",
+            "re::RenderGraphEmitterBase::execute(re::RenderManager&)",
+            "re::RealityEmitterBase::execute(re::RenderManager&)",
+            "RERenderGraphEmitterAssetExecute"
+          ]
+        }
+      ],
+      "jetsam": [],
+      "renderLogIndicators": {
+        "selectiveBloomUnsupported": 0,
+        "shadowPipelineCompilationFailed": 1,
+        "framebufferFetchUnsupported": 1,
+        "mainRunLoopBusy": 0,
+        "imageDecodeFormatMismatch": 4
+      }
+    },
+    {
+      "iOS": "27.2",
+      "journey": "coupe",
+      "result": "Cancelled before execution",
+      "stepsExecuted": 0,
+      "job": "https://github.com/nclsppr/turbomiette/actions/runs/48806383859/job/150057770075",
+      "annotation": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    }
+  ],
+  "localReference": {
+    "os": "iOS 27.0",
+    "model": "iPhone 17 Pro (Simulator)",
+    "sourceInputsMatched": true,
+    "report": "chambre-contacts-quilt.json"
+  },
+  "sameModelLocalReference": {
+    "os": "iOS 27.0",
+    "model": "iPhone 18 Pro (Simulator)",
+    "sourceInputsMatched": true,
+    "attempts": 1,
+    "passedTests": 2,
+    "failedTests": 0,
+    "report": "chambre-iphone18-local.json"
+  }
+}

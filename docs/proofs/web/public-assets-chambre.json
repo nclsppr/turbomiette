@@ -1,0 +1,62 @@
+{
+  "site": "https://nclsppr.github.io/turbomiette/",
+  "revision": "d496e015c77b49c28290aae73bbe5fa51a1fd884",
+  "checkedAtUTC": "2026-12-11T15:02:16Z",
+  "sourceTree": "7ac520d7763765c109637fe8860566e4ae68fb49",
+  "pass": true,
+  "verification": "GET HTTP 200; SHA-256 de chaque fichier identique à sa copie locale, comparée au blob du commit",
+  "manifestFormat": "Lignes UTF-8 triées par chemin : SHA256, deux espaces, chemin relatif au site, LF",
+  "models": {
+    "cars": {
+      "files": 8,
+      "bytes": 1608720,
+      "manifestSHA256": "196b5d643f25e0b4a5a86d97e2ec25251025015215ba231ac02a5821044d6952"
+    },
+    "cockpits": {
+      "files": 8,
+      "bytes": 1041704,
+      "manifestSHA256": "1e7a5a2450537157fbcf7af333b11a005719633f617818af7005300e6bd6c96a"
+    },
+    "tracks": {
+      "files": 3,
+      "bytes": 2501944,
+      "manifestSHA256": "c3c6defcdabff50029ae21b3bd7e2116ad13b20183fea985047d195f4d144b40"
+    },
+    "textures": {
+      "files": 50,
+      "bytes": 3650899,
+      "manifestSHA256": "39238dc8f81710d501680400f496161302a8c6419d28d3dd3aa340120e951873"
+    }
+  },
+  "resolvedModelTextureReferences": 50,
+  "illustrations": {
+    "files": 12,
+    "bytes": 507922,
+    "manifestSHA256": "6109fd6b8a2bc2bfe398e888275e90dd59fd888e7fa264d8caded794128d4586"
+  },
+  "audio": {
+    "files": 2,
+    "bytes": 608944,
+    "manifestSHA256": "dcfa7af4ad2a0955d052c6f66e1fab548b3dae86f9a0c08c78cfbbc000712a4e"
+  },
+  "bedroom": {
+    "url": "https://nclsppr.github.io/turbomiette/models/tracks/unicorn-bedroom.glb",
+    "bytes": 494040,
+    "sha256": "e2c5bab395fe0b80e3a6920057c46baee9b45b74e2e51fba89786959b7442b3c"
+  },
+  "entry": {
+    "url": "https://nclsppr.github.io/turbomiette/",
+    "revisionURL": "https://nclsppr.github.io/turbomiette/revision.txt",
+    "bundles": [
+      "assets/game-B_puXelT.js",
+      "assets/index-CgEG7S-V.js",
+      "assets/index-k8zyLiKy.css"
+    ],
+    "wasmSHA256": "19081bd47ddb2cb6ebda40cebb7a374f574c726604cc528d6efe3431088924ec",
+    "wasmBytes": 13061595,
+    "wasmGzipBytes": 3759379,
+    "matchingActionsRun": 48806383808,
+    "revisionedAssetURLs": true
+  },
+  "finishedAtUTC": "2026-12-11T15:02:26Z"
+}

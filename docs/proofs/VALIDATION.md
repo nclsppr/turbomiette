@@ -10,6 +10,8 @@ En rejouant la Coupe avec la graine 3, les quatre voitures terminent la chambre.
 
 ## Mac M1 Pro
 
+Avec la couette matelassée, les collisions et les animations de chute de la révision `d496e01`, le binaire Release a couru 905,72 s en cockpit dans les trois pièces. La première mise à jour de la scène est arrivée en 3,23 s. Les 90 relevés sont thermiquement nominaux et le pic mémoire atteint 825 Mio. Dans la chambre, la médiane des 32 fenêtres de mesure atteint 72,23 mises à jour de scène par seconde, avec un minimum de 64,52. Le HUD Metal est désactivé sur cet essai. [Relevé de la version corrigée](mac-chambre-stability.json)
+
 Sur macOS 27.3, l’application Release a enchaîné les trois pièces en vue aérienne pendant 905,78 s. Le premier rappel de la scène est arrivé 3,74 s après le lancement du processus. La mémoire physique de l’application a culminé à 778 Mio. Les 89 relevés thermiques étaient nominaux. Cet essai précède la surpiqûre finale du lit et la synchronisation du pilote de démonstration. Le rapport identifie l’exécutable mesuré par son empreinte. [Relevé de la vue aérienne](mac-m1-pro.json)
 
 Le HUD Metal fournit 68 861 intervalles de présentation sur 886,23 s observées, soit 77,7 images/s en moyenne et 16,67 ms au 95ᵉ percentile. Les changements de pièce recréent la vue et réinitialisent son compteur. Sur les séquences où la continuité du compteur a pu être vérifiée, 26 120 intervalles donnent 76,4 images/s et le même 95ᵉ percentile. [Collecteur](../../scripts/profile-release.py) · [Calcul des intervalles](../../scripts/summarize-endurance.py)
@@ -28,7 +30,15 @@ Le même exécutable qui avait quitté pendant le deuxième essai a ensuite cour
 
 ## Courses sur le site publié
 
-La révision web `305cd61` sert les 19 modèles, les 50 textures et les deux boucles audio. Les empreintes des modèles et des textures correspondent à celles du dépôt. Le moteur WebAssembly utilise un téléchargement gzip de 3,76 Mo. [Reçu du site public](web/public-assets.json) · [Publication GitHub Pages](https://github.com/nclsppr/turbomiette/actions/runs/48794398803)
+La révision `d496e01` publie la couette matelassée et le correctif de continuité des voitures. Sur le site public, les 19 modèles et les 50 textures ont les mêmes empreintes que les fichiers du dépôt, et le module WebAssembly est identique à l’artefact construit par GitHub Actions. Un rejeu de ce module retrouve les 8 946 états contrôlés de la course, les chronos de Papi et Lola au premier tour, et les poses de Lola pendant la chute et la reprise. [Ressources distribuées](web/public-assets-chambre.json) · [Publication de la version](https://github.com/nclsppr/turbomiette/actions/runs/48806383808)
+
+Sur M1 Pro, Chrome 158 a chargé le garage en 1,83 s puis Dodo Rodéo en 5,07 s du clic à la première image de conduite, décompte compris. La course de démonstration a franchi les trois tours et les quatre voitures sont arrivées. À 960 × 620, en WebGPU allégé, 4 389 intervalles d’affichage donnent une moyenne de 60,0 images/s et 16,8 ms au 95ᵉ percentile. Les 29 demandes de modèles, de textures et de moteur portaient la révision publiée. [Mesure complète](web/chrome-chambre-public.json) · [Cockpit](web/chambre-publique-cockpit.webp) · [Vue aérienne](web/chambre-publique-aerienne.webp) · [Classement](web/chambre-publique-classement.webp)
+
+Sur cette même révision, Safari sur macOS, Edge sur Windows, Firefox et Chrome sur Linux ont terminé la course en cuisine avec les mêmes quatre temps d’arrivée. Safari a composé les deux caméras en WebGL 2 sur GPU Apple. Sa moyenne atteint 39,85 images/s, avec 37 ms au 95ᵉ percentile. Les machines Windows et Linux dessinaient la scène en rendu logiciel. [Mesures des quatre navigateurs](web/bedroom-release-browsers.json)
+
+### Version précédente du site
+
+La révision web `305cd61` servait les 19 modèles, les 50 textures et les deux boucles audio. Les empreintes des modèles et des textures correspondaient à celles du dépôt. Le moteur WebAssembly utilisait un téléchargement gzip de 3,76 Mo. [Reçu du site public](web/public-assets.json) · [Publication GitHub Pages](https://github.com/nclsppr/turbomiette/actions/runs/48794398803)
 
 Les contrôles partent d’un garage neuf. Ils sélectionnent Lola, entrent en course, vérifient la pause et la caméra, puis lisent chaque tour et les quatre places à l’arrivée. Les captures des deux caméras doivent montrer au moins douze couleurs distinctes au centre de la piste. La conduite de démonstration utilise les mêmes portes, collisions et adversaires que la partie au clavier. [Vue pilote en cuisine](web/public-cockpit.webp) · [Classement de cette manche](web/public-results.webp)
 
@@ -78,6 +88,10 @@ Avec cette même sonde, les deux chronos passent sur iPhone 18 Pro simulé dans 
 
 Après la correction des contacts et des rubans de la couette, les deux parcours passent sur iPhone 17 Pro simulé sous iOS 27.0. La Coupe en duel termine la cuisine et rejoint la chambre en 69,853 s. Le second parcours choisit le contre-la-montre, tourne puis vérifie la pause et la reprise en 30,086 s. [Résultat et sources testées](ios-simulator/chambre-contacts-quilt.json) · [Grille de la chambre à 0,94 s](ios-simulator/coupe-chambre-couette.webp)
 
+Sur le même code `d496e01`, GitHub a lancé trois des quatre parcours sur iPhone 18 Pro simulé. Le pilote Metal du simulateur a signalé une perte de liaison XPC (code 102) sur les trois. Les deux chronos avaient atteint le HUD quand RealityKit a demandé son tampon de visibilité. Pour la Coupe iOS 27.0, l’arrêt a eu lieu au lancement, lors de la demande d’une texture d’affichage IOSurface. GitHub a annulé la Coupe iOS 27.2 après plusieurs tentatives d’attribution d’un runner, avant toute étape de test. [Diagnostics par parcours](ios-simulator/chambre-ci-d496e01.json) · [Exécution GitHub](https://github.com/nclsppr/turbomiette/actions/runs/48806383859)
+
+Sur le Mac M1 Pro, l’iPhone 18 Pro simulé avec le même iOS 27.0, les mêmes sources et les mêmes XCUITests a terminé les deux parcours dès le premier essai. La Coupe a rejoint la chambre en 76,404 s et le chrono a validé le braquage, la pause et la reprise en 32,936 s. La différence d’hôte reste pertinente pour les trois arrêts du pilote sur GitHub. Les essais ne déterminent pas la raison de la rupture de liaison du service Metal hébergé. [Comparaison locale à modèle égal](ios-simulator/chambre-iphone18-local.json)
+
 Sur la révision `5c65c53`, les contre-la-montre hébergés réussissent sous iOS 27.0 et 27.2. Les deux Coupes en duel s’interrompent dans le service Metal du simulateur distant. [Quatre parcours, résultats et piles filtrées](ios-simulator/ci-metal-matrix.json)
 
-La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’installation sur l’iPad Pro M4 jumelé demande son code de déverrouillage. La cadence, la mémoire et l’état thermique sur cet appareil restent à mesurer.
+La version Release pour appareil physique a été compilée et sa signature vérifiée. Le binaire arm64 cible iPhone et iPad à partir d’iOS/iPadOS 18. L’iPad Pro M4 jumelé a demandé son code, puis la connexion à Xcode a été interrompue. La prochaine mesure de cadence, de mémoire et de température demande de reconnecter et de déverrouiller cet iPad.

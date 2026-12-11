@@ -1,0 +1,42 @@
+{
+  "url": "https://nclsppr.github.io/turbomiette/?quality=low&demo=1",
+  "browser": "chrome",
+  "platform": "darwin",
+  "version": "158.0.8127.108",
+  "track": "unicorn-bedroom",
+  "autopilot": true,
+  "viewport": {
+    "width": 960,
+    "height": 620
+  },
+  "softwareRequested": false,
+  "revision": "d496e015c77b49c28290aae73bbe5fa51a1fd884",
+  "garageReadyMs": 1828,
+  "clickToGoMs": 5067,
+  "graphics": {
+    "backend": "WebGPU",
+    "renderer": "metal-3"
+  },
+  "sceneColors": {
+    "cockpit": 119,
+    "overhead": 259
+  },
+  "results": [
+    "Lola Pop · 1:10.45",
+    "Rita Piment · 1:11.49",
+    "Baron Beurre · 1:12.07",
+    "Malia Doux · 1:12.38"
+  ],
+  "laps": [
+    "Tour 1/3",
+    "Tour 2/3",
+    "Tour 3/3"
+  ],
+  "frames": 4389,
+  "frameIntervalP95Ms": 16.799999999995634,
+  "meanFps": 60.00237876826431,
+  "transferredBytes": 6475264,
+  "backend": "WebGPU",
+  "matchingRevisionRequests": 29,
+  "pass": true
+}

@@ -1,0 +1,135 @@
+{
+  "servedRevision": "d496e015c77b49c28290aae73bbe5fa51a1fd884",
+  "siteURL": "https://nclsppr.github.io/turbomiette/",
+  "deploymentJobURL": "https://github.com/nclsppr/turbomiette/actions/runs/48806383808/job/150066639785",
+  "trackID": "breakfast",
+  "trackName": "Tartines en cavale",
+  "driver": "Lola Pop",
+  "driving": "Built-in demonstration input",
+  "camerasVerified": [
+    "overhead",
+    "cockpit"
+  ],
+  "timingScope": "Wall-clock requestAnimationFrame intervals during the race after the cockpit check. Three runners use software rendering.",
+  "browsers": [
+    {
+      "browser": "Edge",
+      "version": "158.0.4370.61",
+      "platform": "Windows (windows-latest)",
+      "pass": true,
+      "raceURL": "https://nclsppr.github.io/turbomiette/?renderer=webgl2&demo=1&quality=low",
+      "jobURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/job/150066856931",
+      "artifactURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/artifacts/16536296461",
+      "graphicsAPI": "WebGL 2",
+      "reportedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "profile": "Low, software rasterizer",
+      "lapHUD": [
+        "Tour 1/3",
+        "Tour 2/3",
+        "Tour 3/3"
+      ],
+      "classification": [
+        "Lola Pop · 0:36.27",
+        "Baron Beurre · 0:37.53",
+        "Rita Piment · 0:37.90",
+        "Malia Doux · 0:38.44"
+      ],
+      "timing": {
+        "garageReadyMs": 2941,
+        "clickToFirstDrivingFrameMs": 40953,
+        "animationFrameIntervals": 155,
+        "meanFps": 0.381,
+        "frameIntervalP95Ms": 3000.1
+      }
+    },
+    {
+      "browser": "Firefox",
+      "version": "162.0",
+      "platform": "Linux (ubuntu-latest)",
+      "pass": true,
+      "raceURL": "https://nclsppr.github.io/turbomiette/?renderer=webgl2&demo=1&quality=low",
+      "jobURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/job/150066857028",
+      "artifactURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/artifacts/16536556541",
+      "graphicsAPI": "WebGL 2",
+      "reportedRenderer": "llvmpipe, or similar",
+      "profile": "Low, software rasterizer",
+      "lapHUD": [
+        "Tour 1/3",
+        "Tour 2/3",
+        "Tour 3/3"
+      ],
+      "classification": [
+        "Lola Pop · 0:36.27",
+        "Baron Beurre · 0:37.53",
+        "Rita Piment · 0:37.90",
+        "Malia Doux · 0:38.44"
+      ],
+      "timing": {
+        "garageReadyMs": 1320,
+        "clickToFirstDrivingFrameMs": 33150,
+        "animationFrameIntervals": 151,
+        "meanFps": 0.477,
+        "frameIntervalP95Ms": 2660.32
+      }
+    },
+    {
+      "browser": "Chrome",
+      "version": "159.0.8154.58",
+      "platform": "Linux (ubuntu-latest)",
+      "pass": true,
+      "raceURL": "https://nclsppr.github.io/turbomiette/?renderer=webgl2&demo=1&quality=low",
+      "jobURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/job/150066856442",
+      "artifactURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953312/artifacts/16535348692",
+      "graphicsAPI": "WebGL 2",
+      "reportedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "profile": "Low, software rasterizer",
+      "lapHUD": [
+        "Tour 1/3",
+        "Tour 2/3",
+        "Tour 3/3"
+      ],
+      "classification": [
+        "Lola Pop · 0:36.27",
+        "Baron Beurre · 0:37.53",
+        "Rita Piment · 0:37.90",
+        "Malia Doux · 0:38.44"
+      ],
+      "timing": {
+        "garageReadyMs": 651,
+        "clickToFirstDrivingFrameMs": 37755,
+        "animationFrameIntervals": 152,
+        "meanFps": 0.435,
+        "frameIntervalP95Ms": 2649.8
+      }
+    },
+    {
+      "browser": "Safari",
+      "version": "27.0.1",
+      "platform": "macOS 27.0.1",
+      "pass": true,
+      "raceURL": "https://nclsppr.github.io/turbomiette/?demo=1",
+      "jobURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953465/job/150066858433",
+      "artifactURL": "https://github.com/nclsppr/turbomiette/actions/runs/48808953465/artifacts/16536620721",
+      "graphicsAPI": "WebGL 2",
+      "reportedRenderer": "Apple GPU",
+      "profile": "Auto",
+      "lapHUD": [
+        "Tour 1/3",
+        "Tour 2/3",
+        "Tour 3/3"
+      ],
+      "classification": [
+        "Lola Pop · 0:36.27",
+        "Baron Beurre · 0:37.53",
+        "Rita Piment · 0:37.90",
+        "Malia Doux · 0:38.44"
+      ],
+      "timing": {
+        "clickToGridMs": 24847,
+        "animationFrameIntervals": 1702,
+        "meanFps": 39.848,
+        "frameIntervalP95Ms": 37
+      }
+    }
+  ]
+}

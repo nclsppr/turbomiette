@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-11",
+  "sourceRevision": "d496e015c77b49c28290aae73bbe5fa51a1fd884",
+  "appleInputsSHA256": "638b62bb23a7ba7b79254ba50fef0a9f0b2a27de7dbbd2d723d71c8e41fa3c6b",
+  "Xcode": "27.2",
+  "device": "iPhone 18 Pro",
+  "os": "27.0",
+  "platform": "iOS Simulator",
+  "runner": "Local MacBook Pro M1 Pro",
+  "attempts": 1,
+  "result": "Passed",
+  "passedTests": 2,
+  "failedTests": 0,
+  "tests": {
+    "testHouseCupRebuildsTheCourseForTheSecondRoom": {
+      "result": "Passed",
+      "wallSeconds": 76.404
+    },
+    "testSelectTimeTrialAndDriveFromTheCircuitMenu": {
+      "result": "Passed",
+      "wallSeconds": 32.936
+    }
+  },
+  "hostedReport": "chambre-ci-d496e01.json"
+}
