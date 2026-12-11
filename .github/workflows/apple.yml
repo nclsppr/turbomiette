@@ -31,13 +31,14 @@ concurrency:
 
 jobs:
   ios-race-modes:
-    name: iPhone · ${{ matrix.label }}
+    name: iOS ${{ matrix.runtime }} · ${{ matrix.journey.label }}
     runs-on: xcode-27
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
+        runtime: ["27.0", "27.2"]
+        journey:
           - id: chrono
             label: Contre-la-montre
             test: testSelectTimeTrialAndDriveFromTheCircuitMenu
@@ -46,7 +47,8 @@ jobs:
             test: testHouseCupRebuildsTheCourseForTheSecondRoom
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      TEST_NAME: ${{ matrix.test }}
+      IOS_RUNTIME: ${{ matrix.runtime }}
+      TEST_NAME: ${{ matrix.journey.test }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,7 +59,7 @@ jobs:
           mkdir -p .build
           xcodebuild -version
           xcodebuild -project TurboMiette.xcodeproj -scheme TurboMiette \
-            -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -configuration Debug -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=$IOS_RUNTIME" \
             -derivedDataPath .build/ui -resultBundlePath .build/modes.xcresult \
             -jobs 2 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
             "-only-testing:TurboMietteUITests/TurboMietteUITests/$TEST_NAME" \
@@ -80,7 +82,8 @@ jobs:
           summary = json.loads(Path(".build/ui-summary.json").read_text())
           fields = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
           clean = {k: summary.get(k) for k in fields}
-          clean.update(device="iPhone 18 Pro (Simulator)", os="iOS 27.2", revision=os.environ["GITHUB_SHA"], test=os.environ["TEST_NAME"])
+          clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
+                       revision=os.environ["GITHUB_SHA"], test=os.environ["TEST_NAME"])
           Path(".build/ui-proof/summary.json").write_text(json.dumps(clean, indent=2) + "\n")
           PY
           xcrun xcresulttool export attachments --filter '*.png' --path .build/modes.xcresult --output-path .build/ui-images
@@ -94,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-race-modes-${{ matrix.id }}
+          name: iphone-${{ matrix.runtime }}-${{ matrix.journey.id }}
           path: .build/ui-proof
           if-no-files-found: warn
           retention-days: 14
