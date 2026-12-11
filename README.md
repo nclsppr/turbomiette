@@ -25,7 +25,7 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 - **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Les records sont locaux au navigateur ou à l’installation Apple.
 - **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel sur Apple, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
-Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or de la pièce. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Illustrations des médailles](Resources/Art/Medals)
+Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or de la pièce. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
 
 Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux portes, les raccourcis sont libres. Un dérapage maîtrisé peut rendre jusqu’à 15 % de charge de turbo.
 

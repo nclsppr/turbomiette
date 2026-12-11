@@ -1,0 +1,53 @@
+{
+  "browser": "158.0.8127.108",
+  "track": "unicorn-bedroom",
+  "mode": "freeLaps",
+  "rankings": [
+    {
+      "label": "Malia Doux, Position 1, Médaille d’or, 1:14.74",
+      "result": "Malia Doux · 1:14.74",
+      "medal": "unicorn-bedroom-gold"
+    },
+    {
+      "label": "Lola Pop, Position 2, Médaille d’argent, 1:15.04",
+      "result": "Lola Pop · 1:15.04",
+      "medal": "silver"
+    },
+    {
+      "label": "Rita Piment, Position 3, Médaille de bronze, 1:15.35",
+      "result": "Rita Piment · 1:15.35",
+      "medal": "bronze"
+    },
+    {
+      "label": "Baron Beurre, Position 4, 1:15.70",
+      "result": "Baron Beurre · 1:15.70",
+      "medal": null
+    }
+  ],
+  "imagesDecoded": true,
+  "replay": true,
+  "garage": true,
+  "driver": "Malia Doux",
+  "raceSource": "Local production web bundle; Chrome on MacBook Pro M1 Pro; demonstration driver on circuit.",
+  "physicsHz": 120,
+  "demonstrationSeed": 42,
+  "lapHUD": [
+    "Tour libre 1/3",
+    "Tour libre 2/3",
+    "Tour libre 3/3"
+  ],
+  "testedViewports": [
+    [
+      960,
+      620
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      844,
+      390
+    ]
+  ]
+}

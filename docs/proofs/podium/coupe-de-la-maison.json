@@ -1,0 +1,153 @@
+{
+  "scenario": {
+    "mode": "houseCup",
+    "driver": "lola",
+    "seed": 42
+  },
+  "driverInput": "Demonstration throughout except for sustained manual braking from update 18 in the final room.",
+  "brakeSeconds": 4,
+  "updateSeconds": 0.25,
+  "rounds": [
+    {
+      "track": "breakfast",
+      "podium": [
+        {
+          "name": "Lola Pop",
+          "rank": 1,
+          "medal": "breakfast-gold",
+          "finishTime": 36.274999999998585
+        },
+        {
+          "name": "Baron Beurre",
+          "rank": 2,
+          "medal": "silver",
+          "finishTime": 37.533333333331846
+        },
+        {
+          "name": "Rita Piment",
+          "rank": 3,
+          "medal": "bronze",
+          "finishTime": 37.908333333331825
+        },
+        {
+          "name": "Malia Doux",
+          "rank": 4,
+          "medal": null,
+          "finishTime": 38.44166666666513
+        }
+      ],
+      "points": [
+        {
+          "name": "Lola Pop",
+          "points": 4
+        },
+        {
+          "name": "Baron Beurre",
+          "points": 3
+        },
+        {
+          "name": "Rita Piment",
+          "points": 2
+        },
+        {
+          "name": "Malia Doux",
+          "points": 1
+        }
+      ]
+    },
+    {
+      "track": "unicorn-bedroom",
+      "podium": [
+        {
+          "name": "Lola Pop",
+          "rank": 1,
+          "medal": "unicorn-bedroom-gold",
+          "finishTime": 71.05833333333595
+        },
+        {
+          "name": "Rita Piment",
+          "rank": 2,
+          "medal": "silver",
+          "finishTime": 72.11666666667013
+        },
+        {
+          "name": "Malia Doux",
+          "rank": 3,
+          "medal": "bronze",
+          "finishTime": 72.65833333333723
+        },
+        {
+          "name": "Baron Beurre",
+          "rank": 4,
+          "medal": null,
+          "finishTime": 72.9666666666708
+        }
+      ],
+      "points": [
+        {
+          "name": "Lola Pop",
+          "points": 8
+        },
+        {
+          "name": "Rita Piment",
+          "points": 5
+        },
+        {
+          "name": "Baron Beurre",
+          "points": 4
+        },
+        {
+          "name": "Malia Doux",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "track": "garage-workshop",
+      "podium": [
+        {
+          "name": "Rita Piment",
+          "rank": 1,
+          "medal": "garage-workshop-gold",
+          "finishTime": 85.40833333334737
+        },
+        {
+          "name": "Malia Doux",
+          "rank": 2,
+          "medal": "silver",
+          "finishTime": 86.12500000001461
+        },
+        {
+          "name": "Lola Pop",
+          "rank": 3,
+          "medal": "bronze",
+          "finishTime": 86.28333333334807
+        },
+        {
+          "name": "Baron Beurre",
+          "rank": 4,
+          "medal": null,
+          "finishTime": 86.52500000001493
+        }
+      ],
+      "points": [
+        {
+          "name": "Lola Pop",
+          "points": 10
+        },
+        {
+          "name": "Rita Piment",
+          "points": 9
+        },
+        {
+          "name": "Malia Doux",
+          "points": 6
+        },
+        {
+          "name": "Baron Beurre",
+          "points": 5
+        }
+      ]
+    }
+  ]
+}
