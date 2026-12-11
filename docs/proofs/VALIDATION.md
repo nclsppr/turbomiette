@@ -4,6 +4,10 @@
 
 Le même conducteur prend des décisions à 60 Hz pour les deux versions de la simulation à 120 Hz. Le test rejoue les trois circuits avec Lola, la graine 42 et trois adversaires. Il compare les positions au début de la course, chaque changement de porte et de tour pour les quatre voitures, leur ordre d’arrivée et leurs temps à une image de 60 Hz près. Il recommence avec quatre affichages par seconde pour vérifier que les décisions du conducteur restent identiques. La Coupe de la maison et les records du contre-la-montre ont leurs propres replays. [Test reproductible](../../web/scripts/test-engine.mjs)
 
+### Continuité des voitures sur la piste
+
+En rejouant la Coupe avec la graine 3, les quatre voitures terminent la chambre. Papi parcourt les 8 946 pas de physique observés à 120 Hz sans remise en piste. Dans un second passage, Lola freine pour le laisser passer. Papi franchit la ligne du premier tour à 26,467 s, Lola à 26,683 s. Deux images de contrôle mesurent sa présence dans le cockpit de Lola de part et d’autre de la ligne. Le test de contacts mesure également les distances entre les carrosseries pendant neuf tours, sur les trois circuits. [Passage de la ligne et chute réelle du lit](bedroom-race/README.md) · [Mesures des contacts](car-contacts.json)
+
 ## Mac M1 Pro
 
 Sur macOS 27.3, l’application Release a enchaîné les trois pièces en vue aérienne pendant 905,78 s. Le premier rappel de la scène est arrivé 3,74 s après le lancement du processus. La mémoire physique de l’application a culminé à 778 Mio. Les 89 relevés thermiques étaient nominaux. Cet essai précède la surpiqûre finale du lit et la synchronisation du pilote de démonstration. Le rapport identifie l’exécutable mesuré par son empreinte. [Relevé de la vue aérienne](mac-m1-pro.json)
@@ -71,6 +75,8 @@ Sur iPhone 18 Pro simulé dans GitHub Actions, plusieurs essais iOS 27.2 se sont
 La révision suivante du simulateur réutilise le panorama de la pièce avec une sonde d’environnement globale. La Coupe en duel (70,02 s) et le contre-la-montre (30,30 s) passent sur l’iPhone 17 Pro simulé local. Le cadrage de la chambre montre la même texture de couette, les quatre bolides et la prochaine porte. [Essai et comparaison des couleurs](ios-simulator/sonde-globale.json) · [Capture après modification](ios-simulator/coupe-chambre-duel-sonde.webp)
 
 Avec cette même sonde, les deux chronos passent sur iPhone 18 Pro simulé dans GitHub Actions. Les deux Coupes se terminent en erreur Metal 102 au niveau de la liaison XPC du pilote. Sur iOS 27.0, le pilote demandait une variante du pipeline. Sur iOS 27.2, il demandait le tampon de visibilité pour le rendu. [Résultats hébergés par version et scénario](ios-simulator/ci-metal-matrix.json) · [Exécution GitHub](https://github.com/nclsppr/turbomiette/actions/runs/48799619281)
+
+Après la correction des contacts et des rubans de la couette, les deux parcours passent sur iPhone 17 Pro simulé sous iOS 27.0. La Coupe en duel termine la cuisine et rejoint la chambre en 69,853 s. Le second parcours choisit le contre-la-montre, tourne puis vérifie la pause et la reprise en 30,086 s. [Résultat et sources testées](ios-simulator/chambre-contacts-quilt.json) · [Grille de la chambre à 0,94 s](ios-simulator/coupe-chambre-couette.webp)
 
 Sur la révision `5c65c53`, les contre-la-montre hébergés réussissent sous iOS 27.0 et 27.2. Les deux Coupes en duel s’interrompent dans le service Metal du simulateur distant. [Quatre parcours, résultats et piles filtrées](ios-simulator/ci-metal-matrix.json)
 

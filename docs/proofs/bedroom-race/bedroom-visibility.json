@@ -1,0 +1,265 @@
+{
+  "track": "unicorn-bedroom",
+  "seed": 3,
+  "wasmSHA256": "14a3b95a81c83de35d3252833da617b475b9e7452f1d99af64e253cead60ecb4",
+  "input": {
+    "line": {
+      "mode": "houseCup",
+      "difficulty": "picnic",
+      "brakeStartSeconds": 21,
+      "brakeDurationSeconds": 4.7
+    },
+    "fall": {
+      "mode": "timeTrial",
+      "difficulty": "espresso",
+      "steering": 1,
+      "steerUntilSeconds": 0.1
+    }
+  },
+  "papiCrossedAt": 26.466666666665805,
+  "lolaCrossedAt": 26.68333333333246,
+  "continuouslyVisibleStates": 28,
+  "samplingHz": 60,
+  "minimumCenterSeparationSceneUnits": 0.7630897474552789,
+  "fallStartedAt": 1.6999999999999964,
+  "frames": [
+    {
+      "file": "line-before.webp",
+      "camera": "cockpit",
+      "time": 26.36666666666581,
+      "racers": [
+        {
+          "id": "lola",
+          "x": 399.6487225845861,
+          "y": 1656.7865967084283,
+          "height": 4,
+          "lap": 1,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "papi",
+          "x": 451.4294454380355,
+          "y": 1570.3096659910902,
+          "height": 4,
+          "lap": 1,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "malia",
+          "x": 578.7203961279132,
+          "y": 1581.3702199863092,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "prune",
+          "x": 709.3070371500264,
+          "y": 1608.6960229871693,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        }
+      ],
+      "papiVisiblePixels": 72176
+    },
+    {
+      "file": "line-after.webp",
+      "camera": "cockpit",
+      "time": 26.816666666665785,
+      "racers": [
+        {
+          "id": "lola",
+          "x": 512.6804408952987,
+          "y": 1620.100759452148,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "papi",
+          "x": 586.3931072372745,
+          "y": 1600.36494309026,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "malia",
+          "x": 716.9034760469902,
+          "y": 1567.9744531513757,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        },
+        {
+          "id": "prune",
+          "x": 859.5883016523644,
+          "y": 1556.3602965212046,
+          "height": 4,
+          "lap": 2,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        }
+      ],
+      "papiVisiblePixels": 42088
+    },
+    {
+      "file": "bed-fall.webp",
+      "camera": "overhead",
+      "time": 1.933333333333329,
+      "racers": [
+        {
+          "id": "lola",
+          "x": 880.5728582114481,
+          "y": 1643.1382030354619,
+          "height": 3.700555555555556,
+          "lap": 1,
+          "finished": false,
+          "falling": true,
+          "recovery": 0.9666666666666675,
+          "scale": 0.8156828703703703,
+          "lift": 0,
+          "roll": 0.9333333333333332,
+          "mark": {
+            "x": 8.805728582114481,
+            "y": 4.012,
+            "z": -16.43138203035462,
+            "scale": 0.9097222222222223
+          }
+        }
+      ]
+    },
+    {
+      "file": "bed-return.webp",
+      "camera": "overhead",
+      "time": 3.0166666666666586,
+      "racers": [
+        {
+          "id": "lola",
+          "x": 497.26535801532475,
+          "y": 1569.3812286412262,
+          "height": 4,
+          "lap": 1,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 0.5157121615939659,
+          "lift": 0.13207850138346383,
+          "roll": 0,
+          "mark": {
+            "x": 4.8,
+            "y": 4.012,
+            "z": -15.68,
+            "scale": 0.8166666666666663
+          }
+        }
+      ]
+    },
+    {
+      "file": "bed-resumed.webp",
+      "camera": "overhead",
+      "time": 3.5666666666666567,
+      "racers": [
+        {
+          "id": "lola",
+          "x": 630.337913660484,
+          "y": 1580.0270330928397,
+          "height": 4,
+          "lap": 1,
+          "finished": false,
+          "falling": false,
+          "recovery": 0,
+          "scale": 1,
+          "lift": 0,
+          "roll": 0,
+          "mark": null
+        }
+      ]
+    }
+  ],
+  "automaticCup": {
+    "samplingHz": 120,
+    "samples": 8946,
+    "maximumPapiStepCoreUnits": 5.772328636812842,
+    "results": [
+      {
+        "id": "lola",
+        "rank": 1,
+        "finishTime": 72.62500000000387
+      },
+      {
+        "id": "prune",
+        "rank": 2,
+        "finishTime": 73.23333333333768
+      },
+      {
+        "id": "malia",
+        "rank": 3,
+        "finishTime": 74.050000000005
+      },
+      {
+        "id": "papi",
+        "rank": 4,
+        "finishTime": 74.54166666667206
+      }
+    ]
+  },
+  "backend": "WebGPU",
+  "clip": {
+    "file": "bed-recovery.mp4",
+    "fps": 30,
+    "frames": 74,
+    "from": 1.3499999999999976,
+    "to": 3.7833333333333226
+  },
+  "trackGLBSHA256": "e2c5bab395fe0b80e3a6920057c46baee9b45b74e2e51fba89786959b7442b3c",
+  "browser": "158.0.8127.108"
+}

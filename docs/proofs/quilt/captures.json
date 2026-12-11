@@ -1,0 +1,87 @@
+{
+  "base": "ac061d1",
+  "capture": "RealityRenderer",
+  "dimensions": [
+    1600,
+    1000
+  ],
+  "gpu": "Apple M1 Pro",
+  "seed": 42,
+  "shots": {
+    "overhead": {
+      "cameraPositionWorld": [
+        6.1955413818359375,
+        13,
+        -13.38009262084961
+      ],
+      "cameraOrientationQuaternion": [
+        -0.608761191368103,
+        0,
+        0,
+        0.7933535575866699
+      ],
+      "fieldOfViewDegrees": 0,
+      "orthographicVerticalHalfScale": 4.199999809265137,
+      "positionCore": [
+        482.79108277990116,
+        1533.1114652512356
+      ],
+      "replayFrame": 0,
+      "passedCheckpoints": 0,
+      "beforeSourceSHA256": "926c6b18b52a76039445dc2962ba3eca47d22703873e537ac997683d22513597",
+      "beforeWebPSHA256": "b8b2a9b2eaf919576e488841642cf71c1c6fa7d2a668857f84c027424b51813e",
+      "afterSourceSHA256": "1b841f3890b12df338dc2e0fb2013abfd01eef5e8de8ed5320bd0074869c4509",
+      "afterWebPSHA256": "7a571f3295f58e2bf3d0a5a7668e6e87cf2ec71dafee5258f9bbaae68b521d97"
+    },
+    "cockpit": {
+      "cameraPositionWorld": [
+        4.827910900115967,
+        4.340000152587891,
+        -15.331114768981934
+      ],
+      "cameraOrientationQuaternion": [
+        0,
+        -0.6783269047737122,
+        0,
+        0.7347602248191833
+      ],
+      "fieldOfViewDegrees": 72,
+      "orthographicVerticalHalfScale": 0,
+      "positionCore": [
+        482.79108277990116,
+        1533.1114652512356
+      ],
+      "replayFrame": 0,
+      "passedCheckpoints": 0,
+      "beforeSourceSHA256": "d0eec8df65596f1df8bcec6869ead2fdd6b191a3e48502696fcebc10c4cc9372",
+      "beforeWebPSHA256": "f0929389a3372c9a6538a1e81d243527993cdbb15191cc24eb925e147a96f035",
+      "afterSourceSHA256": "408e2a5f56fd08594163d78619aa2ccc81e692278e7ccb7074d70bd7e4e4bf9b",
+      "afterWebPSHA256": "607523466f10f1d3585dad2d840cfaf2c1af606c6e0829cd00dcd1dcc9a40764"
+    },
+    "hem": {
+      "cameraPositionWorld": [
+        7.599999904632568,
+        5.139999866485596,
+        -9.600000381469727
+      ],
+      "cameraOrientationQuaternion": [
+        -0.10180407762527466,
+        0.18339276313781738,
+        0.01909855753183365,
+        0.9775675535202026
+      ],
+      "fieldOfViewDegrees": 50,
+      "orthographicVerticalHalfScale": 0,
+      "positionCore": [
+        482.79108277990116,
+        1533.1114652512356
+      ],
+      "replayFrame": 0,
+      "passedCheckpoints": 0,
+      "beforeSourceSHA256": "bad4e44d157522bbe79fcefba5b21afdc15d1b1c0c3b7396e69131743cd2abb8",
+      "beforeWebPSHA256": "f1669f776fb754b25b2b31ab186eb2ef9c605c846b51304061546a32b3597742",
+      "afterSourceSHA256": "a02319dc1e0cb933b5848c13fd058e0d6d1ff454d94296430dc82ddc2b8bb2c7",
+      "afterWebPSHA256": "b4010c013528712d067cf357b42cb1e0103672abffccb3a0d4e07e908984dbe9"
+    }
+  }
+}

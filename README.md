@@ -53,6 +53,8 @@ Le jeu utilise RealityKit, SwiftUI et AVAudioEngine sur Apple. Le navigateur aff
 
 Retrouve les trois circuits avec la même voiture, la même graine et les mêmes cadrages. Les deux clips suivent Lola depuis le cockpit. [Galerie avant/après](docs/proofs/README.md) · [Quatre secondes au volant](docs/proofs/after/driving.mp4)
 
+Dans la chambre, suis Papi depuis le cockpit de Lola au passage du premier tour. Les deux carrosseries gardent leur place sur la couette matelassée. Si une voiture tombe du lit, elle bascule et un cercle jaune indique où elle reprend la course. [Passage de Papi sur la ligne](docs/proofs/bedroom-race/README.md) · [Vidéo de la chute et du retour](docs/proofs/bedroom-race/bed-recovery.mp4) · [Couette vue du cockpit](docs/proofs/quilt/cockpit-after.webp)
+
 ![Dans le cockpit de Lola sur la table de la cuisine, pendant une course sur le site public](docs/proofs/web/public-cockpit.webp)
 
 [Voir la même course en vue aérienne](docs/proofs/web/public-overhead.webp)

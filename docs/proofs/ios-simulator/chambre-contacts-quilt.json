@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-11",
+  "platform": "iOS Simulator",
+  "device": "iPhone 17 Pro",
+  "iOS": "27.0",
+  "Xcode": "27.2",
+  "buildConfiguration": "Debug",
+  "baseRevision": "a6fc4ba1af067097d28b8b86b4952df9cada353d",
+  "modifiedSourceBlobs": {
+    "Sources/TurboMiette/BedroomArt.swift": "572d099e0b61b116b90f32be92871d16e85454ab",
+    "Sources/TurboMiette/GameSession.swift": "9e6099c43fe3ffa3336c27973850fe90ad2755a8",
+    "Sources/TurboMiette/RaceWorld.swift": "ef059bd818bdbeb4b73fe449b9e60e28f9f63c20",
+    "Sources/TurboMiette/ToySurfaceArt.swift": "044afcf713b383bb8b47f096ca7cb0318de683cc",
+    "Sources/TurboMiette/TrackArtPolish.swift": "e90cda2667d51777b47cd52bca01ee54b0b7b5cb",
+    "Sources/TurboMiette/WorldArt.swift": "f74cda9a616354abee1bf3b16814c9b40423430a",
+    "Sources/TurboMietteCore/CarContact.swift": "868a8edfba0aac8678d9b5cee64b440066b927d9",
+    "Sources/TurboMietteCore/Drivers.swift": "9867a8d441851c75e5e8be66b7345097752a8bbe",
+    "Sources/TurboMietteCore/RaceEngine.swift": "bd0173d3c5f24426f3c016305cf4918aad84e6e6",
+    "Sources/TurboMietteCore/RaceModes.swift": "ec586b3a790e2c8255e1fc73cdb8ed0ccaabf01d",
+    "Tests/TurboMietteCoreTests/CarContactTests.swift": "571bbad308a36eb27efa1a13e2c3045c28db55cf",
+    "Tests/TurboMietteCoreTests/RaceEngineTests.swift": "8a1367e3caef8b105e641b092ba1c5a0024783e6"
+  },
+  "appleInputsSHA256": "638b62bb23a7ba7b79254ba50fef0a9f0b2a27de7dbbd2d723d71c8e41fa3c6b",
+  "result": "Passed",
+  "passedTests": 2,
+  "failedTests": 0,
+  "testsWallSeconds": {
+    "testHouseCupRebuildsTheCourseForTheSecondRoom": 69.853,
+    "testSelectTimeTrialAndDriveFromTheCircuitMenu": 30.086
+  },
+  "screenshot": "coupe-chambre-couette.webp"
+}
