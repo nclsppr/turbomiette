@@ -5,6 +5,11 @@ on:
     branches: [main]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: SHA Git complet de la version publiée sur Pages (revision.txt)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     env:
-      PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha || inputs.revision }}
     steps:
       - uses: actions/checkout@v4
         with:

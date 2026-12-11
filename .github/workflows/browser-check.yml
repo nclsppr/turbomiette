@@ -5,6 +5,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: SHA Git complet de la version publiée sur Pages (revision.txt)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -20,12 +25,12 @@ jobs:
           - {browser: firefox, os: ubuntu-latest}
           - {browser: edge, os: windows-latest}
     env:
-      EXPECTED_REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+      EXPECTED_REVISION: ${{ github.event.workflow_run.head_sha || inputs.revision }}
       BROWSER_QA_SOFTWARE: 1
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.EXPECTED_REVISION }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
