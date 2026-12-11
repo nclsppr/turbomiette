@@ -25,6 +25,14 @@ export async function createEngine(source) {
   let meta, metaPhase;
   function refreshMeta() {
     meta = JSON.parse(readJSON(api.tm_meta()));
+    for (const result of meta.results) {
+      result.rank ??= null;
+      result.finishTime ??= null;
+    }
+  }
+  function ghostKey(track, driver, difficulty) {
+    return readJSON(api.tm_ghost_key(catalog.tracks.findIndex(t => t.id === track),
+      catalog.drivers.findIndex(d => d.id === driver), difficulty === 'picnic' ? 0 : 1));
   }
   function start({ track = 'breakfast', driver = 'lola', difficulty = 'picnic', mode = 'championship', seed, ghost } = {}) {
     const trackIndex = catalog.tracks.findIndex(item => item.id === track);
@@ -45,11 +53,13 @@ export async function createEngine(source) {
   function step(dt, input = {}, aspect = 1.65, reduceMotion = false, demo = false) {
     const ptr = api.tm_step(dt, input.steering || 0, +!!input.brake, +!!input.boost, aspect, +reduceMotion, +demo);
     if (!ptr) throw new Error('La course n’a pas démarré.');
-    const data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
+    let data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
     const phase = phases[data[0]];
     if (metaPhase !== phase || meta.round !== data[3]) {
       refreshMeta();
       metaPhase = phase;
+      // Encoding metadata can grow Wasm memory and detach the preceding view.
+      data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
     }
     const racers = meta.racerIDs.map((id, i) => {
       const k = 24 + i * 19;
@@ -71,6 +81,6 @@ export async function createEngine(source) {
       checkpoints: player.gates, nextGate: player.gates === data[22] ? 0 : player.gates + 1, rank: currentRank,
       missedCheckpoint: player.missedCheckpoint, driftChargeReady: player.driftChargeReady, boost: player.boost };
   }
-  return { catalog, start, step, nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
+  return { catalog, ghostKey, start, step, nextRound() { api.tm_next(); metaPhase = null; refreshMeta(); },
     ghostJSON() { return readJSON(api.tm_ghost()); } };
 }

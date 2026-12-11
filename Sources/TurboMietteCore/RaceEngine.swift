@@ -1,4 +1,8 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Deterministic 120 Hz simulation, independent of SpriteKit and screen refresh rate.
 /// Call `update` with wall-clock seconds; a single frame is capped at 250 ms after interruptions.

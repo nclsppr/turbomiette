@@ -45,8 +45,41 @@ jobs:
         with:
           path: web/dist
 
-  publish:
+  preview-race:
     needs: qualify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: .build/pages
+      - run: mkdir -p web/dist && tar -xf .build/pages/artifact.tar -C web/dist
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chrome
+        working-directory: web
+      - name: Play a full local race on the exact build
+        env:
+          BROWSER_QA_SOFTWARE: 1
+        run: |
+          python3 -m http.server 8080 --directory web/dist >.build/server.log 2>&1 &
+          node web/scripts/qualify-browser.mjs 'http://localhost:8080/?renderer=webgl2' chrome .build/preview-proof
+          node web/scripts/qualify-input.mjs 'http://localhost:8080/?renderer=webgl2' .build/preview-proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-race
+          path: .build/preview-proof
+          retention-days: 7
+
+  publish:
+    needs: preview-race
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -33,6 +33,8 @@ final class GameSession: ObservableObject {
     private var elapsed = 0.0
     private var hudElapsed = 0.0
     private var messageUntil = 0.0
+    private var boostPulseUntil: [Int: Double] = [:]
+    func showsBoostPulse(for player: Int) -> Bool { elapsed < boostPulseUntil[player, default: 0] }
     private var lastCountdown = 4
     private var controllerPauseDown = false
     private var cameraSwitchDown = false
@@ -108,6 +110,7 @@ final class GameSession: ObservableObject {
         }
         world.prepareGhost(engine: engine)
         saveFailed = false
+        boostPulseUntil.removeAll(keepingCapacity: true)
         lastCountdown = 4
         message = ""
         world.resetCameraMotion()
@@ -174,6 +177,7 @@ final class GameSession: ObservableObject {
             case .boost: audio.play(effect: .boost)
             case .driftReward:
                 if let racer = engine.racers.first(where: { $0.id == event.racerID && $0.isHuman }) {
+                    boostPulseUntil[racer.playerIndex ?? 0] = elapsed + 0.55
                     let prefix = racer.playerIndex == 1 ? "J2 · " : ""
                     message = prefix + "DÉRAPAGE · TURBO +\(Int((event.intensity * 100).rounded())) %"
                     messageUntil = elapsed + 1.1
@@ -459,28 +463,34 @@ struct RaceScreen: View {
                 #endif
                 HoldButton(label: "Frein", symbol: "pause", color: Palette.paper, size: metrics.solo, held: $session.braking)
                 VStack(spacing: 6) {
-                    let charge = session.engine.racers.first(where: \.isPlayer)?.boostCharge ?? 0
-                    ProgressView(value: charge).tint(Palette.yellow).frame(width: metrics.turbo)
-                        .accessibilityLabel("Réserve de turbo").accessibilityValue("\(Int(charge * 100)) pour cent")
+                    turboGauge(player: 0, width: metrics.turbo)
                     HoldButton(label: "Turbo", symbol: "bolt.fill", color: Palette.yellow, size: metrics.turbo, held: $session.boosting)
                 }
             }
         }
     }
 
+    private func turboGauge(player: Int, width: CGFloat) -> some View {
+        let charge = session.engine.racers.first(where: { $0.playerIndex == player })?.boostCharge ?? 0
+        let earned = session.showsBoostPulse(for: player)
+        return ProgressView(value: charge)
+            .tint(earned ? Palette.mint : Palette.yellow)
+            .frame(width: width)
+            .scaleEffect(x: 1, y: earned && !reduceMotion ? 1.7 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: earned)
+            .accessibilityLabel(player == 0 ? "Réserve de turbo" : "Réserve de turbo J2")
+            .accessibilityValue("\(Int(charge * 100)) pour cent")
+    }
+
     private func playerControls(second: Bool, metrics: RaceControlMetrics) -> some View {
         let size = metrics.duel
         let color = second ? Palette.mint : Palette.paper
-        let charge = session.engine.racers.first(where: { $0.playerIndex == (second ? 1 : 0) })?.boostCharge ?? 0
         return VStack(spacing: 8) {
             HStack(spacing: 12) {
                 Text(second ? "JOUEUR 2" : "JOUEUR 1")
                     .font(.system(size: max(9, size * 0.115), weight: .black, design: .rounded))
                     .padding(5).background(color, in: Capsule())
-                ProgressView(value: charge).tint(Palette.yellow)
-                    .frame(width: size * 1.1)
-                    .accessibilityLabel(second ? "Réserve de turbo J2" : "Réserve de turbo")
-                    .accessibilityValue("\(Int(charge * 100)) pour cent")
+                turboGauge(player: second ? 1 : 0, width: size * 1.1)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: 8), count: metrics.duelColumns), spacing: 8) {
                 HoldButton(label: second ? "Gauche J2" : "Gauche", symbol: "arrow.turn.up.left", color: color, size: size, held: second ? $session.secondLeft : $session.steerLeft)

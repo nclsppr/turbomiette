@@ -1,4 +1,8 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 /// Projection dimensions shared by the renderer and its regression tests.
 /// Values use race coordinates (100 units = one rendered unit = 12.5 cm).

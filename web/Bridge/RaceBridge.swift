@@ -1,4 +1,9 @@
+#if os(WASI)
+import FoundationEssentials
+import WASILibc
+#else
 import Foundation
+#endif
 import TurboMietteCore
 
 // Single-threaded WASI reactor. The host owns the frame loop and all rendering.
@@ -34,10 +39,9 @@ private enum Session {
         json = buffer
         return buffer
     }
-    static func encode(_ value: Any) -> UnsafeMutablePointer<UInt8>? {
-        output(try? JSONSerialization.data(withJSONObject: value))
+    static func encode(_ value: some Encodable) -> UnsafeMutablePointer<UInt8>? {
+        output(try? JSONEncoder().encode(value))
     }
-    static func point(_ p: TMVector) -> [String: Double] { ["x": p.x, "y": p.y] }
 
     static func elevation(_ p: TMVector, track: BreakfastTrack) -> Double {
         let surface = track.surface(at: p)
@@ -60,19 +64,47 @@ func inputBuffer(_ length: Int32) -> UnsafeMutablePointer<UInt8>? {
     return Session.input
 }
 
+private struct BrowserDriver: Encodable {
+    let id, name, vehicleName, title, quote, bio, color: String
+
+    init(_ driver: Driver) {
+        id = driver.id; name = driver.name; vehicleName = driver.vehicleName
+        title = driver.title; quote = driver.quote; bio = driver.bio
+        let hex = String(driver.colorHex, radix: 16)
+        color = "#" + String(repeating: "0", count: 6 - hex.count) + hex
+    }
+}
+
+private struct BrowserTrack: Encodable {
+    let id, name, subtitle: String
+    let size, finish: TMVector
+    let laps: Int
+    let route, checkpoints: [TMVector]
+
+    init(_ track: BreakfastTrack) {
+        id = track.id; name = track.name; subtitle = track.subtitle
+        size = track.size; finish = track.finishLine.center; laps = track.lapsToFinish
+        route = track.route; checkpoints = track.checkpoints.map(\.center)
+    }
+}
+
+private struct BrowserCatalog: Encodable {
+    let tracks: [BrowserTrack]
+    let drivers: [BrowserDriver]
+}
+
 @MainActor @_cdecl("tm_catalog")
 func catalog() -> UnsafeMutablePointer<UInt8>? {
-    let tracks: [[String: Any]] = Session.tracks.map { track in
-        ["id": track.id, "name": track.name, "subtitle": track.subtitle, "size": Session.point(track.size),
-         "laps": track.lapsToFinish, "route": track.route.map(Session.point),
-         "checkpoints": track.checkpoints.map { Session.point($0.center) }, "finish": Session.point(track.finishLine.center)]
-    }
-    let drivers: [[String: Any]] = Driver.roster.map { driver in
-        let color = String(driver.colorHex, radix: 16)
-        return ["id": driver.id, "name": driver.name, "vehicleName": driver.vehicleName, "title": driver.title,
-                "quote": driver.quote, "bio": driver.bio, "color": "#" + String(repeating: "0", count: 6 - color.count) + color]
-    }
-    return Session.encode(["tracks": tracks, "drivers": drivers])
+    Session.encode(BrowserCatalog(tracks: Session.tracks.map(BrowserTrack.init), drivers: Driver.roster.map(BrowserDriver.init)))
+}
+
+@MainActor @_cdecl("tm_ghost_key")
+func ghostKey(_ track: Int32, _ driver: Int32, _ difficulty: Int32) -> UnsafeMutablePointer<UInt8>? {
+    guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)) else { return nil }
+    let key = RaceGhost.storageKey(trackID: Session.tracks[Int(track)].id,
+                                   driverID: Driver.roster[Int(driver)].id,
+                                   difficulty: difficulty == 0 ? .picnic : .spicy)
+    return Session.output(Data(key.utf8))
 }
 
 @MainActor @_cdecl("tm_start")
@@ -93,20 +125,43 @@ func next() {
     Session.cockpit.reset()
 }
 
+private struct BrowserResult: Encodable {
+    let id, name: String
+    let rank: Int?
+    let finishTime: Double?
+    let isDNF: Bool
+}
+
+private struct BrowserStanding: Encodable {
+    let id, name: String
+    let points: Int
+}
+
+private struct BrowserRaceInfo: Encodable {
+    let track, mode: String
+    let racerIDs: [String]
+    let scores: [String: Int]
+    let results: [BrowserResult]
+    let standings: [BrowserStanding]
+    let laps, round: Int
+    let winnerID, roundWinnerID: String?
+    let referenceTime: Double?
+    let improvedRecord: Bool
+}
+
 @MainActor @_cdecl("tm_meta")
 func metadata() -> UnsafeMutablePointer<UInt8>? {
     guard let engine = Session.engine else { return nil }
-    let results: [[String: Any]] = engine.results.map {
-        ["id": $0.racerID, "name": $0.driver.name, "rank": $0.rank as Any, "finishTime": $0.finishTime as Any, "isDNF": $0.isDNF]
+    let results = engine.results.map {
+        BrowserResult(id: $0.racerID, name: $0.driver.name, rank: $0.rank, finishTime: $0.finishTime, isDNF: $0.isDNF)
     }
-    let standings: [[String: Any]] = engine.standings.map {
-        ["id": $0.id, "name": $0.driver.name, "points": engine.scores[$0.id, default: 0]]
+    let standings = engine.standings.map {
+        BrowserStanding(id: $0.id, name: $0.driver.name, points: engine.scores[$0.id, default: 0])
     }
-    return Session.encode(["track": engine.track.id, "round": engine.roundNumber, "mode": engine.mode.rawValue,
-                           "racerIDs": engine.racers.map(\.id), "scores": engine.scores, "results": results, "standings": standings,
-                           "laps": engine.lapsToFinish, "winnerID": engine.winnerID as Any,
-                           "roundWinnerID": engine.roundWinnerID as Any, "referenceTime": engine.referenceTime as Any,
-                           "improvedRecord": engine.improvedRecord])
+    return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: engine.mode.rawValue,
+        racerIDs: engine.racers.map(\.id), scores: engine.scores, results: results, standings: standings,
+        laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
+        roundWinnerID: engine.roundWinnerID, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))
 }
 
 @MainActor @_cdecl("tm_ghost")

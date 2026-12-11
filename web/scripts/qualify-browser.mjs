@@ -10,7 +10,15 @@ const names = { breakfast: 'Tartines en cavale', 'unicorn-bedroom': 'Dodo Rodéo
 const web = {chrome:chromium,firefox,webkit}[engineName];
 if (!web || !names[track]) throw new Error('Unknown browser or track');
 await mkdir(directory,{recursive:true});
-const browser = await web.launch(engineName==='chrome' ? { channel:'chrome' } : {});
+const launch = { headless: !process.env.BROWSER_QA_DISPLAY };
+if (engineName === 'chrome') {
+  launch.channel = 'chrome';
+  if (process.env.BROWSER_QA_SOFTWARE) launch.args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+}
+if (engineName === 'firefox' && process.env.BROWSER_QA_SOFTWARE) {
+  launch.firefoxUserPrefs = {'webgl.force-enabled':true,'webgl.disabled':false};
+}
+const browser = await web.launch(launch);
 const page = await browser.newPage({viewport:{width:960,height:620},deviceScaleFactor:1});
 const faults=[],responses=[];
 page.on('pageerror',error=>faults.push(error.message));

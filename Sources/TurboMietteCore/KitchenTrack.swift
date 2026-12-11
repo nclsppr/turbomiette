@@ -1,5 +1,3 @@
-import Foundation
-
 /// Physical measurements in metres. The tabletop origin is its front-left
 /// corner; +y points towards the fitted units at the back of the kitchen.
 /// Every rendered dimension below uses HouseholdScale, including floor height.

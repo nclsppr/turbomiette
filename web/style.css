@@ -10,3 +10,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 @media(max-width:640px){.grid{grid-template-columns:1fr}.poster{min-height:clamp(205px,53vw,300px)}.tracks{padding:8px}.setup{padding:17px}.brand{width:86px}.mast .outline{font-size:13px;padding:9px}.track-caption{bottom:14px}.drivers{gap:6px}.pilot-head img{width:64px;height:64px}.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}footer{flex-wrap:wrap}}
 @media(pointer:coarse),(any-pointer:coarse){.touch{display:flex}.boost-meter{bottom:max(75px,calc(env(safe-area-inset-bottom) + 60px))}}
 #minimap{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 60px));width:clamp(72px,13vw,138px);height:auto;background:#111a35c9;border:1px solid #b4c5d470;border-radius:12px;pointer-events:none}
+
+.boost-meter.earned{background:#a1ffe3;color:#132138;outline:2px solid #fff}
+@media(prefers-reduced-motion:no-preference){.boost-meter.earned meter{transform:scaleY(1.5)}}
+@media(pointer:coarse) and (max-width:640px){.drivers{grid-template-columns:repeat(4,1fr)}.drivers button{aspect-ratio:auto;height:44px}.drivers img{object-position:center 34%}}

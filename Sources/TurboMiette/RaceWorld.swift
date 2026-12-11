@@ -351,6 +351,12 @@ final class RaceWorld {
             fireworks?.trigger(position: carPosition + ahead * 4.5, tint: racer.driver.colorHex, champion: champion)
             return true
         }
+        if event.kind == .driftReward, let car = cars[racer.id] {
+            for side: Float in [-1, 1] {
+                let wheel = car.position + car.orientation.act([-0.16, 0.055, side * 0.14])
+                racingVFX?.burst(at: wheel, tint: 0xFFE339, count: 4, conserveEffects: conserveEffects)
+            }
+        }
         if event.kind == .collision || event.kind == .jump || event.kind == .boost {
             let height = (cars[racer.id]?.position.y ?? Float(engine.track.elevation(at: racer.position)) * 0.01) + 0.15
             racingVFX?.burst(at: [Float(racer.position.x) * 0.01, height, -Float(racer.position.y) * 0.01],

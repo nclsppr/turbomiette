@@ -1,5 +1,3 @@
-import Foundation
-
 /// Only real, forward crossings can change this state. Route projection and recovery
 /// never enter this module, so neither shortcuts nor teleports can silently earn a lap.
 struct LapProgress: Sendable {

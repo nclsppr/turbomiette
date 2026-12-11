@@ -1,4 +1,8 @@
+#if os(WASI)
+import WASILibc
+#else
 import Foundation
+#endif
 
 public struct TMVector: Equatable, Hashable, Codable, Sendable {
     public var x: Double

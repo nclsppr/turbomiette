@@ -10,6 +10,7 @@ const rules = {
 const keys = new Set(), pointers = new Map();
 let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey, gamepadFrame;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
+let boostPulseUntil = 0;
 let priorPadPause = false, priorPadCamera = false, priorPadConnected = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
@@ -96,6 +97,14 @@ function finish(s) {
   const trial = byId('mode').value === 'timeTrial', house = byId('mode').value === 'houseCup';
   const canContinue = !trial && s.phase === 'roundOver';
   const content = [leaderboard((s.results || []).map(r => (r.name || driverName(r.id)) + ' · ' + (r.isDNF ? 'Abandon' : timeText(r.finishTime,2))))];
+  if (trial && s.recordStatus) {
+    const recordText = {
+      saved: 'Nouveau record personnel enregistré.',
+      existing: 'Ton meilleur parcours enregistré garde le record.',
+      unavailable: 'Ton chrono est affiché pour cette manche. Le stockage local est indisponible.'
+    };
+    if (recordText[s.recordStatus]) content.push(paragraph(recordText[s.recordStatus]));
+  }
   if (trial && s.checkpointDelta != null) {
     const delta = Number(s.checkpointDelta);
     content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
@@ -123,7 +132,10 @@ function renderState(s) {
   byId('hud-time').textContent = timeText(s.roundTime);
   byId('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
   byId('meter').value = s.boost ?? 0;
+  if (s.phase === 'countdown') boostPulseUntil = 0;
+  if (s.events & 16) boostPulseUntil = s.roundTime + .55;
   byId('meter').parentElement.classList.toggle('charged', !!s.driftChargeReady);
+  byId('meter').parentElement.classList.toggle('earned', s.roundTime < boostPulseUntil);
   const signal = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.countdown))) : s.phase === 'finishing' ? 'Arrivée !' : '';
   if (byId('signal').textContent !== signal) byId('signal').textContent = signal;
   if (s.phase === 'roundOver' || s.phase === 'finished') {
@@ -137,10 +149,16 @@ function clearInput() {
   engine?.setInput({steering:0,brake:false,boost:false});
 }
 function updateInput() {
-  if (!engine || !racing || paused || panel.open) return;
+  if (!engine || !racing) return;
   const pending = new Set([...keys,...pointers.values()]);
   let pad;
   try { pad = [...(navigator.getGamepads?.() || [])].find(Boolean); } catch {}
+  const menuDown = !!pad?.buttons[9]?.pressed;
+  const menuPressed = menuDown && !priorPadPause; priorPadPause = menuDown;
+  if (paused || panel.open) {
+    if (modalKind === 'pause' && menuPressed) resume();
+    return;
+  }
   if (!pad && priorPadConnected) { priorPadConnected = false; pauseRace(); return; }
   priorPadConnected = !!pad;
   const stick = pad?.axes?.[0] || 0;
@@ -149,10 +167,10 @@ function updateInput() {
   const value = Number(!!left) - Number(!!right);
   engine.setInput({steering:value || (Math.abs(stick)>.13 ? -stick : 0),
     brake:pending.has('brake') || !!pad?.buttons[1]?.pressed, boost:pending.has('boost') || !!pad?.buttons[0]?.pressed});
-  const p = !!pad?.buttons[9]?.pressed, c = !!pad?.buttons[3]?.pressed;
-  if (p && !priorPadPause) pauseRace();
+  const c = !!pad?.buttons[3]?.pressed;
+  if (menuPressed) pauseRace();
   if (c && !priorPadCamera) flipCamera();
-  priorPadPause=p; priorPadCamera=c;
+  priorPadCamera=c;
 }
 function pollPad() {
   if (!racing) return;

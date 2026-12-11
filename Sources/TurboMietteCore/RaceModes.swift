@@ -1,5 +1,3 @@
-import Foundation
-
 public enum RaceMode: String, CaseIterable, Sendable {
     case championship, houseCup, timeTrial
 }

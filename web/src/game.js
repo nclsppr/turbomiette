@@ -1,9 +1,23 @@
 import { createEngine } from './engine.js';
 import { makeRaceRenderer } from './scene.js';
 import { raceAudio } from './audio.js';
+import { readGhost, saveGhostIfFaster } from './ghost-records.js';
+
+async function fetchRaceEngine() {
+  const root = new URL('./runtime/', document.baseURI);
+  if (typeof DecompressionStream === 'function') {
+    // Serve a small, streamable payload even on static hosts that do not compress Wasm.
+    const response = await fetch(new URL('race.wasm.gz', root));
+    if (response.ok && response.body) {
+      return new Response(response.body.pipeThrough(new DecompressionStream('gzip')),
+        {headers: {'Content-Type': 'application/wasm'}});
+    }
+  }
+  return fetch(new URL('race.wasm', root));
+}
 
 export async function initializeGame(canvas, { onState = () => {}, onError = () => {} } = {}) {
-  const wasm = createEngine(await fetch(new URL('./runtime/race.wasm', document.baseURI)));
+  const wasm = createEngine(await fetchRaceEngine());
   const [engine, view] = await Promise.all([wasm, makeRaceRenderer(canvas)]);
   const demo = new URLSearchParams(location.search).get('demo') === '1';
   const audio = raceAudio(), motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,15 +26,19 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   let previous, notified = 0, lastPhase, options = {}, state, ghostSaved = false;
   function aspect() { return Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight); }
   function ghostKey() {
-    return 'turbo-miette.ghost.v1.' + options.track + '.' + options.driver + '.' + (options.difficulty === 'picnic' ? 'picnic' : 'spicy');
+    return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
   function notify() { onState({ ...state, backend: view.backend, demo }); }
-  function saveRecord() {
+  async function finishRecord(token) {
     if (!demo && !ghostSaved && state.mode === 'timeTrial' && state.improvedRecord) {
       ghostSaved = true;
       const record = engine.ghostJSON();
-      try { if (record) localStorage.setItem(ghostKey(), record); } catch { /* Quota or private browsing. */ }
+      let recordStatus;
+      try { recordStatus = await saveGhostIfFaster(record); } catch { recordStatus = 'unavailable'; }
+      if (generation !== token) return;
+      state.recordStatus = recordStatus;
     }
+    if (generation === token) notify();
   }
   function frame(now) {
     if (!running || paused || document.hidden) { previous = undefined; return; }
@@ -30,8 +48,12 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
       state = engine.step(dt, input, aspect(), motion.matches, demo);
       view.draw(state, dt, motion.matches, input);
       audio.update(state);
-      if (state.phase === 'finished' || state.phase === 'roundOver') { saveRecord(); audio.stop(); running = false; }
-      if (!running || state.phase !== lastPhase || now - notified > 75 || state.events) {
+      if (state.phase === 'finished' || state.phase === 'roundOver') {
+        audio.stop(); running = false;
+        void finishRecord(generation);
+        return;
+      }
+      if (state.phase !== lastPhase || now - notified > 75 || state.events) {
         notified = now; lastPhase = state.phase; notify();
       }
       if (running) raf = requestAnimationFrame(frame);
@@ -56,7 +78,9 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     stop(); audio.open();
     options = { track: 'breakfast', driver: 'lola', difficulty: 'picnic', mode: 'championship', ...config };
     let ghost;
-    try { if (!demo && options.mode === 'timeTrial') ghost = localStorage.getItem(ghostKey()); } catch { /* Private storage. */ }
+    const token = generation;
+    if (!demo && options.mode === 'timeTrial') ghost = await readGhost(ghostKey());
+    if (generation !== token) return;
     engine.start({ ...options, seed: demo ? 42 : options.seed, ghost });
     await loadRace(generation);
   }
