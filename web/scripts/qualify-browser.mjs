@@ -32,6 +32,32 @@ const url=new URL(site); url.searchParams.set('demo','1');
 if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
 const prefix=engineName+'-'+track+(url.searchParams.get('renderer') ? '-'+url.searchParams.get('renderer') : '');
 const report = {url:url.href, browser:engineName, platform:process.platform, version:browser.version(),track,autopilot:true,viewport:page.viewportSize(),softwareRequested:!!process.env.BROWSER_QA_SOFTWARE};
+
+async function captureRaceView(camera, name) {
+  await page.waitForFunction(view => document.getElementById('race').dataset.camera === view, camera);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const png = await page.screenshot({path:join(directory,prefix+'-'+name+'.png')});
+  const colors = await page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    // Sample the central track surface, excluding the timing, minimap and turbo HUD.
+    const canvas = document.createElement('canvas');
+    canvas.width = 48; canvas.height = 32;
+    const context = canvas.getContext('2d');
+    context.drawImage(image,image.width*.15,image.height*.25,image.width*.7,image.height*.5,0,0,48,32);
+    const {data} = context.getImageData(0,0,48,32);
+    const palette = new Set();
+    for (let i=0; i<data.length; i+=4) {
+      palette.add(((data[i] >> 4) << 8) | ((data[i+1] >> 4) << 4) | (data[i+2] >> 4));
+    }
+    return palette.size;
+  },png.toString('base64'));
+  report.sceneColors ??= {};
+  report.sceneColors[camera] = colors;
+  assert.ok(colors >= 12, camera+' camera captured an empty or uniform track ('+colors+' colors)');
+}
+
 if (process.env.EXPECTED_REVISION) {
   const check=new URL('revision.txt',url); check.searchParams.set('run',process.env.EXPECTED_REVISION);
   for (let attempt=0; attempt<12; attempt++) {
@@ -83,7 +109,7 @@ try {
   await page.getByRole('button',{name:'Changer de caméra'}).click();
   await page.locator('#minimap').waitFor({state:'visible'});
   await page.waitForTimeout(1200);
-  await page.screenshot({path:join(directory,prefix+'-cockpit.png')});
+  await captureRaceView('cockpit','cockpit');
   await page.keyboard.press('KeyC');
   await page.evaluate(()=>{
     let before; const dt=[]; window.raceIntervals=dt;
@@ -94,7 +120,7 @@ try {
     }
     requestAnimationFrame(frame);
   });
-  await page.screenshot({path:join(directory,prefix+'-race.png')});
+  await captureRaceView('overhead','race');
   const finishTimeout = process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000;
   await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).waitFor({timeout:finishTimeout});
   const rows=await page.locator('#panel-body ol').first().locator('li').allTextContents();

@@ -267,7 +267,6 @@ export async function makeRaceRenderer(canvas) {
       overview.top = c.height / 2; overview.bottom = -overview.top;
       overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
     }
-    renderer.render(scene, driverView ? perspective : overview);
     const threshold = pixelRatio > .8 ? 1 / 41 : 1 / 27;
     if (dt > threshold) slowSeconds += Math.min(dt, .1);
     else slowSeconds = Math.max(0, slowSeconds - dt * .7);
@@ -282,6 +281,8 @@ export async function makeRaceRenderer(canvas) {
         renderer.shadowMap.enabled = false;
       }
     }
+    // Resizing the drawing buffer clears it. Draw after applying any resolution change.
+    renderer.render(scene, driverView ? perspective : overview);
   }
   return { backend, load, draw, clear, setCamera, setGhost(value) { withGhost = !!value; },
     dispose() { clear(); renderer.dispose(); } };
