@@ -19,8 +19,17 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--device", help="CoreDevice identifier for the already installed iPad build")
 parser.add_argument("--seconds", type=int, default=900)
 parser.add_argument("--cockpit", action="store_true")
-parser.add_argument("--no-metal-hud", action="store_true", help="Collect scene, memory and thermal samples without the Metal overlay")
+# Previous invocations can continue to opt out explicitly. The overlay is now
+# off by default because its layer teardown crashes on macOS 27.3.
+overlay = parser.add_mutually_exclusive_group()
+overlay.add_argument("--metal-hud", dest="metal_hud", action="store_true",
+                     help="Record presentation intervals with the Metal overlay on a physical iPad")
+overlay.add_argument("--no-metal-hud", dest="metal_hud", action="store_false",
+                     help=argparse.SUPPRESS)
+parser.set_defaults(metal_hud=False)
 args = parser.parse_args()
+if args.metal_hud and not args.device:
+    parser.error("Use Instruments Metal System Trace for Mac presentation timing. The Metal HUD can crash during scene transitions on macOS 27.3.")
 args.output.mkdir(parents=True, exist_ok=True)
 app = args.app.resolve()
 entry = app / ("Info.plist" if args.device else "Contents/Info.plist")
@@ -32,7 +41,7 @@ flags = ["--race", "--demo", "--house-cup", "--endurance", "-soundEnabled", "NO"
          "-raceCameraMode", "cockpit" if args.cockpit else "overview"]
 env = os.environ.copy()
 env.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
-hud = dict.fromkeys(("MTL_HUD_ENABLED", "MTL_HUD_LOG_ENABLED"), "0" if args.no_metal_hud else "1")
+hud = dict.fromkeys(("MTL_HUD_ENABLED", "MTL_HUD_LOG_ENABLED"), "1" if args.metal_hud else "0")
 if args.device:
     cmd = ["xcrun", "devicectl", "device", "process", "launch", "--device", args.device,
            "--console", "--terminate-existing", "--environment-variables", json.dumps(hud),
@@ -86,7 +95,7 @@ finally:
     selector.close()
 
 result = dict(platform="iPadOS" if args.device else "macOS", camera="cockpit" if args.cockpit else "overview",
-              requestedSeconds=args.seconds, prematureExitCode=premature_exit, metalHudEnabled=not args.no_metal_hud,
+              requestedSeconds=args.seconds, prematureExitCode=premature_exit, metalHudEnabled=args.metal_hud,
               executableSHA256=hashlib.sha256(binary.read_bytes()).hexdigest(),
               durationSeconds=round(time.monotonic()-t0, 2), launchToFirstSceneUpdateSeconds=first,
               metalHudRows=hud_rows, samples=samples)

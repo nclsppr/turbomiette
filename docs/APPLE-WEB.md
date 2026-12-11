@@ -6,7 +6,7 @@ Turbo Miette tourne nativement sur iPhone, iPad et Mac. Le site GitHub Pages ex�
 
 | Technologie étudiée | Décision pour Turbo Miette |
 | --- | --- |
-| RealityKit et SwiftUI | Garder les modèles de production, le cockpit et la caméra du duel. Regrouper les décors fixes, réutiliser les matériaux et mesurer les temps de présentation avec le HUD Metal. Les éclairages, ombres et effets conditionnels sont sélectionnés selon la version Apple. |
+| RealityKit et SwiftUI | Garder les modèles de production, le cockpit et la caméra du duel. Regrouper les décors fixes, réutiliser les matériaux et mesurer les temps de présentation dans Instruments. Les éclairages, ombres et effets conditionnels sont sélectionnés selon la version Apple. |
 | Metal et MetalFX | Metal donne un contrôle direct sur les commandes GPU. Un moteur maison devrait reprendre le chargement, l’éclairage, les matériaux et les ombres. Les captures de référence ont orienté cette révision vers la forme du pain, les plis du lit et les contacts avec la piste. |
 | Godot | Un choix envisageable pour un projet neuf qui cible Apple et le navigateur. Le mode Compatibility utilise WebGL 2 sur le web. Une migration de ce projet impliquerait de convertir les scènes construites par RealityKit et de réintégrer la conduite Swift. |
 | Swift WebAssembly et Three.js | Compiler les règles de production avec le SDK WASI Swift. Three.js affiche les maillages exportés par le jeu, avec WebGPU ou WebGL 2. Les données de course passent par une mémoire numérique partagée avec l’hôte JavaScript. Le catalogue et les résultats utilisent JSON. |
@@ -49,7 +49,7 @@ Après `npx --prefix web playwright install`, lancer le parcours du garage au cl
 node web/scripts/qualify-browser.mjs http://localhost:8080 chrome .build/browser-qa breakfast
 ```
 
-Le banc accepte aussi `firefox` et `webkit`. Ce dernier exerce la version WebKit fournie par Playwright. Le mode `chrome` utilise Google Chrome installé. Pour les mesures Apple, construire l’app en Release et lancer le collecteur pendant une Coupe de la maison. Les mesures de la boucle de scène, les intervalles de présentation du HUD Metal et la mémoire physique ont chacun leur unité et leur portée.
+Le banc accepte aussi `firefox` et `webkit`. Ce dernier exerce la version WebKit fournie par Playwright. Le mode `chrome` utilise Google Chrome installé. Pour les mesures Apple, construire l’app en Release et lancer le collecteur pendant une Coupe de la maison. Il mesure les mises à jour de la scène, la mémoire physique et l’état thermique. Sur Mac, il désactive la surimpression Metal pour toute la session. Pour observer les présentations à l’écran, attacher Instruments avec le modèle **Metal System Trace** à l’app déjà ouverte.
 
 ```sh
 python3 scripts/profile-release.py /chemin/TurboMiette.app .build/profil-mac

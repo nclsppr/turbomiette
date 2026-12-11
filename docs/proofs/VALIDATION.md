@@ -14,6 +14,12 @@ En cockpit, la version finale a enchaîné les trois pièces pendant 905,58 s. P
 
 Un second essai a gardé le cockpit au premier plan sur les trois circuits pendant 217,53 s. Les 104 contrôles de fenêtre ont confirmé que le jeu était actif. Sur les 15 374 intervalles de présentation Metal observés, la moyenne atteint 72,25 images/s, la médiane 16,67 ms et le 95ᵉ percentile 25,00 ms. Certaines images dépassent donc le budget de 16,67 ms visé à 60 images/s. [Cadence au premier plan, détails par circuit](mac-m1-pro-cockpit-foreground.json)
 
+## Arrêt du diagnostic Metal sur Mac
+
+Sur macOS 27.3, deux essais du cockpit avec la surimpression Metal activée ont quitté le jeu. Le premier s’est arrêté à 14 h 02 après 7 min 36 s et le second à 15 h 17 après environ 6 minutes. Les deux pièces transmises pour 14 h 02 sont identiques. Les deux occurrences distinctes montrent sur le thread principal un accès à l’adresse nulle dans `HUDMTLLayerTracking.safeAreaInsets`, dans la bibliothèque Apple `libMTLHud`. Le premier essai lançait le binaire directement. Le second utilisait les services de lancement de macOS. Les deux essais avaient explicitement activé les deux variables du HUD.
+
+Le lanceur de profilage désactive désormais la surimpression sur Mac, y compris si le shell lui transmet des valeurs actives. Le schéma Xcode partagé et la version distribuée utilisent le lancement normal. Le profilage iPad peut activer le HUD séparément avec `--metal-hud`. [Lanceur corrigé](../../scripts/profile-release.py)
+
 ## Courses sur le site publié
 
 La révision web `305cd61` sert les 19 modèles, les 50 textures et les deux boucles audio. Les empreintes des modèles et des textures correspondent à celles du dépôt. Le moteur WebAssembly utilise un téléchargement gzip de 3,76 Mo. [Reçu du site public](web/public-assets.json) · [Publication GitHub Pages](https://github.com/nclsppr/turbomiette/actions/runs/48794398803)
