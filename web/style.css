@@ -70,10 +70,10 @@ dialog:has(.race-podium) #panel-actions {
   dialog:has(.race-podium) #panel-actions { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 }
 
-.boost-meter { display: grid; grid-template-columns: auto 1fr auto; width: 154px; gap: 3px 6px; border-radius: 9px; background: #10172df2; --boost-color: #ffe43b; }
+.boost-meter { display: grid; grid-template-columns: auto 1fr auto; width: 184px; gap: 3px 6px; border-radius: 9px; background: #10172df2; --boost-color: #ffe43b; }
 .boost-meter[data-state="ready"] { --boost-color: #79f6cc; }
 .boost-meter[data-state="active"] { --boost-color: #54eaff; }
-.boost-meter #boost-state { font-size: 10px; text-align: center; letter-spacing: 0; }
+.boost-meter #boost-state { text-align: center; letter-spacing: 0; white-space: nowrap; }
 .boost-meter #boost-percent { font: bold 12px monospace; text-align: right; }
 .boost-meter .boost-track { grid-column: 1/-1; height: 8px; position: relative; overflow: hidden; border-radius: 4px; background: #424a60; }
 .boost-track::after { content: ''; position: absolute; left: var(--boost-start,20%); top: 0; bottom: 0; width: 2px; background: white; }
