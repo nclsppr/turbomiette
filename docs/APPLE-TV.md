@@ -14,11 +14,11 @@ bash scripts/check-tv-simulator.sh
 
 Le dernier script crée un simulateur temporaire, choisit la sortie 1080p si disponible et exécute deux démonstrations en cuisine. Il exige un relevé pendant la course puis contrôle que le processus répond encore après la capture. Une sortie avant la seconde vue ne dispense pas de la tester.
 
-Sur les simulateurs iOS et tvOS, la scène de course utilise une demi-résolution par axe, des contacts au sol et des matériaux allégés. L’interface reste à pleine résolution. Sur appareil, le rendu complet est conservé. Ce réglage a été introduit après une interruption sur le simulateur 4K et des pertes du service Metal 102 sur des iPhone simulés. Journaux et captures sont dans `.build/tv-proof`. Un avertissement et `unavailable.txt` signalent un essai non exécuté si le runtime manque. Une capture demande une vérification visuelle. Les arguments de lancement `--race --demo --endurance --overview` et `--race --demo --endurance --cockpit` permettent de répéter les mesures. Retirer ces arguments pour jouer.
+Sur les simulateurs iOS et tvOS, la scène de course utilise un quart de la résolution par axe, des contacts au sol et des matériaux opaques sans éclairage dynamique. L’interface reste à pleine résolution. Sur appareil, le rendu complet est conservé. Ce réglage a été introduit après une interruption sur le simulateur 4K et des pertes du service Metal 102 sur des iPhone simulés. Journaux et captures sont dans `.build/tv-proof`. Un avertissement et `unavailable.txt` signalent un essai non exécuté si le runtime manque. Une capture demande une vérification visuelle. Les arguments de lancement `--race --demo --endurance --overview` et `--race --demo --endurance --cockpit` permettent de répéter les mesures. Retirer ces arguments pour jouer.
 
 ## Jouer depuis le canapé
 
-Le garage permet de choisir pilote, épreuve, circuit, difficulté, caméra et son. Un clic confirme la sélection. Choisir **Prendre le départ**, puis relâcher la touche et appuyer à nouveau pour rejoindre la grille. En duel, J2 rejoint avec une commande distincte. Sélectionner **Au départ** pour lancer le décompte. Le duel utilise une vue partagée et le contre-la-montre se joue en solo.
+Le garage permet de choisir pilote, épreuve, circuit, difficulté, caméra et son. Les entrées Grand Prix, profils et réglages donnent accès aux chapitres, aux coupes enregistrées, aux niveaux du mix, à la sensibilité et à l’inversion des commandes de la télécommande. Un clic confirme la sélection. Choisir **Prendre le départ**, puis relâcher la touche et appuyer à nouveau pour rejoindre la grille. En duel, J2 rejoint avec une commande distincte. Sélectionner **Au départ** pour lancer le décompte. Le duel utilise une vue partagée et le contre-la-montre se joue en solo.
 
 | Action | DualSense et DualShock 4 | Siri Remote |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Les commandes passent par Game Controller. Le jeu détecte les capacités du pé
 5. Contrôler les douze boucles de circuit sur HDMI et casque Bluetooth, avec et sans son. Tester une interruption au décompte, en course et au podium.
 6. Relever modèle, tvOS, SHA, écran, mode Jeu, périphérique et profil de rendu. Filmer 50 changements de direction par périphérique. Objectifs à confirmer sur matériel, médiane sous 80 ms et p95 sous 120 ms.
 
-La distribution nécessite encore les assets TV en couches, le visuel Top Shelf, la signature, une archive et la validation App Store Connect. Voir [le suivi de la phase 1](PHASE-1.md).
+La cible embarque [le catalogue en couches et les deux formats Top Shelf](../Resources/README.md). Vérifier sur boîtier les effets de focus et le cadrage. La signature, l’archive et la validation Apple restent des étapes de [préparation de la bêta](TESTFLIGHT.md).
 
 ---
 

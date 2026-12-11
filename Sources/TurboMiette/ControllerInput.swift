@@ -11,6 +11,19 @@ final class ControllerInput {
     private var heldUntilRelease = Set<ObjectIdentifier>()
     private var pads: [ObjectIdentifier: Pad] = [:]
     private let demo: Bool
+    var preferences = ArcadePreferences()
+    private let feedback = ControllerFeedback()
+    private var tactileDevices = Set<ObjectIdentifier>()
+
+    func stopFeedback() {
+        feedback.stop()
+        tactileDevices.removeAll()
+    }
+
+    func vibrate(player: Int, intensity: Float, time: Double) {
+        guard preferences.vibrate, !demo, seats.devices.indices.contains(player) else { return }
+        feedback.pulse(device: seats.devices[player], player: player, intensity: intensity, time: time)
+    }
     var waitingFor: Int? { seats.waiting.min() }
     var labels: [String?] { seats.devices.map { id in id.flatMap { pads[$0]?.name } } }
 
@@ -35,11 +48,16 @@ final class ControllerInput {
     private func read(_ controller: GCController) -> Pad? {
         if let pad = controller.extendedGamepad {
             let steering = Seats.steering(horizontal: Double(pad.leftThumbstick.xAxis.value),
-                                          digital: Double(pad.dpad.xAxis.value))
+                                          digital: Double(pad.dpad.xAxis.value),
+                                          deadZone: preferences.deadZone, sensitivity: preferences.sensitivity)
             let input = RaceInput(steering: steering,
-                                  brake: pad.buttonB.isPressed || pad.leftTrigger.isPressed,
+                                  brake: pad.buttonB.isPressed || pad.leftTrigger.value >= 0.35,
                                   boost: pad.buttonA.isPressed)
-            return Pad(name: controller.vendorName ?? "Manette", input: input,
+            let name: String
+            if pad is GCDualSenseGamepad { name = "DualSense" }
+            else if pad is GCDualShockGamepad { name = "DUALSHOCK 4" }
+            else { name = controller.vendorName ?? "Manette" }
+            return Pad(name: name, input: input,
                        confirm: pad.buttonA.isPressed, pause: pad.buttonMenu.isPressed, camera: pad.buttonY.isPressed)
         }
         #if os(tvOS)
@@ -51,8 +69,11 @@ final class ControllerInput {
             // allows steering while pressing the centre, without a gyroscope.
             if !remote.reportsAbsoluteDpadValues { remote.reportsAbsoluteDpadValues = true }
             let steering = Seats.steering(horizontal: Double(remote.dpad.xAxis.value),
-                                          digital: Double(cardinal?.xAxis.value ?? 0))
-            let input = RaceInput(steering: steering, brake: click.isPressed, boost: remote.buttonX.isPressed)
+                                          digital: Double(cardinal?.xAxis.value ?? 0),
+                                          deadZone: preferences.deadZone, sensitivity: preferences.sensitivity)
+            let input = RaceInput(steering: steering,
+                                  brake: preferences.invertRemote ? remote.buttonX.isPressed : click.isPressed,
+                                  boost: preferences.invertRemote ? click.isPressed : remote.buttonX.isPressed)
             return Pad(name: "Télécommande", input: input, confirm: click.isPressed,
                        pause: remote.buttonMenu.isPressed, camera: false)
         }
@@ -72,6 +93,8 @@ final class ControllerInput {
             pads[id] = pad
             if pad.confirm { confirm.insert(id) }
             if pad.active { active.insert(id) }
+            if racing && !demo && preferences.vibrate && seats.devices.contains(id),
+               tactileDevices.insert(id).inserted { feedback.connect(controller) }
         }
         if racing && resampleAfterMenu {
             heldUntilRelease = active
@@ -85,7 +108,9 @@ final class ControllerInput {
     }
 
     func disconnect(_ controller: GCController) -> Bool {
-        seats.disconnect(ObjectIdentifier(controller))
+        tactileDevices.remove(ObjectIdentifier(controller))
+        feedback.disconnect(controller)
+        return seats.disconnect(ObjectIdentifier(controller))
     }
 
     func useLocalControls() { seats.useLocalControls() }
@@ -127,6 +152,15 @@ struct ControllerCapture: UIViewControllerRepresentable {
     }
 
     final class Host: GCEventViewController {
+        var onFocusLoss: (() -> Void)?
+
+        override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+            super.didUpdateFocus(in: context, with: coordinator)
+            if context.previouslyFocusedView === view, context.nextFocusedView !== view {
+                onFocusLoss?()
+            }
+        }
+
         override func loadView() {
             view = Surface(frame: .zero)
             controllerUserInteractionEnabled = false
@@ -138,9 +172,15 @@ struct ControllerCapture: UIViewControllerRepresentable {
         }
     }
 
-    func makeUIViewController(context: Context) -> Host { Host() }
+    let onFocusLoss: () -> Void
+    func makeUIViewController(context: Context) -> Host {
+        let controller = Host()
+        controller.onFocusLoss = onFocusLoss
+        return controller
+    }
     func updateUIViewController(_ controller: Host, context: Context) {}
     static func dismantleUIViewController(_ controller: Host, coordinator: ()) {
+        controller.onFocusLoss = nil
         controller.controllerUserInteractionEnabled = true
         controller.view.resignFirstResponder()
     }

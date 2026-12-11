@@ -3,6 +3,7 @@ import TurboMietteCore
 
 /// The result owns its short animation clock. It never delays or animates the actions.
 struct ResultCelebration: View {
+    let session: GameSession
     let driver: Driver?
     let isChampion: Bool
     let points: Int
@@ -12,7 +13,7 @@ struct ResultCelebration: View {
     let availableHeight: CGFloat
     let onNextRound: () -> Void
     let onExit: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { session.comfortable }
     @State private var startedAt = Date.now
     @State private var settled = false
 
@@ -45,6 +46,7 @@ struct ResultCelebration: View {
                         winnerCopy
                         ranking
                     }
+                    RaceReplay(session: session)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 2)

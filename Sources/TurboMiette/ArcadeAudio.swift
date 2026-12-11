@@ -7,7 +7,7 @@ import TurboMietteCore
 @MainActor
 final class ArcadeAudio {
     enum Effect: CaseIterable {
-        case collision, boost, countdown, go, elimination, finish, win, champion, firework
+        case collision, boost, countdown, go, elimination, finish, win, champion, firework, missedGate, turboReady, finalStraight
     }
 
     private let engine = AVAudioEngine()
@@ -15,10 +15,17 @@ final class ArcadeAudio {
     private var fadingMusic: AVAudioPlayer?
     private var finalLap = false
     private var playingFinalLap: Bool?
-    private let tires = AVAudioPlayerNode()
-    private let tireFilter = AVAudioUnitEQ(numberOfBands: 1)
-    private let motor = AVAudioPlayerNode()
-    private let motorRate = AVAudioUnitVarispeed()
+    private final class VehicleBus {
+        let tires = AVAudioPlayerNode()
+        let tireFilter = AVAudioUnitEQ(numberOfBands: 1)
+        let motor = AVAudioPlayerNode()
+        let motorRate = AVAudioUnitVarispeed()
+        let mixer = AVAudioMixerNode()
+    }
+    private let vehicles: [VehicleBus]
+    private var preferences = ArcadePreferences()
+    private var musicGain: Float { preferences.music * (preferences.night ? 0.11 : 0.17) }
+    private var lastCollision = Date.distantPast
     private let voices = (0..<4).map { _ in AVAudioPlayerNode() }
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     private let logger = Logger(subsystem: "fr.pieper.turbomiette", category: "Audio")
@@ -33,7 +40,16 @@ final class ArcadeAudio {
     private var lastStartAttempt = Date.distantPast
     private let trackID: String
 
-    init(trackID: String = "breakfast") { self.trackID = trackID }
+    init(trackID: String = "breakfast", duel: Bool = false) {
+        self.trackID = trackID
+        vehicles = duel ? [VehicleBus(), VehicleBus()] : [VehicleBus()]
+    }
+
+    func apply(_ preferences: ArcadePreferences) {
+        self.preferences = preferences
+        music?.volume = musicGain
+        if prepared { engine.mainMixerNode.outputVolume = 0.72 * preferences.effects }
+    }
 
     private func startMusic() {
         let name = trackID + (finalLap ? "-final" : "")
@@ -56,7 +72,7 @@ final class ArcadeAudio {
             }
             next.volume = 0
             next.play()
-            next.setVolume(0.17, fadeDuration: 0.10)
+            next.setVolume(musicGain, fadeDuration: 0.10)
             music = next
             playingFinalLap = finalLap
         } catch { logger.error("Score unavailable: \(error.localizedDescription, privacy: .public)") }
@@ -79,25 +95,44 @@ final class ArcadeAudio {
         endPlayback()
     }
 
-    func update(speed: Double, tireSound: TireSound, finalLap newFinalLap: Bool) {
+    func update(race: RaceEngine) {
+        let newFinalLap = race.phase != .countdown && race.racers.contains {
+            $0.isHuman && $0.completedLaps >= race.lapsToFinish - 1
+        }
         let arrangementChanged = finalLap != newFinalLap
         finalLap = newFinalLap
         guard enabled, requested else { return }
         // Recover after a headphone/device route change without spinning on a missing device.
         if !engine.isRunning, Date().timeIntervalSince(lastStartAttempt) >= 2 { beginPlayback() }
         guard engine.isRunning else { return }
-        let speed = Float(min(1, max(0, speed.isFinite ? speed : 0)))
-        tires.volume = Float(tireSound.volume)
-        tireFilter.bands[0].frequency = Float(tireSound.cutoff)
-        motorRate.rate = 0.7 + speed * 2.1
-        motor.volume = 0.018 + speed * 0.055
+        for racer in race.racers {
+            guard let index = racer.playerIndex, vehicles.indices.contains(index) else { continue }
+            let bus = vehicles[index]
+            let tireSound = TireSound(racer: racer, track: race.track, phase: race.phase)
+            let moving = race.phase == .racing && !racer.isFinished && !racer.isFalling && !racer.isEliminated
+            let speed = moving ? Float(max(0, min(1, racer.speed / 440))) : 0
+            bus.tires.volume = Float(tireSound.volume)
+            bus.tireFilter.bands[0].frequency = Float(tireSound.cutoff)
+            bus.motorRate.rate = (index == 0 ? 0.7 : 0.78) + speed * 2.1
+            bus.motor.volume = moving ? 0.018 + speed * 0.055 : 0
+        }
         if arrangementChanged { startMusic() }
     }
 
-    func play(effect: Effect) {
-        guard enabled, requested, engine.isRunning, let buffer = samples[effect] else { return }
-        let voice = voices[voiceIndex % voices.count]
-        voiceIndex += 1
+    func play(effect: Effect, player: Int? = nil) {
+        guard enabled, requested, preferences.effects > 0, engine.isRunning, let buffer = samples[effect] else { return }
+        // Keep one voice free for the race result. Repeated impacts must not drown out cues.
+        if effect == .collision {
+            let now = Date()
+            guard now.timeIntervalSince(lastCollision) >= 0.12 else { return }
+            lastCollision = now
+        }
+        let fanfare = effect == .win || effect == .champion
+        let voice = fanfare ? voices[3] : voices[voiceIndex % 3]
+        if !fanfare { voiceIndex = (voiceIndex + 1) % 3 }
+        let loud = fanfare || effect == .firework || effect == .collision || effect == .elimination
+        voice.volume = preferences.night ? (loud ? 0.11 : 0.24) : 0.35
+        voice.pan = vehicles.count == 2 ? (player == 0 ? -0.5 : player == 1 ? 0.5 : 0) : 0
         voice.stop()
         voice.scheduleBuffer(buffer)
         voice.play()
@@ -105,26 +140,32 @@ final class ArcadeAudio {
 
     private func prepare() {
         guard !prepared else { return }
-        engine.attach(tires)
-        engine.attach(motor)
-        engine.attach(tireFilter)
-        engine.attach(motorRate)
-        let band = tireFilter.bands[0]
-        band.filterType = .lowPass
-        band.frequency = 400
-        band.bypass = false
-        engine.connect(tires, to: tireFilter, format: format)
-        engine.connect(tireFilter, to: engine.mainMixerNode, format: format)
-        engine.connect(motor, to: motorRate, format: format)
-        engine.connect(motorRate, to: engine.mainMixerNode, format: format)
+        for (index, bus) in vehicles.enumerated() {
+            engine.attach(bus.tires)
+            engine.attach(bus.motor)
+            engine.attach(bus.tireFilter)
+            engine.attach(bus.motorRate)
+            engine.attach(bus.mixer)
+            let band = bus.tireFilter.bands[0]
+            band.filterType = .lowPass
+            band.frequency = 400
+            band.bypass = false
+            engine.connect(bus.tires, to: bus.tireFilter, format: format)
+            engine.connect(bus.tireFilter, to: bus.mixer, format: format)
+            engine.connect(bus.motor, to: bus.motorRate, format: format)
+            engine.connect(bus.motorRate, to: bus.mixer, format: format)
+            engine.connect(bus.mixer, to: engine.mainMixerNode, format: format)
+            bus.mixer.pan = vehicles.count == 2 ? (index == 0 ? -0.52 : 0.52) : 0
+            bus.mixer.outputVolume = vehicles.count == 2 ? 0.68 : 1
+            bus.tires.volume = 0
+            bus.motor.volume = 0
+        }
         for voice in voices {
             engine.attach(voice)
             engine.connect(voice, to: engine.mainMixerNode, format: format)
             voice.volume = 0.35
         }
-        tires.volume = 0
-        motor.volume = 0.02
-        engine.mainMixerNode.outputVolume = 0.72
+        engine.mainMixerNode.outputVolume = 0.72 * preferences.effects
         var seed: UInt32 = 0x7AB1
         tireBuffer = makeBuffer(seconds: 0.75) { _, _ in
             seed = 1664525 &* seed &+ 1013904223
@@ -151,13 +192,15 @@ final class ArcadeAudio {
             #endif
             engine.prepare()
             try engine.start()
-            tires.stop()
-            motor.stop()
-            if let tireBuffer { tires.scheduleBuffer(tireBuffer, at: nil, options: [.loops]) }
-            if let motorBuffer { motor.scheduleBuffer(motorBuffer, at: nil, options: [.loops]) }
-            tires.play()
+            for bus in vehicles {
+                bus.tires.stop()
+                bus.motor.stop()
+                if let tireBuffer { bus.tires.scheduleBuffer(tireBuffer, at: nil, options: [.loops]) }
+                if let motorBuffer { bus.motor.scheduleBuffer(motorBuffer, at: nil, options: [.loops]) }
+                bus.tires.play()
+                bus.motor.play()
+            }
             if let music, playingFinalLap == finalLap { music.play() } else { startMusic() }
-            motor.play()
         } catch {
             if !reportedFailure {
                 logger.error("Audio unavailable: \(error.localizedDescription, privacy: .public)")
@@ -169,8 +212,11 @@ final class ArcadeAudio {
     private func endPlayback() {
         music?.pause()
         fadingMusic?.stop(); fadingMusic = nil
-        tires.stop()
-        motor.stop()
+        guard prepared else { return }
+        for bus in vehicles {
+            bus.tires.stop()
+            bus.motor.stop()
+        }
         voices.forEach { $0.stop() }
         engine.stop()
         #if os(iOS) || os(tvOS)
@@ -209,6 +255,8 @@ final class ArcadeAudio {
         case .win: duration = 1.3
         case .champion: duration = 2.4
         case .firework: duration = 1.2
+        case .missedGate, .turboReady: duration = 0.25
+        case .finalStraight: duration = 0.42
         }
         var noise: UInt32 = 0xC0FF_EE
         return makeBuffer(seconds: duration) { time, _ in
@@ -247,6 +295,12 @@ final class ArcadeAudio {
                     ? [72, 76, 79].reduce(0.0) { $0 + sin(time * 2 * .pi * frequency($1)) * 0.09 }
                     : sin(time * 2 * .pi * frequency(note - 12)) * 0.15
                 value = (melody + harmony) * articulation
+            case .missedGate, .turboReady, .finalStraight:
+                let tones = effect == .missedGate ? [72, 65] : effect == .turboReady ? [79, 86] : [72, 76, 79]
+                let position = time / duration * Double(tones.count)
+                let index = min(tones.count - 1, Int(position))
+                let beat = sin(Double.pi * (position - Double(index)))
+                value = sin(time * 2 * .pi * frequency(tones[index])) * beat * 0.52
             case .firework:
                 // A light rocket whistle and a soft, short crackling bouquet.
                 // Its level stays below the fanfare; no recording is required.

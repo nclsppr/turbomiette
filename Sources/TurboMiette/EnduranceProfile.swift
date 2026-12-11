@@ -29,8 +29,9 @@ final class EnduranceProfile {
             }
         }
         let footprint = result == KERN_SUCCESS ? Int(vm.phys_footprint >> 20) : -1
-        let stats = String(format: "fps=%.2f p95_ms=%.2f", Double(intervals.count) / elapsed, sorted[Int(Double(sorted.count - 1) * 0.95)])
-        let line = "TM_PROFILE track=\(engine.track.id) phase=\(engine.phase.rawValue) \(stats) footprint_mib=\(footprint) thermal=\(ProcessInfo.processInfo.thermalState.rawValue)\n"
+        let stats = String(format: "fps=%.2f p95_ms=%.2f", Double(intervals.count) / elapsed, sorted[(sorted.count * 95 - 1) / 100])
+        let p99 = String(format: "%.2f", sorted[(sorted.count * 99 - 1) / 100])
+        let line = "TM_PROFILE track=\(engine.track.id) phase=\(engine.phase.rawValue) \(stats) footprint_mib=\(footprint) thermal=\(ProcessInfo.processInfo.thermalState.rawValue) p99_ms=\(p99)\n"
         FileHandle.standardOutput.write(Data(line.utf8))
         elapsed = 0
         intervals.removeAll(keepingCapacity: true)

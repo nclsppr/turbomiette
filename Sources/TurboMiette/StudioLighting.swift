@@ -137,6 +137,16 @@ enum StudioLighting {
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { source in
                 guard var surface = source as? PhysicallyBasedMaterial else { return source }
+                // Hosted simulators have timed out in Metal even without shadows.
+                // Keep geometry, tint, textures and double-sided leaves, while
+                // removing the per-fragment lighting pass on opaque models.
+                if case .opaque = surface.blending {
+                    var flat = UnlitMaterial()
+                    flat.color = .init(tint: surface.baseColor.tint, texture: surface.baseColor.texture)
+                    if case .none = surface.faceCulling { flat.faceCulling = .none }
+                    if case .front = surface.faceCulling { flat.faceCulling = .front }
+                    return flat
+                }
                 surface.normal = defaultNormal
                 surface.roughness = .init(floatLiteral: max(0.55, surface.roughness.scale))
                 surface.clearcoat = .init(floatLiteral: 0)

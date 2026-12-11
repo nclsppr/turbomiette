@@ -87,7 +87,12 @@ struct MainMenu: View {
     @State private var showHelp = false
     @State private var session: GameSession?
     @AppStorage("soundEnabled") private var soundEnabled = true
-    @AppStorage("championshipWins") private var wins = 0
+    @State private var primary = LocalPlayer.one
+    @State private var secondary = LocalPlayer.two
+    @State private var careerPage: CareerPage?
+    @State private var afterDismiss: CareerStart?
+    @State private var showSettings = false
+    private var wins: Int { LocalCareer.shared.familyCups }
     @AppStorage("raceCameraMode") private var cameraPreference = RaceCameraMode.overview.rawValue
     @Environment(\.scenePhase) private var scenePhase
 
@@ -99,7 +104,7 @@ struct MainMenu: View {
     var body: some View {
         Group {
             if let session {
-                RaceScreen(session: session, onExit: { page = 1; self.session = nil }, onWin: { wins += 1 },
+                RaceScreen(session: session, onExit: { page = 1; self.session = nil },
                            restart: { session.stop(); startRace(demo: session.demo) })
                     .id(session.id)
             } else {
@@ -107,7 +112,8 @@ struct MainMenu: View {
                 TVGarage(selected: $selected, secondSelected: $secondSelected, duo: $duo,
                          raceMode: $raceMode, selectedTrack: $selectedTrack, spicy: $spicy,
                          cameraPreference: $cameraPreference, soundEnabled: $soundEnabled,
-                         showBoard: $showBoard, wins: wins, start: { startRace() })
+                         showBoard: $showBoard, showSettings: $showSettings, careerPage: $careerPage,
+                         primary: primary, wins: wins, start: { startRace() })
                 #else
                 GeometryReader { geometry in
                     let compact = geometry.size.height < 560
@@ -142,6 +148,13 @@ struct MainMenu: View {
             }
         }
         .sheet(isPresented: $showBoard) { OnlineBoardSheet(track: chosenTrack, difficulty: spicy ? .spicy : .picnic) }
+        .sheet(isPresented: $showSettings) { ArcadeSettings() }
+        .sheet(item: $careerPage, onDismiss: launchSelection) { page in
+            CareerCenter(page: page, first: $primary, second: $secondary, driver: Driver.roster[selected]) {
+                afterDismiss = $0
+                careerPage = nil
+            }
+        }
         .task { await OnlineRecords.shared.retryPending() }
         #if !os(tvOS)
         .sheet(isPresented: $showHelp) { help }
@@ -159,7 +172,9 @@ struct MainMenu: View {
             if args.contains("--free-laps") { raceMode = .freeLaps }
             if args.contains("--time-trial") { raceMode = .timeTrial }
             if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
-            if args.contains("--race") && session == nil { startRace(demo: args.contains("--demo")) }
+            if args.contains("--race") && session == nil {
+                startRace(demo: args.contains("--demo"), chapter: args.contains("--grand-prix") ? chosenTrack.id : nil)
+            }
             if args.contains("--garage") { page = 1 }
             if args.contains("--track") { page = 2 }
         }
@@ -184,6 +199,15 @@ struct MainMenu: View {
                     .font(.system(.caption, design: .rounded).weight(.black)).tracking(1)
                     .foregroundStyle(Palette.paper.opacity(0.7))
             }
+            Button { careerPage = .chapters } label: {
+                Label("Grand Prix", systemImage: "flag.checkered")
+                    .font(.system(.subheadline, design: .rounded).weight(.black))
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .foregroundStyle(Palette.ink).background(Palette.yellow, in: Capsule())
+            }.buttonStyle(.plain).accessibilityIdentifier("grandPrix")
+            roundButton("trophy.fill", label: "Profils et palmarès") { careerPage = .profiles }
+                .accessibilityIdentifier("localProfiles")
+            roundButton("slider.horizontal.3", label: "Réglages") { showSettings = true }
             roundButton(soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill", label: soundEnabled ? "Couper le son" : "Activer le son") { soundEnabled.toggle() }
             roundButton("questionmark", label: "Comment jouer") { showHelp = true }
         }
@@ -232,7 +256,7 @@ struct MainMenu: View {
         VStack(alignment: .leading, spacing: compact ? 12 : 20) {
             HStack(alignment: .center, spacing: 18) {
                 VStack(alignment: .leading, spacing: 3) {
-                    eyebrow("LE CASTING DES MAUVAISES EXCUSES")
+                    eyebrow(primary.rawValue + " · " + LocalCareer.shared.history(primary).badge.uppercased())
                     Text("Choisis ton phénomène.")
                         .font(.system(size: compact ? 25 : 38, weight: .black, design: .rounded).italic())
                         .lineLimit(1).minimumScaleFactor(0.75)
@@ -254,6 +278,10 @@ struct MainMenu: View {
                     Spacer(minLength: 0)
                     if !compact { Text("MÊME ÉCRAN. PAS LES MÊMES EXCUSES.").font(.system(.caption2, design: .rounded).weight(.black)) }
                 }
+            }
+            if !LocalCareer.shared.resumes(for: primary).isEmpty {
+                Button("Reprendre une épreuve") { careerPage = .profiles }
+                    .accessibilityIdentifier("resumeMenuButton")
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 8 : 12), count: width > 650 ? Driver.roster.count : 3), spacing: 12) {
                 ForEach(Array(Driver.roster.enumerated()), id: \.offset) { index, driver in
@@ -487,11 +515,53 @@ struct MainMenu: View {
 
     #endif
 
-    private func startRace(demo: Bool = false) {
+    private func launchSelection() {
+        guard let action = afterDismiss else { return }
+        afterDismiss = nil
+        switch action {
+        case .chapter(let id): startRace(chapter: id)
+        case .resume(let save): startRace(save: save)
+        }
+    }
+
+    private func startRace(demo: Bool = false, chapter: String? = nil, save: SavedCup? = nil) {
         let args = ProcessInfo.processInfo.arguments
         let preferredMode = args.contains("--cockpit") ? RaceCameraMode.cockpit
             : args.contains("--overview") ? .overview : RaceCameraMode(rawValue: cameraPreference) ?? .overview
-        session = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic, sound: soundEnabled, demo: demo, secondDriver: duo ? Driver.roster[secondSelected] : nil, track: chosenTrack, cameraMode: preferredMode, mode: raceMode)
+        let restored = save.flatMap { RaceEngine(resuming: $0.state) }
+        if let save {
+            guard let restored, let lead = save.players.first,
+                  let driverIndex = Driver.roster.firstIndex(where: { $0.id == save.state.driverIDs.first }) else { return }
+            primary = lead
+            secondary = save.players.count == 2 ? save.players[1] : (lead == .one ? .two : .one)
+            selected = driverIndex
+            duo = save.players.count == 2
+            if duo, let second = Driver.roster.firstIndex(where: { $0.id == save.state.driverIDs[1] }) {
+                secondSelected = second
+            }
+            raceMode = restored.mode
+            spicy = restored.difficulty == .spicy
+            let firstTrack = restored.mode.itinerary.first ?? restored.track
+            selectedTrack = tracks.firstIndex(where: { $0.id == firstTrack.id }) ?? 0
+            selectingSecond = false
+        }
+        let track = restored?.track ?? tracks.first(where: { $0.id == chapter }) ?? chosenTrack
+        let duel = duo && chapter == nil
+        let next = GameSession(driver: Driver.roster[selected], difficulty: spicy ? .spicy : .picnic,
+                               sound: soundEnabled, demo: demo, secondDriver: duel ? Driver.roster[secondSelected] : nil,
+                               track: track, cameraMode: preferredMode, mode: chapter == nil ? raceMode : .freeLaps,
+                               grandPrix: chapter != nil, resume: restored, guest: primary == .guest)
+        var advance: (() -> Void)?
+        if let chapter, let index = GrandPrixChapter.all.firstIndex(where: { $0.trackID == chapter }),
+           GrandPrixChapter.all.indices.contains(index + 1) {
+            let nextID = GrandPrixChapter.all[index + 1].trackID
+            advance = {
+                session?.stop()
+                startRace(demo: demo, chapter: nextID)
+            }
+        }
+        next.career = CareerRun(players: duel ? [primary, secondary] : [primary], resume: save, advance: advance)
+        session = next
     }
 
     #if !os(tvOS)
