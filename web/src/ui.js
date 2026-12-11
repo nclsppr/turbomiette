@@ -124,6 +124,7 @@ function finish(s) {
 function renderState(s) {
   lastState = s; if (!racing) return;
   race.dataset.backend = s.backend;
+  race.dataset.camera = selectedCamera;
   const trial = byId('mode').value === 'timeTrial';
   byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
   byId('hud-lap').textContent = 'Tour ' + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);

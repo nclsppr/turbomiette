@@ -9,15 +9,26 @@ async function fetchRaceEngine() {
     // Serve a small, streamable payload even on static hosts that do not compress Wasm.
     const response = await fetch(new URL('race.wasm.gz', root));
     if (response.ok && response.body) {
-      return new Response(response.body.pipeThrough(new DecompressionStream('gzip')),
-        {headers: {'Content-Type': 'application/wasm'}});
+      // Some static servers mark .gz as Content-Encoding: gzip. Fetch already
+      // unwraps that transport encoding, while others serve the gzip file itself.
+      const [probe, body] = response.body.tee();
+      const reader = probe.getReader();
+      let firstByte;
+      while (firstByte === undefined) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        firstByte = value[0];
+      }
+      void reader.cancel();
+      const stream = firstByte === 0x1f ? body.pipeThrough(new DecompressionStream('gzip')) : body;
+      return new Response(stream, {headers: {'Content-Type': 'application/wasm'}});
     }
   }
   return fetch(new URL('race.wasm', root));
 }
 
 export async function initializeGame(canvas, { onState = () => {}, onError = () => {} } = {}) {
-  const wasm = createEngine(await fetchRaceEngine());
+  const wasm = fetchRaceEngine().then(createEngine);
   const [engine, view] = await Promise.all([wasm, makeRaceRenderer(canvas)]);
   const demo = new URLSearchParams(location.search).get('demo') === '1';
   const audio = raceAudio(), motion = matchMedia('(prefers-reduced-motion: reduce)');

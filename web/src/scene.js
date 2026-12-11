@@ -49,6 +49,22 @@ function disposeTree(root) {
   textures.forEach(texture => { texture.dispose(); texture.source?.data?.close?.(); });
 }
 
+function contactMaterial() {
+  const size = 32, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r2 = ((x + .5 - size / 2) / (size / 2)) ** 2 + ((y + .5 - size / 2) / (size / 2)) ** 2;
+      const i = 4 * (y * size + x);
+      pixels.fill(255, i, i + 3);
+      pixels[i + 3] = 155 * Math.max(0, 1 - r2) ** 2;
+    }
+  }
+  const map = new T.DataTexture(pixels, size, size);
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return new T.MeshBasicMaterial({ color: '#202540', map, transparent: true, depthWrite: false });
+}
+
 function cockpitParts(model) {
   let wheel;
   const lamps = [];
@@ -74,13 +90,15 @@ async function raceAssets(state, cameraMode) {
 }
 
 export async function makeRaceRenderer(canvas) {
-  const forceWebGL = new URLSearchParams(location.search).get('renderer') === 'webgl2';
+  const query = new URLSearchParams(location.search);
+  const forceWebGL = query.get('renderer') === 'webgl2';
+  let lightProfile = query.get('quality') === 'low';
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL,
     powerPreference: 'high-performance' });
   await renderer.init();
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .92;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lightProfile;
   renderer.shadowMap.type = T.PCFShadowMap;
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   const perspective = new T.PerspectiveCamera(72, 1, .015, 90);
@@ -89,7 +107,7 @@ export async function makeRaceRenderer(canvas) {
   let previousEyeHeight, slowSeconds = 0, pixelRatio = 1;
   const mobile = matchMedia('(pointer:coarse)').matches;
   const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
-  pixelRatio = maxRatio;
+  pixelRatio = lightProfile ? Math.min(1, maxRatio) : maxRatio;
   renderer.setPixelRatio(pixelRatio);
   const target = new T.Vector3(), look = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1), turn = new T.Quaternion();
   function resize() {
@@ -120,7 +138,7 @@ export async function makeRaceRenderer(canvas) {
     scene.environment = studioEnvironment(state.track);
     scene.environmentIntensity = .85;
     const keyLight = new T.DirectionalLight(state.track === 'garage-workshop' ? '#ffe2ba' : '#fff1db', 2.0);
-    keyLight.castShadow = true;
+    keyLight.castShadow = !lightProfile;
     keyLight.shadow.mapSize.set(1024, 1024);
     Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
     keyLight.shadow.bias = -.0004; keyLight.shadow.normalBias = .018;
@@ -134,6 +152,7 @@ export async function makeRaceRenderer(canvas) {
     });
     scene.add(track);
     const cars = new Map();
+    const shade = contactMaterial(), patch = new T.PlaneGeometry(.72, .46);
     for (const racer of state.racers) {
       const object = models.get(racer.id);
       const wheels = [], brakes = [], jets = [], heads = [];
@@ -152,7 +171,11 @@ export async function makeRaceRenderer(canvas) {
       }
       root.add(suspension);
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
-      cars.set(racer.id, { pose, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
+      const contact = new T.Mesh(patch, shade);
+      contact.rotation.order = 'YXZ';
+      contact.rotation.x = -Math.PI / 2;
+      scene.add(contact);
+      cars.set(racer.id, { pose, contact, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false });
     }
     // A compact marker keeps the human car visible below the dollhouse/garage roof.
     const marker = new T.Mesh(new T.RingGeometry(.29, .317, 40), new T.MeshBasicMaterial({
@@ -196,6 +219,9 @@ export async function makeRaceRenderer(canvas) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
       car.pose.position.set(racer.x / 100, racer.height, -racer.y / 100);
+      car.contact.visible = car.pose.visible && !racer.falling;
+      car.contact.position.set(car.pose.position.x, racer.height - racer.jumpHeight * .65 + .009, car.pose.position.z);
+      car.contact.rotation.y = racer.heading;
       car.pose.rotation.set(reduced ? 0 : racer.drift * .055, racer.heading,
         racer.pitch + (racer.falling && !reduced ? state.roundTime * 6 : 0), 'YZX');
       const elapsed = Math.min(dt, .1), airborne = racer.jumpHeight > .02;
@@ -242,9 +268,19 @@ export async function makeRaceRenderer(canvas) {
       overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
     }
     renderer.render(scene, driverView ? perspective : overview);
-    if (dt > .026 && dt < .15) slowSeconds += dt; else slowSeconds = Math.max(0, slowSeconds - dt * .3);
-    if (slowSeconds > 2 && pixelRatio > .8) {
-      pixelRatio = Math.max(.8, pixelRatio * .85); renderer.setPixelRatio(pixelRatio); slowSeconds = 0;
+    const threshold = pixelRatio > .8 ? 1 / 41 : 1 / 27;
+    if (dt > threshold) slowSeconds += Math.min(dt, .1);
+    else slowSeconds = Math.max(0, slowSeconds - dt * .7);
+    if (slowSeconds > 2) {
+      slowSeconds = 0;
+      if (pixelRatio > .8) {
+        pixelRatio = Math.max(.8, pixelRatio * .85);
+        renderer.setPixelRatio(pixelRatio);
+      } else if (!lightProfile) {
+        lightProfile = true;
+        keyLight.castShadow = false;
+        renderer.shadowMap.enabled = false;
+      }
     }
   }
   return { backend, load, draw, clear, setCamera, setGhost(value) { withGhost = !!value; },

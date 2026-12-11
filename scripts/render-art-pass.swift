@@ -16,11 +16,19 @@ struct RenderArtPass {
     static let width = 1600, height = 1000
     static let dt = 1.0 / 60.0
     static let warmup = 8, measured = 32
-    static var capturesOnly: Bool { CommandLine.arguments.count > 2 && CommandLine.arguments[2] == "captures-only" }
+    static let drivingProof = CommandLine.arguments.dropFirst(2).first == "driving-proof"
+    static var capturesOnly: Bool { drivingProof || CommandLine.arguments.dropFirst(2).first == "captures-only" }
+    static let proofViews: Set<String> = [
+        "kitchen-overhead-start", "kitchen-cockpit-passage",
+        "bedroom-overhead-start", "bedroom-cockpit-ramp",
+        "garage-overhead-passage", "garage-cockpit-passage"
+    ]
     static var concurrentWork: Bool { ProcessInfo.processInfo.environment["ART_PASS_CONCURRENT_WORK"] == "1" }
     static var variant: String {
         #if ART_PASS_BASELINE
         "baseline"
+        #elseif ART_PASS_REFERENCE
+        "reference"
         #else
         "candidate"
         #endif
@@ -98,6 +106,7 @@ struct RenderArtPass {
 
         func capture(_ label: String, camera: Entity, metadata: [String: Any],
                      sceneSync: () -> Void = {}) async throws {
+            if drivingProof && !proofViews.contains(label) && !label.hasSuffix("-front-three-quarter") { return }
             var scene: [Double] = [], callback: [Double] = [], endToEnd: [Double] = []
             for frame in 0..<(capturesOnly ? warmup : warmup + measured) {
                 let start = DispatchTime.now().uptimeNanoseconds
@@ -140,7 +149,7 @@ struct RenderArtPass {
                 "physicsHz": 120, "replayUpdateHz": 60, "seed": 42,
                 "startedAt": ISO8601DateFormatter().string(from: startedAt),
                 "finishedAt": ISO8601DateFormatter().string(from: Date()),
-                "mode": capturesOnly ? "captures-only" : "benchmark",
+                "mode": drivingProof ? "driving-proof" : (capturesOnly ? "captures-only" : "benchmark"),
                 "concurrentWork": concurrentWork, "measurementSuppressed": capturesOnly,
                 "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
                 "thermalStateAtCompletion": String(describing: ProcessInfo.processInfo.thermalState),
@@ -148,10 +157,14 @@ struct RenderArtPass {
                 "measurement": capturesOnly ? "Preview captures only; benchmark measurements deliberately suppressed." : "Monotonic wall-clock submission to RealityRenderer completion callback. Separate scene-sync and end-to-end timings. This is not display FPS, an isolated GPU timestamp, or a physical-device measurement.",
                 "snapshotPolicy": capturesOnly ? "8 unmeasured warmup render submissions per still, physics frozen." : "40 render submissions per still: 8 warmup, 32 measured. Core physics is frozen; normal cases sync the production scene at dt=0. Native panorama and car showcase cases keep their explicit framing fixed.",
                 "scope": "Native production geometry, cameras, lighting and finish effects. SwiftUI, audio, display compositor, user input latency and physical-device performance are outside this harness.",
-                "videoWarmup": ["warmupCount": variant == "candidate" ? 8 : 0,
+                "videoWarmup": ["warmupCount": variant == "baseline" ? 0 : 8,
                     "renderDtSeconds": 0, "effectsOnlyAdvanceSeconds": 0, "physicsAdvanceSeconds": 0,
                     "policy": "Before clip t0, settle the offscreen renderer with eight submissions at the exact frozen production pose. Diagnostic-t0 preserves the first-submission artifact and all eight identical states; the renderer's internal cause is not established."],
                 "captures": captures, "replays": replays, "videoFrames": videoFrames]
+            if drivingProof {
+                manifest["videoWarmup"] = ["warmupCount": warmup, "replayStartFrame": 264, "replayStride": 3,
+                    "policy": "Continuous production cockpit, deterministic steering. Eight submissions at the first pose, then one frame per three 60 Hz simulation updates."]
+            }
             #if MATERIAL_CAPTURE
             manifest["surfacePacks"] = ["loaded": SurfaceMaterials.loadedKinds.map(\.rawValue).sorted(),
                 "requested": SurfaceMaterials.requestedKinds.map(\.rawValue).sorted(),
@@ -182,6 +195,7 @@ struct RenderArtPass {
             throw Failure.contract("Every surface pack must be requested and loaded; no silent procedural fallback")
         }
         #endif
+        if drivingProof { try await captureDrivingClip(pass) }
         try pass.finish()
         print("Native art pass complete: \(pass.captures.count) stills, \(pass.videoFrames.count) motion frames")
     }
@@ -332,7 +346,10 @@ struct RenderArtPass {
             throw Failure.contract("Human finish event did not launch production fireworks: \(name)")
         }
         let frozenRoundTime = engine.roundTime, frozenPosition = player.position
-        if name == "kitchen" {
+        if drivingProof {
+            // All three races have already finished normally. The moving clip gets
+            // its own race and camera, without any intervening showcase views.
+        } else if name == "kitchen" {
             world.cameraMode = .cockpit; world.sync(engine: engine, dt: 0)
             let frozenCameraPosition = world.camera.position
             let frozenCameraOrientation = world.camera.orientation.vector
@@ -377,9 +394,42 @@ struct RenderArtPass {
         pass.replays.append(["track": track.id, "finished": player.isFinished,
             "finishEvent": finishEvent, "eventsDrainedByKind": eventCounts,
             "replayFrames": replayFrame, "roundTimeSeconds": engine.roundTime,
-            "completedLaps": player.completedLaps, "views": captured.sorted(),
-            "fireworkPolicy": variant == "baseline" ? "Skipped: pre-art production snapshot" : "Real human finishedRacer event; 1.3 s effects-only advance, physics frozen"])
+            "completedLaps": player.completedLaps, "views": drivingProof ? pass.captures.filter { $0["track"] as? String == track.id }.compactMap { $0["file"] as? String } : captured.sorted(),
+            "fireworkPolicy": drivingProof ? "Finish checked; clip follows a separate moving race." : variant == "baseline" ? "Skipped: pre-art production snapshot" : "Real human finishedRacer event; 1.3 s effects-only advance, physics frozen"])
         print("REPLAY \(name): genuine finish at \(engine.roundTime) s, \(captured.count) views")
+    }
+
+    static func captureDrivingClip(_ pass: Pass) async throws {
+        let engine = RaceEngine(player: Driver.roster[6], difficulty: .picnic, seed: 42, track: .standard)
+        let world = RaceWorld()
+        world.cameraMode = .cockpit
+        world.build(engine: engine)
+        world.resize(size: CGSize(width: width, height: height), engine: engine)
+        pass.install(root: world.root, camera: world.camera)
+        await StudioLighting.prepareEnvironment(on: world.root)
+        world.prepareCockpitLighting()
+        for frame in 1...501 {
+            guard let player = engine.player else { throw Failure.contract("Missing cockpit driver") }
+            engine.update(dt: dt, input: engine.demoInput(for: player.id))
+            world.sync(engine: engine, dt: dt)
+            for event in engine.drainEvents() { _ = world.effect(event: event, engine: engine) }
+            guard frame >= 264, (frame - 264).isMultiple(of: 3) else { continue }
+            if frame == 264 {
+                for _ in 0..<warmup { _ = try await pass.draw(delta: 0) }
+            }
+            _ = try await pass.draw(delta: 3 * dt)
+            let index = (frame - 264) / 3
+            let file = String(format: "driving-frames/frame-%03d.png", index)
+            let digest = try pass.save(file)
+            let current = engine.player!
+            pass.videoFrames.append(["frame": index, "file": file, "sha256": digest, "replayFrame": frame,
+                "positionCore": [current.position.x, current.position.y], "headingRadians": current.heading,
+                "roundTimeSeconds": engine.roundTime, "passedCheckpoints": current.passedCheckpoints,
+                "cameraMode": world.effectiveCameraMode.rawValue])
+        }
+        guard pass.videoFrames.count == 80, engine.player!.passedCheckpoints > 0 else {
+            throw Failure.contract("Driving clip did not cover the approach to the first gate")
+        }
     }
 
     static func captureCar(driver: Driver, pass: Pass) async throws {

@@ -14,7 +14,13 @@ art_sources=(Sources/TurboMiette/{ArtTexture,BedroomArt,CockpitArt,FirstPersonTr
 xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 -parse-as-library -D RACE_RENDER_CAPTURE -D WEB_ASSET_EXPORT \
     -target "$arch-apple-macos15.0" -I "$cache" -L "$cache" -lTurboMietteCore \
     -Xlinker -rpath -Xlinker "$cache" "${art_sources[@]}" scripts/export-web-models.swift -o "$cache/export"
-destination="${1:-web/public/models}"
+target="${1:-web/public/models}"
+mkdir -p "$target"
+# Build the complete release beside its destination so an invalid export
+# cannot leave mixed generations of textures, meshes or cockpit pivots.
+release="$(mktemp -d "$(dirname "$target")/.turbo-model-export.XXXXXX")"
+destination="$release/models"
+trap 'if [[ -d "$release/previous" && ! -e "$target" ]]; then mv "$release/previous" "$target"; fi; rm -rf "$release"' EXIT
 "$cache/export" "$cache/raw"
 mkdir -p "$destination"/{tracks,cars,cockpits,textures}
 # Only resources referenced by a released GLB are copied, after optimization.
@@ -58,3 +64,12 @@ for filename in sorted(used):
     shutil.copyfile(source/'textures'/filename, output/'textures'/filename)
 print(f'Validated models, preserved pivots and {len(used)} shared material maps.')
 PYTHON
+
+# Preserve non-generated entries in a caller-supplied output directory.
+for extra in "$target"/* "$target"/.[!.]* "$target"/..?*; do
+    [[ -e "$extra" || -L "$extra" ]] || continue
+    case "$(basename "$extra")" in tracks|cars|cockpits|textures) continue ;; esac
+    cp -a "$extra" "$destination/"
+done
+mv "$target" "$release/previous"
+mv "$destination" "$target"

@@ -2,6 +2,12 @@ name: Turbo Miette Web
 on:
   push:
     branches: [main]
+    paths:
+      - "web/**"
+      - "Sources/TurboMietteCore/**"
+      - "Tests/TurboMietteCoreTests/**"
+      - "Package.swift"
+      - ".github/workflows/pages.yml"
   pull_request:
   workflow_dispatch:
 

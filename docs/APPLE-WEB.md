@@ -19,7 +19,7 @@ Sur macOS, `scripts/export-web-models.sh` construit les trois pièces, les huit 
 
 ## Reproduire le site
 
-Utiliser Node 24, le compilateur Swift 6.4.3 distribué par Swift.org et le SDK WebAssembly correspondant. La [procédure CI](../.github/workflows/pages.yml) fixe le téléchargement et son empreinte. Les GLB issus de l’export macOS sont versionnés pour permettre la construction du site sur Linux.
+Utiliser Node 24, le compilateur Swift 6.4.3 distribué par Swift.org et le SDK WebAssembly correspondant. La [procédure CI](../.github/workflows/pages.yml) fixe le téléchargement et son empreinte. Les GLB issus de l’export macOS sont versionnés pour permettre la construction du site sur Linux. Le build produit aussi un module WebAssembly compressé avec gzip, chargé en flux continu dans les navigateurs compatibles. La passerelle encode le catalogue et les chronos avec FoundationEssentials. Une transaction IndexedDB conserve le meilleur fantôme si deux onglets terminent la même épreuve.
 
 ```sh
 npm ci --prefix web
@@ -29,7 +29,7 @@ npm --prefix web run build
 python3 -m http.server 8080 --directory web/dist
 ```
 
-Ouvrir [le site local](http://localhost:8080). Le build fonctionne aussi sous le préfixe du dépôt GitHub Pages. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
+Ouvrir [le site local](http://localhost:8080). Le build fonctionne aussi sous le préfixe du dépôt GitHub Pages. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Avec `?quality=low`, les ombres de contact situent les voitures au sol et la définition commence à un pixel par point CSS au maximum. Le profil automatique réduit la définition, puis les ombres dynamiques si le rendu reste lent. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
 
 ## Vérifier une manche
 
