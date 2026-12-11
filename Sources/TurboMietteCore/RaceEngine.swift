@@ -139,7 +139,7 @@ public final class RaceEngine {
     }
 
     public func startNextRound() {
-        if mode == .timeTrial {
+        if !mode.awardsCup {
             guard phase == .finished else { return }
         } else {
             guard phase == .roundOver else { return }
@@ -274,7 +274,7 @@ public final class RaceEngine {
         var controls = input
         controls.steering = clamped(input.steering.isFinite ? input.steering : 0, -1, 1)
         controls.throttle = clamped(input.throttle.isFinite ? input.throttle : 0, 0, 1)
-        if difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
+        if mode != .freeLaps && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
             // Straight-line stabilization only: no lookahead, obstacle avoidance or corner following.
             // A released control can correct a small wobble, never choose the next turn for the player.
             let previous = track.route[(racer.checkpoint - 1 + track.route.count) % track.route.count]
@@ -388,7 +388,7 @@ public final class RaceEngine {
         }
         updateNavigation(for: &racer)
         racer.lapProgress.advance(from: start, to: racer.position, on: track)
-        racer.progress = racer.lapProgress.distance(at: racer.position, on: track)
+        racer.progress = racer.lapProgress.distance(at: racer.position, on: track, freeLaps: mode == .freeLaps)
         racers[index] = racer
         if racer.completedLaps >= lapsToFinish {
             racers[index].isFinished = true
@@ -633,7 +633,7 @@ public final class RaceEngine {
             racer.lapProgress.prepareForGridDeparture()
         }
         racer.navigationProgress = chosenDistance
-        racer.progress = racer.lapProgress.distance(at: position, on: track)
+        racer.progress = racer.lapProgress.distance(at: position, on: track, freeLaps: mode == .freeLaps)
         racer.speed = 150
         racer.velocity = TMVector(x: cos(racer.heading), y: sin(racer.heading)) * racer.speed
         racer.isEliminated = false; racer.isFalling = false; racer.fallTime = 0; racer.fallOriginElevation = 0
@@ -679,7 +679,7 @@ public final class RaceEngine {
         guard phase == .finishing, let winner = roundWinnerID else { return }
         if mode == .championship { scores[winner, default: 0] += 1 }
         phaseTime = 0
-        if mode == .timeTrial {
+        if !mode.awardsCup {
             phase = .finished
         } else if mode == .houseCup {
             for result in results {

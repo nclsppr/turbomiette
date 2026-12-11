@@ -2,9 +2,9 @@
 
 **Petites voitures. Grand bazar.** Un jeu de course arcade en 3D pour iPhone, iPad, Mac et navigateur. Choisis l’un des huit pilotes, prends le volant d’une miniature et traverse la maison à hauteur des roues.
 
-**[Jouer dans le navigateur](https://nclsppr.github.io/turbomiette/)** · [Règles de course](docs/GAMEPLAY.md) · [Technologies et compilation web](docs/APPLE-WEB.md)
+**[Jouer dans le navigateur](https://turbomiette.com/)** · [Règles de course](docs/GAMEPLAY.md) · [Technologies et compilation web](docs/APPLE-WEB.md)
 
-Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le jeu web proposent les mêmes circuits. Les flèches dirigent la voiture, Maj freine et Espace déclenche le turbo. Pour un ordinateur moins puissant, le profil allégé réduit les ombres et la définition. [Jouer en qualité allégée](https://nclsppr.github.io/turbomiette/?quality=low)
+Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le jeu web proposent les mêmes circuits. Les flèches dirigent la voiture, Maj freine et Espace déclenche le turbo. Pour un ordinateur moins puissant, le profil allégé réduit les ombres et la définition. [Jouer en qualité allégée](https://turbomiette.com/?quality=low)
 
 ![Lola sur la ligne de départ de Turbo Miette](Resources/Art/Title/turbo-miette-title-approved.png)
 
@@ -23,6 +23,9 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 - **Championnat.** Quatre voitures, trois tours par manche. Le premier pilote à trois manches gagnées remporte la coupe.
 - **Coupe de la maison.** La même grille enchaîne cuisine, chambre et garage. Les places rapportent 4, 3, 2 et 1 points. Un abandon en rapporte zéro. La manche la plus récente départage les égalités.
 - **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Les records sont locaux au navigateur ou à l’installation Apple.
+- **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel sur Apple, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
+
+Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or de la pièce. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Illustrations des médailles](Resources/Art/Medals)
 
 Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux portes, les raccourcis sont libres. Un dérapage maîtrisé peut rendre jusqu’à 15 % de charge de turbo.
 

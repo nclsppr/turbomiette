@@ -8,7 +8,7 @@ struct ResultCelebration: View {
     let points: Int
     let round: Int
     let compact: Bool
-    let results: [RaceResult]
+    let engine: RaceEngine
     let availableHeight: CGFloat
     let onNextRound: () -> Void
     let onExit: () -> Void
@@ -82,48 +82,21 @@ struct ResultCelebration: View {
     }
 
     private var ranking: some View {
-        VStack(spacing: compact ? 3 : 6) {
-            HStack {
-                Text("CLASSEMENT")
-                Spacer()
-                Text("TEMPS")
-            }
-            .font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
-            .foregroundStyle(Palette.cyan)
-            ForEach(results) { result in
-                HStack(spacing: compact ? 6 : 10) {
-                    Text(result.rank.map(String.init) ?? "—")
-                        .font(.system(size: compact ? 13 : 16, weight: .black, design: .rounded))
-                        .foregroundStyle(result.rank == 1 ? Palette.yellow : Palette.paper)
-                        .frame(width: compact ? 14 : 22)
-                    DriverAvatar(index: result.driver.portraitIndex)
-                        .frame(width: compact ? 22 : 32, height: compact ? 22 : 32)
-                        .clipShape(Circle())
-                    Text(result.driver.name)
-                        .font(.system(size: compact ? 12 : 15, weight: .bold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 3)
-                    Text(result.isDNF ? "Non classé" : RaceTimeText.format(result.finishTime))
-                        .font(.system(size: compact ? 11 : 14, weight: .bold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(result.isDNF ? Palette.paper.opacity(0.65) : Palette.yellow)
-                }
-                .padding(.horizontal, compact ? 5 : 10).padding(.vertical, compact ? 3 : 6)
-                .background(result.rank == 1 ? Palette.electric : Palette.ink.opacity(0.3), in: RoundedRectangle(cornerRadius: 9))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(result.driver.name), \(result.rank.map { "position \($0)" } ?? "non classé"), \(RaceTimeText.format(result.finishTime))")
-                .accessibilityIdentifier("result-row-\(result.racerID)")
-            }
-        }.frame(maxWidth: .infinity)
-            .accessibilityIdentifier("raceResults")
+        RacePodium(results: engine.results, track: engine.track, mode: engine.mode,
+                   racers: engine.racers, compact: compact)
+    }
+
+    private var winnerMedal: RaceMedal? {
+        engine.results.first { $0.rank == 1 }?.medal(on: engine.track.id, mode: engine.mode)
     }
 
     private var artwork: some View {
         Group {
             if reduceMotion {
-                CelebrationArtwork(driver: driver, isChampion: isChampion, elapsed: 0, reduceMotion: true)
+                CelebrationArtwork(driver: driver, isChampion: isChampion, medal: winnerMedal, elapsed: 0, reduceMotion: true)
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: settled)) { timeline in
-                    CelebrationArtwork(driver: driver, isChampion: isChampion,
+                    CelebrationArtwork(driver: driver, isChampion: isChampion, medal: winnerMedal,
                                        elapsed: settled ? CelebrationMotion.duration(champion: isChampion) : timeline.date.timeIntervalSince(startedAt),
                                        reduceMotion: false)
                 }
@@ -221,6 +194,7 @@ enum CelebrationMotion {
 struct CelebrationArtwork: View {
     let driver: Driver?
     let isChampion: Bool
+    let medal: RaceMedal?
     let elapsed: Double
     let reduceMotion: Bool
 
@@ -253,7 +227,13 @@ struct CelebrationArtwork: View {
                         .rotationEffect(.degrees(reduceMotion ? 0 : -8 * exp(-4 * time) * sin(time * 10)))
                         .offset(x: -side * 0.07, y: -side * 0.07 + (1 - entrance) * 24)
                 }
-                BreakfastTrophy()
+                Group {
+                    if isChampion {
+                        BreakfastTrophy()
+                    } else if let medal {
+                        Image(medal.imageName).resizable().scaledToFit()
+                    }
+                }
                     .frame(width: side * 0.37, height: side * 0.45)
                     .rotationEffect(.degrees(reduceMotion ? -8 : -8 + 24 * (1 - prize)))
                     .scaleEffect(0.65 + prize * 0.35)

@@ -1,10 +1,12 @@
 import {makeMinimap} from './minimap.js';
+import {gameAssetURL} from './asset-url.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage' };
 const rules = {
   championship: 'Remporte trois manches pour gagner la coupe.',
   houseCup: 'Cuisine, chambre, garage. Marque des points dans chaque pièce.',
+  freeLaps: 'Choisis ton chemin. Franchis les portes 1, 2 et 3 puis la ligne, pendant trois tours.',
   timeTrial: 'Trois tours en solitaire pour battre ton record personnel.'
 };
 const keys = new Set(), pointers = new Map();
@@ -93,10 +95,53 @@ function leaderboard(rows) {
   for (const row of rows) { const li=document.createElement('li'); li.textContent=row; ol.append(li); }
   return ol;
 }
+function racePodium(results, circuit) {
+  const list = document.createElement('ol');
+  list.className = 'race-podium';
+  list.setAttribute('role','list');
+  list.setAttribute('aria-label','Classement de ' + circuit);
+  for (const result of results) {
+    const item = document.createElement('li');
+    const name = result.name || driverName(result.id);
+    const time = result.isDNF ? 'Abandon' : timeText(result.finishTime,2);
+    const place = result.rank ? 'Position ' + result.rank : 'Non classé';
+    item.setAttribute('aria-label', [name, place, result.medalName, time].filter(Boolean).join(', '));
+
+    const prize = document.createElement('span');
+    prize.className = 'podium-prize';
+    if (result.medal) {
+      const image = document.createElement('img');
+      image.src = gameAssetURL('./art/medals/' + result.medal + '.webp');
+      image.alt = result.medalName;
+      prize.append(image);
+      item.dataset.medal = result.medal;
+    } else {
+      prize.dataset.place = result.rank ? result.rank + 'ᵉ' : '—';
+    }
+    const details = document.createElement('span');
+    const driver = document.createElement('strong');
+    driver.textContent = name;
+    const finishTime = document.createElement('span');
+    finishTime.className = 'podium-time';
+    finishTime.textContent = time;
+    details.append(driver, ' · ', finishTime);
+    item.append(prize, details);
+    list.append(item);
+  }
+  return list;
+}
 function finish(s) {
-  const trial = byId('mode').value === 'timeTrial', house = byId('mode').value === 'houseCup';
-  const canContinue = !trial && s.phase === 'roundOver';
-  const content = [leaderboard((s.results || []).map(r => (r.name || driverName(r.id)) + ' · ' + (r.isDNF ? 'Abandon' : timeText(r.finishTime,2))))];
+  const trial = s.mode === 'timeTrial', house = s.mode === 'houseCup', free = s.mode === 'freeLaps';
+  const canContinue = s.phase === 'roundOver';
+  const content = [];
+  if (trial) {
+    content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
+  } else {
+    const circuit = catalog.tracks.find(track => track.id === s.track).name;
+    const heading = document.createElement('h3');
+    heading.textContent = circuit;
+    content.push(heading, racePodium(s.results, circuit));
+  }
   if (trial && s.recordStatus) {
     const recordText = {
       saved: 'Nouveau record personnel enregistré.',
@@ -109,14 +154,19 @@ function finish(s) {
     const delta = Number(s.checkpointDelta);
     content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
   }
-  if (!trial) {
-    const standings = house ? (s.standings || []) : Object.entries(s.scores || {}).map(([id, points])=>({id,points})).sort((a,b)=>b.points-a.points);
-    if (standings.length) content.push(paragraph('Classement général'),leaderboard(standings.map(r=>(r.name || driverName(r.id)) + ' · ' + r.points + ' pt' + (r.points>1?'s':''))));
+  if (!trial && !free && s.standings.length) {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Classement général';
+    content.push(heading);
+    if (s.phase === 'finished' && s.winnerID) {
+      content.push(paragraph(driverName(s.winnerID) + (house ? ' remporte la Coupe de la maison.' : ' remporte le championnat.')));
+    }
+    content.push(leaderboard(s.standings.map(r => (r.name || driverName(r.id)) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
   }
-  const title = trial ? 'Ton chrono' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
+  const title = trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = async () => {
     closePanel();
-    try { if (canContinue) { await engine.nextRound(); } else { await start(); } }
+    try { if (canContinue || free) { await engine.nextRound(); } else { await start(); } }
     catch (e) { raceError(e); }
   };
   showPanel('results', title, content, [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]]);
@@ -127,7 +177,7 @@ function renderState(s) {
   race.dataset.camera = selectedCamera;
   const trial = byId('mode').value === 'timeTrial';
   byId('hud-rank').textContent = trial ? 'Chrono' : s.rank === 1 ? '1ᵉʳ' : (s.rank || 1) + 'ᵉ';
-  byId('hud-lap').textContent = 'Tour ' + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
+  byId('hud-lap').textContent = (s.mode === 'freeLaps' ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,s.lap || 1) + '/' + (s.laps || 3);
   const car = s.racers[0];
   const courseTarget = (s.missedCheckpoint ? 'Porte manquée · ' : '') + (s.nextGate ? 'Porte ' + s.nextGate : 'Arrivée');
   byId('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;

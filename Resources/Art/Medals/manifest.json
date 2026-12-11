@@ -1,0 +1,40 @@
+{
+  "origin": "Créations originales pour Turbo Miette, générées avec ImageGen.",
+  "assets": [
+    {
+      "file": "breakfast-gold.png",
+      "design": "Tartine et confiture, fanion à damier.",
+      "sha256": "b54f6fdf8740cb2c49baef96e8df54142c276926b4d8921a988bf62b60166205",
+      "appleAsset": "MedalBreakfastGold",
+      "web": "art/medals/breakfast-gold.webp"
+    },
+    {
+      "file": "unicorn-bedroom-gold.png",
+      "design": "Carré de couette et tour de château miniature.",
+      "sha256": "88cba45dbdb04024c92b114bdebedf1177914680cf4467e487f7e8cb2771e293",
+      "appleAsset": "MedalBedroomGold",
+      "web": "art/medals/unicorn-bedroom-gold.webp"
+    },
+    {
+      "file": "garage-workshop-gold.png",
+      "design": "Clé et engrenage de l’atelier.",
+      "sha256": "f2ede621abcf5a39728391db91fdda680f87caa6cb7de0246243912d8a559457",
+      "appleAsset": "MedalGarageGold",
+      "web": "art/medals/garage-workshop-gold.webp"
+    },
+    {
+      "file": "silver.png",
+      "design": "Argent, chiffre 2, drapeaux et ruban bleu.",
+      "sha256": "ccc7546b8c5ad627ca8e5e2bd90b12db9fb224019950c385807223809b17c87d",
+      "appleAsset": "MedalSilver",
+      "web": "art/medals/silver.webp"
+    },
+    {
+      "file": "bronze.png",
+      "design": "Bronze, chiffre 3, drapeaux et ruban bordeaux.",
+      "sha256": "febbb459b1eea7838a029ce529c6054ba4d7033984773661d845cc3b6318e082",
+      "appleAsset": "MedalBronze",
+      "web": "art/medals/bronze.webp"
+    }
+  ]
+}

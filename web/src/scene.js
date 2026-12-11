@@ -151,6 +151,7 @@ export async function makeRaceRenderer(canvas) {
       if (node.isMesh) { node.receiveShadow = true; node.castShadow = true; }
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
+      if (state.mode === 'freeLaps' && key(node).startsWith('zonerouteguide')) node.visible = false;
     });
     scene.add(track);
     const cars = new Map();

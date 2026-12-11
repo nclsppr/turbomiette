@@ -70,6 +70,22 @@ public struct RaceInput: Equatable, Sendable {
 }
 
 public enum RacePhase: String, Sendable { case countdown, racing, finishing, roundOver, finished }
+
+public enum RaceMedal: String, Codable, Sendable {
+    case breakfastGold = "breakfast-gold"
+    case bedroomGold = "unicorn-bedroom-gold"
+    case garageGold = "garage-workshop-gold"
+    case silver, bronze
+
+    public var name: String {
+        switch self {
+        case .breakfastGold, .bedroomGold, .garageGold: "Médaille d’or"
+        case .silver: "Médaille d’argent"
+        case .bronze: "Médaille de bronze"
+        }
+    }
+}
+
 public struct RaceResult: Identifiable, Equatable, Sendable {
     public var id: String { racerID }
     public let racerID: String
@@ -82,6 +98,23 @@ public struct RaceResult: Identifiable, Equatable, Sendable {
     public init(racerID: String, driver: Driver, rank: Int?, finishTime: Double?, isDNF: Bool) {
         self.racerID = racerID; self.driver = driver; self.rank = rank
         self.finishTime = finishTime; self.isDNF = isDNF
+    }
+
+    /// A medal belongs to this finish line, even when someone else leads the cup.
+    public func medal(on trackID: String, mode: RaceMode) -> RaceMedal? {
+        guard !isDNF, finishTime != nil, mode != .timeTrial else { return nil }
+        switch rank {
+        case 1:
+            switch trackID {
+            case "breakfast": return .breakfastGold
+            case "unicorn-bedroom": return .bedroomGold
+            case "garage-workshop": return .garageGold
+            default: return nil
+            }
+        case 2: return .silver
+        case 3: return .bronze
+        default: return nil
+        }
     }
 }
 public struct RaceEvent: Sendable {

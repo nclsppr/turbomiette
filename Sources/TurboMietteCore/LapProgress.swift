@@ -46,9 +46,18 @@ struct LapProgress: Sendable {
         Double(completedLaps) * track.routeLength + (passedCheckpoints == 0 ? 0 : track.checkpointRouteDistances[passedCheckpoints - 1])
     }
 
-    func distance(at position: TMVector, on track: BreakfastTrack) -> Double {
+    func distance(at position: TMVector, on track: BreakfastTrack, freeLaps: Bool = false) -> Double {
         let lower = passedCheckpoints == 0 ? 0 : track.checkpointRouteDistances[passedCheckpoints - 1]
         let upper = passedCheckpoints == track.checkpoints.count ? track.routeLength : track.checkpointRouteDistances[passedCheckpoints]
+        if freeLaps {
+            // Rank by the gates earned and proximity to the next one anywhere
+            // in the room. Only advance() can validate an actual crossing.
+            let previous = passedCheckpoints == 0 ? track.finishLine : track.checkpoints[passedCheckpoints - 1]
+            let next = passedCheckpoints == track.checkpoints.count ? track.finishLine : track.checkpoints[passedCheckpoints]
+            let span = max(1, previous.center.distance(to: next.center))
+            let fraction = clamped(1 - position.distance(to: next.center) / span, 0, 1)
+            return Double(completedLaps) * track.routeLength + lower + (upper - lower) * fraction
+        }
         return Double(completedLaps) * track.routeLength + track.projectedDistance(at: position, from: lower, through: upper)
     }
 }

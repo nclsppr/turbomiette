@@ -1,0 +1,89 @@
+{
+  "url": "https://nclsppr.github.io/turbomiette/?quality=low",
+  "revision": "0859bcb84ba34b2e0f5a64a67623e7bb3742bb01",
+  "browser": "158.0.8127.108",
+  "renderBackend": "WebGPU",
+  "mediaQueryMatches": true,
+  "track": "unicorn-bedroom",
+  "mode": "timeTrial",
+  "driver": "lola",
+  "difficulty": "espresso",
+  "controls": "Start with Enter; hold left during the countdown, release after the first 0.08 seconds, then drive straight. Pause and resume with the keyboard.",
+  "lastSteeringTime": 0.09166666666666666,
+  "observedRaceFrames": 214,
+  "carScale": 1,
+  "recoveryLift": 0,
+  "recoveryRoll": 0,
+  "stationaryMarkerIntervals": [
+    {
+      "from": 1.691666666666663,
+      "to": 2.1583333333333283,
+      "observedFrames": 29,
+      "anchor": [
+        8.813837943608082,
+        4.012,
+        -16.232501914992746,
+        1
+      ]
+    },
+    {
+      "from": 2.9083333333333257,
+      "to": 3.5416666666666567,
+      "observedFrames": 39,
+      "anchor": [
+        4.8,
+        4.012,
+        -15.68,
+        1
+      ]
+    }
+  ],
+  "keyboardPause": true,
+  "keyboardResume": true,
+  "shots": [
+    {
+      "name": "fall",
+      "frame": {
+        "time": 1.691666666666663,
+        "steering": 0,
+        "reducedMotion": 1,
+        "falling": true,
+        "x": 881.3837943608081,
+        "y": 1623.2501914992747,
+        "scale": 1,
+        "lift": 0,
+        "roll": 0,
+        "mark": [
+          8.813837943608082,
+          4.012,
+          -16.232501914992746,
+          1
+        ]
+      },
+      "accessibleText": "- text: Chute !",
+      "file": "web-reduced-fall.webp"
+    },
+    {
+      "name": "return",
+      "frame": {
+        "time": 2.941666666666659,
+        "steering": 0,
+        "reducedMotion": 1,
+        "falling": false,
+        "x": 486.33513388062283,
+        "y": 1568.50681071045,
+        "scale": 1,
+        "lift": 0,
+        "roll": 0,
+        "mark": [
+          4.8,
+          4.012,
+          -15.68,
+          1
+        ]
+      },
+      "accessibleText": "- text: Retour en piste",
+      "file": "web-reduced-return.webp"
+    }
+  ]
+}

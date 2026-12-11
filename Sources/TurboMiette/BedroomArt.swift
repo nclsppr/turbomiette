@@ -22,7 +22,7 @@ enum BedroomArt {
     private static let navy: UInt32 = 0x1645C9
     private static let rainbow: [UInt32] = [0xFF28AE, 0xFF8B3E, 0xFFE337, 0x61EAA2, 0x0BDDEC, 0x7947F1]
 
-    static func makeWorld(track: BreakfastTrack) -> Entity {
+    static func makeWorld(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
         let world = Entity(); world.name = "Unicorn bedroom with raised bed"
         let w = Float(track.size.x) * 0.01, d = Float(track.size.y) * 0.01
         // Full-height rear/left walls are the two retained faces of a cutaway
@@ -64,7 +64,7 @@ enum BedroomArt {
         makeHouse(in: world)
         addRoomDetails(in: world)
         addLivedInDetails(in: world)
-        addRoute(in: world, track: track)
+        if showRoute { WorldArt.addRouteGuides(to: world) { addRoute(in: $0, track: track) } }
         let marker = Entity(); marker.name = "Bedroom under-roof indicator"; marker.isEnabled = false
         for i in 0..<10 {
             let angle = Float(i) * .pi / 5

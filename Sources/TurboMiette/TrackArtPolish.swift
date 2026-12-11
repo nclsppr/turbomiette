@@ -40,9 +40,10 @@ enum TrackArtPolish {
     private static let paper: UInt32 = 0xFFF9E8
     private nonisolated static let ink: UInt32 = 0x11264A
 
-    static func make(track: BreakfastTrack) -> Entity {
+    static func make(track: BreakfastTrack, showRoute: Bool) -> Entity {
         let group = Entity(); group.name = "Shared handmade race decorations"
-        var batches: [UInt32: Batch] = [:]
+        var guideBatches: [UInt32: Batch] = [:]
+        var cardBatches: [UInt32: Batch] = [:]
         let bedroom = track.id == "unicorn-bedroom", garage = track.id == "garage-workshop"
         let ribbonColors = garage ? [yellow, paper] : bedroom ? [pink, cyan] : [pink, yellow]
 
@@ -73,9 +74,11 @@ enum TrackArtPolish {
         func polygon(_ points: [TMVector], color: UInt32, lift: Double = 0, flexibleTape: Bool = false) {
             let vertices = points.map { surface($0, lift: lift) }
             if bedroom, flexibleTape, let patches = ToySurfaceArt.quiltTape(vertices, lift: 0.004 + Float(lift) * 0.01) {
-                for patch in patches { batches[color, default: Batch()].polygon(patch) }
+                for patch in patches { guideBatches[color, default: Batch()].polygon(patch) }
+            } else if flexibleTape {
+                guideBatches[color, default: Batch()].polygon(vertices)
             } else {
-                batches[color, default: Batch()].polygon(vertices)
+                cardBatches[color, default: Batch()].polygon(vertices)
             }
         }
 
@@ -84,7 +87,7 @@ enum TrackArtPolish {
         let tapeWidth = HouseholdScale.core(meters: 0.007)
         let pieceLength = HouseholdScale.core(meters: 0.035)
         var piece = 0
-        for index in track.route.indices {
+        for index in track.route.indices where showRoute {
             let a = track.route[index], b = track.route[(index + 1) % track.route.count]
             let delta = b - a, tangent = delta.normalized
             let across = TMVector(x: -tangent.y, y: tangent.x)
@@ -173,7 +176,7 @@ enum TrackArtPolish {
 
         // A chevron points along the itinerary at each third segment. It is
         // paper on the existing floor, not a raised pad or a new road surface.
-        for index in track.route.indices where index % 3 == 1 {
+        for index in track.route.indices where showRoute && index % 3 == 1 {
             let a = track.route[index], b = track.route[(index + 1) % track.route.count]
             let forward = (b - a).normalized, side = TMVector(x: -forward.y, y: forward.x)
             let center = a + (b - a) * 0.45
@@ -186,6 +189,15 @@ enum TrackArtPolish {
             polygon([points[5], points[2], points[3], points[4]], color: garage ? yellow : paper, lift: 0.1, flexibleTape: true)
         }
 
+        addBatches(cardBatches, to: group)
+        if showRoute {
+            WorldArt.addRouteGuides(to: group) { addBatches(guideBatches, to: $0) }
+        }
+        configureShadows(in: group)
+        return group
+    }
+
+    private static func addBatches(_ batches: [UInt32: Batch], to parent: Entity) {
         for color in batches.keys.sorted() {
             guard let batch = batches[color], !batch.indices.isEmpty else { continue }
             var descriptor = MeshDescriptor(name: "Batched handmade decorations \(color)")
@@ -201,10 +213,8 @@ enum TrackArtPolish {
             material.faceCulling = .none
             let entity = ModelEntity(mesh: mesh, materials: [material])
             entity.name = "Handmade flat art colour \(String(color, radix: 16))"
-            group.addChild(entity)
+            parent.addChild(entity)
         }
-        configureShadows(in: group)
-        return group
     }
 
     static func configureShadows(in entity: Entity) {

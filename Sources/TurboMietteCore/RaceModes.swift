@@ -1,5 +1,7 @@
 public enum RaceMode: String, CaseIterable, Sendable {
-    case championship, houseCup, timeTrial
+    case championship, houseCup, timeTrial, freeLaps
+
+    public var awardsCup: Bool { self == .championship || self == .houseCup }
 }
 
 public struct GhostPose: Codable, Equatable, Sendable {

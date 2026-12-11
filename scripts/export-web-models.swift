@@ -238,20 +238,21 @@ private enum ExportError: Error { case unsupportedMaterial(String), missingMesh,
     static func zones(_ source: Entity) -> Entity {
         let root = Entity()
         var cells: [String: Entity] = [:]
-        func visit(_ node: Entity) {
+        func visit(_ node: Entity, routeGuide: Bool) {
             guard node.isEnabled else { return }
+            let isGuide = routeGuide || node.name == WorldArt.routeGuideName
             if let model = node.components[ModelComponent.self] {
                 let t = node.transformMatrix(relativeTo: nil)
                 let c = t * SIMD4<Float>(model.mesh.bounds.center, 1)
-                let key = "Zone \(Int(floor(c.x / 8))) \(Int(floor(c.z / 8)))"
+                let key = "Zone \(isGuide ? "RouteGuide " : "")\(Int(floor(c.x / 8))) \(Int(floor(c.z / 8)))"
                 let cell = cells[key] ?? Entity()
                 if cells[key] == nil { cells[key] = cell; cell.name = key; root.addChild(cell) }
                 let copy = Entity(); copy.components.set(model); copy.transform = Transform(matrix: t)
                 cell.addChild(copy)
             }
-            for child in node.children { visit(child) }
+            for child in node.children { visit(child, routeGuide: isGuide) }
         }
-        visit(source)
+        visit(source, routeGuide: false)
         return root
     }
 

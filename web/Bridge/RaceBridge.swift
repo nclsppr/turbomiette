@@ -130,6 +130,8 @@ private struct BrowserResult: Encodable {
     let rank: Int?
     let finishTime: Double?
     let isDNF: Bool
+    let medal: RaceMedal?
+    let medalName: String?
 }
 
 private struct BrowserStanding: Encodable {
@@ -152,8 +154,10 @@ private struct BrowserRaceInfo: Encodable {
 @MainActor @_cdecl("tm_meta")
 func metadata() -> UnsafeMutablePointer<UInt8>? {
     guard let engine = Session.engine else { return nil }
-    let results = engine.results.map {
-        BrowserResult(id: $0.racerID, name: $0.driver.name, rank: $0.rank, finishTime: $0.finishTime, isDNF: $0.isDNF)
+    let results = engine.results.map { result in
+        let medal = result.medal(on: engine.track.id, mode: engine.mode)
+        return BrowserResult(id: result.racerID, name: result.driver.name, rank: result.rank,
+                             finishTime: result.finishTime, isDNF: result.isDNF, medal: medal, medalName: medal?.name)
     }
     let standings = engine.standings.map {
         BrowserStanding(id: $0.id, name: $0.driver.name, points: engine.scores[$0.id, default: 0])

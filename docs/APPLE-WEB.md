@@ -1,6 +1,6 @@
 # Une simulation, deux rendus
 
-Turbo Miette tourne nativement sur iPhone, iPad et Mac. Le site GitHub Pages exécute le même paquet Swift dans le navigateur. Les entrées, la conduite des rivaux, les portes, la remise en piste et l’attribution des points vivent dans `TurboMietteCore`. La simulation accumule des pas de 1/120 s. Une course enregistrée avec les mêmes commandes et la même graine permet de vérifier les deux cibles.
+Turbo Miette tourne nativement sur iPhone, iPad et Mac. Le site statique turbomiette.com, hébergé par Cloudflare, exécute le même paquet Swift dans le navigateur. Les entrées, la conduite des rivaux, les portes, la remise en piste et l’attribution des points vivent dans `TurboMietteCore`. La simulation accumule des pas de 1/120 s. Une course enregistrée avec les mêmes commandes et la même graine permet de vérifier les deux cibles.
 
 ## Choix techniques
 
@@ -29,7 +29,7 @@ Sur macOS, `scripts/export-web-models.sh` construit les trois pièces, les huit 
 
 ## Reproduire le site
 
-Utiliser Node 24, le compilateur Swift 6.4.3 distribué par Swift.org et le SDK WebAssembly correspondant. La [procédure CI](../.github/workflows/pages.yml) fixe le téléchargement et son empreinte. Les GLB issus de l’export macOS sont versionnés pour permettre la construction du site sur Linux. Le build produit aussi un module WebAssembly compressé avec gzip, chargé en flux continu dans les navigateurs compatibles. La passerelle encode le catalogue et les chronos avec FoundationEssentials. Une transaction IndexedDB conserve le meilleur fantôme si deux onglets terminent la même épreuve.
+Utiliser Node 24, le compilateur Swift 6.4.3 distribué par Swift.org et le SDK WebAssembly correspondant. La [procédure CI](../.github/workflows/web.yml) fixe le téléchargement et son empreinte. Les GLB issus de l’export macOS sont versionnés pour permettre la construction du site sur Linux. Le build produit aussi un module WebAssembly compressé avec gzip, chargé en flux continu dans les navigateurs compatibles. La passerelle encode le catalogue et les chronos avec FoundationEssentials. Une transaction IndexedDB conserve le meilleur fantôme si deux onglets terminent la même épreuve.
 
 ```sh
 npm ci --prefix web
@@ -39,7 +39,13 @@ npm --prefix web run build
 python3 -m http.server 8080 --directory web/dist
 ```
 
-Ouvrir [le site local](http://localhost:8080). Le build fonctionne aussi sous le préfixe du dépôt GitHub Pages. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Avec `?quality=low`, les ombres de contact situent les voitures au sol et la définition commence à un pixel par point CSS au maximum. Le profil automatique réduit la définition, puis les ombres dynamiques si le rendu reste lent. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
+Ouvrir [le site local](http://localhost:8080). La version publique sert ces fichiers statiques à la racine de turbomiette.com. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Avec `?quality=low`, les ombres de contact situent les voitures au sol et la définition commence à un pixel par point CSS au maximum. Le profil automatique réduit la définition, puis les ombres dynamiques si le rendu reste lent. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
+
+## Publier sur turbomiette.com
+
+Chaque push sur `main` lance la [construction et la livraison](../.github/workflows/web.yml). La chaîne compile le moteur WebAssembly, compare les replays avec Swift natif, construit le jeu puis joue une manche sur cet artefact. Elle envoie les mêmes fichiers à Cloudflare Workers Static Assets. La vérification finale lit `https://turbomiette.com/revision.txt` et compare son contenu au commit livré. Les navigateurs testent ensuite le jeu depuis le domaine public.
+
+Le [fichier Wrangler](../wrangler.jsonc) relie le domaine au dossier `web/dist`. GitHub Actions utilise la variable `CLOUDFLARE_ACCOUNT_ID` et le secret de déploiement `CLOUDFLARE_API_TOKEN`. La première livraison avec Wrangler crée le Worker et rattache le domaine. Pour les pushs suivants, un jeton de compte limité au Worker `turbomiette`, rôle `Editor`, suffit pour téléverser une version et lui attribuer le trafic. Le domaine reste géré séparément. [Rôle de déploiement et autorisations de domaine](https://developers.cloudflare.com/workers/authorization/workers/) · [Configuration des identifiants pour GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 
 ## Vérifier une manche
 

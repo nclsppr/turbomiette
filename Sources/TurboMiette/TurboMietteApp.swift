@@ -123,6 +123,7 @@ struct MainMenu: View {
             if args.contains("--bedroom") { selectedTrack = 1 }
             if args.contains("--workshop") { selectedTrack = 2 }
             if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
+            if args.contains("--free-laps") { raceMode = .freeLaps }
             if args.contains("--time-trial") { raceMode = .timeTrial }
             if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
             if args.contains("--race") && session == nil { startRace(demo: args.contains("--demo")) }
@@ -303,9 +304,11 @@ struct MainMenu: View {
                 Picker("Épreuve", selection: $raceMode) {
                     Text("Championnat").tag(RaceMode.championship)
                     Text("Coupe de la maison").tag(RaceMode.houseCup)
+                    Text("Tours libres").tag(RaceMode.freeLaps)
                     if !duo { Text("Contre-la-montre").tag(RaceMode.timeTrial) }
                 }.pickerStyle(.menu).tint(Palette.yellow).accessibilityIdentifier("raceModePicker")
                 Text(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+                     : raceMode == .freeLaps ? "Choisis ton chemin. Porte 1, 2, 3 puis arrivée, sur trois tours."
                      : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe.")
                     .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper)
             }.onChange(of: raceMode) { _, value in if value == .houseCup { selectedTrack = 0 } }

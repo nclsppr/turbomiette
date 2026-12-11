@@ -18,7 +18,8 @@ struct RenderArtPass {
     static let warmup = 8, measured = 32
     static let drivingProof = CommandLine.arguments.dropFirst(2).first == "driving-proof"
     static let quiltProof = CommandLine.arguments.dropFirst(2).first == "quilt-proof"
-    static var capturesOnly: Bool { drivingProof || quiltProof || CommandLine.arguments.dropFirst(2).first == "captures-only" }
+    static let duelProof = CommandLine.arguments.dropFirst(2).first == "duel-recovery-proof"
+    static var capturesOnly: Bool { drivingProof || quiltProof || duelProof || CommandLine.arguments.dropFirst(2).first == "captures-only" }
     static let proofViews: Set<String> = [
         "kitchen-overhead-start", "kitchen-cockpit-passage",
         "bedroom-overhead-start", "bedroom-cockpit-ramp",
@@ -148,10 +149,10 @@ struct RenderArtPass {
             var manifest: [String: Any] = ["variant": variant, "gpu": gpu.name,
                 "operatingSystem": ProcessInfo.processInfo.operatingSystemVersionString,
                 "pixelSize": [width, height], "antialiasing": "MSAA4X", "toneMapping": true,
-                "physicsHz": 120, "replayUpdateHz": 60, "seed": 42,
+                "physicsHz": 120, "replayUpdateHz": 60, "seed": duelProof ? 3 : 42,
                 "startedAt": ISO8601DateFormatter().string(from: startedAt),
                 "finishedAt": ISO8601DateFormatter().string(from: Date()),
-                "mode": quiltProof ? "quilt-proof" : drivingProof ? "driving-proof" : (capturesOnly ? "captures-only" : "benchmark"),
+                "mode": duelProof ? "duel-recovery-proof" : quiltProof ? "quilt-proof" : drivingProof ? "driving-proof" : (capturesOnly ? "captures-only" : "benchmark"),
                 "concurrentWork": concurrentWork, "measurementSuppressed": capturesOnly,
                 "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
                 "thermalStateAtCompletion": String(describing: ProcessInfo.processInfo.thermalState),
@@ -187,6 +188,13 @@ struct RenderArtPass {
         #endif
         let pass = try Pass(destination: destination)
         print("Native art pass: \(variant), GPU \(pass.gpu.name)")
+        #if DUEL_RECOVERY_CAPTURE
+        if duelProof {
+            try await captureDuelRecovery(pass)
+            try pass.finish()
+            return
+        }
+        #endif
         if quiltProof {
             try await captureTrack(name: "bedroom", track: .unicornBedroom, pass: pass)
             try pass.finish()
@@ -206,6 +214,93 @@ struct RenderArtPass {
         try pass.finish()
         print("Native art pass complete: \(pass.captures.count) stills, \(pass.videoFrames.count) motion frames")
     }
+
+    #if DUEL_RECOVERY_CAPTURE
+    /// Papi drives straight off the duvet while Lola follows the course. Use the
+    /// production shared camera throughout, including its normal zoom and lag.
+    static func captureDuelRecovery(_ pass: Pass) async throws {
+        let lola = Driver.roster.first { $0.id == "lola" }!
+        let papi = Driver.roster.first { $0.id == "papi" }!
+        let engine = RaceEngine(player: lola, secondPlayer: papi, difficulty: .spicy, seed: 3, track: .unicornBedroom)
+        let world = RaceWorld()
+        world.build(engine: engine)
+        world.resize(size: CGSize(width: width, height: height), engine: engine)
+        pass.install(root: world.root, camera: world.camera)
+        await StudioLighting.prepareEnvironment(on: world.root)
+        world.prepareCockpitLighting()
+        var fallAt: Double?, returnAt: Double?, observerDistance = 0.0
+        var pictures: Set<String> = []
+
+        for _ in 0..<600 {
+            let previous = engine.racers[0].position
+            let second = fallAt == nil ? RaceInput() : engine.demoInput(for: papi.id)
+            engine.update(dt: dt, input: engine.demoInput(for: lola.id), secondInput: second)
+            world.sync(engine: engine, dt: dt)
+            let racer = engine.racers[1]
+            let rescue = racer.recoveryVisual(at: engine.roundTime, reduceMotion: false)
+            guard world.effectiveCameraMode == .overview, world.cars[lola.id]?.isEnabled == true,
+                  engine.recoveryCount(for: lola.id) == 0 else { throw Failure.contract("Lola lost her view or entered recovery") }
+            guard engine.phase == .racing else { continue }
+            if racer.isFalling, fallAt == nil { fallAt = engine.roundTime }
+            guard let fallAt else { continue }
+            if returnAt == nil {
+                if !racer.isFalling { returnAt = engine.roundTime }
+                observerDistance += previous.distance(to: engine.racers[0].position)
+            }
+            let label: String
+            if racer.isFalling && racer.fallTime >= 0.20 && racer.fallTime < 0.48 { label = "fall" }
+            else if let returnAt, engine.roundTime - returnAt >= 0.10 && rescue.markerCenter != nil { label = "return" }
+            else if returnAt != nil && rescue.markerCenter == nil { label = "resumed" }
+            else { continue }
+            guard pictures.insert(label).inserted else { continue }
+            guard let car = world.cars[papi.id], car.isEnabled else { throw Failure.contract("Papi’s car was disabled") }
+            let markers = world.root.children.filter { $0.name == "Return to the track" && $0.isEnabled }
+            if let center = rescue.markerCenter {
+                guard let ring = markers.first, markers.count == 1,
+                      abs(Double(ring.position.x) * 100 - center.x) < 0.01,
+                      abs(-Double(ring.position.z) * 100 - center.y) < 0.01 else {
+                    throw Failure.contract("Recovery marker missing at its simulated position")
+                }
+            } else if !markers.isEmpty { throw Failure.contract("Stale marker after return") }
+            let other = engine.racers[0]
+            guard let lolaCar = world.cars[lola.id], let lens = world.camera.components[OrthographicCameraComponent.self] else {
+                throw Failure.contract("Shared camera or observer car missing")
+            }
+            func pixelCenter(of entity: Entity) -> [Int] {
+                let local = world.camera.convert(position: entity.position(relativeTo: nil), from: nil)
+                let pixelsPerUnit = Float(height) / (2 * lens.scale)
+                return [Int((Float(width) / 2 + local.x * pixelsPerUnit).rounded()),
+                        Int((Float(height) / 2 - local.y * pixelsPerUnit).rounded())]
+            }
+            var objects = [("lola", lolaCar), ("papi", car)]
+            if let marker = markers.first { objects.append(("marker", marker)) }
+            var sample: [String: Any] = ["time": engine.roundTime, "fallStartedAt": fallAt, "papiFalling": racer.isFalling,
+                "papiPosition": [racer.position.x, racer.position.y], "papiScale": rescue.modelScale, "papiRoll": rescue.roll,
+                "lolaPosition": [other.position.x, other.position.y], "lolaSpeed": other.speed,
+                "lolaDistanceWhilePapiRecovered": observerDistance, "papiRecoveries": engine.recoveryCount(for: papi.id),
+                "lolaRecoveries": engine.recoveryCount(for: lola.id),
+                "pixelCenters": Dictionary(uniqueKeysWithValues: objects.map { ($0.0, pixelCenter(of: $0.1)) })]
+            if let returnAt { sample["returnedAt"] = returnAt }
+            if let center = rescue.markerCenter { sample["markerCenter"] = [center.x, center.y] }
+            try await pass.capture("duel-" + label, camera: world.camera, metadata: sample)
+            // Freeze the same camera and race state. Hiding one entity at a time
+            // lets the image comparison distinguish the marker from yellow scenery.
+            for (id, object) in objects {
+                object.isEnabled = false
+                for _ in 0..<warmup { _ = try await pass.draw(delta: 0) }
+                _ = try pass.save("controls/duel-" + label + "-without-" + id + ".png")
+                object.isEnabled = true
+                for _ in 0..<warmup { _ = try await pass.draw(delta: 0) }
+            }
+            if label == "resumed" {
+                guard pictures.count == 3, observerDistance > 100, engine.recoveryCount(for: papi.id) == 1,
+                      rescue.modelScale == 1 else { throw Failure.contract("Incomplete duel recovery") }
+                return
+            }
+        }
+        throw Failure.contract("The expected duel recovery did not complete")
+    }
+    #endif
 
     static func captureTrack(name: String, track: BreakfastTrack, pass: Pass) async throws {
         let engine = RaceEngine(player: Driver.roster[6], difficulty: .picnic, seed: 42, track: track)

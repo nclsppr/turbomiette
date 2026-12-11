@@ -72,6 +72,8 @@ for (const [index, track] of engine.catalog.tracks.entries()) {
   assert.deepEqual(state.racerIDs, entrants);
   for (const result of state.results) {
     points.set(result.id, (points.get(result.id) ?? 0) + (result.isDNF ? 0 : 5 - result.rank));
+    const medals = [track.id + '-gold', 'silver', 'bronze'];
+    assert.equal(result.medal, result.isDNF ? undefined : medals[result.rank - 1], track.name + ' podium');
   }
   assert.deepEqual(state.scores, Object.fromEntries(points));
   if (index < 2) { assert.equal(state.phase, 'roundOver'); engine.nextRound(); }
@@ -79,10 +81,33 @@ for (const [index, track] of engine.catalog.tracks.entries()) {
 }
 console.log('Coupe de la maison · roster, scoring and final winner verified on all three circuits');
 
+for (const track of engine.catalog.tracks) {
+  engine.start({track:track.id, driver:'lola', difficulty:'picnic', mode:'freeLaps', seed:3});
+  const state = finishRound();
+  assert.equal(state.mode, 'freeLaps');
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.track, track.id);
+  assert.equal(state.racers[0].laps, 3);
+  assert.equal(state.racers.length, 4);
+  assert.equal(state.results.length, 4);
+  assert.equal(state.roundWinnerID, state.results[0].id);
+  assert.equal(state.winnerID ?? null, null);
+  assert.ok(Object.values(state.scores).every(points => points === 0));
+  assert.equal(engine.ghostJSON(), null);
+  engine.nextRound();
+  const restart = engine.step(0);
+  assert.equal(restart.phase, 'countdown');
+  assert.equal(restart.track, track.id);
+  assert.deepEqual(restart.racerIDs, state.racerIDs);
+  assert.deepEqual(restart.results, []);
+}
+console.log('Tours libres · three rooms, three laps, independent finish and replay');
+
 const trial = {track:'breakfast', driver:'lola', difficulty:'picnic', mode:'timeTrial', seed:42};
 engine.start(trial);
 let state = finishRound();
 assert.equal(state.results.length, 1);
+assert.equal(state.results[0].medal, undefined, 'A time trial only awards a finishing time');
 assert.equal(state.improvedRecord, true);
 const ghost = engine.ghostJSON();
 assert.equal(JSON.parse(ghost).key, engine.ghostKey(trial.track, trial.driver, trial.difficulty));

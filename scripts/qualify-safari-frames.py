@@ -1,4 +1,4 @@
-"""Photograph both live race canvases with Safari on a previously qualified Pages build."""
+"""Photograph both live race canvases with Safari on a previously qualified public build."""
 import base64
 import json
 import os
@@ -128,7 +128,7 @@ def main():
     course = json.loads((OUTPUT / "course.json").read_text())
     sha = os.environ["PUBLISHED_SHA"]
     assert course["pass"] and course["servedRevision"] == sha, "Complete public race required"
-    with urlopen(f"https://nclsppr.github.io/turbomiette/revision.txt?frames={sha}", timeout=15) as check:
+    with urlopen(f"https://turbomiette.com/revision.txt?frames={sha}", timeout=15) as check:
         assert check.read(64).decode().strip() == sha, "The public build changed since the race"
     report = {"pass": False, "servedRevision": sha, "url": course["url"], "frames": {}}
     driver = None

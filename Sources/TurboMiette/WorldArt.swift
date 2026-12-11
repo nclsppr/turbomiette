@@ -18,17 +18,26 @@ enum WorldArt {
     private static let porcelain: UInt32 = 0xF4FBFF
     private static let ink: UInt32 = 0x323441
 
-    static func makeTable(track: BreakfastTrack) -> Entity {
+    static let routeGuideName = "Suggested route"
+
+    static func addRouteGuides(to parent: Entity, build: (Entity) -> Void) {
+        let guides = Entity()
+        guides.name = routeGuideName
+        build(guides)
+        parent.addChild(guides)
+    }
+
+    static func makeTable(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
         if track.id == "unicorn-bedroom" {
-            let world = BedroomArt.makeWorld(track: track)
+            let world = BedroomArt.makeWorld(track: track, showRoute: showRoute)
             addCheckpointGates(to: world, track: track)
-            world.addChild(TrackArtPolish.make(track: track))
+            world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
             return world
         }
         if track.id == "garage-workshop" {
-            let world = GarageArt.makeWorld(track: track)
+            let world = GarageArt.makeWorld(track: track, showRoute: showRoute)
             addCheckpointGates(to: world, track: track)
-            world.addChild(TrackArtPolish.make(track: track))
+            world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
             return world
         }
         let world = Entity()
@@ -103,11 +112,11 @@ enum WorldArt {
             item.orientation = simd_quatf(angle: Float(hazard.rotation), axis: [0, 1, 0])
             world.addChild(item)
         }
-        addWayfinding(to: world, track: track)
+        if showRoute { addRouteGuides(to: world) { addWayfinding(to: $0, track: track) } }
         addBreakfastDetails(to: world, track: track)
         KitchenArt.add(to: world, track: track)
         addCheckpointGates(to: world, track: track)
-        world.addChild(TrackArtPolish.make(track: track))
+        world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
         return world
     }
 

@@ -9,7 +9,7 @@ struct RaceMinimap: View {
     var body: some View {
         Canvas { context, size in
             let track = engine.track
-            let points = track.route + track.checkpoints.map(\.center)
+            let points = engine.mode == .freeLaps ? [.zero, track.size] : track.route + track.checkpoints.map(\.center)
             guard let first = points.first else { return }
             let minX = points.reduce(first.x) { min($0, $1.x) }
             let maxX = points.reduce(first.x) { max($0, $1.x) }
@@ -22,11 +22,13 @@ struct RaceMinimap: View {
                 CGPoint(x: offset.x + (position.x - minX) * scale,
                         y: size.height - offset.y - (position.y - minY) * scale)
             }
-            var route = Path()
-            route.move(to: project(track.route[0]))
-            for point in track.route.dropFirst() { route.addLine(to: project(point)) }
-            route.closeSubpath()
-            context.stroke(route, with: .color(Palette.paper.opacity(0.3)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            if engine.mode != .freeLaps {
+                var route = Path()
+                route.move(to: project(track.route[0]))
+                for point in track.route.dropFirst() { route.addLine(to: project(point)) }
+                route.closeSubpath()
+                context.stroke(route, with: .color(Palette.paper.opacity(0.3)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
             let player = engine.racers.first(where: \.isPlayer)
             for (index, gate) in track.checkpoints.enumerated() {
                 let point = project(gate.center)

@@ -125,8 +125,17 @@ try {
   await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).waitFor({timeout:finishTimeout});
   const rows=await page.locator('#panel-body ol').first().locator('li').allTextContents();
   assert.equal(rows.length,4); assert(rows.some(row=>row.startsWith('Lola Pop') && !row.includes('Abandon')));
+  const medals = await page.locator('.race-podium li').evaluateAll(async items => Promise.all(items.map(async item => {
+    const image = item.querySelector('img');
+    if (!image) return null;
+    await image.decode();
+    return item.dataset.medal;
+  })));
+  const podiumMedals = [track + '-gold', 'silver', 'bronze'];
+  assert.deepEqual(medals, rows.map((row, i) => row.includes('Abandon') ? null : podiumMedals[i] ?? null));
   assert.equal(await page.locator('#hud-lap').textContent(),'Tour 3/3');
   report.results=rows;
+  report.medals=medals;
   report.laps=await page.evaluate(()=>[...window.observedLaps]);
   assert.deepEqual(report.laps,['Tour 1/3','Tour 2/3','Tour 3/3']);
   Object.assign(report,await page.evaluate(()=>{

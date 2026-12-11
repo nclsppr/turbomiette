@@ -1,4 +1,4 @@
-// Reuse assets within a release. A new Pages release must fetch its matching rules and models.
+// Reuse assets within a release. A new game release must fetch its matching rules and models.
 export function gameAssetURL(path, base = document.baseURI) {
   const url = new URL(path, base);
   const revision = import.meta.env.VITE_GAME_REVISION;

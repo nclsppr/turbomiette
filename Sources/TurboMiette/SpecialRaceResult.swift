@@ -3,6 +3,7 @@ import TurboMietteCore
 
 struct SpecialRaceResult: View {
     @ObservedObject var session: GameSession
+    let compact: Bool
     let onExit: () -> Void
     private var engine: RaceEngine { session.engine }
 
@@ -23,48 +24,76 @@ struct SpecialRaceResult: View {
                             Text("Ce chrono reste disponible pendant la partie. L’enregistrement sur l’appareil a échoué.")
                                 .font(.caption)
                         }
-                    } else {
+                    } else if engine.mode == .houseCup {
                         Text(engine.phase == .finished ? "Coupe de la maison" : "Coupe de la maison · \(engine.roundNumber)/3")
                             .font(.system(.title2, design: .rounded).bold())
                         if engine.phase == .finished, let champion = engine.standings.first {
-                            Text(champion.driver.name + " remporte la coupe !").foregroundStyle(Palette.yellow)
+                            Label(champion.driver.name + " remporte la coupe !", systemImage: "trophy.fill")
+                                .foregroundStyle(Palette.yellow)
                         }
-                        HStack {
-                            Text("Classement général")
-                            Spacer()
-                            Text("Dernière manche")
-                            Text("Cumul").frame(minWidth: 49, alignment: .trailing)
-                        }.font(.caption2.bold()).foregroundStyle(Palette.cyan)
-                        ForEach(Array(engine.standings.enumerated()), id: \.element.id) { index, racer in
-                            let result = engine.results.first { $0.racerID == racer.id }
-                            HStack {
-                                Text("\(index + 1)").bold()
-                                DriverAvatar(index: racer.driver.portraitIndex)
-                                    .frame(width: 26, height: 26).clipShape(Circle())
-                                Text(racer.driver.name).bold()
-                                Spacer()
-                                Text(result?.finishTime.map { RaceTimeText.format($0) } ?? "DNF")
-                                    .font(.caption.monospacedDigit())
-                                Text("\(engine.scores[racer.id, default: 0]) pts")
-                                    .bold().foregroundStyle(Palette.yellow).frame(minWidth: 49, alignment: .trailing)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .padding(6).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 16) {
+                                podium
+                                cupStandings
+                            }.frame(minWidth: 570)
+                            VStack(spacing: 16) { podium; cupStandings }
                         }
+                    } else {
+                        Text("Tours libres").font(.system(.title2, design: .rounded).bold())
+                        podium
                     }
                 }
             }.scrollBounceBehavior(.basedOnSize)
-            if engine.mode == .timeTrial || engine.phase == .roundOver {
-                Button(engine.mode == .timeTrial ? "REJOUER LE CHRONO" : "CIRCUIT SUIVANT", action: session.nextRound)
+            if let nextAction {
+                Button(nextAction, action: session.nextRound)
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
             }
             Button("Retour au garage", action: onExit).frame(minHeight: 40)
         }
-        .padding(16).frame(maxWidth: 500, maxHeight: 390).foregroundStyle(Palette.paper)
+        .padding(16).frame(maxWidth: engine.mode == .houseCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
         .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.yellow, lineWidth: 2))
         .padding(12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("specialRaceResult")
     }
+
+    private var nextAction: String? {
+        switch engine.mode {
+        case .timeTrial: "REJOUER LE CHRONO"
+        case .freeLaps: "REJOUER"
+        case .houseCup where engine.phase == .roundOver: "CIRCUIT SUIVANT"
+        default: nil
+        }
+    }
+
+    private var podium: some View {
+        RacePodium(results: engine.results, track: engine.track, mode: engine.mode,
+                   racers: engine.racers, compact: compact)
+    }
+
+    private var cupStandings: some View {
+        VStack(alignment: .leading, spacing: compact ? 3 : 6) {
+            Text("Classement général")
+                .font(.system(compact ? .subheadline : .headline, design: .rounded).bold())
+                .foregroundStyle(Palette.cyan)
+                .accessibilityAddTraits(.isHeader)
+            let duel = engine.racers.contains { $0.playerIndex == 1 }
+            ForEach(Array(engine.standings.enumerated()), id: \.element.id) { index, racer in
+                let playerTag = duel ? racer.playerIndex.map { " · J\($0 + 1)" } : nil
+                HStack(spacing: 6) {
+                    Text("\(index + 1)").bold()
+                    Text(racer.driver.name + (playerTag ?? ""))
+                    Spacer(minLength: 3)
+                    Text("\(engine.scores[racer.id, default: 0]) pts")
+                        .bold().monospacedDigit().foregroundStyle(Palette.yellow)
+                }
+                .font(compact ? .caption : .subheadline)
+                .padding(6).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
 }

@@ -1,0 +1,70 @@
+import SwiftUI
+import TurboMietteCore
+
+extension RaceMedal {
+    var imageName: String {
+        switch self {
+        case .breakfastGold: "MedalBreakfastGold"
+        case .bedroomGold: "MedalBedroomGold"
+        case .garageGold: "MedalGarageGold"
+        case .silver: "MedalSilver"
+        case .bronze: "MedalBronze"
+        }
+    }
+}
+
+/// The order here is the finish-line order. Cup points are shown separately.
+struct RacePodium: View {
+    let results: [RaceResult]
+    let track: BreakfastTrack
+    let mode: RaceMode
+    let racers: [RacerState]
+    let compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 3 : 6) {
+            Text(track.name)
+                .font(.system(compact ? .subheadline : .headline, design: .rounded).bold())
+                .foregroundStyle(Palette.cyan)
+                .accessibilityAddTraits(.isHeader)
+            let duel = racers.contains { $0.playerIndex == 1 }
+            ForEach(results) { result in
+                let medal = result.medal(on: track.id, mode: mode)
+                let player = duel ? racers.first { $0.id == result.racerID }?.playerIndex : nil
+                let name = result.driver.name + (player.map { " · J\($0 + 1)" } ?? "")
+                let place = result.rank.map { "position \($0)" } ?? "non classé"
+                let time = RaceTimeText.format(result.finishTime)
+                let gold = result.rank == 1 && medal != nil
+                HStack(spacing: compact ? 5 : 8) {
+                    Text(result.rank.map(String.init) ?? "—")
+                        .font(.system(.caption, design: .rounded).bold().monospacedDigit())
+                        .frame(minWidth: 12)
+                    ZStack {
+                        Color.clear
+                        if let medal {
+                            Image(medal.imageName).resizable().scaledToFit()
+                        }
+                    }
+                    .frame(width: gold ? (compact ? 36 : 54) : (compact ? 24 : 34),
+                           height: gold ? (compact ? 36 : 54) : (compact ? 24 : 34))
+                    .frame(width: compact ? 36 : 54)
+                    Text(name)
+                        .font(.system(compact ? .caption : .body, design: .rounded).bold())
+                    Spacer(minLength: 3)
+                    Text(result.isDNF ? "Abandon" : time)
+                        .font(.system(compact ? .caption : .subheadline, design: .rounded).monospacedDigit())
+                }
+                .foregroundStyle(gold ? Palette.yellow : Palette.paper)
+                .padding(.horizontal, compact ? 6 : 10).padding(.vertical, compact ? 2 : 4)
+                .background(gold ? Palette.electric : Palette.ink.opacity(0.3), in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([result.driver.name, player.map { "joueur \($0 + 1)" }, place, medal?.name, time]
+                    .compactMap { $0 }.joined(separator: ", "))
+                .accessibilityIdentifier("result-row-\(result.racerID)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("raceResults")
+    }
+}

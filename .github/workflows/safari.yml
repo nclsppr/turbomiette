@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       revision:
-        description: SHA Git complet de la version publiée sur Pages (revision.txt)
+        description: SHA Git complet de la version publiée sur turbomiette.com (revision.txt)
         required: true
         type: string
 
@@ -44,7 +44,7 @@ jobs:
           python -m pip install --disable-pip-version-check selenium==4.55.0
           /usr/bin/safaridriver --version
           sudo /usr/bin/safaridriver --enable
-      - name: Jouer une manche sur GitHub Pages
+      - name: Jouer une manche sur turbomiette.com
         run: python web/scripts/qualify-safari.py
       - name: Photographier le canvas des deux caméras
         run: python scripts/qualify-safari-frames.py

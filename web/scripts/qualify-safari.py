@@ -12,12 +12,12 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.safari.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
-SITE = "https://nclsppr.github.io/turbomiette/"
+SITE = "https://turbomiette.com/"
 OUTPUT = Path(".build/safari-public-race")
 
 
 def wait_for_deployment(expected):
-    # Pages may finish the deployment before its edge serves the new revision.
+    # The release may finish before the nearest edge serves the new revision.
     last = None
     for attempt in range(12):
         try:
@@ -28,7 +28,7 @@ def wait_for_deployment(expected):
         except OSError as error:
             last = str(error)
         time.sleep(3)
-    raise RuntimeError(f"Expected Pages revision {expected}, received {last}")
+    raise RuntimeError(f"Expected public revision {expected}, received {last}")
 
 
 def qualify(driver, report):

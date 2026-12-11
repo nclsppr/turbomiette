@@ -1,7 +1,7 @@
 import { WASI, Fd } from '@bjorn3/browser_wasi_shim';
 
 const phases = ['countdown', 'racing', 'finishing', 'roundOver', 'finished'];
-const modes = ['championship', 'houseCup', 'timeTrial'];
+const modes = ['championship', 'houseCup', 'timeTrial', 'freeLaps'];
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 

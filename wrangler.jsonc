@@ -1,0 +1,13 @@
+{
+  "name": "turbomiette",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "turbomiette.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./web/dist",
+    "not_found_handling": "none"
+  }
+}

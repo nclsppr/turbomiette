@@ -193,7 +193,7 @@ final class GameSession: ObservableObject {
             case .roundWon:
                 clearInput()
                 if engine.mode != .timeTrial || engine.improvedRecord {
-                    audio.play(effect: engine.phase == .finished && engine.mode != .timeTrial ? .champion : .win)
+                    audio.play(effect: engine.phase == .finished && engine.mode.awardsCup ? .champion : .win)
                 }
             case .finishedRacer:
                 if !demo, engine.mode == .timeTrial, engine.improvedRecord, let ghost = engine.personalGhost {
@@ -305,7 +305,7 @@ struct RaceScreen: View {
                 if phase == .finished { restartDemo() }
                 return
             }
-            if phase == .finished && session.engine.mode != .timeTrial && !recordedWin && session.engine.winnerID == session.engine.racers.first(where: \.isPlayer)?.id {
+            if phase == .finished && session.engine.mode.awardsCup && !recordedWin && session.engine.winnerID == session.engine.racers.first(where: \.isPlayer)?.id {
                 recordedWin = true; onWin()
             }
         }
@@ -317,7 +317,7 @@ struct RaceScreen: View {
                 Text(session.engine.track.name.uppercased())
                     .font(.system(size: compact ? 10 : 12, weight: .black, design: .monospaced))
                     .lineLimit(1).minimumScaleFactor(0.75)
-                Text(session.engine.mode == .timeTrial ? "CHRONO" : session.engine.mode == .houseCup ? "COUPE \(session.engine.roundNumber)/3" : "MANCHE \(session.engine.roundNumber)")
+                Text(raceModeLabel)
                     .font(.system(compact ? .title3 : .title2, design: .rounded).weight(.black))
                 Text(raceTimingLabel)
                     .font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
@@ -432,12 +432,21 @@ struct RaceScreen: View {
         return progress + (racer.passedCheckpoints == count ? ", prochaine étape : arrivée" : ", prochaine porte : \(racer.passedCheckpoints + 1)")
     }
 
+    private var raceModeLabel: String {
+        switch session.engine.mode {
+        case .freeLaps: "TOURS LIBRES"
+        case .timeTrial: "CHRONO"
+        case .houseCup: "COUPE \(session.engine.roundNumber)/3"
+        case .championship: "MANCHE \(session.engine.roundNumber)"
+        }
+    }
+
     private var raceTimingLabel: String {
         switch session.engine.phase {
         case .countdown: return "\(session.engine.lapsToFinish) TOURS · PORTES 1 → 2 → 3"
         case .racing: return "\(RaceTimeText.format(session.engine.roundTime)) · \(session.engine.lapsToFinish) TOURS"
         case .finishing: return "TOUT LE MONDE À TABLE"
-        case .roundOver, .finished: return session.engine.mode == .championship ? "PREMIER À 3 POINTS" : session.engine.mode == .houseCup ? "COUPE DE LA MAISON" : "CONTRE-LA-MONTRE"
+        case .roundOver, .finished: return session.engine.mode == .championship ? "PREMIER À 3 POINTS" : session.engine.mode == .houseCup ? "COUPE DE LA MAISON" : session.engine.mode == .freeLaps ? "TOURS LIBRES" : "CONTRE-LA-MONTRE"
         }
     }
 
@@ -529,12 +538,12 @@ struct RaceScreen: View {
         return ZStack {
             Palette.ink.opacity(0.42).ignoresSafeArea()
             if session.engine.mode != .championship {
-                SpecialRaceResult(session: session, onExit: { session.stop(); onExit() })
+                SpecialRaceResult(session: session, compact: compact, onExit: { session.stop(); onExit() })
             } else {
                 ResultCelebration(driver: winner?.driver, isChampion: finished,
                               points: winner.map { session.engine.scores[$0.id, default: 0] } ?? 0,
                               round: session.engine.roundNumber, compact: compact,
-                              results: session.engine.results, availableHeight: availableHeight,
+                              engine: session.engine, availableHeight: availableHeight,
                               onNextRound: { session.nextRound() },
                               onExit: { session.stop(); onExit() })
                 .id("\(session.id)-\(session.engine.roundNumber)-\(winner?.id ?? "none")")

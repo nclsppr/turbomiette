@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from '../web/node_modules/playwright/index.mjs';
+
+const [site, destination] = process.argv.slice(2);
+if (!site || !destination) throw new Error('Usage: qualify-web-reduced-motion.mjs URL OUTPUT');
+const url = new URL(site);
+url.searchParams.delete('demo');
+const browser = await chromium.launch({channel: 'chrome'});
+try {
+  const page = await browser.newPage({viewport: {width: 1000, height: 640}, reducedMotion: 'reduce'});
+  await mkdir(destination, {recursive: true});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // Observe the existing race call and the exact buffer it returns to Three.js.
+  // Forward every parameter unchanged and never call tm_step a second time.
+  await page.addInitScript(() => {
+    window.raceObservation = [];
+    for (const name of ['instantiateStreaming', 'instantiate']) {
+      const instantiate = WebAssembly[name].bind(WebAssembly);
+      WebAssembly[name] = async (...args) => {
+        const result = await instantiate(...args);
+        const api = result.instance?.exports;
+        if (!api?.tm_step) return result;
+        const observed = {...api};
+        observed.tm_step = (...input) => {
+          const ptr = api.tm_step(...input);
+          const data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
+          // The time trial contains one racer after the 24-value header.
+          if (data[0] === 1 && data.length >= 50) window.raceObservation.push({
+            time: data[2], steering: input[1], reducedMotion: input[5], falling: !!data[35], x: data[24], y: data[25],
+            scale: data[43], lift: data[44], roll: data[45],
+            mark: Number.isFinite(data[46]) ? [data[46], data[47], data[48], data[49]] : null,
+          });
+          return ptr;
+        };
+        return {...result, instance: new Proxy(result.instance, {
+          get: (target, key) => key === 'exports' ? observed : Reflect.get(target, key, target),
+        })};
+      };
+    }
+  });
+  await page.goto(url.href);
+  const reduce = () => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  assert.ok(await reduce());
+  await page.getByRole('button', {name:'Lola Pop', exact:true}).click();
+  await page.getByRole('button', {name:'Dodo Rodéo', exact:true}).click();
+  await page.locator('#mode').selectOption('timeTrial');
+  await page.locator('#difficulty').selectOption('espresso');
+  await page.locator('#view').selectOption('overhead');
+  await page.locator('#sound').uncheck();
+  await page.getByRole('button', {name:'Prendre le départ'}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /^[123]$/.test(document.getElementById('signal').textContent));
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.raceObservation.at(-1)?.time >= .08);
+  await page.keyboard.up('ArrowLeft');
+  const shots = [];
+  for (const status of ['Chute !', 'Retour en piste']) {
+    await page.waitForFunction(label => document.getElementById('hud-gate').textContent === label &&
+      window.raceObservation.at(-1)?.mark, status, {timeout:30000});
+    const name = status === 'Chute !' ? 'fall' : 'return';
+    const frame = await page.evaluate(() => window.raceObservation.at(-1));
+    const gate = page.locator('#hud-gate');
+    const accessibleText = await gate.ariaSnapshot();
+    assert.ok(accessibleText.includes(status));
+    await page.screenshot({path:join(destination, 'reduced-' + name + '.png')});
+    shots.push({name, frame, accessibleText});
+  }
+  await page.waitForFunction(() => {
+    const data = window.raceObservation, last = data.at(-1);
+    return data.some(f=>!f.falling && f.mark) && last && !last.falling && !last.mark;
+  });
+  await page.keyboard.press('KeyP');
+  await page.getByRole('heading', {name:'En pause'}).waitFor();
+  const frozen = await page.locator('#hud-time').textContent();
+  await page.waitForTimeout(140);
+  assert.equal(await page.locator('#hud-time').textContent(), frozen);
+  const frames = await page.evaluate(() => window.raceObservation);
+  await page.getByRole('button', {name:'Reprendre', exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(value => document.getElementById('hud-time').textContent !== value, frozen);
+  const marked = frames.filter(f=>f.mark);
+  for (const f of frames) assert.deepEqual([f.reducedMotion, f.scale, f.lift, f.roll], [1,1,0,0]);
+  const intervals = [marked.filter(f=>f.falling), marked.filter(f=>!f.falling)].map(group => {
+    assert.ok(group.length >= 3);
+    const anchor = group[0].mark;
+    for (const f of group) assert.deepEqual(f.mark, anchor);
+    assert.equal(anchor[3], 1);
+    return {from:group[0].time,to:group.at(-1).time,observedFrames:group.length,anchor};
+  });
+  assert.notDeepEqual(intervals[0].anchor, intervals[1].anchor);
+  assert.ok(intervals[0].from < 3 && intervals[0].anchor[1] > 3, 'Expected a fall from the bed');
+  assert.deepEqual(errors,[]);
+  const report = {url:url.href,revision:(await (await page.request.get(new URL('revision.txt',url).href)).text()).trim(),
+    browser:browser.version(),renderBackend:await page.locator('#race').getAttribute('data-backend'),
+    mediaQueryMatches:await reduce(),track:'unicorn-bedroom',mode:'timeTrial',driver:'lola',difficulty:'espresso',
+    controls:'Start with Enter; hold left during the countdown, release after the first 0.08 seconds, then drive straight. Pause and resume with the keyboard.',
+    lastSteeringTime:frames.filter(f=>f.steering>0).at(-1)?.time,
+    observedRaceFrames:frames.length,carScale:1,recoveryLift:0,recoveryRoll:0,stationaryMarkerIntervals:intervals,
+    keyboardPause: true, keyboardResume:true,shots};
+  await writeFile(join(destination,'reduced-motion.json'),JSON.stringify(report,null,2)+'\n');
+  console.log(JSON.stringify({frames:frames.length, intervals, renderer:report.renderBackend, revision:report.revision}));
+} finally { await browser.close(); }

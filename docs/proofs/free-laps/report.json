@@ -1,0 +1,45 @@
+{
+  "browser": "158.0.8127.108",
+  "backend": "WebGPU",
+  "width": 960,
+  "height": 600,
+  "seed": 3,
+  "results": [
+    {
+      "track": "breakfast",
+      "changedPixels": 10193,
+      "unstablePixelsAfterRestore": 0
+    },
+    {
+      "track": "unicorn-bedroom",
+      "changedPixels": 8957,
+      "unstablePixelsAfterRestore": 0
+    },
+    {
+      "track": "garage-workshop",
+      "changedPixels": 10192,
+      "unstablePixelsAfterRestore": 0
+    }
+  ],
+  "date": "2026-12-11",
+  "modeOrder": [
+    "championship",
+    "freeLaps",
+    "championship"
+  ],
+  "metric": "Number of pixels whose sum of absolute RGB channel differences exceeds 30 at the same grid positions and camera. Restored compares the two championship frames after switching modes.",
+  "reproduce": "Start the web Vite dev server, then run node web/scripts/qualify-free-laps.mjs http://127.0.0.1:5173/ .build/free-laps-grids",
+  "trackHashes": {
+    "breakfast.glb": "c75d319aa53e90b28a66d931b0eded3d39d212f7a45f61094d37dd3281779c3a",
+    "garage-workshop.glb": "3eb9f6f2b02fd9349372e20664828698a2b8905beab53fc162265f4ffeb2a370",
+    "unicorn-bedroom.glb": "98dbff728b1f53afb42856e18920a7e935a4cbbe830c942e45f8c8d31ad82052"
+  },
+  "apple": {
+    "device": "iPhone 17 Pro (Simulator)",
+    "iOS": "27.0",
+    "Xcode": "27.2",
+    "test": "testSelectFreeLapsAndChooseTheGarageCourse",
+    "result": "Passed",
+    "wallSeconds": 38.681
+  }
+}

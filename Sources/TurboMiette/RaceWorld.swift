@@ -49,7 +49,7 @@ final class RaceWorld {
     private var roofMarkers: [String: Entity] = [:]
 
     func build(engine: RaceEngine) {
-        let table = WorldArt.makeTable(track: engine.track)
+        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.mode != .freeLaps)
         root.addChild(table)
         let enclosure = FirstPersonTrackArt.make(track: engine.track)
         root.addChild(enclosure)
@@ -348,7 +348,7 @@ final class RaceWorld {
     func effect(event: RaceEvent, engine: RaceEngine) -> Bool {
         guard !reduceMotion, let racer = engine.racers.first(where: { $0.id == event.racerID }) else { return false }
         if event.kind == .finishedRacer || event.kind == .roundWon {
-            let champion = event.kind == .roundWon && engine.phase == .finished && engine.mode != .timeTrial
+            let champion = event.kind == .roundWon && engine.phase == .finished && engine.mode.awardsCup
             guard event.kind == .roundWon || racer.isHuman else { return false }
             if champion {
                 guard !celebratedChampionship else { return false }

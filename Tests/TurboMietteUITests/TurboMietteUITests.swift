@@ -18,6 +18,26 @@ final class TurboMietteUITests: XCTestCase {
         #endif
     }
 
+    func testSelectFreeLapsAndChooseTheGarageCourse() {
+        continueAfterFailure = false
+        let app = launchGame()
+        tap("playButton", in: app)
+        tap("chooseTrackButton", in: app)
+        tap("raceModePicker", in: app)
+        tap("Tours libres", in: app)
+        tap("track-2", in: app)
+        tap("startRaceButton", in: app)
+        XCTAssertTrue(app.staticTexts["TOURS LIBRES"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.staticTexts["BOUCAN AU GARAGE"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player0"].exists)
+        XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 20))
+        app.buttons["Gauche"].press(forDuration: 0.25)
+        assertRaceCanvasIsVisible(in: capture("Tours-libres-garage", app: app))
+        tap("pauseButton", in: app)
+        tap("resumeButton", in: app)
+        app.terminate()
+    }
+
     func testSelectTimeTrialAndDriveFromTheCircuitMenu() throws {
         continueAfterFailure = false
         let app = launchGame()
@@ -50,6 +70,15 @@ final class TurboMietteUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["COUPE 1/3"].waitForExistence(timeout: 45))
         XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 210))
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "result-row-"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(rows.count, 4)
+        for row in rows.allElementsBoundByIndex {
+            if row.label.contains("position 1") { XCTAssertTrue(row.label.contains("Médaille d’or")) }
+            else if row.label.contains("position 2") { XCTAssertTrue(row.label.contains("Médaille d’argent")) }
+            else if row.label.contains("position 3") { XCTAssertTrue(row.label.contains("Médaille de bronze")) }
+            else { XCTAssertFalse(row.label.contains("Médaille")) }
+        }
         capture("Coupe-classement-premiere-manche", app: app)
         tap("nextRoundButton", in: app)
         XCTAssertTrue(app.staticTexts["COUPE 2/3"].waitForExistence(timeout: 45))
@@ -395,7 +424,7 @@ final class TurboMietteUITests: XCTestCase {
         let bobTime = secondArrival.label.components(separatedBy: "arrivé en ").last!
         XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 20))
         let rows = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label MATCHES %@", "^.+, (position [1-4]|non classé), ([0-9]{2,}:[0-9]{2},[0-9]{2}|—)$"))
+            format: "identifier BEGINSWITH %@", "result-row-"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(rows.count, 4, "Every character must appear in the result.")
         for (name, time) in [("Lola Pop", lolaTime), ("Bob Myrtille", bobTime)] {

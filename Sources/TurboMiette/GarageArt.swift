@@ -16,7 +16,7 @@ enum GarageArt {
     private static let rubber: UInt32 = 0x27303C
     private static let wood: UInt32 = 0xC89962
 
-    static func makeWorld(track: BreakfastTrack) -> Entity {
+    static func makeWorld(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
         let root = Entity(); root.name = "Human-scale garage workshop"
         let world = Entity(); world.name = "Garage scenery in authored coordinates"
         root.addChild(world)
@@ -56,7 +56,7 @@ enum GarageArt {
         }
         makeCableBridge(in: world)
         makeOil(in: world, track: track)
-        addRoute(in: world, track: track)
+        if showRoute { WorldArt.addRouteGuides(to: world) { addRoute(in: $0, track: track) } }
         let indicator = Entity(); indicator.name = "Garage under-bench indicator"; indicator.isEnabled = false
         for index in 0..<12 {
             let angle = Double(index) * .pi / 6

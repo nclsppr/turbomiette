@@ -20,7 +20,35 @@ En contre-la-montre, difficulté « Café serré », Lola braque pendant 0,1 s a
 
 Les images utilisent les maillages, caméras, éclairages et animations du jeu web. Les positions et les changements de tour proviennent du moteur Swift compilé en WebAssembly. Le [rapport brut](bedroom-visibility.json) contient les entrées, les chronos, les états enregistrés aux prises, ainsi que les empreintes du moteur et du GLB de la chambre.
 
-## Reproduire les prises
+## Duel local Apple sur le lit
+
+Lola et Papi prennent le départ sur Dodo Rodéo avec la caméra aérienne partagée. Papi roule droit et tombe au bord du lit à 1,767 s. Lola avance de 418,51 unités de course pendant que Papi récupère. Il retrouve la piste à 2,967 s. À 3,633 s, sa camionnette roule à sa taille normale et le cercle a disparu.
+
+| Au bord du lit · 1,967 s | Remise en piste · 3,083 s | Reprise · 3,633 s |
+| --- | --- | --- |
+| [![Papi tombe, Lola continue sur la rampe](apple-duel-fall.webp)](apple-duel-fall.webp) | [![Le cercle de retour se dessine autour de la camionnette](apple-duel-return.webp)](apple-duel-return.webp) | [![Les deux voitures poursuivent le duel](apple-duel-resumed.webp)](apple-duel-resumed.webp) |
+
+Ces images proviennent de RealityKit sur Mac M1 Pro, avec la géométrie, l’éclairage, la caméra et les entrées du jeu natif. À chaque prise, un second rendu masque successivement chaque véhicule, puis le cercle lorsqu’il est présent. La comparaison vérifie que chaque élément contribue réellement à l’image au voisinage de sa position. Le [relevé du duel](apple-duel-recovery.json) précise les horodatages, les commandes, les positions et les pixels mesurés. Cet essai utilise le rendu hors écran et ne mesure aucune cadence sur iPad.
+
+Sur un Mac avec Xcode et Pillow pour Python, reproduire le duel et ses images de contrôle depuis la racine du dépôt.
+
+```sh
+bash scripts/render-art-pass.sh candidate "$PWD/.build/duel-recovery" duel-recovery-proof
+```
+
+## Réduction des animations dans le navigateur
+
+Sur le site public, Chrome 158 a piloté Lola au clavier dans la chambre, avec la préférence « Réduire les animations » activée avant de charger le garage. Lola quitte le lit à 1,692 s. Sur les 214 images de simulation observées, la taille du bolide reste à 100 %, son roulis et son soulèvement de reprise à zéro. Le cercle reste fixe au bord sur 29 images, puis à l’emplacement de retour sur 39 images. Les textes « Chute ! » et « Retour en piste » figurent à l’écran et dans l’arbre d’accessibilité de Chrome. Le clavier permet aussi de mettre la course en pause et de repartir.
+
+[Chute au bord du lit](web-reduced-fall.webp) · [Retour sur la couette](web-reduced-return.webp) · [Mesures du site public et version testée](web-reduced-motion.json)
+
+Après `npm ci --prefix web`, reproduire avec Chrome installé sur la machine.
+
+```sh
+node scripts/qualify-web-reduced-motion.mjs 'https://nclsppr.github.io/turbomiette/?quality=low' .build/web-reduced-motion
+```
+
+## Reproduire les prises web
 
 Depuis la racine du dépôt, avec Chrome, ffmpeg et le SDK WebAssembly du projet installés, lancer le serveur dans un terminal.
 

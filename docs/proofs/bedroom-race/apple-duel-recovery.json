@@ -1,0 +1,153 @@
+{
+  "track": "unicorn-bedroom",
+  "mode": "local duel, championship",
+  "camera": "shared overview",
+  "drivers": [
+    "lola",
+    "papi"
+  ],
+  "difficulty": "spicy",
+  "seed": 3,
+  "physicsHz": 120,
+  "inputHz": 60,
+  "gpu": "Apple M1 Pro",
+  "os": "Version 27.3 (Build 26C5035r)",
+  "render": "RealityRenderer",
+  "dimensions": [
+    1600,
+    1000
+  ],
+  "input": "Lola uses demoInput every frame. Papi drives straight until his first fall, then uses demoInput.",
+  "visiblePixels": "Difference greater than 16/255 in at least one sRGB channel inside a 121 x 121 pixel square at the projected pivot, compared with a frozen control omitting that one entity. May include shadows.",
+  "frames": [
+    {
+      "time": 1.9666666666666621,
+      "fallStartedAt": 1.7666666666666628,
+      "papiFalling": true,
+      "papiScale": 0.8530635127314815,
+      "papiRoll": 0.8333333333333333,
+      "papiPosition": [
+        881.2810665536554,
+        1635.2143066954488
+      ],
+      "lolaPosition": [
+        974.2316991243323,
+        1523.2855704550652
+      ],
+      "lolaSpeed": 338.8442619040009,
+      "lolaDistanceWhilePapiRecovered": 72.94187262856614,
+      "lolaRecoveries": 0,
+      "papiRecoveries": 1,
+      "pixelCenters": {
+        "lola": [
+          899,
+          574
+        ],
+        "marker": [
+          789,
+          434
+        ],
+        "papi": [
+          789,
+          442
+        ]
+      },
+      "markerCenter": [
+        881.2810665536554,
+        1635.2143066954488
+      ],
+      "visiblePixels": {
+        "lola": 3292,
+        "marker": 920,
+        "papi": 3136
+      },
+      "sourcePNG_SHA256": "359fac6f11c1618722db7cd0eeeef19f8300844129d1fb94832c7986c8724ef2",
+      "file": "apple-duel-fall.webp",
+      "webpSHA256": "0dc0a3ed5c0e66c861d4b6b34c1756eab5202e207ae9980e114a56b85e12ab7d"
+    },
+    {
+      "time": 3.083333333333325,
+      "fallStartedAt": 1.7666666666666628,
+      "papiFalling": false,
+      "papiScale": 0.5392153591579849,
+      "papiRoll": 0,
+      "papiPosition": [
+        498.6480990410154,
+        1569.4985259691382
+      ],
+      "lolaPosition": [
+        1360.6363038206655,
+        1515.7224855116287
+      ],
+      "lolaSpeed": 342.835041310506,
+      "lolaDistanceWhilePapiRecovered": 418.51129979760753,
+      "lolaRecoveries": 0,
+      "papiRecoveries": 1,
+      "pixelCenters": {
+        "lola": [
+          1168,
+          568
+        ],
+        "marker": [
+          290,
+          470
+        ],
+        "papi": [
+          309,
+          466
+        ]
+      },
+      "returnedAt": 2.966666666666659,
+      "markerCenter": [
+        480,
+        1568
+      ],
+      "visiblePixels": {
+        "lola": 2637,
+        "marker": 469,
+        "papi": 3071
+      },
+      "sourcePNG_SHA256": "b0e1c8e608cc889fa8c1594c7788017fb13244bf4b06d6edad4caf2c6ee0c984",
+      "file": "apple-duel-return.webp",
+      "webpSHA256": "efb210d9fd2b4cea999006bae0f2cceb9624a6098a6487e718e6de3c72d61b3a"
+    },
+    {
+      "time": 3.633333333333323,
+      "fallStartedAt": 1.7666666666666628,
+      "papiFalling": false,
+      "papiScale": 1,
+      "papiRoll": 0,
+      "papiPosition": [
+        625.9028944371611,
+        1578.304139254926
+      ],
+      "lolaPosition": [
+        1553.969797057915,
+        1515.6666388244116
+      ],
+      "lolaSpeed": 343.0923855379412,
+      "lolaDistanceWhilePapiRecovered": 418.51129979760753,
+      "lolaRecoveries": 0,
+      "papiRecoveries": 1,
+      "pixelCenters": {
+        "lola": [
+          1356,
+          572
+        ],
+        "papi": [
+          347,
+          433
+        ]
+      },
+      "returnedAt": 2.966666666666659,
+      "visiblePixels": {
+        "lola": 2829,
+        "papi": 3134
+      },
+      "sourcePNG_SHA256": "dd1672671f3e7b5132ccb35f3fc2c2a4bc42e06a5a0e3acf98911daa77a70f57",
+      "file": "apple-duel-resumed.webp",
+      "webpSHA256": "f758f61bba5c580dd5d4ae09a69c155e4a7257569bb2e1127b4c15bcc31f62f2"
+    }
+  ],
+  "gameSourceRevision": "0859bcb84ba34b2e0f5a64a67623e7bb3742bb01"
+}
