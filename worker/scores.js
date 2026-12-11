@@ -1,5 +1,7 @@
 const defaultRules = 2;
 const garageRules = 3;
+// The receipt and the public board must use identical tie-breaks.
+const podium = 'FROM records WHERE track=? AND difficulty=? AND rules=? ORDER BY time_ms,achieved,player LIMIT 10';
 const lifetime = 7 * 86400_000;
 // Generous minima in milliseconds for one lap, allowing shortcuts and recoveries.
 const minLap = new Map(Object.entries({
@@ -74,7 +76,7 @@ async function handle(request, env) {
     const rules = Number(url.searchParams.get('rules'));
     if (!category(track, difficulty, rules)) return json({error:'category'},400);
     const {results} = await env.SCORES.prepare(
-      'SELECT alias,driver,time_ms AS timeMs FROM records WHERE track=? AND difficulty=? AND rules=? ORDER BY time_ms,achieved,player LIMIT 10'
+      'SELECT alias,driver,time_ms AS timeMs ' + podium
     ).bind(track,difficulty,rules).all();
     return json({rules, track, difficulty, updatedAt:Date.now(), entries:results});
   }
@@ -108,7 +110,7 @@ async function handle(request, env) {
   const receipt = await digest(JSON.stringify([player,splitsMs]));
   // Keep the V2 receipt digest intact. Read the retained time in the same
   // transaction so another finish cannot change the verdict between queries.
-  const [record, consumed, snapshot] = await db.batch([
+  const [record, consumed, snapshot, leaders] = await db.batch([
     db.prepare(`INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved)
         SELECT ?,?,track,difficulty,rules,driver,?,? FROM tickets WHERE id=? AND receipt IS NULL
         ON CONFLICT(track,difficulty,rules,player) DO UPDATE SET
@@ -117,7 +119,8 @@ async function handle(request, env) {
     db.prepare('UPDATE tickets SET receipt=? WHERE id=? AND receipt IS NULL').bind(receipt,ticket),
     db.prepare(`SELECT t.receipt, r.time_ms AS bestTimeMs FROM tickets t
         LEFT JOIN records r ON r.track=t.track AND r.difficulty=t.difficulty
-          AND r.rules=t.rules AND r.player=? WHERE t.id=?`).bind(player,ticket)
+          AND r.rules=t.rules AND r.player=? WHERE t.id=?`).bind(player,ticket),
+    db.prepare('SELECT player ' + podium).bind(run.track,run.difficulty,run.rules)
   ]);
   const saved = snapshot.results[0];
   if (saved?.receipt !== receipt) return json({error:'used'},409);
@@ -126,7 +129,8 @@ async function handle(request, env) {
   const outcome = record.meta.changes ? 'updated'
     : saved.bestTimeMs < splitsMs[11] ? 'slower'
     : consumed.meta.changes ? 'equal' : 'confirmed';
-  return json({alias, outcome, bestTimeMs:saved.bestTimeMs});
+  const rank = leaders.results.findIndex(row => row.player === player) + 1;
+  return json({alias, outcome, bestTimeMs:saved.bestTimeMs, rank:rank || null, inTop10:rank > 0});
 }
 export default {async fetch(request,env) {
   try { return await handle(request,env); }

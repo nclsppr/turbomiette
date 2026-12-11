@@ -69,12 +69,13 @@ try {
   const start=(p,config)=>p.evaluate(async config=>(await import('/client.js')).beginTrial(config),config);
   const ticket=await start(a,base), second=await start(a,base), slower=await start(b,base), faster=await start(a,base);
   const tie=await start(a,{...base,driver:'papi'});
+  const forest=await start(a,{...base,track:'forest-picnic'});
   const garage='garage-workshop';
   const oldGarage=(await (await post('runs',{...base,track:garage})).json()).ticket;
   const currentGarage=await start(a,{...base,track:garage});
   assert.ok(oldGarage && currentGarage);
   const splits=Array.from({length:12},(_,i)=>(i+1)*2000);
-  assert.ok(ticket && second && slower && faster && tie);
+  assert.ok(ticket && second && slower && faster && tie && forest);
   const attempt={rules,ticket,splitsMs:splits,identity:crypto.randomUUID()};
   assert.equal((await post('results',attempt)).status,422); // Could not already have completed three laps.
   // Age the isolated tickets without waiting for several full real-time laps.
@@ -117,12 +118,12 @@ try {
   assert.deepEqual(await garageBoard(restarted),{board:current.board,cached:true});
   await owner.setOffline(false);
   const replay=await publish(restarted,ticket,splits);
-  assert.equal(replay.messages.at(-1),'Record en ligne confirmé pour '+alias+' · 0:24,000.');
+  assert.equal(replay.messages.at(-1),'Record en ligne confirmé pour '+alias+' · 0:24,000. Top 10 · place 1.');
   const slowerSplits=splits.map(t=>t+1000);
   const unchanged=await publish(restarted,second,slowerSplits);
-  assert.equal(unchanged.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:24,000.');
+  assert.equal(unchanged.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:24,000. Top 10 · place 1.');
   const equal=await publish(restarted,tie,splits);
-  assert.equal(equal.messages.at(-1),'Record en ligne égalé. '+alias+' conserve son chrono de 0:24,000.');
+  assert.equal(equal.messages.at(-1),'Record en ligne égalé. '+alias+' conserve son chrono de 0:24,000. Top 10 · place 1.');
   assert.deepEqual((await getBoard('picnic')).entries,entries);
   for(const result of await Promise.all([publish(b,slower,slowerSplits),publish(b,slower,slowerSplits)])) assert.equal(result.ok,true);
   entries=(await getBoard('picnic')).entries;assert.deepEqual(entries.map(row=>row.timeMs),[24000,25000]);
@@ -131,14 +132,17 @@ try {
   assert.equal((await board(b)).cached,false);await spectator.setOffline(true);
   const cached=await board(b);assert.equal(cached.cached,true);assert.equal(cached.board.entries.length,2);assert.ok(cached.board.updatedAt);
   const improved=await publish(restarted,faster,splits.map(t=>t*.75));
-  assert.equal(improved.messages.at(-1),'Publié sous le nom '+alias+' · 0:18,000.');
+  assert.equal(improved.messages.at(-1),'Publié sous le nom '+alias+' · 0:18,000. Top 10 · place 1.');
   const lateRetry=await publish(restarted,ticket,splits);
-  assert.equal(lateRetry.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:18,000.');
+  assert.equal(lateRetry.messages.at(-1),'Chrono plus lent. '+alias+' conserve son record en ligne de 0:18,000. Top 10 · place 1.');
   assert.deepEqual((await getBoard('picnic')).entries.map(row=>row.timeMs),[18000,25000]);
   // An older V2 Worker acknowledges the submission without a best-time verdict.
   await restarted.route('**/api/results',route=>route.fulfill({json:{alias}}),{times:1});
   const legacy=await publish(restarted,crypto.randomUUID(),splits);
   assert.equal(legacy.messages.at(-1),'Chrono reçu pour '+alias+'.');
+  await restarted.route('**/api/results',route=>route.fulfill({json:{alias,outcome:'updated',bestTimeMs:24000}}),{times:1});
+  const unranked=await publish(restarted,crypto.randomUUID(),splits);
+  assert.equal(unranked.messages.at(-1),'Publié sous le nom '+alias+' · 0:24,000.');
   assert.equal(await restarted.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('turbo-online-v2/pending/'))),false);
   // Populate a separate local category for stable ties and the public ten-row boundary.
   call('d1','execute','turbomiette-scores','--local','--command',
@@ -146,6 +150,17 @@ try {
   const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
+  const forestSplits=splits.map(t=>t+16000);
+  const outside=await publish(restarted,forest,forestSplits,'forest-picnic');
+  assert.equal(outside.messages.at(-1),'Publié sous le nom '+alias+' · 0:40,000. Hors Top 10.');
+  assert.deepEqual((await getBoard('picnic','forest-picnic')).entries,bounded.entries);
+  // Nine earlier identical times still precede the player. Replaying a receipt
+  // now gives the same tenth place as the public board without changing the best.
+  call('d1','execute','turbomiette-scores','--local','--command',
+    "UPDATE records SET time_ms=41000 WHERE track='forest-picnic' AND player BETWEEN 'p01' AND 'p05'");
+  const tenth=await publish(restarted,forest,forestSplits,'forest-picnic');
+  assert.equal(tenth.messages.at(-1),'Record en ligne confirmé pour '+alias+' · 0:40,000. Top 10 · place 10.');
+  assert.equal((await getBoard('picnic','forest-picnic')).entries[9].alias,alias);
   if (process.env.SCORES_GAME_DIST) {
     console.log('Opening the leaderboard in the bundled game.');
     const garage=await browser.newPage();
@@ -168,6 +183,8 @@ try {
     await garage.close();
   }
   if (process.env.APPLE_SCORES_PROBE) {
+    call('d1','execute','turbomiette-scores','--local','--command',
+      "INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT player,alias,'sandbox-square','spicy',2,driver,16000,achieved FROM records WHERE track='forest-picnic' AND player LIKE 'p%'");
     const probe=spawn(process.env.APPLE_SCORES_PROBE,[origin],{stdio:'inherit'});
     const [exitCode]=await once(probe,'exit');
     assert.equal(exitCode,0);
@@ -177,7 +194,7 @@ try {
     assert.deepEqual((await getBoard('spicy',garage,2)).entries,[]);
     assert.deepEqual((await getBoard('spicy',garage,3)).entries,[{alias:shared.entries[0].alias,driver:'papi',timeMs:18000}]);
   }
-  console.log('Cloudflare D1 · two browsers, garage V2/V3, replay, best-only, offline restart, cached leaderboard passed.');
+  console.log('Cloudflare D1 · two browsers, garage V2/V3, replay, best-only, Top 10 receipts, offline restart, cached leaderboard passed.');
 } finally {
   if(browser) await browser.close();
   if (server?.pid && server.exitCode === null && server.signalCode === null) {

@@ -34,16 +34,23 @@ final class OnlineRecords: ObservableObject {
         // Earlier V2 Workers only returned the alias.
         let outcome: String?
         let bestTimeMs: Int?
+        let rank: Int?
+        let inTop10: Bool?
+
+        private var placement: String {
+            if let rank, (1...10).contains(rank) { return " Top 10 · place \(rank)." }
+            return inTop10 == false ? " Hors Top 10." : ""
+        }
 
         var message: String {
             let fallback = "Chrono reçu pour " + alias + "."
             guard let ms = bestTimeMs, ms > 0 else { return fallback }
             let time = String(format: "%d:%02d,%03d", ms / 60000, (ms / 1000) % 60, ms % 1000)
             switch outcome {
-            case "updated": return "Publié sous le nom \(alias) · \(time)."
-            case "equal": return "Record en ligne égalé. \(alias) conserve son chrono de \(time)."
-            case "slower": return "Chrono plus lent. \(alias) conserve son record en ligne de \(time)."
-            case "confirmed": return "Record en ligne confirmé pour \(alias) · \(time)."
+            case "updated": return "Publié sous le nom \(alias) · \(time)." + placement
+            case "equal": return "Record en ligne égalé. \(alias) conserve son chrono de \(time)." + placement
+            case "slower": return "Chrono plus lent. \(alias) conserve son record en ligne de \(time)." + placement
+            case "confirmed": return "Record en ligne confirmé pour \(alias) · \(time)." + placement
             default: return fallback
             }
         }

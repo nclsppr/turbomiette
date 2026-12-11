@@ -25,6 +25,7 @@ struct CheckAppleScores {
         guard let ticket = await online.begin(track: "breakfast", difficulty: .spicy, driver: "malia"),
               let equal = await online.begin(track: "breakfast", difficulty: .spicy, driver: "papi"),
               let slower = await online.begin(track: "breakfast", difficulty: .spicy, driver: "papi"),
+              let outside = await online.begin(track: "sandbox-square", difficulty: .spicy, driver: "malia"),
               let garage = await online.begin(track: "garage-workshop", difficulty: .spicy, driver: "papi")
         else { fatalError("Missing real start ticket") }
         let splitTimes = (1...12).map { $0 * 1000 }
@@ -36,7 +37,10 @@ struct CheckAppleScores {
         let relaunched = OnlineRecords(base: base, defaults: store, observeConnectivity: false)
         await relaunched.retryPending()
         precondition(relaunched.messages[ticket]?.contains("Publié") == true)
+        precondition(relaunched.messages[ticket]?.hasSuffix("Top 10 · place 1.") == true)
         precondition(relaunched.messages[garage]?.contains("Publié") == true)
+        await relaunched.publish(ticket: outside, track: "sandbox-square", splitsMs: (1...12).map { $0 * 1500 })
+        precondition(relaunched.messages[outside]?.hasSuffix("Hors Top 10.") == true)
         await relaunched.publish(ticket: ticket, track: "breakfast", splitsMs: splitTimes)
         precondition(relaunched.messages[ticket]?.contains("confirmé") == true)
         await relaunched.publish(ticket: equal, track: "breakfast", splitsMs: splitTimes)
@@ -44,6 +48,7 @@ struct CheckAppleScores {
         await relaunched.publish(ticket: slower, track: "breakfast", splitsMs: splitTimes.map { $0 + 1000 })
         precondition(relaunched.messages[slower]?.hasPrefix("Chrono plus lent.") == true)
         precondition(relaunched.messages[slower]?.contains("0:12,000") == true)
+        precondition(relaunched.messages[slower]?.hasSuffix("Top 10 · place 1.") == true)
         let (live, cached) = await relaunched.board(track: "breakfast", difficulty: .spicy)
         precondition(!cached && live?.entries.first?.timeMs == 12000 && live?.entries.first?.driver == "malia")
         let (garageBoard, fromCache) = await relaunched.board(track: "garage-workshop", difficulty: .spicy)

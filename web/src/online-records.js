@@ -27,16 +27,19 @@ export async function beginTrial({track,difficulty,driver}) {
     return typeof ticket === 'string' ? ticket : null;
   } catch { return null; }
 }
-function receiptMessage({alias,outcome,bestTimeMs}) {
+function receiptMessage({alias,outcome,bestTimeMs,rank,inTop10}) {
   const fallback = 'Chrono reçu pour ' + alias + '.';
   if (!Number.isSafeInteger(bestTimeMs) || bestTimeMs <= 0) return fallback;
   const time = Math.floor(bestTimeMs / 60000) + ':' +
     String(Math.floor(bestTimeMs / 1000) % 60).padStart(2,'0') + ',' + String(bestTimeMs % 1000).padStart(3,'0');
+  // An older receipt without placement must not be reported as outside the Top 10.
+  const place = Number.isInteger(rank) && rank >= 1 && rank <= 10
+    ? ' Top 10 · place ' + rank + '.' : inTop10 === false ? ' Hors Top 10.' : '';
   switch (outcome) {
-    case 'updated': return 'Publié sous le nom ' + alias + ' · ' + time + '.';
-    case 'equal': return 'Record en ligne égalé. ' + alias + ' conserve son chrono de ' + time + '.';
-    case 'slower': return 'Chrono plus lent. ' + alias + ' conserve son record en ligne de ' + time + '.';
-    case 'confirmed': return 'Record en ligne confirmé pour ' + alias + ' · ' + time + '.';
+    case 'updated': return 'Publié sous le nom ' + alias + ' · ' + time + '.' + place;
+    case 'equal': return 'Record en ligne égalé. ' + alias + ' conserve son chrono de ' + time + '.' + place;
+    case 'slower': return 'Chrono plus lent. ' + alias + ' conserve son record en ligne de ' + time + '.' + place;
+    case 'confirmed': return 'Record en ligne confirmé pour ' + alias + ' · ' + time + '.' + place;
     default: return fallback;
   }
 }
