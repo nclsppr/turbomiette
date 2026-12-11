@@ -218,7 +218,7 @@ final class RaceWorld {
             }
             camera.look(at: SIMD3<Float>(pose.worldTarget), from: SIMD3<Float>(pose.worldPosition),
                         upVector: SIMD3<Float>(pose.worldUp), relativeTo: nil)
-            cockpit?.update(racer: player, dt: dt, reduceMotion: reduceMotion)
+            cockpit?.update(racer: player, phase: engine.phase, dt: dt, reduceMotion: reduceMotion)
         } else {
             let c = engine.cameraCenter
             let center = SIMD3<Float>(Float(c.x) * 0.01, Float(cameraElevation) * 0.01, -Float(c.y) * 0.01)

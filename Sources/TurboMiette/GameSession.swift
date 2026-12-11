@@ -479,15 +479,32 @@ struct RaceScreen: View {
     }
 
     private func turboGauge(player: Int, width: CGFloat) -> some View {
-        let charge = session.engine.racers.first(where: { $0.playerIndex == player })?.boostCharge ?? 0
-        let earned = session.showsBoostPulse(for: player)
-        return ProgressView(value: charge)
-            .tint(earned ? Palette.mint : Palette.yellow)
-            .frame(width: width)
-            .scaleEffect(x: 1, y: earned && !reduceMotion ? 1.7 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: earned)
+        let racer = session.engine.racers.first { $0.playerIndex == player }
+        let charge = racer?.boostCharge ?? 0
+        let state = racer?.turboState(during: session.engine.phase) ?? .unavailable
+        let percent = Int((charge * 100).rounded())
+        let tint = state == .active ? Palette.cyan : state == .ready ? Palette.mint : Palette.yellow
+        return VStack(spacing: 3) {
+            HStack(spacing: 2) {
+                Text(state.label).lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                Text("\(percent)%").monospacedDigit()
+            }.font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.21))
+                    Capsule().fill(tint).frame(width: geometry.size.width * charge)
+                    Rectangle().fill(.white).frame(width: 1.5)
+                        .offset(x: geometry.size.width * RacerState.boostStartCharge)
+                }
+            }.frame(height: 7)
+        }.padding(4).frame(width: max(width, 70))
+            .background(Palette.ink.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(session.showsBoostPulse(for: player) ? Palette.mint : .clear))
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(player == 0 ? "Réserve de turbo" : "Réserve de turbo J2")
-            .accessibilityValue("\(Int(charge * 100)) pour cent")
+            .accessibilityValue("\(percent) pour cent, \(state.label)")
+            .accessibilityIdentifier("turboGauge-\(player)")
     }
 
     private func playerControls(second: Bool, metrics: RaceControlMetrics) -> some View {

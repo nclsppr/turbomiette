@@ -11,10 +11,11 @@ final class CockpitArt {
     let root = Entity()
     private let steering = Entity()
     private let speedNeedle = Entity()
-    private var chargeLights: [Entity] = []
+    private var chargeLights: [ModelEntity] = []
     private var lastHeading: Double?
     private var steeringAngle: Float = 0
     private var illuminatedCharge = -1
+    private var lampState: TurboState?
     private static var meshes: [String: MeshResource] = [:]
 
     init(driver: Driver) {
@@ -105,7 +106,7 @@ final class CockpitArt {
         Self.configureShadows(in: root)
     }
 
-    func update(racer: RacerState, dt: Double, reduceMotion: Bool) {
+    func update(racer: RacerState, phase: RacePhase = .racing, dt: Double, reduceMotion: Bool) {
         let turn = lastHeading.map { atan2(sin(racer.heading - $0), cos(racer.heading - $0)) } ?? 0
         lastHeading = racer.heading
         // Drift is an unsigned slip amount in the engine. Heading rate keeps
@@ -117,6 +118,13 @@ final class CockpitArt {
         let speed = Float(max(0, min(1, racer.speed / 600)))
         speedNeedle.orientation = simd_quatf(angle: .pi * 0.75 - speed * .pi * 1.5, axis: [0, 0, 1])
         let charge = max(0, min(6, Int(ceil(racer.boostCharge * 6))))
+        let state = racer.turboState(during: phase)
+        if state != lampState {
+            let color: UInt32 = state == .active ? 0x54EAFF : state == .ready ? 0x79F6CC : 0xFFE43B
+            let material = UnlitMaterial(color: nativeColor(color))
+            for light in chargeLights { light.model?.materials = [material] }
+            lampState = state
+        }
         if charge != illuminatedCharge {
             for (index, light) in chargeLights.enumerated() { light.isEnabled = index < charge }
             illuminatedCharge = charge

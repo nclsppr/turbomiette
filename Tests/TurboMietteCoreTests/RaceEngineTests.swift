@@ -127,6 +127,43 @@ final class RaceEngineTests: XCTestCase {
         XCTAssertTrue(boosted.events.isEmpty)
     }
 
+    func testSpentTurboRequiresReleaseEvenWhenFullyRecharged() throws {
+        let engine = RaceEngine(player: Driver.roster[0], secondPlayer: Driver.roster[1], difficulty: .spicy, track: emptyTrack())
+        var racer = try XCTUnwrap(engine.player)
+        let dt = 1.0 / 120
+        let held = RaceInput(boost: true)
+        XCTAssertEqual(racer.turboState(during: .countdown), .unavailable)
+        XCTAssertEqual(racer.turboState(during: .racing), .ready)
+        for _ in 0..<248 { racer.updateBoost(held, dt: dt) }
+        XCTAssertEqual(racer.turboState(during: .racing), .active)
+        racer.updateBoost(held, dt: dt)
+        XCTAssertEqual(racer.boostCharge, 0)
+        for _ in 0..<1260 {
+            racer.updateBoost(held, dt: dt)
+            XCTAssertEqual(racer.turboState(during: .racing), .release)
+        }
+        XCTAssertEqual(racer.boostCharge, 1)
+        racer.updateBoost(RaceInput(), dt: dt)
+        XCTAssertEqual(racer.turboState(during: .racing), .ready)
+        racer.updateBoost(held, dt: dt)
+        XCTAssertEqual(racer.turboState(during: .racing), .active)
+        racer.updateBoost(RaceInput(brake: true, boost: true), dt: dt)
+        XCTAssertEqual(racer.turboState(during: .racing), .unavailable)
+        XCTAssertEqual(engine.racers[1].boostCharge, 1)
+    }
+
+    func testThresholdUsesPreStepChargeAndReleasedControl() throws {
+        var racer = try XCTUnwrap(RaceEngine(player: Driver.roster[1], difficulty: .spicy, track: emptyTrack()).player)
+        racer.boostCharge = RacerState.boostStartCharge
+        XCTAssertEqual(racer.turboState(during: .racing), .charging)
+        racer.updateBoost(RaceInput(boost: true), dt: 1.0/120)
+        XCTAssertEqual(racer.turboState(during: .racing), .release)
+        racer.updateBoost(RaceInput(), dt: 1.0/120)
+        racer.updateBoost(RaceInput(boost: true), dt: 1.0/120)
+        XCTAssertEqual(racer.turboState(during: .racing), .active)
+        XCTAssertLessThan(racer.boostCharge, RacerState.boostStartCharge)
+    }
+
     func testJamSlowsTheCar() {
         let jam = TrackHazard(id: "jam", kind: .jam, center: TMVector(x: 1000, y: 500), size: TMVector(x: 1500, y: 600))
         let sticky = RaceEngine(player: Driver.roster[1], difficulty: .spicy, track: emptyTrack(hazards: [jam]))
