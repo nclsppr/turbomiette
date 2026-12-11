@@ -1,7 +1,7 @@
 // Real workerd and SQLite-backed D1, isolated from the local game and all remote resources.
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp, mkdir, writeFile, readFile, copyFile, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, readFile, copyFile, cp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {once} from 'node:events';
@@ -23,6 +23,7 @@ const origin='http://127.0.0.1:'+port, rules=2;
 let browser,server,logs='';
 try {
   await mkdir(assets);
+  if (process.env.SCORES_GAME_DIST) await cp(resolve(process.env.SCORES_GAME_DIST),join(assets,'game'),{recursive:true});
   await copyFile(join(root,'web/src/online-records.js'),join(assets,'client.js'));
   await writeFile(join(assets,'index.html'),'<!doctype html><title>Chronos</title><script type="module">import {retryPending} from "/client.js"; await retryPending(); window.ready=true;</script>');
   const config=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
@@ -51,7 +52,7 @@ try {
   const getBoard=async(difficulty)=> (await fetch(origin+'/api/leaderboard?'+new URLSearchParams({track:'breakfast',difficulty,rules}))).json();
   assert.equal((await post('runs',{...base,mode:'houseCup'})).status,400);
   assert.equal((await post('runs',{...base,rules:1})).status,400);
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
   const owner=await browser.newContext(), spectator=await browser.newContext();
   const a=await owner.newPage(), b=await spectator.newPage();
   for(const p of [a,b]) {await p.goto(origin);await p.waitForFunction(()=>window.ready);}
@@ -95,6 +96,21 @@ try {
   const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
+  if (process.env.SCORES_GAME_DIST) {
+    const garage=await browser.newPage();
+    await garage.goto(origin+'/game/?renderer=webgl2&quality=low');
+    await garage.waitForFunction(()=>!document.querySelector('#go').disabled);
+    await garage.locator('#online-board').click();
+    await garage.getByRole('heading',{name:'Top 10 · Tartines en cavale'}).waitFor();
+    await garage.locator('#panel-body ol li').first().waitFor();
+    assert.equal(await garage.locator('#panel-body ol li').count(),2);
+    await garage.keyboard.press('Escape');
+    await garage.locator('#tracks [data-id="forest-picnic"]').click();
+    await garage.locator('#online-board').click();
+    await garage.locator('#panel-body ol li').first().waitFor();
+    assert.equal(await garage.locator('#panel-body ol li').count(),10);
+    await garage.close();
+  }
   if (process.env.APPLE_SCORES_PROBE) {
     const probe=spawn(process.env.APPLE_SCORES_PROBE,[origin],{stdio:'inherit'});
     const [exitCode]=await once(probe,'exit');

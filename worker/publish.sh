@@ -7,12 +7,20 @@ if [[ "${MIGRATE_SCORES:-false}" == "true" ]]; then
     wrangler d1 migrations apply turbomiette-scores --remote
 fi
 before=$(wrangler deployments status --json)
-mapfile -t previous < <(jq -er '.versions[] | .version_id + "@" + (.percentage|tostring) + "%"' <<<"$before")
+previous=()
+while IFS= read -r version; do previous+=("$version"); done < <(
+    jq -er '.versions[] | .version_id + "@" + (.percentage|tostring) + "%"' <<<"$before"
+)
 (( ${#previous[@]} > 0 ))
 
 tag="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-wrangler versions upload --tag "$tag" --message "$GITHUB_SHA"
-candidate=$(wrangler versions list --json | jq -er --arg tag "$tag" '.[] | select(.annotations["workers/tag"] == $tag) | .id')
+receipt=$(mktemp)
+trap 'rm -f "$receipt"' EXIT
+WRANGLER_OUTPUT_FILE_PATH="$receipt" wrangler versions upload --tag "$tag" --message "$GITHUB_SHA"
+candidate=$(jq -ser '
+    [.[] | select(.type == "version-upload" and .version == 1 and .worker_name == "turbomiette") | .version_id]
+    | select(length == 1) | .[0] | strings | select(test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"))
+' "$receipt")
 wrangler versions deploy "$candidate@100%" --yes --message "$GITHUB_SHA"
 
 site=https://turbomiette.com

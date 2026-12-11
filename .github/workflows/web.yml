@@ -82,7 +82,11 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --disable-pip-version-check selenium==4.55.0
       - name: Exercise local Cloudflare D1 and offline publishing
-        run: node worker/test-scores.mjs
+        env:
+          SCORES_GAME_DIST: web/dist
+        run: |
+          node worker/test-release.mjs
+          node worker/test-scores.mjs
       - name: Play a full local race on the exact build
         env:
           BROWSER_QA_SOFTWARE: 1
