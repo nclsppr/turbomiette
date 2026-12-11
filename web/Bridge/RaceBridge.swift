@@ -72,7 +72,10 @@ func inputBuffer(_ length: Int32) -> UnsafeMutablePointer<UInt8>? {
 private struct BrowserDriver: Encodable {
     let id, name, vehicleName, title, quote, bio, color: String
 
+    let speed, grip: Double
+
     init(_ driver: Driver) {
+        speed = driver.speed; grip = driver.grip
         id = driver.id; name = driver.name; vehicleName = driver.vehicleName
         title = driver.title; quote = driver.quote; bio = driver.bio
         let hex = String(driver.colorHex, radix: 16)
@@ -80,21 +83,42 @@ private struct BrowserDriver: Encodable {
     }
 }
 
+private struct BrowserProp: Encodable {
+    let id, kind: String
+    let x, y, z, width, depth, rotation: Double
+    let ellipse: Bool
+
+    init(_ obstacle: TrackObstacle, on track: BreakfastTrack) {
+        id = obstacle.id
+        kind = obstacle.kind.rawValue
+        x = obstacle.center.x; y = obstacle.center.y
+        z = track.elevation(at: obstacle.center)
+        width = obstacle.size.x; depth = obstacle.size.y
+        rotation = obstacle.rotation
+        ellipse = obstacle.footprint == .ellipse
+    }
+}
+
 private struct BrowserTrack: Encodable {
+    let props: [BrowserProp]
     let id, name, subtitle: String
     let size, finish: TMVector
     let laps: Int
     let route, checkpoints: [TMVector]
+    let gateGeometry: [SeasonGate]
 
     init(_ track: BreakfastTrack) {
         id = track.id; name = track.name; subtitle = track.subtitle
         size = track.size; finish = track.finishLine.center; laps = track.lapsToFinish
+        props = track.obstacles.map { BrowserProp($0, on: track) }
+        gateGeometry = (track.checkpoints + [track.finishLine]).map { SeasonGate($0, track: track) }
         route = track.route; checkpoints = track.checkpoints.map(\.center)
     }
 }
 
 private struct BrowserCatalog: Encodable {
-    let modes = RaceMode.allCases.map(\.rawValue) + ["grandPrix"]
+    let modes = RaceMode.allCases.map(\.rawValue) + ["grandPrix", "season", "special"]
+    let season = SeasonChampionship.current
     let grandPrix = GrandPrixChapter.all
     let cups = Dictionary(uniqueKeysWithValues: RaceMode.allCases.filter(\.isCircuitCup).map {
         ($0.rawValue, $0.itinerary.map(\.id))
@@ -136,19 +160,36 @@ func validGhost(_ splitCount: Int32) -> Int32 {
 @MainActor @_cdecl("tm_start")
 func start(_ track: Int32, _ driver: Int32, _ difficulty: Int32, _ mode: Int32, _ seed: UInt32,
            _ secondSlot: Int32 = 0) -> Int32 {
-    let grandPrix = Int(mode) == RaceMode.allCases.count
+    let index = Int(mode), extra = RaceMode.allCases.count
+    let grandPrix = index == extra, season = index == extra + 1, special = index == extra + 2
     guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)),
-          (0...Driver.roster.count).contains(Int(secondSlot)),
-          grandPrix || RaceMode.allCases.indices.contains(Int(mode)) else { return 0 }
-    let raceMode: RaceMode = grandPrix ? .freeLaps : RaceMode.allCases[Int(mode)]
-    guard secondSlot == 0 || (!grandPrix && raceMode != .timeTrial) else { return 0 }
+          (0...Driver.roster.count).contains(Int(secondSlot)), (0...extra + 2).contains(index) else { return 0 }
+    let raceMode: RaceMode = index >= extra ? .freeLaps : RaceMode.allCases[index]
+    guard secondSlot == 0 || (index < extra && raceMode != .timeTrial) else { return 0 }
+    let course = Session.tracks[Int(track)]
+    let specialStage = special ? SeasonChampionship.current.stages.first(where: { $0.trackID == course.id }) : nil
+    guard !special || specialStage != nil else { return 0 }
     let second = secondSlot == 0 ? nil : Driver.roster[Int(secondSlot) - 1]
     let ghost = consumeInput(RaceGhost.self)
     Session.resetCamera()
     Session.engine = RaceEngine(player: Driver.roster[Int(driver)], secondPlayer: second,
                                difficulty: difficulty == 0 ? .picnic : .spicy, seed: UInt64(seed),
-                               track: Session.tracks[Int(track)], mode: raceMode, ghost: ghost, grandPrix: grandPrix)
+                               track: course, mode: raceMode, ghost: ghost, grandPrix: grandPrix,
+                               season: season, specialStageID: specialStage?.id)
     return 1
+}
+
+// Inspect an external snapshot without replacing the live session.
+@MainActor @_cdecl("tm_valid_resume")
+func validResume() -> Int32 {
+    guard let saved = consumeInput(CupResume.self), RaceEngine(resuming: saved) != nil else { return 0 }
+    return 1
+}
+
+@MainActor @_cdecl("tm_last_trial")
+func lastTrial() -> UnsafeMutablePointer<UInt8>? {
+    guard let ghost = Session.engine?.lastTrialGhost else { return Session.output(nil) }
+    return Session.encode(ghost)
 }
 
 @MainActor @_cdecl("tm_resume")
@@ -184,6 +225,8 @@ private struct BrowserRaceInfo: Encodable {
     let racerIDs, driverIDs: [String]
     let duel: Bool
     let grandPrixStatus: GrandPrixStatus?
+    let seasonStatus: SeasonStatus?
+    let seasonResults: [SeasonResult]?
     // Encode once in Swift. A JS parse/stringify round trip would truncate 64-bit state.
     let cupResume: String?
     let scores: [String: Int]
@@ -209,9 +252,12 @@ func metadata() -> UnsafeMutablePointer<UInt8>? {
     }
     let resume = engine.cupResume.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
     let status = engine.grandPrixStatus
-    return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: status == nil ? engine.mode.rawValue : "grandPrix",
+    let season = engine.seasonStatus
+    let mode = season.map { $0.standalone ? "special" : "season" } ?? (status == nil ? engine.mode.rawValue : "grandPrix")
+    return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: mode,
         difficulty: engine.difficulty.rawValue, racerIDs: engine.racers.map(\.id), driverIDs: engine.racers.map { $0.driver.id },
-        duel: engine.racers.contains { $0.playerIndex == 1 }, grandPrixStatus: status, cupResume: resume,
+        duel: engine.racers.contains { $0.playerIndex == 1 }, grandPrixStatus: status,
+        seasonStatus: season, seasonResults: season == nil ? nil : engine.seasonResults, cupResume: resume,
         scores: engine.scores, results: results, standings: standings,
         laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
         roundWinnerID: engine.roundWinnerID, trial: engine.completedTrial, referenceTime: engine.referenceTime, improvedRecord: engine.improvedRecord))

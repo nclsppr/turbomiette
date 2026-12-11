@@ -60,6 +60,60 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    func testEnglishCollectionOffersAnInteractiveSoloLesson() {
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui.language", "en", "-soundEnabled", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["seasonMenu"].waitForExistence(timeout: 20))
+        tap("seasonMenu", in: app)
+        XCTAssertTrue(app.buttons["startSeason"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["startSeason"].label, "Start season")
+        XCTAssertEqual(app.buttons["tutorialButton"].label, "Learn to drive")
+        tap("tutorialButton", in: app)
+        let step = app.descendants(matching: .any)["lessonStep"].firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 45))
+        XCTAssertEqual(step.value as? String, "1")
+        XCTAssertTrue(app.staticTexts["LESSON"].exists)
+        app.buttons["Left"].press(forDuration: 0.18)
+        let predicate = NSPredicate(format: "value == %@", "2")
+        let advanced = XCTNSPredicateExpectation(predicate: predicate, object: step)
+        XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 5), .completed)
+        tap("pauseButton", in: app)
+        tap("Back to garage", in: app)
+        XCTAssertTrue(app.buttons["chooseTrackButton"].waitForExistence(timeout: 10))
+        app.terminate()
+    }
+
+    func testSeasonFinishesOnThreeSpecialLayouts() {
+        continueAfterFailure = false
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui.language", "fr", "-soundEnabled", "NO", "--race", "--demo", "--season"]
+        app.launch()
+        for (index, title) in ["SEAU EXPRESS", "LE GRAND DÉTOUR", "ÉTOILE POLAIRE"].enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45))
+            XCTAssertTrue(app.staticTexts["SAISON \(index + 1)/3"].exists)
+            let result = app.descendants(matching: .any)["specialRaceResult"].firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 240))
+            XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
+            capture("Saison-podium-\(index + 1)", app: app)
+            if index < 2 { tap("nextRoundButton", in: app) }
+            else {
+                XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists)
+                XCTAssertFalse(app.buttons["nextRoundButton"].exists)
+                tap("playAgainButton", in: app)
+                XCTAssertTrue(app.staticTexts["SAISON 1/3"].waitForExistence(timeout: 45))
+            }
+        }
+        app.terminate()
+    }
+
     func testPromenadeCupFinishesInTheChristmasGarden() {
         continueAfterFailure = false
         #if os(iOS)

@@ -13,10 +13,11 @@ private typealias StudioColor = UIColor
 #endif
 
 /// Shared lighting for the real game and garage. The environment is a small
-/// original panoramic light map, generated and cached once for the process.
+/// original panoramic light map. Keep the last three rooms, including the garage.
 @MainActor
 enum StudioLighting {
     private static var environments: [Room: Task<EnvironmentResource, Error>] = [:]
+    private static var recentRooms: [Room] = []
     private static let logger = Logger(subsystem: "fr.pieper.turbomiette", category: "StudioLighting")
     private static let environmentName = "Turbo Miette studio environment"
     private static var contactMaterial: UnlitMaterial?
@@ -73,9 +74,9 @@ enum StudioLighting {
 
     static func addDirectLights(to root: Entity) {
         guard root.findEntity(named: "Turbo Miette key light") == nil else { return }
-        addContactShading(to: root)
-        let sun = DirectionalLight()
         let room = room(in: root)
+        addContactShading(to: root, room: room)
+        let sun = DirectionalLight()
         sun.name = "Turbo Miette key light"
         sun.light.color = color(room.sunColor)
         sun.light.intensity = room.sunPower
@@ -106,8 +107,8 @@ enum StudioLighting {
 
         let fill = DirectionalLight()
         fill.name = "Turbo Miette fill light"
-        fill.light.color = color(room == .bedroom ? 0xE5D9FF : 0xC3DEFF)
-        fill.light.intensity = room == .garage ? 200 : 235
+        fill.light.color = color(room == .bedroom ? 0xE2CCFF : 0xBCCAFF)
+        fill.light.intensity = room == .garage ? 210 : 250
         fill.look(at: target, from: target + [radius, radius, -radius], relativeTo: nil)
         root.addChild(fill)
         // Local coloured bounce gives the toys a readable warm/cool separation.
@@ -120,7 +121,7 @@ enum StudioLighting {
                 let accent = PointLight()
                 accent.name = "Room colour bounce \(index)"
                 accent.position = stage + offset
-                accent.light.color = color(index == 0 ? 0x59E4FF : room == .bedroom ? 0xFF4FA4 : 0xFFBB58)
+                accent.light.color = color(index == 0 ? 0x738FFF : room == .bedroom ? 0xFF6FB0 : 0xFFC768)
                 accent.light.intensity = room == .garage ? 360 : 260
                 accent.light.attenuationRadius = 7
                 root.addChild(accent)
@@ -218,6 +219,11 @@ enum StudioLighting {
         enableModelShadows(in: root)
         let room = room(in: root)
         do {
+            // Evict only the cache reference. Visible scenes retain their own
+            // probe while a new track or garage preview is being installed.
+            recentRooms.removeAll { $0 == room }
+            recentRooms.append(room)
+            if recentRooms.count > 3 { environments.removeValue(forKey: recentRooms.removeFirst()) }
             let task: Task<EnvironmentResource, Error>
             if let pending = environments[room] {
                 task = pending
@@ -229,6 +235,7 @@ enum StudioLighting {
                 task = created
             }
             let resource = try await task.value
+            guard !Task.isCancelled else { return }
             let light = root.findEntity(named: environmentName) ?? Entity()
             light.name = environmentName
             #if targetEnvironment(simulator)
@@ -272,8 +279,7 @@ enum StudioLighting {
     /// Static soft contacts complement the sun's directional shadow map.
     /// One shared 128² decal and mesh, only under substantial objects. This
     /// works on the minimum OS without an extra full-screen rendering pass.
-    private static func addContactShading(to root: Entity) {
-        let room = room(in: root)
+    private static func addContactShading(to root: Entity, room: Room) {
         let track: BreakfastTrack
         switch room {
         case .kitchen: track = .standard
@@ -295,7 +301,14 @@ enum StudioLighting {
                     let u = Float(x) / Float(size - 1) * 2 - 1
                     let v = Float(y) / Float(size - 1) * 2 - 1
                     let edge = max(0, 1 - (u * u + v * v))
-                    pixels[(y * size + x) * 4 + 3] = UInt8(pow(edge, 1.65) * 64)
+                    // Cool violet contact, premultiplied so the soft edge
+                    // cannot leave a coloured halo on bright snow or wood.
+                    let alpha = pow(edge, 1.65) * 78
+                    let pixel = (y * size + x) * 4
+                    pixels[pixel] = UInt8(alpha * 0.105)
+                    pixels[pixel + 1] = UInt8(alpha * 0.085)
+                    pixels[pixel + 2] = UInt8(alpha * 0.25)
+                    pixels[pixel + 3] = UInt8(alpha)
                 }
             }
             let cgImage = CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32,
@@ -336,40 +349,59 @@ enum StudioLighting {
 
     /// Linear floating-point radiance, including values above one. A wide
     /// four-pane window produces coherent highlights on glaze, paint and spills.
-    /// Generated once per room; never allocated in the animation loop.
+    /// Separate horizontal and vertical lobes keep powers and exponentials
+    /// out of the 131,072-pixel inner loop. This only runs on a cache miss.
     private static func environmentImage(room: Room) -> CGImage {
         let width = 512, height = 256
         var pixels = [Float](repeating: 1, count: width * height * 4)
+        let outdoor = room.outdoors
+        let daylight: Float = room == .christmas ? 0.45 : 1
+        let bounce = room.bounce
+        let key = room.windowPower
+        var across = [SIMD4<Float>]()
+        across.reserveCapacity(width)
+        for x in 0..<width {
+            let u = Float(x) / Float(width)
+            if outdoor {
+                let sun = exp(-pow((u - 0.23) / 0.09, 2))
+                let rim = exp(-pow((u - 0.72) / 0.065, 4))
+                across.append([sun, rim, 0, 0])
+            } else {
+                let window = exp(-pow((u - 0.22) / 0.095, 8)) * min(1, abs(u - 0.22) / 0.007)
+                let softbox = exp(-pow((u - 0.51) / 0.042, 8))
+                let edge = exp(-pow((u - 0.84) / 0.022, 4))
+                let wall = exp(-pow((u - 0.70) / 0.23, 2))
+                across.append([window, softbox, edge, wall])
+            }
+        }
         for y in 0..<height {
             let v = Float(y) / Float(height - 1)
+            var base: SIMD3<Float>
+            let keyRow, rimRow: SIMD3<Float>
+            var edgeRow = SIMD3<Float>.zero, wallRow = SIMD3<Float>.zero
+            if outdoor {
+                let horizon = exp(-pow((v - 0.48) / 0.17, 2))
+                base = bounce * 0.65
+                base += SIMD3<Float>(0.32, 0.40, 0.62) * ((1 - v) * daylight)
+                base += SIMD3<Float>(0.72, 0.64, 0.48) * (horizon * daylight)
+                keyRow = SIMD3<Float>(1, 0.86, 0.68) * (exp(-pow((v - 0.33) / 0.09, 2)) * 4)
+                rimRow = SIMD3<Float>(0.42, 0.62, 1) * exp(-pow((v - 0.40) / 0.042, 4))
+            } else {
+                let window = exp(-pow((v - 0.34) / 0.15, 8)) * min(1, abs(v - 0.34) / 0.012)
+                base = SIMD3<Float>(0.09, 0.10, 0.16) + SIMD3<Float>(0.29, 0.32, 0.38) * max(0, 1 - v * 1.6)
+                keyRow = SIMD3<Float>(1, 0.92, 0.76) * (window * key)
+                rimRow = SIMD3<Float>(0.46, 0.70, 1) * (exp(-pow((v - 0.31) / 0.16, 8)) * 2.2)
+                edgeRow = SIMD3<Float>(1, 0.47, 0.25) * (exp(-pow((v - 0.45) / 0.20, 8)) * 1.3)
+                wallRow = bounce * (exp(-pow((v - 0.58) / 0.21, 2)) * 1.25)
+            }
             for x in 0..<width {
-                let u = Float(x) / Float(width)
-                if room.outdoors {
-                    let horizon = exp(-pow((v - 0.48) / 0.17, 2))
-                    let sunlight = exp(-pow((u - 0.23) / 0.09, 2) - pow((v - 0.33) / 0.09, 2))
-                    let daylight: Float = room == .christmas ? 0.45 : 1
-                    let rgb = room.bounce * 0.65 + SIMD3<Float>(0.32, 0.43, 0.60) * (1 - v) * daylight
-                        + SIMD3<Float>(0.72, 0.64, 0.48) * horizon * daylight + SIMD3<Float>(1, 0.88, 0.72) * sunlight * 4
-                    let offset = (y * width + x) * 4
-                    pixels[offset] = rgb.x; pixels[offset + 1] = rgb.y; pixels[offset + 2] = rgb.z
-                    continue
-                }
-                let ceiling = max(0, 1 - v * 1.6)
-                let window = exp(-pow((u - 0.22) / 0.095, 8) - pow((v - 0.34) / 0.15, 8))
-                let mullion = min(1, abs(u - 0.22) / 0.007) * min(1, abs(v - 0.34) / 0.012)
-                let bounce = exp(-pow((u - 0.70) / 0.23, 2) - pow((v - 0.58) / 0.21, 2))
-                let softbox = exp(-pow((u - 0.51) / 0.042, 8) - pow((v - 0.31) / 0.16, 8))
-                let strip = exp(-pow((u - 0.84) / 0.022, 4) - pow((v - 0.45) / 0.20, 8))
-                let radiance = SIMD3<Float>(0.09, 0.11, 0.15)
-                    + SIMD3<Float>(0.29, 0.32, 0.38) * ceiling
-                    + SIMD3<Float>(1.0, 0.93, 0.80) * (window * mullion * room.windowPower)
-                    + SIMD3<Float>(0.45, 0.78, 1.0) * softbox * 2.2
-                    + SIMD3<Float>(1.0, 0.37, 0.22) * strip * 1.3
-                    + room.bounce * bounce * 1.25
+                let column = across[x]
+                var rgb = base + keyRow * column.x + rimRow * column.y
+                if !outdoor { rgb += edgeRow * column.z + wallRow * column.w }
                 let offset = (y * width + x) * 4
-                pixels[offset] = radiance.x
-                pixels[offset + 1] = radiance.y
-                pixels[offset + 2] = radiance.z
+                pixels[offset] = rgb.x
+                pixels[offset + 1] = rgb.y
+                pixels[offset + 2] = rgb.z
             }
         }
         let data = pixels.withUnsafeBytes { Data($0) }

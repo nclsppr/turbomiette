@@ -11,9 +11,10 @@ export function boardView(track,difficulty,format,driverName) {
   section.append(status);
   void readBoard(track,difficulty).then(({board,cached})=>{
     if (!board) {status.textContent='Classement indisponible hors ligne.';return;}
-    status.textContent=(cached ? 'Dernier classement reçu · ' : 'Mis à jour le ') + new Date(board.updatedAt).toLocaleString('fr-FR');
+    status.textContent=(cached ? 'Dernier classement reçu · ' : 'Mis à jour le ') + new Date(board.updatedAt).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR');
     if (!board.entries.length) {section.append(element('p','Le premier chrono reste à établir.'));return;}
     const list=element('ol','');
+    list.translate=false; // Driver names and published nicknames are identifiers.
     for (const row of board.entries) list.append(element('li',row.alias+' · '+driverName(row.driver)+' · '+format(row.timeMs/1000,2)));
     section.append(list);
   });
@@ -26,10 +27,10 @@ export function trialResultView(state,format,onBoard) {
     const best=trial.bestLapIndex;
     section.append(element('p','Meilleur tour · T'+(best+1)+' en '+format(trial.lapsMs[best]/1000,2)));
     const s=trial.sectorComparison;
-    if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+(Math.abs(s.deltaMs)/1000).toFixed(2)+' s '+(s.deltaMs<0?'gagnées':'perdues')+' sur ton fantôme.'));
+    if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+(Math.abs(s.deltaMs)/1000).toFixed(2)+' s '+(s.deltaMs<0?'gagnées':'perdues')+(state.friendChallenge?' sur le fantôme ami.':' sur ton fantôme.')));
     if (state.legacyTime) section.append(element('p','Anciennes règles · record local '+format(state.legacyTime,2)));
   }
-  if (!state.demo && !state.guest && trial) {
+  if (!state.demo && !state.guest && !state.friendChallenge && trial) {
     const status=element('p',state.rankedTicket ? '' : 'Départ hors ligne · chrono local.');
     status.setAttribute('role','status');
     if (state.rankedTicket) {

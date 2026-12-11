@@ -9,7 +9,7 @@ struct RaceMinimap: View {
     var body: some View {
         Canvas { context, size in
             let track = engine.track
-            let hideRoute = engine.mode == .freeLaps && engine.grandPrixStatus == nil
+            let hideRoute = engine.mode == .freeLaps && engine.grandPrixStatus == nil && engine.seasonStatus == nil
             let points = hideRoute ? [.zero, track.size] : track.route + track.checkpoints.map(\.center)
             guard let first = points.first else { return }
             let minX = points.reduce(first.x) { min($0, $1.x) }
@@ -59,7 +59,7 @@ struct RaceMinimap: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mini-carte du circuit, ta voiture en cyan et les trois portes numérotées")
+        .accessibilityLabel(L("Mini-carte du circuit, ta voiture en cyan et les trois portes numérotées"))
         .accessibilityIdentifier("raceMinimap")
         .allowsHitTesting(false)
     }

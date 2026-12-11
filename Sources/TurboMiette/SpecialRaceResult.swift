@@ -4,6 +4,7 @@ import TurboMietteCore
 struct SpecialRaceResult: View {
     @ObservedObject var session: GameSession
     let compact: Bool
+    let restart: () -> Void
     let onExit: () -> Void
     private var engine: RaceEngine { session.engine }
 
@@ -11,28 +12,33 @@ struct SpecialRaceResult: View {
         VStack(spacing: 12) {
             ScrollView {
                 VStack(spacing: 10) {
-                    if engine.grandPrixStatus != nil {
+                    AchievementRibbon(session: session)
+                    if let lesson = session.lesson {
+                        Text(L(lesson.complete ? "Leçon terminée !" : "À toi de rejouer !"))
+                            .font(.title.bold()).foregroundStyle(Palette.yellow)
+                        LessonPrompt(lesson: lesson, preferences: session.preferences)
+                    } else if engine.grandPrixStatus != nil {
                         GrandPrixPodium(session: session)
                         podium
                     } else if engine.mode == .timeTrial {
-                        Text(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre")
+                        Text(session.challenge == nil ? L(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre") : L("Défi hors classement"))
                             .font(.system(.title, design: .rounded).bold())
-                        Text(RaceTimeText.format(engine.player?.finishTime))
+                        Text(L(RaceTimeText.format(engine.player?.finishTime)))
                             .font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
                             .foregroundStyle(Palette.yellow)
                         if let best = engine.referenceTime {
-                            Text("Record précédent · " + RaceTimeText.format(best))
+                            Text(L(session.challenge == nil ? "Record précédent" : "Fantôme partagé") + " · " + RaceTimeText.format(best))
                         }
                         TrialBreakdown(session: session)
                         if session.saveFailed {
-                            Text("Ce chrono reste disponible pendant la partie. L’enregistrement sur l’appareil a échoué.")
+                            Text(L("Ce chrono reste disponible pendant la partie. L’enregistrement sur l’appareil a échoué."))
                                 .font(.caption)
                         }
-                    } else if engine.mode.isCircuitCup {
-                        Text(engine.phase == .finished ? engine.mode.cupTitle : engine.mode.cupTitle + " · \(engine.roundNumber)/3")
+                    } else if session.awardsCup {
+                        Text(L(session.trophyName) + (engine.phase == .finished ? "" : " · \(engine.roundNumber)/3"))
                             .font(.system(.title2, design: .rounded).bold())
                         if engine.phase == .finished, let champion = engine.standings.first {
-                            Label(champion.driver.name + " remporte la coupe !", systemImage: "trophy.fill")
+                            Label(L(champion.driver.name + " remporte la coupe !"), systemImage: "trophy.fill")
                                 .foregroundStyle(Palette.yellow)
                         }
                         ViewThatFits(in: .horizontal) {
@@ -43,28 +49,33 @@ struct SpecialRaceResult: View {
                             VStack(spacing: 16) { podium; cupStandings }
                         }
                     } else {
-                        Text("Tours libres").font(.system(.title2, design: .rounded).bold())
+                        Text(L(engine.seasonStatus == nil ? "Tours libres" : "Épreuve spéciale")).font(.system(.title2, design: .rounded).bold())
                         podium
                     }
-                    if let warning = LocalCareer.shared.warning { Text(warning).font(.caption) }
+                    if let warning = LocalCareer.shared.warning { Text(L(warning)).font(.caption) }
                     RaceReplay(session: session)
                 }
             }.scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 18) {
                 if let advance = session.career.advance {
-                    Button("Chapitre suivant", action: advance)
+                    Button(L("Chapitre suivant"), action: advance)
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextChapterButton")
-                    Button("Rejouer", action: session.nextRound).accessibilityIdentifier("nextRoundButton")
+                    Button(L("Rejouer"), action: session.nextRound).accessibilityIdentifier("nextRoundButton")
+                } else if session.practice || (session.awardsCup && engine.phase == .finished) {
+                    Button(L("Rejouer"), action: restart)
+                        .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playAgainButton")
+                } else if session.seasonCup {
+                    Button(L("Spéciale suivante"), action: session.nextRound)
+                        .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
                 } else if let nextAction {
-                    Button(nextAction, action: session.nextRound)
+                    Button(L(nextAction), action: session.nextRound)
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
                 }
             }
-            Button("Retour au garage", action: onExit).frame(minHeight: 40)
+            Button(L("Retour au garage"), action: onExit).frame(minHeight: 40)
         }
-        .padding(16).frame(maxWidth: engine.mode.isCircuitCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
-        .background(Palette.cobalt, in: RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.yellow, lineWidth: 2))
+        .padding(16).frame(maxWidth: session.awardsCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
+        .collectorPanel(accent: Palette.yellow)
         .padding(12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("specialRaceResult")
@@ -86,7 +97,7 @@ struct SpecialRaceResult: View {
 
     private var cupStandings: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
-            Text("Classement général")
+            Text(L("Classement général"))
                 .font(.system(compact ? .subheadline : .headline, design: .rounded).bold())
                 .foregroundStyle(Palette.cyan)
                 .accessibilityAddTraits(.isHeader)
@@ -95,9 +106,13 @@ struct SpecialRaceResult: View {
                 let playerTag = duel ? racer.playerIndex.map { " · J\($0 + 1)" } : nil
                 HStack(spacing: 6) {
                     Text("\(index + 1)").bold()
-                    Text(racer.driver.name + (playerTag ?? ""))
+                    Text(L(racer.driver.name + (playerTag ?? "")))
                     Spacer(minLength: 3)
-                    Text("\(engine.scores[racer.id, default: 0]) pts")
+                    if session.seasonCup {
+                        Text(L(engine.seasonResults.map { String($0.points[racer.id, default: 0]) }.joined(separator: " + ")))
+                            .font(.caption.monospacedDigit())
+                    }
+                    Text(L("\(engine.scores[racer.id, default: 0]) pts"))
                         .bold().monospacedDigit().foregroundStyle(Palette.yellow)
                 }
                 .font(compact ? .caption : .subheadline)

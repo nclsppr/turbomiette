@@ -1,3 +1,9 @@
+import {tr} from './i18n.js';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow/latin-800.css';
+import '@fontsource/barlow-condensed/latin-800-italic.css';
+import {previewCircuit, previewDriver} from './studio.js';
+import {drivingSchool, tune, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
@@ -9,7 +15,10 @@ import {createPadMenu} from './pad-menu.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
+const school=drivingSchool();
 const rules = {
+  season:'Trois spéciales en solo pour décrocher la coupe.',
+  special:'Choisis un tracé de la saison et dispute deux tours.',
   grandPrix: 'Trois objectifs par circuit. Termine la course pour garder tes étoiles.',
   championship: 'Remporte trois manches pour gagner la coupe.',
   promenadeCup: 'Square, forêt et jardin de Noël. Chaque place rapporte des points.',
@@ -52,10 +61,12 @@ function paragraph(text) {
 }
 function showPanel(kind, title, content, actions) {
   if (!panel.open) focusTrigger = document.activeElement;
+  panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').textContent = title;
   byId('panel-body').replaceChildren(...content);
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
+  byId('panel-body').scrollTop=0;panel.scrollTop=0;
   byId('panel-actions').firstElementChild?.focus({preventScroll:true});
 }
 function closePanel() {
@@ -68,7 +79,7 @@ function config() {
     duel:duel.checked, secondDriver:duel.checked ? secondDriver.value : null};
 }
 function updateDuel() {
-  const soloOnly = ['timeTrial','grandPrix'].includes(byId('mode').value);
+  const soloOnly = ['timeTrial','grandPrix','season','special'].includes(byId('mode').value);
   if (soloOnly) duel.checked = false;
   byId('duel-option').hidden = soloOnly;
   duel.disabled = soloOnly;
@@ -77,7 +88,7 @@ function updateDuel() {
   if (duel.checked) byId('view').value = 'overhead';
   else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
   if (secondDriver.value) byId('second-image').src = './art/' + secondDriver.value + '.webp';
-  const keyboard = ['Q/D ou flèches · Maj · Espace','J/L · M · N'];
+  const keyboard = [controlSummary(0),controlSummary(1)];
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
     (byId('controls-'+(i+1)).value === 'pad' ? 'Options ou Menu pour rejoindre au départ' : keys));
   byId('duel-help').textContent = instructions.join('\n');
@@ -89,9 +100,10 @@ function chooseTrack(id) {
   if (!catalog?.tracks.some(t => t.id === id)) return;
   trackID = id;
   const track = catalog.tracks.find(t => t.id === id);
-  byId('track-name').textContent = track.name;
-  byId('track-image').src = './art/' + id + '.webp';
-  byId('track-place').textContent = track.subtitle || trackLabels[id];
+  const seasonal = ['season','special'].includes(byId('mode').value);
+  const stage = seasonal && catalog.season.stages.find(s=>s.trackID===id);
+  previewCircuit(track,stage?catalog.season.stages.indexOf(stage):catalog.tracks.indexOf(track),stage || null);
+  byId('online-board').hidden=seasonal;
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   campaign?.garage(config());
 }
@@ -105,6 +117,7 @@ byId('online-board').onclick=openBoard;
 function chooseDriver(id) {
   const d = catalog?.drivers.find(x => x.id === id); if (!d) return;
   driverID = id;
+  previewDriver(d);
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
   byId('pilot-image').src = './art/' + id + '.webp';
@@ -121,12 +134,22 @@ function changeMode() {
   if (!catalog) return;
   updateDuel();
   const itinerary = catalog.cups[mode];
-  for (const b of byId('tracks').children) b.disabled = !!itinerary;
-  chooseTrack(itinerary?.[0] ?? pref('track','breakfast'));
+  const seasonal = ['season','special'].includes(mode);
+  const stages = catalog.season?.stages ?? [];
+  const remembered = pref('track','breakfast');
+  for (const b of byId('tracks').children) {
+    b.disabled = !!itinerary || mode==='season' || (seasonal && !stages.some(s=>s.trackID===b.dataset.id));
+  }
+  const stage = mode==='special' && stages.find(s=>s.trackID===remembered) || stages[0];
+  const fallback=catalog.tracks.some(t=>t.id===remembered)?remembered:catalog.tracks[0].id;
+  chooseTrack(seasonal ? stage.trackID : (itinerary?.[0] ?? fallback));
 }
 function populate() {
   for (const t of catalog.tracks) {
     const b = makeButton(trackLabels[t.id] || t.name, () => { chooseTrack(t.id); store('track', t.id); });
+    const image=document.createElement('img');image.alt='';image.src='./art/'+t.id+'.webp';
+    const name=document.createElement('span');name.textContent=b.textContent;
+    b.replaceChildren(image,name);
     b.dataset.id = t.id; b.setAttribute('aria-label', t.name); byId('tracks').append(b);
   }
   for (const d of catalog.drivers) {
@@ -137,7 +160,7 @@ function populate() {
     b.append(img); byId('drivers').append(b);
   }
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
-  campaign = setupGrandPrix({catalog, startResume, chooseTrack, changeMode, say, leave, start});
+  campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   changeMode(); byId('go').textContent = 'Prendre le départ';
 }
@@ -198,7 +221,7 @@ function finish(s) {
   if (trial) {
     content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
   } else {
-    const circuit = catalog.tracks.find(track => track.id === s.track).name;
+    const circuit = s.seasonTrack?.title ?? catalog.tracks.find(track => track.id === s.track).name;
     const heading = document.createElement('h3');
     heading.textContent = circuit;
     content.push(heading, racePodium(s, circuit));
@@ -214,18 +237,20 @@ function finish(s) {
   }
   if (trial && s.checkpointDelta != null) {
     const delta = Number(s.checkpointDelta);
-    content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
+    if(s.friendChallenge) content.push(paragraph(delta===0?'Égalité avec le fantôme ami.':(delta<0?'Avance sur le fantôme ami · ':'Retard sur le fantôme ami · ')+Math.abs(delta).toFixed(2)+' s'));
+    else content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
   }
-  if (!trial && !free && !chapter && s.standings.length) {
+  if (!trial && !free && !chapter && s.mode!=='special' && s.standings.length) {
     const heading = document.createElement('h3');
     heading.textContent = 'Classement général';
     content.push(heading);
     if (s.phase === 'finished' && s.winnerID) {
-      content.push(paragraph(entrantName(s,s.winnerID) + (cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
+      content.push(paragraph(entrantName(s,s.winnerID) + (s.mode==='season'?' remporte la Coupe des flocons.':cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
     content.push(leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
   }
-  const title = chapter ? 'Grand Prix' : trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
+  const title = s.mode==='special' ? 'Épreuve spéciale' : s.mode==='season'?
+    (canContinue?'Saison · '+s.round+'/'+catalog.season.stages.length:catalog.season.title) : chapter ? 'Grand Prix' : trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);
   const actions = [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]];
   campaign.results(s,content,actions);
@@ -248,7 +273,8 @@ function renderState(s) {
   if (s.duel) renderHud(s,1);
   drawMinimap?.(s, s.cameraMode === 'cockpit');
   campaign.onState(s);
-  const signal = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.countdown))) : s.phase === 'finishing' ? 'Arrivée !' : '';
+  school.update(s);
+  const signal = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.countdown))) : s.phase === 'finishing' ? tr('Arrivée !') : '';
   if (byId('signal').textContent !== signal) byId('signal').textContent = signal;
   if (s.phase === 'roundOver' || s.phase === 'finished') {
     const k = [s.track,s.round,s.phase].join('/');
@@ -259,12 +285,12 @@ function renderHud(s,index) {
   const car = s.racers[index];
   const field = name => byId(name + (index ? '-2' : ''));
   const trial = s.mode === 'timeTrial';
-  field('hud-rank').textContent = trial ? 'Chrono' : car.rank === 1 ? '1ᵉʳ' : (car.rank || 1) + 'ᵉ';
-  field('hud-lap').textContent = (s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3);
+  field('hud-rank').textContent = tr(trial ? 'Chrono' : car.rank === 1 ? '1ᵉʳ' : (car.rank || 1) + 'ᵉ');
+  field('hud-lap').textContent = tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3));
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   const courseTarget = finishResult ? 'Arrivé' : (car.missedCheckpoint ? 'Porte manquée · ' : '') + (car.nextGate ? 'Porte ' + car.nextGate : 'Arrivée');
-  field('hud-gate').textContent = car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget;
-  const circuit = catalog.tracks.find(track => track.id === s.track);
+  field('hud-gate').textContent = tr(car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget);
+  const circuit = s.seasonTrack ?? catalog.tracks.find(track => track.id === s.track);
   const target = car.nextGate ? circuit.checkpoints[car.nextGate - 1] : circuit.finish;
   const dx = target.x - car.x, dy = target.y - car.y;
   const angle = s.cameraMode === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
@@ -274,7 +300,7 @@ function renderHud(s,index) {
   field('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
   const charge = car.boost;
   const labels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
-  const status = labels[car.turboState];
+  const status = tr(labels[car.turboState]);
   const percent = Math.round(charge * 100) + ' %';
   const meter = field('meter');
   meter.value = charge;
@@ -319,7 +345,9 @@ function updateInput(pads = connectedPads()) {
     return;
   }
   if (seats.waiting >= 0 || menu) { pauseRace(); return; }
-  engine.setInput(readControls(seats.slots,assigned,new Set([...keys,...pointers.values()])));
+  const input=tune(readControls(seats.slots,assigned,new Set([...keys,...pointers.values()])));
+  school.drive(input,lastState);
+  engine.setInput(input);
   const c = !!assigned[0]?.buttons[3]?.pressed;
   if (c && !priorPadCamera) flipCamera();
   priorPadCamera=c;
@@ -388,6 +416,7 @@ function pauseRace() {
   paused=true; showPause();
 }
 function leave() {
+  school.reset();
   racing=false; starting=false; paused=false;
   clearInput(); engine?.stop(); closePanel(); race.hidden=true; garage.hidden=false;
   updateDuel(); byId('go').textContent='Prendre le départ'; byId('go').focus({preventScroll:true});
@@ -410,7 +439,7 @@ async function startResume(raw) {
   if (save.mode === 'championship') chooseTrack(save.trackID);
   return start(false,raw);
 }
-async function start(nextRound = false, resumeJSON = null, approved = false) {
+async function start(nextRound = false, resumeJSON = null, approved = false, training = false) {
   if (!engine || starting) return false;
   const options = config();
   function confirmReplacement() {
@@ -421,6 +450,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false) {
   }
   if (!nextRound && campaign.starting({...options,resuming:resumeJSON != null,confirmReplacement}) === false) return false;
   if (racing) clearInput();
+  school.reset(training);
   if (!nextRound) {
     priorPadCamera = false;
     const sources = duel.checked ? [byId('controls-1').value,byId('controls-2').value] : ['auto'];
@@ -441,7 +471,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false) {
     if (nextRound) await engine.nextRound();
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
-      await engine.start({...options,camera:selectedCamera,resume:resumeJSON,guest:campaign.guest});
+      await engine.start({...options,camera:selectedCamera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,friendGhost:campaign.friendGhost(options)});
     }
     byId('screen').focus({preventScroll:true});
     return true;
@@ -477,13 +507,20 @@ panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')r
 byId('pause').onclick=pauseRace;byId('camera').onclick=flipCamera;
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
-  paragraph('Clavier · Flèches ou Q/D pour tourner, Maj pour freiner, Espace pour le turbo, C pour la caméra et P pour la pause.'),
-  paragraph('Duel · Choisis les commandes de chaque pilote au garage. J2 utilise J et L pour tourner, M pour freiner et N pour le turbo. Chaque manette rejoint à son tour avec Options ou Menu.'),
+  paragraph('Clavier · J1 · '+controlSummary(0)+' · C pour la caméra et P pour la pause.'),
+  controlsPanel(),
+  paragraph('Duel · Choisis les commandes de chaque pilote au garage. J2 · '+controlSummary(1)+'. Chaque manette rejoint à son tour avec Options ou Menu.'),
   paragraph('Tactile · Maintiens les boutons. Tu peux tourner et freiner en même temps.'),
   paragraph('Manette · Stick gauche pour tourner, ✕ ou A pour le turbo, ○ ou B pour le frein, △ ou Y pour la vue et Options ou Menu pour la pause.'),
   paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.'),
   paragraph('Pour gagner du turbo, tiens un dérapage au frein et redresse ta voiture sans rien toucher.')
-],[['Retour au garage',closePanel]]);
+],[['Leçon de Lola',()=>{
+  closePanel();
+  if(!engine){say('Chargement…');return;}
+  byId('mode').value='grandPrix';changeMode();chooseTrack('breakfast');
+  byId('difficulty').value='picnic';
+  start(false,null,false,true);
+}],['Retour au garage',closePanel]]);
 byId('mode').addEventListener('change',()=>{store('mode',byId('mode').value);changeMode();});
 for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
@@ -500,6 +537,10 @@ duelSpace.addEventListener('change',()=>{
   if (modalKind === 'pause') showPause();
   else if (!duelSpace.matches) pauseRace();
 });
+byId('season-button').onclick=()=>{
+  byId('mode').value='season';byId('mode').dispatchEvent(new Event('change'));
+  byId('go').focus({preventScroll:true});
+};
 byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
   try {

@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
+import {testTransfers} from './test-transfers.mjs';
 import {chromium} from '../web/node_modules/playwright/index.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -27,6 +28,7 @@ try {
   await mkdir(assets);
   if (process.env.SCORES_GAME_DIST) await cp(resolve(process.env.SCORES_GAME_DIST),join(assets,'game'),{recursive:true});
   await copyFile(join(root,'web/src/online-records.js'),join(assets,'client.js'));
+  for (const name of ['profile-transfer.js','progress-book.js']) await copyFile(join(root,'web/src',name),join(assets,name));
   await writeFile(join(assets,'index.html'),'<!doctype html><title>Chronos</title><script type="module">import {retryPending} from "/client.js"; await retryPending(); window.ready=true;</script>');
   const config=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
   delete config.routes;
@@ -67,6 +69,10 @@ try {
   const owner=await browser.newContext(), spectator=await browser.newContext();
   const a=await owner.newPage(), b=await spectator.newPage();
   for(const p of [a,b]) {await p.goto(origin);await p.waitForFunction(()=>window.ready);}
+  await testTransfers({origin,source:a,target:b,
+    sql:command=>call('d1','execute','turbomiette-scores','--local','--json','--command',command),
+    enable:()=>call('d1','execute','turbomiette-scores','--local','--file',join(root,'worker/optional/transfers.sql'))
+  });
   const start=(p,config)=>p.evaluate(async config=>(await import('/client.js')).beginTrial(config),config);
   const expired=await start(a,base);
   assert.ok(expired);

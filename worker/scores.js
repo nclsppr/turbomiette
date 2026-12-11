@@ -1,3 +1,5 @@
+import {transfer,purgeTransfers} from './transfers.js';
+
 const defaultRules = 2;
 const garageRules = 3;
 // The receipt and the public board must use identical tie-breaks.
@@ -42,11 +44,11 @@ function plausible(track, splits) {
   }
   return true;
 }
-async function smallBody(request) {
+async function smallBody(request,max=4096) {
   if (!request.headers.get('content-type')?.startsWith('application/json')) return;
   const reader = request.body?.getReader();
   if (!reader) return;
-  const bytes = new Uint8Array(4096);
+  const bytes = new Uint8Array(max);
   let length = 0;
   while (true) {
     const {value, done} = await reader.read();
@@ -80,12 +82,14 @@ async function handle(request, env) {
     ).bind(track,difficulty,rules).all();
     return json({rules, track, difficulty, updatedAt:Date.now(), entries:results});
   }
-  if (request.method !== 'POST' || !['/api/runs','/api/results'].includes(path)) return json({error:'route'},404);
+  const sharing = path === '/api/transfers' || path === '/api/transfers/claim';
+  if (request.method !== 'POST' || (!sharing && !['/api/runs','/api/results'].includes(path))) return json({error:'route'},404);
   const origin = request.headers.get('origin');
-  if (origin && origin !== url.origin) return json({error:'origin'},403);
+  if ((origin || sharing) && origin !== url.origin) return json({error:'origin'},403);
   const key = request.headers.get('cf-connecting-ip') || 'local';
   if (!(await env.WRITE_LIMIT.limit({key})).success) return json({error:'slow-down'},429);
-  const body = await smallBody(request);
+  const body = await smallBody(request,path === '/api/transfers' ? 89000 : 4096);
+  if (sharing) return transfer(body,path.endsWith('/claim'),env.SCORES,Date.now());
   if (!body || typeof body !== 'object') return json({error:'body'},400);
   const now = Date.now();
   if (path === '/api/runs') {
@@ -132,7 +136,11 @@ async function handle(request, env) {
   const rank = leaders.results.findIndex(row => row.player === player) + 1;
   return json({alias, outcome, bestTimeMs:saved.bestTimeMs, rank:rank || null, inTop10:rank > 0});
 }
-export default {async fetch(request,env) {
-  try { return await handle(request,env); }
-  catch { return json({error:'temporarily-unavailable'},503); }
-}};
+export default {
+  // Optional Cron Trigger for deployments that have enabled the relay.
+  async scheduled(_event,env) { await purgeTransfers(env.SCORES,Date.now()).run(); },
+  async fetch(request,env) {
+    try { return await handle(request,env); }
+    catch { return json({error:'temporarily-unavailable'},503); }
+  }
+};

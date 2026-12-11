@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11193e">
+  <meta name="theme-color" content="#0a1c65">
   <meta name="description" content="Huit pilotes miniatures, six circuits de la cuisine au jardin de Noël. Joue à Turbo Miette dans ton navigateur.">
   <title>Turbo Miette · Le garage</title>
   <link rel="canonical" href="https://turbomiette.com/">
@@ -15,32 +15,48 @@
     <header class="mast">
       <img class="brand" src="./art/title.webp" alt="Turbo Miette" width="640" height="480">
       <h1>Le garage</h1>
-      <button id="profile-button" class="outline" type="button">Profils et options</button>
-      <button id="help" class="outline" type="button">Commandes</button>
+      <button id="profile-button" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-1a8 7 0 0 1 16 0v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Profils et options</span></button>
+      <button id="help" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10q4 0 5 10c.5 4-2 5-6 0H8c-4 5-6.5 4-6 0Q3 6 7 6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg><span>Commandes</span></button>
+      <button id="language" type="button" class="outline">English</button>
     </header>
     <div class="grid">
       <section class="track-box" aria-label="Choix du circuit">
         <div class="poster">
           <img id="track-image" src="./art/breakfast.webp" alt="" width="1280" height="800">
+          <div class="stage-label"><span id="stage-number">Circuit 01</span></div>
           <div class="track-caption">
             <h2 id="track-name">Tartines en cavale</h2>
             <p id="track-place">La table de la cuisine</p>
+            <svg id="route-map" viewBox="0 0 144 98" fill="none" aria-hidden="true">
+              <path class="route-bottom"/><path class="route-top"/><circle r="6"/>
+            </svg>
           </div>
         </div>
         <div id="tracks" class="tracks" aria-label="Circuit"></div>
+        <div id="progress-strip">
+          <button type="button" id="season-button">
+            <span><small>Saison 01</small><strong>Coupe des flocons</strong></span>
+            <b id="season-score">0 / 3</b>
+          </button>
+        </div>
       </section>
       <section class="setup" aria-labelledby="pilot-name">
         <div class="pilot-head">
+          <img id="vehicle-image" src="./art/vehicles/lola.webp" alt="" width="640" height="480">
           <img id="pilot-image" src="./art/lola.webp" alt="" width="96" height="96">
-          <div><h2 id="pilot-name">Lola Pop</h2><p id="vehicle-name">La Popcornette</p></div>
+          <div class="pilot-info">
+            <h2 id="pilot-name">Lola Pop</h2><p id="vehicle-name">La Popcornette</p>
+            <div class="stat"><span>Vitesse</span><meter id="speed" min="0.82" max="1.11" value="1.04" aria-label="Vitesse"></meter></div>
+            <div class="stat"><span>Tenue</span><meter id="grip" min="0.67" max="1.18" value="1.0" aria-label="Tenue de route"></meter></div>
+          </div>
+          <button type="button" id="workshop" aria-label="Atelier des bolides"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5a5 5 0 0 0-1 6L4 18a2 2 0 0 0 3 3l7-9a5 5 0 0 0 7-6l-4 3-2-2 3-4a5 5 0 0 0-4 2Z"/></svg><span>Atelier</span></button>
         </div>
         <div id="drivers" class="drivers" aria-label="Choisir le pilote"></div>
         <form id="config">
           <label for="mode">Épreuve</label>
-          <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
+          <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="season">Coupe des flocons</option><option value="special">Épreuve spéciale</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
           <p id="mode-rule">Remporte trois manches pour gagner la coupe.</p>
           <div id="grand-prix"></div>
-          <label class="duel-toggle" id="duel-option"><input id="duel" type="checkbox"> Duel local à deux</label>
           <fieldset id="duel-setup" hidden>
             <legend>Vue aérienne partagée</legend>
             <div class="second-head">
@@ -61,9 +77,9 @@
           <div class="selects"><div><label for="difficulty">Difficulté</label>
             <select id="difficulty"><option value="picnic">Tartine tranquille</option><option value="espresso">Café serré</option></select></div>
             <div><label for="view">Caméra</label><select id="view"><option value="overhead">Vue aérienne</option><option value="cockpit">Vue pilote</option></select></div></div>
-          <div class="options"><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>
+          <div class="options"><label class="duel-toggle" id="duel-option"><input id="duel" type="checkbox"> Duel local à deux</label><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>
           <button id="go" class="primary" type="submit" disabled>Chargement…</button>
-          <button id="online-board" type="button" class="outline">Classement du circuit</button>
+          <button id="online-board" type="button" class="outline"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5c0 4-2 7-5 7s-5-3-5-7ZM7 5H3c0 4 1 6 5 6m9-6h4c0 4-1 6-5 6M12 15v5m-4 1h8"/></svg><span>Classement du circuit</span></button>
           <p id="status" role="status" hidden></p>
         </form>
       </section>
@@ -86,6 +102,7 @@
     </div>
     <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
     <div id="grand-prix-hud" hidden></div>
+    <div id="coach" hidden role="status"></div>
     <div id="signal" aria-live="polite"></div>
     <div class="touch">
       <div id="touch-1"><button data-input="left" aria-label="Gauche">◀︎</button><button data-input="right" aria-label="Droite">▶︎</button><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div>

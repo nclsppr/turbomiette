@@ -7,7 +7,7 @@ struct ArcadePreferences {
     static let gains = [0.75, 1.0, 1.25, 1.5]
     let music: Float
     let effects: Float
-    let night, vibrate, comfort, largeText, invertRemote: Bool
+    let night, vibrate, comfort, largeText, invertRemote, invertPad, leftHanded, invertKeys: Bool
     let deadZone, sensitivity: Double
 
     init(defaults: UserDefaults = .standard) {
@@ -21,6 +21,9 @@ struct ArcadePreferences {
         vibrate = defaults.bool(forKey: "input.vibrate")
         comfort = defaults.bool(forKey: "hud.comfort")
         largeText = defaults.bool(forKey: "hud.large")
+        invertPad = defaults.bool(forKey: "input.reversePad")
+        invertKeys = defaults.bool(forKey: "input.reverseKeys")
+        leftHanded = defaults.bool(forKey: "input.leftHanded")
         invertRemote = defaults.bool(forKey: "input.reverseRemote")
         deadZone = value("input.zone", Self.zones, 1)
         sensitivity = value("input.gain", Self.gains, 1)
@@ -42,32 +45,51 @@ struct ArcadeSettings: View {
     @AppStorage("hud.large") private var largeText = false
     @AppStorage("input.zone") private var zone = 1
     @AppStorage("input.gain") private var gain = 1
+    @AppStorage("input.reversePad") private var invertPad = false
+    @AppStorage("input.reverseKeys") private var invertKeys = false
+    @AppStorage("input.leftHanded") private var leftHanded = false
     @AppStorage("input.reverseRemote") private var invertRemote = false
 
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text("Réglages").font(.title.bold())
+                Text(L("Réglages")).font(.title.bold())
                 Spacer()
-                Button("Terminé") { close() }.accessibilityIdentifier("closeRaceSettings")
+                Button(L("Terminé")) { close() }.accessibilityIdentifier("closeRaceSettings")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Son et sensations").font(.headline).foregroundStyle(Palette.yellow)
+                    LanguageSelection()
+                    Text(L("Son et sensations")).font(.headline).foregroundStyle(Palette.yellow)
                     level("Musique", choices: ArcadePreferences.volumes, selection: $music)
                     level("Moteurs et bruitages", choices: ArcadePreferences.volumes, selection: $effects)
-                    Toggle("Mode nuit · chocs et fanfares atténués", isOn: $night)
-                    Toggle("Vibrations sur les appareils compatibles", isOn: $vibrate)
-                    Text("Conduite").font(.headline).foregroundStyle(Palette.yellow)
+                    Toggle(L("Mode nuit · chocs et fanfares atténués"), isOn: $night)
+                    Toggle(L("Vibrations sur les appareils compatibles"), isOn: $vibrate)
+                    Text(L("Conduite")).font(.headline).foregroundStyle(Palette.yellow)
                     level("Zone neutre du stick", choices: ArcadePreferences.zones, selection: $zone)
                     level("Sensibilité analogique", choices: ArcadePreferences.gains, selection: $gain)
-                    #if os(tvOS)
-                    Toggle("Siri Remote · inverser frein et turbo", isOn: $invertRemote)
-                    Text(invertRemote ? "Lecture/Pause pour freiner, clic central pour le turbo."
-                         : "Clic central pour freiner, Lecture/Pause pour le turbo.").font(.caption)
+                    Toggle(L("Manette · inverser frein et turbo"), isOn: $invertPad)
+                        .accessibilityIdentifier("reversePad")
+                    Text(L(invertPad ? "✕ ou L2 pour freiner, ○ pour le turbo." : "○ ou L2 pour freiner, ✕ pour le turbo.")).font(.caption)
+                    #if !os(tvOS)
+                    Toggle(L("Clavier · inverser frein et turbo"), isOn: $invertKeys)
+                    Toggle(L("Solo · direction à droite"), isOn: $leftHanded)
                     #endif
-                    Toggle("Grand affichage en course", isOn: $largeText)
-                    Toggle("Confort · mouvements et effets réduits", isOn: $comfort)
+                    #if os(tvOS)
+                    Toggle(L("Siri Remote · inverser frein et turbo"), isOn: $invertRemote)
+                    Text(L(invertRemote ? "Lecture/Pause pour freiner, clic central pour le turbo."
+                         : "Clic central pour freiner, Lecture/Pause pour le turbo.")).font(.caption)
+                    #endif
+                    Button(L("Réinitialiser les commandes")) {
+                        gain = 1
+                        zone = 1
+                        invertRemote = false
+                        invertPad = false
+                        leftHanded = false
+                        invertKeys = false
+                    }
+                    Toggle(L("Grand affichage en course"), isOn: $largeText)
+                    Toggle(L("Confort · mouvements et effets réduits"), isOn: $comfort)
                 }
                 .padding(18)
             }
@@ -90,13 +112,13 @@ struct ArcadeSettings: View {
             selection.wrappedValue = (index + 1) % choices.count
         } label: {
             HStack {
-                Text(title)
+                Text(L(title))
                 Spacer()
-                Text("\(Int((choices[index] * 100).rounded())) %").monospacedDigit()
+                Text(L("\(Int((choices[index] * 100).rounded())) %")).monospacedDigit()
                 Image(systemName: "arrow.triangle.2.circlepath").accessibilityHidden(true)
             }
             .frame(minHeight: 44)
         }
-        .accessibilityHint("Activer pour sélectionner le niveau suivant.")
+        .accessibilityHint(L("Activer pour sélectionner le niveau suivant."))
     }
 }

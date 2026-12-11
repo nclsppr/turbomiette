@@ -45,7 +45,8 @@ enum TrackArtPolish {
         var guideBatches: [UInt32: Batch] = [:]
         var cardBatches: [UInt32: Batch] = [:]
         let bedroom = track.id == "unicorn-bedroom", garage = track.id == "garage-workshop"
-        let ribbonColors: [UInt32] = switch track.id {
+        let seasonal = track.specialStageID != nil
+        let roomColors: [UInt32] = switch track.id {
         case "garage-workshop": [yellow, paper]
         case "unicorn-bedroom": [pink, cyan]
         case "sandbox-square": [0xCB673C, 0x3B9292]
@@ -53,6 +54,10 @@ enum TrackArtPolish {
         case "christmas-garden": [0xC94251, 0x398771]
         default: [pink, yellow]
         }
+
+        // Young drivers can distinguish a reverse course even though its
+        // props share the normal room. All marks use the stage's live route.
+        let ribbonColors = seasonal ? [cobalt, yellow] : roomColors
 
         func surface(_ point: TMVector, lift: Double = 0) -> SIMD3<Float> {
             // The quilt is a few millimetres above the Core bed plane. Four
@@ -135,14 +140,22 @@ enum TrackArtPolish {
                 let corners = [local(-0.061, -0.046), local(0.061, -0.046), local(0.061, 0.046), local(-0.061, 0.046)]
                 guard clear(corners + [origin]), corners.allSatisfy({ abs(track.elevation(at: $0) - track.elevation(at: origin)) < 1 }) else { continue }
                 polygon(corners, color: paper, lift: 0.2)
-                let accent = garage ? yellow : bedroom ? cyan : pink
+                let accent = seasonal || garage ? yellow : bedroom ? cyan : pink
                 polygon([local(-0.063, -0.034), local(-0.050, -0.034), local(-0.050, 0.034), local(-0.063, 0.034)], color: accent, lift: 0.35)
                 polygon([local(0.050, -0.034), local(0.063, -0.034), local(0.063, 0.034), local(0.050, 0.034)], color: accent, lift: 0.35)
 
                 func shape(_ points: [SIMD2<Double>], _ color: UInt32 = 0x14254D) {
                     polygon(points.map { local($0.x, $0.y) }, color: color, lift: 0.45)
                 }
-                if bedroom {
+                if seasonal {
+                    // Twin cobalt arrowheads on the index cards match the
+                    // direction of travel, including reversed bridges.
+                    for x in [-0.020, 0.011] {
+                        for sign in [-1.0, 1.0] {
+                            shape([[x-0.014,sign*0.026],[x,sign*0.026],[x+0.019,0],[x+0.005,0]], cobalt)
+                        }
+                    }
+                } else if bedroom {
                     // A five-point star is the bedroom's hand-drawn crest.
                     var points: [SIMD2<Double>] = []
                     for star in 0..<10 {
@@ -189,7 +202,7 @@ enum TrackArtPolish {
 
         // A chevron points along the itinerary at each third segment. It is
         // paper on the existing floor, not a raised pad or a new road surface.
-        for index in track.route.indices where showRoute && index % 3 == 1 {
+        for index in track.route.indices where showRoute && (seasonal || index % 3 == 1) {
             let a = track.route[index], b = track.route[(index + 1) % track.route.count]
             let forward = (b - a).normalized, side = TMVector(x: -forward.y, y: forward.x)
             let center = a + (b - a) * 0.45
@@ -198,8 +211,8 @@ enum TrackArtPolish {
                           center + forward * length, center + side * width, center - forward * length + side * width, center]
             guard clear(points + [center]) else { continue }
             // Two convex halves form a crisp chevron without fan overlap.
-            polygon([points[0], points[1], points[2], points[5]], color: garage ? yellow : paper, lift: 0.1, flexibleTape: true)
-            polygon([points[5], points[2], points[3], points[4]], color: garage ? yellow : paper, lift: 0.1, flexibleTape: true)
+            polygon([points[0], points[1], points[2], points[5]], color: seasonal ? cobalt : garage ? yellow : paper, lift: 0.1, flexibleTape: true)
+            polygon([points[5], points[2], points[3], points[4]], color: seasonal ? cobalt : garage ? yellow : paper, lift: 0.1, flexibleTape: true)
         }
 
         addBatches(cardBatches, to: group)

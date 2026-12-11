@@ -27,22 +27,22 @@ enum WorldArt {
         parent.addChild(guides)
     }
 
-    static func makeTable(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
+    static func makeTable(track: BreakfastTrack, showRoute: Bool = true, finishLabel: String = "FIN") -> Entity {
         if let setting = OutdoorArt.Setting(rawValue: track.id) {
             let world = OutdoorArt.makeWorld(track: track, setting: setting)
-            addCheckpointGates(to: world, track: track)
+            addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
             world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
             return world
         }
         if track.id == "unicorn-bedroom" {
             let world = BedroomArt.makeWorld(track: track, showRoute: showRoute)
-            addCheckpointGates(to: world, track: track)
+            addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
             world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
             return world
         }
         if track.id == "garage-workshop" {
             let world = GarageArt.makeWorld(track: track, showRoute: showRoute)
-            addCheckpointGates(to: world, track: track)
+            addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
             world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
             return world
         }
@@ -121,7 +121,7 @@ enum WorldArt {
         if showRoute { addRouteGuides(to: world) { addWayfinding(to: $0, track: track) } }
         addBreakfastDetails(to: world, track: track)
         KitchenArt.add(to: world, track: track)
-        addCheckpointGates(to: world, track: track)
+        addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
         world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
         return world
     }
@@ -757,7 +757,7 @@ enum WorldArt {
     /// These small plastic arches use the simulation's actual crossing planes.
     /// Their inner post edges mark the accepted width; they add no collisions.
     /// Keeping them in the static world also includes them in native map renders.
-    private static func addCheckpointGates(to parent: Entity, track: BreakfastTrack) {
+    private static func addCheckpointGates(to parent: Entity, track: BreakfastTrack, finishLabel: String) {
         for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
             let finish = index == track.checkpoints.count
             let color: UInt32 = finish ? 0xFFF035 : [0xFFF035, 0x00DCEC, 0xFF329B][index % 3]
@@ -815,10 +815,10 @@ enum WorldArt {
             marker.addChild(badge)
             cylinder(badge, radius: finish ? 0.34 : 0.25, height: 0.042, at: [0, 0, 0], color: ink, roughness: 0.25)
             cylinder(badge, radius: finish ? 0.31 : 0.22, height: 0.046, at: [0, 0.008, 0], color: color, roughness: 0.24)
-            let text = finish ? "FIN" : String(index + 1)
+            let text = finish ? finishLabel : String(index + 1)
             let mesh = cachedMesh("checkpoint-label-" + text) {
                 MeshResource.generateText(text, extrusionDepth: 0.002,
-                    font: .systemFont(ofSize: finish ? 0.21 : 0.35, weight: .black),
+                    font: .systemFont(ofSize: finish ? (text.count > 3 ? 0.13 : 0.21) : 0.35, weight: .black),
                     containerFrame: .zero, alignment: .center, lineBreakMode: .byClipping)
             }
             let label = ModelEntity(mesh: mesh, materials: [material(ink, roughness: 0.8)])

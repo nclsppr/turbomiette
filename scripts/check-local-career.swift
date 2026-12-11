@@ -71,13 +71,71 @@ struct CheckLocalCareer {
                                (9, "Roi de la glisse"), (18, "Légende des Miettes")] {
             history.objectives = Set(objectives.prefix(limit))
             precondition(history.badge == title)
+            precondition(history.unlocked(.raid) == (limit >= 3))
+            precondition(history.unlocked(.sprint) == (limit >= 9))
         }
         let total = career.familyCups
         defaults.set(Data([0]), forKey: "turbo-miette.career.v1")
         let recovered = LocalCareer(defaults: defaults)
         precondition(recovered.warning != nil && recovered.history(.two).objectives == earned)
         precondition(recovered.familyCups == total && recovered.resumes(for: .two).isEmpty)
-        print("Career · guest isolation, legacy cups, GP, duplicate podiums, both seats, three resumes and recovery passed.")
+        let before = try! recovered.archive()
+        precondition(recovered.preview(before) == total)
+        precondition(!recovered.restore(Data([1, 2, 3])) && !recovered.hasPrevious)
+        precondition(!recovered.restore(Data(repeating: 0, count: 256 * 1024 + 1)))
+        recovered.equip(.sprint, for: .one)
+        precondition(recovered.history(.one).equipped == .standard)
+        let current = SeasonChampionship.current
+        let single = RaceEngine(player: lola, mode: .freeLaps, specialStageID: current.stages[0].id)
+        finish(single)
+        let standalone = CareerRun(players: [.one], store: recovered)
+        standalone.record(single)
+        precondition(standalone.rewards.contains { $0.1 == "Raid" })
+        precondition(recovered.history(.one).unlocked(.raid) && !recovered.history(.one).unlocked(.sprint))
+        let season = RaceEngine(player: lola, mode: .freeLaps, season: true)
+        let run = CareerRun(players: [.one], store: recovered)
+        for stage in current.stages {
+            finish(season)
+            run.record(season)
+            run.record(season)
+            precondition(recovered.history(.one).stageIDs!.contains(stage.id))
+            if season.phase == .roundOver { season.startNextRound() }
+        }
+        let after = recovered.history(.one)
+        precondition(after.achievements.contains(.season))
+        precondition(after.achievements.contains(.champion) == (season.winnerID == season.player?.id))
+        precondition(after.unlocked(.sprint) && !recovered.history(.guest).unlocked(.raid))
+        recovered.equip(.sprint, for: .one)
+        precondition(LocalCareer(defaults: defaults).history(.one).equipped == .sprint)
+        precondition(recovered.restore(before))
+        let reloaded = LocalCareer(defaults: defaults)
+        precondition(reloaded.hasPrevious && reloaded.history(.one).equipped == .standard)
+        precondition(reloaded.undoRestore() && !reloaded.hasPrevious)
+        precondition(reloaded.history(.one).equipped == .sprint)
+
+        let trial = RaceEngine(player: lola, mode: .timeTrial)
+        var lesson = DrivingLesson()
+        lesson.observe(RaceInput(steering: 1), player: trial.player!)
+        lesson.observe(RaceInput(steering: -1), player: trial.player!)
+        lesson.observe(RaceInput(brake: true), player: trial.player!)
+        precondition(lesson.step == .boost)
+        for _ in 0..<13 { trial.update(dt: 0.25, input: RaceInput(boost: true)) }
+        lesson.observe(RaceInput(boost: true), player: trial.player!)
+        precondition(lesson.step == .gate)
+        finish(trial)
+        lesson.observe(RaceInput(), player: trial.player!)
+        lesson.observe(RaceInput(), player: trial.player!)
+        precondition(lesson.complete)
+        let file = try! JSONEncoder().encode(trial.lastTrialGhost!)
+        let challenge = GhostChallenge(file)!
+        precondition(challenge.driver.id == lola.id && challenge.track.id == trial.track.id)
+        precondition(challenge.ghost.finishTime == trial.player!.finishTime)
+        precondition(GhostChallenge(before) == nil)
+        precondition(GhostChallenge(Data(repeating: 1, count: 2 * 1024 * 1024 + 1)) == nil)
+        var invalid = try! JSONSerialization.jsonObject(with: file) as! [String: Any]
+        invalid["key"] = "turbo-miette.ghost.v0.unknown.driver.picnic"
+        precondition(GhostChallenge(try! JSONSerialization.data(withJSONObject: invalid)) == nil)
+        print("Career · guest isolation, legacy cups, GP, duplicate podiums, both seats, three resumes, recovery, season, achievements, kits, import rollback, lesson and ghost checks passed.")
     }
 
     private static func finish(_ engine: RaceEngine) {

@@ -1,3 +1,6 @@
+import {tr} from './i18n.js';
+import {achievements, awardNotices, honours, seasonPanel, vehicleKits} from './studio.js';
+import './studio.css';
 import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
 import {raceSettings, preferences} from './race-settings.js';
 import {lastCorner} from './last-corner.js';
@@ -35,7 +38,7 @@ function objectives(chapter, medals) {
   return ul;
 }
 
-export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) {
+export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume}) {
   const chapters = catalog.grandPrix ?? [];
   const driver = id=>catalog.drivers.find(d=>d.id===id);
   const track = id=>catalog.tracks.find(c=>c.id===id);
@@ -47,6 +50,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
   } catch { /* The in-memory book remains available. */ }
   const book=progressBook(chapters,storage);
   const replay=lastCorner();
+  const kits=vehicleKits();
   const panel=byId('grand-prix'), hud=byId('grand-prix-hud');
   const profileButton=byId('profile-button');
   const mode=byId('mode');
@@ -56,7 +60,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
   document.body.append(drawer);
   const settings = raceSettings();
   const quick=tag('div',null,'gp-strip');
-  document.querySelector('.track-box').append(quick);
+  byId('progress-strip').prepend(quick);
   let current={}, session, pendingGrid;
   function warning() {
     if (isDemo) return 'Démonstration · aucun résultat enregistré.';
@@ -78,6 +82,9 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
     byId('ghost-option').hidden = mode!=='timeTrial' || owner===2;
     const p=book.player(owner);
     const chapter=chapters.find(c=>c.trackID===course);
+    const racer=driver(config.driver);
+    if(racer)kits.update(owner,p,racer);
+    byId('season-score').textContent=p.stages.length+' / '+catalog.season.stages.length;
     const banner=tag('div');
     banner.append(tag('small',profileNames[owner] + '  /  '+titleOf(p.medals.length)),
       tag('strong','Grand Prix des Miettes'));
@@ -99,6 +106,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
       row.append(thumb,info);
       panel.append(row,text(chapter.brief),objectives(chapter,p.medals));
     }
+    if (['season','special'].includes(mode)) panel.append(seasonPanel(catalog.season,config,p,chooseTrack));
     const saved=p.series[mode];
     if (saved && !isDemo) panel.append(resumeButton(saved));
     if (duel) panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
@@ -146,7 +154,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
       text('★ '+p.medals.length+'/18   ·   '+p.podiums+' podiums   ·   '+p.cups+' coupes'));
     const next=titles.find(([n])=>n>p.medals.length);
     if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
-    drawer.append(score,settings);
+    drawer.append(score,honours(p),settings);
     if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
       drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));
     }
@@ -159,6 +167,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
       list.append(btn);
     }
     drawer.append(tag('h3','Grand Prix des Miettes'),list,challenges.menu(()=>drawer.close()));
+    if(!isDemo && owner!==2) drawer.append(challenges.transfer(book,()=>{garage(current);openProfiles();},validResume));
     if(!drawer.open) drawer.showModal();
   }
   profileButton.onclick=openProfiles;
@@ -185,13 +194,14 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
     const status=state.grandPrixStatus;
     hud.hidden=!status || state.phase!=='racing' || !!state.duel;
     if (!hud.hidden) {
-      const message='★ '+status.earned.length+'/3   ·   '+status.hint;
+      const message='★ '+status.earned.length+'/3   ·   '+tr(status.hint);
       if (hud.textContent!==message) hud.textContent=message;
     }
   }
   function results(state,content,actions) {
     const chapter=chapters.find(c=>c.trackID===state.track);
     const before=book.player(owner).medals.length;
+    const prior=achievements(book.player(owner));
     const saved=!isDemo && book.podium(session,state);
     const p=book.player(owner);
     if (state.grandPrixStatus && chapter) {
@@ -200,12 +210,13 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
       if (p.medals.length>before) summary.append(text('Palmarès · '+p.medals.length+' étoiles sur 18'));
       if (titleOf(before)!==titleOf(p.medals.length)) summary.append(text('Nouveau titre · '+titleOf(p.medals.length)));
       const rival=driver(chapter.rivalID);
-      if (rival) summary.append(text(rival.name+' — « '+rival.quote+' »'));
+      if (rival) summary.append(text(rival.name+' — « ' + tr(rival.quote) + ' »'));
       content.splice(1,0,summary);
       const next=chapters[chapters.indexOf(chapter)+1];
       if(next) actions.unshift(['Chapitre suivant',()=>{leave();selectChapter(next.trackID);byId('go').click();}]);
     }
     if (state.mode==='timeTrial' && !state.demo) challenges.finish(state,content);
+    if(saved) awardNotices(prior,p,content);
     if (warning()) content.push(text(warning()));
     else if (!saved && Object.hasOwn(cupNames,state.mode)) content.push(text('La sauvegarde a changé. La dernière version disponible a été conservée.'));
     else if (state.cupResume && state.phase==='roundOver') content.push(text('Manche enregistrée · reprends depuis le profil '+profileNames[owner]+'.'));
@@ -215,5 +226,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave}) 
     }
     garage(current);
   }
-  return {garage,starting,onState,results,get guest() { return owner===2; }};
+  return {garage,starting,onState,results,friendGhost:challenges.match,
+    get bodyKit(){return kits.chosen(owner,book.player(owner));},
+    get guest() { return owner===2; }};
 }

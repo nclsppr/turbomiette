@@ -148,6 +148,8 @@ public struct CheckpointGate: Equatable, Sendable {
 public enum TrackBoundary: Sendable { case drop, lowBarrier }
 
 public struct BreakfastTrack: Sendable {
+    /// Only season sessions can opt in to a course variant. The base ID always selects artwork.
+    public internal(set) var specialStageID: String?
     public let id: String
     public let name: String
     public let subtitle: String

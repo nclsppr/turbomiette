@@ -13,7 +13,7 @@ enum FirstPersonTrackArt {
     private static var detailMeshes: [String: MeshResource] = [:]
     private static var labels: [String: MeshResource] = [:]
 
-    static func make(track: BreakfastTrack) -> Entity {
+    static func make(track: BreakfastTrack, finishLabel: String = "FIN") -> Entity {
         let group = Entity(); group.name = "First person room enclosure and checkpoint signs"
         let width = Float(track.size.x) * 0.01, depth = Float(track.size.y) * 0.01
         if let setting = OutdoorArt.Setting(rawValue: track.id) {
@@ -68,7 +68,7 @@ enum FirstPersonTrackArt {
             if outside { sign.scale = [1.30,1.30,1.30] }
             sign.orientation = simd_quatf(angle: Float(atan2(gate.forward.y, gate.forward.x)), axis: [0, 1, 0])
             group.addChild(sign)
-            let label = finish ? "FIN" : String(index + 1)
+            let label = finish ? finishLabel : String(index + 1)
             let panelWidth: Float = finish ? 0.70 : 0.38
             let color: UInt32 = finish ? 0xFFF035 : [0xFFF035, 0x00DCEC, 0xFF329B][index % 3]
             box(sign, [0.055, 0.285, panelWidth], .zero, ink)
@@ -78,7 +78,7 @@ enum FirstPersonTrackArt {
             if let existing = labels[label] { mesh = existing }
             else {
                 mesh = MeshResource.generateText(label, extrusionDepth: 0.003,
-                    font: .systemFont(ofSize: 0.205, weight: .black), containerFrame: .zero,
+                    font: .systemFont(ofSize: label.count > 3 ? 0.14 : 0.205, weight: .black), containerFrame: .zero,
                     alignment: .center, lineBreakMode: .byClipping)
                 labels[label] = mesh
             }

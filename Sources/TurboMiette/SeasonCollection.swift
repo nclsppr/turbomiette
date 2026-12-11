@@ -1,0 +1,190 @@
+import SwiftUI
+import TurboMietteCore
+
+extension View {
+    /// Lacquered card with a two-tone rim shared by the garage and the podium.
+    func collectorPanel(accent: Color = Palette.cyan) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return background {
+            shape.fill(LinearGradient(colors: [Palette.cobalt, Palette.ink, Palette.cobalt],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.strokeBorder(LinearGradient(colors: [.white, accent, Palette.ink, accent],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
+        }.shadow(color: Palette.ink.opacity(0.35), radius: 8, y: 6)
+    }
+}
+
+struct SeasonCollection: View {
+    let profile: LocalPlayer
+    let driver: Driver
+    let onStart: (CareerStart) -> Void
+    private var stats: DriverHistory { LocalCareer.shared.history(profile) }
+    private let season = SeasonChampionship.current
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("hud.comfort") private var comfort = false
+    @State private var preview: BodyKit?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                Label(L(profile.rawValue) + " · " + driver.name, systemImage: "person.fill")
+                    .font(.headline)
+                Spacer()
+                Button(L("Apprendre à piloter")) { onStart(.tutorial) }
+                    .buttonStyle(.bordered).accessibilityIdentifier("tutorialButton")
+            }
+            if profile == .guest {
+                Text(L("Invité · Les succès et les voitures ne sont pas enregistrés."))
+            }
+            seasonCard
+            Text(L("Épreuves spéciales")).font(.headline)
+            ForEach(season.stages) { stage in
+                Button { onStart(.stage(stage.id)) } label: {
+                    HStack(spacing: 14) {
+                        TrackSelectionArtwork(track: stage.track)
+                            .frame(maxWidth: 120, maxHeight: 88)
+                            .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(L(stage.title)).font(.headline)
+                            Text(L(stage.brief)).font(.caption).multilineTextAlignment(.leading)
+                        }
+                        Spacer()
+                        Image(systemName: stats.stageIDs?.contains(stage.id) == true ? "checkmark.seal.fill" : "flag.checkered")
+                            .foregroundStyle(Palette.yellow)
+                    }
+                    .padding(8)
+                }
+                .buttonStyle(.bordered).accessibilityIdentifier("stage-" + stage.id)
+            }
+            showroom
+            achievementShelf
+        }
+        .foregroundStyle(Palette.paper)
+    }
+
+    private var seasonCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(L(season.title), systemImage: "snowflake")
+                .font(.system(.title, design: .rounded).weight(.black).italic()).foregroundStyle(Palette.yellow)
+            Text(L(season.brief))
+            Text(L("Solo · Les trois épreuves se courent d’une traite.")).font(.caption)
+            Button(L("Lancer la saison")) { onStart(.season) }
+                .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("startSeason")
+        }
+        .padding(22).frame(maxWidth: .infinity, alignment: .leading).collectorPanel()
+    }
+
+    private var showroom: some View {
+        let kit = preview ?? stats.equipped
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(L("Carrosseries de collection")).font(.title2.bold())
+            Text(L("Pour le premier pilote. Les performances restent identiques.")).font(.caption)
+            CarShowcase(index: driver.portraitIndex, bodyKit: kit.rawValue)
+                .id(kit).frame(height: 200)
+                .transition(.opacity)
+                .animation(reduceMotion || comfort ? nil : .easeInOut(duration: 0.22), value: kit)
+            HStack(spacing: 16) {
+                ForEach(BodyKit.allCases, id: \.self) { item in
+                    Button {
+                        preview = item
+                        if stats.unlocked(item) { LocalCareer.shared.equip(item, for: profile) }
+                    } label: {
+                        Label(L(item.name), systemImage: icon(item))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(item == stats.equipped ? Palette.mint : Palette.paper)
+                    .accessibilityAddTraits(item == stats.equipped ? .isSelected : [])
+                    .accessibilityHint(L(item.requirement))
+                    .accessibilityIdentifier("kit-" + item.rawValue)
+                }
+            }
+            Text(stats.unlocked(kit) ? L("Carrosserie équipée") + " · " + L(kit.name) : L(kit.requirement))
+                .font(.callout.bold()).foregroundStyle(Palette.yellow)
+        }
+        .padding(18).frame(maxWidth: .infinity).collectorPanel(accent: Palette.yellow)
+    }
+
+    private func icon(_ kit: BodyKit) -> String {
+        if kit == stats.equipped { return "checkmark.circle.fill" }
+        return stats.unlocked(kit) ? "car.fill" : "lock.fill"
+    }
+
+    private var achievementShelf: some View {
+        let earned = stats.achievements
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(L("Succès") + " · \(earned.count)/\(Achievement.allCases.count)").font(.headline)
+            ForEach(Achievement.allCases, id: \.self) { item in
+                let unlocked = earned.contains(item)
+                Label(L(item.rawValue), systemImage: unlocked ? "star.circle.fill" : "circle")
+                    .foregroundStyle(unlocked ? Palette.yellow : Palette.paper)
+                    .accessibilityValue(L(unlocked ? "Obtenu" : "À débloquer"))
+            }
+        }
+        #if os(tvOS)
+        .focusable()
+        #endif
+    }
+}
+
+struct AchievementRibbon: View {
+    let session: GameSession
+
+    var body: some View {
+        if !session.career.rewards.isEmpty {
+            let rewards = session.career.rewards.map { L($0.0.rawValue) + " · " + L($0.1) }
+            Label(rewards.joined(separator: "   /   "), systemImage: "star.circle.fill")
+                .font(.system(.caption, design: .rounded).bold())
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Palette.ink).padding(10)
+                .background(Palette.mint, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("newAchievements")
+        }
+    }
+}
+
+struct LessonPrompt: View {
+    let lesson: DrivingLesson
+    let preferences: ArcadePreferences
+
+    private var prompt: String {
+        switch lesson.step {
+        case .left: return L("Donne un petit coup à gauche.")
+        case .right: return L("Redresse en tournant à droite.")
+        case .brake: return L("Freine pour resserrer un virage.") + " · " + action(brake: true)
+        case .boost: return L("Relâche le frein puis déclenche le turbo.") + " · " + action(brake: false)
+        case .gate: return L("Suis la flèche et franchis la première porte.")
+        case .lap: return L("Passe les portes dans l’ordre puis coupe la ligne.")
+        case .complete: return L("Bravo ! Continue ou retourne au garage depuis la pause.")
+        }
+    }
+
+    private func action(brake: Bool) -> String {
+        let pad = brake == preferences.invertPad ? "✕" : "○"
+        #if os(tvOS)
+        let remote = brake == preferences.invertRemote ? L("Lecture/Pause") : L("Clic central")
+        return remote + " / " + pad
+        #elseif os(macOS)
+        let key = brake == preferences.invertKeys ? L("Espace") : L("Maj")
+        return key + " / " + pad
+        #else
+        return L(brake ? "Frein" : "Turbo") + " / " + pad
+        #endif
+    }
+
+    var body: some View {
+        HStack {
+            if lesson.complete {
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.mint)
+            } else {
+                Text("\(lesson.step.rawValue + 1)/6").foregroundStyle(Palette.yellow)
+            }
+            Text(prompt).foregroundStyle(Palette.paper)
+        }
+        .font(.system(.callout, design: .rounded).bold()).padding(10)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(String(lesson.step.rawValue + 1))
+        .accessibilityIdentifier("lessonStep")
+    }
+}

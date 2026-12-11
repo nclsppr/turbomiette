@@ -41,8 +41,10 @@ def fixture(folder, platform='tvos'):
                     GCSupportsMultipleMicroGamepads=True,
                     GCSupportedGameControllers=[{'ProfileName': p} for p in release['TV_PROFILES']],
                     TVTopShelfImage={'TVTopShelfPrimaryImage': 'TopShelf', 'TVTopShelfPrimaryImageWide': 'TopShelfWide'})
+    info['CFBundleLocalizations'] = ['fr', 'en']
     save(base / 'Info.plist', info)
     save(resources / 'PrivacyInfo.xcprivacy', release['check_sources']())
+    (resources / 'Translations.json').write_bytes(release['TRANSLATIONS'].read_bytes())
     (resources / 'audio').mkdir()
     for audio in (release['ROOT'] / 'web/public/audio').glob('*.m4a'):
         (resources / 'audio' / audio.name).write_bytes(audio.read_bytes())
@@ -79,6 +81,12 @@ class AppleReleaseTests(unittest.TestCase):
             with self.subTest(platform=platform):
                 fixture(self.folder, platform)
                 self.check(platform)
+
+    def test_missing_translations(self):
+        base = fixture(self.folder)
+        (base / 'Translations.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'bilingual catalog'):
+            self.check()
 
     def test_controller_config(self):
         base = fixture(self.folder)

@@ -49,20 +49,26 @@ public struct RaceGhost: Codable, Sendable {
     }
 
     public func valid(for key: String, splitCount: Int) -> Bool {
-        guard self.key == key, finishTime.isFinite, finishTime > 0, splits.count == splitCount,
+        // Bound imported values before conversion to milliseconds, Float transforms
+        // or angle arithmetic. The largest scene is under 4,000 simulation units.
+        guard self.key == key, finishTime.isFinite, finishTime > 0, finishTime <= 86400, splits.count == splitCount,
               splits.last == finishTime, frames.count >= 2, frames.count <= GhostRecorder.capacity,
-              frames.first?.time == 0, frames.last?.time == finishTime else { return false }
+              frames.first?.time == 0, frames.last?.time == finishTime, frames.first?.recovery == 0,
+              frames.first?.pose != nil, frames.last?.pose != nil else { return false }
         var previousTime = -1.0
         for split in splits {
             guard split.isFinite, split >= previousTime, split > 0 else { return false }
             previousTime = split
         }
         previousTime = -1
+        var previousRecovery = 0
         for frame in frames {
-            guard frame.time.isFinite, frame.time > previousTime else { return false }
+            guard frame.time.isFinite, frame.time > previousTime,
+                  (previousRecovery...120000).contains(frame.recovery) else { return false }
+            previousRecovery = frame.recovery
             if let pose = frame.pose {
-                guard pose.position.x.isFinite, pose.position.y.isFinite, pose.heading.isFinite,
-                      pose.jumpHeight.isFinite, (0...1).contains(pose.jumpHeight) else { return false }
+                guard abs(pose.position.x) <= 8192, abs(pose.position.y) <= 8192,
+                      abs(pose.heading) <= .pi, (0...1).contains(pose.jumpHeight) else { return false }
             }
             previousTime = frame.time
         }

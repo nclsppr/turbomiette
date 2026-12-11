@@ -128,14 +128,23 @@ import simd
         try inspect(origin: secondOrigin, tint: secondTint, count: 72, label: "reused full pool after reset")
         effects.update(engine: engine, cars: [:], dt: 0, reduceMotion: false, conserveEffects: false)
         try inspect(origin: secondOrigin, tint: secondTint, count: 72, label: "reused pool at dt=0")
-        effects.reset()
         let economyOrigin = SIMD3<Float>(-2.75, 0.45, 5.25)
+        // No reset during a thermal transition. The complete old range must
+        // vanish immediately even when a new event lands in that same frame.
+        effects.burst(at: economyOrigin, tint: 0xFFE339, count: 100, conserveEffects: true)
+        try inspect(origin: economyOrigin, tint: 0xFFE339, count: 20, label: "live switch to economy pool")
+        effects.burst(at: secondOrigin, tint: secondTint, count: 72, conserveEffects: false)
+        try inspect(origin: secondOrigin, tint: secondTint, count: 72, label: "full pool after thermal recovery")
+        effects.update(engine: engine, cars: [:], dt: dt, reduceMotion: false, conserveEffects: true)
+        effects.burst(at: economyOrigin, tint: 0xFFE339, count: 20, conserveEffects: true)
+        try inspect(origin: economyOrigin, tint: 0xFFE339, count: 20, label: "economy burst on transition frame")
+        effects.reset()
         effects.burst(at: economyOrigin, tint: 0xFFE339, count: 100, conserveEffects: true)
         try inspect(origin: economyOrigin, tint: 0xFFE339, count: 20, label: "bounded fresh economy burst")
         effects.reset()
         return ["status": "passed", "freshCount": 8, "reusedCount": 72, "economyCount": 20,
-                "fixedModels": fixedIDs.count, "zeroDTAndPauseNoUnitMesh": true, "materialTintChecked": true,
-                "scope": "Real RacingVFX burst API and enabled meshes before any positive unpaused update; no synthetic RaceEvent or rendering"]
+                "fixedModels": fixedIDs.count, "liveBudgetTransition": true, "zeroDTAndPauseNoUnitMesh": true, "materialTintChecked": true,
+                "scope": "Real RacingVFX bursts before the next update, including live thermal transitions; no synthetic RaceEvent or rendering"]
     }
 
     private static func checkShadowTransitions(in world: RaceWorld, engine: RaceEngine, duel: Bool,
@@ -227,10 +236,21 @@ import simd
                                 difficulty: .picnic, seed: 42, track: track)
         let world = RaceWorld()
         world.cameraMode = mode
+        let kit = duel ? "raid" : mode == .cockpit ? "sprint" : "standard"
+        world.setBodyKits([kit, "sprint"])
         world.build(engine: engine)
         world.resize(size: viewport, engine: engine)
         let humans = engine.racers.filter(\.isHuman).sorted { ($0.playerIndex ?? 0) < ($1.playerIndex ?? 0) }
         let humanIDs = Set(humans.map(\.id))
+        for racer in engine.racers {
+            guard let car = world.cars[racer.id], let body = car.findEntity(named: "Suspension") else {
+                throw Failure(description: "\(context): missing car suspension for \(racer.id)")
+            }
+            let parts = body.children.filter { $0.name.hasPrefix("Body kit ") }
+            let expected = racer.isPlayer && kit != "standard" ? 4 : 0
+            try require(parts.count == expected && parts.allSatisfy { $0.name.hasPrefix("Body kit \(kit) · ") },
+                        "\(context): kit mismatch for \(racer.id)")
+        }
         try require(humans.count == (duel ? 2 : 1), "\(context): real human count")
         try require(world.effectiveCameraMode == (duel ? .overview : mode), "\(context): correct effective camera")
         try require((world.camera.components[PerspectiveCameraComponent.self] != nil) == (!duel && mode == .cockpit),

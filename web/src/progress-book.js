@@ -7,7 +7,7 @@ export const cupNames = {
 export const profileNames = ['J1','J2','Invité'];
 export const titles = [[0,'Pilote du dimanche'],[3,'As de la tartine'],[9,'Roi de la glisse'],[18,'Légende des Miettes']];
 export const titleOf = count => titles.filter(([threshold]) => count >= threshold).at(-1)[1];
-const fresh = () => ({medals:[], podiums:0, cups:0, series:{}, receipts:[]});
+const fresh = () => ({medals:[], podiums:0, cups:0, series:{}, receipts:[], stages:[], seasons:[], champions:[]});
 const emptyBook = () => ({version:1, players:[fresh(),fresh()]});
 
 export function decodeGrid(raw) {
@@ -27,12 +27,18 @@ function decodeBook(raw, validMedals) {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw);
-    if (data.version !== 1 || data.players.length !== 2) return null;
+    if (data.version !== 1 || !Array.isArray(data.players) || data.players.length !== 2) return null;
     for (const p of data.players) {
       if (![p.podiums,p.cups].every(n => Number.isSafeInteger(n) && n >= 0) ||
           !Array.isArray(p.medals) || !Array.isArray(p.receipts) ||
           !p.receipts.every(x=>typeof x === 'string') || !p.series || Array.isArray(p.series) ||
           typeof p.series !== 'object') return null;
+      for (const field of ['stages','seasons','champions']) {
+        // Saves from before the first season did not have these fields.
+        if (p[field] === undefined) p[field] = [];
+        if (!Array.isArray(p[field]) || !p[field].every(id => typeof id === 'string')) return null;
+        p[field] = [...new Set(p[field])];
+      }
       p.medals = [...new Set(p.medals.filter(id => validMedals.has(id)))];
       for (const [mode,entry] of Object.entries(p.series)) {
         if (!Object.hasOwn(cupNames,mode) || typeof entry?.id !== 'string' ||
@@ -68,7 +74,7 @@ export function progressBook(chapters, storage) {
   }
   function player(index) { return book.players[index] ?? fresh(); }
   function podium(session,state) {
-    if (state.demo || !session || session.owner === 2 || !['roundOver','finished'].includes(state.phase)) return;
+    if (state.demo || state.friendChallenge || !session || session.owner === 2 || !['roundOver','finished'].includes(state.phase)) return;
     refresh();
     const p = player(session.owner);
     const cup = Object.hasOwn(cupNames,state.mode);
@@ -96,19 +102,60 @@ export function progressBook(chapters, storage) {
         if (earned.has(id) && !p.medals.includes(id)) p.medals.push(id);
       }
     }
+    const season = state.seasonStatus;
+    if (season && ['season','special'].includes(state.mode)) {
+      const earn = (items,id) => { if (typeof id === 'string' && !items.includes(id)) items.push(id); };
+      earn(p.stages,season.stageID);
+      if (final && !season.standalone) {
+        earn(p.seasons,season.seasonID);
+        if (state.winnerID && state.winnerID === state.racerIDs[0]) earn(p.champions,season.seasonID);
+      }
+    }
     if (state.mode !== 'timeTrial') {
       const owners = session.duel ? [session.owner,1-session.owner] : [session.owner];
       for (const [index,owner] of owners.entries()) {
         const driver = state.racers[index].id;
         const rank = state.results.find(r=>r.id===driver)?.rank;
         if (rank && rank <= 3) player(owner).podiums++;
-        if (cup && final && driver === state.winnerID) player(owner).cups++;
+        if ((cup || (state.mode === 'season' && season?.standalone === false)) && final && driver === state.winnerID) player(owner).cups++;
       }
     }
     write();
     return true;
   }
-  return {player, refresh, podium,
+  // One level of explicit local undo is separate from corruption recovery. The
+  // primary key is the commit point. If saving undo fails, nothing is replaced.
+  const undoKey = key + '.before-transfer';
+  function snapshot() {
+    refresh();
+    return JSON.stringify(book);
+  }
+  function undoSnapshot() {
+    try {
+      const old = storage.getItem(undoKey);
+      return decodeBook(old,validMedals) ? old : null;
+    } catch { return null; }
+  }
+  function replace(raw, expected) {
+    const next = decodeBook(raw, validMedals);
+    if (!next || snapshot() !== expected || volatile) return false;
+    const value = JSON.stringify(next);
+    let old;
+    try {
+      old = storage.getItem(undoKey);
+      storage.setItem(undoKey,expected);
+      try { storage.setItem(key,value); }
+      catch (error) {
+        if (old == null) storage.removeItem(undoKey); else storage.setItem(undoKey,old);
+        throw error;
+      }
+    } catch { return false; }
+    book = next;
+    restored = false;
+    try { storage.setItem(backupKey,value); } catch { /* Primary and undo are durable. */ }
+    return true;
+  }
+  return {player, refresh, podium, snapshot, undoSnapshot, replace,
     get memoryOnly() { return volatile; }, get restored() { return restored; }
   };
 }
