@@ -39,7 +39,7 @@ npm --prefix web run build
 python3 -m http.server 8080 --directory web/dist
 ```
 
-Ouvrir [le site local](http://localhost:8080). La version publique sert ces fichiers statiques à la racine de turbomiette.com. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Avec `?quality=low`, les ombres de contact situent les voitures au sol et la définition commence à un pixel par point CSS au maximum. Le profil automatique réduit la définition, puis les ombres dynamiques si le rendu reste lent. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
+Ouvrir [le site local](http://localhost:8080). La version publique sert ces fichiers statiques à la racine de turbomiette.com. Le paramètre `?renderer=webgl2` permet d’exercer le rendu de repli. Lorsqu’un navigateur signale un moteur de rendu logiciel comme SwiftShader, les modèles gardent leurs textures de couleur et utilisent un éclairage diffus. Le tampon 3D démarre à 60 % de la résolution CSS et les commandes gardent leur définition. Avec `?quality=low`, les ombres de contact situent les voitures au sol et la définition commence à un pixel par point CSS au maximum. Le profil automatique réduit la définition, puis les ombres dynamiques si le rendu reste lent. Le paramètre `?demo=1` laisse l’IA conduire le bolide sélectionné avec les commandes normales du moteur et une graine fixe. Une démonstration garde ses temps hors du tableau des records personnels.
 
 ## Publier sur turbomiette.com
 
