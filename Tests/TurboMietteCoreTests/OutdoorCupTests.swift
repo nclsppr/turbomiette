@@ -39,6 +39,28 @@ final class OutdoorCupTests: XCTestCase {
         }
     }
 
+    func testPromenadeDemoReachesEveryPodiumOnAnUnevenClock() {
+        // Same roster, seed and elapsed-time clamp as the iPhone UI journey.
+        let schedule = [0.016, 0.024, 0.25, 0.63, 0.11, 0.021]
+        let engine = RaceEngine(player: Driver.roster[6], secondPlayer: Driver.roster[1],
+                                difficulty: .picnic, seed: 3, track: .sandboxSquare, mode: .promenadeCup)
+        for (index, track) in BreakfastTrack.outdoorCircuits.enumerated() {
+            XCTAssertEqual(engine.track.id, track.id)
+            var elapsed = 0.0
+            var tick = 0
+            while elapsed < 240 && engine.phase != .roundOver && engine.phase != .finished {
+                let interval = schedule[tick % schedule.count]
+                engine.updateDemo(dt: min(interval, 0.25))
+                elapsed += interval
+                tick += 1
+            }
+            XCTAssertEqual(engine.phase, index < 2 ? .roundOver : .finished, track.id)
+            XCTAssertEqual(engine.results.count, 4, track.id)
+            XCTAssertEqual(engine.racers.filter(\.isHuman).map(\.completedLaps), [3, 3], track.id)
+            if index < 2 { engine.startNextRound() }
+        }
+    }
+
     func testOutdoorCupKeepsBothHumansAndCountsEveryStage() {
         let engine = RaceEngine(player: Driver.roster[6], secondPlayer: Driver.roster[7],
                                 seed: 42, mode: .promenadeCup)

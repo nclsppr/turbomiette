@@ -5,6 +5,7 @@ import UIKit
 /// A held driving input starts on touch-down, independently of drag recognition.
 struct DrivingTouchButton: UIViewRepresentable {
     let label: String
+    let spokenLabel: String
     let symbol: String
     let color: Color
     let size: CGFloat
@@ -22,7 +23,7 @@ struct DrivingTouchButton: UIViewRepresentable {
 
     private func configure(_ control: DrivingTouchControl) {
         control.onHoldChanged = { held = $0 }
-        control.configure(label: L(label), symbol: symbol, color: UIColor(color), size: size)
+        control.configure(label: L(label), spokenLabel: L(spokenLabel), symbol: symbol, color: UIColor(color), size: size)
         control.synchronize(held: held)
     }
 
@@ -41,6 +42,7 @@ final class DrivingTouchControl: UIControl {
     private var pressed = false
     private var accessibleRelease: DispatchWorkItem?
     private var controlSize: CGFloat = 0
+    private var caption = ""
 
     init() {
         super.init(frame: .zero)
@@ -59,6 +61,8 @@ final class DrivingTouchControl: UIControl {
         icon.contentMode = .scaleAspectFit
         icon.tintColor = UIColor(Palette.ink)
         title.textAlignment = .center
+        title.adjustsFontSizeToFitWidth = true
+        title.minimumScaleFactor = 0.82
         title.textColor = UIColor(Palette.ink)
         addSubview(face)
         face.addSubview(icon)
@@ -70,9 +74,10 @@ final class DrivingTouchControl: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(label: String, symbol: String, color: UIColor, size: CGFloat) {
-        guard accessibilityLabel != label || controlSize != size || fillColor != color else { return }
-        accessibilityLabel = label
+    func configure(label: String, spokenLabel: String, symbol: String, color: UIColor, size: CGFloat) {
+        guard caption != label || accessibilityLabel != spokenLabel || controlSize != size || fillColor != color else { return }
+        caption = label
+        accessibilityLabel = spokenLabel
         controlSize = size
         fillColor = color
         title.text = label.uppercased()
