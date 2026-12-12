@@ -30,10 +30,30 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install the matching Swift WebAssembly SDK
-        run: >
-          swift sdk install
-          https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
-          --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+        # Swift 6.4.3 can abort in _MultiHandle after a successful HTTP transfer.
+        # Verify the pinned archive before passing a local path to SwiftPM.
+        run: |
+          sdk="$RUNNER_TEMP/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz"
+          node --input-type=module - "$sdk" <<'JS'
+          import { createWriteStream } from 'node:fs';
+          import { pipeline } from 'node:stream/promises';
+          import { setTimeout } from 'node:timers/promises';
+          const url = 'https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz';
+          for (let attempt = 0; ; attempt++) {
+            try {
+              const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+              if (!response.ok) throw new Error('Swift SDK HTTP ' + response.status);
+              await pipeline(response.body, createWriteStream(process.argv[2]));
+              break;
+            } catch (error) {
+              if (attempt >= 3) throw error;
+              console.warn(error.message);
+              await setTimeout(1000 * 2 ** attempt);
+            }
+          }
+          JS
+          echo "5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12  $sdk" | sha256sum --check -
+          swift sdk install "$sdk"
       - name: Install web dependencies
         run: npm ci --prefix web
       - name: Compile the shared simulation
