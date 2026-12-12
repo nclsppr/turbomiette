@@ -6,6 +6,7 @@ on the front edge clear and all driving surfaces untouched.
 """
 from math import cos, sin, tau, pi
 from pathlib import Path
+import json
 import sys
 from mathutils import Vector
 
@@ -222,8 +223,147 @@ def gauge():
     bench.lathe(gilt,tip,[(7,-12),(7,-6),(9,-5),(9,18),(7,23),(0,23)],10,axis)
 
 
+def pit_board():
+    """Enamel route board. Coordinates follow the overhead view, not the old pegboard axes."""
+    plan = json.loads(Path(__file__).with_name("garage-plan.json").read_text())
+    ink, grid, chalk = 0x123355, 0x245178, 0xFFF9E6
+    width, height = plan["size"]
+    scale = .095
+    center = Vector((-869, 561, 519))
+    assert width*scale < 310 and height*scale < 366
+    block(leather,center+Y*13, (356,426,30),X,Z,17,5,4)
+    block(gilt,center+Y*2,(349,419,9),X,Z,16,3,4)
+    block(ink,center-Y*2,(335,405,8),X,Z,14,3,4)
+
+    def at(x,y,depth=8):
+        return center + (x-width/2)*scale*X + (y-height/2)*scale*Z - Y*depth
+
+    # Fine engraved grid. All route coordinates and transverse gate widths
+    # are taken from the same catalogue as the race, including the finish.
+    for direction, length, spread in ((X,160,5),(Z,193,4)):
+        side = direction.cross(Y)
+        for j in range(-spread,spread+1):
+            p = center-Y*6.55+side*(j*34)
+            bench.tile(grid,[p+direction*(a*length)+side*(b*.6) for a,b in
+                             ((-1,-1),(1,-1),(1,1),(-1,1))])
+    route = [at(x,y) for x,y in plan['route']]
+    bench.cord(chalk,route,3.4,8,-Y,closed=True)
+    colors = (0xFFF035,0x00DCEC,0xFF329B)
+    figures = [[(-4,4),(1,8),(1,-8)], [(-5,5),(-2,8),(4,8),(6,4),(4,1),(-6,-8),(6,-8)],
+               [(-6,8),(5,8),(0,1),(5,0),(6,-4),(3,-8),(-6,-8)]]
+    assert len(plan['gates'])==4
+    for i, (x,y,dx,dy,w) in enumerate(plan['gates']):
+        p = at(x,y,14)
+        forward = X*dx+Z*dy
+        transverse = forward.cross(Y)
+        length = w*scale
+        assert abs(forward.length-1) < .00001
+        if i == 3:
+            step = length/6
+            block(amber,p,(length+7,step*3+7,5),transverse,-forward,3,1,2)
+            for row in range(3):
+                for col in range(6):
+                    q = p + transverse*((col-2.5)*step) - forward*((row-1)*step) - Y*3
+                    bench.tile(navy if (row+col)%2 else chalk,
+                               [q + (transverse*a-forward*b)*(step/2)
+                                for a,b in ((-1,-1),(1,-1),(1,1),(-1,1))])
+            continue
+        block(colors[i],p,(length,8,6),transverse,-forward,3,1.4,2)
+        bench.lathe(navy,p,[(0,2),(17,2),(17,7),(16,9),(0,9)],20,-Y)
+        bench.lathe(colors[i],p,[(14.5,8),(14.5,10),(13,11),(0,11)],20,-Y)
+        bench.cord(navy,[p+X*u+Z*v-Y*11 for u,v in figures[i]],2.2,7,-Y)
+    for x in (-153,153):
+        for z in (-187,187):
+            p = center+X*x+Z*z-Y*6
+            bench.lathe(gilt,p,[(7,0),(7,3),(5,5),(0,5)],10,-Y)
+            bench.cord(leather,[p+Z*i+X*i-Y*5 for i in (-2.8,2.8)],1,5,Y)
+    # Chalk and a felt eraser rest on the raised front lip.
+    block(leather,center-Z*218-Y*7,(354,14,66),radius=6,bevel=2)
+    block(gilt,center-Z*210-Y*34,(351,21,9),radius=4,bevel=2)
+    for x,mat in ((-121,chalk),(-58,colors[1]),(14,colors[2])):
+        bench.lathe(mat,center+X*x-Y*14-Z*205,[(0,-26),(5,-26),(6,-24),(6,25),(0,25)],10,X)
+    block(navy,center+X*104-Y*13-Z*204,(73,32,14),radius=5,bevel=2)
+    block(teal,center+X*104-Y*13-Z*191,(77,34,15),radius=5,bevel=2)
+
+
+def pegboard():
+    """Fit grips over the original GarageArt.swift tools and mount them to the wall."""
+    steel, blue = (0x536884,.36,.47), 0x234692
+    # Raised tool rail, three individual pegs through the ring spanners.
+    block(navy,Vector((660,578,600)),(422,54,20),X,Z,10,4)
+    block(teal,Vector((660,568,600)),(410,41,9),X,Z,9,3)
+    for i, (length, color) in enumerate(((170,cherry),(210,amber),(260,teal))):
+        x = 810-150*i
+        hook = Vector((x,569,605))
+        bench.lathe(chrome,hook,[(10,0),(10,9),(6,11),(6,31),(0,31)],12,-Y)
+        bench.lathe(gilt,hook,[(8,28),(9,31),(8,34),(0,34)],12,-Y)
+        # Keep the original open ends and add a shallow stamped face.
+        mid = Vector((x,556,580-length/2))
+        block(chrome,mid,(30,length-21,23),X,Z,12,4)
+        block(steel,mid-Y*12,(21,length-42,4),X,Z,9,1.5,2)
+        block(color,mid-Y*14,(13,length-54,3),X,Z,6,1,2)
+        for dz,r in ((600,22),(570-length,17)):
+            bench.lathe(chrome,Vector((x,556,dz)),[(r-6,4),(r,4),(r+2,6),(r,9),(r-6,9)],
+                        16,-Y)
+        for z in (-9,0,9):
+            bench.cord(warm,[mid-Y*16+Z*z+X*v for v in (-5,5)],1.8,5,-Y)
+
+    # Flared handle, brass collar and the steel cheeks of the existing hammer.
+    h = Vector((60,555,280))
+    bench.lathe(blue,h,[(0,-5),(19,-5),(23,0),(23,11),(18,28),(18,114),(21,124),(21,136),(0,138)],16)
+    for z in (8,33,46,59,72,85,98,128):
+        bench.lathe(gilt if z in (8,128) else navy,h,[(18,z-3),(22,z),(22,z+3),(18,z+5)],12)
+    bench.lathe(gilt,h,[(16,255),(22,263),(23,281),(20,288)],16)
+    for side in (-1,1):
+        bench.lathe(steel,h+Z*310,[(18,44),(26,57),(26,68),(23,73),(0,73)],18,X*side)
+        x=60+side*38
+        bench.cord(chrome,[(x,585,561),(x,527,561),(x,521,564),(x,521,579)],5,8,X)
+    block(chrome,h+Z*310,(66,53,52),X,Z,8,3)
+    bench.lathe(steel,h+Z*310,[(10,26),(10,29),(7,32),(0,32)],12,-Y)
+
+    # Insulated pliers with a visible joint and metal jaws.
+    joint = Vector((-280,555,450))
+    for side in (-1,1):
+        grip = Vector((side*35,0,-140)).normalized()
+        bench.lathe(ruby,joint,[(14,31),(19,34),(18,46),(16,61),(16,118),
+                               (20,135),(18,146),(13,151),(0,151)],14,grip)
+        for z in (39,128):
+            bench.lathe(amber,joint,[(15,z-4),(19,z-1),(19,z+4),(16,z+6)],10,grip)
+        jaw = Vector((side*25,0,80)).normalized()
+        block(steel,joint+jaw*49,(23,81,25),Y.cross(jaw),jaw,8,3)
+        x=-280+side*31
+        bench.cord(chrome,[(x,585,449),(x,535,449),(x,529,455),(x,529,467)],4,7,X)
+    bench.lathe(chrome,joint,[(0,-14),(21,-14),(24,0),(22,17),(18,20),(0,20)],18,-Y)
+    bench.lathe(gilt,joint,[(12,19),(12,22),(10,23),(0,23)],12,-Y)
+    bench.cord(steel,[joint+X*i+Z*i-Y*23 for i in (-6,6)],2,6,Y)
+
+    # Tactile thumb lock, retracting tape and a small enamel dial.
+    case = Vector((-620,548,440))
+    block(navy,case,(86,80,44),X,Z,18,6)
+    block(amber,case-Y*13,(84,78,28),X,Z,18,6)
+    block(cherry,case+Z*41,(30,21,12),radius=5,bevel=2)
+    bench.lathe(navy,case,[(0,25),(26,25),(26,29),(23,32),(0,32)],22,-Y)
+    bench.lathe(warm,case,[(18,31),(18,33),(0,33)],22,-Y)
+    # Match the lightning badge on the shoes and toolbox.
+    bench.tile(ruby,[case+X*x+Z*z-Y*34 for x,z in
+                     ((-2,14),(-10,-2),(-1,-2),(-5,-14),(11,4),(3,4),(8,14))])
+    block(warm,case+X*84-Z*27,(101,20,4),X,Z,2,.8,1)
+    for i in range(11):
+        p = case+X*(46+8*i)-Z*36-Y*2.5
+        bench.cord(navy,[p,p+Z*(11 if i%5==0 else 5)],1,5,-Y)
+    block(chrome,case+X*136-Z*27,(6,22,16),X,Z,2,.8,1)
+    bench.cord(chrome,[case+Y*37+Z*9,case+Y*23+Z*9,case+Y*23-Z*36,case-Z*36],4,7,X)
+
+pit_board()
+pegboard()
+# Every addition belongs on the original 2120 × 680 mm board above the bench.
+for vertices, _ in bench.batches():
+    assert all(-1090 <= p.x <= 1030 and 495 <= p.y <= 590 and 180 <= p.z <= 860
+               for p in vertices)
 radio()
 lamp()
 tools()
 gauge()
+triangles = sum(len(face)-2 for _, faces in bench.batches() for face in faces)
+assert triangles <= 24_000, triangles
 bench.save()

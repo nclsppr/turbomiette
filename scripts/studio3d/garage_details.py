@@ -124,11 +124,28 @@ def tin(item):
         parts.bead(drip,direction*(r+1)+Z*(h*(1-length)),(5,5,7),7,4)
     parts.cord(drip,[(X*cos(t)+Y*sin(t))*(r-8)+Z*(h+.2)
                      for t in (3.3,3.55,3.8,4.05,4.3)],1.9,5)
+
+
+def winged_badge(c, across, up, normal):
+    # Enamel medallion and fluted wings on the two faces of the case.
+    assert across.cross(up).dot(normal) > .99
+    for side in sides:
+        for i in range(3):
+            span = 35-i*7
+            strip(steel, c + normal*1.5 + across*(side*(32+span)) + up*(13-12*i),
+                  across*span, up*3.5+across*(side*3))
+    parts.lathe(navy,c,[(41,-1),(41,4),(35,6),(0,6)],24,normal)
+    parts.lathe(brass,c,[(40,4),(38,7),(34,7),(33,5)],24,normal)
+    patch(yellow,c+normal*7,across,up,
+          [(-4,26),(-18,-3),(-3,-3),(-11,-27),(19,6),(4,6),(15,26)])
+
+
 def box(item):
     w,d = item['width']*mm,item['depth']*mm
     lift,normal = (Y+Z).normalized(), (Z-Y).normalized()
     hinge = -Y*(d/2-10)+Z*160
     for side in sides:
+        winged_badge(Y*(side*d/2)+Z*74,-X*side,Z,Y*side)
         for x in (-w/2+17,w/2-17):
             for h in (20,129):
                 bolt(X*x+Y*(side*d/2)+Z*h,Y*side,5)
@@ -138,7 +155,7 @@ def box(item):
             strip(navy,Y*(side*(d/2+.5))+Z*h,-X*(w*.44*side),Z*2)
         for n in range(3):
             strip(ivory if n<2 else yellow,hinge+normal*(11.7*side)+lift*114+X*(129+n*23),
-                  -X*(side*6),lift*55+X*14)
+                  X*(side*6),lift*55+X*14)
         # Recessed clasp and stamped tongue.
         clasp = X*(w*.30*side)+Y*(d/2+7)+Z*126
         strip(navy,clasp+Y*.5,-X*9,Z*11)
@@ -193,30 +210,74 @@ def shoe(item):
         parts.cord(ivory,row,2.4,6)
         parts.cord(ivory,reverse,2.3,6)
     # Rolled heel padding, contrasting lining, loops and two lace ends.
-    heel = -X*(length*.23)+Z*93
-    rim = ring(heel,X*(length*.17),Y*(width*.30),20)
-    parts.loft(leather, [ring(heel-Z*24,X*46,Y*31,20), rim])
+    heel = -X*(length*.25)+Z*110
+    rim = ring(heel,X*(length*.175),Y*(width*.32),20)
+    # Taper the heel above its footprint to meet a raised padded collar.
+    quarters = [ring(Vector((x,0,z)),X*a,Y*b,20) for x,z,a,b in
+                [(-63,31,69,42),(-65,39,69,46),(-64,58,72,49),(-65,78,67,48),
+                 (-68,99,57,43),(-70,108,52,39)]]
+    parts.loft(leather,quarters+[rim])
     parts.cord(leather,rim,5,6,closed=True)
-    parts.cord(0xE79761,ring(heel+Z*3,X*(length*.16),Y*(width*.28),20),2.5,5,closed=True)
-    knot = Vector((-18,0,104))
+    parts.cord(0xE79761,ring(heel+Z*3,X*(length*.16),Y*(width*.30),20),2.5,5,closed=True)
+    parts.loft(0x302E2C,[rim,ring(heel-Z*12,X*38,Y*28,20),[heel-Z*12]])
+    knot = Vector((-5,0,104))
     parts.bead(ivory,knot,(6,6,5),8,4)
+    outer = 1 if item['id']=='dad-left-shoe' else -1
     for sign in sides:
-        loop = [(0,0,1),(-7,12,8),(-10,26,10),(-6,35,7),(1,36,3),(6,28,1),(5,14,-1),(0,0,-1)]
-        curve = [knot+Vector((x,y*sign,z)) for x,y,z in loop]
+        loop = [(0,0,1),(-4,12,8),(-7,26,10),(-6,35,7),(1,36,3),(6,28,1),(5,14,-1),(0,0,-1)]
+        reach = 1.08 if sign == outer else .90
+        curve = [knot+Vector((x,y*sign*reach,z)) for x,y,z in loop]
+        assert min(p.x for p in curve)-2.3 > max(p.x for p in rim)+5
         parts.cord(ivory,[a.lerp(b,t) for a,b in zip(curve,curve[1:]) for t in (.20,.8)],2.3,6)
         tip = [knot+Vector((x,y*sign,z)) for x,y,z in
-               [(2,1,-1),(17,14,-3),(23,34,-9),(23,45,-17),(20,51,-29),(17,55,-39)]]
+               [(2,1,-1),(4,14,-3),(0,34,-9),(-7,45,-17),(-14,51,-29),(-20,55,-39)]]
         parts.cord(ivory,tip,2.1,5)
         parts.cord(brass,tip[-2:],2.5,5)
-    # Thin foxing stripe and a contrasting toe seam follow the actual leather.
+    # Thin foxing stripe just above the sole.
     parts.cord(ruby,ring(Z*17,X*(length*.5),Y*(width*.5),36),1.8,5,closed=True)
-    seam = []
-    for i in range(13):
-        a = i*pi/12
-        x = 81+6*sin(a)
-        r = sqrt(1-((x+2)/(length*.47))**2)
-        seam.append(Vector((x,width*.465*cos(a)*r,58+40*sin(a)*r)))
-    parts.cord(0xEAA976,seam,1.9,5)
+    # Moulded rubber toe wraps the original upper. The last stations tighten
+    # around the front instead of following the leather below the sole.
+    toe = []
+    for x in (79,88,98,108,117,124,129,131):
+        r = sqrt(1-((x+2)/(length*.48))**2)
+        depth = width*.481*r
+        flare = max(0,1-(x-79)/18)
+        toe.append([Vector((x+6*flare,depth*.97,31))]
+                   +[Vector((x-4*flare*sin(i*pi/12),depth*cos(i*pi/12),58+42*r*sin(i*pi/12)))
+                     for i in range(13)]
+                   +[Vector((x,-depth*.97,31))])
+    toe.append([Vector((132,0,54))])
+    parts.loft(0xF6DFAF,toe)
+    parts.cord(0xCD8354,toe[0],1.5,5)
+
+    # Sweep the lightning badge over the curved upper. Keep the mesh close
+    # to the leather as the top of each flash approaches the laces.
+    def panel(side,x,z):
+        rise = max(0,z-58)
+        shoulder = width*.47*sqrt(1-((x+2)/(length*.47))**2-(rise/40)**2)
+        return Vector((x,side*(shoulder+1.3),z))
+
+    for side in sides:
+        # Split both halves at the same two corners on the middle seam.
+        for finish,bottom,top in [
+            (yellow,(-7,13,28,56),(24,40,52,76)),
+            (yellow,(5,7,9,39),(13,28,38,56)),
+            (ivory,(-46,-21,54),(-37,-12,60)),
+            (ivory,(-43,-8,64),(-35,0,70))]:
+            rows = []
+            for j in range(5):
+                *xs,z = [a+(b-a)*j/4 for a,b in zip(bottom,top)]
+                rows.append([panel(side,x,z) for x in xs])
+            for lo,hi in zip(rows,rows[1:]):
+                for i in range(len(lo)-1):
+                    parts.tile(finish,[lo[i],hi[i],hi[i+1],lo[i+1]][::side])
+
+    # Keep both panels seated on the actual 31 mm welt, inside its 32 facets.
+    contacts = quarters[0]+[p for row in toe for p in row if p.z == 31]
+    assert all((p.x/(length*.486))**2+(p.y/(width*.487))**2 < cos(pi/32)**2
+               for p in contacts)
+    for row in quarters+toe:
+        assert all(abs(p.x) <= length/2 and abs(p.y) <= width/2 and p.z >= 31 for p in row)
 
 
 def driver(item):

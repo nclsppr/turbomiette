@@ -9,3 +9,13 @@ const scenes = catalog.tracks.map(({id,props})=>{
   return '  '+JSON.stringify(id)+': [\n    '+rows.join(',\n    ')+'\n  ]';
 });
 await writeFile(new URL('placements.json',import.meta.url),'{\n'+scenes.join(',\n')+'\n}\n');
+
+// The miniature board keeps the same axes as the overhead camera. Store only
+// the geometry in Core units, with stable key order across Swift builds.
+const garage = catalog.tracks.find(track => track.id === 'garage-workshop');
+const point = ({x,y}) => [x,y];
+const plan = {
+  size:point(garage.size), route:garage.route.map(point),
+  gates:garage.gateGeometry.map(({x,y,dx,dy,width}) => [x,y,dx,dy,width])
+};
+await writeFile(new URL('garage-plan.json',import.meta.url),JSON.stringify(plan)+'\n');
