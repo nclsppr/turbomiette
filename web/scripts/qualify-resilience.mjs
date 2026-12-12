@@ -187,7 +187,13 @@ try {
   if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#signal').textContent(),'3');
-  await click('Reprendre');
+  if (disconnectAtPodium) {
+    // The next grid cannot resume with J1 unassigned. Pick the fallback
+    // explicitly, just as a player without a spare controller would.
+    assert.ok(await page.getByRole('button',{name:'Reprendre',exact:true}).isHidden());
+    await click('J1 · Utiliser le clavier ou le tactile');
+  } else await click('Reprendre');
+  await waitForResume();
   await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
   console.log(disconnectAtPodium ? 'Losing a pad on the podium preserved the next countdown'
     : 'Interruption during the second track load preserved the countdown');
