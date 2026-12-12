@@ -13,8 +13,8 @@
 .gp-objectives li { display:flex; gap:7px; align-items:baseline; font-weight:700; font-size:.9rem; line-height:1.25; }
 .gp-objectives span { color:var(--blue); font-size:1.15rem; }
 .gp-objectives .earned span { background:var(--yellow); border-radius:50%; }
-#grand-prix-hud { position:absolute; pointer-events:none; left:max(12px,env(safe-area-inset-left)); top:max(74px,calc(env(safe-area-inset-top) + 70px)); background:#10172df0; color:white; border-left:4px solid var(--yellow); border-radius:6px; padding:8px 12px; width:fit-content; max-width:min(420px,65vw); font-weight:750; font-size:.95rem; }
-#race[data-camera=cockpit] #grand-prix-hud { top:max(118px,calc(env(safe-area-inset-top) + 112px)); }
+#grand-prix-hud { position:absolute; pointer-events:none; left:2px; top:calc(100% + 14px); background:#10172df0; color:white; border-left:4px solid var(--yellow); border-radius:6px; padding:8px 12px; width:fit-content; max-width:min(420px,65vw); font-weight:750; font-size:.95rem; }
+#race[data-camera=cockpit] #grand-prix-hud { top:calc(100% + 62px); }
 dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding:clamp(14px,3vw,26px); }
 .gp-heading { justify-content:space-between; }
 .gp-heading h2 { font-size:clamp(24px,4vw,32px); margin:0; }
@@ -31,10 +31,9 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
 .gp-clip input { padding:8px; font-size:1rem; }
 #panel-actions>button:nth-child(3):last-child { grid-column:1/-1; }
 @media (max-width:640px) {
-  #grand-prix-hud { top:max(96px,calc(env(safe-area-inset-top) + 90px)); font-size:.8rem; padding:6px 8px; }
-  #race[data-camera=cockpit] #grand-prix-hud { top:max(142px,calc(env(safe-area-inset-top) + 136px)); }
+  #grand-prix-hud { font-size:.8rem; padding:6px 8px; }
   .gp-tabs button { padding:8px; }
 }
-@media (max-height:480px) and (min-width:641px) {
-  #grand-prix-hud, #race[data-camera=cockpit] #grand-prix-hud { top:64px; left:50%; transform:translateX(-50%); max-width:40vw; font-size:.78rem; padding:5px 8px; }
+@media (max-height:480px) and (min-width:640px) {
+  #grand-prix-hud, #race[data-camera=cockpit] #grand-prix-hud { top:calc(100% + 10px); left:50%; transform:translateX(-50%); max-width:min(40vw, 100% - 388px); font-size:.78rem; padding:5px 8px; }
 }

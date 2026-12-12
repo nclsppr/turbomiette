@@ -133,7 +133,9 @@ export async function createEngine(source) {
       const guideHeading = playerIndex == null ? null : data[soundIndex + 5 + playerIndex];
       // Modules predating contact effects omit both the lookup and these trailing values.
       const surface = playerIndex == null ? undefined : catalog.surfaces?.[data[soundIndex + 7 + playerIndex]];
-      return { guideHeading, surface, bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
+      // Older WASM ends after the surfaces. No explicit return cue there.
+      const returningToGate = playerIndex != null && data[soundIndex + 9 + playerIndex] === 1;
+      return { guideHeading, returningToGate, surface, bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
         name: drivers.get(driverID).name, color: drivers.get(driverID).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],

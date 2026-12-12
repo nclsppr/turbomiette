@@ -47,6 +47,8 @@ const examples = [
   ['J2 · Choisis tes commandes','P2 · Select your controls'],
   ['M · N. Chaque manette rejoint à son tour avec Options ou Menu.',
     'M · N. Each controller joins in turn with Options or Menu.'],
+  ['Porte 1 · Reviens','Gate 1 · Go back'],['Porte 2 · Traverse','Gate 2 · Cross'],
+  ['PORTE 3 · REVIENS','GATE 3 · GO BACK'],['J2 · Retour en piste','P2 · Back on track'],
   ['1ᵉʳ','1st'],['2ᵉ','2nd'],['3ᵉ','3rd'],['4ᵉ','4th'],
   ['Meilleur tour · T2 en 0:34.112','Best lap · L2 in 0:34.112'],
   ['★ 0/3   ·   Lola · Tout droit, turbo maintenant !','★ 0/3   ·   Lola · Straight ahead, turbo now!'],

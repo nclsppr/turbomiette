@@ -26,7 +26,7 @@ final class CheckpointLayoutTests: XCTestCase {
         }
     }
 
-    func testFreeLapsAndMissedGatesPointStraightAtTheRequiredGate() {
+    func testFreeLapsAimDirectlyButMissedFinishLeadsBackAlongTheDeck() {
         let free = RaceEngine(player: Driver.roster[0], mode: .freeLaps)
         XCTAssertEqual(free.guidanceTarget(for: free.racers[0]), free.track.checkpoints[0].center)
         let race = RaceEngine(player: Driver.roster[0])
@@ -35,7 +35,11 @@ final class CheckpointLayoutTests: XCTestCase {
         car.lapProgress.advance(from: line.center, to: line.center + line.forward * 210, on: race.track)
         car.lapProgress.advance(from: line.center - line.forward, to: line.center + line.forward, on: race.track)
         XCTAssertTrue(car.missedCheckpoint)
-        XCTAssertEqual(race.guidanceTarget(for: car), race.track.checkpoints[0].center)
+        // From the kitchen grid a straight bearing to gate 1 would cut across
+        // the gap between the tables. Follow the approach to the ruler first.
+        XCTAssertTrue(race.gateGuidance(for: car).returning)
+        XCTAssertEqual(race.guidanceTarget(for: car), race.guidanceTarget(for: race.racers[0]))
+        XCTAssertNotEqual(race.guidanceTarget(for: car), race.track.checkpoints[0].center)
     }
 
     func testEveryCircuitHasThreeOrderedMandatoryGatesAndThreeLaps() {
