@@ -30,7 +30,38 @@ async function hold(pattern) {
   }, {times:1});
   return {requested:page.waitForRequest(pattern), release:response.resolve};
 }
+// The clock is rounded down to tenths. The finish can change only the
+// gate label, then the official time stays frozen during the AI grace period.
+function watchFinish() {
+  const gate = document.querySelector('#hud-gate');
+  const rank = document.querySelector('#hud-rank');
+  const time = document.querySelector('#hud-time');
+  window.afterFinish = new Set();
+  window.earlyFinish = false;
+  const observer = new MutationObserver(() => {
+    if (gate.textContent !== 'Arrivé') return;
+    if (!document.querySelector('#signal').textContent && !document.querySelector('#panel').open) window.earlyFinish = true;
+    window.afterFinish.add(rank.textContent + ' ' + time.textContent);
+  });
+  for (const node of [gate,rank,time]) observer.observe(node, {childList:true,characterData:true,subtree:true});
+}
+
+// Exercise the observer in isolation, independently of the renderer's frame rate.
+async function checkFinishObserver() {
+  const fixture = await browser.newPage();
+  try {
+    await fixture.setContent('<span id="hud-gate">Arrivée</span><b id="hud-rank">1ᵉʳ</b>' +
+      '<time id="hud-time">0:36.2</time><span id="signal"></span><dialog id="panel"></dialog>');
+    await fixture.evaluate(watchFinish);
+    await fixture.locator('#hud-gate').evaluate(el => { el.textContent = 'Arrivé'; });
+    assert.ok(await fixture.evaluate(() => window.earlyFinish), 'finish within one clock tick');
+    await fixture.locator('#hud-rank').evaluate(el => { el.textContent = '2ᵉ'; });
+    await fixture.locator('#hud-time').evaluate(el => { el.textContent = '0:36.3'; });
+    assert.deepEqual(await fixture.evaluate(() => [...window.afterFinish]), ['1ᵉʳ 0:36.2','2ᵉ 0:36.2','2ᵉ 0:36.3']);
+  } finally { await fixture.close(); }
+}
 try {
+  await checkFinishObserver();
   await page.addInitScript(() => {
     window.pads = [0,1].map(index => ({
       id:'DualSense', index, connected:true, axes:[0], buttons:Array.from({length:16}, () => ({pressed:false}))
@@ -69,16 +100,7 @@ try {
 
   // Lola wins the first round with seed 42. Check the actual HUD while
   // the other cars finish, including when a 404 occurs on the last lap.
-  await page.evaluate(() => {
-    window.afterFinish = new Set();
-    window.earlyFinish = false;
-    new MutationObserver(() => {
-      if (document.querySelector('#hud-gate').textContent === 'Arrivé') {
-        if (!document.querySelector('#signal').textContent && !document.querySelector('#panel').open) window.earlyFinish = true;
-        window.afterFinish.add(document.querySelector('#hud-rank').textContent + ' ' + document.querySelector('#hud-time').textContent);
-      }
-    }).observe(document.querySelector('#hud-time'), {childList:true});
-  });
+  await page.evaluate(watchFinish);
   await page.waitForFunction(() => document.querySelector('#hud-lap').textContent === 'Tour 3/3',
     null, {timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
   const failed = await hold(dashboard);
