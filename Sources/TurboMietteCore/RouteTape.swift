@@ -6,7 +6,30 @@ public enum TapeMark: Sendable {
     public var lift: Double { self == .arrow ? 0.1 : 0 }
 }
 
+/// Flat paint relative to the crossing plane, in scene metres. The PNG points
+/// along the gate's forward axis. Its centre is `distance` before that plane.
+public struct GateApproach: Codable, Equatable, Sendable {
+    public let distance, length, lift: Double
+    public var width: Double { length * 58 / 86 }
+}
+
 public extension BreakfastTrack {
+    func gateApproach(_ gate: CheckpointGate) -> GateApproach {
+        switch (id, checkpoints.firstIndex(of: gate)) {
+        case ("breakfast", 1):
+            // Cover the small approach arrow but stop before the ruler.
+            return GateApproach(distance: 0.31, length: 0.38, lift: 0.024)
+        case ("breakfast", 2):
+            return GateApproach(distance: 0.90, length: 0.56, lift: 0.024)
+        case ("garage-workshop", 0):
+            // The near edge of the oil patch is just 0.89 m from the gate.
+            return GateApproach(distance: 0.53, length: 0.68, lift: 0.024)
+        default:
+            let quilt = id == "unicorn-bedroom" && gate == finishLine
+            return GateApproach(distance: 0.90, length: 0.86, lift: quilt ? 0.046 : 0.024)
+        }
+    }
+
     func decorationVertex(_ point: TMVector, lift: Double = 0) -> SIMD3<Float> {
         // The quilt is a few millimetres above the Core bed plane. Four
         // Core units place the tape above its stitches without a road lip.

@@ -1,6 +1,9 @@
 /// Gate geometry for the stage layout in its base scene.
 public struct SeasonGate: Codable, Equatable, Sendable {
     public let x, y, z, dx, dy, width: Double
+    // Presentation only. Older catalogues omit this field. Replay signatures
+    // continue to depend exclusively on the physical crossing plane.
+    public let approach: GateApproach?
 
     public init(_ gate: CheckpointGate, track: BreakfastTrack) {
         x = gate.center.x
@@ -9,6 +12,7 @@ public struct SeasonGate: Codable, Equatable, Sendable {
         dx = gate.forward.x
         dy = gate.forward.y
         width = gate.width
+        approach = track.gateApproach(gate)
     }
 }
 

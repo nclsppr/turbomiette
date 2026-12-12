@@ -52,6 +52,8 @@ final class RaceWorld {
     private var conserveEffects = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
     private var rescueMarkers: [String: Entity] = [:]
     private var roofMarkers: [String: Entity] = [:]
+    private static let approachMesh = MeshResource.generatePlane(width: 1, depth: 1)
+    private var gateApproaches: [(index: Int, marker: ModelEntity)] = []
 
     private var playerKit = ""
     // Cosmetic additions belong to the local driver only. A guest, rival or
@@ -63,6 +65,7 @@ final class RaceWorld {
     func build(engine: RaceEngine) {
         let table = WorldArt.makeTable(track: engine.track, showRoute: engine.hasRouteGuidance, finishLabel: L("FIN"))
         root.addChild(table)
+        installGateApproaches(on: engine.track)
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
         if localPlayerCount == 1, let player = engine.player {
             let enclosure = FirstPersonTrackArt.make(track: engine.track, finishLabel: L("FIN"))
@@ -112,6 +115,26 @@ final class RaceWorld {
         #endif
         scenery = SceneryMotion(table: table, enclosure: firstPersonTrack, track: engine.track)
         resize(size: CGSize(width: 1180, height: 780), engine: engine)
+    }
+
+    /// One shared plane per crossing, with +X pointing into the gate. A missing
+    /// print leaves that arch's fixed arrows and the other prints intact.
+    private func installGateApproaches(on track: BreakfastTrack) {
+        for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
+            guard let material = StudioAsset.gateApproachMaterial(index + 1) else { continue }
+            let placement = track.gateApproach(gate)
+            let center = gate.center - gate.forward * (placement.distance * 100)
+            let elevation = track.elevation(at: center) * 0.01 + placement.lift
+            let marker = ModelEntity(mesh: Self.approachMesh, materials: [material])
+            marker.name = "Gate approach \(index + 1)"
+            marker.position = [Float(center.x * 0.01), Float(elevation), Float(-center.y * 0.01)]
+            marker.orientation = simd_quatf(angle: Float(atan2(gate.forward.y, gate.forward.x)), axis: [0, 1, 0])
+            marker.scale = [Float(placement.length), 1, Float(placement.width)]
+            StudioLighting.disableShadows(in: marker)
+            marker.isEnabled = false
+            root.addChild(marker)
+            gateApproaches.append((index, marker))
+        }
     }
 
     /// RealityView detaches the camera from the root to register its active
@@ -237,6 +260,14 @@ final class RaceWorld {
         selectCameraMode()
         scenery?.update(dt: dt, paused: engine.paused, reduced: reduceMotion || conserveEffects,
                         cockpit: effectiveCameraMode == .cockpit)
+        // Free laps still require checkpoints. In a duel the two players may
+        // target different gates, or share one print without double blending.
+        for (index, marker) in gateApproaches {
+            let active = engine.racers.contains {
+                $0.isHuman && !$0.isEliminated && !$0.isFinished && $0.passedCheckpoints == index
+            }
+            if marker.isEnabled != active { marker.isEnabled = active }
+        }
         updateProjection(engine: engine, dt: dt)
         if effectiveCameraMode == .cockpit, let player = engine.player {
             let recoveryCount = engine.recoveryCount(for: player.id)
@@ -357,16 +388,29 @@ final class RaceWorld {
         let ghost = WorldArt.makeCar(driver: player.driver)
         RacingCarPolish.install(bodyKit: playerKit, on: ghost)
         ghost.name = "Personal best ghost"
-        let material = UnlitMaterial(color: TMNativeColor(red: 0.40, green: 0.94, blue: 1, alpha: 1))
-        func tint(_ entity: Entity) {
+        // Use the nearest surface only. A single opacity on overlapping
+        // pieces would otherwise turn the centre of the car almost opaque.
+        let group = ModelSortGroup(depthPass: .prePass)
+        let body = UnlitMaterial(color: TMNativeColor(red: 0.20, green: 0.933, blue: 1, alpha: 1))
+        let ink = UnlitMaterial(color: TMNativeColor(red: 0.027, green: 0.086, blue: 0.22, alpha: 1))
+        let accents: Set<String> = ["LegacyDriver", "LegacyCabin", RacingCarPolish.brakeLampsName,
+                                    RacingCarPolish.turboGlowName]
+        func tint(_ entity: Entity, dark: Bool) {
+            // Do not cover the driver's helmet with a solid pane in the depth pass.
+            if entity.name == "Glass" { entity.isEnabled = false; return }
+            let accent = dark || entity.name.hasPrefix("wheel-") || entity.name.hasPrefix("Crew-") ||
+                accents.contains(entity.name)
             if var model = entity.components[ModelComponent.self] {
-                model.materials = model.materials.map { _ in material }
+                let trim = entity.name == "Metal" || entity.name == "Soft"
+                model.materials = model.materials.map { _ in accent && !trim ? ink : body }
                 entity.components.set(model)
+                entity.components.set(ModelSortGroupComponent(group: group, order: 0))
             }
-            for child in entity.children { tint(child) }
+            for child in entity.children { tint(child, dark: accent) }
         }
-        tint(ghost)
-        ghost.components.set(OpacityComponent(opacity: 0.32))
+        tint(ghost, dark: false)
+        StudioLighting.disableShadows(in: ghost)
+        ghost.components.set(OpacityComponent(opacity: 0.64))
         root.addChild(ghost)
         ghostCar = ghost
         ghostCar?.isEnabled = false

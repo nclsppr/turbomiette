@@ -2,10 +2,11 @@ import { gameAssetURL } from './asset-url.js';
 import { sceneryMotion } from './scenery-motion.js';
 import { updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
+import { makeGhost, updateGhost } from './ghost-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
-import { courseArt } from './course-art.js';
+import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { lighting } from './light-rig.js';
 import { addFloorLight } from './floor-light.js';
@@ -278,13 +279,20 @@ export async function makeRaceRenderer(canvas) {
     const generation = version;
     if (state.duel) mode = 'overhead';
     const original = catalog?.tracks.find(t=>t.id===state.track);
-    const models = await raceAssets(state, mode, lightProfile, original);
-    if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
+    const circuit=state.seasonTrack ?? original;
+    const [models,approaches] = await Promise.all([
+      raceAssets(state, mode, lightProfile, original),
+      loadGateArt(circuit, name => optional(textures.loadAsync(new URL('./studio/'+name,document.baseURI).href)))
+    ]);
+    if (generation !== version) {
+      for (const model of models.values()) disposeTree(model);
+      for (const texture of approaches) texture?.dispose();
+      return;
+    }
     const scene = new T.Scene();
     const profile = lighting[state.track];
     renderer.toneMappingExposure = profile.night ? .89 : .96;
-    const circuit=state.seasonTrack ?? original;
-    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile);
+    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile,approaches);
     scene.background = new T.Color(profile.sky);
     if (software) {
       for (const model of models.values()) useDiffuseLighting(model);
@@ -324,6 +332,7 @@ export async function makeRaceRenderer(canvas) {
     const beaconGeometry = new T.BoxGeometry(.07, .11, .028);
     const rimMaterial = new T.MeshBasicMaterial({color: 0xffe24b});
     const beaconMaterial = new T.MeshBasicMaterial({color: 0xfff3b5});
+    let ghost;
     for (const racer of state.racers) {
       const object = models.get(racer.id);
       const rescue = new T.Group();
@@ -352,24 +361,23 @@ export async function makeRaceRenderer(canvas) {
         if (!wheels.some(w => w.node === part)) suspension.add(part);
       }
       root.add(suspension);
+      if (['raid','sprint'].includes(racer.bodyKit)) suspension.add(bodyKit(racer.bodyKit,lightProfile));
+      // Low quality batches the fallback cabins into the chassis. Capture
+      // their separate silhouettes first, with all custom parts in place.
+      if (state.mode === 'timeTrial' && racer === state.racers[0] && (state.referenceTime != null || state.ghost)) {
+        ghost = makeGhost(object);
+        scene.add(ghost);
+      }
       const pivots = [...heads,...wheels].map(part=>part.node);
       if (lightProfile) {
         bakePaint(suspension,true,new Set([...pivots,...brakes,...jets]));
         for(const pivot of pivots)bakePaint(pivot,true);
       }
-      if (['raid','sprint'].includes(racer.bodyKit)) suspension.add(bodyKit(racer.bodyKit,lightProfile));
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';
       scene.add(contact);
       cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
-    }
-    let ghost;
-    if (state.mode === 'timeTrial') {
-      ghost = models.get(state.racers[0].id).clone(true);
-      const glass = new T.MeshBasicMaterial({ color: '#bdfbff', transparent: true, opacity: .25, depthWrite: false });
-      ghost.traverse(node => { if (node.isMesh) { node.material = glass; node.castShadow = false; node.receiveShadow = false; } });
-      ghost.visible = false; scene.add(ghost);
     }
     const cockpit = models.get('cockpit');
     const cockpitUnavailable = mode === 'cockpit' && !cockpit;
@@ -446,13 +454,7 @@ export async function makeRaceRenderer(canvas) {
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
       car.lastSpeed = racer.speed;
     }
-    if (ghost) {
-      ghost.visible = withGhost && !!state.ghost;
-      if (state.ghost) {
-        ghost.position.set(state.ghost.x / 100, state.ghost.height, -state.ghost.y / 100);
-        ghost.rotation.y = state.ghost.heading;
-      }
-    }
+    if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);

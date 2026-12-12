@@ -6,7 +6,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/check-assets.mjs && vite build --base=./",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "test": "node scripts/test-engine.mjs && node scripts/test-contact.mjs && node scripts/test-stage-ribbon.mjs && node scripts/test-car-lights.mjs && node scripts/test-vehicle-motion.mjs && node scripts/test-bake-paint.mjs",
+    "test": "node scripts/test-engine.mjs && node scripts/test-contact.mjs && node scripts/test-stage-ribbon.mjs && node scripts/test-car-lights.mjs && node scripts/test-vehicle-motion.mjs && node scripts/test-bake-paint.mjs && node scripts/test-gate-art.mjs && node scripts/test-minimap.mjs && node scripts/test-ghost-art.mjs",
     "test:audio": "node scripts/qualify-audio.mjs"
   },
   "dependencies": {
