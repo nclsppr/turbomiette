@@ -65,16 +65,23 @@ def qualify(driver, report):
     """)
 
     def complete(wd):
-        lap, title, error = wd.execute_script("""
-          return ['hud-lap','panel-title','status'].map(id=>document.getElementById(id).innerText);
+        # innerText includes the CSS uppercase transform on the dialog heading.
+        # Wait for the open round podium, not the hidden dialog or the points list.
+        lap, podium, error = wd.execute_script("""
+          return [document.getElementById('hud-lap').textContent,
+                  !!document.querySelector('#panel[open][data-kind="results"] .race-podium'),
+                  document.getElementById('status').textContent];
         """)
         if error and wd.find_element(By.ID, "status").is_displayed():
             raise RuntimeError(error)
         laps.add(lap)
-        return title == "Résultat de la manche"
+        return podium
 
     WebDriverWait(driver, 480, poll_frequency=1).until(complete)
-    rows = [e.text for e in driver.find_elements(By.CSS_SELECTOR, "#panel-body ol:first-of-type li")]
+    title = driver.find_element(By.ID, "panel-title")
+    assert title.is_displayed() and title.get_property("textContent") == "Résultat de la manche"
+    rows = [e.get_property("textContent") for e in driver.find_elements(
+        By.CSS_SELECTOR, "#panel-body .race-podium li") if e.is_displayed()]
     assert laps == {"Tour 1/3", "Tour 2/3", "Tour 3/3"}, laps
     assert len(rows) == 4 and any(re.search(r"Lola Pop.*[0-9]+:[0-9]{2}\.[0-9]{2}", row) for row in rows), rows
     driver.save_screenshot(str(OUTPUT / "classement.png"))

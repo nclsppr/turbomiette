@@ -124,8 +124,11 @@ try {
   });
   await captureRaceView('overhead','race');
   const finishTimeout = process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000;
-  await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).waitFor({timeout:finishTimeout});
-  const rows=await page.locator('#panel-body ol').first().locator('li').allTextContents();
+  const podium=page.locator('#panel[open][data-kind="results"] .race-podium');
+  await podium.waitFor({state:'visible',timeout:finishTimeout});
+  assert.equal(await page.locator('#panel-title').textContent(),'Résultat de la manche');
+  assert.ok(await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).isVisible());
+  const rows=await podium.locator('li').allTextContents();
   assert.equal(rows.length,4); assert(rows.some(row=>row.startsWith('Lola Pop') && !row.includes('Abandon')));
   const medals = await page.locator('.race-podium li').evaluateAll(async items => Promise.all(items.map(async item => {
     const image = item.querySelector('img');
