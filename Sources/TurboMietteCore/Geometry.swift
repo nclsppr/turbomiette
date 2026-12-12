@@ -216,8 +216,7 @@ public struct BreakfastTrack: Sendable {
     public var routeLength: Double {
         route.indices.reduce(0) { $0 + route[$1].distance(to: route[($1 + 1) % route.count]) }
     }
-    /// Nearest guide position within the currently earned gate sector. This is for
-    /// standings only: being near a waypoint can never award a gate or a lap.
+    /// Used for standings and guidance. Projection never awards a gate or a lap.
     func projectedDistance(at position: TMVector, from lower: Double, through upper: Double) -> Double {
         var walked = 0.0, nearest = Double.infinity, result = lower
         for index in route.indices {

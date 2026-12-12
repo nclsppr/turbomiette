@@ -1,4 +1,3 @@
-import {preferences} from './race-settings.js';
 import {gameAssetURL} from './asset-url.js';
 
 const byId=id=>document.getElementById(id);
@@ -14,23 +13,25 @@ function button(label,fn,style='gp-button') {
   b.onclick=fn;
   return b;
 }
-export function animate(node, keyframes) {
-  if (!preferences.calm && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    node.animate?.(keyframes,{duration:360,easing:'cubic-bezier(.15,.83,.3,1)'});
-}
-
 export const crewArtwork = id => gameAssetURL('./art/vehicles/'+id+'.webp');
 const crewName = driver => driver.id==='malia' ? 'Malia Doux et Pampy' : driver.name;
 const crewDescription = driver => crewName(driver)+' · '+driver.vehicleName;
 
 export function showCrew(image,driver) {
-  const source=crewArtwork(driver.id);
-  const label=crewDescription(driver);
-  image.alt=label;
-  if (image.src!==source) {
-    image.onload=()=>animate(image,[{opacity:.55,transform:'translateX(4%)'},{opacity:1,transform:'none'}]);
-    image.src=source;
-  }
+  image.alt=crewDescription(driver);
+  image.src=crewArtwork(driver.id);
+}
+
+export function driverPortrait(driver, select) {
+  const pick=button('',select,'crew-pick');
+  pick.dataset.id=driver.id;
+  pick.setAttribute('aria-label',driver.name);
+  pick.title=driver.name;
+  const portrait=element('img');
+  portrait.src='./art/'+driver.id+'.webp';
+  portrait.alt='';
+  pick.append(portrait);
+  return pick;
 }
 
 export function previewDriver(driver) {
@@ -54,12 +55,8 @@ export function crewGallery(drivers,selected,choose) {
     for (const item of row.children) item.setAttribute('aria-pressed',String(item.dataset.id===driver.id));
   }
   for (const driver of drivers) {
-    const pick=button('',()=>{ choose(driver.id); render(driver); },'crew-pick');
-    pick.dataset.id=driver.id;
+    const pick=driverPortrait(driver,()=>{ choose(driver.id); render(driver); });
     pick.setAttribute('aria-label',crewDescription(driver));
-    const portrait=element('img');
-    portrait.src='./art/'+driver.id+'.webp';portrait.alt='';
-    pick.append(portrait);
     row.append(pick);
   }
   render(drivers.find(driver=>driver.id===selected));
@@ -69,30 +66,13 @@ export function crewGallery(drivers,selected,choose) {
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
 
-// The tiny garage map follows the actual Swift course, including alternate
-// routes. Project the whole route at one scale, keeping its aspect ratio.
-export function previewCircuit(track,index,stage) {
-  const circuit=stage??track;
-  byId('stage-number').textContent=(stage?'Spéciale ':'Circuit ')+String(index+1).padStart(2,'0');
-  byId('track-name').textContent=circuit.name??circuit.title;
-  byId('track-place').textContent=stage ? track.name+' · '+stage.laps+' tours' : track.subtitle;
-  const image=byId('track-image');
-  const source=circuitArtwork(circuit.id);
-  if(image.src!==source) {
-    image.onload=()=>animate(image,[{opacity:.55,transform:'scale(1.055)'},{opacity:1,transform:'none'}]);
-    image.src=source;
-  }
-  const route=byId('route-map');
-  if(!circuit.route?.length) { route.style.visibility='hidden'; return; }
-  route.style.visibility='';
-  const xs=circuit.route.map(v=>v.x),ys=circuit.route.map(v=>v.y);
-  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-  const scale=Math.min(122/Math.max(1,x1-x0),76/Math.max(1,y1-y0));
-  const points=circuit.route.map(p=>[72+(p.x-(x0+x1)/2)*scale,49-(p.y-(y0+y1)/2)*scale].map(Math.round));
-  for (const path of route.querySelectorAll('path')) path.setAttribute('d','M'+points.join(' L')+'Z');
-  const circle=route.querySelector('circle');
-  circle.setAttribute('cx',points[0][0]);
-  circle.setAttribute('cy',points[0][1]);
+export function previewCircuit(course,description) {
+  byId('stage-number').textContent = course.title ? 'Épreuve spéciale' : 'Circuit';
+  byId('track-name').textContent = course.name;
+  byId('track-place').textContent = course.subtitle;
+  const image = byId('track-image');
+  image.alt = description;
+  image.src = circuitArtwork(course.id);
 }
 
 export function achievements(p) {
@@ -130,6 +110,7 @@ export function vehicleKits() {
   try { for(let i=0;i<2;i++) picks[i]=localStorage.getItem('turbo-ui-kit-'+i) || 'classic'; } catch {}
   const panel=element('dialog',null,'workshop');
   panel.setAttribute('aria-labelledby','workshop-title');
+  panel.setAttribute('closedby','any');
   document.body.append(panel);
   const chosen=(owner,p)=>unlocks(p)[picks[owner]]===true?picks[owner]:'classic';
   function update(owner,p,d) {
@@ -170,28 +151,6 @@ export function vehicleKits() {
     };
   }
   return {chosen,update};
-}
-
-export function seasonPanel(season,config,p,chooseTrack) {
-  const group=element('section',null,'stage-list');
-  const quick=config.mode==='special';
-  const stage=season.stages.find(s=>s.trackID===config.track)??season.stages[0];
-  const heading=element('strong',quick?stage.title:season.title);
-  group.append(heading,element('p',quick?stage.brief:season.brief));
-  const list=element('div');
-  for(const [index,s] of season.stages.entries()) {
-    const name=element('span',s.title);
-    const node=quick?button('',()=>{
-      chooseTrack(s.trackID);
-      document.querySelector('.stage-list [aria-pressed=true]')?.focus({preventScroll:true});
-    }):element('div');
-    if(quick) node.setAttribute('aria-pressed',String(stage===s));
-    const marker=element('b',p.stages.includes(s.id)?'✓':String(index+1));
-    node.append(marker,name);list.append(node);
-  }
-  group.append(list);
-  if(!quick)group.append(element('small','Trois manches en une session. Les succès sont enregistrés à chaque arrivée.'));
-  return group;
 }
 
 export function awardNotices(previous,p,content) {

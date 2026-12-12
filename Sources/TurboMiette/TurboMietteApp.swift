@@ -579,7 +579,7 @@ struct MainMenu: View {
                 Text(L("Trois portes. Trois tours.\nPuis réclame le trophée."))
                     .font(.system(.largeTitle, design: .rounded).weight(.black).italic())
                 Text(L("Ta voiture accélère toute seule. Tourne à gauche ou à droite, freine pour resserrer un virage, puis déclenche ton turbo dans une ligne droite."))
-                Text(L("Portes 1 → 2 → 3, puis arrivée. Raccourcis libres entre les portes. Les numéros deviennent des coches à chaque passage validé ; la flèche indique ta prochaine porte. Si tu passes l’arrivée trop tôt, ton compteur garde les portes déjà validées : rejoins simplement celle qui manque."))
+                Text(L("Franchis les portes 1, 2 et 3 puis la ligne. La flèche suit le tracé, mais tu peux prendre des raccourcis. En tours libres ou après une porte manquée, elle pointe directement vers la prochaine porte."))
                 Text(L("En solo, la caméra reste sur ta voiture. En duel, elle dézoome pour suivre les deux joueurs. Une sortie te coûte du temps, puis tu reviens en piste. Termine trois tours : le chrono enregistre ton passage sur la ligne. La course attend les deux joueurs locaux avant le classement. En championnat, trois manches gagnées donnent la coupe. En Coupe de la maison, les points des trois pièces s’additionnent. En contre-la-montre, tu cours contre ton meilleur chrono."))
                 Text(L("En dehors des Tours libres, Tartine tranquille stabilise les petites dérives sans tourner à ta place. Freine en braquant, puis relâche le frein et redresse les roues pour recharger ton turbo."))
                 Text(L("Commandes par défaut · Tu peux les modifier dans Réglages.")).font(.headline)

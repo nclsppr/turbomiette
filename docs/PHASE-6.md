@@ -2,7 +2,7 @@
 
 ## Partir en piste
 
-**Dans le navigateur**, clique sur **Coupe des flocons** dans le garage pour lancer la saison ou choisis **Épreuve spéciale** pour t’entraîner. **Commandes** donne accès à la leçon de Lola et au réglage des deux postes de pilotage. Dans **Profils et options**, ouvre **Succès** pour consulter les récompenses. **Atelier** change la carrosserie de la première voiture.
+**Dans le navigateur**, choisis **Coupe des flocons** dans le menu **Épreuve** pour lancer la saison ou choisis **Épreuve spéciale** pour t’entraîner. **Commandes** donne accès à la leçon de Lola et au réglage des deux postes de pilotage. Dans **Profils et options**, ouvre **Succès** pour consulter les récompenses. **Atelier** change la carrosserie de la première voiture.
 
 **Sur iPhone, iPad, Mac et Apple TV**, ouvre **Saison et collection**. La leçon commence par les directions, puis aborde le frein, le turbo, la première porte et le tour complet. Sur le web, quatre consignes accompagnent le premier chapitre. Les deux versions observent la conduite pour faire avancer la leçon. [Langues et traductions](LOCALISATION.md) · [Commandes Apple TV](APPLE-TV.md)
 

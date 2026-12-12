@@ -45,13 +45,13 @@ try {
   await page.goto(server.resolvedUrls.local[0]+'?renderer=webgl2&quality=low&lang=fr');
   await page.locator('#go:enabled').waitFor();
   await page.selectOption('#mode','special');
-  data.stages=await page.locator('.stage-list button span').allTextContents();
+  data.stages=await page.locator('#tracks button span').allTextContents();
   data.initial=await snap();
   await save();
   for(let n=0;n<15;n++){
     const start=Date.now();
     const stage=n%3;
-    await page.locator('.stage-list button').nth(stage).click();
+    await page.locator('#tracks button').nth(stage).click();
     const selected=await page.textContent('#track-name');
     if(selected!==data.stages[stage])throw Error('Bad stage '+selected);
     const prior=await page.evaluate(()=>measure.draws);

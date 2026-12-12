@@ -4,6 +4,40 @@ import XCTest
 final class CheckpointLayoutTests: XCTestCase {
     private let tracks: [BreakfastTrack] = [.standard, .unicornBedroom, .garageWorkshop]
 
+    func testGuidanceFollowsEachRouteButStopsAtTheNextRequiredGate() {
+        let driver = Driver.roster[0]
+        let races = BreakfastTrack.allCircuits.map { RaceEngine(player: driver, track: $0) }
+            + SeasonChampionship.current.stages.map { RaceEngine(player: driver, mode: .freeLaps, specialStageID: $0.id) }
+            + [RaceEngine(player: driver, mode: .freeLaps, grandPrix: true)]
+        for race in races {
+            let track = race.track
+            var car = race.racers[0]
+            let start = race.guidanceTarget(for: car)
+            XCTAssertGreaterThan((start - track.route[0]).dot(track.route[1] - track.route[0]), 0, track.name)
+            XCTAssertNotEqual(start, track.checkpoints[0].center, track.name)
+            for gate in track.checkpoints + [track.finishLine] {
+                car.position = gate.center - gate.forward
+                XCTAssertEqual(race.guidanceTarget(for: car), gate.center, track.name)
+                car.lapProgress.advance(from: car.position, to: gate.center + gate.forward, on: track)
+            }
+            car.position = track.route[0]
+            XCTAssertEqual(car.completedLaps, 1)
+            XCTAssertLessThan(race.guidanceTarget(for: car).distance(to: start), 0.001, track.name)
+        }
+    }
+
+    func testFreeLapsAndMissedGatesPointStraightAtTheRequiredGate() {
+        let free = RaceEngine(player: Driver.roster[0], mode: .freeLaps)
+        XCTAssertEqual(free.guidanceTarget(for: free.racers[0]), free.track.checkpoints[0].center)
+        let race = RaceEngine(player: Driver.roster[0])
+        let line = race.track.finishLine
+        var car = race.racers[0]
+        car.lapProgress.advance(from: line.center, to: line.center + line.forward * 210, on: race.track)
+        car.lapProgress.advance(from: line.center - line.forward, to: line.center + line.forward, on: race.track)
+        XCTAssertTrue(car.missedCheckpoint)
+        XCTAssertEqual(race.guidanceTarget(for: car), race.track.checkpoints[0].center)
+    }
+
     func testEveryCircuitHasThreeOrderedMandatoryGatesAndThreeLaps() {
         for track in tracks {
             XCTAssertEqual(track.lapsToFinish, 3, track.id)

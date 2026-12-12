@@ -23,8 +23,9 @@ private enum Session {
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
-    // Keep the camera and racer rows stable. Append J2's tyres and event mask after J1's tyres.
-    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: 29 + (19 + 7 + 1) * 4)
+    // 24 camera/race values, 27 per car, 5 audio/event values, 2 player bearings.
+    static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -277,7 +278,7 @@ func ghostData() -> UnsafeMutablePointer<UInt8>? {
 func boostStartCharge() -> Double { RacerState.boostStartCharge }
 
 @MainActor @_cdecl("tm_frame_count")
-func frameCount() -> Int32 { Int32(29 + (Session.engine?.racers.count ?? 0) * (19 + 7 + 1)) }
+func frameCount() -> Int32 { Int32(Session.frameSize(Session.engine?.racers.count ?? 0)) }
 
 @MainActor @_cdecl("tm_step")
 func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
@@ -401,5 +402,10 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         out[soundIndex + 3] = 0
     }
     out[soundIndex + 4] = Double(secondEvents)
+    for index in 0..<(secondID == nil ? 1 : 2) {
+        let car = e.racers[index]
+        let direction = e.guidanceTarget(for: car) - car.position
+        out[soundIndex + 5 + index] = atan2(direction.y, direction.x)
+    }
     return out
 }
