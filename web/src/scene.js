@@ -3,6 +3,7 @@ import { sceneryMotion } from './scenery-motion.js';
 import { updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
+import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
@@ -280,13 +281,15 @@ export async function makeRaceRenderer(canvas) {
     if (state.duel) mode = 'overhead';
     const original = catalog?.tracks.find(t=>t.id===state.track);
     const circuit=state.seasonTrack ?? original;
-    const [models,approaches] = await Promise.all([
+    const loadPrint = name => optional(textures.loadAsync(new URL('./studio/'+name,document.baseURI).href));
+    const [models,approaches,rescueMaps] = await Promise.all([
       raceAssets(state, mode, lightProfile, original),
-      loadGateArt(circuit, name => optional(textures.loadAsync(new URL('./studio/'+name,document.baseURI).href)))
+      loadGateArt(circuit,loadPrint),
+      Promise.all(rescuePrints.map(loadPrint))
     ]);
     if (generation !== version) {
       for (const model of models.values()) disposeTree(model);
-      for (const texture of approaches) texture?.dispose();
+      for (const texture of [...approaches,...rescueMaps]) texture?.dispose();
       return;
     }
     const scene = new T.Scene();
@@ -327,24 +330,11 @@ export async function makeRaceRenderer(canvas) {
     scene.add(track);
     const cars = new Map();
     const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
-    const rescueRim = new T.TorusGeometry(.37, .016, 8, 40);
-    rescueRim.rotateX(-Math.PI / 2);
-    const beaconGeometry = new T.BoxGeometry(.07, .11, .028);
-    const rimMaterial = new T.MeshBasicMaterial({color: 0xffe24b});
-    const beaconMaterial = new T.MeshBasicMaterial({color: 0xfff3b5});
+    const markers = rescueTemplate(rescueMaps);
     let ghost;
     for (const racer of state.racers) {
       const object = models.get(racer.id);
-      const rescue = new T.Group();
-      const rim = new T.Mesh(rescueRim, rimMaterial);
-      rim.position.y = .018;
-      rescue.add(rim);
-      for (const side of [-1, 1]) {
-        const tab = new T.Mesh(beaconGeometry, beaconMaterial);
-        tab.position.set(0, .065, side * .37);
-        rescue.add(tab);
-      }
-      rescue.visible = false;
+      const rescue = markers.clone();
       scene.add(rescue);
       const wheels = [], brakes = [], jets = [], heads = [];
       const headNames = ['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'];
@@ -427,12 +417,7 @@ export async function makeRaceRenderer(canvas) {
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
       car.pose.position.set(racer.x / 100, racer.height + racer.rescueLift, -racer.y / 100);
       car.pose.scale.setScalar(racer.rescueScale);
-      car.rescue.visible = !!racer.rescueMark;
-      if (racer.rescueMark) {
-        const mark = racer.rescueMark;
-        car.rescue.position.set(mark.x, mark.y, mark.z);
-        car.rescue.scale.setScalar(mark.scale);
-      }
+      updateRescue(car.rescue, racer);
       car.contact.visible = car.pose.visible && !racer.falling;
       const x=car.pose.position.x, north=-car.pose.position.z;
       let clearance=.009;

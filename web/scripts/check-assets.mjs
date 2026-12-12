@@ -50,8 +50,8 @@ const fallbackNodes = {
   'christmas-garden':['LegacyFir','LegacyRibbonParcel','LegacySquareParcel',
     'StudioSnowGround','StudioSnowBase','StudioSnowApron','StudioIce']
 };
-const approaches = [1,2,3,4].map(i=>'GateApproach-'+i+'.png');
-const released = [...approaches,...Object.values(decor).flat(),...cars.map(id=>id+'.glb')].sort();
+const prints = ['Rescue-Fall.png','Rescue-Return.png', ...[1,2,3,4].map(i=>'GateApproach-'+i+'.png')];
+const released = [...prints,...Object.values(decor).flat(),...cars.map(id=>id+'.glb')].sort();
 assert.deepEqual(Object.keys(manifest).sort(),released);
 assert.deepEqual((await readdir(studio)).sort(),released);
 const appleFile = name => name.replace(/\.glb$/,'.usdz');
@@ -129,7 +129,7 @@ for (const id of tracks) {
   // on a cold first visit. Cars, cockpit and music load separately.
   const textureFiles = new Set((gltf.images ?? []).map(image => image.uri));
   const sizes = await Promise.all([...textureFiles].map(uri => stat(new URL('models/tracks/' + uri, local))));
-  const extra = [...decor[id],...approaches].reduce((sum,name)=>sum+studioBytes[name],0);
+  const extra = [...decor[id],...prints].reduce((sum,name)=>sum+studioBytes[name],0);
   const atlas=lightAtlas(id);
   const png=await readFile(new URL('lighting/'+id+'.png',local));
   assert.equal(png.readUInt32BE(0),0x89504e47,id+' light texture');
