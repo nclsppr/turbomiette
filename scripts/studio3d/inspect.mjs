@@ -77,7 +77,7 @@ async function capture({driver,track='breakfast',eye,target,fov,span,width,heigh
   const state = engine.step(0,{},width/height,true);
   const view = await makeRaceRenderer(document.querySelector('canvas'));
   await view.load(state,engine.catalog);
-  const {T,renderer,scene,keyLight,keyDirection,cars} = view.draw(state,0,true);
+  const {T,renderer,scene,keyLight,keyDirection=keyLight.position.clone().sub(keyLight.target.position),cars} = view.draw(state,0,true);
   if (!before) {
     const required = driver ? ['Crew-'+driver] : {
       'christmas-garden':['christmas-fir','ribbon-parcel','square-parcel','Skating pond','Snow bank','Skates'],

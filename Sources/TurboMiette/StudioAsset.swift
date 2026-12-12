@@ -10,6 +10,18 @@ import TurboMietteCore
 enum StudioAsset {
     private static var models = [String: Entity]()
     private static var textures = [String: TextureResource]()
+    private static var currentTrack: String?
+
+    /// Keep a warm cache on restarts, including a change of race rules on the
+    /// same course. Only the eight crew templates travel between courses.
+    /// This drops our references, never the resources held by live clones,
+    /// materials or an overlapping preview in a second window.
+    static func beginTrack(_ id: String) {
+        guard currentTrack != id else { return }
+        currentTrack = id
+        models = models.filter { CrewArt(rawValue: $0.key) != nil }
+        textures.removeAll(keepingCapacity: true)
+    }
 
     private static func url(_ filename: String) -> URL? {
         #if WEB_ASSET_EXPORT
@@ -24,10 +36,12 @@ enum StudioAsset {
 
     static func instantiate(_ id: String) -> Entity? {
         if let template = models[id] { return template.clone(recursive: true) }
-        guard let file = url(id + ".usdz"), let model = try? Entity.load(contentsOf: file),
+        guard let file = url(id + ".usdz"),
+              let model = autoreleasepool(invoking: { try? Entity.load(contentsOf: file) }),
               model.findEntity(named: "Body") != nil,
               id != "plush" || model.findEntity(named: "Head") != nil
         else { return nil }
+        if let crew = CrewArt(rawValue: id), !crew.prepareTemplate(model) { return nil }
         models[id] = model
         return model.clone(recursive: true)
     }
@@ -43,13 +57,16 @@ enum StudioAsset {
 
     private static func texture(_ name: String, _ options: TextureResource.CreateOptions) -> TextureResource? {
         if let cached = textures[name] { return cached }
-        guard let file = url(name),
-              let src = CGImageSourceCreateWithURL(file as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(src, 0, nil),
-              let map = try? artTexture(image: image, withName: "Studio " + name, options: options)
-        else { return nil }
-        textures[name] = map
-        return map
+        // Release ImageIO temporaries before decoding the next mipmapped map.
+        return autoreleasepool {
+            guard let file = url(name),
+                  let src = CGImageSourceCreateWithURL(file as CFURL, nil),
+                  let image = CGImageSourceCreateImageAtIndex(src, 0, nil),
+                  let map = try? artTexture(image: image, withName: "Studio " + name, options: options)
+            else { return nil }
+            textures[name] = map
+            return map
+        }
     }
 
     static func ground(_ prefix: String, repeatCount: SIMD2<Float> = [1, 1]) -> PhysicallyBasedMaterial? {

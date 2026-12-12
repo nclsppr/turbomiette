@@ -3,7 +3,9 @@ import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
 import { courseArt } from './course-art.js';
-import { installStudio } from './studio-art.js';
+import { installStudio, optional } from './studio-art.js';
+import { lighting } from './light-rig.js';
+import { addFloorLight } from './floor-light.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -14,45 +16,84 @@ const textures = new T.TextureLoader(loadingManager);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const lighting = {
-  breakfast: { bounce: [.12,.37,.46], sky: '#cbe0e6', sun: '#ffe7bd', direction: [-.95,1.28,-.66] },
-  'unicorn-bedroom': { bounce: [.48,.14,.40], sky: '#d5c7e9', sun: '#ffe8da', direction: [.58,1.52,-.86] },
-  'garage-workshop': { bounce: [.12,.26,.48], sky: '#73889e', sun: '#ffdcb2', direction: [-.58,1.13,.95] },
-  'sandbox-square': { outdoor: true, bounce: [.44,.37,.19], sky: '#9cc9d9', sun: '#ffe7bd', direction: [-.80,1.53,-.55] },
-  'forest-picnic': { outdoor: true, bounce: [.30,.38,.22], sky: '#c6d6c1', sun: '#ffe3ae', direction: [-1.12,1.27,.55] },
-  'christmas-garden': { outdoor: true, night: true, bounce: [.27,.36,.53], sky: '#465977', sun: '#dee7ff', direction: [.69,1.45,-1.02] },
-};
+// Stabilise in the sun's coordinate system. Rounding world X/Z instead
+// lets the shadow crawl diagonally across the painted lines as the car moves.
+function shadowFrame(light,direction) {
+  const sun=new T.Vector3(...direction).normalize();
+  const right=new T.Vector3().crossVectors(light.shadow.camera.up,sun).normalize();
+  const up=new T.Vector3().crossVectors(sun,right);
+  const target=light.target.position, camera=light.shadow.camera;
+  light.position.copy(sun).multiplyScalar(30);
+  return (c,cockpit,aspect)=>{
+    if (!light.castShadow) return;
+    // A wide duel can show most of the course. Use discrete sizes to avoid
+    // rescaling the map continuously while the drivers move apart.
+    const half=c.height*Math.max(1,aspect)*.5;
+    const radius=cockpit?10:half<=6?8:half<=11?13:half<=17?20:30;
+    if(camera.right!==radius){
+      Object.assign(camera,{left:-radius,right:radius,top:radius,bottom:-radius});
+      camera.updateProjectionMatrix();
+    }
+    target.set(c.x,c.y,c.z);
+    if(cockpit)target.set(c.eye[0]+c.forward[0]*5,c.y,c.eye[2]+c.forward[2]*5);
+    const step=2*radius/light.shadow.mapSize.x;
+    const x=target.dot(right),y=target.dot(up);
+    target.addScaledVector(right,Math.round(x/step)*step-x).addScaledVector(up,Math.round(y/step)*step-y);
+    light.position.copy(target).addScaledVector(sun,30);
+  };
+}
 
+// The same HDR sources as StudioLighting.swift. Three.js measures azimuth
+// from +X towards +Z. Vertical texture coordinates start at the south pole.
 function studioEnvironment(profile) {
-  const bounceColor = profile.bounce;
-  const w = 256, h = 128;
-  const pixels = new Uint16Array(w * h * 4);
-  // Linear radiance from the same window, mullions and strip lights as StudioLighting.swift.
-  const lobe = (u, v, cx, cy, rx, ry, exp) => Math.exp(-(((u - cx) / rx) ** exp) - (((v - cy) / ry) ** exp));
-  for (let y = 0; y < h; y++) {
-    const v = 1 - y / (h - 1);
-    for (let x = 0; x < w; x++) {
-      const u = x / w, i = 4 * (y * w + x);
-      if (profile.outdoor) {
-        const glow = lobe(u,v,.23,.33,.09,.09,2) * 4, horizon = Math.exp(-(((v-.48)/.17)**2)), day = profile.night ? .45 : 1;
-        for (let k=0; k<3; k++) pixels[i+k] = T.DataUtils.toHalfFloat(bounceColor[k]*.65 + [.32,.43,.60][k]*(1-v)*day + [.72,.64,.48][k]*horizon*day + [1,.88,.72][k]*glow);
-        pixels[i+3] = T.DataUtils.toHalfFloat(1);
-        continue;
+  const {bounce, outdoor, night, direction:[dx,dy,dz]}=profile;
+  const w=256, h=128, pixels=new Uint16Array(w*h*4);
+  const u0=.5+Math.atan2(dz,dx)/(2*Math.PI);
+  const v0=.5-Math.atan2(dy,Math.hypot(dx,dz))/Math.PI;
+  const beam=(d,width,power=2)=>Math.exp(-((d/width)**power));
+  const across=Array.from({length:w},(_,x)=>{
+    const u=x/(w-1)-u0;
+    const gap=offset=>Math.abs(u-offset-Math.round(u-offset));
+    if(outdoor){
+      const flashes=Math.max(0,Math.cos(u*Math.PI*(night?24:12)))**(night?6:3);
+      const leaves=profile===lighting['forest-picnic'] ? .68+.32*flashes : 1;
+      return [beam(gap(0),.09)*leaves,beam(gap(.49),.065,4),flashes,0];
+    }
+    return [beam(gap(0),.095,8)*Math.min(1,gap(0)/.007),beam(gap(.29),.042,8),
+      beam(gap(-.38),.022,4),beam(gap(.48),.23)];
+  });
+  const rgb=(channels,f)=>channels.map(x=>x*f);
+  const daylight=night ? .45 : 1;
+  for(let y=0;y<h;y++){
+    const v=1-y/(h-1),fade=Math.min(1,10*v,10*(1-v));
+    let base,key,rim,edge,wall;
+    if(outdoor){
+      const horizon=beam(v-.48,.17);
+      base=bounce.map((b,k)=>b*.65+daylight*([.32,.40,.62][k]*(1-v)+[.72,.64,.48][k]*horizon));
+      key=rgb(night?[.62,.78,1]:[1,.86,.68],4*beam(v-v0,.09));
+      rim=rgb([.42,.62,1],beam(v-.40,.042,4));
+      edge=rgb([1,.63,.28],beam(v-.445,.015)*(night?3.2:1.15));
+      wall=[0,0,0];
+    }else{
+      const window=beam(v-.34,.15,8)*Math.min(1,Math.abs(v-.34)/.012);
+      base=[.09,.10,.16].map((b,k)=>b+[.29,.32,.38][k]*Math.max(0,1-v*1.6));
+      key=rgb([1,.92,.76],profile.window*window);
+      rim=rgb([.46,.70,1],2.2*beam(v-.31,.16,8));
+      edge=rgb([1,.47,.25],1.3*beam(v-.45,.2,8));
+      wall=rgb(bounce,1.25*beam(v-.58,.21));
+    }
+    for(let x=0;x<w;x++){
+      const [a,b,c,d]=across[x],i=(y*w+x)*4;
+      for(let k=0;k<3;k++){
+        const light=key[k]*a+rim[k]*b+edge[k]*c+wall[k]*d;
+        pixels[i+k]=T.DataUtils.toHalfFloat(base[k]+fade*light);
       }
-      const window = lobe(u, v, .22, .34, .095, .15, 8) * Math.min(1, Math.abs(u - .22) / .007) * Math.min(1, Math.abs(v - .34) / .012) * 7.6;
-      const softbox = 2.2 * lobe(u, v, .51, .31, .042, .16, 8);
-      const strip = 1.3 * lobe(u, v, .84, .45, .022, .20, 4);
-      const bounce = 1.25 * lobe(u, v, .70, .58, .23, .21, 2);
-      const ceiling = Math.max(0, 1 - v * 1.6);
-      pixels[i] = T.DataUtils.toHalfFloat(.09 + .29 * ceiling + window + .45 * softbox + strip + bounceColor[0] * bounce);
-      pixels[i + 1] = T.DataUtils.toHalfFloat(.11 + .32 * ceiling + .93 * window + .78 * softbox + .37 * strip + bounceColor[1] * bounce);
-      pixels[i + 2] = T.DataUtils.toHalfFloat(.15 + .38 * ceiling + .80 * window + softbox + .22 * strip + bounceColor[2] * bounce);
-      pixels[i + 3] = T.DataUtils.toHalfFloat(1);
+      pixels[i+3]=T.DataUtils.toHalfFloat(1);
     }
   }
-  const image = new T.DataTexture(pixels, w, h, T.RGBAFormat, T.HalfFloatType);
-  image.mapping = T.EquirectangularReflectionMapping;
-  image.needsUpdate = true;
+  const image=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType);
+  image.mapping=T.EquirectangularReflectionMapping;
+  image.needsUpdate=true;
   return image;
 }
 
@@ -147,7 +188,12 @@ async function raceAssets(state, cameraMode, light, track) {
   const loaded = await Promise.allSettled(entries.map(async ([name,path])=>{
     if (assets.has(path)) return [name,(await assets.get(path)).clone(true)];
     const asset=loader.loadAsync(files(path+'.glb')).then(async ({scene})=>{
-      await Promise.all([simplifyModel(scene,light), installStudio(scene,path,track,loader,textures)]);
+      const [, complete, map]=await Promise.all([
+        simplifyModel(scene,light), installStudio(scene,path,track,loader,textures),
+        name==='track' ? optional(textures.loadAsync(new URL('./lighting/'+state.track+'.png',document.baseURI).href)) : null
+      ]);
+      if(complete) addFloorLight(scene,state.track,map,light);
+      else map?.dispose();
       return scene;
     });
     assets.set(path,asset);
@@ -234,6 +280,7 @@ export async function makeRaceRenderer(canvas) {
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
     const profile = lighting[state.track];
+    renderer.toneMappingExposure = profile.night ? .89 : .96;
     const circuit=state.seasonTrack ?? original;
     const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile);
     scene.background = new T.Color(profile.sky);
@@ -242,18 +289,24 @@ export async function makeRaceRenderer(canvas) {
     } else {
       scene.environment = studioEnvironment(profile);
     }
-    scene.environmentIntensity = .78;
-    const keyLight = new T.DirectionalLight(profile.sun, 2.18);
+    scene.environmentIntensity = profile.ambient;
+    const keyLight = new T.DirectionalLight(profile.sun, profile.power);
     keyLight.castShadow = !lightProfile;
     keyLight.shadow.mapSize.set(1024, 1024);
     Object.assign(keyLight.shadow.camera, { near: .1, far: 68, left: -9, right: 9, top: 9, bottom: -9 });
-    keyLight.shadow.bias = -.0004; keyLight.shadow.normalBias = .018;
-    scene.add(keyLight, keyLight.target, new T.HemisphereLight('#fff6ec', '#7b70ac', software ? 1.03 : .39));
-    const fill = new T.DirectionalLight('#bbc1ff', .62);
+    keyLight.shadow.bias = -.00022;
+    keyLight.shadow.normalBias = .011;
+    keyLight.shadow.radius = 2.4;
+    scene.add(keyLight, keyLight.target, new T.HemisphereLight(profile.night?'#c3d6ff':'#fff6ec', profile.ground, software ? (profile.night ? .78 : .97) : .35));
+    const fill = new T.DirectionalLight(profile.fill, profile.night ? .48 : .59);
     fill.position.set(-profile.direction[0]*6, 3, -profile.direction[2]*6); scene.add(fill);
     const track = models.get('track'), enclosures = [];
+    const floorLight=track.getObjectByName('Floor light');
     track.traverse(node => {
-      if (node.isMesh) { node.receiveShadow = true; node.castShadow = !node.material?.transparent; }
+      if (node.isMesh && node!==floorLight) {
+        node.receiveShadow = true;
+        node.castShadow = !node.material?.transparent && !/^Studio.*(Ground|Base|Apron)$/.test(node.name);
+      }
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
       if ((state.mode === 'freeLaps' || state.seasonTrack) && key(node).startsWith('zonerouteguide')) node.visible = false;
@@ -324,7 +377,7 @@ export async function makeRaceRenderer(canvas) {
     current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, gauges: cockpit && cockpitParts(cockpit),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
-      keyDirection: new T.Vector3(...profile.direction).multiplyScalar(15), keyLight, trackID: state.track,
+      shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     previousEyeHeight = undefined;
     resize();
@@ -370,9 +423,18 @@ export async function makeRaceRenderer(canvas) {
         car.rescue.scale.setScalar(mark.scale);
       }
       car.contact.visible = car.pose.visible && !racer.falling;
-      car.contact.position.set(car.pose.position.x, racer.height - racer.jumpHeight * .65 + .009, car.pose.position.z);
+      const x=car.pose.position.x, north=-car.pose.position.z;
+      let clearance=.009;
+      if(current.trackID==='unicorn-bedroom'){
+        const rug=1-((x-14.1)/6)**2-((north-9)/4.8)**2;
+        if(rug>0) clearance=.054;
+        if(racer.height>=4 && north<24.4) clearance=.031;
+      } else if(current.trackID==='forest-picnic'||current.trackID==='christmas-garden'){
+        clearance=.018;
+      }
+      car.contact.position.set(x,racer.height-racer.jumpHeight*.65+clearance,-north);
       car.contact.rotation.set(-Math.PI/2,racer.heading,racer.pitch,'YZX');
-      car.contact.material.opacity = 1 - racer.jumpHeight * .74;
+      car.contact.material.opacity = 1 - Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift)) * .83;
       car.contact.scale.setScalar(1+racer.jumpHeight*.38);
       car.pose.rotation.set(0, racer.heading,
         racer.pitch + racer.rescueRoll, 'YZX');
@@ -415,8 +477,7 @@ export async function makeRaceRenderer(canvas) {
         ghost.rotation.y = state.ghost.heading;
       }
     }
-    const shadowX = Math.round(c.x * 32) / 32, shadowZ = Math.round(c.z * 32) / 32;
-    keyLight.target.position.set(shadowX, c.y, shadowZ); keyLight.position.copy(keyLight.target.position).add(current.keyDirection);
+    current.shadows(c,driverView,aspect);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
@@ -452,6 +513,7 @@ export async function makeRaceRenderer(canvas) {
       } else if (!lightProfile) {
         lightProfile = true;
         keyLight.castShadow = false;
+        if(current.floorLight)current.floorLight.material.opacity=1;
         renderer.shadowMap.enabled = false;
       }
     }

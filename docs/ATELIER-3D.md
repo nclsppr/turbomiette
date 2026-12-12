@@ -52,3 +52,27 @@ node scripts/studio3d/inspect.mjs --before malia train virage etang
 Le test de course croise les deux caméras, les six circuits et les huit pilotes. Il rejoue chaque départ en forçant une réponse 404 pour le répertoire Studio. Il vérifie le graphe d'origine et compare les positions des voitures au même instant. Les images du test sont les vues de jeu. Le script d'inspection emploie la scène du jeu avec cadrage, lumière et ombres de présentation. Son option `--before` nécessite la révision 485273b dans l'historique local.
 
 Le contrôle des exports valide chaque glTF avant compression, puis chaque paquet avec OpenUSD. Le test Chromium décode la version Meshopt. La livraison Apple reste à vérifier avec Xcode et sur appareil pour le chargement RealityKit, les couleurs des palettes, le vitrage, la mémoire et le temps de rendu. La mesure sur un rasteriseur logiciel sert à comparer les géométries. Pour les seuils matériels et les niveaux de détail envisagés, voir le [plan 3D](PLAN-3D-STUDIO.md).
+
+## Lumière en course
+
+Les six réglages de lumière se trouvent dans `web/src/light-rig.js` et dans `StudioLighting.Room` pour RealityKit. Les couleurs du soleil, du remplissage et de la fenêtre sont communes aux deux moteurs. Le panorama de réflexion suit la direction du soleil. Le Web le calcule sur 256 × 128 pixels. Apple emploie 512 × 256 pixels ou 256 × 128 sur le profil allégé. Les intensités de Three.js et les lux de RealityKit se règlent séparément.
+
+Pour modifier le décor, régénérer les ombres après les modèles. Depuis la racine du dépôt avec Node 24, après `npm ci --prefix web`, exécuter les commandes suivantes.
+
+```sh
+node web/scripts/bake-light.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+Le calcul hors ligne lit les triangles des GLB et leurs instances avec les poses du jeu. Il projette les silhouettes sur les sols, les tables, le lit, l’établi et la berge. Trois rayons de flou distinguent les pieds des meubles et les branches en hauteur. Les portes changent de place selon les épreuves et restent exclues du calcul. Chaque circuit reçoit un seul atlas, inclus dans la limite de 4 Mio. En cas de chargement incomplet, les ombres de contact restent disponibles. Les reflets utilisent un environnement précalculé pour chaque lieu. Les voitures et le décor mobile ne sont pas redessinés en miroir sur la glace.
+
+### Contrôles de rendu
+
+```sh
+node web/scripts/qualify-studio.mjs .build/jeu --race
+node web/scripts/qualify-lighting.mjs .build/lumiere
+```
+
+Le premier test compare 24 vues avec et sans les ressources facultatives. Le second active le rendu physique sur WebGL 2 avec SwiftShader pour contrôler les ombres dynamiques, les reflets, les textures et l’exposition dans les deux caméras. Un second chemin facultatif vers un dossier de référence vérifie les poses de chaque pilote et des caméras. Les captures logicielles ne mesurent pas la cadence sur matériel.
+
+Sur Apple, la projection suit la taille jouable du circuit. La vue aérienne conserve une cascade. La vue pilote en utilise trois sur les appareils récents lorsque le budget thermique le permet. Les pièces peintes partagent une géométrie allégée et les pièces texturées conservent leurs UV. Le cache des ressources Studio conserve les équipages et libère ses références au décor précédent au changement de circuit. Les scènes encore visibles restent propriétaires de leurs ressources. Vérifier sur appareils la mémoire dans Instruments, la stabilité des ombres dans les virages, les vitres des habitacles et les contacts en saut et sur les rampes.

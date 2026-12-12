@@ -1,4 +1,5 @@
 import './check-track-art.mjs';
+import {lightAtlas} from '../src/light-rig.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import { access, readFile, readdir, stat } from 'node:fs/promises';
@@ -95,10 +96,15 @@ for (const id of tracks) {
   const textureFiles = new Set((gltf.images ?? []).map(image => image.uri));
   const sizes = await Promise.all([...textureFiles].map(uri => stat(new URL('models/tracks/' + uri, local))));
   const extra = decor[id].reduce((sum,name)=>sum+studioBytes[name],0);
-  const courseBytes = sizes.reduce((sum, info) => sum + info.size, bytes.length + extra);
+  const atlas=lightAtlas(id);
+  const png=await readFile(new URL('lighting/'+id+'.png',local));
+  assert.equal(png.readUInt32BE(0),0x89504e47,id+' light texture');
+  assert.equal(png.readUInt32BE(16),atlas.width,id+' lighting width');
+  assert.equal(png.readUInt32BE(20),atlas.height,id+' lighting height');
+  const courseBytes = sizes.reduce((sum, info) => sum + info.size, bytes.length + extra + png.length);
   if (courseBytes > 4 * 1024 * 1024) throw new Error(id + ' model and referenced textures exceed 4 MiB: ' + courseBytes);
   if (!gltf.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('Uncompressed model ' + id);
-  console.log(id + ': ' + courseBytes + ' bytes including ' + extra + ' of studio art');
+  console.log(id + ': ' + courseBytes + ' bytes including ' + extra + ' of studio art and ' + png.length + ' of lighting');
   const nodes = gltf.nodes.map(node => node.name ?? '');
   for (const name of fallbackNodes[id]??[]) assert.ok(nodes.includes(name),id+' missing '+name);
   if (['sandbox-square', 'forest-picnic', 'christmas-garden'].includes(id)) {

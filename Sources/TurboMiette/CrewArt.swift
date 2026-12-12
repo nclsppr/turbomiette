@@ -37,18 +37,25 @@ enum CrewArt: String {
         }
     }
 
+    /// Validate the animation pivots once, before the loader caches the
+    /// template. Future clones inherit their names and independent transforms.
+    func prepareTemplate(_ model: Entity) -> Bool {
+        guard let head = model.findEntity(named: "Head") else { return false }
+        if self == .malia {
+            guard let dog = model.findEntity(named: "Pampy") else { return false }
+            dog.name = "Pampy golden retriever passenger"
+        }
+        head.name = "Driver head"
+        return true
+    }
+
     func install(on car: Entity, fallback build: (Entity) -> Void) {
         #if !WEB_ASSET_EXPORT
-        if let model = StudioAsset.instantiate(rawValue),
-           model.findEntity(named: "Body") != nil,
-           let head = model.findEntity(named: "Head"),
-           self != .malia || model.findEntity(named: "Pampy") != nil {
+        if let model = StudioAsset.instantiate(rawValue) {
             let frame = Entity()
             frame.name = "Crew-" + rawValue
             frame.position = mount.seat
             frame.scale = SIMD3(repeating: mount.scale)
-            head.name = "Driver head"  // Existing VehicleMotion pivots.
-            model.findEntity(named: "Pampy")?.name = "Pampy golden retriever passenger"
             frame.addChild(model)
             car.addChild(frame)
             return

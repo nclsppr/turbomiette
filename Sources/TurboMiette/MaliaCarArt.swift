@@ -29,6 +29,22 @@ enum MaliaCarArt {
                 size: [0.11, 0.038, 0.11], at: [0, side * 0.594, 0], color: mint)
         }
         let body = Entity(); body.name = "La Bricabrac studded body"; car.addChild(body)
+        #if !WEB_ASSET_EXPORT
+        var studs = [UInt32: [SIMD3<Float>]]()
+        #endif
+        func brick(_ parent: Entity, size: SIMD3<Float>, at position: SIMD3<Float>, color: UInt32,
+                   studsX: Int = 0, studsZ: Int = 0) {
+            box(parent, size, position, color)
+            for x in 0..<studsX { for z in 0..<studsZ {
+                let center = position + SIMD3<Float>((Float(x) + 0.5) * size.x / Float(studsX) - size.x / 2,
+                    size.y / 2 + 0.006, (Float(z) + 0.5) * size.z / Float(studsZ) - size.z / 2)
+                #if WEB_ASSET_EXPORT
+                addStud(to: parent, at: center, color: color)
+                #else
+                studs[color, default: []].append(center)
+                #endif
+            } }
+        }
         // A broad bottom plate, separate bricks and exposed studs make the
         // assembly legible even when the car occupies only a few dozen pixels.
         brick(body, size: [0.51, 0.032, 0.258], at: [0, 0.100, 0], color: apricot)
@@ -61,6 +77,11 @@ enum MaliaCarArt {
             brick(body, size: [0.031, 0.064, 0.037], at: [-0.222, 0.232, side * 0.082], color: mint)
         }
         brick(body, size: [0.090, 0.022, 0.282], at: [-0.222, 0.275, 0], color: apricot, studsX: 1, studsZ: 3)
+        #if !WEB_ASSET_EXPORT
+        for color in [iris, mint, apricot] {
+            if let centers = studs[color] { addStudBatch(to: body, centers: centers, color: color) }
+        }
+        #endif
         CrewArt.malia.install(on: body) { crew in
             makeMalia(in: crew)
             makePampy(in: crew)
@@ -126,26 +147,58 @@ enum MaliaCarArt {
         rod(dog, [-0.055, -0.020, 0], [-0.083, 0.029, -0.016], 0.011, honey)
     }
 
-    private static func brick(_ parent: Entity, size: SIMD3<Float>, at position: SIMD3<Float>, color: UInt32,
-                              studsX: Int = 0, studsZ: Int = 0) {
-        box(parent, size, position, color)
-        guard studsX > 0 && studsZ > 0 else { return }
-        for x in 0..<studsX { for z in 0..<studsZ {
-            let p = position + SIMD3<Float>((Float(x) + 0.5) * size.x / Float(studsX) - size.x / 2,
-                size.y / 2 + 0.006, (Float(z) + 0.5) * size.z / Float(studsZ) - size.z / 2)
-            let stud = model(parent, mesh: mesh("cylinder") { .generateCylinder(height: 1, radius: 0.5) },
-                size: [0.032, 0.012, 0.032], at: p, color: color)
-            stud.name = "Unbranded construction stud"
-        } }
+    private static func addStud(to parent: Entity, at p: SIMD3<Float>, color: UInt32) {
+        let stud = model(parent, mesh: mesh("cylinder") { .generateCylinder(height: 1, radius: 0.5) },
+            size: [0.032, 0.012, 0.032], at: p, color: color)
+        stud.name = "Unbranded construction stud"
+    }
+
+    /// Twenty fixed studs share three body-local meshes. Each ring has
+    /// distinct normals for its caps and the smooth cylindrical wall.
+    private static func addStudBatch(to body: Entity, centers: [SIMD3<Float>], color: UInt32) {
+        let key = "Fixed studs \(color)"
+        if meshes[key] == nil {
+            let sides = 24
+            var points = [SIMD3<Float>](), normals = [SIMD3<Float>](), indices = [UInt32]()
+            let top = SIMD3<Float>(0, 1, 0)
+            for center in centers {
+                let base = UInt32(points.count)
+                let upper = center + top * 0.006, lower = center - top * 0.006
+                points += [upper, lower]
+                normals += [top, -top]
+                for i in 0..<sides {
+                    let angle = Float(i) * 2 * .pi / Float(sides)
+                    let normal = SIMD3<Float>(cos(angle), 0, sin(angle))
+                    let p = normal * 0.016
+                    points += [upper + p, lower + p, upper + p, lower + p]
+                    normals += [top, -top, normal, normal]
+                    let a = base + 2 + UInt32(i * 4)
+                    let b = base + 2 + UInt32((i + 1) % sides * 4)
+                    indices += [base, b, a, base + 1, a + 1, b + 1]
+                    indices += [a + 3, a + 2, b + 2, a + 3, b + 2, b + 3]
+                }
+            }
+            var descriptor = MeshDescriptor(name: key)
+            descriptor.positions = .init(points)
+            descriptor.normals = .init(normals)
+            descriptor.primitives = .triangles(indices)
+            meshes[key] = try? MeshResource.generate(from: [descriptor])
+        }
+        guard let batch = meshes[key] else {
+            for center in centers { addStud(to: body, at: center, color: color) }
+            return
+        }
+        let studs = model(body, mesh: batch, size: SIMD3(repeating: 1), at: .zero, color: color)
+        studs.name = key
     }
 
     @discardableResult private static func box(_ parent: Entity, _ size: SIMD3<Float>, _ position: SIMD3<Float>, _ color: UInt32) -> ModelEntity {
-        model(parent, mesh: mesh("brick") { .generateBox(size: 1, cornerRadius: 0.065) }, size: size, at: position, color: color)
+        model(parent, mesh: mesh("brick") { WorldArt.mouldedPart(radius: 0.065) }, size: size, at: position, color: color)
     }
 
     @discardableResult private static func sphere(_ parent: Entity, _ size: SIMD3<Float>, _ position: SIMD3<Float>, _ color: UInt32,
                                                  roughness: Float = 0.29, opacity: Float = 1) -> ModelEntity {
-        model(parent, mesh: mesh("sphere") { .generateSphere(radius: 0.5) }, size: size, at: position, color: color, roughness: roughness, opacity: opacity)
+        model(parent, mesh: mesh("sphere") { WorldArt.mouldedPart(radius: 0.5) }, size: size, at: position, color: color, roughness: roughness, opacity: opacity)
     }
 
     private static func rod(_ parent: Entity, _ start: SIMD3<Float>, _ end: SIMD3<Float>, _ radius: Float, _ color: UInt32) {

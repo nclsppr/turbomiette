@@ -1,6 +1,7 @@
 import Foundation
 import RealityKit
 import TurboMietteCore
+import simd
 #if os(macOS)
 import AppKit
 private typealias ToyColor = NSColor
@@ -28,6 +29,7 @@ enum WorldArt {
     }
 
     static func makeTable(track: BreakfastTrack, showRoute: Bool = true, finishLabel: String = "FIN") -> Entity {
+        StudioAsset.beginTrack(track.id)
         if let setting = OutdoorArt.Setting(rawValue: track.id) {
             let world = OutdoorArt.makeWorld(track: track, setting: setting)
             addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
@@ -707,13 +709,13 @@ enum WorldArt {
             sphere(object, size: [0.14, 0.03, 0.29], at: [0.43, 0.055, 0], color: 0xBACBD0, roughness: 0.23, metallic: 0.8)
         case "butter":
             sphere(object, size: [1.12, 0.05, 1.20], at: [0, 0.035, 0], color: 0x77D7F1, roughness: 0.2)
-            box(object, size: [0.80, 0.23, 0.70], at: [0, 0.16, 0], color: 0xF3D477, roughness: 0.42)
-                .model?.materials = [SurfaceCraft.material(.butter)]
+            box(object, size: [0.80, 0.23, 0.70], at: [0, 0.16, 0], color: 0xF3D477, roughness: 0.42,
+                finish: SurfaceCraft.material(.butter))
             box(object, size: [0.76, 0.012, 0.66], at: [0, 0.276, 0], color: 0xFFE49A, roughness: 0.36)
             for x: Float in [-0.15, 0.10, 0.26] { box(object, size: [0.006, 0.003, 0.57], at: [x, 0.284, 0], color: 0xEACA72, roughness: 0.54, rounded: false) }
         case "sugar":
-            box(object, size: [0.91, 0.83, 0.91], at: [0, 0.415, 0], color: 0xF2F0DE, roughness: 0.97)
-                .model?.materials = [SurfaceCraft.material(.sugar, repeatCount: [2, 2])]
+            box(object, size: [0.91, 0.83, 0.91], at: [0, 0.415, 0], color: 0xF2F0DE, roughness: 0.97,
+                finish: SurfaceCraft.material(.sugar, repeatCount: [2, 2]))
             for index in 0..<23 {
                 let x = Float(index * 17 % 79) / 100 - 0.39
                 let z = Float(index * 31 % 79) / 100 - 0.39
@@ -739,7 +741,9 @@ enum WorldArt {
             }
             for index in 0..<7 {
                 let number = String(index * 5)
-                let mesh = MeshResource.generateText(number, extrusionDepth: 0.0001, font: .systemFont(ofSize: 0.07, weight: .medium), containerFrame: .zero, alignment: .left, lineBreakMode: .byClipping)
+                let mesh = cachedMesh("ruler-label-" + number) {
+                    MeshResource.generateText(number, extrusionDepth: 0.0001, font: .systemFont(ofSize: 0.07, weight: .medium), containerFrame: .zero, alignment: .left, lineBreakMode: .byClipping)
+                }
                 let label = ModelEntity(mesh: mesh, materials: [material(0x8B673F, roughness: 0.7)])
                 label.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
                 // The ruler mesh is normalized independently along length and
@@ -967,18 +971,72 @@ enum WorldArt {
         }
     }
 
+    /// Solid paint and plastic share a unit mesh for each bevel radius. Keep
+    /// two triangles across each flat panel. At radius 0.5 the core shrinks
+    /// to a point, giving a sphere without pinched poles or a doubled equator.
+    /// Adjacent faces use the same projection and normal along each seam.
+    static func mouldedPart(radius: Float) -> MeshResource {
+        #if !WEB_ASSET_EXPORT
+        let inner = Float(0.5) - radius
+        let steps = inner == 0 ? 6 : 4
+        let edge = (0...steps).map { inner + radius * Float($0) / Float(steps) }
+        let grid = edge.dropFirst(inner == 0 ? 1 : 0).reversed().map { -$0 } + edge
+        var points = [SIMD3<Float>](), normals = [SIMD3<Float>](), indices = [UInt32]()
+        for axis in 0..<3 {
+            for side: Float in [-1, 1] {
+                let base = points.count
+                for v in grid {
+                    for u in grid {
+                        var p = SIMD3<Float>.zero
+                        p[axis] = side * 0.5
+                        p[(axis + 1) % 3] = u
+                        p[(axis + 2) % 3] = v
+                        let core = simd_clamp(p, SIMD3(repeating: -inner), SIMD3(repeating: inner))
+                        let normal = simd_normalize(p - core)
+                        points.append(core + radius * normal)
+                        normals.append(normal)
+                    }
+                }
+                for row in 0..<(grid.count - 1) {
+                    for column in 0..<(grid.count - 1) {
+                        let a = UInt32(base + row * grid.count + column)
+                        let b = a + UInt32(grid.count)
+                        if side > 0 { indices += [a, a + 1, b, b, a + 1, b + 1] }
+                        else { indices += [a, b, a + 1, b, b + 1, a + 1] }
+                    }
+                }
+            }
+        }
+        var descriptor = MeshDescriptor(name: "Moulded toy part")
+        descriptor.positions = .init(points)
+        descriptor.normals = .init(normals)
+        descriptor.primitives = .triangles(indices)
+        if let block = try? MeshResource.generate(from: [descriptor]) { return block }
+        #endif
+        if radius == 0.5 { return .generateSphere(radius: radius) }
+        return .generateBox(size: 1, cornerRadius: radius)
+    }
+
     @discardableResult
-    private static func box(_ parent: Entity, size: SIMD3<Float>, at position: SIMD3<Float>, color: UInt32, roughness: Float, metallic: Float = 0, rounded: Bool = true, surface: HouseholdMaterials.Kind? = nil, repeatCount: SIMD2<Float> = [1, 1]) -> ModelEntity {
+    private static func box(_ parent: Entity, size: SIMD3<Float>, at position: SIMD3<Float>, color: UInt32, roughness: Float, metallic: Float = 0, rounded: Bool = true, surface: HouseholdMaterials.Kind? = nil, repeatCount: SIMD2<Float> = [1, 1], finish: PhysicallyBasedMaterial? = nil) -> ModelEntity {
+        #if !WEB_ASSET_EXPORT
+        // Keep RealityKit's original UVs for all textured surfaces.
+        if rounded && surface == nil && finish == nil {
+            let mesh = cachedMesh("moulded-box") { mouldedPart(radius: 0.10) }
+            return model(parent, mesh: mesh, size: size, at: position, color: color, roughness: roughness, metallic: metallic)
+        }
+        #endif
         let key = rounded ? "rounded-box" : "box"
         let mesh = cachedMesh(key) { MeshResource.generateBox(size: 1, cornerRadius: rounded ? 0.10 : 0) }
         let entity = model(parent, mesh: mesh, size: size, at: position, color: color, roughness: roughness, metallic: metallic)
         if let surface { entity.model?.materials = [HouseholdMaterials.material(kind: surface, color: color, roughness: roughness, metallic: metallic, repeatCount: repeatCount)] }
+        if let finish { entity.model?.materials = [finish] }
         return entity
     }
 
     @discardableResult
     private static func sphere(_ parent: Entity, size: SIMD3<Float>, at position: SIMD3<Float>, color: UInt32, roughness: Float, metallic: Float = 0) -> ModelEntity {
-        let mesh = cachedMesh("sphere") { MeshResource.generateSphere(radius: 0.5) }
+        let mesh = cachedMesh("sphere") { mouldedPart(radius: 0.5) }
         return model(parent, mesh: mesh, size: size, at: position, color: color, roughness: roughness, metallic: metallic)
     }
 

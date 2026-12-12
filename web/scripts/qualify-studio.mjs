@@ -231,27 +231,29 @@ async function qualifyRaces() {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{
       if (m.type()!=='error') return;
-      if (fallback && m.location().url.includes('/studio/') && m.text().includes('404')) return;
+      if (fallback && /\/(studio|lighting)\//.test(m.location().url) && m.text().includes('404')) return;
       errors.push(m.text());
     });
     page.on('response',response=>{
       const path=new URL(response.url()).pathname;
-      if (path.startsWith('/studio/')) {
+      if (/^\/(studio|lighting)\//.test(path)) {
         assets.add(path);
         if (fallback && response.status()===404) return;
         if (fallback) errors.push('Expected 404 for '+path);
       }
       if (!response.ok()) errors.push(response.status()+' '+path);
     });
-    if (fallback) await page.route('**/studio/**',route=>route.fulfill({status:404,body:''}));
+    if (fallback) await page.route('**/{studio,lighting}/**',route=>route.fulfill({status:404,body:''}));
     // A transparent import wrapper records the subtree before and after the
     // production loader, including GLBs whose absence is deliberately tolerated.
     await page.route('**/src/studio-art.js',route=>route.fulfill({contentType:'text/javascript',body:`
       import {installStudio as install} from '/src/studio-art.js?actual';
+      export {optional} from '/src/studio-art.js?actual';
       export async function installStudio(...args) {
         const inspect=window.observeStudio(...args);
-        await install(...args);
+        const complete=await install(...args);
         inspect();
+        return complete;
       }
     `}));
     await page.goto(server.resolvedUrls.local[0]+'studio.html?renderer=webgl2');
@@ -273,6 +275,7 @@ async function qualifyRaces() {
     }
     assert.deepEqual(drivers,new Set(catalog.drivers));
     assert.ok(assets.size>0,'No studio requests');
+    for (const id of catalog.tracks) assert.ok(assets.has('/lighting/'+id+'.png'),id+' missing lighting request');
     if (fallback) assert.deepEqual(assets,reference.get('assets'));
     else reference.set('assets',assets);
     await page.evaluate(()=>window.disposeRace());

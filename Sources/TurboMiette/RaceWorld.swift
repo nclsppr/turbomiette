@@ -107,7 +107,6 @@ final class RaceWorld {
         #else
         StudioLighting.configureFinish(root: root, camera: camera)
         #endif
-        StudioLighting.setConservingEffects(conserveEffects, on: root)
         resize(size: CGSize(width: 1180, height: 780), engine: engine)
     }
 
@@ -281,14 +280,24 @@ final class RaceWorld {
             let heightChange = engine.track.elevation(at: racer.position + ahead) - engine.track.elevation(at: racer.position - ahead)
             let pitch = abs(heightChange) < 60 && !racer.isFalling ? Float(atan2(heightChange, 24)) : 0
             let bank = reduceMotion ? 0 : Float(racer.drift) * 0.055
-            car.orientation = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0]) * simd_quatf(angle: pitch, axis: [0, 0, 1]) * simd_quatf(angle: bank, axis: [1, 0, 0])
+            let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
+            car.orientation = yaw * simd_quatf(angle: pitch, axis: [0, 0, 1]) * simd_quatf(angle: bank, axis: [1, 0, 0])
             if rescue.roll != 0 { car.orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
             if let ring = shadows[racer.id] {
                 ring.isEnabled = !racer.isEliminated && !racer.isFalling && !(effectiveCameraMode == .cockpit && racer.isPlayer)
-                ring.position.x = car.position.x
-                ring.position.y = elevation + surfaceHeight + 0.009
-                ring.position.z = car.position.z
-                ring.orientation = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
+                if ring.isEnabled {
+                    let clearance = StudioLighting.contactLift(at: racer.position, track: engine.track, surface: racer.surface)
+                    ring.position = [car.position.x, elevation + surfaceHeight + clearance, car.position.z]
+                    ring.orientation = StudioLighting.contactOrientation(yaw: yaw, at: racer.position, track: engine.track)
+                    // Only write an opacity component in the air. During a
+                    // jump or rescue the tires progressively leave the ground.
+                    let lift = max(Float(racer.jumpHeight), Float(rescue.lift))
+                    if lift > 0 {
+                        ring.components.set(OpacityComponent(opacity: 1 - min(1, lift) * 0.83))
+                    } else if ring.components.has(OpacityComponent.self) {
+                        ring.components.remove(OpacityComponent.self)
+                    }
+                }
             }
             if let lamps = lampReferences[racer.id] {
                 let slowing = dt > 0 && racer.speed > 10 &&
@@ -497,6 +506,10 @@ struct TableShowcase: View {
                     car.position = [Float(point.x) * 0.01, Float(track.elevation(at: point)) * 0.01, -Float(point.y) * 0.01]
                     car.orientation = simd_quatf(angle: Float(atan2(next.y - point.y, next.x - point.x)), axis: [0, 1, 0])
                     root.addChild(car)
+                    let contact = StudioLighting.makeCarContact()
+                    contact.position = car.position + [0, StudioLighting.contactLift(at: point, track: track), 0]
+                    contact.orientation = StudioLighting.contactOrientation(yaw: car.orientation, at: point, track: track)
+                    root.addChild(contact)
                 }
                 content.add(root)
                 await StudioLighting.prepareEnvironment(on: root)
@@ -597,6 +610,8 @@ struct CarShowcase: View {
             let car = WorldArt.makeCar(driver: Driver.roster[index])
             RacingCarPolish.install(bodyKit: bodyKit, on: car)
             root.addChild(car)
+            // Rotate the tire footprints with the car, not the pedestal.
+            car.addChild(StudioLighting.makeCarContact())
             pedestal(root)
             #if targetEnvironment(simulator)
             StudioLighting.prepareSimulatorMaterials(in: root)
