@@ -54,15 +54,9 @@ try {
   assert.equal(await page.inputValue('#mode'),'special');
   assert.match(await page.textContent('#grand-prix'),/Seau express/);
   await page.click('#language');
-  // Reproduce a missing compressed engine on a host with an HTML fallback.
-  runtime.length = 0;
-  await page.route('**/runtime/race.wasm.gz*', route=>route.fulfill({
-    status:200, contentType:'text/html', body:'<!doctype html><title>Garage</title>'
-  }), {times:1});
   await page.reload();
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');
-  assert.deepEqual(runtime,['/runtime/race.wasm.gz','/runtime/race.wasm']);
   await page.selectOption('#mode','championship');
   await page.click('#go');
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
@@ -70,7 +64,27 @@ try {
   await page.waitForSelector('#panel[open]');
   assert.match(await dialog.textContent(),/Resume/);
   assert.match(await dialog.textContent(),/Back to garage/);
+  await page.close();
+
+  // Use a clean browser context so the first garage's cached gzip cannot
+  // satisfy the request. Only the disposable Vite build loses its .gz file.
+  await rm(join(outDir,'runtime','race.wasm.gz'));
+  const fallback = await browser.newPage();
+  fallback.on('pageerror',error=>errors.push(error.message));
+  const responses = [];
+  fallback.on('response',response=>{
+    const path = new URL(response.url()).pathname;
+    if (path.startsWith('/runtime/')) responses.push([path,response.status(),response.headers()['content-type'].split(';')[0]]);
+  });
+  await fallback.goto(root + '&lang=en');
+  await fallback.waitForSelector('#go:enabled');
+  assert.deepEqual(responses,[
+    ['/runtime/race.wasm.gz',200,'text/html'],
+    ['/runtime/race.wasm',200,'application/wasm']
+  ]);
+  assert.equal(await fallback.textContent('#go'),'Start race');
   assert.deepEqual(errors,[]);
+  console.log('Missing gzip in a fresh context: real HTML response and raw WebAssembly startup passed');
   console.log('FR/EN: garage, ARIA, profiles, transfers, car kits, Grand Prix, stages, in-place switch, persistence, HUD and pause passed');
 } finally {
   await browser?.close();
