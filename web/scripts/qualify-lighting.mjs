@@ -94,6 +94,8 @@ async function setup() {
     let casters=0, receivers=0, physical=0;
     scene.traverseVisible(n=>{
       if(!n.isMesh)return;
+      if(n.material?.map && !n.geometry.attributes.uv)
+        throw Error('Missing UVs on '+n.name+' for '+state.track);
       if(n.castShadow)casters++;
       if(n.receiveShadow)receivers++;
       if(n.material.isMeshStandardMaterial)physical++;
@@ -114,7 +116,7 @@ try {
   const errors=[];
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('AttributeNode: Vertex attribute'))errors.push(m.text());});
   page.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url());});
   await page.goto(server.resolvedUrls.local[0]+'lighting.html?renderer=webgl2');
   const {gpu,backend,tracks}=await page.evaluate(setup);

@@ -230,7 +230,7 @@ async function qualifyRaces() {
     const profile=fallback?'fallback':'studio', errors=[], assets=new Set(), drivers=new Set();
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{
-      if (m.type()!=='error') return;
+      if (m.type()!=='error' && !m.text().includes('AttributeNode: Vertex attribute')) return;
       if (fallback && /\/(studio|lighting)\//.test(m.location().url) && m.text().includes('404')) return;
       errors.push(m.text());
     });

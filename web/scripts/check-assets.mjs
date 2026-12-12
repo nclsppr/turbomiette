@@ -1,4 +1,5 @@
 import './check-track-art.mjs';
+import './check-model-uv.mjs';
 import {lightAtlas} from '../src/light-rig.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
