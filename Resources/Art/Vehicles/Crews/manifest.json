@@ -1,0 +1,74 @@
+[
+  {
+    "id": "baron",
+    "imageset": "VehicleBaron",
+    "source": "Crews/baron.png",
+    "sha256": {
+      "apple": "5166a546628659febdb01b88effc32b35e95a2cb585b070f28f32efde4ef8b9a",
+      "web": "730bb3d6664123098ccd60fe42298fc5dec5481f2a7b989ccddd06af57f59d0f"
+    }
+  },
+  {
+    "id": "bob",
+    "imageset": "VehicleBob",
+    "source": "Crews/bob.png",
+    "sha256": {
+      "apple": "c797f2f33d61dd0d3e83a0fce6353dd3053556e36adc23620a8373cd646636dc",
+      "web": "8f2b58c7c67343a86cb9def717ea7f7e309730632f760c6fdbcac8c6cb420f68"
+    }
+  },
+  {
+    "id": "gigi",
+    "imageset": "VehicleGigi",
+    "source": "Crews/gigi.png",
+    "sha256": {
+      "apple": "b57b24f5762b75ad8dcbd06ed6cc3379cd5ff1f7f148f14f117cb79b5f586005",
+      "web": "e9de20d29410c73a3964068a98715ca5ae1b268c02b9982cca1c2c0971d2cdc5"
+    }
+  },
+  {
+    "id": "lola",
+    "imageset": "VehicleLola",
+    "source": "Crews/lola.png",
+    "sha256": {
+      "apple": "8bb71415e6beb3157ff466fc0e86d941ad052be5ae175d1e47f0d4119289e26b",
+      "web": "3b9f6b7d9e4322203d669f5a16500abb3116e611ff692aab70bb987a6399dc5c"
+    }
+  },
+  {
+    "id": "malia",
+    "imageset": "VehicleMalia",
+    "source": "malia-vehicle.png",
+    "sha256": {
+      "apple": "2ca2a1573a4b14c954c6099b55284bda7e031ebeb9c16ff17a8bd695778bbb84",
+      "web": "c43f72cce342f97bdd713e884d4eef313e8ee4377c4b977808ded6ebd328b0a3"
+    }
+  },
+  {
+    "id": "papi",
+    "imageset": "VehiclePapi",
+    "source": "Crews/papi.png",
+    "sha256": {
+      "apple": "d7213043c9a39742f64040ede7e8432a6b029f5228a30194f97507cec43d7945",
+      "web": "8e309dad4927dae9be92400e12788e560c07eaa0fddddd48686595783bc24805"
+    }
+  },
+  {
+    "id": "prune",
+    "imageset": "VehiclePrune",
+    "source": "Crews/prune.png",
+    "sha256": {
+      "apple": "72e0f0c20c7caebbc3f4af29e9df79670353ca9f2bf8f131487ecc372488719f",
+      "web": "72aa9a55ca8ed31d58b1a6ca33d8a64f95a11752e9594e4442bfd0fffc7ec694"
+    }
+  },
+  {
+    "id": "rita",
+    "imageset": "VehicleRita",
+    "source": "Crews/rita.png",
+    "sha256": {
+      "apple": "a7d6becbcadfcce3f2e45b3c43eb4c25ce3f805a77c7fd9f07a3f6c6dc6cf5b8",
+      "web": "560d2f10804e7f4294e25dedc74ee0cc40b5c0b8b45f5313299b035c00383ad7"
+    }
+  }
+]

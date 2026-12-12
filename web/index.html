@@ -25,7 +25,7 @@
           <div class="map-preview">
             <img id="track-image" alt="" width="1280" height="800" fetchpriority="high">
             <button type="button" id="enlarge-circuit" aria-label="Agrandir le circuit" aria-haspopup="dialog">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><g id="zoom-symbol"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></g></svg>
             </button>
           </div>
           <div class="stage-label"><span id="stage-number">Circuit 01</span></div>
@@ -47,8 +47,10 @@
       </section>
       <section class="setup" aria-labelledby="pilot-name">
         <div class="pilot-head">
-          <img id="vehicle-image" src="./art/vehicles/lola.webp" alt="" width="640" height="480">
-          <img id="pilot-image" src="./art/lola.webp" alt="" width="96" height="96">
+          <button type="button" id="crew-1" class="crew-preview" aria-label="Agrandir le pilote et son bolide" aria-haspopup="dialog" disabled>
+            <img id="vehicle-image" width="1024" height="768" alt="">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><use href="#zoom-symbol"/></svg>
+          </button>
           <div class="pilot-info">
             <h2 id="pilot-name">Lola Pop</h2><p id="vehicle-name">La Popcornette</p>
             <div class="stat"><span>Vitesse</span><meter id="speed" min="0.82" max="1.11" value="1.04" aria-label="Vitesse"></meter></div>
@@ -65,7 +67,10 @@
           <fieldset id="duel-setup" hidden>
             <legend>Vue aérienne partagée</legend>
             <div class="second-head">
-              <img id="second-image" src="./art/malia.webp" width="56" height="56" alt="">
+              <button type="button" id="crew-2" class="crew-preview" aria-label="Agrandir le pilote et son bolide" aria-haspopup="dialog" disabled>
+                <img id="second-image" width="1024" height="768" alt="">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><use href="#zoom-symbol"/></svg>
+              </button>
               <label>Pilote J2<select id="second-driver"></select></label>
             </div>
             <div class="selects">

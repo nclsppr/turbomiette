@@ -60,6 +60,7 @@
     "Cette sauvegarde est illisible. Tes médailles restent disponibles.": "This save can’t be read. You still have your medals.",
     "Fermer": "Close",
     "Agrandir le circuit": "Enlarge circuit",
+    "Agrandir le pilote et son bolide": "Enlarge driver and car",
     "podiums   ·": "podiums   ·",
     "Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.": "This cup advanced in another tab. Reopen your profile.",
     "Chapitre suivant": "Next chapter",
@@ -569,6 +570,7 @@
     "LIGNE": "FINISH"
   },
   "phrases": {
+    "Malia Doux et Pampy": "Malia Doux and Pampy",
     "J1": "P1",
     "J2": "P2",
     "Joueur": "Player",

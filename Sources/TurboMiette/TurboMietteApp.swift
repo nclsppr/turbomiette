@@ -92,7 +92,7 @@ struct MainMenu: View {
     @State private var careerPage: CareerPage?
     @State private var afterDismiss: CareerStart?
     @State private var showSettings = false
-    @State private var showIllustration = false
+    @State private var showModel = false
     @State private var currentEvent: CareerStart?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
@@ -129,17 +129,19 @@ struct MainMenu: View {
                             if page == 0 {
                                 home(compact: compact, width: geometry.size.width)
                             } else {
-                                ScrollView {
-                                    Group {
-                                        if page == 1 { garage(compact: compact, width: geometry.size.width) }
-                                        else { circuit(compact: compact, width: geometry.size.width) }
+                                GeometryReader { viewport in
+                                    ScrollView {
+                                        Group {
+                                            if page == 1 { garage(compact: compact, viewport: viewport.size) }
+                                            else { circuit(compact: compact, width: geometry.size.width) }
+                                        }
+                                        .padding(.horizontal, compact ? 20 : 38)
+                                        .padding(.vertical, compact ? (page == 2 ? 8 : 12) : 22)
+                                        .frame(maxWidth: 1380)
+                                        .frame(maxWidth: .infinity)
                                     }
-                                    .padding(.horizontal, compact ? 20 : 38)
-                                    .padding(.vertical, compact ? (page == 2 ? 8 : 12) : 22)
-                                    .frame(maxWidth: 1380)
-                                    .frame(maxWidth: .infinity)
+                                    .id(page).transition(.opacity.combined(with: .move(edge: .trailing)))
                                 }
-                                .id(page).transition(.opacity.combined(with: .move(edge: .trailing)))
                             }
                             footer(compact: compact)
                         }.animation(transitionAnimation, value: page)
@@ -266,33 +268,50 @@ struct MainMenu: View {
             .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playButton")
     }
 
-    private func garage(compact: Bool, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 12 : 20) {
-            HStack(alignment: .center, spacing: 18) {
-                VStack(alignment: .leading, spacing: 3) {
-                    eyebrow(primary.rawValue + " · " + L(LocalCareer.shared.history(primary).badge).uppercased())
-                    Text(L("Choisis ton phénomène."))
-                        .font(.system(size: compact ? 25 : 38, weight: .black, design: .rounded).italic())
-                        .lineLimit(1).minimumScaleFactor(0.75)
+    private func garage(compact: Bool, viewport: CGSize) -> some View {
+        // Reserve room for the selector and keep the full 4:3 print above the fold.
+        let width = min(viewport.width, 1380) - (compact ? 40 : 76)
+        let height = max(124, min(width * 0.33, viewport.height - (compact ? 80 : 132)))
+        let gap: CGFloat = compact ? 12 : 22
+        let kit = selectingSecond ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
+        return VStack(alignment: .leading, spacing: compact ? 12 : 20) {
+            HStack(spacing: compact ? 8 : 18) {
+                if duo {
+                    playerSelector("J1 · \(Driver.roster[selected].name)", active: !selectingSecond) { selectingSecond = false }
+                    playerSelector("J2 · \(Driver.roster[secondSelected].name)", active: selectingSecond) { selectingSecond = true }
+                } else {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if !compact { eyebrow(primary.rawValue + " · " + L(LocalCareer.shared.history(primary).badge).uppercased()) }
+                        Text(L("Choisis ton phénomène."))
+                            .font(.system(size: compact ? 23 : 36, weight: .black, design: .rounded).italic())
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
                 }
                 Spacer(minLength: 0)
                 Picker(L("Mode de jeu"), selection: $duo) {
                     Text(L("Solo")).tag(false)
                     Text(L("Duel local")).tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: compact ? 175 : 205)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: compact ? 166 : 205)
                     .onChange(of: duo) { _, value in
+                        showModel = false
                         if !value { selectingSecond = false }
                         if value && raceMode == .timeTrial { raceMode = .championship }
                     }
             }
-            if duo {
-                HStack(spacing: 10) {
-                    playerSelector("J1 · \(Driver.roster[selected].name)", active: !selectingSecond) { selectingSecond = false }
-                    playerSelector("J2 · \(Driver.roster[secondSelected].name)", active: selectingSecond) { selectingSecond = true }
-                    Spacer(minLength: 0)
-                    if !compact { Text(L("MÊME ÉCRAN. PAS LES MÊMES EXCUSES.")).font(.system(.caption2, design: .rounded).weight(.black)) }
+            HStack(alignment: .top, spacing: gap) {
+                Group {
+                    if showModel {
+                        CarShowcase(index: currentIndex, bodyKit: kit.rawValue)
+                    } else {
+                        VehiclePortrait(index: currentIndex)
+                    }
                 }
+                .frame(width: height * 4 / 3, height: height)
+                .id(currentIndex).transition(.opacity)
+                .animation(transitionAnimation, value: showModel)
+                driverRoster(compact: compact, width: width - height * 4 / 3 - gap, height: height, kit: kit)
             }
+            .animation(transitionAnimation, value: currentIndex)
             HStack(spacing: compact ? 12 : 22) {
                 Button { careerPage = .collection } label: {
                     Label(L("Saison et collection"), systemImage: "snowflake")
@@ -308,99 +327,115 @@ struct MainMenu: View {
             .font(.system(compact ? .caption : .subheadline, design: .rounded).bold()).buttonStyle(.bordered)
             .lineLimit(1).minimumScaleFactor(0.8)
             .tint(Palette.paper)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 8 : 12), count: width > 650 ? Driver.roster.count : 3), spacing: 12) {
-                ForEach(Array(Driver.roster.enumerated()), id: \.offset) { index, driver in
-                    driverCard(index: index, driver: driver, compact: compact)
-                }
-            }
-            selectedVehicle(compact: compact, width: width)
-                .padding(compact ? 12 : 22).collectorPanel()
-                .id(currentIndex).transition(.opacity)
-        }.animation(transitionAnimation, value: currentIndex)
+            driverStory(compact: compact)
+                .padding(compact ? 14 : 22).collectorPanel()
+        }
+        .onAppear { showModel = false }
+        .onChange(of: selectingSecond) { _, _ in showModel = false }
     }
 
-    private func driverCard(index: Int, driver: Driver, compact: Bool) -> some View {
+    private func driverRoster(compact: Bool, width: CGFloat, height: CGFloat, kit: BodyKit) -> some View {
+        let spacing: CGFloat = compact ? 6 : 10
+        let heading: CGFloat = compact ? 44 : 66
+        let cardHeight = max(44, (height - heading) / 2 - spacing)
+        let cardWidth = max(1, (width - 3 * spacing) / 4)
+        let action = L(showModel ? "Voir l’illustration d’origine" : "Voir en 3D")
+        return VStack(alignment: .leading, spacing: spacing) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L(currentDriver.crewName))
+                        .font(.system(size: compact ? 21 : 32, weight: .black, design: .rounded).italic())
+                    Text(L(currentDriver.vehicleName) + (showModel ? " · " + L(kit.name) : ""))
+                        .font(.system(compact ? .caption : .headline, design: .rounded).weight(.bold))
+                        .foregroundStyle(Palette.yellow)
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Button { showModel.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: showModel ? "photo" : "cube")
+                        if !compact || (!showModel && width > 370) { Text(action) }
+                    }
+                    .font(.system(compact ? .caption : .callout, design: .rounded).bold())
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
+                    .background(Palette.ink, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Palette.cyan, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(action)
+                .accessibilityIdentifier("vehiclePreview")
+                if !showModel { VehicleArtworkZoomButton(index: currentIndex) }
+            }
+            .frame(minHeight: heading)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: 4), spacing: spacing) {
+                ForEach(Array(Driver.roster.enumerated()), id: \.offset) { index, driver in
+                    driverCard(index: index, driver: driver, width: cardWidth, height: cardHeight)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func driverCard(index: Int, driver: Driver, width: CGFloat, height: CGFloat) -> some View {
         let chosen = currentIndex == index
+        let horizontal = height < 76
+        let portraitOnly = horizontal && width < 82
+        let portrait = horizontal ? min(height, portraitOnly ? width : width * 0.46) : min(width, height - 23)
+        let shape = RoundedRectangle(cornerRadius: horizontal ? 11 : 16)
+        let layout = horizontal ? AnyLayout(HStackLayout(spacing: 3)) : AnyLayout(VStackLayout(spacing: 2))
         return Button {
             if selectingSecond { secondSelected = index } else { selected = index }
-            showIllustration = false
+            showModel = false
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                DriverAvatar(index: index).aspectRatio(1, contentMode: .fit)
-                    .frame(maxHeight: compact ? 92 : 174)
-                    .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L(driver.name)).font(.system(compact ? .caption : .headline, design: .rounded).weight(.black))
-                        .lineLimit(2).minimumScaleFactor(0.85)
-                        .frame(minHeight: compact ? 30 : 38, alignment: .topLeading)
-                    if !compact {
-                        Text(L(driver.vehicleName.uppercased())).font(.system(size: 10, weight: .black, design: .rounded))
-                            .foregroundStyle(chosen ? Palette.ink.opacity(0.8) : Color(hex: driver.colorHex)).lineLimit(1)
-                    }
-                    HStack {
-                        Text(String(format: "%02d", index + 1))
-                        Spacer()
-                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                    }.font(.system(size: 10, weight: .black, design: .rounded))
-                }.padding(compact ? 8 : 12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(chosen ? Palette.yellow : Palette.ink)
-                    .foregroundStyle(chosen ? Palette.ink : Palette.paper)
+            layout {
+                DriverAvatar(index: index).frame(width: portrait, height: portrait)
+                if !portraitOnly {
+                    Text(L(driver.name))
+                        .font(.system(size: horizontal ? 11 : 13, weight: .black, design: .rounded))
+                        .lineLimit(horizontal ? 2 : 1).minimumScaleFactor(0.72)
+                        .padding(.horizontal, 3)
+                        .frame(maxWidth: .infinity)
+                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 17))
-            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(chosen ? Palette.yellow : Color(hex: driver.colorHex).opacity(0.6), lineWidth: chosen ? 4 : 2))
-            .compositingGroup()
-            .shadow(color: Palette.ink.opacity(0.8), radius: 0, x: 0, y: chosen ? 6 : 3)
-            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .background(chosen ? Palette.yellow : Palette.ink)
+            .foregroundStyle(chosen ? Palette.ink : Palette.paper)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(chosen ? Palette.yellow : Color(hex: driver.colorHex), lineWidth: chosen ? 3 : 1))
+            .overlay(alignment: .topLeading) {
+                if chosen {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette).foregroundStyle(Palette.ink, Palette.yellow)
+                        .font(.system(size: horizontal ? 14 : 20, weight: .black)).padding(3)
+                }
+            }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(driver.name), \(L(driver.title))")
+        .accessibilityValue(L(driver.vehicleName))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("driver-\(index)")
     }
 
-    private func selectedVehicle(compact: Bool, width: CGFloat) -> some View {
-        HStack(spacing: compact ? 16 : 26) {
-            let kit = selectingSecond ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
-            Button { showIllustration.toggle() } label: {
-                ZStack {
-                    if showIllustration {
-                        VehiclePortrait(index: currentIndex)
-                    } else {
-                        CarShowcase(index: currentIndex, bodyKit: kit.rawValue)
-                    }
-                }
-                .frame(width: min(width * 0.32, 355), height: compact ? 135 : 226)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
-                .overlay(alignment: .bottomLeading) {
-                    Label(L(currentDriver.vehicleName.uppercased()) + (showIllustration ? "" : " · " + L(kit.name)),
-                          systemImage: showIllustration ? "cube" : "photo")
-                        .font(.system(size: compact ? 10 : 13, weight: .black, design: .rounded).italic())
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .background(Palette.ink.opacity(0.92), in: Capsule()).padding(9)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L(showIllustration ? "Voir en 3D" : "Voir l’illustration d’origine"))
-            .accessibilityIdentifier("vehiclePreview")
-            .animation(transitionAnimation, value: showIllustration)
-            VStack(alignment: .leading, spacing: compact ? 6 : 10) {
-                Text(L(currentDriver.personalityTag.uppercased()))
-                    .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
-                    .tracking(1).foregroundStyle(currentDriver.id == "malia" ? Color(hex: 0xA7E4BC) : Color(hex: currentDriver.colorHex))
-                Text("« \(L(currentDriver.quote)) »")
-                    .font(.system(size: compact ? 16 : 24, weight: .black, design: .rounded).italic())
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(L(currentDriver.bio))
-                    .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.paper.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 20) {
-                    stat("VITESSE", currentDriver.speed / 1.15)
-                    stat("ADHÉRENCE", currentDriver.grip / 1.25)
-                }.frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }
+    private func driverStory(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+            Text(L(currentDriver.personalityTag.uppercased()))
+                .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                .tracking(1).foregroundStyle(currentDriver.id == "malia" ? Color(hex: 0xA7E4BC) : Color(hex: currentDriver.colorHex))
+            Text("« \(L(currentDriver.quote)) »")
+                .font(.system(size: compact ? 16 : 24, weight: .black, design: .rounded).italic())
+                .fixedSize(horizontal: false, vertical: true)
+            Text(L(currentDriver.bio))
+                .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.paper.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 20) {
+                stat("VITESSE", currentDriver.speed / 1.15)
+                stat("ADHÉRENCE", currentDriver.grip / 1.25)
+            }.frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func circuit(compact: Bool, width: CGFloat) -> some View {
@@ -642,6 +677,7 @@ struct MainMenu: View {
     }
     private func playerSelector(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(L(label), action: action).font(.system(.caption, design: .rounded).weight(.black))
+            .lineLimit(1).minimumScaleFactor(0.75)
             .padding(.horizontal, 13).padding(.vertical, 9)
             .foregroundStyle(active ? Palette.ink : Palette.paper)
             .background(active ? Palette.yellow : Palette.ink, in: Capsule())
@@ -681,11 +717,24 @@ struct ArcadeBackdrop: View {
     }
 }
 
+extension Driver {
+    var crewName: String { id == "malia" ? "Malia Doux et Pampy" : name }
+}
+
 struct VehiclePortrait: View {
     let index: Int
-    private let names = ["VehicleRita", "VehicleBob", "VehiclePapi", "VehicleGigi", "VehiclePrune", "VehicleBaron", "VehicleLola", "VehicleMalia"]
     var body: some View {
-        Image(names[index]).resizable().scaledToFit()
-            .accessibilityLabel(L("\(Driver.roster[index].vehicleName), le bolide de \(Driver.roster[index].name)"))
+        let driver = Driver.roster[index]
+        Image("Vehicle" + driver.id.capitalized)
+            .resizable().scaledToFit()
+            .aspectRatio(4.0 / 3.0, contentMode: .fit)
+            .background(Palette.cobalt)
+            .background {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color(hex: driver.colorHex))
+                    .padding(-3)
+                    .shadow(color: Palette.ink, radius: 0, y: 5)
+            }
+            .accessibilityLabel(L("\(driver.vehicleName), le bolide de \(driver.name)"))
     }
 }

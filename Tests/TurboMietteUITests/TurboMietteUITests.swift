@@ -283,12 +283,24 @@ final class TurboMietteUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchGame()
         tap("playButton", in: app)
-        for index in 0..<8 {
+        let portraits = [
+            "Piment GT, le bolide de Rita Piment", "Bulle Express, le bolide de Bob Myrtille",
+            "Biscotte Bus, le bolide de Papi Biscotte", "Boulon Buggy, le bolide de Gigi Boulon",
+            "Panique RS, le bolide de Prune Panique", "Motte GT, le bolide de Baron Beurre",
+            "La Popcornette, le bolide de Lola Pop", "La Bricabrac, le bolide de Malia Doux"
+        ]
+        XCTAssertTrue(app.images[portraits[6]].waitForExistence(timeout: 10), "Lola must be visible on entry.")
+        for (index, label) in portraits.enumerated() {
             let driver = app.buttons["driver-\(index)"]
             XCTAssertTrue(driver.waitForExistence(timeout: 10), "Driver \(index) must be available.")
             driver.tap()
             XCTAssertTrue(driver.isSelected)
-            for other in 0..<8 where other != index {
+            let portrait = app.images[label]
+            XCTAssertTrue(portrait.waitForExistence(timeout: 5), label)
+            let frame = portrait.frame
+            XCTAssertTrue(app.scrollViews.firstMatch.frame.contains(frame), "The complete illustration must be visible without scrolling.")
+            XCTAssertEqual(frame.width, frame.height * 4 / 3, accuracy: 2)
+            for other in portraits.indices where other != index {
                 XCTAssertFalse(app.buttons["driver-\(other)"].isSelected, "Only one first-player driver can be selected.")
             }
         }
@@ -311,6 +323,11 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["driver-7"].isSelected)
         XCTAssertTrue(app.buttons["J1 · Gigi Boulon"].exists)
         XCTAssertTrue(app.buttons["J2 · Malia Doux"].exists)
+        XCTAssertTrue(app.images["La Bricabrac, le bolide de Malia Doux"].waitForExistence(timeout: 5))
+        tap("J1 · Gigi Boulon", in: app)
+        XCTAssertTrue(app.images["Boulon Buggy, le bolide de Gigi Boulon"].waitForExistence(timeout: 5))
+        tap("J2 · Malia Doux", in: app)
+        XCTAssertTrue(app.images["La Bricabrac, le bolide de Malia Doux"].waitForExistence(timeout: 5))
         tap("chooseTrackButton", in: app)
         tap("startRaceButton", in: app)
         XCTAssertTrue(app.buttons["pauseButton"].waitForExistence(timeout: 30))
@@ -365,8 +382,15 @@ final class TurboMietteUITests: XCTestCase {
         tap("driver-7", in: app)
         XCTAssertTrue(app.buttons["driver-7"].isSelected)
         XCTAssertTrue(app.images["La Bricabrac, le bolide de Malia Doux"].exists)
-        app.scrollViews.firstMatch.swipeUp()
+        XCTAssertTrue(app.staticTexts["Malia Doux et Pampy"].exists)
         capture("14-Malia-Pampy-au-garage", app: app)
+        tap("enlarge-driver-malia", in: app)
+        XCTAssertTrue(app.images["enlarged-driver-malia"].waitForExistence(timeout: 5))
+        tap("Fermer", in: app)
+        tap("vehiclePreview", in: app)
+        XCTAssertEqual(app.buttons["vehiclePreview"].label, "Voir l’illustration d’origine")
+        tap("vehiclePreview", in: app)
+        XCTAssertTrue(app.images["La Bricabrac, le bolide de Malia Doux"].waitForExistence(timeout: 5))
         tap("chooseTrackButton", in: app)
         tap("track-1", in: app)
         tap("startRaceButton", in: app)

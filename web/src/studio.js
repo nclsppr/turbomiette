@@ -19,16 +19,52 @@ export function animate(node, keyframes) {
     node.animate?.(keyframes,{duration:360,easing:'cubic-bezier(.15,.83,.3,1)'});
 }
 
-export function previewDriver(driver) {
-  const photo=byId('vehicle-image');
-  const source='./art/vehicles/'+driver.id+'.webp';
-  if(photo.getAttribute('src')!==source) {
-    photo.onload=()=>animate(photo,[{opacity:.55,transform:'translateX(12%) rotate(2deg)'},{opacity:1,transform:'none'}]);
-    photo.src=source;
+export const crewArtwork = id => gameAssetURL('./art/vehicles/'+id+'.webp');
+const crewName = driver => driver.id==='malia' ? 'Malia Doux et Pampy' : driver.name;
+const crewDescription = driver => crewName(driver)+' · '+driver.vehicleName;
+
+export function showCrew(image,driver) {
+  const source=crewArtwork(driver.id);
+  const label=crewDescription(driver);
+  image.alt=label;
+  if (image.src!==source) {
+    image.onload=()=>animate(image,[{opacity:.55,transform:'translateX(4%)'},{opacity:1,transform:'none'}]);
+    image.src=source;
   }
+}
+
+export function previewDriver(driver) {
+  showCrew(byId('vehicle-image'),driver);
   byId('speed').value=driver.speed;
   byId('grip').value=driver.grip;
   byId('garage').style.setProperty('--pilot-color',driver.color);
+}
+
+// Keep the same selection and saved preference in the garage and in the gallery.
+export function crewGallery(drivers,selected,choose) {
+  const gallery=element('div',null,'crew-gallery');
+  const image=element('img',null,'crew-photo');
+  image.width=1024;image.height=768;
+  const caption=element('div',null,'crew-caption');
+  caption.setAttribute('aria-live','polite');
+  const row=element('div',null,'drivers');
+  function render(driver) {
+    showCrew(image,driver);
+    caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName));
+    for (const item of row.children) item.setAttribute('aria-pressed',String(item.dataset.id===driver.id));
+  }
+  for (const driver of drivers) {
+    const pick=button('',()=>{ choose(driver.id); render(driver); },'crew-pick');
+    pick.dataset.id=driver.id;
+    pick.setAttribute('aria-label',crewDescription(driver));
+    const portrait=element('img');
+    portrait.src='./art/'+driver.id+'.webp';portrait.alt='';
+    pick.append(portrait);
+    row.append(pick);
+  }
+  render(drivers.find(driver=>driver.id===selected));
+  gallery.append(image,caption,row);
+  return gallery;
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
@@ -106,7 +142,7 @@ export function vehicleKits() {
       const title=element('h2','Atelier des bolides');title.id='workshop-title';
       heading.append(title,button('Fermer',()=>panel.close()));
       const hero=element('div',null,'kit-hero');
-      const picture=element('img'); picture.src='./art/vehicles/'+d.id+'.webp';picture.alt=d.vehicleName;
+      const picture=element('img'); showCrew(picture,d);
       const bio=element('div');
       bio.append(element('strong',d.name),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
