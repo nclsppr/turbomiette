@@ -1,4 +1,5 @@
 import { gameAssetURL } from './asset-url.js';
+import { sceneryMotion } from './scenery-motion.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
@@ -376,6 +377,7 @@ export async function makeRaceRenderer(canvas) {
     scene.add(perspective);
     current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, gauges: cockpit && cockpitParts(cockpit),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
+      scenery:sceneryMotion(track,state.track,lightProfile),
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
@@ -496,6 +498,7 @@ export async function makeRaceRenderer(canvas) {
       overview.top = c.height / 2; overview.bottom = -overview.top;
       overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
     }
+    current.scenery(dt,reduced,lightProfile,driverView?c.eye:null);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,lightProfile);
     if (state.phase === 'roundOver' && current.nextTrack) {

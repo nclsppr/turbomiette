@@ -1,4 +1,5 @@
 """Lisière du pique-nique. The logs enclose a 3700 × 2700 mm clearing."""
+from contextlib import nullcontext
 from math import cos, sin, tau
 from pathlib import Path
 from random import Random
@@ -137,7 +138,7 @@ def flower(p, h, face, color):
     scene.bead(0xFFC038, top+n*h*.034, (.104*h,.104*h,.068*h),7,3,n)
 
 
-def birch(p, h, lean):
+def birch(p, h, lean, pivot=None):
     """Ivory bark interrupted by small dark lenticels and warm branch forks."""
     axis = Z+lean
     bark = 0xEAD7AB
@@ -162,15 +163,17 @@ def birch(p, h, lean):
             mid+unit(a+span)*r, mid+unit(a)*r+Z*h*.012
         ])
     phase = uniform(0,tau)
-    for j in range(3):
-        ray = unit(phase+j*tau/3)
-        center = p+(axis*(.72+j*.087)+ray*.181)*h
-        stalk(bark, [p+axis*h*(.5+j*.084), center], h*.029, 5)
-        # Offset clusters instead of a continuous horizontal band of shade.
-        low = center+(Z.cross(ray)*.113-Z*.064)*h
-        scene.bead(shade[j],low,(h*.17,h*.154,h*.148),7,3)
-        scene.bead(sun[j],center,(h*.198,h*.185,h*.177),8,4)
-    scene.bead(sun[1], p+axis*h, (h*.229,h*.221,h*.197),8,4)
+    # The branches pivot at the trunk, below the first fork.
+    with scene.pivot(pivot, p+axis*h*.5) if pivot else nullcontext():
+        for j in range(3):
+            ray = unit(phase+j*tau/3)
+            center = p+(axis*(.72+j*.087)+ray*.181)*h
+            stalk(bark, [p+axis*h*(.5+j*.084), center], h*.029, 5)
+            # Offset clusters instead of a continuous horizontal band of shade.
+            low = center+(Z.cross(ray)*.113-Z*.064)*h
+            scene.bead(shade[j],low,(h*.17,h*.154,h*.148),7,3)
+            scene.bead(sun[j],center,(h*.198,h*.185,h*.177),8,4)
+        scene.bead(sun[1], p+axis*h, (h*.229,h*.221,h*.197),8,4)
 
 
 def grove():
@@ -179,7 +182,8 @@ def grove():
     for x,y,h in ((-1170,90,1750),(-835,900,1280),(-1260,2170,1890),
                   (4710,-15,1540),(5170,1140,1810),(4490,2460,1380),
                   (640,-1220,1690),(2220,-1120,1390),(3350,-1550,1830)):
-        birch(Vector((x,y,-59)), h, unit(uniform(0,tau))*.079)
+        pivot = 'LiveBreezeB' if (x,y) == (2220,-1120) else None
+        birch(Vector((x,y,-59)), h, unit(uniform(0,tau))*.079, pivot)
     for origin, along, out, length in sides:
         for i in range(9):
             p = origin + along*uniform(-420,length+420) + out*uniform(775,1430)
@@ -231,7 +235,7 @@ bank()
 grove()
 border()
 # Leave a margin for the projection of the south edge at race camera pitch.
-for vertices, _ in scene.parts.values():
+for vertices, _ in scene.batches():
     for v in vertices:
         if 0 <= v.x <= 3700:
             assert v.y > 2700 or v.y + max(0, .268*v.z) < 0, v

@@ -1,4 +1,5 @@
 """Dodo Rodéo. Cockpit wall reliefs in absolute millimetres, floor at Z=0."""
+from contextlib import nullcontext
 from math import cos, sin, pi
 from pathlib import Path
 import runpy
@@ -312,15 +313,53 @@ def cloud_mobile(w,s,z):
     for i,c in enumerate([pink,gold,mint,violet,sky]):
         x = s+80*(i-2)
         y = z-151-((3*i+2)%5)*18
-        w.stroke(honey,3.5,[(x,z-50,18),(x,y,18)])
-        w.bead(butter,x,z-86,18,10,11,9,steps=9)
-        if i%2:
-            w.bead(c,x,y,18,37,37,14)
-            w.spark(white,x,y,33,29,5)
-        else:
-            w.bead(c,x,y,18,26,37,16)
-            w.bead(white,x-9,y+8,33,5,11,4,-.23,9)
+        joint = scene.pivot('LiveMobile', w(x,z-50,18)) if i == 2 else nullcontext()
+        with joint:
+            w.stroke(honey,3.5,[(x,z-50,18),(x,y,18)])
+            w.bead(butter,x,z-86,18,10,11,9,steps=9)
+            if i%2:
+                w.bead(c,x,y,18,37,37,14)
+                w.spark(white,x,y,33,29,5)
+            else:
+                w.bead(c,x,y,18,26,37,16)
+                w.bead(white,x-9,y+8,33,5,11,4,-.23,9)
 
 
 cloud_mobile(north,2700,730)
+
+
+def voile(w, side, name):
+    # BedroomArt's rod runs along X at 2175 mm, 62.5 mm off the north wall.
+    # Slip the liners between the berry drapes and let the hem fall forward
+    # of the windowsill. The three brass rings stay on the rod.
+    x = 2687.5 + side*333
+    for dx in (-51, 0, 51):
+        loop = [w(x+dx,2175+15*sin(a),62.5+15*cos(a)) for a in angles(8)]
+        scene.cord(gold,loop,2.8,5,X,True)
+
+    def section(t):
+        span = 128+52*t
+        center = x+side*(38*t+13*sin(pi*t))
+        row = []
+        for i in range(16):
+            u = i/15
+            fold = cos(6*pi*u+side*.4*sin(t*4))
+            depth = 62.5+88*min(t/.09,1)+(4+14*t)*fold
+            height = 2160-1260*t+t*(9*fold+4*cos(pi*u*2))
+            row.append(w(center+span*(u-.5),height,depth))
+        return [p+w.n*2 for p in row]+[p-w.n*2 for p in reversed(row)]
+
+    with scene.pivot(name, w(x,2175,62.5)):
+        rows = [section(t) for t in (0,.035,.09,.22,.46,.70,.90,.93,.95,1)]
+        for tint,strip in ((mauve,rows[:2]), (cream,rows[1:7]),
+                           (mauve,rows[6:8]), (butter,rows[7:9]), (blush,rows[8:])):
+            scene.loft(tint,reversed(strip))
+        # Stitch the top and the scalloped lower edge across each pleat.
+        for i in range(15):
+            for row,tint,sign in ((rows[0],mauve,1),(rows[-1],blush,-1)):
+                scene.tile(tint,[row[i],row[i+1],row[-i-2],row[-i-1]][::sign])
+
+
+voile(north,-1,'LiveCurtainA')
+voile(north,1,'LiveCurtainB')
 scene.save()

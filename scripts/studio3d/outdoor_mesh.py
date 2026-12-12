@@ -1,5 +1,6 @@
 """Small profile modelling kit for the miniature sets. All inputs in mm."""
 from collections import defaultdict
+from contextlib import contextmanager
 from math import cos, sin, tau, pi
 import os
 from pathlib import Path
@@ -35,6 +36,7 @@ def soft_rectangle(a, b, radius, steps):
 class Set:
     def __init__(self, name):
         self.name = name
+        self.joints = {}
         self.parts = defaultdict(lambda: ([], []))
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version = 0
@@ -89,6 +91,22 @@ class Set:
         faces.append(tuple(range(len(verts),len(verts)+len(vertices))))
         verts.extend(vertices)
 
+    @contextmanager
+    def pivot(self, name, center):
+        """Keep modelling in absolute mm, split only the rigid moving part."""
+        assert name.startswith('Live') and name not in self.joints
+        body, self.parts = self.parts, defaultdict(lambda: ([], []))
+        self.joints[name] = (Vector(center), self.parts)
+        try:
+            yield
+        finally:
+            self.parts = body
+
+    def batches(self):
+        yield from self.parts.values()
+        for _, group in self.joints.values():
+            yield from group.values()
+
     def save(self, emissive=()):
         def linear(channel):
             v = channel/255
@@ -97,23 +115,37 @@ class Set:
         output = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / self.name
         output.mkdir(parents=True,exist_ok=True)
         total = 0
-        for finish,(vertices,faces) in self.parts.items():
-            color, rough, metallic = finish if isinstance(finish,tuple) else (finish,.79,0)
-            # Both exporters recognise emissive swatches by their prefix.
-            prefix = 'Glow' if finish in emissive else ''
-            mat = bpy.data.materials.new(f'{prefix}{self.name}_{color:06x}')
-            mat.diffuse_color = [linear((color>>bit)&255) for bit in (16,8,0)] + [1]
-            mat.roughness, mat.metallic = rough, metallic
-            mesh = bpy.data.meshes.new(mat.name)
-            mesh.from_pydata([Vector(p)*.001 for p in vertices], [], faces)
-            assert not mesh.validate(), mat.name
-            mesh.materials.append(mat)
-            mesh.polygons.foreach_set('use_smooth', [True]*len(faces))
-            mesh.update()
-            total += len(mesh.loop_triangles)
-            obj = bpy.data.objects.new(mat.name, mesh)
-            bpy.context.collection.objects.link(obj)
-        points = [p for vertices,_ in self.parts.values() for p in vertices]
+        def meshes(group, pivot=None):
+            nonlocal total
+            for finish,(vertices,faces) in group.items():
+                color, rough, metallic = finish if isinstance(finish,tuple) else (finish,.79,0)
+                # Both exporters recognise emissive swatches by their prefix.
+                prefix = 'Glow' if finish in emissive else ''
+                mat = bpy.data.materials.new(f'{prefix}{self.name}_{color:06x}')
+                mat.diffuse_color = [linear((color>>bit)&255) for bit in (16,8,0)] + [1]
+                mat.roughness, mat.metallic = rough, metallic
+                mesh = bpy.data.meshes.new(mat.name)
+                mesh.from_pydata([Vector(p)*.001 for p in vertices], [], faces)
+                assert not mesh.validate(), mat.name
+                mesh.materials.append(mat)
+                mesh.polygons.foreach_set('use_smooth', [True]*len(faces))
+                mesh.update()
+                total += len(mesh.loop_triangles)
+                obj = bpy.data.objects.new(mat.name, mesh)
+                bpy.context.collection.objects.link(obj)
+                if pivot:
+                    obj.parent = pivot
+                    obj.location = -pivot.location
+
+        meshes(self.parts)
+        for name, (center, group) in self.joints.items():
+            assert group, name
+            joint = bpy.data.objects.new(name, None)
+            joint.location = center*.001
+            joint.empty_display_size = .035
+            bpy.context.collection.objects.link(joint)
+            meshes(group, joint)
+        points = [p for vertices,_ in self.batches() for p in vertices]
         print(self.name, 'triangles',total,'bounds in mm',
               [(round(min(p[i] for p in points),2),round(max(p[i] for p in points),2))
                for i in range(3)])

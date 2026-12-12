@@ -1,4 +1,5 @@
 """Layers outside the square, in Core millimetres. No changes to the playable sand."""
+from contextlib import nullcontext
 from math import cos, sin, tau
 from pathlib import Path
 from random import Random
@@ -52,7 +53,7 @@ def crown(mat, p, r, h):
     ] + [[p+offset+Z*h]])
 
 
-def tree(x, y, scale, phase):
+def tree(x, y, scale, phase, pivot=None):
     """Forked orchard trees framing gaps between the bench and the skyline."""
     p = base(x, y)
     u = heading(phase)
@@ -68,18 +69,20 @@ def tree(x, y, scale, phase):
         parts.loft(pick(wood[1:]), [ring(at(i, j, k), X*r*scale, Y*r*scale, 6)
                                     for i,j,k,r in ((-16,0,h,50), (225*a,225*b,h+243,39),
                                                     (306*a,306*b,h+512,22))])
-    for i, (a,b,z,r,h) in enumerate(((-312,51,1010,364,324), (289,-130,1090,349,370),
-                                     (67,248,1126,330,342), (-16,-46,1395,419,460),
-                                     (-152,-278,1295,245,219), (169,98,1593,214,220))):
-        crown(greens[pick((1,2,2,3)) if i < 3 else pick((2,3,3,4))],
-              at(a,b,z), r*scale, h*scale*vary(.9, 1.15))
+    # Move the lobes together around the fork. The branch tips stay buried.
+    with parts.pivot(pivot, at(0,0,655)) if pivot else nullcontext():
+        for i, (a,b,z,r,h) in enumerate(((-312,51,1010,364,324), (289,-130,1090,349,370),
+                                         (67,248,1126,330,342), (-16,-46,1395,419,460),
+                                         (-152,-278,1295,245,219), (169,98,1593,214,220))):
+            crown(greens[pick((1,2,2,3)) if i < 3 else pick((2,3,3,4))],
+                  at(a,b,z), r*scale, h*scale*vary(.9, 1.15))
     hummock(greens[1], p, 407*scale, 315*scale, 56*scale)
 
 
 # The north side already has a mature stand. Leave air around its existing bench.
 for place in ((-1460,2820,1.42,.84), (-1110,876,.87,-.4), (-1710,-971,1.15,2.4),
               (703,-2110,1.23,.7), (2995,-1928,.89,2.1), (4590,-693,1.37,1.47),
-              (4170,1665,.93,-.7), (5088,2875,1.19,.47), (1380,4576,1.51,-.09)):
+              (4170,1665,.93,-.7,'LiveBreezeB'), (5088,2875,1.19,.47), (1380,4576,1.51,-.09)):
     tree(*place)
 
 
@@ -101,7 +104,7 @@ for place in ((-889,2379,275), (-1220,1932,320), (-730,514,209), (-701,-600,225)
     copse(*place)
 
 
-def pinwheel(x, y, height, radius, rotation):
+def pinwheel(x, y, height, radius, rotation, rotor):
     p = base(x,y)
     # Face the racing line and tip the spindle up to show the folds from above.
     u, v, n = axis_frame((centre-p).normalized()+Z*.25)
@@ -111,24 +114,26 @@ def pinwheel(x, y, height, radius, rotation):
         parts.lathe(0xE44041, p+Z*z, [(12,0),(12,17)], 9)
     parts.lathe(brass, pivot, [(9,-17),(9,84),(0,84)], 10, n)
     hub = pivot + n*50
-    for tint, a in zip((0xF84C55, 0xFFBB22, 0x14B9A5, 0x2F8CD8, 0xAE5EC6), angles(5)):
-        r = (u*cos(a+rotation)+v*sin(a+rotation))*radius
-        t = n.cross(r)
-        # Swollen folded paper, with a returned lip on one side of the vane.
-        sections = [[hub]]
-        for k, width, sweep, depth in ((.22,.13,.02,.08), (.55,.32,.09,.16),
-                                        (.72,.33,.15,.13), (.87,.19,.30,.06)):
-            centreline = hub+r*k+t*sweep
-            sections.append([centreline+t*(s*width)+n*(d*depth*radius)
-                             for s,d in ((-1,0),(-.78,-.60),(.05,-.75),(1,-.34),
-                                         (.22,-.48),(-.62,-.13),(-.79,.65))])
-        parts.loft((tint,.48,0), sections+[[hub+r+t*.47]])
+    # Blades rotate around n. The spindle and both retaining caps are fixed.
+    with parts.pivot(rotor, hub):
+        for tint, a in zip((0xF84C55, 0xFFBB22, 0x14B9A5, 0x2F8CD8, 0xAE5EC6), angles(5)):
+            r = (u*cos(a+rotation)+v*sin(a+rotation))*radius
+            t = n.cross(r)
+            # Swollen folded paper, with a returned lip on one side of the vane.
+            sections = [[hub]]
+            for k, width, sweep, depth in ((.22,.13,.02,.08), (.55,.32,.09,.16),
+                                            (.72,.33,.15,.13), (.87,.19,.30,.06)):
+                centreline = hub+r*k+t*sweep
+                sections.append([centreline+t*(s*width)+n*(d*depth*radius)
+                                 for s,d in ((-1,0),(-.78,-.60),(.05,-.75),(1,-.34),
+                                             (.22,-.48),(-.62,-.13),(-.79,.65))])
+            parts.loft((tint,.48,0), sections+[[hub+r+t*.47]])
     parts.lathe(cream, hub, [(0,3),(19,3),(23,7),(23,15),(19,20),(0,20)],14,n)
     parts.bead(brass, hub+n*19, (13,13,9),10,4,n)
 
 
-pinwheel(-305, 2650, 411, 147, .39)
-pinwheel(3433, -211, 315, 116, -.72)
+pinwheel(-305, 2650, 411, 147, .39, 'LivePinwheelA')
+pinwheel(3433, -211, 315, 116, -.72, 'LivePinwheelB')
 
 
 def rosette(p, height, count):

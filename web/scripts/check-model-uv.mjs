@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {readFile,readdir} from 'node:fs/promises';
+import {checkMotion} from './check-scenery-motion.mjs';
 import {simplifyModel} from '../src/studio-models.js';
 import assert from 'node:assert/strict';
 // The material still needs its texture transform but this test never
@@ -42,7 +43,10 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   if(!id.endsWith('.glb'))continue;
   const b=await readFile(new URL(id,dir));
   const {scene}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
-  if(folder==='studio')checkClearance(scene,id.slice(0,-4));
+  if(folder==='studio'){
+    checkClearance(scene,id.slice(0,-4));
+    checkMotion(scene,id.slice(0,-4),checkClearance);
+  }
   const original=new Map(),fixed=new Set();
   scene.traverse(n=>{if(n.isMesh&&n.material.map)original.set(n,n.geometry.attributes.uv)});
   await simplifyModel(scene,false);
