@@ -41,7 +41,15 @@ export async function createEngine(source) {
   let meta, metaPhase, nextStatusAt, kit;
   function refreshMeta() {
     meta = JSON.parse(readJSON(api.tm_meta()));
-    if(meta.seasonStatus) meta.seasonTrack = stages.get(meta.seasonStatus.stageID);
+    if (meta.seasonStatus) {
+      const stage = stages.get(meta.seasonStatus.stageID);
+      // Compile the marks only for the selected layout and reuse them when
+      // race metadata refreshes at the start, finish or podium.
+      if (stage && !('ribbon' in stage) && api.tm_stage_ribbon) {
+        stage.ribbon = JSON.parse(readJSON(api.tm_stage_ribbon()));
+      }
+      meta.seasonTrack = stage;
+    }
     for (const result of meta.results) {
       result.rank ??= null;
       result.finishTime ??= null;

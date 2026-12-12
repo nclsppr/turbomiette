@@ -5,9 +5,12 @@ Coordinates are measured in helmet widths, with the origin on the seat.
 from collections import defaultdict
 from math import sin, cos, pi, tau, sqrt
 import os
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'drivers'
 OUT.mkdir(exist_ok=True, parents=True)
@@ -106,7 +109,29 @@ def finish(filename):
         print('head' if is_head else 'body', [(round(min(axis), 4), round(max(axis), 4)) for axis in zip(*verts)])
     if triangles > 12000:
         raise ValueError(f'{filename} exceeds its triangle budget')
+    if filename in CAST:
+        add_coachwork(filename)
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (filename + '.blend')))
+
+
+def add_coachwork(filename):
+    import coachwork
+    import coupes
+    import open_cars
+    import utility_cars
+
+    # These details share the Body draw batches and the existing car suspension.
+    # The driver-only limit above remains independent of the 18k combined limit.
+    coachwork.mount(filename)
+    existing = set(bpy.context.scene.objects)
+    if filename in ('lola', 'rita', 'gigi'):
+        open_cars.build(filename)
+    elif filename in ('bob', 'prune', 'baron'):
+        coupes.build(filename)
+    else:
+        utility_cars.build(filename)
+    bpy.context.view_layer.update()
+    coachwork.check_wheels(filename, set(bpy.context.scene.objects) - existing)
 
 
 def surface(key, points, faces, flip=False):

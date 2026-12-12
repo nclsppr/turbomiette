@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { bakePaint } from './studio-models.js';
+import { installStageRibbon } from './stage-ribbon.js';
 
 const palette=[0xfff035,0x00dcec,0xff329b,0xfff035], ink=0x323441, white=0xf4fbff;
 const painted=new Set([...palette,ink,white]);
@@ -121,9 +122,8 @@ function approach(color) {
   return mark;
 }
 
-// On a rerouted outdoor stage, the original printed ribbon would point the
-// wrong way. Leave a few small painted hints between gates instead. At ramps
-// the solid deck naturally occludes the marks on the ground below.
+// A cached engine predating the shared stage artwork supplies just a route.
+// Preserve its directional hints rather than drawing a conflicting classic lap.
 function stageDirections(scene,{route,gateGeometry}) {
   if(!route?.length)return;
   const canvas=document.createElement('canvas');
@@ -159,7 +159,7 @@ export function courseArt(scene,model,original,circuit,profile,light) {
   if (circuit?.gateGeometry?.length===4) {
     if(changes){
       hideOriginalGates(model);
-      stageDirections(scene,circuit);
+      if (!installStageRibbon(scene,model,circuit.ribbon,light)) stageDirections(scene,circuit);
     }
     for(const [index,gate] of circuit.gateGeometry.entries()) {
       const group=new T.Group();

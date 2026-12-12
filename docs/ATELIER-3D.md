@@ -44,9 +44,33 @@ Le moteur transmet le sol déjà calculé pour chacun des deux joueurs. Le rendu
 
 Après une modification, reconstruire le moteur WebAssembly et lancer `npm --prefix web test` pour vérifier les deux pilotes, les sols et les atterrissages. `node web/scripts/check-assets.mjs` vérifie les pivots, le retour au repos, la neige et la séparation des ampoules. Les triangles décodés sont testés à plusieurs instants du mouvement.
 
+## Carrosseries et feux
+
+Les huit équipages sont livrés avec les pièces fixes de leur carrosserie. Les passages de roues, la préparation du moteur et les accessoires partagent les matériaux du groupe Body. Les numéros, les phares et les roues d’origine restent dans le châssis de base. Le remplacement de l’équipage est facultatif. En cas d’échec de chargement, le châssis conserve son habitacle d’origine.
+
+| Fichier Blender générateur | Pièces visibles |
+| --- | --- |
+| `open_cars.py` | Ouïes et porte-voix de Lola, compresseur et échappements de Rita, ressorts et garde-boue de Gigi |
+| `coupes.py` | Calandres, vitrages et pièces de carrosserie des coupés de Bob, Prune et Baron |
+| `utility_cars.py` | Arches et briques de Malia, écusson, pare-chocs et toit du fourgon de Papi |
+
+`coachwork.py` exprime les positions en millimètres depuis le centre du châssis, X vers l’avant et Z vers le haut. Avant la sauvegarde, le générateur compare les sommets et centres de faces des pièces ajoutées aux pneus de `WorldArt.addDieCastWheels` à 25 angles de braquage, de −0,48 à +0,48 radian. Ce contrôle se fait au repos de la suspension. Examiner aussi les réceptions en course. Les vues de contrôle acceptent le nom d’un pilote seul, suivi de `-rear` ou de `-top`.
+
+```sh
+node scripts/studio3d/inspect.mjs prune prune-rear prune-top
+```
+
+Le Web reprend les quatre états de matériau de `RacingCarPolish`. Les cabochons rouges restent visibles et les commandes de frein des deux joueurs sont indépendantes, même avec deux exemplaires du même bolide. Les adversaires et le mode de démonstration utilisent la décélération.
+
+## Balisage des trois spéciales
+
+Les découpes du ruban jaune et cobalt et les cartes en papier viennent de `RouteTape.swift`. Apple les lit directement. Le navigateur demande les sommets à la première ouverture de chaque spéciale. Il remplace seulement les encres des cartes d’origine et assemble le tout en un maillage. Les obstacles et les zones à conserver visibles, dont la planche, la racine et la glace, interrompent le ruban. Un ancien moteur en cache garde le guidage simplifié. Les portes restent à leurs coordonnées de course.
+
+`npm --prefix web test` contrôle les trois tracés sur les vrais modèles, la direction des flèches, les portes et les feux des huit équipages. La qualification des deux vues vérifie également les performances des trois spéciales.
+
 ## Suivi du travail graphique
 
-La passe sur les murs et les lisières est intégrée depuis la PR 16. Les mouvements de décor et les projections de roues sont intégrés dans la passe suivante. Pour la suite, vérifier d’abord les résultats de la CI et les captures disponibles. Les priorités restantes sont les finitions des carrosseries et des pilotes vus de près, la cohérence des reflets entre les matières, puis la fluidité sur appareil et le confort en mouvement réduit. Vérifier les six circuits et les trois spéciales en conservant la même géométrie de course. Conserver les liens vers les résultats de validation et actualiser cette section à chaque livraison.
+Les [murs et lisières](https://github.com/nclsppr/turbomiette/pull/16) et les [mouvements et contacts](https://github.com/nclsppr/turbomiette/pull/17) ont précédé le travail sur les huit carrosseries, leurs feux et le balisage des spéciales. Pour la suite, vérifier d’abord les résultats de la CI et les captures disponibles. Les priorités sont la lisibilité des pilotes derrière les vitrages, la cohérence des reflets, puis la fluidité sur appareil et le confort en mouvement réduit. Vérifier les six circuits et les trois spéciales en conservant la même géométrie de course. Conserver les liens vers les résultats de validation et actualiser cette section à chaque livraison.
 
 ## Reproduire les exports
 
