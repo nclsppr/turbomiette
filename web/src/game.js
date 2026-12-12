@@ -25,8 +25,13 @@ async function fetchRaceEngine() {
         firstByte = value[0];
       }
       void reader.cancel();
-      const stream = firstByte === 0x1f ? body.pipeThrough(new DecompressionStream('gzip')) : body;
-      return new Response(stream, {headers: {'Content-Type': 'application/wasm'}});
+      if (firstByte === 0x1f || firstByte === 0x00) {
+        const stream = firstByte === 0x1f ? body.pipeThrough(new DecompressionStream('gzip')) : body;
+        return new Response(stream, {headers: {'Content-Type': 'application/wasm'}});
+      }
+      // Some SPA hosts return index.html with HTTP 200 for a missing .gz file.
+      // Discard it and request the uncompressed engine below.
+      void body.cancel();
     }
   }
   return fetch(gameAssetURL('race.wasm', root));

@@ -16,6 +16,11 @@ try {
     args:['--mute-audio','--enable-unsafe-swiftshader']});
   const page = await browser.newPage({viewport:{width:1366,height:850}});
   const errors = [];
+  const runtime = [];
+  page.on('request', request=>{
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/runtime/')) runtime.push(path);
+  });
   page.on('pageerror',error=>{console.error(error);errors.push(error.message);});
   page.on('console',message=>{if (message.type()==='error') console.error(message.text());});
   page.setDefaultTimeout(15000);
@@ -23,6 +28,7 @@ try {
   await page.goto(root);
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Prendre le départ');
+  assert.deepEqual(runtime,['/runtime/race.wasm.gz']);
   await page.selectOption('#mode','grandPrix');
   await page.click('#language');
   assert.equal(await page.getAttribute('html','lang'),'en');
@@ -48,9 +54,15 @@ try {
   assert.equal(await page.inputValue('#mode'),'special');
   assert.match(await page.textContent('#grand-prix'),/Seau express/);
   await page.click('#language');
+  // Reproduce a missing compressed engine on a host with an HTML fallback.
+  runtime.length = 0;
+  await page.route('**/runtime/race.wasm.gz*', route=>route.fulfill({
+    status:200, contentType:'text/html', body:'<!doctype html><title>Garage</title>'
+  }), {times:1});
   await page.reload();
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');
+  assert.deepEqual(runtime,['/runtime/race.wasm.gz','/runtime/race.wasm']);
   await page.selectOption('#mode','championship');
   await page.click('#go');
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
