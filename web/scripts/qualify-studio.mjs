@@ -24,7 +24,10 @@ await server.listen();
 const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
   args:['--mute-audio','--enable-unsafe-swiftshader']});
 try {
-  if (race) await qualifyRaces();
+  if (race) {
+    await qualifyRaces();
+    await checkWebKitImages();
+  }
   else await measurePoses();
 } finally { await browser.close(); await server.close(); }
 
@@ -282,4 +285,61 @@ async function qualifyRaces() {
     await page.close();
     assert.deepEqual(errors,[]);
   }
+}
+
+// Exercise Apple's WebGL image path in Chromium. Real Safari checks the same
+// material colours from the public build in scripts/qualify-safari-frames.py.
+async function checkWebKitImages() {
+  const page = await browser.newPage({viewport:{width:640,height:420}});
+  try {
+    await page.goto(server.resolvedUrls.local[0]+'studio.html?renderer=webgl2');
+    const result = await page.evaluate(async () => {
+      Object.defineProperty(navigator, 'vendor', {value:'Apple Computer, Inc.'});
+      const canvas = document.querySelector('canvas');
+      const gl = canvas.getContext('webgl2', {alpha:false, antialias:true});
+      const uploads = {bitmap:0, model:0, embedded:0, dashboard:0};
+      let late = false;
+      // Reproduce a successful upload with no colour data, without throwing
+      // a loader or GL error. Floor prints and signs alone must not suffice.
+      const original = gl.texSubImage2D;
+      gl.texSubImage2D = function (...args) {
+        const src = args.at(-1);
+        if (src instanceof ImageBitmap) { uploads.bitmap++; return; }
+        if (src instanceof HTMLImageElement) {
+          if (src.src.startsWith('blob:')) uploads.embedded++;
+          if (src.src.includes('/models/textures/')) uploads[late?'dashboard':'model']++;
+        }
+        return original.apply(this,args);
+      };
+      const [{createEngine},{makeRaceRenderer},bytes] = await Promise.all([
+        import('/src/engine.js'),import('/src/scene.js'),fetch('/runtime/race.wasm')]);
+      const engine = await createEngine(bytes), view = await makeRaceRenderer(canvas);
+      try {
+        engine.start({track:'breakfast',mode:'championship',driver:'lola',seed:42});
+        let state;
+        for (let i=0; i<202; i++) state=engine.step(1/60,{},innerWidth/innerHeight,false,true);
+        await view.load(state,engine.catalog);
+        view.draw(state,1/60,false);
+        late = true;
+        await view.setCamera('cockpit');
+        view.draw(state,1/60,false);
+        const {drawingBufferWidth:w,drawingBufferHeight:h} = gl;
+        const pixels = new Uint8Array(w*h*4);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        let wood = 0, pink = 0;
+        for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+          const i = 4*(y*w+x), r=pixels[i], g=pixels[i+1], b=pixels[i+2];
+          if (r>=100 && r-g>=10 && g-b>=7 && r-b>=40) wood++;
+          if (y<h/3 && r>=130 && b>=60 && r-g>=50 && b-g>=15) pink++;
+        }
+        return {uploads,mode:view.cameraMode,wood:wood/(w*h),pink:pink/(w*h),error:gl.getError()};
+      } finally { view.dispose(); }
+    });
+    assert.equal(result.mode,'cockpit');
+    assert.equal(result.error,0);
+    const {bitmap,model,embedded,dashboard} = result.uploads;
+    assert(bitmap===0 && model && embedded && dashboard, JSON.stringify(result));
+    assert(result.wood>.04 && result.pink>.006, JSON.stringify(result));
+    console.log('WebGL kitchen, embedded textures and late dashboard',result);
+  } finally { await page.close(); }
 }

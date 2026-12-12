@@ -17,7 +17,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const loadingManager = new T.LoadingManager().setURLModifier(url => gameAssetURL(url));
-const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
 const textures = new T.TextureLoader(loadingManager);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -171,7 +170,7 @@ function contactMaterial() {
   return new T.MeshBasicMaterial({ color: '#231950', map, transparent: true, depthWrite: false });
 }
 
-async function raceAssets(state, cameraMode, light, track) {
+async function raceAssets(state, cameraMode, light, track, loader) {
   const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
   if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
   const assets = new Map();
@@ -219,6 +218,16 @@ export async function makeRaceRenderer(canvas) {
     powerPreference: 'high-performance' });
   await renderer.init();
   const gl = renderer.backend.gl;
+  const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
+  // Safari WebGL can upload an empty ImageBitmap without reporting an error.
+  // Use the same HTML image path as the working floor decals, including for
+  // embedded GLB images (blob URLs). Keep material maps, shadows and IBL.
+  if (gl && navigator.vendor?.startsWith('Apple')) {
+    loader.register(parser => {
+      parser.textureLoader = textures;
+      return { name: 'TurboMietteWebGLImages' };
+    });
+  }
   const gpuInfo = gl?.getExtension('WEBGL_debug_renderer_info');
   const adapter = renderer.backend.device?.adapterInfo;
   const gpuName = gpuInfo ? gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL) : adapter?.description;
@@ -268,7 +277,7 @@ export async function makeRaceRenderer(canvas) {
     const circuit=state.seasonTrack ?? original;
     const loadPrint = name => optional(textures.loadAsync(new URL('./studio/'+name,document.baseURI).href));
     const [models,approaches,rescueMaps] = await Promise.all([
-      raceAssets(state, mode, lightProfile, original),
+      raceAssets(state, mode, lightProfile, original, loader),
       loadGateArt(circuit,loadPrint),
       Promise.all(rescuePrints.map(loadPrint))
     ]);
