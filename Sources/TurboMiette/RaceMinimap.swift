@@ -29,7 +29,7 @@ struct RaceMinimap: View {
                 tick.addLine(to: CGPoint(x: point.x + 6 * unit, y: point.y - 5 * unit))
                 context.stroke(tick, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round, lineJoin: .round))
             } else {
-                context.draw(Text("\(number)").font(.system(size: 18 * unit, weight: .black)).foregroundStyle(Palette.ink), at: point)
+                context.draw(Text("\(number)").font(.system(size: 21 * unit, weight: .black)).foregroundStyle(Palette.ink), at: point)
             }
         } else {
             var checks = Path()
@@ -46,7 +46,8 @@ struct RaceMinimap: View {
         Canvas { context, size in
             let track = engine.track
             let guided = engine.hasRouteGuidance
-            let unit = min(size.width / 256, size.height / 176)
+            // Keep the 8 pt numerals and their surrounding discs at compact phone size.
+            let unit = max(8.0 / 21.0, min(size.width / 256, size.height / 176))
             let points = guided ? track.route + track.checkpoints.map(\.center) + [track.finishLine.center] : [.zero, track.size]
             guard let first = points.first, unit > 0 else { return }
             let minX = points.reduce(first.x) { min($0, $1.x) }

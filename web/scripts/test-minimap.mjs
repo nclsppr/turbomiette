@@ -38,6 +38,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   // Derive the projection from the first two distinct route coordinates.
   // Check the whole route, every actual gate and the player's live position.
   draw(initial,true);
+  // Two one-pixel borders on the minimum 100 CSS px canvas.
+  const fontSize=Number.parseFloat(bg.font.split(' ')[1]);
+  assert.ok(fontSize*(100-2)/canvas.width>=8,'compact gate label');
   near(bg.route.length,course.route.length);
   const start=course.route[0], end=course.route.find(p=>p.x!==start.x);
   const [x,y]=bg.route[0], k=(bg.route[course.route.indexOf(end)][0]-x)/(end.x-start.x);

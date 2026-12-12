@@ -6,7 +6,7 @@ public enum TapeMark: Sendable {
     public var lift: Double { self == .arrow ? 0.1 : 0 }
 }
 
-/// Flat paint relative to the crossing plane, in scene metres. The PNG points
+/// Flat paint relative to the crossing plane, in scene units. The PNG points
 /// along the gate's forward axis. Its centre is `distance` before that plane.
 public struct GateApproach: Codable, Equatable, Sendable {
     public let distance, length, lift: Double
@@ -22,7 +22,7 @@ public extension BreakfastTrack {
         case ("breakfast", 2):
             return GateApproach(distance: 0.90, length: 0.56, lift: 0.024)
         case ("garage-workshop", 0):
-            // The near edge of the oil patch is just 0.89 m from the gate.
+            // The near edge of the oil patch is just 0.89 scene units from the gate.
             return GateApproach(distance: 0.53, length: 0.68, lift: 0.024)
         default:
             let quilt = id == "unicorn-bedroom" && gate == finishLine

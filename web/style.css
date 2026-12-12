@@ -22,11 +22,12 @@ footer a:hover{text-decoration-color:var(--yellow)}
 dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28px));max-height:88svh;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 #0c143a;padding:25px;overscroll-behavior:contain}dialog::backdrop{background:#0b1536b8}dialog h2{font-size:32px;margin-bottom:14px}dialog p,dialog li{line-height:1.45}dialog p+p{margin-top:8px}dialog ol{padding-left:23px}#panel-actions{display:grid;gap:10px;margin-top:18px}#panel-actions .outline{background:transparent;color:var(--ink);border-color:var(--ink)}
 @media(max-width:640px){.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}}
 @media(pointer:coarse),(any-pointer:coarse){.touch{display:flex}.boost-meter{bottom:max(75px,calc(env(safe-area-inset-bottom) + 60px))}}
-#minimap{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 60px));width:clamp(72px,13vw,138px);height:auto;background:#111a35c9;border:1px solid #b4c5d470;border-radius:12px;pointer-events:none}
+#minimap{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 60px));width:clamp(100px,13vw,138px);height:auto;background:#111a35c9;border:1px solid #b4c5d470;border-radius:12px;pointer-events:none}
 
 .boost-meter.earned{background:#a1ffe3;color:#132138;outline:2px solid #fff}
 
-#race[data-camera=cockpit] .boost-meter{top:max(62px,calc(env(safe-area-inset-top) + 60px));bottom:auto;left:max(12px,env(safe-area-inset-left));transform:none}
+/* Let the timing row wrap on narrow phones without covering the lap time. */
+#race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}
 .next-gate { display: inline-flex; gap: .3em; align-items: center; color: var(--yellow); }
 .next-gate svg { width:1.35em; height:1.35em; flex:none; }
 

@@ -60,6 +60,17 @@ try {
   await page.keyboard.press('KeyC');
   await page.locator('#minimap').waitFor({state:'visible'});
   await page.screenshot({path:join(dir,'mobile-input-cockpit.png')});
+  // Narrow layouts wrap the race clock below the lap counter. Keep the
+  // clock readable and the map clear of both controls and the turbo bar.
+  for (const size of [viewport,{width:390,height:844},{width:320,height:568}]) {
+    await page.setViewportSize(size);
+    const [map,boost,clock,actions]=await Promise.all(['#minimap','#first-hud .boost-meter','#first-hud .timing','.race-actions']
+      .map(selector=>page.locator(selector).boundingBox()));
+    assert.ok(map.width>=100 && map.x+map.width<=size.width,'compact map fits');
+    assert.ok(map.x>=boost.x+boost.width && map.y>=actions.y+actions.height,'no overlap with map');
+    assert.ok(boost.y>=clock.y+clock.height,'turbo below the entire clock');
+  }
+  await page.setViewportSize(viewport);
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('button',{name:'Retour au garage'}).click();
   assert.equal(await page.locator('#pilot-name').textContent(),'Malia Doux');

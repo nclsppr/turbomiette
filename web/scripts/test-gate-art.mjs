@@ -30,6 +30,7 @@ for (const track of tracks) {
     const mark=scene.getObjectByName('Next crossing '+(i+1));
     assert.ok(mark && !mark.visible);
     assert.equal(mark.material.map,plates[i]);
+    assert.equal(mark.material.map.anisotropy,4);
     assert.equal(mark.material.depthWrite,false);
     assert.equal(mark.material.toneMapped,false);
     assert.equal(mark.geometry.index.count,6);

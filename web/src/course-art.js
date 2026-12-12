@@ -127,6 +127,8 @@ function approach(index,gate,texture) {
   const {distance,length,lift}=gate.approach ?? {distance:.86,length:.72,lift:.017};
   const map=texture ?? fallbackArrows(palette[index]);
   map.colorSpace=T.SRGBColorSpace;
+  // Retain the rim when looking across the road at a grazing angle.
+  map.anisotropy=4;
   const mark=new T.Mesh(new T.PlaneGeometry(length,length*58/86),new T.MeshBasicMaterial({
     map,transparent:true,depthWrite:false,toneMapped:false}));
   mark.name='Next crossing '+(index+1);

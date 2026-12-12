@@ -55,7 +55,7 @@ export function makeMinimap(canvas, catalog) {
         circuit.route.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
         bg.closePath();bg.stroke();
       }
-      bg.textAlign='center';bg.textBaseline='middle';bg.font='900 18px system-ui, sans-serif';
+      bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
       circuit.checkpoints.forEach((gate,i)=>badge(bg,...point(gate),i+1,next===i,i<next));
       badge(bg,...point(circuit.finish),0,next===count,false);
     }
