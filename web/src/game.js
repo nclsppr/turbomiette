@@ -76,7 +76,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
       previous = now;
       const reduced = motion.matches || preferences.calm;
       state = engine.step(dt, input, aspect(), reduced, demo);
-      view.draw(state, dt, reduced, input);
+      view.draw(state, dt, reduced, input, demo);
       audio.update(state);
       if (state.phase === 'finished' || state.phase === 'roundOver') {
         audio.stop(); running = false;

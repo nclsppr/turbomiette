@@ -1,5 +1,6 @@
 import { gameAssetURL } from './asset-url.js';
 import { sceneryMotion } from './scenery-motion.js';
+import { carLights } from './car-lights.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
@@ -361,7 +362,7 @@ export async function makeRaceRenderer(canvas) {
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';
       scene.add(contact);
-      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, brakes, jets, lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
+      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
     }
     let ghost;
     if (state.mode === 'timeTrial') {
@@ -405,7 +406,7 @@ export async function makeRaceRenderer(canvas) {
       }).finally(() => { race.cockpitPending = false; });
     }
   }
-  function draw(state, dt, reduced, input = {}) {
+  function draw(state, dt, reduced, input = {}, demo = false) {
     if (!current) return;
     reduced ||= preferences.calm;
     const aspect = resize();
@@ -468,8 +469,8 @@ export async function makeRaceRenderer(canvas) {
       turn.setFromAxisAngle(zAxis, -car.tilt * .7);
       if(!reduced)turn.premultiply(yaw.setFromAxisAngle(yAxis,car.steering*.45));
       car.heads.forEach(head => head.node.quaternion.multiplyQuaternions(turn, head.rest));
-      car.brakes.forEach(node => { node.visible = racer.speed > 10 && car.lastSpeed - racer.speed > 90 * dt; });
-      car.jets.forEach(node => { node.visible = racer.boosting; });
+      const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
+      car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
       car.lastSpeed = racer.speed;
     }
     if (ghost) {
