@@ -1,12 +1,12 @@
 {
   "baron.glb": {
-    "web": "831420a5ffbb4ac36227445a919bcac0f2ecdbd24eb7663551c478ed38528f56",
-    "apple": "27e1d9d60cdd6d0588cbe468c94f2da43d883401a02deb4808e6c6892289f5a0",
+    "web": "bec24a7e8c2c4fd331e226eddff8774ab9052fcc77f8fec3a14e48f6c83a77d3",
+    "apple": "90b1c3f6696ff3feb7505b2447251b80b9c990a3ee1ae7ee1607070e4ac53431",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 11264
+    "triangles": 13428
   },
   "bedroom-details.glb": {
     "web": "0384c5ddc721242113817dbb3eb42773e5470009c6d6257753aa09589d001131",
@@ -28,13 +28,13 @@
     "triangles": 23791
   },
   "bob.glb": {
-    "web": "a80fd279b129cc6f5acc66f1e1d181307127323c3f538e54f5c17df74a802816",
-    "apple": "f57e335601caf65ca1ed00a507b74e0079a98649e445fe33dcb2660ba2d8298e",
+    "web": "a578075ba98dccdf85eb2b3784a0be0b20cf365ea3a809537ce81b4ea6ccb13e",
+    "apple": "0c16358262af4febd25c5b09a21a871bbdb2c29f694dee49b4e95ab9d3980ec2",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 11630
+    "triangles": 13794
   },
   "breakfast-details.glb": {
     "web": "07bc2f5031161f6f595c15d986043fdeac82451e522292a2cfa8f1120738ae83",
@@ -108,13 +108,13 @@
     "triangles": 14368
   },
   "gigi.glb": {
-    "web": "825eff08d34cead8695013a0ce0c8e598179863084796c6e974a9d097d56fa4c",
-    "apple": "123aa60d81bbf7613123c88789f54d3712cd55fcc7186339c895ff210ac2aee1",
+    "web": "dbd68b2ffaa3642dc4bbcfa3f845bfc01e4ffee12b3920b049773fd36cd5592d",
+    "apple": "5322404cd8d0d07fabd5284f6908ee4cf9b866235af71ca0e2adcc15785809d2",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 10556
+    "triangles": 12788
   },
   "ice-color.png": {
     "web": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8",
@@ -134,23 +134,23 @@
     "triangles": 23509
   },
   "lola.glb": {
-    "web": "643f30835bb2ac7a49a9c50fbe9930af9322956fa456d933fe309e9e7898a909",
-    "apple": "75c83858fc97e11b226ac8ab4597f6fbf21680d91bd086a005bb3a05a203cf06",
+    "web": "6b0b279b17afdfe82eff29f5696170efbea06b432e271585d44acb89c061c567",
+    "apple": "7b54f1cb32f07b1dbe8edcec49a41e6003ca3d214ab9df3a71779a4100cd71b3",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 10292
+    "triangles": 12292
   },
   "malia.glb": {
-    "web": "c9a1d7262099a29ee02e3e0084f5292d43b366a930f636addcce7aaeae31d189",
-    "apple": "b3a7f74276ce31e7ab657ea11c505ae07893742a1a6a29b9bd96f40d5d196409",
+    "web": "8cff304b1e8d22fac6f200e00fdf1374c0525e9fda026af10a4269ac31d9a3bc",
+    "apple": "dc72b8c4fc0d3f8ceb90fd55c35b611a240055a896ec9553e00c83f86813a62a",
     "pivots": [
       "Body",
       "Head",
       "Pampy"
     ],
-    "triangles": 17264
+    "triangles": 17904
   },
   "nursery.glb": {
     "web": "535179be1f290a00c14bb3dec9158d77ef77c6294e1713878e5a4e93f2beb995",
@@ -161,13 +161,13 @@
     "triangles": 11958
   },
   "papi.glb": {
-    "web": "073a19cd75cd499869448543872f59bd0c9b5802d38642553ed1f95ed4f13f2b",
-    "apple": "a48dc1ea86d58ec865af996f1f38fafb46c2a14d71dc486e0357ac74199890f1",
+    "web": "e0750af7fedc44c78170ebc79dbeb2bc364eee2ea42857b8bca520d1229f529d",
+    "apple": "63db97b813464cf04fb598b6b948cb4f65201b25c924e2c868cf728d1ce5c1d3",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 15184
+    "triangles": 17300
   },
   "park-edge.glb": {
     "web": "7230b4b64b9a7edb41fc0286f36fba77143c0c3442c062f7297186c0f0097d7f",
@@ -232,13 +232,13 @@
     "triangles": 4451
   },
   "prune.glb": {
-    "web": "828a9780c88e7ddc7eabca40438839e18faeecccaf48b0f04510b7a6486d2a27",
-    "apple": "6eb949e999155d17ce5bc83c3ddc280b65198663ad14879c3ba34fae342059ae",
+    "web": "dbc333633d32f5eaead3b9e642a97451374f61fd9ddfd0db8286fc70a26bc758",
+    "apple": "10d995be97b6608d916eedf28f8c728395b9c4ae973b92f928127b35bda7537d",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 12130
+    "triangles": 14218
   },
   "rails.glb": {
     "web": "f98fbb4f165ade912fdae719a90eb48dff118c1f89a0c4dcd12fa3f6a53b48d0",
@@ -257,13 +257,13 @@
     "triangles": 6200
   },
   "rita.glb": {
-    "web": "50269b15a104608290f4b3febbfda16b9a2ed0e7d8b83d8ae6befa84d5dfc3a1",
-    "apple": "af0a38d1473bdcba38fa2ba68e22ad458bba9e00be5f3eb1c232ffb7b9566ae9",
+    "web": "534002bb7a6bafa9a25cd8378fafe96fb8e23b6f7d6b12fb50ce55e4f0b48927",
+    "apple": "1ffeeaa507617625556179ef3d5b987c06b22661b70ad48e35b1e698b4482006",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 10452
+    "triangles": 13272
   },
   "sand-color.jpg": {
     "web": "f6b9b42db8f4148783e3d83dac4f9f0e044736e7bead5838ad79938f1d94310d",

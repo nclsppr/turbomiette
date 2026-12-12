@@ -55,6 +55,13 @@ const views = {
   train: {track:room, eye:[15.7,5.61,-16.92], target:[12.96,3.37,-22], fov:29}
 };
 const shots = positionals.length ? positionals : Object.keys(views);
+// Use the same lighting and model installer for inspecting the far side and
+// the roof. Add named views without changing the historical default set.
+for (const {driver} of Object.values(views)) {
+  if (!driver) continue;
+  views[driver+'-rear'] = {driver, eye:[-1.08,.71,.88], target:[0,.168,0], fov:22.8};
+  views[driver+'-top'] = {driver, eye:[0,1.56,.19], target:[0,.15,0], span:.91};
+}
 for (const name of shots) if (!Object.hasOwn(views,name)) throw new Error('Unknown view '+name);
 await mkdir(folder,{recursive:true});
 const work = await mkdtemp(folder+'/.inspect-');

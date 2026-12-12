@@ -7,97 +7,23 @@ import os
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coachwork import mount, bar, box, mesh, paint, solid, shell
 
 OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'drivers'
 OUT.mkdir(exist_ok=True, parents=True)
 
-def start(x, y, z, width):
-    global seat, scale
-    seat, scale = (x, y, z), width
+def start(driver):
+    global seat
+    seat = mount(driver)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
-
-
-def local(point):
-    return tuple((v-origin)/scale for v, origin in zip(point, seat))
 
 
 def save(name):
     print(name, sum(len(o.data.loop_triangles) for o in bpy.context.scene.objects), 'triangles')
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (name+'.blend')))
-
-
-def paint(name, rgb, roughness=.32, metallic=0, opacity=1):
-    def linear(channel):
-        v = channel / 255
-        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
-    mat = bpy.data.materials.new(name)
-    mat.diffuse_color = (*map(linear, bytes.fromhex(rgb)), opacity)
-    mat.roughness, mat.metallic = roughness, metallic
-    return mat
-
-
-def mesh(name, mat, points, faces):
-    geo = bpy.data.meshes.new(name)
-    geo.from_pydata([local(p) for p in points], [], faces)
-    geo.update()
-    if geo.validate():
-        raise ValueError(f'Invalid geometry: {name}')
-    for f in geo.polygons:
-        f.use_smooth = len(f.vertices) <= 4
-    obj = bpy.data.objects.new(name, geo)
-    bpy.context.scene.collection.objects.link(obj)
-    geo.materials.append(mat)
-    return geo
-
-
-def solid(name, mat, sections, capped=True):
-    n = len(sections[0])
-    points = [p for row in sections for p in row]
-    faces = []
-    if capped:
-        faces = [tuple(reversed(range(n))), tuple(range(len(points)-n, len(points)))]
-    for j in range(len(sections)-1):
-        for i in range(n):
-            a, b = n*j+i, n*j+(i+1) % n
-            faces.append((a, b, b+n, a+n))
-    return mesh(name, mat, points, faces)
-
-
-def shell(name, mat, rings, **kwargs):
-    # Each horizontal contour controls the rake and corner radius independently.
-    def rounded(x0, x1, width, radius, height):
-        corners = [(x1-radius, width-radius), (x0+radius, width-radius),
-                   (x0+radius, radius-width), (x1-radius, radius-width)]
-        return [(x+radius*cos(t), y+radius*sin(t), height)
-                for k, (x, y) in enumerate(corners)
-                for t in ((k+i/5)*pi/2 for i in range(6))]
-    return solid(name, mat, [rounded(*row) for row in rings], **kwargs)
-
-
-def bar(name, mat, start, end, radius, n=8):
-    a, b = Vector(start), Vector(end)
-    axis = (b-a).normalized()
-    u = axis.orthogonal().normalized()
-    v = axis.cross(u)
-    ring = [radius*(u*cos(2*pi*i/n)+v*sin(2*pi*i/n)) for i in range(n)]
-    solid(name, mat, [[p+d for d in ring] for p in (a, b)])
-
-
-def box(name, mat, center, size, bevel=0):
-    # Rounded trim and upholstery have just one supporting bevel.
-    bpy.ops.mesh.primitive_cube_add(size=1, location=local(center))
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = Vector(size) / scale
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    obj.data.materials.append(mat)
-    if bevel:
-        edge = obj.modifiers.new('Round', 'BEVEL')
-        edge.width = bevel/scale
-        edge.segments = 2 if bevel >= 4 else 1
-        bpy.ops.object.modifier_apply(modifier=edge.name)
 
 
 def pane(name, rows, flip=False):
@@ -111,7 +37,7 @@ def pane(name, rows, flip=False):
     mesh(name, glass, [v for row in rows for v in row], faces)
 
 
-start(148, 38, 174, 99)
+start('papi')
 orange = paint('Tangerine', 'FF942E')
 cream = paint('Vanilla', 'FFF2C9')
 seam = paint('Biscuit', 'CA8E56')
@@ -257,7 +183,7 @@ def canopy(name, colors, contours, exponent):
 
 
 # Bob's tall, round hatch, retaining the original cream roof button.
-start(-49, 24, 196, 102)
+start('bob')
 canopy('bob', ('295CF5', 'FFF8DB'), [
     (-195, 141, 107, 154, 7), (-207, 151, 117, 178, 14),
     (-207, 151, 117, 190, 18), (-207, 149, 117, 194, 18),
@@ -267,7 +193,7 @@ canopy('bob', ('295CF5', 'FFF8DB'), [
     (-113, -6, 73, 363), (-100, -29, 54, 367)], .68)
 
 # Prune's low wedge keeps a lime roof inset and clears the fixed rear wing.
-start(-67, 24, 185, 90)
+start('prune')
 canopy('prune', ('7632CF', 'B8ED27'), [
     (-178, 107, 101, 140, 55), (-182, 109, 109, 155, 61),
     (-182, 108, 110, 169, 57), (-182, 106, 110, 173, 57),
@@ -277,7 +203,7 @@ canopy('prune', ('7632CF', 'B8ED27'), [
     (-157, -52, 74, 356), (-151, -66, 64, 357)], .44)
 
 # Baron's compact domed GT. The raised roof clears his golden crown.
-start(-64, 24, 196, 94)
+start('baron')
 canopy('baron', ('FFE43B', 'FFF2CB'), [
     (-170, 114, 100, 147, 32), (-180, 118, 112, 175, 34),
     (-178, 116, 114, 190, 34), (-178, 114, 114, 194, 34),
@@ -288,7 +214,7 @@ canopy('baron', ('FFE43B', 'FFF2CB'), [
 
 # Rita's open hot rod. Her original dark windscreen occupied the same space
 # as the gloves. A shallow chrome-framed flyscreen leaves the roll hoop intact.
-start(-108, 0, 202, 116)
+start('rita')
 glass = paint('Glass flyscreen', '9BDBFF', .12, .02, .13)
 red = paint('Scarlet', 'FF4438')
 chrome = paint('Chrome', 'D4EDF7', .22, .72)
