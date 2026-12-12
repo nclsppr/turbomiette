@@ -30,10 +30,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install the matching Swift WebAssembly SDK
-        run: >
-          swift sdk install
-          https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
-          --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+        # Swift 6.4.3 can abort in _MultiHandle after a successful HTTP transfer.
+        # Verify the pinned archive before passing a local path to SwiftPM.
+        run: |
+          sdk="$RUNNER_TEMP/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$sdk" \
+            https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz
+          echo "5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12  $sdk" | sha256sum --check -
+          swift sdk install "$sdk"
       - name: Install web dependencies
         run: npm ci --prefix web
       - name: Compile the shared simulation
