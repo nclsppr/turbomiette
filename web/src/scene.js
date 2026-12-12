@@ -1,4 +1,5 @@
 import { gameAssetURL } from './asset-url.js';
+import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { sceneryMotion } from './scenery-motion.js';
 import { updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
@@ -170,22 +171,6 @@ function contactMaterial() {
   return new T.MeshBasicMaterial({ color: '#231950', map, transparent: true, depthWrite: false });
 }
 
-function cockpitParts(model) {
-  let wheel;
-  const lamps = [];
-  model.traverse(node => {
-    const name = key(node);
-    if (name.includes('movingcockpitsteeringwheel')) wheel = node;
-    if (name.startsWith('boostchargelamp')) lamps.push(node);
-  });
-  lamps.sort((a,b) => key(a).localeCompare(key(b), 'en', {numeric:true}));
-  const materials = new Set();
-  for (const lamp of lamps) lamp.traverse(part => {
-    if (part.isMesh && part.material?.color) materials.add(part.material);
-  });
-  return { wheel, lamps, materials };
-}
-
 async function raceAssets(state, cameraMode, light, track) {
   const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
   if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
@@ -246,14 +231,14 @@ export async function makeRaceRenderer(canvas) {
   renderer.shadowMap.type = T.PCFShadowMap;
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   const perspective = new T.PerspectiveCamera(72, 1, .015, 90);
-  const overview = new T.OrthographicCamera(-6, 6, 4.2, -4.2, .015, 100);
+  const overview = new OverviewCamera();
   let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
-  let previousEyeHeight, slowSeconds = 0, pixelRatio = 1;
+  let slowSeconds = 0, pixelRatio = 1;
   const mobile = matchMedia('(pointer:coarse)').matches;
   const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
   pixelRatio = software ? Math.min(.6, maxRatio) : lightProfile ? Math.min(1, maxRatio) : maxRatio;
   renderer.setPixelRatio(pixelRatio);
-  const target = new T.Vector3(), look = new T.Vector3();
+  const look = new T.Vector3();
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     if (w !== width || h !== height) {
@@ -380,7 +365,7 @@ export async function makeRaceRenderer(canvas) {
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
-    previousEyeHeight = undefined;
+    overview.resetHeight();
     resize();
   }
   function cameraMode() {
@@ -441,23 +426,11 @@ export async function makeRaceRenderer(canvas) {
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
+    overview.follow(c, aspect, dt, reduced, driverView);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
-      if (gauges?.wheel) gauges.wheel.rotation.z = reduced ? 0 : .46 * (input.steering || 0);
-      if (gauges && gauges.state !== player.turboState) {
-        gauges.state = player.turboState;
-        const color = player.turboState === 'active' ? '#54eaff' : player.turboState === 'ready' ? '#79f6cc' : '#ffe43b';
-        for (const material of gauges.materials) material.color.set(color);
-      }
-      gauges?.lamps.forEach((lamp, i) => { lamp.visible = player.boost * gauges.lamps.length > i; });
-    } else {
-      previousEyeHeight = previousEyeHeight === undefined || reduced ? c.y : T.MathUtils.lerp(previousEyeHeight, c.y, 1 - Math.exp(-dt * 6));
-      target.set(c.x, previousEyeHeight, c.z);
-      overview.position.copy(target).add(look.set(0, 9, 9 * .26795));
-      overview.lookAt(target);
-      overview.top = c.height / 2; overview.bottom = -overview.top;
-      overview.left = -overview.top * aspect; overview.right = -overview.left; overview.updateProjectionMatrix();
+      updateCockpit(gauges, c, player, reduced, input.steering);
     }
     current.scenery(dt,reduced,lightProfile,driverView?c.eye:null);
     current.course(state,driverView);

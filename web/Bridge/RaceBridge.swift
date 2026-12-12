@@ -27,7 +27,7 @@ private enum Session {
     // Append per-seat return flags after the existing bearings and surfaces.
     // This keeps every prior offset readable by cached clients.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -450,5 +450,8 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         }
         out[soundIndex + 7 + index] = Double(Session.surfaces.firstIndex(of: material) ?? 0)
     }
+    // Append after both players' guidance so older clients keep their offsets.
+    out[soundIndex + 11] = pose.steeringWheelAngle
+    out[soundIndex + 12] = pose.speedNeedleAngle
     return out
 }

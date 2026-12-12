@@ -160,7 +160,8 @@ export async function createEngine(source) {
     }
     return { ...meta, tires:player.tires, phase, countdown: Math.max(1, Math.ceil(data[1])), roundTime: data[2], racers,
       camera: { x: data[4] / 100, z: -data[5] / 100, y: data[6], height: data[7], eye: [data[8], data[9], data[10]],
-        forward: [data[11], data[12], data[13]], fov: data[14] },
+        forward: [data[11], data[12], data[13]], fov: data[14],
+        steeringWheelAngle: data[soundIndex + 11], speedNeedleAngle: data[soundIndex + 12] },
       checkpointDelta: Number.isFinite(data[15]) ? data[15] : null,
       ghost: Number.isFinite(data[16]) ? { x: data[16], y: data[17], heading: data[18], height: data[19] } : null,
       events: data[20], totalCheckpoints: data[22], lap: player.lap,

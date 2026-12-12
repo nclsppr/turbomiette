@@ -17,7 +17,8 @@ final class RaceCockpitCameraTests: XCTestCase {
     private func assertFinite(_ pose: RaceCameraPose, file: StaticString = #filePath, line: UInt = #line) {
         for value in [pose.worldPosition.x, pose.worldPosition.y, pose.worldPosition.z,
                       pose.worldForward.x, pose.worldForward.y, pose.worldForward.z,
-                      pose.pitch, pose.heading, pose.fieldOfViewInDegrees] {
+                      pose.pitch, pose.heading, pose.fieldOfViewInDegrees,
+                      pose.steeringWheelAngle, pose.speedNeedleAngle] {
             XCTAssertTrue(value.isFinite, file: file, line: line)
         }
         let length = sqrt(pose.worldForward.x * pose.worldForward.x + pose.worldForward.y * pose.worldForward.y + pose.worldForward.z * pose.worldForward.z)
@@ -26,6 +27,60 @@ final class RaceCockpitCameraTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(pose.fieldOfViewInDegrees, RaceCockpitCamera.baseFieldOfView, file: file, line: line)
         XCTAssertLessThanOrEqual(pose.fieldOfViewInDegrees, RaceCockpitCamera.boostedFieldOfView, file: file, line: line)
         XCTAssertEqual(pose.worldUp, SIMD3(0, 1, 0), file: file, line: line)
+    }
+
+    func testSpeedGaugeReadsActualSpeedEvenWithReducedMotion() {
+        var camera = RaceCockpitCamera()
+        var driver = racer()
+        for (speed, fraction) in [(-10.0, 0.75), (0, 0.75), (300, 0), (600, -0.75), (950, -0.75), (.nan, 0.75)] {
+            driver.speed = speed
+            let pose = camera.update(racer: driver, track: rampTrack(), dt: 0, reduceMotion: true)
+            XCTAssertEqual(pose.speedNeedleAngle, fraction * .pi, accuracy: 1e-12)
+            XCTAssertEqual(pose.steeringWheelAngle, 0)
+        }
+    }
+
+    func testWheelFollowsHeadingRateAcrossWrapAtDifferentFrameRates() {
+        func wheel(_ rate: Int, direction: Double) -> Double {
+            var camera = RaceCockpitCamera()
+            let track = rampTrack()
+            var driver = racer(heading: direction * (.pi - 0.2))
+            driver.drift = 0.8
+            var pose = camera.update(racer: driver, track: track, dt: 0, reduceMotion: false)
+            for _ in 0..<rate {
+                driver.heading += direction * 2 / Double(rate)
+                pose = camera.update(racer: driver, track: track, dt: 1 / Double(rate), reduceMotion: false)
+                XCTAssertEqual(camera.update(racer: driver, track: track, dt: 0, reduceMotion: false), pose)
+            }
+            return pose.steeringWheelAngle
+        }
+        for rate in [30, 60, 120] {
+            for side in [-1.0, 1.0] {
+                XCTAssertEqual(wheel(rate, direction: side), side * 0.36 * (1 - exp(-14.0)), accuracy: 1e-12)
+            }
+        }
+    }
+
+    func testWheelDiscardsSpinAfterRecoveryAndMotionPreferenceChanges() {
+        var camera = RaceCockpitCamera()
+        let track = rampTrack()
+        var driver = racer()
+        func steer(_ heading: Double, reduced: Bool = false, rescues: Int = 0) -> Double {
+            driver.heading = heading
+            return camera.update(racer: driver, track: track, dt: 0.1, reduceMotion: reduced,
+                                 recoveryCount: rescues).steeringWheelAngle
+        }
+        XCTAssertEqual(steer(0), 0)
+        XCTAssertEqual(steer(1), 0.65 * (1 - exp(-1.4)), accuracy: 1e-12)
+        XCTAssertEqual(steer(2, reduced: true), 0)
+        XCTAssertEqual(steer(-2), 0)
+        XCTAssertLessThan(steer(-2.1), 0)
+        driver.isFalling = true
+        XCTAssertEqual(steer(3), 0)
+        driver.isFalling = false
+        XCTAssertEqual(steer(2), 0)
+        XCTAssertGreaterThan(steer(2.3), 0)
+        XCTAssertEqual(steer(-1, rescues: 1), 0)
     }
 
     func testCockpitIsSoloAndDuelKeepsSharedOverview() throws {

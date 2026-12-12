@@ -111,9 +111,19 @@ try {
   await page.getByText('Réessayer', {exact:true}).waitFor();
   await click('Changer de caméra');
   await waitCamera('cockpit');
-  await click('Changer de caméra');
-  await waitCamera('overhead');
-  console.log('Cockpit failure, fallback and retry passed');
+  // The cockpit is now cached. The HUD must switch on the next race frame,
+  // even when its normal update interval (75 ms) has not elapsed.
+  const modes = await page.evaluate(async () => {
+    const samples = [];
+    for (let i = 0; i < 3; i++) {
+      document.querySelector('#camera').click();
+      await new Promise(requestAnimationFrame);
+      samples.push(document.querySelector('#race').dataset.camera);
+    }
+    return samples;
+  });
+  assert.deepEqual(modes, ['overhead', 'cockpit', 'overhead']);
+  console.log('Cockpit failure, fallback, retry and first-frame HUD passed');
 
   const advance = page.getByRole('button',{name:'Manche suivante'});
   await advance.waitFor({timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});

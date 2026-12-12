@@ -22,14 +22,17 @@ public struct RaceCameraPose: Equatable, Sendable {
     public let heading: Double
     public let pitch: Double
     public let fieldOfViewInDegrees: Double
+    /// Local Z rotations in radians, shared by RealityKit and the web models.
+    public let steeringWheelAngle: Double
+    public let speedNeedleAngle: Double
 
     public var worldTarget: SIMD3<Double> { worldPosition + worldForward * 6 }
     /// The cockpit never banks or inherits a falling vehicle's spin.
     public var worldUp: SIMD3<Double> { SIMD3(0, 1, 0) }
 }
 
-/// Stable driver-eye camera for every track. Position and steering are sampled
-/// immediately; only terrain pitch and the small turbo FOV change are filtered.
+/// Stable driver-eye camera for every track. Position and yaw are immediate.
+/// Only the instruments, terrain pitch and turbo lens have their own motion.
 /// Keep RaceEngine.viewportSize on the shared overview framing: a perspective
 /// camera's frustum must not change rival recovery or lap rules.
 public struct RaceCockpitCamera: Sendable {
@@ -44,6 +47,7 @@ public struct RaceCockpitCamera: Sendable {
     private var lastTrackID: String?
     private var lastRecoveryCount = 0
     private var wasFalling = false
+    private var previousSteeringHeading: Double?
     private var previousPose: RaceCameraPose?
 
     public init() {}
@@ -59,7 +63,7 @@ public struct RaceCockpitCamera: Sendable {
         return angleDifference(bearing, heading.isFinite ? heading : 0)
     }
 
-    /// Call when selecting a new camera mode or restarting a race. Rejoins,
+    /// Call when restarting a race. Rejoins,
     /// track/driver changes and large discontinuities also reset automatically.
     public mutating func reset() {
         self = RaceCockpitCamera()
@@ -100,6 +104,21 @@ public struct RaceCockpitCamera: Sendable {
         pitch = clamped(pitch, -Self.maximumPitch, Self.maximumPitch)
         fieldOfView = clamped(fieldOfView, Self.baseFieldOfView, Self.boostedFieldOfView)
 
+        // Actual heading rate works for keyboard, analog and demo driving.
+        // Unsigned drift would turn both ways to the left. A layout-only
+        // update must not straighten the wheel or replay an old turn.
+        let steeringEnabled = !reduceMotion && !racer.isFalling
+        var wheel = previousPose?.steeringWheelAngle ?? 0
+        if !steeringEnabled || resetRequired {
+            wheel = 0
+        } else if step > 0, let last = previousSteeringHeading {
+            let turn = angleDifference(normalizedHeading, last)
+            let target = clamped(turn / max(1.0 / 120, dt) * 0.18, -0.65, 0.65)
+            wheel += (target - wheel) * (1 - exp(-step * 14))
+        }
+        previousSteeringHeading = steeringEnabled ? normalizedHeading : nil
+        let needle = Double.pi * 0.75 - clamped(speed / 600, 0, 1) * .pi * 1.5
+
         // During a fall the vehicle can descend and tumble below the course.
         // Preserve the horizon and the last supported deck height for the brief
         // recovery instead of sending the driver's view through the floor.
@@ -117,7 +136,8 @@ public struct RaceCockpitCamera: Sendable {
         let pose = RaceCameraPose(worldPosition: SIMD3(position.x / HouseholdScale.coreUnitsPerWorldUnit, height,
                                                       -position.y / HouseholdScale.coreUnitsPerWorldUnit),
                                   worldForward: forward, heading: normalizedHeading, pitch: pitch,
-                                  fieldOfViewInDegrees: fieldOfView)
+                                  fieldOfViewInDegrees: fieldOfView,
+                                  steeringWheelAngle: wheel, speedNeedleAngle: needle)
         lastRacerID = racer.id
         lastTrackID = track.id
         lastRecoveryCount = recoveryCount

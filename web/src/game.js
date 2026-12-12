@@ -44,15 +44,17 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   const audio = raceAudio(), motion = matchMedia('(prefers-reduced-motion: reduce)');
   const emptyInput = () => ({ steering: 0, brake: false, boost: false });
   let input = emptyInput(), running = false, paused = false, generation = 0, raf = 0;
-  let rankedTicket, legacyTime;
+  let rankedTicket, legacyTime, displayedCamera, displayedFallback;
   let previous, notified = 0, lastPhase, options = {}, state, ghostSaved = false;
   function aspect() { return Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight); }
   function ghostKey() {
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
   function notify() {
-    onState({ ...state, input, reduced: motion.matches || preferences.calm, backend: view.backend, cameraMode: view.cameraMode,
-      cockpitUnavailable: view.cockpitUnavailable, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
+    displayedCamera = view.cameraMode;
+    displayedFallback = view.cockpitUnavailable;
+    onState({ ...state, input, reduced: motion.matches || preferences.calm, backend: view.backend, cameraMode: displayedCamera,
+      cockpitUnavailable: displayedFallback, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
   }
   async function finishRecord(token) {
     if (!demo && state.mode === 'timeTrial') {
@@ -83,7 +85,10 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
         void finishRecord(generation);
         return;
       }
-      if (state.phase !== lastPhase || now - notified > 75 || state.events || state.racers[1]?.events) {
+      // Change the guide and minimap on the first frame actually rendered in
+      // the new view, including a late download or an overhead fallback.
+      if (view.cameraMode !== displayedCamera || view.cockpitUnavailable !== displayedFallback ||
+          state.phase !== lastPhase || now - notified > 75 || state.events || state.racers[1]?.events) {
         notified = now; lastPhase = state.phase; notify();
       }
       if (running) raf = requestAnimationFrame(frame);
