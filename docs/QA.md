@@ -20,7 +20,7 @@ Les éléments ci-dessous décrivent la livraison précédente, conservée comme
 
 Révision locale du 8 septembre 2026 : **Tartines en cavale**, **Dodo Rodéo** et **Boucan au garage** partagent des proportions humaines et des matériaux texturés. Les voitures mesurent 6,11 à 7,35 cm ; le lit fait 90 × 200 cm, la table 240 × 110 cm et l’établi 220 × 70 cm. Les [preuves actuelles](qa/human-scale/README.md) réunissent dimensions des maillages, vues natives, illustrations, captures de sélection et journaux.
 
-Les trois illustrations ont été régénérées à partir des scènes finales et intégrées dans le sélecteur. Le [manifeste artistique](../Resources/Art/Tracks/generation-manifest.json) conserve les références, prompts et empreintes ; les [sources livrées](qa/source-manifest.json) correspondent à cette révision.
+Les trois illustrations ont été régénérées à partir des scènes finales et intégrées dans le sélecteur. Le [manifeste artistique](../Resources/Art/Tracks/Archive/2026-09-08-checkpoints/generation-manifest.json) conserve les références, prompts et empreintes ; les [sources livrées](qa/source-manifest.json) correspondent à cette révision.
 
 - **53 tests Core réussis**, compilations Debug macOS et iOS réussies.
 - **18 duels ciblés dans la chambre**, 36 arrivées humaines en quatre tours, zéro récupération ou abandon.

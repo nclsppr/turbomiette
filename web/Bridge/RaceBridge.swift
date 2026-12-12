@@ -123,6 +123,10 @@ private struct BrowserCatalog: Encodable {
     let cups = Dictionary(uniqueKeysWithValues: RaceMode.allCases.filter(\.isCircuitCup).map {
         ($0.rawValue, $0.itinerary.map(\.id))
     })
+    let artworkDescriptions = Dictionary(uniqueKeysWithValues:
+        (BreakfastTrack.allCircuits + SeasonChampionship.current.stages.map(\.track)).map {
+            ($0.artworkID, $0.artworkDescription)
+        })
     let tracks: [BrowserTrack]
     let drivers: [BrowserDriver]
 }

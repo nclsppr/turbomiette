@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-09-08",
+  "revision": "mandatory-checkpoints-v3",
+  "tool": "built-in image_gen",
+  "intent": "Add mandatory checkpoint arches to approved map-selection illustrations, followed by targeted orientation corrections.",
+  "builtInCalls": 8,
+  "prompts": "prompts.json",
+  "previousArtworkArchive": "Archive/2026-09-08-pre-checkpoints",
+  "nativeSourceManifest": "References/source-manifest.json",
+  "nativeSourceManifestSHA256": "e5dc329881457d1185310823197c7b3ab180340d7675e0ea520b605ba0c579ff",
+  "postCaptureLogicChanges": "References/post-capture-logic-changes.json",
+  "generationHistory": "docs/qa/checkpoints/artwork",
+  "outputs": [
+    {
+      "room": "kitchen",
+      "source": "Resources/Art/Tracks/tartines-en-cavale.png",
+      "asset": "TrackTartinesEnCavale",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackTartinesEnCavale.imageset",
+      "generatedFile": "original-generation-archive",
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "3f5a1b06d39dd9d872ec3d4beb47fffa8ac3459a3a9baae0ac4ef0e253edb79c",
+      "bytes": 1740125,
+      "pngBitDepth": 8,
+      "pngColorType": 2,
+      "nativeReference": "Resources/Art/Tracks/References/kitchen-native-reference.png",
+      "nativeReferenceSHA256": "70498720bb67356f4abb9cff0fdf50f3b6ef469faca5273abe7ef85cf9a43060",
+      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/tartines-en-cavale.png",
+      "editTargetSHA256": "b639d28f5e7c262efdd5b77e01cd55381cc21e41f1e1c18583537fdaa1423068",
+      "generationPasses": 3
+    },
+    {
+      "room": "bedroom",
+      "source": "Resources/Art/Tracks/dodo-rodeo.png",
+      "asset": "TrackDodoRodeo",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackDodoRodeo.imageset",
+      "generatedFile": "original-generation-archive",
+      "size": [
+        1585,
+        992
+      ],
+      "sha256": "bdb022a9345ec0d2093293abfbf0f0498990783cce494b8075c84ac6ed0030d4",
+      "bytes": 1933170,
+      "pngBitDepth": 8,
+      "pngColorType": 2,
+      "nativeReference": "Resources/Art/Tracks/References/bedroom-native-reference.png",
+      "nativeReferenceSHA256": "43451937ab599e8b3ebbbe90b0918fac618d788b16bcecfef9e2b7a42f203dbf",
+      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/dodo-rodeo.png",
+      "editTargetSHA256": "47cb95480905bee7631c2d258cdeeaa254fc2aa317ab7f937e5088c622fbe8f5",
+      "generationPasses": 3
+    },
+    {
+      "room": "garage",
+      "source": "Resources/Art/Tracks/boucan-au-garage.png",
+      "asset": "TrackBoucanAuGarage",
+      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackBoucanAuGarage.imageset",
+      "generatedFile": "original-generation-archive",
+      "size": [
+        1586,
+        992
+      ],
+      "sha256": "eca30ee5aec9bbf07eff36f506824af7b3f267072d29d912cad86ff206d6caa6",
+      "bytes": 1946338,
+      "pngBitDepth": 8,
+      "pngColorType": 2,
+      "nativeReference": "Resources/Art/Tracks/References/garage-native-reference.png",
+      "nativeReferenceSHA256": "3a5f482cc85dcaf0cc23d3405c55f348f343d408d712939c316ff2da5952f170",
+      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/boucan-au-garage.png",
+      "editTargetSHA256": "cacac1249aab8626d366225f366283d5f0a8e582d7da6f0394755d7beaead5c8",
+      "generationPasses": 2
+    }
+  ],
+  "verification": {
+    "pixelOperations": "Generated PNGs copied whole; no cropping, resizing, compositing or manual pixel edits.",
+    "visualScope": "Four color-coded arches and labels 1,2,3,FIN present in each illustration; main furniture, room layout, household scale and toy-car scale retained.",
+    "limitations": "Illustrations preserve the world and gate sectors but are not exact collision diagrams. Gate endpoint positions, angles, proportions and ground strips retain artistic approximation; native meshes and their shared Core crossing planes are authoritative."
+  }
+}

@@ -1,80 +1,348 @@
 {
-  "generatedAt": "2026-09-08",
-  "revision": "mandatory-checkpoints-v3",
-  "tool": "built-in image_gen",
-  "intent": "Add mandatory checkpoint arches to approved map-selection illustrations, followed by targeted orientation corrections.",
-  "builtInCalls": 8,
+  "revision": "2026-12-12",
+  "tool": "image_gen",
   "prompts": "prompts.json",
-  "previousArtworkArchive": "Archive/2026-09-08-pre-checkpoints",
-  "nativeSourceManifest": "References/source-manifest.json",
-  "nativeSourceManifestSHA256": "e5dc329881457d1185310823197c7b3ab180340d7675e0ea520b605ba0c579ff",
-  "postCaptureLogicChanges": "References/post-capture-logic-changes.json",
-  "generationHistory": "docs/qa/checkpoints/artwork",
-  "outputs": [
+  "scenes": [
     {
-      "room": "kitchen",
-      "source": "Resources/Art/Tracks/tartines-en-cavale.png",
-      "asset": "TrackTartinesEnCavale",
-      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackTartinesEnCavale.imageset",
-      "generatedFile": "original-generation-archive",
-      "size": [
-        1586,
-        992
-      ],
-      "sha256": "3f5a1b06d39dd9d872ec3d4beb47fffa8ac3459a3a9baae0ac4ef0e253edb79c",
-      "bytes": 1740125,
-      "pngBitDepth": 8,
-      "pngColorType": 2,
-      "nativeReference": "Resources/Art/Tracks/References/kitchen-native-reference.png",
-      "nativeReferenceSHA256": "70498720bb67356f4abb9cff0fdf50f3b6ef469faca5273abe7ef85cf9a43060",
-      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/tartines-en-cavale.png",
-      "editTargetSHA256": "b639d28f5e7c262efdd5b77e01cd55381cc21e41f1e1c18583537fdaa1423068",
-      "generationPasses": 3
+      "id": "breakfast",
+      "source": "tartines-en-cavale.png",
+      "camera": {
+        "corners": [
+          [
+            545,
+            521
+          ],
+          [
+            1162,
+            617
+          ],
+          [
+            1104,
+            834
+          ],
+          [
+            471,
+            727
+          ]
+        ],
+        "rise": [
+          0,
+          -165
+        ]
+      },
+      "sha256": "234231b3fadd79502ca37045852b56ed7714945b91d9fbd0fedcea50cca4e881"
     },
     {
-      "room": "bedroom",
-      "source": "Resources/Art/Tracks/dodo-rodeo.png",
-      "asset": "TrackDodoRodeo",
-      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackDodoRodeo.imageset",
-      "generatedFile": "original-generation-archive",
-      "size": [
-        1585,
-        992
-      ],
-      "sha256": "bdb022a9345ec0d2093293abfbf0f0498990783cce494b8075c84ac6ed0030d4",
-      "bytes": 1933170,
-      "pngBitDepth": 8,
-      "pngColorType": 2,
-      "nativeReference": "Resources/Art/Tracks/References/bedroom-native-reference.png",
-      "nativeReferenceSHA256": "43451937ab599e8b3ebbbe90b0918fac618d788b16bcecfef9e2b7a42f203dbf",
-      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/dodo-rodeo.png",
-      "editTargetSHA256": "47cb95480905bee7631c2d258cdeeaa254fc2aa317ab7f937e5088c622fbe8f5",
-      "generationPasses": 3
+      "id": "unicorn-bedroom",
+      "source": "dodo-rodeo.png",
+      "camera": {
+        "corners": [
+          [
+            560,
+            290
+          ],
+          [
+            1343,
+            419
+          ],
+          [
+            1172,
+            988
+          ],
+          [
+            271,
+            868
+          ]
+        ],
+        "rise": [
+          -6,
+          -156
+        ],
+        "anchors": [
+          [
+            0.4,
+            0.35,
+            0,
+            406,
+            826
+          ],
+          [
+            0.4,
+            1.65,
+            0.5,
+            504,
+            537
+          ],
+          [
+            1.1,
+            1.9,
+            0.5,
+            692,
+            538
+          ],
+          [
+            2.4,
+            1.9,
+            0,
+            986,
+            688
+          ],
+          [
+            2.5,
+            2.52,
+            0,
+            1046,
+            606
+          ],
+          [
+            2.5,
+            2.88,
+            0,
+            1073,
+            548
+          ],
+          [
+            0.65,
+            3.34,
+            0.5,
+            679,
+            273
+          ],
+          [
+            1.3,
+            0.87,
+            0,
+            646,
+            802
+          ],
+          [
+            1.75,
+            1.9,
+            0.25,
+            838,
+            614
+          ],
+          [
+            0.4,
+            1,
+            0.25,
+            454,
+            682
+          ]
+        ],
+        "occlusion": "M964 525L992 458L1074 440L1160 488L1132 626L963 589Z"
+      },
+      "sha256": "57315001b904903d8f1237b8b35c806eb62b9cc82279abbe36fba2f444b29d04"
     },
     {
-      "room": "garage",
-      "source": "Resources/Art/Tracks/boucan-au-garage.png",
-      "asset": "TrackBoucanAuGarage",
-      "imageSet": "Sources/TurboMiette/Assets.xcassets/TrackBoucanAuGarage.imageset",
-      "generatedFile": "original-generation-archive",
-      "size": [
-        1586,
-        992
-      ],
-      "sha256": "eca30ee5aec9bbf07eff36f506824af7b3f267072d29d912cad86ff206d6caa6",
-      "bytes": 1946338,
-      "pngBitDepth": 8,
-      "pngColorType": 2,
-      "nativeReference": "Resources/Art/Tracks/References/garage-native-reference.png",
-      "nativeReferenceSHA256": "3a5f482cc85dcaf0cc23d3405c55f348f343d408d712939c316ff2da5952f170",
-      "editTargetArchive": "Resources/Art/Tracks/Archive/2026-09-08-pre-checkpoints/boucan-au-garage.png",
-      "editTargetSHA256": "cacac1249aab8626d366225f366283d5f0a8e582d7da6f0394755d7beaead5c8",
-      "generationPasses": 2
+      "id": "garage-workshop",
+      "source": "boucan-au-garage.png",
+      "camera": {
+        "corners": [
+          [
+            316,
+            370
+          ],
+          [
+            1091,
+            298
+          ],
+          [
+            1404,
+            830
+          ],
+          [
+            415,
+            983
+          ]
+        ],
+        "rise": [
+          0,
+          -177
+        ],
+        "occlusion": "M555 228L1048 178L1089 265L577 329Z"
+      },
+      "sha256": "ad6c702c43c2338f78c8f5dbb612134ebd9ce92f2e07153ee243fdb4b2849c19"
+    },
+    {
+      "id": "sandbox-square",
+      "source": "sandbox-square.png",
+      "camera": {
+        "corners": [
+          [
+            325,
+            238
+          ],
+          [
+            1395,
+            352
+          ],
+          [
+            1267,
+            900
+          ],
+          [
+            201,
+            782
+          ]
+        ],
+        "rise": [
+          0,
+          -240
+        ]
+      },
+      "sha256": "5cde400d575705b7e61d199adbfb71bbfde4b031841f42f90922b1ad0318e13b"
+    },
+    {
+      "id": "forest-picnic",
+      "source": "forest-picnic.png",
+      "camera": {
+        "corners": [
+          [
+            316,
+            237
+          ],
+          [
+            1400,
+            354
+          ],
+          [
+            1284,
+            910
+          ],
+          [
+            153,
+            797
+          ]
+        ],
+        "rise": [
+          0,
+          -213
+        ]
+      },
+      "sha256": "08602d47fba4181727e025ea79f2a5027c37c1299ac06f979f067ce578bf1faa"
+    },
+    {
+      "id": "christmas-garden",
+      "source": "christmas-garden.png",
+      "camera": {
+        "corners": [
+          [
+            334,
+            239
+          ],
+          [
+            1379,
+            305
+          ],
+          [
+            1240,
+            917
+          ],
+          [
+            215,
+            813
+          ]
+        ],
+        "rise": [
+          0,
+          -209
+        ],
+        "occlusion": "M1066 278L1180 551L1062 608L951 543Z"
+      },
+      "sha256": "3277f1cf3ba1a30763e5e4634550600e3a7a7ead4ad6d41f15d631ec93c199c0"
     }
   ],
-  "verification": {
-    "pixelOperations": "Generated PNGs copied whole; no cropping, resizing, compositing or manual pixel edits.",
-    "visualScope": "Four color-coded arches and labels 1,2,3,FIN present in each illustration; main furniture, room layout, household scale and toy-car scale retained.",
-    "limitations": "Illustrations preserve the world and gate sectors but are not exact collision diagrams. Gate endpoint positions, angles, proportions and ground strips retain artistic approximation; native meshes and their shared Core crossing planes are authoritative."
-  }
+  "outputs": [
+    {
+      "id": "breakfast",
+      "scene": "breakfast",
+      "imageset": "TrackTartinesEnCavale",
+      "sha256": {
+        "apple": "3d992264914d32506912ff19630d34d9bed99184cbbca1799dbddda9847e8395",
+        "web": "219c59ff73e4ee8071ec4f74e67ba17805f13a3c983120e4724f113e74482a7c"
+      },
+      "layout": "fd929cbab53662cee67c214a8c21e10d44c18ef22b9e9af8a3d16f490ee4c749"
+    },
+    {
+      "id": "unicorn-bedroom",
+      "scene": "unicorn-bedroom",
+      "imageset": "TrackDodoRodeo",
+      "sha256": {
+        "apple": "897e5edbcff4d412e2b89cd37fac3af2634fd1bd89ecfe356dc5e881f739ef00",
+        "web": "10d7b1b9acf00a5c62a66e9031a31e6de40c67b3f47c6696909e33503c0bc420"
+      },
+      "layout": "0bcae9a03162e2da2a789f06ef8175b5bf51425562e87526f37af87cba80057d"
+    },
+    {
+      "id": "garage-workshop",
+      "scene": "garage-workshop",
+      "imageset": "TrackBoucanAuGarage",
+      "sha256": {
+        "apple": "e76af16fb206015da3f9585227c6f8bb664fc964da95a88ecf77b43258c08c58",
+        "web": "506cc67378bf289ab25eacd00d0b7ecaafc9cc09a33c30b0116035f8eac2d61d"
+      },
+      "layout": "c9b4679c1cdb4197f006a34322fce68cbc91a95843049a43e092e5bee024cd56"
+    },
+    {
+      "id": "sandbox-square",
+      "scene": "sandbox-square",
+      "imageset": "TrackPellePosition",
+      "sha256": {
+        "apple": "74c99da7184bd973a76ed0418946d0896ee221f6de2443847f3e4ca8ef2fea88",
+        "web": "c2432907b3c30e6aec90f0ddbe283d2cded06b44b79ce8a2b6b3a598b56d313a"
+      },
+      "layout": "3760e34684ce203213ead0a5d6688e1dd6a14e59e92bbedf1b7c96236c19f113"
+    },
+    {
+      "id": "forest-picnic",
+      "scene": "forest-picnic",
+      "imageset": "TrackMiettesEnSousBois",
+      "sha256": {
+        "apple": "b2e87ba8f71378e266b55eb2cb89d38c59113168b1b604839ceffada0b4c6789",
+        "web": "2a23607c21543f4fc88130d9014efc74b2e966551e450cd8e2fb733a76c5c386"
+      },
+      "layout": "bc1555db09786ccd430aff36f44d5984d41c96526337238c866c233fdcaa4277"
+    },
+    {
+      "id": "christmas-garden",
+      "scene": "christmas-garden",
+      "imageset": "TrackMonBeauDerapage",
+      "sha256": {
+        "apple": "b8ced7f9b487d11fb56d0990630c12dd085a7a44b8a89a06fec9f97883062c41",
+        "web": "7d57081e478fbc9b773686e70718f643c4d6502045a2ed5e71b967ed87187556"
+      },
+      "layout": "bc50509cd7ffd39384964372415ca6b3edcd44c914fdddac6114a2aea3c44a9a"
+    },
+    {
+      "id": "seau-express",
+      "scene": "sandbox-square",
+      "imageset": "TrackSeauExpress",
+      "sha256": {
+        "apple": "5c81994cd02f097a2d1a6f23db3655d5b5351cfac578af16f4fa082480a828c4",
+        "web": "a17f4d4e8cb1f43fb0c0e7dfe0ae6e205a6047b331427d0718e2398c40268445"
+      },
+      "layout": "9121c5b777798adf74ee0b1eb90025704ca09e9f602585c96b4997cfb5cae294"
+    },
+    {
+      "id": "grand-detour",
+      "scene": "forest-picnic",
+      "imageset": "TrackGrandDetour",
+      "sha256": {
+        "apple": "35ea374291e618c1ce72b129423eeed1079c3924ec6a6d88f5755575e6a810c9",
+        "web": "60f0d74385b55cb182c1b7e00027fb411f71b25fe962fcec40c13e7b3ad1e192"
+      },
+      "layout": "d4feee9341a751d9315f26378debae0925eeb25963c200924f383eba842c83c7"
+    },
+    {
+      "id": "etoile-polaire",
+      "scene": "christmas-garden",
+      "imageset": "TrackEtoilePolaire",
+      "sha256": {
+        "apple": "820c1f2098663c201dd65701c85a05f472dac69a9a7116f8b050507d9cd73d6a",
+        "web": "b13c814ea04054e9f83b67d7a33e69875710e28a0d091320dba25aabdbe46101"
+      },
+      "layout": "85b7cca56d51b608efceae99e50abf851c09227b0f9280131bde656c781ab78d"
+    }
+  ]
 }

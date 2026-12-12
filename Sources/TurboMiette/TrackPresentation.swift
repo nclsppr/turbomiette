@@ -3,7 +3,10 @@ import TurboMietteCore
 /// Selection copy stays with each circuit rather than with a menu index.
 extension BreakfastTrack {
     var artworkName: String {
-        switch id {
+        switch artworkID {
+        case "seau-express": "TrackSeauExpress"
+        case "grand-detour": "TrackGrandDetour"
+        case "etoile-polaire": "TrackEtoilePolaire"
         case "sandbox-square": "TrackPellePosition"
         case "forest-picnic": "TrackMiettesEnSousBois"
         case "christmas-garden": "TrackMonBeauDerapage"
@@ -60,16 +63,6 @@ extension BreakfastTrack {
         case "unicorn-bedroom": "Dévale la rampe jusqu’au tapis, traverse la maison de poupées et remonte sur la couette. Ici, même les peluches jugent tes trajectoires."
         case "garage-workshop": "Faufile-toi sous l’établi, franchis la rallonge et surveille la tache d’huile. La roue de secours ne compte pas comme raccourci."
         default: "La confiture colle, le café dérape et les règles font les ponts. Le petit-déjeuner est servi. Les excuses aussi."
-        }
-    }
-    var artworkDescription: String {
-        switch id {
-        case "sandbox-square": "Des voitures miniatures entre un seau, un râteau et une planche dans un square ensoleillé."
-        case "forest-picnic": "Une nappe à carreaux, un panier tressé et une racine à hauteur des roues en sous-bois."
-        case "christmas-garden": "Une allée enneigée et des petites voitures autour d’un sapin illuminé de guirlandes, rubans et boules."
-        case "unicorn-bedroom": "Dodo Rodéo : des voitures miniatures au pied d’un vrai lit d’enfant, deux rampes vers le sol et une maison de poupées à traverser."
-        case "garage-workshop": "Boucan au garage : de minuscules voitures au sol sous un établi d’adulte, parmi un vélo, une roue de secours et des outils."
-        default: "Tartines en cavale : de petites voitures sur une vraie table de cuisine, des règles-ponts, les tasses et la confiture, entourées de chaises et de meubles à taille humaine."
         }
     }
     var selectionTraits: [(symbol: String, label: String)] {

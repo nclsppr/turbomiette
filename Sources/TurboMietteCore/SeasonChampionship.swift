@@ -1,5 +1,4 @@
-/// The deck artwork uses its normal scene ID. The stage ID and signature identify
-/// the actual driving course, independently of its translated name.
+/// Gate geometry for the stage layout in its base scene.
 public struct SeasonGate: Codable, Equatable, Sendable {
     public let x, y, z, dx, dy, width: Double
 

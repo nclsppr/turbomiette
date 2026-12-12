@@ -1,29 +1,36 @@
-# Les circuits illustrés de TurboMiette
+# Six décors, neuf tracés
 
-Les trois illustrations de la Coupe de la maison ont été mises à jour le 8 septembre 2026 avec l’outil intégré `image_gen`, après l’ajout des portes obligatoires. Les images précédentes servent de cibles d’édition ; les [rendus natifs avec portes](References/README.md) donnent la position, l’axe et la couleur des nouvelles arches. La finition 3D acidulée héritée du logo approuvé est conservée.
+Les PNG montrent la scène sans bolides, portes ou parcours. Les cartes du jeu ajoutent le tracé en pointillés, trois portes numérotées et le damier d’arrivée. Les spéciales utilisent le même lieu avec leurs propres points de passage.
 
-| Circuit | Illustration | Accroche | Asset Xcode |
-| --- | --- | --- | --- |
-| **Tartines en cavale** | [tartines-en-cavale.png](tartines-en-cavale.png) | Ne débarrasse surtout pas. | `TrackTartinesEnCavale` |
-| **Dodo Rodéo** | [dodo-rodeo.png](dodo-rodeo.png) | Les licornes n’ont pas le permis. | `TrackDodoRodeo` |
-| **Boucan au garage** | [boucan-au-garage.png](boucan-au-garage.png) | Papa avait pourtant tout rangé. | `TrackBoucanAuGarage` |
-
-La Coupe en promenade ajoute trois affiches originales créées avec ImageGen. Chaque image associe les arches de course et les voitures miniatures à un objet jouable du circuit.
-
-| Circuit | Illustration | Passage |
+| Décor source | Carte en jeu | Spéciale de la Coupe des flocons |
 | --- | --- | --- |
-| Pelle Position | [Le square](sandbox-square.png) | Le seau, le râteau et la planche dans le bac à sable. |
-| Miettes en sous-bois | [Le pique-nique](forest-picnic.png) | La nappe à carreaux, le panier et la racine à franchir. |
-| Mon beau dérapage | [Le jardin de Noël](christmas-garden.png) | Le sapin éclairé et l’épingle au bord de la glace. |
+| [Cuisine](tartines-en-cavale.png) | [Tartines en cavale](../../../web/public/art/breakfast.webp) | — |
+| [Chambre](dodo-rodeo.png) | [Dodo Rodéo](../../../web/public/art/unicorn-bedroom.webp) | — |
+| [Garage](boucan-au-garage.png) | [Boucan au garage](../../../web/public/art/garage-workshop.webp) | — |
+| [Square](sandbox-square.png) | [Pelle Position](../../../web/public/art/sandbox-square.webp) | [Seau express](../../../web/public/art/seau-express.webp) |
+| [Sous-bois](forest-picnic.png) | [Miettes en sous-bois](../../../web/public/art/forest-picnic.webp) | [Le grand détour](../../../web/public/art/grand-detour.webp) |
+| [Jardin](christmas-garden.png) | [Mon beau dérapage](../../../web/public/art/christmas-garden.webp) | [Étoile polaire](../../../web/public/art/etoile-polaire.webp) |
 
-Les PNG opaques mesurent **1586 × 992 pixels** pour la cuisine et le garage, **1585 × 992 pixels** pour la chambre. Leurs copies Xcode sont identiques aux sources, sans recadrage, redimensionnement ni retouche manuelle. Les [prompts complets](prompts.json), [empreintes et références](generation-manifest.json) sont conservés. Huit appels intégrés ont produit trois premières éditions et cinq corrections ciblées des axes et badges.
+## Fabrication des décors
 
-La cuisine garde sa table de 240 × 110 cm, ses six chaises adultes, son frigo à côté des meubles de cuisine, ses deux assiettes et les deux franchissements de la fente. La chambre conserve le lit complet de 90 × 200 cm, la course au pied du lit, les deux rampes, l’armoire, le tapis et le tunnel de la maison de poupées. Le garage conserve l’établi de 220 cm, le vélo adulte, le pneu, l’huile et la passerelle sur la rallonge. Les voitures restent minuscules dans chaque illustration.
+Vue plongeante, lumière latérale, matières de jouets, fond bleu nuit. Conserver les objets qui permettent de situer le parcours et de comprendre son échelle. Les trois intérieurs reprennent les [illustrations de septembre](Archive/2026-09-08-checkpoints/README.md). Les extérieurs prennent pour références les [modèles du jeu](../../../web/public/models/tracks) rendus sans les repères de course et le garage pour la finition. Les [instructions de génération](prompts.json) décrivent les retouches avec `image_gen`.
 
-Chaque image montre les quatre repères : porte **1 jaune**, **2 cyan**, **3 rose**, puis **FIN jaune**. Les arches sont des accessoires miniatures posés sur la table, le sol ou le matelas. Les portes ne transforment pas les pointillés en route obligatoire : les trajectoires restent libres entre les franchissements.
+## Projection des parcours
 
-L’inspection compare les principaux repères, les quatre badges et les rapports d’échelle. La finition est plus riche que celle des maillages en course : façades moulurées, tissus plus détaillés, reflets et lumière travaillés. Les règles de cuisine restent réinterprétées en planchettes jointes. Les positions précises des pieds d’arche, angles, largeurs et bandes au sol gardent une approximation artistique ; ces images de sélection ne sont pas des plans de collision. Les maillages natifs reprennent exactement les plans de franchissement Core et font référence en course.
+Le [manifeste](generation-manifest.json) associe chaque parcours au décor, à son image Xcode et à ses empreintes. La caméra de chaque illustration est ajustée sur une toile de 1 600 × 1 000. Les quatre points de `corners` délimitent la surface jouable en partant du fond à gauche, dans le sens horaire. En cuisine, c’est la table, pas le carrelage. Le vecteur `rise` exprime le décalage en pixels pour un mètre de hauteur. Dans la chambre, chaque entrée de `anchors` associe une position en mètres (x, y, z) à un point de l’image (u, v), notamment aux extrémités des rampes. Les masques `occlusion` cachent les pointillés derrière les objets.
 
-`TrackSelectionArtwork.swift` affiche chaque image entière avec `scaledToFit`, en vignette et dans le grand aperçu actif. Les noms, descriptions et accroches restent du texte SwiftUI. `TrackPresentation.swift` associe les trois images à leurs circuits ; `BreakfastTrack.name` alimente aussi le HUD.
+Le [générateur Swift](../../../scripts/track-art.swift) échantillonne les parcours avec leur altitude. Les positions, directions et largeurs des portes proviennent du même moteur, via le catalogue WebAssembly. Le [projecteur](../../../scripts/track-projection.mjs) transforme les deux pieds et le centre de chaque passage. Aucun numéro de porte ne possède de coordonnées dessinées à la main. La perspective du décor reste une interprétation artistique. Si la géométrie d’un lieu évolue, vérifier son cadrage et ses points de calage avant de régénérer les cartes.
 
-Les trois rendus natifs utilisés pour guider la génération sont consultables avec leur protocole. [Références avec portes](References/README.md) Le manifeste original de la capture est conservé : deux changements ultérieurs de logique de tours, sans changement visuel, sont [documentés séparément](References/post-capture-logic-changes.json). Les illustrations précédant les portes sont dans [Archive/2026-09-08-pre-checkpoints](Archive/2026-09-08-pre-checkpoints/README.md) ; les anciens visuels aux proportions de diorama restent également [archivés](Archive/2026-09-08-diorama/README.md).
+## Régénérer depuis la racine du dépôt
+
+Utiliser Node 24, Swift 6.4.3 et le SDK WebAssembly correspondant, comme pour la [compilation web](../../../.github/workflows/web.yml). Sharp ne sert qu’à l’export et peut rester dans un dossier temporaire.
+
+```sh
+npm ci --prefix web
+outils="$(mktemp -d)"
+npm install --prefix "$outils" sharp@0.35.5
+NODE_PATH="$outils/node_modules" bash scripts/export-track-art.sh
+node web/scripts/check-track-art.mjs
+```
+
+L’export produit neuf JPEG de 1 536 × 960 pour Apple et neuf WebP de 1 280 × 800 pour le navigateur. La compilation du site contrôle les empreintes, le catalogue, les points de calage et la visibilité des repères. Vérifier aussi le rendu en [sélection et en spéciale](../../../docs/QA-TRACK-ILLUSTRATIONS.md).

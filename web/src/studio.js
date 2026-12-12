@@ -1,4 +1,5 @@
 import {preferences} from './race-settings.js';
+import {gameAssetURL} from './asset-url.js';
 
 const byId=id=>document.getElementById(id);
 const element=(name,value,className)=>{
@@ -30,6 +31,8 @@ export function previewDriver(driver) {
   byId('garage').style.setProperty('--pilot-color',driver.color);
 }
 
+export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
+
 // The tiny garage map follows the actual Swift course, including alternate
 // routes. Project the whole route at one scale, keeping its aspect ratio.
 export function previewCircuit(track,index,stage) {
@@ -38,8 +41,8 @@ export function previewCircuit(track,index,stage) {
   byId('track-name').textContent=circuit.name??circuit.title;
   byId('track-place').textContent=stage ? track.name+' · '+stage.laps+' tours' : track.subtitle;
   const image=byId('track-image');
-  const source='./art/'+track.id+'.webp';
-  if(image.getAttribute('src')!==source) {
+  const source=circuitArtwork(circuit.id);
+  if(image.src!==source) {
     image.onload=()=>animate(image,[{opacity:.55,transform:'scale(1.055)'},{opacity:1,transform:'none'}]);
     image.src=source;
   }

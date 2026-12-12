@@ -1,3 +1,4 @@
+import './check-track-art.mjs';
 import { access, readFile, stat } from 'node:fs/promises';
 const local = new URL('../public/', import.meta.url);
 const tracks = ['breakfast', 'unicorn-bedroom', 'garage-workshop', 'sandbox-square', 'forest-picnic', 'christmas-garden'];

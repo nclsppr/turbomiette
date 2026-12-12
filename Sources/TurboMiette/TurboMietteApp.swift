@@ -454,10 +454,13 @@ struct MainMenu: View {
             }
             HStack(alignment: .center, spacing: compact ? 20 : 32) {
                 VStack(alignment: .leading, spacing: compact ? 6 : 10) {
-                    TrackSelectionArtwork(track: chosenTrack).id(chosenTrack.id)
-                        .accessibilityIdentifier("track-artwork-\(chosenTrack.id)")
+                    TrackSelectionArtwork(track: chosenTrack).id(chosenTrack.artworkID)
+                        .accessibilityIdentifier("track-artwork-\(chosenTrack.artworkID)")
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.cyan.opacity(0.8), lineWidth: 3))
+                        .overlay(alignment: .topTrailing) {
+                            TrackArtworkZoomButton(track: chosenTrack).padding(6)
+                        }
                     HStack {
                         if !compact {
                             Text(L("0\(selectedTrack + 1) / \(chosenTrack.roomLabel)")).foregroundStyle(Palette.yellow)
