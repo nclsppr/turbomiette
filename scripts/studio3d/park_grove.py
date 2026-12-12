@@ -1,4 +1,5 @@
 """Orchard behind the sandbox bench. Core coordinates, millimetres."""
+from contextlib import nullcontext
 from math import cos, sin, tau
 from pathlib import Path
 from random import Random
@@ -78,7 +79,7 @@ def foliage(p, r, height, shade, fruit):
             shoot(q+Z*24, tangent*sign+Z*.49, 82, greens[4])
 
 
-def sapling(x, y, scale, spread, phase, lean, tone):
+def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
     origin = Vector((x,y,-59))
 
     def at(height):
@@ -147,8 +148,10 @@ def sapling(x, y, scale, spread, phase, lean, tone):
     groups += [(at(1431)+X*spread*143, 339*spread, 345*scale, tone+1, False),
                (at(1540)-X*spread*166-Y*77, 312*spread, 298*scale, tone+1, True),
                (at(1703)+Y*55, 247*spread, 252*scale, tone+2, False)]
-    for group in groups:
-        foliage(*group)
+    # Fruit moves with its leaves. Keep the nesting box fixed to the trunk.
+    with parts.pivot(pivot, at(800)) if pivot else nullcontext():
+        for group in groups:
+            foliage(*group)
 
 
 def blue_tit(feet, forward):
@@ -162,15 +165,18 @@ def blue_tit(feet, forward):
         parts.cord(orange, (feet+side*sign*12, body+side*sign*13), 5, 5, f)
         parts.bead(navy, body-f*54+side*sign*8, (11,9,56), 7, 4, -f+Z*.52+side*sign*.1)
     parts.bead(yolk, body, (42,48,59), 12, 7, f-Z*.33)
-    parts.bead(cream, head, (42,40,44), 13, 7)
-    parts.bead(blue, head+Z*17-f*6, (41,39,29), 12, 5)
-    parts.lathe(orange, head, [(13,35),(11,45),(0,62)],9,f)
+    with parts.pivot('LiveBird', head-Z*22-f*10):
+        parts.bead(cream, head, (42,40,44), 13, 7)
+        parts.bead(blue, head+Z*17-f*6, (41,39,29), 12, 5)
+        parts.lathe(orange, head, [(13,35),(11,45),(0,62)],9,f)
+        for sign in (-1,1):
+            d = side*sign
+            eye = head+(d*.76+f*.66)*37 + Z*4
+            parts.bead(navy, head+d*34+Z*5, (11,9,30), 8, 4, f)
+            parts.bead(ink, eye, (10,11,11), 9, 5)
+            parts.bead(cream, eye+Z*5+d*7+f*3, (3,3,3), 6, 3)
     for sign in (-1,1):
         d = side*sign
-        eye = head+(d*.76+f*.66)*37 + Z*4
-        parts.bead(navy, head+d*34+Z*5, (11,9,30), 8, 4, f)
-        parts.bead(ink, eye, (10,11,11), 9, 5)
-        parts.bead(cream, eye+Z*5+d*7+f*3, (3,3,3), 6, 3)
         wing = body+d*32-f*6
         parts.bead(blue, wing, (26,23,53), 12, 6, f+Z*.04)
         for i in range(2):
@@ -222,7 +228,7 @@ def nesting_box():
 
 
 sapling(208,3440,1.10,1.08,-.29,-84,2)
-sapling(2176,3378,1.13,1.02,.52,48,1)
+sapling(2176,3378,1.13,1.02,.52,48,1,'LiveBreezeA')
 sapling(3170,3451,.84,.91,-.76,99,2)
 nesting_box()
 

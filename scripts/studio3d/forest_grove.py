@@ -1,4 +1,5 @@
 """Chênes et chouette de la clairière nord. World dimensions in mm."""
+from contextlib import nullcontext
 from math import cos, sin, tau
 from pathlib import Path
 from random import Random
@@ -135,32 +136,42 @@ def owl(perch):
             x = (j-1+z*.5)*37
             center = perch+Vector((x,-87+x*x*.004,101-34*z))
             scene.bead(0xD68D44,center,(10,6,13),6,3)
-    start = {m:len(vertices) for m,(vertices,_) in scene.parts.items()}
     head = perch+Z*196-Y*9
-    scene.bead(russet,head,(121,96,98),14,8)
+    tilt = Matrix.Rotation(.173,3,'X') @ Matrix.Rotation(-.09,3,'Y')
+
+    def apply_tilt(start):
+        # Keep the original resting pose for both the folded wings and head.
+        for color,(vertices,_) in scene.parts.items():
+            for i in range(start.get(color,0),len(vertices)):
+                vertices[i] = head+tilt@(vertices[i]-head)
+
+    start = {m:len(vertices) for m,(vertices,_) in scene.parts.items()}
     for side in (-1,1):
         d = X*side
         scene.bead(wing,perch+d*88+Z*105,(36,61,83),8,5,Z-Y*.4)
         for j in range(3):
             feather = perch+d*101-Y*(43-18*j)+Z*(92-18*j)
             scene.bead(0x9E5436,feather,(19,21,36),7,4,Z-Y*.41)
-        scene.loft(wing,[
-            ring(head+d*68+Z*47,X*42,Y*39,8),
-            ring(head+d*81+Z*80,X*25,Y*29,8),
-            [head+d*108+Z*120]
-        ])
-        eye = head+d*46-Y*69-Z*6
-        scene.bead(cream,eye,(58,32,63),12,6)
-        scene.bead(0xD8762E,eye-Y*19,(42,19,44),10,5)
-        scene.bead(ink,eye-Y*26,(34,19,37),10,5)
-        scene.bead(0xFFFBE4,eye-Y*43-X*10+Z*8,(10,6,10),7,3)
-        scene.bead(cream,eye-Y*42+X*11-Z*12,(5,4,5),6,3)
-    beak = head-Y*104-Z*29
-    scene.loft(orange,[[beak-Z*29],ring(beak,X*18,Y*19,7),[beak+Z*16]])
-    tilt = Matrix.Rotation(.173,3,'X') @ Matrix.Rotation(-.09,3,'Y')
-    for color,(vertices,_) in scene.parts.items():
-        for i in range(start.get(color,0),len(vertices)):
-            vertices[i] = head+tilt@(vertices[i]-head)
+    apply_tilt(start)
+    with scene.pivot('LiveOwl', head-tilt@(Z*42)):
+        start = {m:len(vertices) for m,(vertices,_) in scene.parts.items()}
+        scene.bead(russet,head,(121,96,98),14,8)
+        for side in (-1,1):
+            d = X*side
+            scene.loft(wing,[
+                ring(head+d*68+Z*47,X*42,Y*39,8),
+                ring(head+d*81+Z*80,X*25,Y*29,8),
+                [head+d*108+Z*120]
+            ])
+            eye = head+d*46-Y*69-Z*6
+            scene.bead(cream,eye,(58,32,63),12,6)
+            scene.bead(0xD8762E,eye-Y*19,(42,19,44),10,5)
+            scene.bead(ink,eye-Y*26,(34,19,37),10,5)
+            scene.bead(0xFFFBE4,eye-Y*43-X*10+Z*8,(10,6,10),7,3)
+            scene.bead(cream,eye-Y*42+X*11-Z*12,(5,4,5),6,3)
+        beak = head-Y*104-Z*29
+        scene.loft(orange,[[beak-Z*29],ring(beak,X*18,Y*19,7),[beak+Z*16]])
+        apply_tilt(start)
 
 
 def acorns(p):
@@ -206,7 +217,10 @@ for x,y,h,palette,animal in trees:
     timber = choose(wood)
     phase = rand(0,tau)
     trunk(p,h,timber,lean,phase)
-    canopy(p,h,palette,lean,timber,phase)
+    # Sway above the owl's perch, keeping the bird independent of the canopy.
+    hinge = p+(Z+lean)*(.36*h)
+    with scene.pivot('LiveBreezeA', hinge) if animal > 0 else nullcontext():
+        canopy(p,h,palette,lean,timber,phase)
     if animal:
         perch_branch(p+(Z+lean)*387,animal,timber)
     elif y<4460:
@@ -218,5 +232,5 @@ for x,y,h,palette,animal in trees:
         limb(timber,[base,elbow,tip],[h*.027,h*.019,h*.009],6)
         cloud(tip, .077*h, green[palette], 1, phase+.32)
 
-assert min(p.y for vertices,_ in scene.parts.values() for p in vertices) > 2700
+assert min(p.y for vertices,_ in scene.batches() for p in vertices) > 2700
 scene.save()

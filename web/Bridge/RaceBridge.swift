@@ -23,9 +23,11 @@ private enum Session {
     static var engine: RaceEngine?
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
-    // 24 camera/race values, 27 per car, 5 audio/event values, 2 player bearings.
+    static let surfaces = SurfaceKind.allCases
+    // Keep every existing offset. Append one road material per local player
+    // after the 24 race values, 27 per car, 5 audio/event values and 2 bearings.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -118,6 +120,7 @@ private struct BrowserTrack: Encodable {
 }
 
 private struct BrowserCatalog: Encodable {
+    let surfaces = SurfaceKind.allCases.map(\.rawValue)
     let modes = RaceMode.allCases.map(\.rawValue) + ["grandPrix", "season", "special"]
     let season = SeasonChampionship.current
     let grandPrix = GrandPrixChapter.all
@@ -402,10 +405,16 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         out[soundIndex + 3] = 0
     }
     out[soundIndex + 4] = Double(secondEvents)
+    out[soundIndex + 8] = .nan
     for index in 0..<(secondID == nil ? 1 : 2) {
         let car = e.racers[index]
         let direction = e.guidanceTarget(for: car) - car.position
         out[soundIndex + 5 + index] = atan2(direction.y, direction.x)
+        var material = car.surface
+        if material == .table, e.track.id == "unicorn-bedroom", UnicornBedroomLayout.bed.contains(car.position) {
+            material = .cloth
+        }
+        out[soundIndex + 7 + index] = Double(Session.surfaces.firstIndex(of: material) ?? 0)
     }
     return out
 }

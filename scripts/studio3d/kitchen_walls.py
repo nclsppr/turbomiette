@@ -180,15 +180,16 @@ def utensil_rail(w):
     xs = [-122 + 34*i for i in range(11)]
     depths = [112,136,157,144,122,152,168,142,120,143,128]
     heights = [356,321,286,251,216,181,146,111,76,41,6,-29,-64,-99,-109,-125]
-    for row,(high,low) in enumerate(zip(heights,heights[1:])):
-        for j in range(len(xs)-1):
-            color = (white,blush,red)[row%2+j%2] if row<13 else (red,cream)[row%2]
-            def point(i,z):
-                fold = (356-z)/481
-                return w.p(xs[i]+fold*12,z+fold*(depths[i]-135)*.24,
-                           137+(depths[i]-137)*(.3+.7*fold))
-            scene.tile(color,[point(j,low),point(j+1,low),
-                              point(j+1,high),point(j,high)])
+    with scene.pivot('LiveTowel', w.p(48,343,104)):
+        for row,(high,low) in enumerate(zip(heights,heights[1:])):
+            for j in range(len(xs)-1):
+                color = (white,blush,red)[row%2+j%2] if row<13 else (red,cream)[row%2]
+                def point(i,z):
+                    fold = (356-z)/481
+                    return w.p(xs[i]+fold*12,z+fold*(depths[i]-135)*.24,
+                               137+(depths[i]-137)*(.3+.7*fold))
+                scene.tile(color,[point(j,low),point(j+1,low),
+                                  point(j+1,high),point(j,high)])
 
 
 utensil_rail(east)

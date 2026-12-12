@@ -271,7 +271,18 @@ def manometer(w,x,z):
             return x+r*cos(a)-t*sin(a), z+r*sin(a)+t*cos(a)
         r, t = (115,6) if i%3==0 else (141,3)
         w.shape(cherry if i<9 else navy,90,[at(r,-t),at(161,-t),at(161,t),at(r,t)])
-    w.shape(coral,92,[(x-51,z-31),(x-25,z-61),(x+111,z+97)])
+    with parts.pivot('LiveNeedle', w.point(x,z,92)):
+        # Raised enamel pointer, balanced about the same spindle as the cap.
+        def pointer(r,t):
+            return x+.753*r-.658*t, z+.658*r+.753*t
+        rim = [pointer(r,t) for r,t in ((-73,-13),(0,-19),(148,0),(0,19),(-73,13))]
+        parts.loft(ink,[[w.point(a,b,d) for a,b in rim] for d in (92,96)])
+        w.shape(ink,96,rim)
+        w.shape(coral,97,[pointer(r,t) for r,t in ((-69,-10),(0,-15),(138,0),(0,15),(-69,10))])
+        w.shape(cream,98,[pointer(25,6),pointer(86,3),pointer(25,10)])
+        a,b = pointer(-55,0)
+        w.disk(ink,a,b,98,8,12)
+        w.disk(amber,a,b,99,5,12)
     w.knob(navy,x,z,94,[(28,0),(28,8),(20,13),(0,13)],24)
     w.disk(chrome,x,z,109,14)
     w.paint(sea,x,z-86,91,92,17,8)

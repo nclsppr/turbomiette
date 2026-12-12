@@ -190,9 +190,8 @@ def snowman(base):
     for offset in (-15,0,15):
         p = base+fringe*142+Z*171+across*(38+offset)
         parts.cord(cranberry,[p,p-Z*21+across*5+fringe*7],6,5,across)
-    # One mitten waves towards the far corner.
-    for sign in (-1,1):
-        shoulder = base+right*(sign*91)+Z*277
+    # Keep the shoulder inside the snowball when the mitten waves.
+    def arm(shoulder, sign):
         elbow = base+right*(sign*170)+Z*295
         up = (right*(sign*.58)+Z*(1 if sign<0 else -.72)+front*.21).normalized()
         wrist = elbow+up*(83 if sign<0 else 56)
@@ -201,6 +200,11 @@ def snowman(base):
         parts.bead(ribbon,wrist+up*37,(29,27,36),10,6,up)
         thumb = up.cross(front)*sign
         parts.bead(cranberry,wrist+up*27+thumb*23,(12,13,22),8,4,up+thumb*.59)
+
+    shoulder = base-right*91+Z*277
+    with parts.pivot('LiveMitten', shoulder):
+        arm(shoulder, -1)
+    arm(base+right*91+Z*277, 1)
 
 
 def bunny(base):
@@ -211,20 +215,22 @@ def bunny(base):
     head = base+Z*125+front*13
     parts.bead(powder,body,(70,70,69),13,8)
     parts.bead(snow,body-front*64,(26,26,26),8,5)
-    parts.bead(snow,head,(66,66,63),16,9)
     parts.lathe(mint,base+Z*94,[(50,-11),(67,-8),(70,1),(66,12),(50,13)],15)
     parts.bead(gold,base+Z*89+front*68,(12,12,12),9,5)
     for sign in (-1,1):
-        up = (Z+right*(sign*.46)-front*.23).normalized()
-        ear = head+right*(sign*18)+up*(91+sign*7)
-        parts.bead(snow,ear,(21,21,59),10,6,up)
-        parts.bead(peach,ear+front*17,(10,10,43),8,5,up)
         parts.bead(snow,base+Z*17+front*35+right*(sign*45),(25,32,18),8,5)
-    face(head,front,66)
-    parts.bead(0x9E515D,head+front*66,(8,6,5),8,5,front)
-    for sign in (-1,1):
-        parts.cord(coal,[head+front*66-Z*4,head+front*65-Z*9+right*(sign*6),
-                         head+front*65-Z*7+right*(sign*12)],1.9,5,front)
+    with parts.pivot('LiveRabbit', head):
+        parts.bead(snow,head,(66,66,63),16,9)
+        for sign in (-1,1):
+            up = (Z+right*(sign*.46)-front*.23).normalized()
+            ear = head+right*(sign*18)+up*(91+sign*7)
+            parts.bead(snow,ear,(21,21,59),10,6,up)
+            parts.bead(peach,ear+front*17,(10,10,43),8,5,up)
+        face(head,front,66)
+        parts.bead(0x9E515D,head+front*66,(8,6,5),8,5,front)
+        for sign in (-1,1):
+            parts.cord(coal,[head+front*66-Z*4,head+front*65-Z*9+right*(sign*6),
+                             head+front*65-Z*7+right*(sign*12)],1.9,5,front)
 
 
 snowman(ground(-421,1436))
@@ -247,6 +253,7 @@ bulbs = (0xFFF2A5, 0xFF3B52, 0x28FFD1, 0xFFBD2F)
 def string_lights():
     """Party lights over the outer bank, always behind the skating gear."""
     posts = []
+    strands = ([], [])
     for x,y,h in ((4863,429,420),(4921,1258,537),(4852,2207,395)):
         foot = ground(x,y)
         top = foot+Z*h
@@ -262,9 +269,12 @@ def string_lights():
         parts.cord(0x263448,curve,4.5,5)
         for i,p in enumerate(curve[1:-1]):
             parts.lathe(brass,p,[(13,-17),(13,1),(8,6),(0,6)],7)
-            parts.lathe(bulbs[(i+k*2)%4],p,
-                        [(0,-68),(15,-62),(21,-49),(20,-34),(10,-16)],9)
+            strands[i%2].append((p,bulbs[(i+k*2)%4]))
             parts.bead(vanilla,p-X*18+Z*(-39)-Y*5,(5,5,8),5,3)
+    for name,lamps in zip(('LiveLightsA','LiveLightsB'),strands):
+        with parts.pivot(name,posts[1]):
+            for p,color in lamps:
+                parts.lathe(color,p,[(0,-68),(15,-62),(21,-49),(20,-34),(10,-16)],9)
 
 
 string_lights()
@@ -306,7 +316,7 @@ for stem in [
 
 # Include even the buried edges in the clearances. Coordinates are rounded
 # outwards from the existing ice bank and both skates, in the same frame.
-for vertices,_ in parts.parts.values():
+for vertices,_ in parts.batches():
     for x,y,z in vertices:
         assert not (0 <= x <= 3500 and 0 <= y <= 2800), (x,y,z)
         assert not (3480 <= x <= 4780 and 472 <= y <= 2167), (x,y,z)

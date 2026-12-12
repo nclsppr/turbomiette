@@ -34,6 +34,20 @@ Le square et la forêt gardent leurs arbres d’origine en réserve. Le remplace
 
 Le contrôle des fichiers décode les triangles après compression et vérifie leur dégagement par rapport aux trois terrains extérieurs, à l’étang et aux patins. Le calcul de lumière prolonge chaque sol extérieur par une surface à 14 pixels par unité de jeu. Elle se fond dans le sol distant et partage le même atlas et le même appel de dessin que la piste.
 
+## Animation et contact au sol
+
+Les neuf ensembles portent 19 pivots `Live` définis en millimètres autour des points d’appui réels. Le générateur Blender place chaque groupe sous un objet vide. Les deux exports conservent son origine et son nom. Les formules se trouvent dans `web/src/scenery-motion.js` et dans `SceneryMotion` de `RaceWorld.swift`. Les hélices tournent autour des axes inclinés de leurs supports. Les têtes des animaux pivotent indépendamment des pattes. Les deux guirlandes possèdent chacune deux groupes d’ampoules. Seule leur émission varie.
+
+La pause fige ces animations et le réglage de réduction des mouvements restaure les poses de repos. La neige disparaît en qualité allégée sur le Web. Sur Apple, trois maillages la cantonnent à la périphérie du jardin sur appareil. Elle est désactivée sur simulateur. En économie d’énergie ou en cas de pression thermique, les mouvements de décor s’arrêtent sur Apple.
+
+Le moteur transmet le sol déjà calculé pour chacun des deux joueurs. Le rendu peut ainsi distinguer la neige de la glace et la nappe de la terre. Les particules gardent le matériau reçu à leur émission. La réception d’un saut déclenche une projection sur les deux roues. Ces effets sont indépendants du calcul des trajectoires et de l’adhérence.
+
+Après une modification, reconstruire le moteur WebAssembly et lancer `npm --prefix web test` pour vérifier les deux pilotes, les sols et les atterrissages. `node web/scripts/check-assets.mjs` vérifie les pivots, le retour au repos, la neige et la séparation des ampoules. Les triangles décodés sont testés à plusieurs instants du mouvement.
+
+## Suivi du travail graphique
+
+La passe sur les murs et les lisières est intégrée depuis la PR 16. Les mouvements de décor et les projections de roues sont intégrés dans la passe suivante. Pour la suite, vérifier d’abord les résultats de la CI et les captures disponibles. Les priorités restantes sont les finitions des carrosseries et des pilotes vus de près, la cohérence des reflets entre les matières, puis la fluidité sur appareil et le confort en mouvement réduit. Vérifier les six circuits et les trois spéciales en conservant la même géométrie de course. Conserver les liens vers les résultats de validation et actualiser cette section à chaque livraison.
+
 ## Reproduire les exports
 
 L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.

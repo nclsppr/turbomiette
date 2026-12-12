@@ -196,6 +196,7 @@ def wreath():
 def lights():
     # Keep the cord just under the truss, in four shallow arcs. The two
     # bulb paints are flagged as emissive for both packagers at save time.
+    strands = ([], [])
     for i in range(5):
         x = (i-2)*335
         nail(point(x,3062,896),11)
@@ -208,8 +209,12 @@ def lights():
         for j in range(1,10,2):
             p = points[j]
             parts.lathe(brass,p,[(9,-19),(11,-16),(11,-11),(7,-8),(7,1),(0,3)],7)
-            parts.lathe(candle if (j//2+i)%2 else honey,p,
-                        [(0,-55),(11,-50),(15,-40),(14,-29),(8,-17)],10)
+            strands[(j//2+i)%2].append(p)
+    # Leave the star and the door's fanlight lit continuously.
+    for name,color,positions in zip(('LiveLightsA','LiveLightsB'),(honey,candle),strands):
+        with parts.pivot(name,point(0,3020,830)):
+            for p in positions:
+                parts.lathe(color,p,[(0,-55),(11,-50),(15,-40),(14,-29),(8,-17)],10)
 
 
 def chimney():

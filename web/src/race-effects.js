@@ -3,13 +3,28 @@ import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
 
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
+// Small, unlit chips in world units. The palette and proportions belong to
+// each particle, so a leaf stays a leaf even as the tire reaches the cloth.
+function debris(a,b,life,rise,spread,size,length,thickness,flutter=0) {
+  return {tones:[new T.Color(a),new T.Color(b)],life,rise,spread,size,length,thickness,flutter};
+}
 const surfaces = {
-  breakfast:          {tones:[0xffcd6f,0xdb8d42],life:.34,rise:.082,spread:.33,size:.027,length:1.2,thickness:.8},
-  'unicorn-bedroom':  {tones:[0xffdfff,0xc3b5f7],life:.41,rise:.107,spread:.25,size:.023,length:1.8,thickness:.5},
-  'garage-workshop':  {tones:[0xa1b6cb,0xffcf79],life:.21,rise:.054,spread:.44,size:.014,length:3.3,thickness:.75},
-  'sandbox-square':   {tones:[0xf6bf65,0xffe6a3],life:.26,rise:.068,spread:.48,size:.021,length:1,thickness:.88},
-  'forest-picnic':    {tones:[0xdeb05b,0xacc964],life:.42,rise:.122,spread:.37,size:.036,length:1.6,thickness:.24},
-  'christmas-garden': {tones:[0xf6faff,0xbedaff],life:.49,rise:.138,spread:.28,size:.033,length:1,thickness:.86}
+  toast:  debris(0xffcd6f,0xdb8d42,.34,.082,.33,.027,1.2,.8),
+  cloth:  debris(0xffdfff,0xc3b5f7,.41,.107,.25,.020,2.1,.42,.025),
+  metal:  debris(0xa1b6cb,0xffcf79,.21,.054,.44,.014,3.3,.75),
+  sand:   debris(0xf6bf65,0xffe6a3,.26,.068,.48,.021,1,.88),
+  earth:  debris(0xdeb05b,0xacc964,.42,.122,.37,.036,1.6,.24,.048),
+  snow:   debris(0xf6faff,0xbedaff,.49,.138,.28,.033,1,.86,.021),
+  ice:    debris(0xb8edff,0xeaffff,.28,.091,.53,.019,2,.48),
+  wood:   debris(0xd89a54,0xffdaa1,.23,.053,.29,.014,1.8,.56),
+  ruler:  debris(0xffed9a,0xffcd5a,.19,.040,.24,.012,1.3,.66),
+  jam:    debris(0xe82f62,0x971440,.32,.108,.27,.030,.93,1.14),
+  coffee: debris(0x854020,0xdd8f47,.27,.103,.38,.023,.87,1.3),
+  oil:    debris(0x3c415c,0x63759c,.24,.074,.31,.024,.98,1.25)
+};
+const baseSurface = {
+  breakfast:'toast','unicorn-bedroom':'wood','garage-workshop':'metal',
+  'sandbox-square':'sand','forest-picnic':'earth','christmas-garden':'snow'
 };
 
 // Keep high contrast against both the snow and the dark garage. Only repaint a
@@ -97,68 +112,92 @@ function wheelDust(scene,state,light) {
     new T.MeshBasicMaterial({toneMapped:false}),capacity);
   mesh.name = 'Tire debris'; mesh.frustumCulled = false; mesh.visible = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  const surface=surfaces[state.track];
-  const tones=surface.tones.map(rgb=>new T.Color(rgb));
+  const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
-  mesh.setColorAt(0,tones[0]);
+  mesh.setColorAt(0,ground.tones[0]);
   mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   scene.add(mesh);
   const pool = Array.from({length:capacity},()=>({age:1,life:0}));
+  const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
   const temp = new T.Object3D();
-  let next = 0, clock = 0, side = 1;
+  let next=0, clock=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
     if (hide) {
-      if (mesh.visible) for (const grain of pool) grain.age=1;
-      mesh.visible = false;
+      if (mesh.visible) for (const grain of pool) grain.life=0;
+      for(const axle of axles) { axle.airborne=false; axle.speed=null; }
+      mesh.visible=false;
+      mesh.count=clock=0;
       return;
     }
-    clock -= dt;
-    if (clock <= 0 && state.phase === 'racing') {
-      clock = low ? .08 : .04;
-      side *= -1;
-      for (let i=0; i<(state.duel ? 2 : 1); i++) {
-        const p = state.racers[i];
-        if (p.finished || p.falling || p.eliminated || p.speed<80) continue;
-        if (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160) continue;
-        const c=Math.cos(p.heading), s=Math.sin(p.heading);
-        if(p.jumpHeight<.02) {
-          const g=pool[next++ % capacity], spread=surface.spread*(1+Math.min(.6,Math.abs(p.drift)));
-          g.age=0; g.life=surface.life; g.power=false;
-          g.x=p.x/100-.18*c+side*.12*s; g.z=-p.y/100+.18*s+side*.12*c;
-          g.y=p.height+.015; g.vx=-.36*c+spread*s*side; g.vz=.36*s+spread*c*side;
-          g.h=surface.rise*(.6+(next%4)*.17); g.size=surface.size;
-          g.tone=tones[(next+i)%2];
-        }
-        if(p.boosting) {
-          const g=pool[next++ % capacity];
-          g.age=0;g.life=.22;g.power=true;g.heading=p.heading;
-          g.x=p.x/100-.32*c+side*.08*s;g.z=-p.y/100+.32*s+side*.08*c;
-          g.y=p.height+.09;g.vx=-.67*c;g.vz=.67*s;g.h=.022;
-          g.tone=plume[side<0?0:1];
+    if (!(dt>0) || !Number.isFinite(dt) || state.paused) return;
+    const budget = low ? 20 : capacity;
+    for(let i=budget;i<limit;i++)pool[i].life=0;
+    limit=budget;
+    clock-=dt;
+    const rolling=clock<=0 && state.phase==='racing';
+    if(rolling) { clock=low ? .08 : .04; side*=-1; }
+    for(let i=0;i<axles.length;i++) {
+      const p=state.racers[i], axle=axles[i];
+      if(state.phase!=='racing' || p.finished || p.falling || p.eliminated || p.rescueLift>0) {
+        axle.airborne=false; axle.speed=null; continue;
+      }
+      const airborne=p.jumpHeight>=.02, landing=axle.airborne && !airborne;
+      const acceleration=Math.min(1,Math.abs(p.speed-(axle.speed??p.speed))/(dt*500));
+      axle.airborne=airborne;
+      axle.speed=p.speed;
+      if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
+      const c=Math.cos(p.heading),s=Math.sin(p.heading);
+      if(!airborne) {
+        const surface=surfaces[p.surface]??ground;
+        const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
+        // A touchdown lifts a short fan from both tires, even between emission ticks.
+        const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
+        for(let n=0;n<grains;n++) {
+          const g=pool[next++ % limit],wheel=(n%2?-side:side);
+          const spin=next*2.399963, variance=Math.sin(spin);
+          const spread=surface.spread*(1+force*.65+.16*variance);
+          const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
+          g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
+          g.x=p.x/100-.18*c+wheel*.146*s; g.z=-p.y/100+.18*s+wheel*.146*c;
+          g.y=p.height+.026-.18*Math.sin(p.pitch??0);
+          g.vx=-back*c+spread*s*wheel; g.vz=back*s+spread*c*wheel;
+          g.h=surface.rise*(.76+force*.52+.21*variance);
+          g.size=surface.size*(.9+.18*variance+.16*force);
+          g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
+          g.spin=spin; g.heading=p.heading;
         }
       }
+      if(rolling && p.boosting) {
+        const g=pool[next++ % limit];
+        g.age=0;g.life=.22;g.power=true;g.heading=p.heading;
+        g.x=p.x/100-.32*c+side*.08*s;g.z=-p.y/100+.32*s+side*.08*c;
+        g.y=p.height+.09;g.vx=-.67*c;g.vz=.67*s;g.h=.022;
+        g.tone=plume[side<0?0:1];
+      }
     }
-    let count = 0;
-    for (const g of pool) {
-      if (g.age>=g.life) continue;
+    let count=0;
+    for(const g of pool) {
+      if(g.age>=g.life) continue;
       g.age+=dt;
       const t=g.age/g.life;
-      if (t>=1) continue;
-      temp.position.set(g.x+g.vx*g.age,g.y+4*t*(1-t)*g.h,g.z+g.vz*g.age);
+      if(t>=1)continue;
+      const distance=g.age*(g.power?1:1-.32*t),arc=4*t*(1-t);
+      const flutter=g.power?0:g.surface.flutter*arc*Math.sin(g.spin+8*t);
+      temp.position.set(g.x+g.vx*distance+flutter,g.y+arc*g.h,g.z+g.vz*distance);
       if(g.power) {
         temp.rotation.set(0,g.heading,0);
         temp.scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
         const size=g.size*(1-t*t);
-        temp.rotation.set(t*4,0,t*3);
-        temp.scale.set(size*surface.length,size*surface.thickness,size);
+        temp.rotation.set(g.spin+t*4,g.heading+g.spin,t*3+12*flutter);
+        temp.scale.set(size*g.surface.length,size*g.surface.thickness,size);
       }
       temp.updateMatrix();
       mesh.setColorAt(count,g.tone);
       mesh.setMatrixAt(count++,temp.matrix);
     }
-    mesh.count = count; mesh.visible = count>0;
-    if (count) mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
+    mesh.count=count; mesh.visible=count>0;
+    if(count)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
   };
 }
 

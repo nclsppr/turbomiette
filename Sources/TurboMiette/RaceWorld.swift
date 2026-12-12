@@ -11,7 +11,9 @@ final class RaceWorld {
     var showGhost = true
     var braking = [false, false]
     private var ghostCar: Entity?
-    var reduceMotion = false
+    var reduceMotion = false {
+        didSet { if reduceMotion { scenery?.reset() } }
+    }
     var cameraMode: RaceCameraMode = .overview
     private(set) var effectiveCameraMode: RaceCameraMode = .overview
     private var cockpitCamera = RaceCockpitCamera()
@@ -45,6 +47,7 @@ final class RaceWorld {
     private var shadows: [String: Entity] = [:]
     private var kitchenAmbience: KitchenAmbience?
     private var liquidAmbience: LiquidAmbience?
+    private var scenery: SceneryMotion?
     private var thermalElapsed = 1.0
     private var conserveEffects = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
     private var rescueMarkers: [String: Entity] = [:]
@@ -107,6 +110,7 @@ final class RaceWorld {
         #else
         StudioLighting.configureFinish(root: root, camera: camera)
         #endif
+        scenery = SceneryMotion(table: table, enclosure: firstPersonTrack, track: engine.track)
         resize(size: CGSize(width: 1180, height: 780), engine: engine)
     }
 
@@ -211,6 +215,7 @@ final class RaceWorld {
         thermalElapsed += dt
         if thermalElapsed >= 1 {
             thermalElapsed = 0
+            scenery?.samplePowerMode()
             let state = ProcessInfo.processInfo.thermalState
             let conserve = state == .serious || state == .critical
             if conserve != conserveEffects {
@@ -230,6 +235,8 @@ final class RaceWorld {
         kitchenAmbience?.update(dt: dt)
         liquidAmbience?.update(dt: dt, racers: engine.racers, paused: engine.paused, reduceMotion: reduceMotion || conserveEffects)
         selectCameraMode()
+        scenery?.update(dt: dt, paused: engine.paused, reduced: reduceMotion || conserveEffects,
+                        cockpit: effectiveCameraMode == .cockpit)
         updateProjection(engine: engine, dt: dt)
         if effectiveCameraMode == .cockpit, let player = engine.player {
             let recoveryCount = engine.recoveryCount(for: player.id)
@@ -427,6 +434,215 @@ final class RaceWorld {
         return false
     }
 
+}
+
+/// Cosmetic only. USDZ groups use the same local pivots as the Web models.
+/// Capture both layers once, even when the room cutaway hides the enclosure.
+@MainActor
+private final class SceneryMotion {
+    private enum Joint: String {
+        case breezeA = "LiveBreezeA", breezeB = "LiveBreezeB"
+        case wheelA = "LivePinwheelA", wheelB = "LivePinwheelB"
+        case owl = "LiveOwl", bird = "LiveBird", rabbit = "LiveRabbit", mitten = "LiveMitten"
+        case curtainA = "LiveCurtainA", curtainB = "LiveCurtainB"
+        case mobile = "LiveMobile", towel = "LiveTowel", needle = "LiveNeedle"
+    }
+    private struct Part {
+        let entity: Entity
+        let rest: simd_quatf
+        let joint: Joint
+    }
+    private struct Garland {
+        let entity: Entity
+        let alternate: Bool
+        let levels: [ModelComponent]
+    }
+
+    private var parts: [Part] = []
+    private var strings: [Garland] = []
+    private var snow: [ModelEntity] = []
+    private var level = -1
+    private var time: Float = 0
+    private var lowPower = false
+    private let wheelA = simd_normalize(SIMD3<Float>(0.767292, 0.264906, 0.584028))
+    private let wheelB = simd_normalize(SIMD3<Float>(-0.763936, 0.265683, -0.588060))
+    private let arm = simd_normalize(SIMD3<Float>(0.8473, 0, 0.5312))
+
+    init(table: Entity, enclosure: Entity?, track: BreakfastTrack) {
+        collect(table)
+        if let enclosure { collect(enclosure) }
+        #if !targetEnvironment(simulator)
+        if track.id == "christmas-garden", table.findEntity(named: "winter-edge") != nil {
+            makeSnow(in: table, width: Float(track.size.x) * 0.01, depth: Float(track.size.y) * 0.01)
+        }
+        #endif
+    }
+
+    private func collect(_ entity: Entity, strand: Bool? = nil) {
+        var alternate = strand
+        if let joint = Joint(rawValue: entity.name) {
+            parts.append(Part(entity: entity, rest: entity.orientation, joint: joint))
+        } else if entity.name == "LiveLightsA" || entity.name == "LiveLightsB" {
+            alternate = entity.name == "LiveLightsB"
+        }
+        if let alternate, let model = entity.components[ModelComponent.self] {
+            // Cache discrete levels on the clone, leaving the shared USDZ
+            // template, the other strand and fixed lamps untouched.
+            var levels: [ModelComponent] = []
+            for step in 0..<16 {
+                let intensity = 0.72 + Float(step) * (0.28 / 16)
+                var variant = model
+                variant.materials = model.materials.map { source in
+                    if var bulb = source as? PhysicallyBasedMaterial {
+                        bulb.emissiveIntensity *= intensity
+                        return bulb
+                    }
+                    #if targetEnvironment(simulator)
+                    if var bulb = source as? UnlitMaterial {
+                        let tint = CGFloat(intensity)
+                        bulb.color.tint = TMNativeColor(red: tint, green: tint, blue: tint, alpha: 1)
+                        return bulb
+                    }
+                    #endif
+                    return source
+                }
+                levels.append(variant)
+            }
+            levels.append(model)
+            strings.append(Garland(entity: entity, alternate: alternate, levels: levels))
+        }
+        for child in entity.children { collect(child, strand: alternate) }
+    }
+
+    func samplePowerMode() {
+        #if os(iOS) || os(macOS)
+        lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        #endif
+    }
+
+    func reset() {
+        guard time > 0 else { return }
+        time = 0
+        level = -1
+        for part in parts { part.entity.orientation = part.rest }
+        for strand in strings { strand.entity.components.set(strand.levels[16]) }
+        for layer in snow { layer.isEnabled = false }
+    }
+
+    func update(dt: Double, paused: Bool, reduced: Bool, cockpit: Bool) {
+        guard !reduced, !lowPower else { reset(); return }
+        guard !paused, dt > 0, dt.isFinite else { return }
+        time += Float(min(dt, 0.1))
+        let t = time
+        let breezeA = sin(1.7 * t) + 0.32 * sin(3.43 * t)
+        let breezeB = sin(1.7 * t + 1.12) + 0.32 * sin(3.43 * t + 0.7)
+        let x: SIMD3<Float> = [1, 0, 0], y: SIMD3<Float> = [0, 1, 0], z: SIMD3<Float> = [0, 0, 1]
+        for part in parts {
+            let turn: simd_quatf
+            switch part.joint {
+            case .breezeA, .breezeB:
+                let second = part.joint == .breezeB
+                let phase: Float = second ? 1.12 : 0
+                turn = simd_quatf(angle: 0.012 * sin(1.4 * t + phase), axis: x)
+                    * simd_quatf(angle: 0.028 * (second ? breezeB : breezeA), axis: z)
+            case .wheelA:
+                turn = simd_quatf(angle: 2.15 * t + 0.7 * sin(0.86 * t), axis: wheelA)
+            case .wheelB:
+                turn = simd_quatf(angle: 1.72 * t + 0.56 * sin(1.16 * t), axis: wheelB)
+            case .owl:
+                turn = simd_quatf(angle: 0.50 * tanh(2.3 * sin(1.07 * t)), axis: y)
+                    * simd_quatf(angle: 0.075 * sin(3.1 * t), axis: x)
+            case .bird:
+                turn = simd_quatf(angle: 0.39 * tanh(3 * sin(2.51 * t)), axis: y)
+                    * simd_quatf(angle: 0.075 * sin(5.2 * t), axis: x)
+            case .rabbit:
+                turn = simd_quatf(angle: 0.22 * sin(1.29 * t), axis: y)
+            case .mitten:
+                turn = simd_quatf(angle: 0.16 * sin(2.27 * t), axis: arm)
+            case .curtainA, .curtainB:
+                guard cockpit else { continue }
+                let breeze = part.joint == .curtainA ? breezeA : breezeB
+                turn = simd_quatf(angle: max(-0.06, min(0, -0.023 * (1 + breeze))), axis: x)
+            case .mobile:
+                guard cockpit else { continue }
+                turn = simd_quatf(angle: 0.12 * sin(2.42 * t), axis: z)
+            case .towel:
+                guard cockpit else { continue }
+                turn = simd_quatf(angle: 0.066 * breezeA, axis: z)
+            case .needle:
+                guard cockpit else { continue }
+                turn = simd_quatf(angle: 0.155 * sin(3.2 * t) + 0.047 * sin(8.42 * t), axis: x)
+            }
+            part.entity.orientation = part.rest * turn
+        }
+
+        if !strings.isEmpty {
+            let next = Int((8 + 8 * cos(1.95 * t)).rounded())
+            if next != level {
+                for strand in strings {
+                    strand.entity.components.set(strand.levels[strand.alternate ? 16 - next : next])
+                }
+                level = next
+            }
+        }
+        for (i, layer) in snow.enumerated() {
+            let k = Float(i)
+            let phase = (t * (0.076 + 0.031 * k) + k / 3).truncatingRemainder(dividingBy: 1)
+            layer.position = [0.33 * sin(t * 0.74 + 2 * k), 5 - 10 * phase, 0.17 * sin(t * 0.87 + k)]
+            // Fade each batch at its wrap so distant flakes never pop in unison.
+            let opacity = min(1, min(phase, 1 - phase) * 10) * 0.8
+            layer.components.set(OpacityComponent(opacity: opacity))
+            if !layer.isEnabled { layer.isEnabled = true }
+        }
+    }
+
+    /// Three drifting meshes, with no particle entities or per-frame geometry.
+    private func makeSnow(in table: Entity, width: Float, depth: Float) {
+        var seed: UInt32 = 127
+        func random() -> Float {
+            seed = 1664525 &* seed &+ 1013904223
+            return Float(seed >> 8) / 16777216
+        }
+        let material = UnlitMaterial(color: TMNativeColor(red: 0.91, green: 0.96, blue: 1, alpha: 1))
+        let faces: [UInt32] = [0, 2, 4, 1, 4, 2, 0, 4, 3, 1, 3, 4,
+                               0, 5, 2, 1, 2, 5, 0, 3, 5, 1, 5, 3]
+        for _ in 0..<3 {
+            var points: [SIMD3<Float>] = [], triangles: [UInt32] = []
+            // Keep the entire batch beyond the racing surface even at peak drift,
+            // so no flake can pass through the driver's eyes or cover a gate.
+            for i in 0..<64 {
+                let distance = 1.85 + random() * 2.15
+                let height = random() * 10
+                let center: SIMD3<Float>
+                if i.isMultiple(of: 2) {
+                    let x = i % 4 == 0 ? -distance : width + distance
+                    center = [x, height, -random() * depth]
+                } else {
+                    let z = i % 4 == 1 ? distance : -depth - distance
+                    center = [random() * (width + 8) - 4, height, z]
+                }
+                let radius = 0.013 + 0.018 * random()
+                let base = UInt32(points.count)
+                for axis in 0..<3 {
+                    var offset = SIMD3<Float>.zero
+                    offset[axis] = radius
+                    points.append(center + offset)
+                    points.append(center - offset)
+                }
+                for corner in faces { triangles.append(base + corner) }
+            }
+            var descriptor = MeshDescriptor(name: "Drifting snow")
+            descriptor.positions = .init(points)
+            descriptor.primitives = .triangles(triangles)
+            guard let mesh = try? MeshResource.generate(from: [descriptor]) else { continue }
+            let layer = ModelEntity(mesh: mesh, materials: [material])
+            layer.name = "Snow flurries"
+            layer.isEnabled = false
+            StudioLighting.disableShadows(in: layer)
+            table.addChild(layer)
+            snow.append(layer)
+        }
+    }
 }
 
 @MainActor

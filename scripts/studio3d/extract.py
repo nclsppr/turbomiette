@@ -20,7 +20,9 @@ bpy.context.view_layer.update()
 deps = bpy.context.evaluated_depsgraph_get()
 centers = {'Body': Vector((0, 0, 0))}
 parts = {}
-for joint in ('Head', 'Pampy'):
+motion = sorted(obj.name for obj in bpy.context.scene.objects
+                if obj.type == 'EMPTY' and obj.name.startswith('Live'))
+for joint in ('Head', 'Pampy', *motion):
     pivot = bpy.context.scene.objects.get(joint)
     if pivot:
         centers[joint] = pivot.matrix_world.translation.copy()
