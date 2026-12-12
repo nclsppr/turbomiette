@@ -103,7 +103,7 @@ function arch(parent,index,span,color,light) {
 
 // Paint on the approach side only. The arrows point through the physics
 // plane, including on an alternative stage whose racing line has changed.
-function approach(color) {
+function fallbackArrows(color) {
   const canvas=document.createElement('canvas');
   canvas.width=192;canvas.height=128;
   const ctx=canvas.getContext('2d');
@@ -114,11 +114,27 @@ function approach(color) {
     ctx.strokeStyle='#192042';ctx.lineWidth=29;ctx.stroke();
     ctx.strokeStyle='#'+color.toString(16).padStart(6,'0');ctx.lineWidth=16;ctx.stroke();
   }
-  const map=new T.CanvasTexture(canvas);
+  return new T.CanvasTexture(canvas);
+}
+
+export function loadGateArt(circuit,load) {
+  if(circuit?.gateGeometry?.length!==4)return [];
+  return Promise.all(circuit.gateGeometry.map((_,i)=>load('GateApproach-'+(i+1)+'.png')));
+}
+
+function approach(index,gate,texture) {
+  // Layouts from an older WASM keep the original marker size and lift.
+  const {distance,length,lift}=gate.approach ?? {distance:.86,length:.72,lift:.017};
+  const map=texture ?? fallbackArrows(palette[index]);
   map.colorSpace=T.SRGBColorSpace;
-  const mark=new T.Mesh(new T.PlaneGeometry(.72,.48),new T.MeshBasicMaterial({
+  // Retain the rim when looking across the road at a grazing angle.
+  map.anisotropy=4;
+  const mark=new T.Mesh(new T.PlaneGeometry(length,length*58/86),new T.MeshBasicMaterial({
     map,transparent:true,depthWrite:false,toneMapped:false}));
-  mark.position.set(-.86,.017,0);mark.rotation.x=-Math.PI/2;
+  mark.name='Next crossing '+(index+1);
+  mark.position.set(-distance,lift,0);
+  mark.rotation.x=-Math.PI/2;
+  mark.visible=false;
   return mark;
 }
 
@@ -152,7 +168,7 @@ function stageDirections(scene,{route,gateGeometry}) {
   scene.add(guides);
 }
 
-export function courseArt(scene,model,original,circuit,profile,light) {
+export function courseArt(scene,model,original,circuit,profile,light,approaches=[]) {
   floorShadows(scene,original?.props,profile);
   const changes = circuit && circuit!==original;
   const markers=[];
@@ -169,7 +185,7 @@ export function courseArt(scene,model,original,circuit,profile,light) {
       scene.add(group);
       const color=palette[index];
       const plate=changes?arch(group,index,gate.width/200,color,light):null;
-      const mark=approach(color);group.add(mark);
+      const mark=approach(index,gate,approaches[index]);group.add(mark);
       markers.push({plate,mark});
     }
   }
@@ -177,7 +193,7 @@ export function courseArt(scene,model,original,circuit,profile,light) {
     for(let i=0;i<markers.length;i++) {
       const {plate,mark}=markers[i];
       plate?.(cockpit);
-      mark.visible=state.racers.some(p=>p.playerIndex!=null && !p.finished && p.gates===i);
+      mark.visible=state.racers.some(p=>p.playerIndex!=null && !p.finished && !p.eliminated && p.gates===i);
     }
   };
 }

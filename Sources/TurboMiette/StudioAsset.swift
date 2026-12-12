@@ -69,6 +69,15 @@ enum StudioAsset {
         }
     }
 
+    static func gateApproachMaterial(_ number: Int) -> UnlitMaterial? {
+        guard let map = texture("GateApproach-\(number).png",
+                                .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)) else { return nil }
+        var material = UnlitMaterial()
+        material.color = .init(tint: .white, texture: .init(map))
+        material.blending = .transparent(opacity: .init(floatLiteral: 1))
+        return material
+    }
+
     static func ground(_ prefix: String, repeatCount: SIMD2<Float> = [1, 1]) -> PhysicallyBasedMaterial? {
         guard let base = texture(prefix + "-color.jpg", .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
               let relief = texture(prefix + "-normal.jpg", .init(semantic: .normal, mipmapsMode: .allocateAndGenerateAll)),
