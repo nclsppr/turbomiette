@@ -63,6 +63,8 @@ Object.assign(views, {
   branches: {track:garden, eye:[27.6,7.5,-8.5], target:[21.2,6.5,-12.48], fov:35},
   lisiere: {track:garden, eye:[34,12.4,-18], target:[29.4,7.05,-34.2], fov:52},
   poudreuse: {track:garden, eye:[16,4,-2], target:[19,.7,-8.9], fov:43},
+  poupee: {track:room, eye:[9.19,1.12,-1.28], target:[7.7,1.02,-4.9], fov:37},
+  soeur: {track:room, eye:[18.09,3.12,-15.32], target:[16.2,1.02,-18], fov:39},
   locomotive: {track:room, eye:[15,4.06,-18.82], target:[13.67,3.42,-21.95], fov:30}
 });
 // Use the same lighting and model installer for inspecting the far side and
