@@ -203,24 +203,50 @@ final class TurboMietteUITests: XCTestCase {
         #endif
         for trackArgument in ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO", "--race", "--cockpit"]
+            // Register the menu's accessibility tree before building the
+            // RealityKit room, as in a normal start from track selection.
+            app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO", "--track", "--cockpit"]
             if !trackArgument.isEmpty { app.launchArguments.append(trackArgument) }
+            let track = trackArgument.isEmpty ? "cuisine" : trackArgument
+            print("TM_COCKPIT track=\(track) step=launch")
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // Listen before launching, even if the first HUD tick precedes launch() returning.
+            let probe = UUID().uuidString
+            app.launchEnvironment["TM_CAMERA_PROBE"] = probe
+            let ready = XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
+            #endif
             app.launch()
-            XCTAssertTrue(app.buttons["cameraModeButton"].waitForExistence(timeout: 40))
-            XCTAssertEqual(app.buttons["cameraModeButton"].value as? String, "Vue pilote")
-            XCTAssertTrue(app.otherElements["raceMinimap"].exists)
+            print("TM_COCKPIT track=\(track) step=start")
+            tap("startRaceButton", in: app)
+            var remaining: TimeInterval = 40
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // The tap can return while the new scene is still loading.
+            // Share the original 40 s budget with the first control query.
+            let start = ProcessInfo.processInfo.systemUptime
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: remaining), .completed, "\(track): missing scene update")
+            remaining -= ProcessInfo.processInfo.systemUptime - start
+            XCTAssertGreaterThan(remaining, 0, track)
+            #endif
+            print("TM_COCKPIT track=\(track) step=controls")
+            let camera = app.buttons["cameraModeButton"].firstMatch
+            let map = app.otherElements["raceMinimap"].firstMatch
+            XCTAssertTrue(camera.waitForExistence(timeout: remaining), track)
+            XCTAssertEqual(camera.value as? String, "Vue pilote", track)
+            XCTAssertTrue(map.exists, track)
             XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 8))
-            capture("Cockpit-\(trackArgument.isEmpty ? "cuisine" : trackArgument)", app: app)
+            assertRaceCanvasIsVisible(in: capture("Cockpit-\(track)", app: app))
+            print("TM_COCKPIT track=\(track) step=switch")
             app.buttons["Droite"].press(forDuration: 0.25)
             tap("pauseButton", in: app)
             tap("pauseCameraButton", in: app)
-            XCTAssertEqual(app.buttons["cameraModeButton"].value as? String, "Vue aérienne")
+            XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             tap("resumeButton", in: app)
-            XCTAssertFalse(app.otherElements["raceMinimap"].exists)
+            XCTAssertFalse(map.exists, track)
             tap("cameraModeButton", in: app)
-            XCTAssertEqual(app.buttons["cameraModeButton"].value as? String, "Vue pilote")
-            XCTAssertTrue(app.otherElements["raceMinimap"].exists)
+            XCTAssertEqual(camera.value as? String, "Vue pilote", track)
+            XCTAssertTrue(map.exists, track)
             app.terminate()
+            print("TM_COCKPIT track=\(track) step=complete")
         }
     }
 

@@ -153,7 +153,7 @@ import UniformTypeIdentifiers
                 projection.near = 0.01; projection.far = 160
                 if viewName == "cockpit-start" {
                     enclosure.isEnabled = true; cockpit.root.isEnabled = true; cars[0].isEnabled = false
-                    cockpit.update(racer: engine.racers[0], phase: engine.phase, dt: 1.0 / 60, reduceMotion: true)
+                    cockpit.update(racer: engine.racers[0], phase: engine.phase, pose: pose)
                     camera.components.remove(OrthographicCameraComponent.self)
                     var seatProjection = PerspectiveCameraComponent()
                     seatProjection.fieldOfViewInDegrees = Float(pose.fieldOfViewInDegrees)

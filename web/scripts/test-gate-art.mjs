@@ -1,10 +1,65 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {inflateSync} from 'node:zlib';
 import * as T from 'three/webgpu';
 import {createEngine} from '../src/engine.js';
 import {courseArt, loadGateArt} from '../src/course-art.js';
 
 const asset = path=>readFile(new URL('../public/'+path,import.meta.url));
+
+// Read the studio generator's unfiltered indexed PNG without requiring sharp
+// in the web build. Average in linear RGB over one texel at ~26 px wide.
+function swatches(png) {
+  assert.equal(png.readUInt32BE(0),0x89504e47);
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[24],png[25]],[258,174,8,3]);
+  const chunks={},data=[];
+  for(let p=8;p<png.length;) {
+    const type=png.toString('ascii',p+4,p+8),end=p+8+png.readUInt32BE(p);
+    const bytes=png.subarray(p+8,end);
+    if(type==='IDAT') data.push(bytes);
+    else chunks[type]=bytes;
+    p=end+4;
+  }
+  const rows=inflateSync(Buffer.concat(data));
+  const palette=Array.from({length:chunks.PLTE.length/3},(_,i)=>new T.Color(chunks.PLTE.readUIntBE(3*i,3)));
+  return (x,y)=>{
+    const mean=new T.Color(0);
+    for(let v=y-5;v<y+5;v++) {
+      assert.equal(rows[v*259],0);
+      for(let u=x-5;u<x+5;u++) {
+        const index=rows[v*259+1+u];
+        assert.equal(chunks.tRNS[index]??255,255,'Translucent paint at '+[u,v]);
+        mean.add(palette[index]);
+      }
+    }
+    return mean.multiplyScalar(.01);
+  };
+}
+const luminance=({r,g,b})=>.2126*r+.7152*g+.0722*b;
+const contrast=(light,dark)=>(luminance(light)+.05)/(luminance(dark)+.05);
+const names=[1,2,3,4].map(n=>'GateApproach-'+n+'.png');
+let total=0;
+for(const [i,name] of names.entries()) {
+  const png=await asset('studio/'+name);
+  assert.deepEqual(png,await readFile(new URL('../../Resources/Studio/'+name,import.meta.url)));
+  total+=png.length;
+  const sample=swatches(png);
+  // At 9:1 between opaque rings, at least one contrasts 3:1 with any flat road.
+  for(const x of [46,100,154]) for(const [light,dark] of [[18,8],[156,166]]) {
+    assert.ok(contrast(sample(x,light),sample(x,dark))>=9,name+' rim at '+[x,dark]);
+  }
+  for(const x of i===3?[163,210]:[90,147,204]) {
+    const tip=sample(x,90);
+    assert.equal(tip.getHex(),[0xfff035,0x00dcec,0xff329b,0xfff035][i],name+' gate colour');
+    assert.ok(contrast(tip,sample(x-27,87))>=4.5,name+' chevron at '+x);
+  }
+  if(i===3) for(let y=0;y<5;y++) for(let x=0;x<3;x++) {
+    const cell=luminance(sample(65+x*17,52+y*17));
+    assert.ok((x+y)%2 ? cell<.05 : cell>.75,'Finish checker at '+[x,y]);
+  }
+}
+assert.ok(total<=21050,'Approach textures exceed the original byte budget');
+
 const engine = await createEngine(await asset('runtime/race.wasm'));
 const context={beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},fillText(){}};
 globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:()=>context})};
@@ -15,12 +70,9 @@ for (const track of tracks) {
   const sources=[];
   const plates=await loadGateArt(track,async name=>{
     sources.push(name);
-    const bytes=await asset('studio/'+name);
-    assert.equal(bytes.readUInt32BE(0),0x89504e47);
-    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[258,174]);
     return new T.Texture();
   });
-  assert.deepEqual(sources,[1,2,3,4].map(n=>'GateApproach-'+n+'.png'));
+  assert.deepEqual(sources,names);
   // Stage arches and their transforms are covered by test-stage-ribbon.
   // Isolate the paint pass here so the same checks apply to all 36 planes.
   const scene=new T.Scene();

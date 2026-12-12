@@ -12,8 +12,6 @@ final class CockpitArt {
     private let steering = Entity()
     private let speedNeedle = Entity()
     private var chargeLights: [ModelEntity] = []
-    private var lastHeading: Double?
-    private var steeringAngle: Float = 0
     private var illuminatedCharge = -1
     private var lampState: TurboState?
     private static var meshes: [String: MeshResource] = [:]
@@ -64,7 +62,8 @@ final class CockpitArt {
         }
         speedNeedle.name = "Speed needle"
         speedNeedle.position.z = 0.010; gauge.addChild(speedNeedle)
-        box(speedNeedle, size: [0.0025, 0.029, 0.002], at: [0, 0.011, 0], material: trim)
+        box(speedNeedle, size: [0.004, 0.029, 0.002], at: [0, 0.011, 0],
+            material: UnlitMaterial(color: nativeColor(0xFFEB71)))
         sphere(gauge, size: [0.009, 0.009, 0.004], at: [0, 0, 0.013], material: metal)
         for index in 0..<6 {
             let x = Float(index) * 0.012 + 0.070
@@ -108,17 +107,9 @@ final class CockpitArt {
         Self.configureShadows(in: root)
     }
 
-    func update(racer: RacerState, phase: RacePhase = .racing, dt: Double, reduceMotion: Bool) {
-        let turn = lastHeading.map { atan2(sin(racer.heading - $0), cos(racer.heading - $0)) } ?? 0
-        lastHeading = reduceMotion ? nil : racer.heading
-        // Drift is an unsigned slip amount in the engine. Heading rate keeps
-        // right and left steering faithful instead of always adding left lock.
-        let target = reduceMotion || dt <= 0 ? Float(0) : Float(max(-0.65, min(0.65, turn / max(1.0 / 120, dt) * 0.18)))
-        let blend = Float(dt > 0 && !reduceMotion ? 1 - exp(-min(dt, 0.25) * 14) : 1)
-        steeringAngle += (target - steeringAngle) * blend
-        steering.orientation = simd_quatf(angle: steeringAngle, axis: [0, 0, 1])
-        let speed = Float(max(0, min(1, racer.speed / 600)))
-        speedNeedle.orientation = simd_quatf(angle: .pi * 0.75 - speed * .pi * 1.5, axis: [0, 0, 1])
+    func update(racer: RacerState, phase: RacePhase = .racing, pose: RaceCameraPose) {
+        steering.orientation = simd_quatf(angle: Float(pose.steeringWheelAngle), axis: [0, 0, 1])
+        speedNeedle.orientation = simd_quatf(angle: Float(pose.speedNeedleAngle), axis: [0, 0, 1])
         let charge = max(0, min(6, Int(ceil(racer.boostCharge * 6))))
         let state = racer.turboState(during: phase)
         if state != lampState {
@@ -132,8 +123,6 @@ final class CockpitArt {
             illuminatedCharge = charge
         }
     }
-
-    func resetMotion() { lastHeading = nil; steeringAngle = 0 }
 
     static func configureShadows(in entity: Entity) {
         if entity.components.has(ModelComponent.self) {

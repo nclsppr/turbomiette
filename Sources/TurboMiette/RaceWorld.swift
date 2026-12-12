@@ -155,7 +155,6 @@ final class RaceWorld {
 
     func resetCameraMotion() {
         cockpitCamera.reset()
-        cockpit?.resetMotion()
     }
 
     private func applyEnvironment(_ light: Entity, to entity: Entity) {
@@ -165,6 +164,35 @@ final class RaceWorld {
         for child in entity.children { applyEnvironment(light, to: child) }
     }
 
+    // Preserve the solo pose through perspective changes. Only the visible
+    // camera touches RealityKit, and duel keeps its shared framing.
+    private func updateCamera(engine: RaceEngine, dt: Double) {
+        if localPlayerCount == 1, let player = engine.player {
+            let recoveryCount = engine.recoveryCount(for: player.id)
+            if cameraRoundNumber != engine.roundNumber || cameraRecoveryCount != recoveryCount {
+                resetCameraMotion()
+                cameraRoundNumber = engine.roundNumber
+                cameraRecoveryCount = recoveryCount
+            }
+            let pose = cockpitCamera.update(racer: player, track: engine.track, dt: dt,
+                reduceMotion: reduceMotion, recoveryCount: recoveryCount)
+            if effectiveCameraMode == .cockpit {
+                let fieldOfView = Float(pose.fieldOfViewInDegrees)
+                if installedFieldOfView == nil || abs(fieldOfView - (installedFieldOfView ?? fieldOfView)) >= 0.01 {
+                    camera.components.set(PerspectiveCameraComponent(near: 0.015, far: 90, fieldOfViewInDegrees: fieldOfView))
+                    installedFieldOfView = fieldOfView
+                }
+                camera.look(at: SIMD3<Float>(pose.worldTarget), from: SIMD3<Float>(pose.worldPosition),
+                            upVector: SIMD3<Float>(pose.worldUp), relativeTo: nil)
+                cockpit?.update(racer: player, phase: engine.phase, pose: pose)
+                return
+            }
+        }
+        let c = engine.cameraCenter
+        let center = SIMD3<Float>(Float(c.x) * 0.01, Float(cameraElevation) * 0.01, -Float(c.y) * 0.01)
+        camera.look(at: center, from: center + [0, cameraHeight, cameraHeight * 0.26795], relativeTo: nil)
+    }
+
     private func selectCameraMode() {
         effectiveCameraMode = cameraMode.effectiveMode(localPlayerCount: localPlayerCount)
         guard installedCameraMode != effectiveCameraMode else { return }
@@ -172,8 +200,6 @@ final class RaceWorld {
         StudioLighting.setConservingEffects(conserveEffects, on: root, cameraMode: effectiveCameraMode)
         installedProjectionScale = nil
         installedFieldOfView = nil
-        cockpitCamera.reset()
-        cockpit?.resetMotion()
         let firstPerson = effectiveCameraMode == .cockpit
         cockpit?.root.isEnabled = firstPerson
         firstPersonTrack?.isEnabled = firstPerson
@@ -273,28 +299,7 @@ final class RaceWorld {
             if marker.isEnabled != active { marker.isEnabled = active }
         }
         updateProjection(engine: engine, dt: dt)
-        if effectiveCameraMode == .cockpit, let player = engine.player {
-            let recoveryCount = engine.recoveryCount(for: player.id)
-            if cameraRoundNumber != engine.roundNumber || cameraRecoveryCount != recoveryCount {
-                resetCameraMotion()
-                cameraRoundNumber = engine.roundNumber
-                cameraRecoveryCount = recoveryCount
-            }
-            let pose = cockpitCamera.update(racer: player, track: engine.track, dt: dt,
-                reduceMotion: reduceMotion, recoveryCount: recoveryCount)
-            let fieldOfView = Float(pose.fieldOfViewInDegrees)
-            if installedFieldOfView == nil || abs(fieldOfView - (installedFieldOfView ?? fieldOfView)) >= 0.01 {
-                camera.components.set(PerspectiveCameraComponent(near: 0.015, far: 90, fieldOfViewInDegrees: fieldOfView))
-                installedFieldOfView = fieldOfView
-            }
-            camera.look(at: SIMD3<Float>(pose.worldTarget), from: SIMD3<Float>(pose.worldPosition),
-                        upVector: SIMD3<Float>(pose.worldUp), relativeTo: nil)
-            cockpit?.update(racer: player, phase: engine.phase, dt: dt, reduceMotion: reduceMotion)
-        } else {
-            let c = engine.cameraCenter
-            let center = SIMD3<Float>(Float(c.x) * 0.01, Float(cameraElevation) * 0.01, -Float(c.y) * 0.01)
-            camera.look(at: center, from: center + [0, cameraHeight, cameraHeight * 0.26795], relativeTo: nil)
-        }
+        updateCamera(engine: engine, dt: dt)
         for racer in engine.racers {
             guard let car = cars[racer.id] else { continue }
             // Closed car roofs, helmets and passengers would obscure the eye.

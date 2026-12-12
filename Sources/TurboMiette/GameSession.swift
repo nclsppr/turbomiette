@@ -3,6 +3,9 @@ import RealityKit
 import GameController
 import AVFoundation
 import TurboMietteCore
+#if DEBUG && os(iOS) && targetEnvironment(simulator)
+import CoreFoundation
+#endif
 
 @MainActor
 final class GameSession: ObservableObject {
@@ -261,6 +264,11 @@ final class GameSession: ObservableObject {
         secondLeft = false; secondRight = false; secondBrake = false; secondBoost = false
     }
 
+    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    // Opt in per process. No process identifiers or payloads cross the simulator.
+    private static var cameraProbe = ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"].flatMap { UUID(uuidString: $0) }
+    #endif
+
     func tick(dt rawDT: Double) {
         guard !isStopped else { return }
         let dt = rawDT.isFinite ? min(0.25, max(0, rawDT)) : 0
@@ -377,7 +385,18 @@ final class GameSession: ObservableObject {
         updateSignals()
         audio.update(race: engine)
         hudElapsed += dt
-        if hudElapsed > 0.08 { revision += 1; hudElapsed = 0 }
+        if hudElapsed > 0.08 {
+            revision += 1
+            hudElapsed = 0
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // Real SceneEvents.Update, after the world and HUD have both advanced.
+            if let probe = Self.cameraProbe {
+                Self.cameraProbe = nil
+                let name = CFNotificationName(rawValue: "fr.pieper.turbomiette.camera.\(probe.uuidString)" as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            }
+            #endif
+        }
     }
 
     private struct DriverSignals {

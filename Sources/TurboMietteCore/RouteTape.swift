@@ -110,6 +110,15 @@ public extension BreakfastTrack {
     }
 
     func forEachRaceCard(_ emit: (RaceCard) -> Void) {
+        let gates = checkpoints + [finishLine]
+        // Allow 8 cm for the card's half-diagonal including its tabs, 3 cm
+        // for either renderer's post base and 1 cm of visible ground.
+        let clearance = HouseholdScale.core(meters: 0.12)
+        func fits(_ card: RaceCard) -> Bool {
+            let corners = card.corners
+            return decorationFits(corners + [card.origin]) &&
+                corners.allSatisfy { abs(elevation(at: $0) - elevation(at: card.origin)) < 1 }
+        }
         // Race cards are 12 × 9 cm scraps, held down with colourful tape.
         // Placement is accepted only if the entire paper remains on one
         // unobstructed flat surface, outside the normal driving centre line.
@@ -118,11 +127,27 @@ public extension BreakfastTrack {
             let forward = (next - center).normalized
             let side = TMVector(x: -forward.y, y: forward.x)
             let sideDistance = roadWidth / 2 + HouseholdScale.core(meters: 0.071)
-            for direction in [1.0, -1.0] {
+            var originalOrigin: TMVector?
+            placement: for direction in [1.0, -1.0] {
                 let origin = center + side * sideDistance * direction
-                let card = RaceCard(origin: origin, forward: forward, side: side, seasonal: specialStageID != nil)
-                guard decorationFits(card.corners + [origin]),
-                      card.corners.allSatisfy({ abs(elevation(at: $0) - elevation(at: origin)) < 1 }) else { continue }
+                var card = RaceCard(originalOrigin: originalOrigin ?? origin, origin: origin,
+                                    forward: forward, side: side, seasonal: specialStageID != nil)
+                guard fits(card) else { continue }
+                // Preserve the first valid position baked into the classic GLB,
+                // even when a short turn forces a change of verge.
+                originalOrigin = card.originalOrigin
+                for gate in gates {
+                    let delta = card.origin - gate.center
+                    let along = delta.dot(gate.forward)
+                    let across = delta.dot(TMVector(x: -gate.forward.y, y: gate.forward.x))
+                    guard abs(along) < clearance, abs(across) < gate.width / 2 + clearance else { continue }
+                    // Slide along this verge until clear of the crossing, even
+                    // where the route turns immediately after the gate.
+                    let advance = (next - center).dot(gate.forward)
+                    guard advance > clearance - along else { continue placement }
+                    card.origin = card.origin + (next - center) * ((clearance - along) / advance)
+                }
+                if card.origin != origin && !fits(card) { continue }
                 emit(card)
                 break
             }
@@ -143,7 +168,9 @@ public enum CardLayer: Sendable {
 }
 
 public struct RaceCard: Sendable {
-    fileprivate let origin, forward, side: TMVector
+    public let originalOrigin: TMVector
+    fileprivate var origin: TMVector
+    fileprivate let forward, side: TMVector
     fileprivate let seasonal: Bool
 
     public func local(_ x: Double, _ y: Double) -> TMVector {
