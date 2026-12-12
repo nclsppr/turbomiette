@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { bakePaint } from './studio-models.js';
-import { installStageRibbon } from './stage-ribbon.js';
+import { alignClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
 
 const palette=[0xfff035,0x00dcec,0xff329b,0xfff035], ink=0x323441, white=0xf4fbff;
 const painted=new Set([...palette,ink,white]);
@@ -171,6 +171,10 @@ function stageDirections(scene,{route,gateGeometry}) {
 export function courseArt(scene,model,original,circuit,profile,light,approaches=[]) {
   floorShadows(scene,original?.props,profile);
   const changes = circuit && circuit!==original;
+  if (!changes) {
+    tintClassicArrows(model,original?.id);
+    alignClassicCards(model,original?.cardMoves);
+  }
   const markers=[];
   if (circuit?.gateGeometry?.length===4) {
     if(changes){

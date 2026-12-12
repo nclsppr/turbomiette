@@ -58,6 +58,9 @@ enum TrackArtPolish {
         // Young drivers can distinguish a reverse course even though its
         // props share the normal room. All marks use the stage's live route.
         let ribbonColors = seasonal ? [cobalt, yellow] : roomColors
+        // Cream paper blends into snow and sand. Reuse the stage ink on
+        // these two floors while keeping each room's own tape and cards.
+        let darkArrows = seasonal || track.id == "christmas-garden" || track.id == "sandbox-square"
 
         func polygon(_ points: [TMVector], color: UInt32, lift: Double = 0, flexibleTape: Bool = false) {
             let vertices = points.map { track.decorationVertex($0, lift: lift) }
@@ -75,7 +78,7 @@ enum TrackArtPolish {
                 let color = switch mark {
                 case .first: ribbonColors[0]
                 case .second: ribbonColors[1]
-                case .arrow: seasonal ? cobalt : garage ? yellow : paper
+                case .arrow: darkArrows ? cobalt : garage ? yellow : paper
                 }
                 polygon(points, color: color, lift: mark.lift, flexibleTape: true)
             }

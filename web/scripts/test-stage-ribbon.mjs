@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
 import {courseArt} from '../src/course-art.js';
-import {installStageRibbon} from '../src/stage-ribbon.js';
+import {alignClassicCards, installStageRibbon} from '../src/stage-ribbon.js';
 
 const asset = path => readFile(new URL('../public/'+path, import.meta.url));
 const engine = await createEngine(await asset('runtime/race.wasm'));
@@ -16,22 +16,82 @@ loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture
 const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, fillText(){}};
 globalThis.document = {documentElement:{lang:'fr'}, createElement:() => ({getContext:() => context})};
 
+function checkClassicArt(model, track, profile, light) {
+  const scene = new T.Scene(), copy = model.clone();
+  const before = new Map(), arrows = new Set(), cardLayers = new Set();
+  copy.updateMatrixWorld();
+  copy.traverse(layer => {
+    if (/^Zone[ _]FlatArt[ _]/.test(layer.name)) layer.traverse(n => {
+      if (n.isMesh && n.material.side === T.DoubleSide && Math.abs(n.material.roughness - .66) < .001) cardLayers.add(n);
+    });
+  });
+  copy.traverse(node => {
+    if (node.isMesh) before.set(node, [node.geometry,node.material,node.material.color.getHex()]);
+    if (/^Zone[ _]RouteGuide[ _]/.test(node.name)) node.traverse(mesh => {
+      if (mesh.isMesh && [0xfff9e8,0x164ad5].includes(mesh.material.color.getHex())) arrows.add(mesh);
+    });
+  });
+  courseArt(scene,copy,track,track,profile,light);
+  assert.equal(scene.getObjectByName('Stage ribbon and cards'),undefined);
+  let indices = 0, meshes = 0, paperCount = 0;
+  assert.equal(track.cardMoves.length, track.id === 'breakfast' ? 0 : track.id === 'sandbox-square' ? 2 : 1);
+  const shifts = track.cardMoves.map(() => new Set());
+  copy.traverse(node => {
+    assert.ok(node.visible);
+    if (!node.isMesh) return;
+    meshes++;
+    const [geometry,material,ink] = before.get(node);
+    if (!cardLayers.has(node)) assert.equal(node.geometry,geometry);
+    else {
+      const a = geometry.attributes.position, b = node.geometry.attributes.position;
+      assert.equal(a.count, b.count);
+      assert.deepEqual(node.geometry.index.array, geometry.index.array);
+      const vertex = (pos, i) => new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld);
+      if (ink === 0xfff9e8) paperCount += geometry.index.count / 6;
+      for (let i = 0; i < a.count; i++) {
+        const expected = vertex(a,i);
+        const hit = track.cardMoves.findIndex(({from}) =>
+          Math.hypot(expected.x*100-from.x, -expected.z*100-from.y) < 62);
+        if (hit !== -1) {
+          const {from,to} = track.cardMoves[hit];
+          expected.x += (to.x-from.x)/100;
+          expected.z -= (to.y-from.y)/100;
+          shifts[hit].add(ink);
+        }
+        assert(expected.distanceTo(vertex(b,i)) < .00001,track.id+' card ink detached or wrong vertex moved');
+      }
+    }
+    assert.equal(material.color.getHex(),ink,'keep the cached GLB and shared card material intact');
+    if (arrows.has(node)) {
+      indices += geometry.index.count;
+      assert.equal(node.material.color.getHex(),['christmas-garden','sandbox-square'].includes(track.id) ? 0x164ad5 : ink);
+    } else assert.equal(node.material,material,'only route arrows may change');
+  });
+  assert.equal(meshes,before.size);
+  for (const moved of shifts) assert(moved.size >= 3 && moved.has(0xfff9e8),track.id+' paper, drawing and tabs');
+  const installed = [...cardLayers].map(n => n.geometry);
+  alignClassicCards(copy, track.cardMoves);
+  [...cardLayers].forEach((node,i) => assert.equal(node.geometry, installed[i], 'never move a card twice'));
+  assert.equal(paperCount, {breakfast:4, 'unicorn-bedroom':8, 'garage-workshop':7,
+    'sandbox-square':6, 'forest-picnic':5, 'christmas-garden':8}[track.id]);
+  const expectedArrows = {'christmas-garden':7,'sandbox-square':6,'forest-picnic':4}[track.id];
+  if (expectedArrows) assert.equal(indices/12,expectedArrows);
+}
+
 const decks = {
   'seau-express': [[1.55,1.99,.84,.36]],
   'grand-detour': [[2.05,2.18,.44,.38],[1.08,.60,1.65,.80]],
   'etoile-polaire': [[2.89,1.79,.30,.20]]
 };
-for (const stage of engine.catalog.season.stages) {
-  const track = engine.catalog.tracks.find(t=>t.id===stage.trackID);
+for (const track of engine.catalog.tracks) {
+  const stage = engine.catalog.season.stages.find(t=>t.trackID===track.id);
   const bytes = await asset('models/tracks/'+track.id+'.glb');
   const model = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
   engine.start({track:track.id, seed:42});
   assert.equal(engine.step(0).seasonTrack, undefined);
-  const classic = new T.Scene();
   const profile = {direction:[1,1,1]};
-  courseArt(classic,model,track,track,profile,false);
-  assert.equal(classic.getObjectByName('Stage ribbon and cards'),undefined);
-  model.traverse(n => assert.ok(n.visible));
+  for (const light of [false,true]) checkClassicArt(model,track,profile,light);
+  if (!stage) continue;
 
   engine.start({mode:'special',specialStageID:stage.id,seed:42});
   const circuit = engine.step(0).seasonTrack;
@@ -65,6 +125,16 @@ for (const stage of engine.catalog.season.stages) {
   let arrows = 0;
   for (let i=0; i<ribbon.length; i+=13) {
     inks[ribbon[i]]++;
+    if (ribbon[i]===2) {
+      // The paper centre must clear the crossing line and post bases after
+      // the WASM bridge converts to scene units and flips the ground axis.
+      const cx=(ribbon[i+1]+ribbon[i+7])*50, cy=-(ribbon[i+3]+ribbon[i+9])*50;
+      for (const g of stage.gateGeometry) {
+        const x=cx-g.x, y=cy-g.y;
+        const outside=Math.max(0,Math.abs(x*g.dy-y*g.dx)-g.width/2);
+        assert.ok(Math.hypot(x*g.dx+y*g.dy,outside)>=96-.001,stage.id+' card on crossing');
+      }
+    }
     for (let j=i+1; j<i+13; j+=3) {
       const x=ribbon[j]/8, y=-ribbon[j+2]/8;
       for (const [cx,cy,w,h] of decks[stage.id]) {
@@ -85,6 +155,7 @@ for (const stage of engine.catalog.season.stages) {
       assert.ok(stage.gateGeometry.every(g=>Math.hypot(g.x-x,g.y-y)>=155));
     }
   }
-  assert.ok(inks[0]>100 && inks[1]>100 && inks[2]>=3 && arrows>0 && arrows%2===0);
+  assert.equal(inks[2],{'seau-express':7,'grand-detour':6,'etoile-polaire':8}[stage.id],'keep every paper card');
+  assert.ok(inks[0]>100 && inks[1]>100 && arrows>0 && arrows%2===0);
   console.log(stage.id, geometry.index.count/3,'triangles in one draw,',inks[2],'cards,',arrows/2,'arrows');
 }

@@ -102,6 +102,10 @@ private struct BrowserProp: Encodable {
     }
 }
 
+private struct CardMove: Encodable {
+    let from, to: TMVector
+}
+
 private struct BrowserTrack: Encodable {
     let props: [BrowserProp]
     let id, name, subtitle: String
@@ -109,6 +113,7 @@ private struct BrowserTrack: Encodable {
     let laps: Int
     let route, checkpoints: [TMVector]
     let gateGeometry: [SeasonGate]
+    let cardMoves: [CardMove]
 
     init(_ track: BreakfastTrack) {
         id = track.id; name = track.name; subtitle = track.subtitle
@@ -116,6 +121,16 @@ private struct BrowserTrack: Encodable {
         props = track.obstacles.map { BrowserProp($0, on: track) }
         gateGeometry = (track.checkpoints + [track.finishLine]).map { SeasonGate($0, track: track) }
         route = track.route; checkpoints = track.checkpoints.map(\.center)
+        // Existing Web rooms batch the illustrated cards into the floor art.
+        // Only send the displacements, keeping the layout rules in Core.
+        var moves: [CardMove] = []
+        track.forEachRaceCard { card in
+            let target = card.local(0, 0)
+            if target != card.originalOrigin {
+                moves.append(CardMove(from: card.originalOrigin, to: target))
+            }
+        }
+        cardMoves = moves
     }
 }
 

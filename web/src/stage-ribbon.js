@@ -6,14 +6,78 @@ const classicInks = new Set([0x447251, 0xff2fad, 0xfff9e8]);
 const specialInks = [0x164ad5, 0xffe436, 0xfff9e8].map(hex => new T.Color(hex));
 const stride = 13; // ink and four Y-up world vertices from tm_stage_ribbon
 
-function hideClassicCards(root) {
+function forEachPaperInk(root, zone, visit) {
   root.traverse(layer => {
-    if (!/^Zone[ _]FlatArt[ _]/.test(layer.name)) return;
+    if (!zone.test(layer.name)) return;
     layer.traverse(node => {
       const m = node.material;
       if (node.isMesh && m?.color && !m.map && m.side === T.DoubleSide &&
-          Math.abs(m.roughness - .66) < .001 && classicInks.has(m.color.getHex())) node.visible = false;
+          Math.abs(m.roughness - .66) < .001) visit(node, m.color.getHex());
     });
+  });
+}
+
+// Existing GLBs share the cream material between route arrows and the
+// paper cards. Keep the cards and other instances of the model untouched.
+export function tintClassicArrows(root, trackID) {
+  if (trackID !== 'christmas-garden' && trackID !== 'sandbox-square') return;
+  forEachPaperInk(root, /^Zone[ _]RouteGuide[ _]/, (node, ink) => {
+    if (ink !== 0xfff9e8) return;
+    node.material = node.material.clone();
+    node.material.color.copy(specialInks[0]);
+  });
+}
+
+// Move the paper, both tabs and the room-specific drawing together.
+// The existing GLBs batch them by ink, in quantized local coordinates.
+// Require the four paper corners at the old center before editing any ink:
+// future room exports already built from the corrected layout are a no-op.
+export function alignClassicCards(root, moves) {
+  if (!moves?.length) return;
+  const batches = [], paper = [];
+  forEachPaperInk(root, /^Zone[ _]FlatArt[ _]/, (node, ink) => {
+    node.updateWorldMatrix(true, false);
+    const pos = node.geometry.attributes.position;
+    const points = Array.from({length:pos.count}, (_, i) =>
+      new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld));
+    batches.push({node, points});
+    if (ink === 0xfff9e8) paper.push(...points);
+  });
+  // The half-diagonal of a 12.2 by 9.2 cm card is 61.12 Core units.
+  const inside = (v, p) => (100*v.x-p.x)**2 + (100*v.z+p.y)**2 < 62**2;
+  const pending = moves.filter(({from}) => {
+    const corners = paper.filter(v => inside(v, from));
+    return corners.length === 4 && Math.abs(corners.reduce((sum,v) => sum+25*v.x,0)-from.x) < .1 &&
+      Math.abs(corners.reduce((sum,v) => sum-25*v.z,0)-from.y) < .1;
+  });
+  if (!pending.length) return;
+  for (const {node, points} of batches) {
+    const inverse = node.matrixWorld.clone().invert();
+    // A shifted vertex can exceed the room export's Uint16 bounds.
+    const source = node.geometry.attributes.position;
+    const positions = new T.BufferAttribute(new Float32Array(points.length*3), 3);
+    let changed = false;
+    points.forEach((v,i) => {
+      const move = pending.find(({from}) => inside(v, from));
+      if (!move) return positions.setXYZ(i, source.getX(i), source.getY(i), source.getZ(i));
+      changed = true;
+      v.x += (move.to.x-move.from.x)/100;
+      v.z -= (move.to.y-move.from.y)/100;
+      v.applyMatrix4(inverse);
+      positions.setXYZ(i, v.x, v.y, v.z);
+    });
+    if (!changed) continue;
+    const geometry = node.geometry.clone();
+    geometry.setAttribute('position', positions);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    node.geometry = geometry;
+  }
+}
+
+function hideClassicCards(root) {
+  forEachPaperInk(root, /^Zone[ _]FlatArt[ _]/, (node, ink) => {
+    if (classicInks.has(ink)) node.visible = false;
   });
 }
 

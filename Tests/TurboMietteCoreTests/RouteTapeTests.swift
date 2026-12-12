@@ -86,6 +86,61 @@ final class RouteTapeTests: XCTestCase {
         }
     }
 
+    func testCardsClearTheCrossingsIncludingBothFeet() {
+        for track in BreakfastTrack.allCircuits + stages {
+            track.forEachRaceCard { card in
+                let center = card.local(0, 0)
+                var radius = 0.0
+                card.forEachPatch { points, _ in
+                    XCTAssertTrue(track.decorationFits(points), track.name)
+                    for point in points { radius = max(radius, point.distance(to: center)) }
+                }
+                // Check the whole card (including tape) against the closest
+                // point on the actual span. Reserve 3 cm for the feet + 1 cm air.
+                for gate in track.checkpoints + [track.finishLine] {
+                    let side = TMVector(x: -gate.forward.y, y: gate.forward.x)
+                    let lateral = (center - gate.center).dot(side)
+                    let nearest = gate.center + side * min(gate.width / 2, max(-gate.width / 2, lateral))
+                    XCTAssertGreaterThan(center.distance(to: nearest) - radius, HouseholdScale.core(meters: 0.04), track.name)
+                    // In the forest a card missed the foot but covered part of
+                    // the active arrow. Bound both prints by their half-diagonals.
+                    let mark = track.gateApproach(gate)
+                    let scale = HouseholdScale.coreUnitsPerWorldUnit
+                    let arrow = gate.center - gate.forward * (mark.distance * scale)
+                    let extent = TMVector(x: mark.length, y: mark.width).length * scale / 2
+                    XCTAssertGreaterThan(center.distance(to: arrow), radius + extent, track.name)
+                }
+            }
+        }
+    }
+
+    func testClassicCardsKeepTheirBakedAnchorsAndOnlyConflictsMove() {
+        let expected: [String: [Int]] = [
+            "breakfast": [], "unicorn-bedroom": [0], "garage-workshop": [0],
+            "sandbox-square": [0, 9], "forest-picnic": [18], "christmas-garden": [0]
+        ]
+        var total = 0
+        for track in BreakfastTrack.allCircuits {
+            var changed = [Int]()
+            track.forEachRaceCard { card in
+                total += 1
+                guard card.originalOrigin != card.local(0, 0) else { return }
+                // All affected cards were baked on the first verge. Even if
+                // we move to the other side the GLB needs that initial anchor.
+                let index = track.route.indices.first { i in
+                    let point = track.route[i]
+                    let forward = (track.route[(i + 1) % track.route.count] - point).normalized
+                    let side = TMVector(x: -forward.y, y: forward.x)
+                    return card.originalOrigin == point + side * (track.roadWidth / 2 + HouseholdScale.core(meters: 0.071))
+                }
+                if let index { changed.append(index) }
+                else { XCTFail("Unknown baked card on \(track.name)") }
+            }
+            XCTAssertEqual(changed, expected[track.id], track.name)
+        }
+        XCTAssertEqual(total, 38)
+    }
+
     func testOnlySpecialCardsCarryTheDoubleChevron() {
         for track in BreakfastTrack.allCircuits + stages {
             var cards = 0
