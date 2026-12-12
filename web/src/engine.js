@@ -146,7 +146,15 @@ export async function createEngine(source) {
     const player = racers[0];
     for (const car of racers) {
       const result = meta.results.find(r => r.id === car.id);
-      car.rank = result ? result.rank : 1 + racers.filter(r => r !== car && (r.finished || r.progress > car.progress)).length;
+      // Match RacerState.place(in:) on ties, including two seats with the same driver.
+      // A published result is final, even when a DNF has no rank.
+      car.rank = result ? result.rank : 1;
+      if (!result) {
+        for (const other of racers) {
+          if (other.finished || other.progress > car.progress ||
+              (other.progress === car.progress && other.id < car.id)) car.rank++;
+        }
+      }
       car.nextGate = car.gates === data[22] ? 0 : car.gates + 1;
       car.lap = Math.min(car.laps + 1, data[23]);
     }

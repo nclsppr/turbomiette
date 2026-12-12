@@ -90,6 +90,8 @@ try {
   });
   assert.equal(contrasts.length,8);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
+  const ranks=await page.locator('.timing strong').allTextContents();
+  assert.equal(new Set(ranks).size,2,'identical drivers still have distinct places');
   const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);
   await page.keyboard.down('KeyN');
   await page.waitForFunction(()=>document.querySelector('#meter-2').value < .92);
@@ -107,8 +109,18 @@ try {
   const session=await page.context().newCDPSession(page);
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touches});
   await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===4);
+  await page.waitForFunction(()=>document.querySelector('#first-hud .boost-meter.braking'));
+  assert.ok((await page.locator('#meter').getAttribute('aria-valuetext')).includes('Frein'));
+  assert.equal(await page.locator('#second-hud .braking').count(),0);
+  const bars=await page.locator('.boost-track').evaluateAll(bars=>bars.map(node=>node.clientWidth));
+  assert.equal(bars[0],bars[1],'identical scale when only one driver is boosting');
+  assert.ok(bars[0]>=76);
   await snapshot('duel-input');
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.keyboard.down('KeyM');
+  await page.waitForFunction(()=>document.querySelector('#second-hud .braking') && !document.querySelector('#first-hud .braking'));
+  await page.keyboard.up('KeyM');
+  await page.waitForFunction(()=>!document.querySelector('.boost-meter.braking'));
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   assert.ok(await page.getByRole('button',{name:'Reprendre'}).isHidden());

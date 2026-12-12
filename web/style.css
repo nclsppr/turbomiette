@@ -96,13 +96,29 @@ dialog:has(.race-podium) #panel-actions {
   dialog:has(.race-podium) #panel-actions { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 }
 
-.boost-meter { display: grid; grid-template-columns: auto 1fr auto; width: 184px; gap: 3px 6px; border-radius: 9px; background: #10172df2; --boost-color: #ffe43b; }
+/* Small enamel number plates stay the same width during an overtake. */
+.timing strong[data-place]:not([data-place=""]) {
+  display: inline-block; text-align: center; min-width: 1.72em; padding: .12em .08em .19em;
+  color: #10172d; background: var(--plate,#d7e3f3); border-radius: .3em;
+  font-size: 20px; box-shadow: inset 0 -2px #10172d40, inset 0 1px #ffffffb0;
+}
+.timing [data-place="1"] { --plate: #ffe43b; }
+.timing [data-place="2"] { --plate: #f6faff; }
+.timing [data-place="3"] { --plate: #ffb981; }
+.boost-meter { display: grid; grid-template-columns: 22px auto 1fr 37px; width: 192px; gap: 3px; padding: 7px; border-radius: 9px; background: #10172df2; --boost-color: #ffe43b; }
 .boost-meter[data-state="ready"] { --boost-color: #79f6cc; }
 .boost-meter[data-state="active"] { --boost-color: #54eaff; }
-.boost-meter #boost-state { text-align: center; letter-spacing: 0; white-space: nowrap; }
+.brake-light { width: 22px; height: 22px; align-self: center; grid-row: 1/3; color: #abb7ca; }
+.brake-mark { visibility: hidden; }
+.braking .brake-light { color: white; background: #b61947; border-radius: 6px; outline: 1px solid white; }
+.braking .brake-mark { visibility: visible; }
+.earned:not(.braking) .brake-light { color: #132138; }
+.boost-meter .boost-title { letter-spacing: 0; }
+#race:not([data-duel=true]) .boost-meter span { font-size: 11px; }
+.boost-meter :is(#boost-state,#boost-state-2) { text-align: center; letter-spacing: 0; white-space: nowrap; }
 .boost-meter #boost-percent { font: bold 12px monospace; text-align: right; white-space: nowrap; }
-.boost-meter .boost-track { grid-column: 1/-1; height: 8px; position: relative; overflow: hidden; border-radius: 4px; background: #424a60; }
-.boost-track::after { content: ''; position: absolute; left: var(--boost-start,20%); top: 0; bottom: 0; width: 2px; background: white; }
+.boost-meter .boost-track { grid-column: 2/-1; height: 8px; position: relative; overflow: hidden; border-radius: 4px; background: #424a60; }
+.boost-track::after { content: ''; position: absolute; left: var(--boost-start,20%); top: 0; bottom: 0; width: 2px; background: white; box-shadow: 0 0 0 1px #10172d; }
 #boost-fill { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 .boost-meter meter { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -159,7 +175,7 @@ dialog:has(.race-podium) #panel-actions {
   font-size: clamp(12px,1.3vw,15px);
 }
 #race[data-duel=true] .timing b { color: var(--seat); }
-#race[data-duel=true] .timing strong { font-size: 18px; color: white; }
+#race[data-duel=true] .timing strong { font-size: 16px; }
 #race[data-duel=true] .timing time { margin-left: auto; }
 #race[data-duel=true] .timing .next-gate[data-step=route] { color: var(--seat); }
 #race[data-duel=true] .timing span:empty { display: none; }
@@ -168,15 +184,16 @@ dialog:has(.race-podium) #panel-actions {
   position: static;
   transform: none;
   width: 100%;
-  grid-template-columns: min-content max-content 1fr max-content;
+  grid-template-columns: 22px min-content 74px 1fr 37px;
   align-items: center;
   padding: 3px 8px 6px;
   background: transparent;
 }
 #race[data-duel=true] .boost-meter.earned { background: #a1ffe3; }
 #race[data-duel=true] .boost-meter span { font-size: 11px; white-space: nowrap; letter-spacing: .02em; }
-#race[data-duel=true] .boost-meter b { font: bold 12px monospace; grid-column: 4; grid-row: 1; }
-#race[data-duel=true] .boost-track { grid-column: 3; grid-row: 1; }
+#race[data-duel=true] .brake-light { grid-row: 1; }
+#race[data-duel=true] .boost-meter b { font: bold 12px monospace; grid-column: 5; grid-row: 1; }
+#race[data-duel=true] .boost-track { grid-column: 4; grid-row: 1; }
 #boost-fill-2 { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 #race[data-duel=true] .touch>div { flex: none; gap: clamp(3px,.7vw,10px); }
 #race[data-duel=true] .touch button {
@@ -192,10 +209,10 @@ dialog:has(.race-podium) #panel-actions {
   #race[data-duel=true] .timing { padding: 4px 6px; gap: 3px 5px; }
   #race[data-duel=true] .timing .next-gate { gap: 2px; }
   #race[data-duel=true] .race-actions button { padding: 5px; }
-  #race[data-duel=true] .boost-meter { grid-template-columns: max-content 1fr max-content; }
-  #race[data-duel=true] .boost-meter>span:first-child { display: none; }
-  #race[data-duel=true] .boost-meter b { grid-column: 3; }
-  #race[data-duel=true] .boost-track { grid-column: 2; }
+  #race[data-duel=true] .boost-meter { grid-template-columns: 22px 74px 1fr 37px; }
+  #race[data-duel=true] .boost-title { display: none; }
+  #race[data-duel=true] .boost-meter b { grid-column: 4; }
+  #race[data-duel=true] .boost-track { grid-column: 3; }
 }
 #panel[open]:has(.race-settings) { display: flex; flex-direction: column; }
 #panel:has(.race-settings) #panel-body { min-height: 0; overflow-y: auto; }

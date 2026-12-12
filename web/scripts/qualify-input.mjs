@@ -69,6 +69,8 @@ try {
     assert.ok(map.width>=100 && map.x+map.width<=size.width,'compact map fits');
     assert.ok(map.x>=boost.x+boost.width && map.y>=actions.y+actions.height,'no overlap with map');
     assert.ok(boost.y>=clock.y+clock.height,'turbo below the entire clock');
+    assert.ok(await page.locator('#first-hud .boost-meter').evaluate(node=>node.scrollWidth<=node.clientWidth),
+      'brake lamp, turbo label and percent fit together');
   }
   await page.setViewportSize(viewport);
   await page.getByRole('button',{name:'Pause',exact:true}).click();
