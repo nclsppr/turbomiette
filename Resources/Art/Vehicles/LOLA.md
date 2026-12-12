@@ -1,4 +1,6 @@
-# Le roadster de Lola Pop
+# Le roadster de Lola Pop · Concept de septembre
+
+La [version de sélection actuelle](Crews/lola.png) installe Lola dans la Popcornette. Cette fiche décrit la référence de carrosserie utilisée pour cette illustration.
 
 Illustration originale générée avec l’outil intégré `image_gen` le 8 septembre 2026. La référence de modèle est le logo **fourni et approuvé par l’utilisateur**, `Resources/Art/Title/turbo-miette-title-approved.png`. Son SHA-256 est conservé dans `lola-generation-manifest.json`. Les véhicules existants de Rita et Baron servent uniquement de références de cadrage studio et de matière glossy.
 

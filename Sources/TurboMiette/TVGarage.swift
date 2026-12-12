@@ -34,6 +34,8 @@ struct TVGarage: View {
     @AppStorage("hud.comfort") private var comfort = false
     @State private var editor: Editor?
     @State private var returnTo = Focus.start
+    @State private var previewDriver = 0
+    @State private var showModel = false
     @FocusState private var focus: Focus?
     private let tracks = BreakfastTrack.allCircuits
     private var track: BreakfastTrack { tracks[selectedTrack] }
@@ -84,9 +86,8 @@ struct TVGarage: View {
             VStack(alignment: .leading, spacing: 16) {
                 ZStack {
                     if focus == .edit(.driver) || focus == .edit(.second) {
-                        let second = focus == .edit(.second)
-                        let kit = second ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
-                        CarShowcase(index: second ? secondSelected : selected, bodyKit: kit.rawValue)
+                        VehiclePortrait(index: focus == .edit(.second) ? secondSelected : selected)
+                            .padding(8)
                     } else {
                         TrackSelectionArtwork(track: track)
                     }
@@ -188,7 +189,32 @@ struct TVGarage: View {
 
     private func edit(_ field: Editor) {
         returnTo = .edit(field)
+        if field == .driver || field == .second {
+            previewDriver = field == .driver ? selected : secondSelected
+            showModel = false
+        }
         editor = field
+    }
+
+    private func driverPreview(second: Bool) -> some View {
+        let driver = Driver.roster[previewDriver]
+        let kit = second ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
+        return VStack(spacing: 18) {
+            Group {
+                if showModel {
+                    CarShowcase(index: previewDriver, bodyKit: kit.rawValue)
+                } else {
+                    VehiclePortrait(index: previewDriver)
+                }
+            }
+            .frame(width: 672, height: 504)
+            Text(L(driver.crewName))
+                .font(.system(size: 42, weight: .black, design: .rounded).italic())
+            Text(L(driver.vehicleName) + (showModel ? " · " + L(kit.name) : ""))
+                .foregroundStyle(Palette.yellow)
+        }
+        .frame(width: 672)
+        .lineLimit(1).minimumScaleFactor(0.8)
     }
 
     private func choices(_ field: Editor) -> some View {
@@ -209,22 +235,47 @@ struct TVGarage: View {
             columns = 1
             count = modes.count
         }
-        return VStack(spacing: 32) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 34), count: columns), spacing: 32) {
-                ForEach(0..<count, id: \.self) { index in
-                    Button { choose(field, index: index) } label: {
-                        choiceLabel(field, index: index, chosen: current == index)
-                    }
-                    .buttonStyle(.card)
-                    .focused($focus, equals: .choice(index))
-                    .accessibilityValue(field == .track ? L(tracks[index].artworkDescription) : "")
-                    .accessibilityAddTraits(current == index ? .isSelected : [])
+        let isDriver = field == .driver || field == .second
+        let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 34), count: columns), spacing: 32) {
+            ForEach(0..<count, id: \.self) { index in
+                Button { choose(field, index: index) } label: {
+                    choiceLabel(field, index: index, chosen: current == index)
                 }
+                .buttonStyle(.card)
+                .focused($focus, equals: .choice(index))
+                .accessibilityValue(isDriver ? L(Driver.roster[index].vehicleName)
+                                    : field == .track ? L(tracks[index].artworkDescription) : "")
+                .accessibilityAddTraits(current == index ? .isSelected : [])
             }
-            Button(L("Retour au garage")) { editor = nil }
+        }
+        return VStack(spacing: 32) {
+            if isDriver {
+                HStack(spacing: 60) {
+                    driverPreview(second: field == .second)
+                    grid
+                }
+            } else {
+                grid
+            }
+            HStack(spacing: 42) {
+                if isDriver {
+                    if !showModel { VehicleArtworkZoomButton(index: previewDriver) }
+                    Button { showModel.toggle() } label: {
+                        Label(L(showModel ? "Voir l’illustration d’origine" : "Voir en 3D"),
+                              systemImage: showModel ? "photo" : "cube")
+                    }
+                    .accessibilityIdentifier("vehiclePreview")
+                }
+                Button(L("Retour au garage")) { editor = nil }
+            }
         }
         .defaultFocus($focus, .choice(current))
         .onAppear { focus = .choice(current) }
+        .onChange(of: focus) { _, target in
+            // Preview the focused driver without changing either player's choice.
+            guard isDriver, case let .choice(index) = target else { return }
+            previewDriver = index
+        }
     }
 
     private func choiceLabel(_ field: Editor, index: Int, chosen: Bool) -> some View {
@@ -240,13 +291,14 @@ struct TVGarage: View {
                 if field == .track {
                     TrackSelectionArtwork(track: tracks[index]).frame(height: 220).accessibilityHidden(true)
                 } else {
-                    DriverAvatar(index: index).frame(height: 220)
+                    DriverAvatar(index: index).frame(maxHeight: 156)
                 }
                 HStack {
                     if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
                     Text(L(field == .track ? tracks[index].name : Driver.roster[index].name))
                 }
-                .lineLimit(1).minimumScaleFactor(0.8).padding(.bottom, 14)
+                .font(.system(size: field == .track ? 30 : 25, weight: .bold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.72).padding(.bottom, 14)
             }
         }
         .frame(maxWidth: .infinity)

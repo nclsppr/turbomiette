@@ -18,6 +18,31 @@ struct TrackSelectionArtwork: View {
 /// Keep preview and start actions separate, including when a stage is a button.
 struct TrackArtworkZoomButton: View {
     let track: BreakfastTrack
+
+    var body: some View {
+        ArtworkZoomButton(title: L("Agrandir le circuit"), name: L(track.name),
+                          identifier: "track-" + track.artworkID, size: CGSize(width: 800, height: 500),
+                          artwork: TrackSelectionArtwork(track: track))
+    }
+}
+
+struct VehicleArtworkZoomButton: View {
+    let index: Int
+
+    var body: some View {
+        let driver = Driver.roster[index]
+        ArtworkZoomButton(title: L("Agrandir le pilote et son bolide"), name: L(driver.crewName),
+                          identifier: "driver-" + driver.id, size: CGSize(width: 720, height: 540),
+                          artwork: VehiclePortrait(index: index))
+    }
+}
+
+private struct ArtworkZoomButton<Artwork: View>: View {
+    let title: String
+    let name: String
+    let identifier: String
+    let size: CGSize
+    let artwork: Artwork
     @State private var enlarged = false
 
     var body: some View {
@@ -34,29 +59,33 @@ struct TrackArtworkZoomButton: View {
         #if !os(tvOS)
         .buttonStyle(.plain)
         #endif
-        .accessibilityLabel(L("Agrandir le circuit"))
-        .accessibilityValue(L(track.name))
-        .accessibilityIdentifier("enlarge-track-" + track.artworkID)
+        .accessibilityLabel(title)
+        .accessibilityValue(name)
+        .accessibilityIdentifier("enlarge-" + identifier)
         #if os(macOS)
         .sheet(isPresented: $enlarged) {
-            EnlargedTrackArtwork(track: track).frame(width: 800, height: 500)
+            EnlargedArtwork(identifier: identifier, artwork: artwork)
+                .frame(width: size.width, height: size.height)
         }
         #else
-        .fullScreenCover(isPresented: $enlarged) { EnlargedTrackArtwork(track: track) }
+        .fullScreenCover(isPresented: $enlarged) {
+            EnlargedArtwork(identifier: identifier, artwork: artwork)
+        }
         #endif
     }
 }
 
-private struct EnlargedTrackArtwork: View {
-    let track: BreakfastTrack
+private struct EnlargedArtwork<Artwork: View>: View {
+    let identifier: String
+    let artwork: Artwork
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Palette.ink.ignoresSafeArea()
-            TrackSelectionArtwork(track: track)
+            artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("enlarged-track-" + track.artworkID)
+                .accessibilityIdentifier("enlarged-" + identifier)
             Button { dismiss() } label: {
                 Label(L("Fermer"), systemImage: "xmark")
                     .labelStyle(.iconOnly)

@@ -2,7 +2,7 @@ import {tr} from './i18n.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import {circuitArtwork, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, showCrew, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, tune, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -31,6 +31,7 @@ let drawMinimap, engine, catalog, racing = false, paused = false, starting = fal
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
 byId('track-image').src = circuitArtwork(trackID);
+byId('vehicle-image').src = crewArtwork(driverID);
 let campaign, seats, priorPadCamera = false;
 const duel = byId('duel'), secondDriver = byId('second-driver');
 const duelSpace = matchMedia('(min-width: 560px) and (min-height: 320px)');
@@ -110,7 +111,11 @@ function updateDuel() {
   byId('view').disabled = duel.checked;
   if (duel.checked) byId('view').value = 'overhead';
   else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
-  if (secondDriver.value) byId('second-image').src = './art/' + secondDriver.value + '.webp';
+  if (duel.checked && secondDriver.value) {
+    const driver=catalog.drivers.find(d=>d.id===secondDriver.value);
+    showCrew(byId('second-image'),driver);
+    byId('crew-2').setAttribute('aria-description',byId('second-image').alt);
+  }
   const keyboard = [controlSummary(0),controlSummary(1)];
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
     (byId('controls-'+(i+1)).value === 'pad' ? 'Options ou Menu pour rejoindre au départ' : keys));
@@ -145,7 +150,7 @@ function chooseDriver(id) {
   previewDriver(d);
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
-  byId('pilot-image').src = './art/' + id + '.webp';
+  byId('crew-1').setAttribute('aria-description',byId('vehicle-image').alt);
   for (const b of byId('drivers').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   store('driver', id);
   campaign?.garage(config());
@@ -191,6 +196,19 @@ function populate() {
     b.append(img); byId('drivers').append(b);
   }
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
+  for (const seat of [1,2]) {
+    const trigger=byId('crew-'+seat);
+    trigger.disabled=false;
+    trigger.onclick=()=>{
+      const selected=seat===1 ? driverID : secondDriver.value;
+      const select=seat===1 ? chooseDriver : id=>{
+        secondDriver.value=id;
+        secondDriver.dispatchEvent(new Event('change'));
+      };
+      showPanel('crew',seat===1?'Pilote J1':'Pilote J2',
+        [crewGallery(catalog.drivers,selected,select)],[['Fermer',closePanel]]);
+    };
+  }
   campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   changeMode(); byId('go').textContent = 'Prendre le départ';
@@ -260,7 +278,7 @@ function finish(s) {
     if(winner) {
       const photo=document.createElement('img');
       photo.alt='';
-      photo.src=gameAssetURL('./art/vehicles/'+winner.driverID+'.webp');
+      photo.src=crewArtwork(winner.driverID);
       heading.className='victory-lane';
       heading.append(photo);
     }

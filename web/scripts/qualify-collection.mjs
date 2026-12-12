@@ -59,6 +59,44 @@ try {
       assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
     }
   }
+  const selectedDriver=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+  const driverButton=id=>page.locator('#drivers [data-id="'+id+'"]');
+  async function checkCrew(selector,id) {
+    const photo=page.locator(selector);
+    assert.equal(await decodedSource(photo),artwork('vehicles/'+id));
+    const driver=engine.catalog.drivers.find(d=>d.id===id);
+    const description=await photo.getAttribute('alt');
+    assert.ok(description.includes(driver.name) && description.includes(driver.vehicleName),description);
+    if(id==='malia') assert.ok(description.includes('Pampy'));
+    assert.ok(await photo.evaluate(image=>{
+      const box=image.getBoundingClientRect();
+      return box.width>0 && Math.abs(box.width*.75-box.height)<1;
+    }),id+' illustration clipped');
+  }
+  for (const {id} of engine.catalog.drivers) {
+    await driverButton(id).click();
+    await checkCrew('#vehicle-image',id);
+  }
+  await page.locator('#crew-1').click();
+  await page.locator('.crew-pick[data-id=malia]').click();
+  await checkCrew('.crew-photo','malia');
+  await capture('malia-pampy');
+  await page.keyboard.press('Escape');
+  await checkCrew('#vehicle-image','malia');
+  await page.locator('#duel').check();
+  const savedSecond=await page.inputValue('#second-driver');
+  await page.selectOption('#second-driver','rita');
+  await checkCrew('#second-image','rita');
+  await page.locator('#crew-2').click();
+  await page.locator('.crew-pick[data-id=bob]').click();
+  await checkCrew('.crew-photo','bob');
+  await page.locator('#panel-actions button').click();
+  assert.equal(await page.inputValue('#second-driver'),'bob');
+  await checkCrew('#second-image','bob');
+  await checkCrew('#vehicle-image','malia');
+  await page.selectOption('#second-driver',savedSecond);
+  await page.locator('#duel').uncheck();
+  await driverButton(selectedDriver).click();
   const initialTrack=await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id');
   assert.equal(await page.locator('#tracks img').count(),engine.catalog.tracks.length);
   for(const {id} of engine.catalog.tracks) {
@@ -123,6 +161,7 @@ try {
   await page.locator('#workshop').click();
   assert.ok(await page.locator('[data-kit=sprint]').isDisabled());
   await page.waitForTimeout(320);
+  await checkCrew('.kit-hero img',selectedDriver);
   await capture('atelier');
   await page.locator('.kit-choice[data-kit=raid]').click();
   assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
@@ -159,5 +198,5 @@ try {
   await page.locator('.bindings > button').click();
   assert.equal(await left.textContent(),'←');
   assert.deepEqual(errors,[]);
-  console.log('Circuit artwork, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
+  console.log('Eight driver and car pairs, J1/J2 galleries, circuit artwork, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
 } finally { await browser.close(); }
