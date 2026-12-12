@@ -50,6 +50,71 @@ def circle(mat, p, r, h=2, n=Z, steps=12):
     scene.lathe(mat,p,[(0,-1),(r,-1),(r,h*.7),(.87*r,h),(0,h)],steps,n)
 
 
+def dress_doll(x, z, accent, side):
+    # Match BedroomArt.addRoomDetails and the baked Web scene. The 1.6x dolls
+    # have 200 mm per local unit. Their original shoes are the only contacts.
+    origin = Vector((x,-z,0))*125
+
+    def at(a,b,c):
+        return origin + Vector((a,b,c))
+
+    def inside(point, center, radii):
+        return sum((v/r)**2 for v,r in zip(point-center,radii)) < 1
+
+    for s in (-1,1):
+        # Check both ends against the original shoe and body ellipsoids.
+        leg = at(s*29,-6,0)
+        low, high = 18,63
+        assert inside(leg+Z*low,at(s*32,-11,17),(20,29,17))
+        assert inside(leg+Z*high,at(0,0,98),(51,44,64))
+        scene.lathe(cream,leg,[(11,low),(13,high)],10)
+        scene.lathe(accent,leg,[(11,34),(13,35),(13,39),(11,40)],10)
+        shoulder, wrist = at(s*46,0,138), at(s*70,-20,84)
+        arm = (wrist-shoulder).normalized()
+        scene.bead(accent,shoulder+arm*6,(20,20,24),10,5,arm)
+        scene.lathe(cream,shoulder,[(17,17),(19,18),(17,22),(14,23)],10,arm)
+        scene.lathe(accent,wrist,[(15,-10),(18,-9),(18,0),(15,2)],10,arm)
+        scene.bead(cream,wrist+arm*5,(17,17,18),10,5,arm)
+        scene.bead(cream,wrist+arm*6-Y*12-X*s*7,(8,8,10),7,4,arm)
+
+    # A fluted skirt, its contrast edging and a little star at the collar.
+    def pleats(r,h,wave):
+        return [at((r+wave*cos(10*t))*cos(t),(.88*r+wave*cos(10*t))*sin(t),h)
+                for t in angles(20)]
+    hem = pleats(60,57,3)
+    # Cover the pink body down to its lowest point at 34 mm, clear of the floor.
+    scene.loft(cream,[[at(0,0,33)],pleats(16,34,0),pleats(36,43,1),pleats(58,50,3),hem])
+    scene.loft(accent,[hem,pleats(54,86,1),pleats(51,102,0)])
+    scene.loft(butter,[pleats(51,97,0),pleats(53,98,0),pleats(52,104,0),pleats(49,105,0)])
+    scene.lathe(cream,origin,[(25,149),(34,150),(37,155),(24,162),(19,162)],16)
+    star(gold,at(0,-36,154),X,Z,9)
+
+    # Follow the ellipsoid so the smile reads at an angle. The original
+    # eyes sit inside the dark buttons, which each catch a fleck of light.
+    def face(a,b):
+        return at(a,-38*sqrt(1-(a/41)**2-(b/42)**2),198+b)
+    for s in (-1,1):
+        eye = at(s*17,-37,200)
+        scene.bead(ink,eye,(5,5,6.2),9,5)
+        scene.bead(white,eye-Y*4+Z*2-X,(1.9,1.9,1.9),6,3)
+        scene.bead(blush,face(s*25,-9),(4.2,7,2.7),8,4,Vector((s*.6,-.8,-.2)))
+    scene.cord(ink,[face(a,-14+.034*a*a)-Y*.7 for a in range(-12,13,4)],1.6,6)
+
+    # Pin each daisy on a different side of the purple hair.
+    center = at(side*28,-19,234)
+    normal = Vector((side*.6,-.7,.5)).normalized()
+    u = Z.cross(normal).normalized()
+    v = normal.cross(u)
+    for t in angles(5):
+        petal = u*sin(t)+v*cos(t)
+        scene.bead(cream,center+petal*8,(5.6,5.6,8),7,4,petal)
+    scene.bead(gold,center+normal*4,(6.5,6.5,5),8,4,normal)
+
+
+dress_doll(7.7,-4.9,mint,1)
+dress_doll(16.2,-18,violet,-1)
+
+
 # The five blocks retain their star prints. New inset panels form a counting
 # game, with one to five dots on the right face and a gilded frame in front.
 for number,item in enumerate((p for p in props.values() if p['kind']=='toyBlock'),1):

@@ -7,7 +7,7 @@ Le jeu utilise 34 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. |
-| Chambre | 24 | Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
+| Chambre | 24 | Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
 | Boucan au garage | 14 | Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Nouveau seau et bateau, râteau et château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, pique-nique et couverture. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
@@ -125,7 +125,17 @@ Les [murs et lisières](https://github.com/nclsppr/turbomiette/pull/16), les [mo
 
 La [PR des commandes tactiles](https://github.com/nclsppr/turbomiette/pull/25) est passée sur la révision `1d5cfcf` en [CI Web](https://github.com/nclsppr/turbomiette/actions/runs/48996752287), sur [Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/48998043943) et sur [Safari](https://github.com/nclsppr/turbomiette/actions/runs/48998043909). Les deux échecs du parcours caméra sur une révision précédente de cette PR sont détaillés dans le [journal de validation](proofs/VALIDATION.md).
 
-Pour la suite, examiner les six captures de caméra et les libellés du duel sur les simulateurs iOS. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, la fluidité des changements de pièce et le coût des reflets avec quatre véhicules. Côté décors, inspecter les raccords de neige et les branches à hauteur du volant, ainsi que les silhouettes des jouets au pied du lit. Conserver les tracés, les portes et la physique de Core. Actualiser ce suivi à chaque livraison.
+La [révision des caméras](https://github.com/nclsppr/turbomiette/pull/26) a passé les parcours des [six circuits sur iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49008103733/job/150740405085), du [duel sur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49008103733/job/150740404976) et des [deux caméras sur tvOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49008103733/job/150740404746) en simulation. Les captures de Safari sur Mac ont révélé une perte de couleur que le classement et la diversité des pixels ne détectaient pas. Le [journal de validation](proofs/VALIDATION.md#matières-de-la-cuisine-sur-safari) décrit la reproduction et le contrôle de la palette.
+
+### Le jardin en hiver et les jouets de la chambre
+
+- Sur **Mon beau dérapage** et **Étoile polaire**, les nervures et les nœuds du tronc restent visibles sous les 85 rameaux. Un bourrelet de neige raccorde le pied au sol. Les 22 arbres de la lisière ont des couronnes décalées et des pointes de branches sous la neige. Les deux modèles totalisent 46 141 triangles contre 46 175. À la première porte de la spéciale, contrôler le chiffre jaune depuis le cockpit de Malia.
+- Le [générateur de neige](../scripts/studio3d/snow.mjs) varie les reliefs sur toute la surface du jardin. Les trois textures pèsent 233 299 octets par plateforme, soit 13 122 de moins. Le contrôle mesure la continuité des bords, le contraste à distance et la répétition à 76 et 152 cm dans les deux axes. La glace et l’étang conservent leurs textures.
+- Dans **Dodo Rodéo**, un poussin conduit le train de l’ours et du lapin. Les bielles relient les roues, la cheminée est creuse et une étoile se lit sur le toit. Les quatorze roues gardent leurs appuis. Le train utilise deux lots de rendu et 14 428 triangles.
+- Sur les deux poupées, les jambes raccordent les chaussures au corps et les mains prolongent les poignets. Les cols étoilés, les fleurs et les deux robes plissées partagent le lot de `bedroom-details` avec les autres détails de la pièce, pour un total de 23 778 triangles. Le générateur vérifie les deux extrémités de chaque jambe contre les volumes de la chaussure et du corps.
+- Par rapport à `294cd58`, les 23 cadrages WebGL 2 en qualité basse gardent le même nombre d’appels de dessin et les mêmes positions. Le maximum mesuré localement avec SwiftShader atteint 250 appels et 388 311 triangles. Les douze vues en rendu physique gardent les positions des quatre concurrents. Ces mesures ne donnent pas la fréquence d’affichage sur appareil.
+
+Pour la suite, contrôler les deux prises de vue Safari après publication. Reprendre les plis du gilet et les jouets au pied du lit, puis comparer les silhouettes des accessoires du bac à sable et du sous-bois en vue pilote et en duel. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
 ## Reproduire les exports
 
@@ -156,6 +166,9 @@ npm --prefix web run build
 node web/scripts/qualify-studio.mjs .build/controle-course --race
 node web/scripts/qualify-studio.mjs .build/mesures
 node scripts/studio3d/inspect.mjs malia train virage etang
+node scripts/studio3d/inspect.mjs locomotive poupee soeur sapin branches ecorce bosquet lisiere poudreuse
+node scripts/studio3d/snow.mjs --check
+python3 -B scripts/test-safari-frames.py
 node scripts/studio3d/inspect.mjs --before malia train virage etang
 ```
 

@@ -7,15 +7,33 @@ import sys
 import zlib
 from pathlib import Path
 
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.safari.service import Service
-from selenium.webdriver.support.ui import WebDriverWait
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web/scripts"))
-from safari_release import read_public_revision
-
 OUTPUT = Path(".build/safari-public-race")
+
+
+def kitchen_palette(rgb, width, height, view):
+    """Check the two material landmarks in Lola's opening kitchen frames."""
+    # A mostly grey frame can still have dozens of shades and colourful gate
+    # decals. Look for warm wood spread over the scene, not just a few pixels.
+    tiles = [0] * (12 * 8)
+    pink = 0
+    for y in range(64):
+        row = ((2 * y + 1) * height // 128) * width
+        for x in range(96):
+            offset = 3 * (row + (2 * x + 1) * width // 192)
+            r, g, b = rgb[offset:offset+3]
+            if r >= 100 and r - g >= 10 and g - b >= 7 and r - b >= 40:
+                tiles[(y // 8) * 12 + x // 8] += 1
+            # The pink dash trim stays in this lower band even as the car turns.
+            if 16 <= x < 80 and 42 <= y < 58 and r >= 130 and b >= 60 and r - g >= 50 and b - g >= 15:
+                pink += 1
+    warm = sum(count >= 16 for count in tiles)
+    # Both grey Safari captures had zero warm tiles, with 0.2% pink in the
+    # cockpit. Healthy Lola samples had at least 30 tiles and 19% pink.
+    measures = {"warmTiles": warm, "palettePass": warm >= 8}
+    if view == "cockpit":
+        measures["dashPinkPercent"] = round(pink * 100 / (64 * 16), 2)
+        measures["palettePass"] &= measures["dashPinkPercent"] >= 4
+    return measures
 
 
 def capture_race_canvas(driver, view):
@@ -124,14 +142,41 @@ def capture_race_canvas(driver, view):
            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     (OUTPUT / f"{view}-frame.png").write_bytes(png)
+    result.update(kitchen_palette(rgb, width, height, view))
     return result
 
 
+def record_view(driver, view, report):
+    frame = capture_race_canvas(driver, view)
+    frames = report["frames"]
+    frames[view] = frame
+    if not frame["palettePass"]:
+        detail = f'{frame["warmTiles"]}/96 zones chaudes'
+        if view == "cockpit":
+            detail += f', {frame["dashPinkPercent"]} % de rose sur le tableau de bord'
+        print(f"::warning title=Palette Safari à vérifier::Cuisine de Lola ({view}) · {detail}. "
+              f"Examiner {view}-frame.png.", flush=True)
+    # Keep the first view's evidence if the next capture fails. A missing
+    # second view cannot produce a successful palette check.
+    if not all(frame["palettePass"] for frame in frames.values()):
+        report["palettePass"] = False
+    elif "overhead" in frames and "cockpit" in frames:
+        report["palettePass"] = True
+
+
 def main():
+    from selenium import webdriver
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.safari.service import Service
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web/scripts"))
+    from safari_release import read_public_revision
+
     course = json.loads((OUTPUT / "course.json").read_text())
     sha = os.environ["PUBLISHED_SHA"]
     assert course["pass"] and course["servedRevision"] == sha, "Complete public race required"
-    report = {"pass": False, "expectedRevision": sha, "url": course["url"], "frames": {}}
+    report = {"pass": False, "palettePass": None, "expectedRevision": sha, "url": course["url"], "frames": {}}
     driver = None
     try:
         driver = webdriver.Safari(service=Service(executable_path="/usr/bin/safaridriver"))
@@ -155,7 +200,7 @@ def main():
             if race.get_attribute("data-camera") != view:
                 driver.find_element(By.ID, "camera").click()
             wait.until(lambda wd: race.get_attribute("data-camera") == view)
-            report["frames"][view] = capture_race_canvas(driver, view)
+            record_view(driver, view, report)
         report["pass"] = True
     except Exception as error:
         report["error"] = str(error)

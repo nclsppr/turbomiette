@@ -38,6 +38,10 @@ def paint(name, rgb, rough=.62, metal=0.0):
 
 bark = paint("Chestnut", 0x7E4225)
 wood = paint("Heartwood", 0x572C20)
+cedar = paint("Cedar", 0xA8512A)
+amber = paint("Cambium", 0xD27B40)
+tamarack = paint("Underside", 0x216347)
+tips = paint("Fresh tips", 0x55A974)
 spruce = paint("Spruce", 0x103739)
 pine = paint("Pine", 0x105D45)
 sage = paint("New growth", 0x308251)
@@ -123,14 +127,50 @@ def ring(c, u, v, n):
 def trunk():
     # The visible collar matches the 23 cm diameter used by the race engine.
     o = Part("Trunk")
-    shape = [(0, .114), (.026, .111), (.088, .096), (.24, .085), (.8, .044), (1.21, .013)]
-    o.lathe(Vector(), shape, 16, lambda j, i: wood if i % 3 == 2 else bark, False)
+    # Taper the bark in vertical ridges. The bottom ring is circular and
+    # the folds wind a little as they climb past the driver's eye line.
+    heights = [(0, .103), (.026, .1), (.071, .098), (.118, .091),
+               (.212, .083), (.38, .071), (.8, .044), (1.21, .013)]
+    rings = []
+    for z, r in heights:
+        row = []
+        for i in range(24):
+            phase = tau*i/24
+            twist = min(z/.15, 1)*(.071*sin(phase*4 + z*24)+z*.41)
+            depth = .058*sin(4*phase) - (.095 if i%2 else 0)
+            row.append(UP*z + polar(phase+twist)*(r*(1+depth if z else 1)))
+        rings.append(row)
+    o.skin(rings, lambda j, i: wood if i%5 == 2 else bark, False)
+
+    # Long split flakes catch the warm light on one side, with the darkest
+    # folds at the join. Their points melt into the narrower core above.
     for i in range(12):
-        u = polar(i*tau/12)
+        angle = i*tau/12
+        def ridge(z, r, w, twist):
+            u = polar(angle+twist)
+            return ring(UP*z+u*r, u*w*.72, UP.cross(u)*w*1.32, 5)
+        turn = .085*sin(3.7*i)
+        o.skin([ridge(.006,.098,.009,0), ridge(.053,.099,.014,turn),
+                ridge(.124,.087,.011,-turn), ridge(.223+.07*sin(i*8),.073,0,.094)],
+               lambda j, f: cedar if f == 0 else wood if f == 3 else bark)
+
+    # Raised oval knots are inset in the bark. The growth rings face out
+    # radially, so the opposite side reads on the reverse course as well.
+    for angle, height in ((-.77,.087), (1.21,.122), (3.28,.084)):
+        u = polar(angle)
         v = UP.cross(u)
-        o.skin([ring(UP*z + u*r, u*w, v*w*1.65, 5)
-                for z, r, w in [(.008, .103, .012), (.045, .10, .011),
-                                (.12, .09, .008), (.23 + .035*sin(i*8), .078, 0)]], bark)
+        o.skin([ring(u*(r-(height-.084)*.17)+UP*height, v*w, (UP+u*.13)*w*1.47, 10)
+                for r,w in [(.080,.029),(.101,.022),(.105,.015),(.107,.009),(.104,0)]],
+               lambda j, f: (wood, cedar, amber, wood)[j])
+
+    # The snow collar lives within the physical footprint. Vary both
+    # contour and crest height to break the join with the ground.
+    def collar(r, z):
+        return [polar(a)*(r+.002*cos(7*a)) + UP*z*(1+.29*sin(3*a)+.21*sin(7*a))
+                for a in (tau*i/32 for i in range(32))]
+    o.skin([collar(.113,0),collar(.113,.023),collar(.109,.038),collar(.087,.053)],
+           lambda j, i: frost if j == 0 else snow)
+    assert .11499 <= max(hypot(px,py) for px,py,_ in o.points) <= .11501
     return o.close()
 
 
@@ -147,6 +187,16 @@ def frond(o, start, end, cross, width, thickness, arc, color, powder=False, leaf
     sides = 4 if leaflet else 6 if powder else 5
     o.skin([ring(start+delta*t+UP*(sin(t*pi)*arc), side*(width*r),
                  normal*(thickness*r), sides) for t, r in profile], color)
+
+
+def sprig(o, start, end, side, scale, color):
+    """A short fork on a drooping branch, seen from below in cockpit view."""
+    axis = end - start
+    up = axis.cross(side).normalized()
+    across = up.cross(axis).normalized()
+    mid = start.lerp(end,.61) + UP*(.008*scale)
+    o.skin([[start], ring(mid, across*(.018*scale), up*(.015*scale), 3), [end]],
+           lambda j, i: pine if j == 0 else color)
 
 
 def foliage():
@@ -172,7 +222,7 @@ def foliage():
             bow = curl*r
             rim = rand.choice([pine, sage, sage])
             frond(green, stem, tip, v, breadth*.62, .042*scale, bow,
-                  lambda m, i: spruce if m == 0 or i > 2 else (pine if m == 1 else rim))
+                  lambda m, i: (spruce, pine)[m] if m < 2 else (tamarack if i > 2 else rim))
             # Side shoots individually overlap the central spray and curl down.
             for s in (-1, 1):
                 for f in range(3):
@@ -182,8 +232,21 @@ def foliage():
                     start = stem.lerp(tip,a) + UP*bow*sin(pi*a)
                     end = stem.lerp(tip,b) + v*outer + UP*scale*rand.uniform(-.063,-.018)
                     hue = rand.choice([pine, pine, sage, moss])
-                    frond(green, start, end, v, breadth*(.46-.061*f), .033*scale, .023*scale,
-                          lambda m, i: spruce if m == 0 else (pine if i > 1 else hue), leaflet=True)
+                    arc = (.023 + .008*sin(7*j+2*f+s))*scale
+                    frond(green, start, end, v, breadth*(.46-.061*f), .033*scale, arc,
+                          lambda m, i: spruce if m == 0 else
+                          (tamarack if i > 1 and m == 1 else hue), leaflet=True)
+                    if k < 2 and f > 0:
+                        joint = start.lerp(end,.45) + UP*arc
+                        fork = start.lerp(end,.88) + v*s*.034*scale
+                        # Keep the low forks above the parent tips. A droop here
+                        # obscures the first gate from the special stage grid.
+                        drop = (.023+.012*cos(angle*5+s))*scale
+                        fork.z = end.z + (.012 if k == 0 else -drop)
+                        first = len(green.points)
+                        sprig(green, joint, fork, v, scale, sage if (j+f+s)%3 else tips)
+                        if k == 0:
+                            assert min(p[2] for p in green.points[first:]) >= end.z
             if (k+j*3+k*k) % 5 > 1:
                 continue
             for s in (0,-1,1):
@@ -192,6 +255,8 @@ def foliage():
                 end = stem.lerp(tip, b) + v*(s*breadth*.64) + UP*scale*(.007 if not s else -.035)
                 frond(caps, start, end, v, (.54 if not s else .33)*breadth, .032*scale,
                       (.048 if not s else .039)*scale, lambda m, i: snow if i < 3 else frost, True)
+    # Keep the lowest needles above the driveable space around the trunk.
+    assert min(p[2] for p in green.points) >= .105
     return green.close() + caps.close()
 
 

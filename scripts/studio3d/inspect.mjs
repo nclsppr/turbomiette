@@ -55,6 +55,18 @@ const views = {
   train: {track:room, eye:[15.7,5.61,-16.92], target:[12.96,3.37,-22], fov:29}
 };
 const shots = positionals.length ? positionals : Object.keys(views);
+// Optional material and silhouette checks, independent of the driving cameras.
+Object.assign(views, {
+  ecorce: {track:garden, eye:[24.8,.34,-9.6], target:[21.2,.85,-12.48], fov:36},
+  bosquet: {track:garden, eye:[8,4,-17], target:[-5,3,-21], fov:35},
+  sapin: {track:garden, eye:[32,15,8.2], target:[21.2,6.28,-12.48], fov:39},
+  branches: {track:garden, eye:[27.6,7.5,-8.5], target:[21.2,6.5,-12.48], fov:35},
+  lisiere: {track:garden, eye:[34,12.4,-18], target:[29.4,7.05,-34.2], fov:52},
+  poudreuse: {track:garden, eye:[16,4,-2], target:[19,.7,-8.9], fov:43},
+  poupee: {track:room, eye:[9.19,1.12,-1.28], target:[7.7,1.02,-4.9], fov:37},
+  soeur: {track:room, eye:[18.09,3.12,-15.32], target:[16.2,1.02,-18], fov:39},
+  locomotive: {track:room, eye:[15,4.06,-18.82], target:[13.67,3.42,-21.95], fov:30}
+});
 // Use the same lighting and model installer for inspecting the far side and
 // the roof. Add named views without changing the historical default set.
 for (const {driver} of Object.values(views)) {

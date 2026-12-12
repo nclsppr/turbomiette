@@ -1,5 +1,13 @@
 # Courses de référence
 
+## Matières de la cuisine sur Safari
+
+Sur les versions [1d5cfcf](https://github.com/nclsppr/turbomiette/actions/runs/48998043909) et [294cd58](https://github.com/nclsppr/turbomiette/actions/runs/49010359679), la course publique passe sur Mac. Pourtant, les quatre captures de la cuisine ne contiennent aucune zone de bois chaud sur 96. Le rose couvre seulement 0,2 % de la zone du tableau de bord de Lola. Les marquages colorés au sol suffisaient à faire réussir le contrôle de diversité des pixels.
+
+En local, neutraliser le transfert WebGL des seuls `ImageBitmap` reproduit ces deux mesures sous WebKit Linux. Le chargement par images HTML du navigateur rétablit 35 zones chaudes et 21 % de rose dans le cockpit de cet essai. Cette simulation isole un mode de panne possible. Elle ne prouve pas la cause interne à Safari.
+
+Le [test de course Chromium](../../web/scripts/qualify-studio.mjs) simule les transferts vides sur le chemin WebGL d’Apple et vérifie les images externes, les images intégrées et le passage tardif au cockpit. Sur le site déployé, le [contrôle Safari](../../scripts/qualify-safari-frames.py) vérifie dans `rendered-views.json` au moins huit zones chaudes par vue et 4 % de rose dans la bande du tableau de bord. Un avertissement et le champ `palettePass` distinguent cette mesure visuelle du résultat de la course. Ces seuils concernent uniquement le départ en cuisine avec Lola.
+
 ## Simulation
 
 Le même conducteur prend des décisions à 60 Hz pour les deux versions de la simulation à 120 Hz. Le test rejoue les trois circuits avec Lola, la graine 42 et trois adversaires. Il compare les positions au début de la course, chaque changement de porte et de tour pour les quatre voitures, leur ordre d’arrivée et leurs temps à une image de 60 Hz près. Il recommence avec quatre affichages par seconde pour vérifier que les décisions du conducteur restent identiques. La Coupe de la maison et les records du contre-la-montre ont leurs propres replays. [Test reproductible](../../web/scripts/test-engine.mjs)
