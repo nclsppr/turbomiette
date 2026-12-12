@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createEngine} from '../src/engine.js';
+import {makeGateCue} from '../src/gate-cue.js';
+
+// A fixed turn loops over the line without passing gate 1. Then use only
+// the displayed bearing to drive back to it, including across both tables.
+const starts = {
+  breakfast:[.8,.4], 'unicorn-bedroom':[-.55,0], 'garage-workshop':[.55,.4],
+  'sandbox-square':[-.55,.4], 'forest-picnic':[.55,.4], 'christmas-garden':[.55,.4],
+  'seau-express':[.55,0], 'grand-detour':[.55,.4], 'etoile-polaire':[-.55,.8]
+};
+const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+const courses=[...engine.catalog.tracks,...engine.catalog.season.stages];
+assert.equal(courses.length,9);
+for (const course of courses) {
+  const [steer,delay]=starts[course.id];
+  engine.start({track:course.trackID??course.id,mode:course.trackID?'special':'freeLaps',
+    specialStageID:course.trackID?course.id:undefined,driver:'lola',seed:42});
+  let state=engine.step(0), missed=false;
+  const steps=[];
+  for (let tick=0;tick<365;tick++) {
+    const player=state.racers[0], angle=player.guideHeading-player.heading;
+    const steering=missed ? Math.max(-1,Math.min(1,2.3*Math.atan2(Math.sin(angle),Math.cos(angle))))
+      : state.roundTime<delay?0:steer;
+    state=engine.step(.1,{steering});
+    const car=state.racers[0];
+    assert.ok(!car.returningToGate || car.missedCheckpoint);
+    assert.ok(state.racers.slice(1).every(r=>!r.returningToGate));
+    if (car.missedCheckpoint) missed=true;
+    if (!missed) continue;
+    assert.equal(car.laps,0);
+    const step=car.returningToGate?'return':car.missedCheckpoint?'cross':'done';
+    if (step!==steps.at(-1)) steps.push(step);
+    if (step==='done') {
+      assert.equal(car.gates,1);
+      break;
+    }
+    assert.equal(car.gates,0);
+  }
+  assert.deepEqual(steps,['return','cross','done'],course.id);
+}
+
+// A live region must not repeat the same instruction every time the car turns.
+function seat(index) {
+  const path={getAttribute:()=>'needle', setAttribute(name,value){this[name]=value;}};
+  const arrow={style:{},querySelector:()=>path};
+  const label={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
+  const player={},nodes={svg:arrow,'.gate-text':label,'.gate-seat':player};
+  const root={dataset:{},querySelector:selector=>nodes[selector]};
+  return {draw:makeGateCue(root,index),arrow,path,player,label,root};
+}
+const one=seat(0), two=seat(1);
+const car={nextGate:2,missedCheckpoint:true,returningToGate:true,heading:1,guideHeading:.75};
+one.draw(car,'overhead',true);
+two.draw({...car,returningToGate:false},'overhead',true);
+assert.deepEqual([one.player.textContent,one.label.value],['J1 · ','Porte 2 · Reviens']);
+assert.deepEqual([two.player.textContent,two.label.value],['J2 · ','Porte 2 · Traverse']);
+assert.equal(one.arrow.style.transform,'rotate('+(Math.PI/2-.75)+'rad)');
+one.draw(car,'cockpit',true);
+assert.equal(one.arrow.style.transform,'rotate(0.25rad)');
+assert.equal(one.label.writes,1);
+one.draw({...car,falling:true,rescueMark:{}},'cockpit',false);
+assert.equal(one.label.value,'Chute !');
+assert.notEqual(one.path.d,'needle');
+assert.equal(one.arrow.style.transform,'');
+one.draw({...car,recovery:.1},'cockpit',false);
+assert.equal(one.label.writes,2);
+one.draw({...car,rescueMark:{}},'cockpit',false);
+assert.equal(one.path.d,'needle');
+assert.equal(one.label.value,'Retour en piste');
+assert.equal(one.player.textContent,'');
+one.draw({nextGate:0},'overhead',false);
+assert.equal(one.label.value,'Arrivée');
+assert.equal(one.arrow.style.display,'none');
+for(const [status,word] of [['finished','Arrivé'],['eliminated','Abandon']]) {
+  one.draw({...car,[status]:true,rescueMark:{}},'overhead',false);
+  assert.equal(one.label.value,word);
+  assert.equal(one.arrow.style.display,'none');
+}
+console.log('Missed lap recovery via the displayed bearing on all nine layouts, two HUD seats and rescue states OK');

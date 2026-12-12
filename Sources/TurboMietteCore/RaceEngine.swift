@@ -650,17 +650,46 @@ public final class RaceEngine {
 
     /// Aim along the visible route, stopping at the gate the driver still owes.
     public func guidanceTarget(for racer: RacerState) -> TMVector {
+        gateGuidance(for: racer).target
+    }
+
+    /// A reverse crossing cannot earn a gate. After a missed lap, send a
+    /// driver on the exit side back to the painted approach before aiming
+    /// through the gate. This cue never changes lap or navigation state.
+    public func gateGuidance(for racer: RacerState) -> (target: TMVector, returning: Bool) {
         let index = racer.passedCheckpoints
         let finish = index == track.checkpoints.count
         let gate = finish ? track.finishLine : track.checkpoints[index]
-        if racer.missedCheckpoint || !hasRouteGuidance {
-            return gate.center
+        if racer.missedCheckpoint {
+            let offset = racer.position - gate.center
+            let upstream = -offset.dot(gate.forward)
+            let approach = track.gateApproach(gate).distance * HouseholdScale.coreUnitsPerWorldUnit
+            let side = TMVector(x: -gate.forward.y, y: gate.forward.x)
+            let heading = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+            let lateral = abs(offset.dot(side))
+            let entry = gate.center - gate.forward * approach
+            // A missed finish puts the player back at the start of the route.
+            // Lead them along the deck (including its bridges) rather than
+            // across the gap or the side of the bed towards a distant gate.
+            if lateral > gate.width || upstream > gate.width {
+                let upper = track.checkpointRouteDistances[index]
+                let ahead = track.projectedDistance(at: racer.position, from: 0, through: upper) + 110
+                return (ahead < upper - approach ? point(onRouteAt: ahead) : entry, true)
+            }
+            // A side approach must stay in return mode until inside the span.
+            // Don't flip the arrow on the plane while driving back through it.
+            if upstream <= 0 || lateral > gate.width / 2 ||
+                (heading.dot(gate.forward) < 0 && upstream < approach * 0.75) {
+                return (entry, true)
+            }
+            return (gate.center, false)
         }
+        if !hasRouteGuidance { return (gate.center, false) }
         let lower = index == 0 ? 0 : track.checkpointRouteDistances[index - 1]
         let upper = finish ? track.routeLength : track.checkpointRouteDistances[index]
         // Look about 14 cm ahead so the arrow leads into a turn without skipping the approach.
         let ahead = track.projectedDistance(at: racer.position, from: lower, through: upper) + 110
-        return ahead < upper ? point(onRouteAt: ahead) : gate.center
+        return (ahead < upper ? point(onRouteAt: ahead) : gate.center, false)
     }
 
     private func point(onRouteAt distance: Double) -> TMVector {

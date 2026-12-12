@@ -74,3 +74,28 @@ p.falling=true;
 draw();
 assert.equal(dust.count,0);
 console.log('Surface reports for both players, landing, mixed debris, pool limits and motion settings OK');
+
+// The floating cockpit badge must never lead in the opposite direction
+// from the HUD, even when the nearest gate itself lies to the right.
+const ctx={scale(){},clearRect(){},beginPath(){},roundRect(){},fill(){},stroke(){},save(){},restore(){},
+  moveTo(){},lineTo(){},translate(){},rotate(angle){this.rotation=angle;},fillText(text){this.text=text;}};
+globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:()=>ctx})};
+const camera=new Scene();
+camera.fov=65;camera.aspect=1.6;
+const sign=raceEffects(new Scene(),camera,state,{checkpoints:[{x:0,y:-100}]},true);
+const show=()=>sign(state,{},0,640,true,true,true);
+Object.assign(p,{x:0,y:0,heading:0,gates:0,guideHeading:Math.PI/2,missedCheckpoint:true,
+  returningToGate:true,falling:false,recovery:0,rescueMark:null});
+show();
+assert.equal(ctx.rotation,-Math.PI/2);
+assert.equal(ctx.text,'REVIENS');
+p.guideHeading=Math.PI;
+p.returningToGate=false;
+document.documentElement.lang='en';
+show();
+assert.equal(Math.abs(ctx.rotation),Math.PI);
+assert.equal(ctx.text,'DRIVE THROUGH');
+p.rescueMark={};
+show();
+assert(!camera.getObjectByName('Next gate').visible);
+console.log('Cockpit badge follows the guidance bearing and clears on re-entry');

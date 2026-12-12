@@ -1,5 +1,6 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
+import {makeGateCue} from './gate-cue.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
@@ -45,6 +46,7 @@ document.querySelector('.hud').append(secondHud);
 byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
 byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
+const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const boostPulseUntil = [0,0];
 let pauseAfterLoad = false, lostPadOnPodium = false;
 function pref(name, fallback) {
@@ -351,11 +353,7 @@ function renderHud(s,index) {
   field('hud-rank').textContent = tr(trial ? 'Chrono' : car.rank === 1 ? '1ᵉʳ' : (car.rank || 1) + 'ᵉ');
   field('hud-lap').textContent = tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3));
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
-  const courseTarget = finishResult ? 'Arrivé' : (car.missedCheckpoint ? 'Porte manquée · ' : '') + (car.nextGate ? 'Porte ' + car.nextGate : 'Arrivée');
-  field('hud-gate').textContent = tr(car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget);
-  const angle = (s.cameraMode === 'cockpit' ? car.heading : Math.PI / 2) - car.guideHeading;
-  field('gate-arrow').style.visibility = finishResult || !Number.isFinite(angle) ? 'hidden' : '';
-  field('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
+  gateCues[index](car,s.cameraMode,s.duel);
   field('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
   field('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
   const charge = car.boost;

@@ -76,7 +76,7 @@ function humanMarker(scene,i,duel) {
   return (state,input,dt,viewport,driverView,reduced) => {
     const p = state.racers[i], bits = p.events ?? state.events;
     sparks(p,dt,!!(bits & 16),reduced);
-    ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated;
+    ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated && !p.rescueMark;
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
     if (label) {
       label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1),colors[i]);
@@ -206,20 +206,29 @@ function gateSign(camera,track) {
   sprite.visible=false;
   return (state,enabled,viewport) => {
     const p=state.racers[0];
-    sprite.visible=enabled && state.phase==='racing' && !p.finished && !p.falling && !p.eliminated;
+    sprite.visible=enabled && state.phase==='racing' && !p.finished && !p.falling &&
+      !p.eliminated && !p.rescueMark && !(p.recovery>0);
     if (!sprite.visible) return;
     const target=track.checkpoints[p.gates] ?? track.finish;
     const dx=target.x-p.x, dy=target.y-p.y;
-    const error=Math.atan2(dy,dx)-p.heading;
+    // Use the same bearing as the HUD, especially around a gap or when
+    // approaching from behind. Older WASM only exposed the gate coordinates.
+    const bearing=Number.isFinite(p.guideHeading) ? p.guideHeading : Math.atan2(dy,dx);
+    const error=bearing-p.heading;
     const turn=Math.atan2(Math.sin(error),Math.cos(error));
     // A speed-dependent approach cue. Only suggest slowing when the target
     // needs a significant turn. Do not prescribe a route between the gates.
     const brake=p.speed>115 && Math.abs(turn)>.66 && Math.hypot(dx,dy)<p.speed*1.35;
-    const arrow=Math.abs(turn)<.23 ? 0 : turn>0 ? -1 : 1;
+    // Eight fixed angles keep the cached badge sharp without a redraw per frame.
+    const arrow=Math.round(-turn*4/Math.PI)/2;
     const english=document.documentElement.lang==='en';
     const targetName=target===track.finish ? (english?'FINISH':'LIGNE') : (english?'GATE ':'PORTE ')+(p.gates+1);
-    const text=p.missedCheckpoint ? (english?'MISSED':'RATÉE') : brake ? (english?'BRAKE':'FREIN') : '';
-    paint(text ? targetName+' · '+text : targetName,text ? '#ffb271' : '#ffe43b',arrow);
+    if (p.missedCheckpoint) {
+      if (p.returningToGate) paint(english?'GO BACK':'REVIENS','#ffe43b',arrow);
+      else paint(english?'DRIVE THROUGH':'TRAVERSE','#66f5e9',arrow);
+    } else {
+      paint(brake ? targetName+(english?' · BRAKE':' · FREIN') : targetName,brake?'#ffb271':'#ffe43b',arrow);
+    }
     const height=2*Math.tan(camera.fov*Math.PI/360);
     const scale=height*Math.min(1/viewport, camera.aspect/218);
     sprite.scale.set(176*scale,34*scale,1);
