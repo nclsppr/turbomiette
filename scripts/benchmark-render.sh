@@ -23,7 +23,7 @@ if [[ "$variant" == candidate ]]; then
     art_names+=(LiquidSurfaces.swift TrackArtPolish.swift RacingCarPolish.swift)
     flags+=(-D HAS_LIQUID_SURFACES)
 fi
-for name in SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift; do
+for name in StudioAsset.swift CrewArt.swift SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift; do
     if [[ -f "$source_root/Sources/TurboMiette/$name" ]]; then art_names+=("$name"); fi
 done
 art_sources=()

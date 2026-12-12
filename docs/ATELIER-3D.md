@@ -1,0 +1,54 @@
+# Turbo Miette · Les miniatures en course
+
+Le jeu utilise 25 ensembles Blender, dont huit équipages, et treize textures de terrain et de glace. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
+
+## Ce qui change en piste
+
+| Circuit | Objets du catalogue | Traitement |
+| --- | ---: | --- |
+| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. |
+| Chambre | 24 | Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
+| Boucan au garage | 14 | Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
+| Pelle Position | 3 | Nouveau seau et bateau, râteau et château. Sable avec de légers sillons et des empreintes. |
+| Miettes en sous-bois | 3 | Panier tressé, pique-nique et couverture. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux noués, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
+
+Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
+
+Le bassin décoratif de 1,56 × 1,08 m se trouve hors de la trajectoire, côté est du jardin. L'adhérence de la plaque existante sous le sapin reste inchangée. Les chronos et fantômes existants restent comparables. Les toits de Baron et Prune ont été relevés pour laisser passer les casques. Les gabarits de collision restent ceux des voitures d'origine.
+
+## Reproduire les exports
+
+L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.
+
+```bash
+mkdir -p .build/studio-tools
+python3 -m venv .build/studio-tools/python
+source .build/studio-tools/python/bin/activate
+python3 -m pip install usd-core==26.11
+npm install --prefix .build/studio-tools sharp@0.35.5 gltfpack@1.3.0 gltf-validator@2.0.0-dev.3.10
+export NODE_PATH="$PWD/.build/studio-tools/node_modules"
+export PATH="$NODE_PATH/.bin:$PATH"
+npm ci --prefix web
+bash scripts/studio3d/build.sh
+```
+
+Le répertoire de travail par défaut est `.build/studio3d`. La variable `TM_STUDIO_BUILD` permet d'indiquer un chemin absolu différent. Les scènes en mètres utilisent X vers l'avant et Z vers le haut. Les pilotes prennent une largeur de casque comme unité. Leur point d'ancrage correspond au siège. Le convertisseur passe une seule fois à Y vertical. Il sépare les nœuds Body, Head et Pampy et utilise une palette sRGB par modèle. Les instances de jeu placent huit unités du monde par mètre. Les modèles sont assemblés avant l'animation des roues et des têtes.
+
+Si les positions changent, reconstruire le WASM, exécuter `node scripts/studio3d/placements.mjs`, vérifier les contacts et relancer la génération. Le contrôle des ressources bloque un catalogue obsolète. La [préparation des circuits](../scripts/studio3d/prepare-tracks.mjs) est intégrée à l'export macOS. Elle identifie les groupes à remplacer dans les GLB existants. Un changement de leur structure doit être inspecté si les nombres de pièces ne correspondent plus. Le script de migration des voitures ne sert qu'aux anciennes bases de la révision 485273b.
+
+## Contrôle continu
+
+Une fois le moteur web construit, les commandes ci-dessous vérifient les empreintes des fichiers, le plafond de 4 Mio par décor avec ses dépendances et 400 Kio par voiture avec son équipage. Le navigateur doit être disponible localement, par exemple via `CHROME_BIN`.
+
+```bash
+npm --prefix web run build
+node web/scripts/qualify-studio.mjs .build/controle-course --race
+node web/scripts/qualify-studio.mjs .build/mesures
+node scripts/studio3d/inspect.mjs malia train virage etang
+node scripts/studio3d/inspect.mjs --before malia train virage etang
+```
+
+Le test de course croise les deux caméras, les six circuits et les huit pilotes. Il rejoue chaque départ en forçant une réponse 404 pour le répertoire Studio. Il vérifie le graphe d'origine et compare les positions des voitures au même instant. Les images du test sont les vues de jeu. Le script d'inspection emploie la scène du jeu avec cadrage, lumière et ombres de présentation. Son option `--before` nécessite la révision 485273b dans l'historique local.
+
+Le contrôle des exports valide chaque glTF avant compression, puis chaque paquet avec OpenUSD. Le test Chromium décode la version Meshopt. La livraison Apple reste à vérifier avec Xcode et sur appareil pour le chargement RealityKit, les couleurs des palettes, le vitrage, la mémoire et le temps de rendu. La mesure sur un rasteriseur logiciel sert à comparer les géométries. Pour les seuils matériels et les niveaux de détail envisagés, voir le [plan 3D](PLAN-3D-STUDIO.md).

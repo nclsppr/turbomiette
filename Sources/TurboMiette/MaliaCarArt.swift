@@ -61,8 +61,10 @@ enum MaliaCarArt {
             brick(body, size: [0.031, 0.064, 0.037], at: [-0.222, 0.232, side * 0.082], color: mint)
         }
         brick(body, size: [0.090, 0.022, 0.282], at: [-0.222, 0.275, 0], color: apricot, studsX: 1, studsZ: 3)
-        makeMalia(in: body)
-        makePampy(in: body)
+        CrewArt.malia.install(on: body) { crew in
+            makeMalia(in: crew)
+            makePampy(in: crew)
+        }
     }
 
     private static func makeMalia(in body: Entity) {

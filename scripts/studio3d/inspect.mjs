@@ -1,0 +1,184 @@
+// Inspect the real Three.js scene. Requires web/node_modules and a built race.wasm.
+// node scripts/studio3d/inspect.mjs [--before] [view names, e.g. lola virage]
+// STUDIO_WIDTH=800 for proofs. Full frames go to /tmp/tm3d/views/{before,after}/.
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const web = fileURLToPath(new URL('../../web/',import.meta.url));
+const require = createRequire(web+'package.json');
+const { chromium } = require('playwright');
+const { createServer } = require('vite');
+const {values:{before},positionals} = parseArgs({options:{before:{type:'boolean'}},allowPositionals:true});
+const width = Number(process.env.STUDIO_WIDTH || 1600), height = Math.round(width/1.6);
+const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'before':'after');
+const room = 'unicorn-bedroom', garden = 'christmas-garden';
+// Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
+const views = {
+  lola: {driver:'lola', eye:[.92,.56,-1.15], target:[0,.168,0], fov:23.5},
+  papi: {driver:'papi', eye:[1.15,.49,-.95], target:[0,.15,0], fov:22.3},
+  virage: {track:garden, eye:[30,19,4.5], target:[18.9,4.7,-12.1], fov:31.7},
+  glace: {track:garden, eye:[26,3,-17], target:[22.9,0,-13.6], fov:40},
+  licorne: {track:room, eye:[15,4.1,-3.3], target:[10.5,1.16,-6.95], fov:30},
+  lit: {track:room, eye:[11.5,7.2,-19.8], target:[6.9,5.1,-24.16], fov:27},
+  ensemble: {track:garden, eye:[7,63.4,37.5], target:[14,0,-11.3], span:34.2},
+  chambre: {track:room, eye:[23,55,50], target:[13.6,9.6,-15.2], span:62.6},
+  malia: {driver:'malia', eye:[1.28,.59,-.76], target:[0,.168,0], fov:24},
+  gigi: {driver:'gigi', eye:[1.32,.56,-.63], target:[0,.158,0], fov:22.8},
+  rita: {driver:'rita', eye:[.92,.56,-1.15], target:[0,.168,0], fov:23.5},
+  bob: {driver:'bob', eye:[1.32,.52,-.72], target:[0,.158,0], fov:22.8},
+  baron: {driver:'baron', eye:[1.32,.52,-.72], target:[0,.161,0], fov:22.8},
+  prune: {driver:'prune', eye:[1.32,.52,-.72], target:[0,.161,0], fov:22.8},
+  cadeaux: {track:garden, eye:[10.4,5.6,-2.3], target:[9,.94,-10.7], fov:37},
+  pomme: {track:'forest-picnic', eye:[24.6,2.4,-8.7], target:[22.24,.62,-11.2], fov:33},
+  picnic: {track:'forest-picnic', eye:[19,5.6,-4.9], target:[14.4,1.58,-10.8], fov:34},
+  sandbox: {track:'sandbox-square', eye:[15.7,7.3,4.5], target:[12.9,1.1,-9.4], fov:35.5},
+  etang: {track:garden, eye:[49,11,-8.25], target:[32.96,-.45,-11.55], fov:37.8},
+  patins: {track:garden, eye:[29.3,4.2,-12.44], target:[31.92,.27,-19.24], fov:32.4},
+  croissant: {track:'breakfast', eye:[7.2,3.35,-.3], target:[5.04,.256,-3.68], fov:29},
+  tartine: {track:'breakfast', eye:[18,3.35,-.86], target:[15.84,.216,-4.24], fov:29},
+  garage: {track:'garage-workshop', eye:[24.9,12.38,-21.5], target:[21.72,8.90,-32.9], fov:30},
+  cafe: {track:'breakfast',eye:[14.95,2.52,-3.65],target:[14.13,.53,-5.11],fov:28},
+  the: {track:'breakfast',eye:[8.73,3.54,-1.47],target:[8.11,.26,-4.32],fov:34},
+  beurre: {track:'breakfast',eye:[1.71,1.58,-2.14],target:[3.05,.17,-3.6],fov:23},
+  outillage: {track:'garage-workshop',eye:[11.4,8,-9.6],target:[15.6,1.14,-22.3],fov:32},
+  velo: {track:'garage-workshop',eye:[20.96,5.28,-12.8],target:[29.36,4.08,-27.2],fov:34},
+  lacets: {track:'garage-workshop',eye:[23.38,2.4,-9.65],target:[26.5,.38,-12.72],fov:33},
+  livres: {track:room, eye:[16.5,2.4,-5.7], target:[15.18,.68,-8.84], fov:28},
+  nuage: {track:room, eye:[3.8,9.3,-21.7], target:[5.24,4.7,-26.35], fov:36},
+  maison: {track:room, eye:[22.3,3.98,-13.9], target:[20,2.25,-21.1], fov:46},
+  attaches: {track:room,eye:[8.63,5.39,-11.22],target:[7.58,4.14,-13.24],fov:28},
+  rampe: {track:room,eye:[11.68,4.04,-11.96],target:[11.4,3.16,-14.5],fov:33},
+  train: {track:room, eye:[15.7,5.61,-16.92], target:[12.96,3.37,-22], fov:29}
+};
+const shots = positionals.length ? positionals : Object.keys(views);
+for (const name of shots) if (!Object.hasOwn(views,name)) throw new Error('Unknown view '+name);
+await mkdir(folder,{recursive:true});
+const work = await mkdtemp(folder+'/.inspect-');
+
+// Keep the normal loader, renderer, materials and race setup. Request the full quality
+// path on SwiftShader. Intercept only the final draw to position the inspection camera.
+function instrument(code,id) {
+  if (!id.endsWith('/src/scene.js')) return;
+  const draw = 'renderer.render(scene, driverView ? perspective : overview);';
+  if (!code.includes(draw) || !code.includes('const software =')) throw new Error('Update the scene.js capture hook');
+  return code.replace(/const software =[^;]*;/,'const software = false;')
+    .replace(draw,'return { T, renderer, ...current };');
+}
+
+async function capture({driver,track='breakfast',eye,target,fov,span,width,height,before}) {
+  const {createEngine} = await import('/src/engine.js');
+  const {makeRaceRenderer} = await import('/src/scene.js');
+  const engine = await createEngine(await fetch('/runtime/race.wasm'));
+  engine.start({track, driver, mode:'timeTrial', seed:27});
+  const state = engine.step(0,{},width/height,true);
+  const view = await makeRaceRenderer(document.querySelector('canvas'));
+  await view.load(state,engine.catalog);
+  const {T,renderer,scene,keyLight,keyDirection,cars} = view.draw(state,0,true);
+  if (!before) {
+    const required = driver ? ['Crew-'+driver] : {
+      'christmas-garden':['christmas-fir','ribbon-parcel','square-parcel','Skating pond','Snow bank','Skates'],
+      'unicorn-bedroom':['bed-unicorn','floor-unicorn','Toy train','rails','bedroom-details'],
+      'garage-workshop':['Workshop tools','garage-details'],
+      breakfast:['big-plate-pastry','second-plate-pastry','breakfast-details'],
+      'sandbox-square':['sand-bucket'],
+      'forest-picnic':['picnic-basket','pinecone-east','pinecone-west']
+    }[track] ?? [];
+    for (const name of required) if (!scene.getObjectByName(name)) throw new Error('Missing model '+name);
+  }
+  const ratio = width/height;
+  const camera = span ? new T.OrthographicCamera(-span/2,span/2,span/ratio/2,-span/ratio/2,.01,160)
+    : new T.PerspectiveCamera(fov,ratio,.01,160);
+  camera.position.fromArray(eye);
+  camera.lookAt(...target);
+  renderer.setPixelRatio(1);
+  renderer.setSize(width,height,false);
+  const focus = keyLight.target.position.fromArray(target);
+  const radius = driver ? .75 : span ? span*.68 : Math.max(5,camera.position.distanceTo(focus)*.75);
+  Object.assign(keyLight.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius});
+  keyLight.shadow.camera.updateProjectionMatrix();
+  keyLight.shadow.mapSize.set(2048,2048);
+  keyLight.shadow.bias = -.00012;
+  keyLight.shadow.normalBias = driver ? .0012 : .008;
+  keyLight.shadow.radius = 3;
+  keyLight.position.copy(focus).add(keyDirection);
+  renderer.toneMappingExposure = .83;
+  scene.environmentIntensity = .57;
+  scene.background = new T.Color('#0d1d49');
+  if (driver) {
+    const {pose,contact} = cars.get(state.racers[0].id);
+    for (const n of scene.children) n.visible = !!n.isLight || n===pose || n===contact || n===keyLight.target;
+    pose.position.set(0,0,0); pose.rotation.set(0,0,0);
+    contact.position.set(0,.001,0); contact.rotation.set(-Math.PI/2,0,0);
+    const floor = new T.Mesh(new T.PlaneGeometry(10,10),new T.ShadowMaterial({opacity:.43}));
+    floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
+    const rim = new T.DirectionalLight('#b9edff',1.8);
+    rim.position.set(-1,1,1);
+    keyLight.position.set(1.6,2,-.55);
+    keyLight.shadow.radius = 6;
+    scene.add(floor,rim);
+    const sky = document.createElement('canvas');
+    sky.width=960; sky.height=600;
+    const ctx = sky.getContext('2d');
+    const light=ctx.createRadialGradient(440,332,20,440,332,600);
+    light.addColorStop(0,'#588cbd');light.addColorStop(.6,'#274c83');light.addColorStop(1,'#111a45');
+    ctx.fillStyle=light;ctx.fillRect(0,0,960,600);
+    scene.background=new T.CanvasTexture(sky);scene.background.colorSpace=T.SRGBColorSpace;
+  } else {
+    if (track==='unicorn-bedroom') keyLight.position.copy(focus).add(new T.Vector3(12,21,6));
+    for (const {pose,contact} of cars.values()) pose.visible = contact.visible = false;
+  }
+  renderer.render(scene,camera);
+  const data = renderer.domElement.toDataURL();
+  const {drawCalls,triangles} = renderer.info.render;
+  return {data,drawCalls,triangles};
+}
+
+let browser,server;
+try {
+  let root = web;
+  if (before) {
+    // Restore only the comparison resources in a disposable directory. Never switch branches.
+    const input = execFileSync('git',['archive','485273b','web/src','web/public/models'],
+      {cwd:web+'..',maxBuffer:32*1024*1024});
+    execFileSync('tar',['xf','-'],{cwd:work,input});
+    root = work+'/web/';
+    await symlink(web+'node_modules',root+'node_modules');
+    await symlink(web+'public/runtime',root+'public/runtime');
+  }
+  server = await createServer({root,configFile:false,cacheDir:work+'/cache',
+    plugins:[{name:'inspection',enforce:'pre',transform:instrument,configureServer(s) {
+      s.middlewares.use('/inspect.html',(_,res) => {
+        res.setHeader('Content-Type','text/html');
+        res.end('<!doctype html><link rel="icon" href="data:,"><canvas></canvas>');
+      });
+    }}],
+    optimizeDeps:{entries:['src/scene.js','src/engine.js']},
+    server:{host:'127.0.0.1',port:0,watch:null,forwardConsole:false}});
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath:process.env.CHROME_BIN || (existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  for (const name of shots) {
+    const page = await browser.newPage({viewport:{width,height}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
+    page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+r.url());});
+    await page.goto(server.resolvedUrls.local[0]+'inspect.html?renderer=webgl2');
+    const {data,drawCalls,triangles} = await page.evaluate(capture,{...views[name],width,height,before});
+    await page.close();
+    if (errors.length) throw new Error(errors.join('\n'));
+    if (!drawCalls || !triangles || data==='data:,') throw new Error('Empty frame '+name);
+    const output = folder+'/'+name+'.png';
+    await writeFile(output,Buffer.from(data.split(',')[1],'base64'));
+    console.log(output,{drawCalls,triangles});
+  }
+} finally {
+  await browser?.close();
+  await server?.close();
+  await rm(work,{recursive:true,force:true});
+}

@@ -7,7 +7,9 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const output=resolve(process.argv[2] || '.build/studio');
+// node web/scripts/qualify-studio.mjs OUTPUT --race runs the WASM races independently.
+const race=process.argv.includes('--race');
+const output=resolve(process.argv.slice(2).find(arg=>arg!=='--race') || '.build/studio');
 const samples=Number(process.env.STUDIO_SAMPLES || 6);
 await mkdir(output,{recursive:true});
 const server=await createServer({root:fileURLToPath(new URL('../',import.meta.url)),
@@ -21,8 +23,13 @@ const server=await createServer({root:fileURLToPath(new URL('../',import.meta.ur
 await server.listen();
 const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
   args:['--mute-audio','--enable-unsafe-swiftshader']});
-const errors=[];
 try {
+  if (race) await qualifyRaces();
+  else await measurePoses();
+} finally { await browser.close(); await server.close(); }
+
+async function measurePoses() {
+  const errors=[];
   const page=await browser.newPage({viewport:{width:960,height:620}});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{ if(m.type()==='error')errors.push(m.text()); });
@@ -138,4 +145,138 @@ try {
   }
   await page.evaluate(()=>window.disposeView());
   assert.deepEqual(errors,[]);
-} finally { await browser.close(); await server.close(); }
+}
+
+// Observe the real installer before the renderer batches small parts. No edits to
+// the game state, camera, materials, lights or canvas in the race qualification.
+async function startRaces(fallback) {
+  const [{createEngine},{makeRaceRenderer},wasm]=await Promise.all([
+    import('/src/engine.js'),import('/src/scene.js'),fetch('/runtime/race.wasm')]);
+  const canvas=document.querySelector('canvas'), aspect=innerWidth/innerHeight;
+  const [engine,view]=await Promise.all([createEngine(wasm),makeRaceRenderer(canvas)]);
+  // Sample the demonstration driver's first lap near the new landmarks.
+  // Lola and Malia join as AI rivals. The six other drivers take the wheel.
+  const shots={
+    breakfast:{driver:'rita',ticks:360,props:['big-plate-pastry','second-plate-pastry','breakfast-details']},
+    'unicorn-bedroom':{driver:'bob',ticks:1110,props:['bed-unicorn','floor-unicorn','Toy train','bedroom-details','rails']},
+    'garage-workshop':{driver:'papi',ticks:780,props:['Workshop tools','garage-details']},
+    'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','StudioSandGround']},
+    'forest-picnic':{driver:'prune',ticks:925,props:['picnic-basket','pinecone-east','pinecone-west','StudioForestGround']},
+    'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','ribbon-parcel','square-parcel',
+      'Skating pond','Snow bank','Skates','StudioSnowGround','StudioIce']}
+  };
+  const checked=new Set();
+  window.observeStudio=(root,path)=>{
+    const [kind,id]=path.split('/');
+    const base=[];
+    root.traverse(n=>base.push([n,n.parent,n.geometry,n.material,n.visible]));
+    const legacy=base.filter(([n])=>n.name.startsWith('Legacy'));
+    if (kind==='cars' && legacy.length!==1) throw Error('Missing original driver in '+path);
+    return ()=>{
+      if (fallback) {
+        let i=0;
+        root.traverse(n=>{
+          const [original,parent,geometry,material,visible]=base[i++] ?? [];
+          if (n!==original || n.parent!==parent || n.geometry!==geometry || n.material!==material || n.visible!==visible)
+            throw Error(path+' changed on 404: '+n.name);
+        });
+        if (i!==base.length) throw Error(path+' lost original parts');
+      } else {
+        const required=kind==='cars'?['Crew-'+id,'Driver head']:shots[id].props;
+        if (id==='malia') required.push('Pampy golden retriever passenger');
+        for (const name of required) {
+          const object=root.getObjectByName(name);
+          let found=false;
+          object?.traverseVisible(n=>{if(n.isMesh && n.geometry.attributes.position.count)found=true;});
+          if (!found) throw Error(path+' missing '+name);
+          if (name.startsWith('Studio') && !object.material.normalMap) throw Error(name+' missing normal map');
+        }
+        if (legacy.some(([n])=>n.parent)) throw Error(path+' still has legacy geometry');
+      }
+      checked.add(path);
+    };
+  };
+  let state;
+  window.startTrack=async track=>{
+    view.clear();
+    view.setCamera('overhead');
+    checked.clear();
+    const {driver,ticks}=shots[track];
+    engine.start({track,driver,mode:'championship',seed:42});
+    for(let i=0;i<ticks;i++)state=engine.step(1/60,{},aspect,false,true);
+    if (state.track!==track || state.phase!=='racing' || state.racers.length<2 || state.racers[0].speed<=0)
+      throw Error('No active race on '+track);
+    await view.load(state,engine.catalog);
+    for(const path of ['tracks/'+track,...state.racers.map(r=>'cars/'+r.driverID)]) {
+      if (!checked.has(path)) throw Error('Missing inspection for '+path);
+    }
+    return state.racers.map(r=>[r.driverID,r.x,r.y,r.heading]);
+  };
+  window.drawRace=async mode=>{
+    await view.setCamera(mode);
+    view.draw(state,1/60,false);
+    const gl=canvas.getContext('webgl2');
+    if (view.cameraMode!==mode || gl.isContextLost() || gl.getError()!==gl.NO_ERROR)
+      throw Error(state.track+' failed to draw '+mode);
+  };
+  window.disposeRace=()=>view.dispose();
+  return {tracks:engine.catalog.tracks.map(t=>t.id),drivers:engine.catalog.drivers.map(d=>d.id)};
+}
+
+async function qualifyRaces() {
+  const reference=new Map();
+  for (const fallback of [false,true]) {
+    const page=await browser.newPage({viewport:{width:1280,height:800}});
+    const profile=fallback?'fallback':'studio', errors=[], assets=new Set(), drivers=new Set();
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{
+      if (m.type()!=='error') return;
+      if (fallback && m.location().url.includes('/studio/') && m.text().includes('404')) return;
+      errors.push(m.text());
+    });
+    page.on('response',response=>{
+      const path=new URL(response.url()).pathname;
+      if (path.startsWith('/studio/')) {
+        assets.add(path);
+        if (fallback && response.status()===404) return;
+        if (fallback) errors.push('Expected 404 for '+path);
+      }
+      if (!response.ok()) errors.push(response.status()+' '+path);
+    });
+    if (fallback) await page.route('**/studio/**',route=>route.fulfill({status:404,body:''}));
+    // A transparent import wrapper records the subtree before and after the
+    // production loader, including GLBs whose absence is deliberately tolerated.
+    await page.route('**/src/studio-art.js',route=>route.fulfill({contentType:'text/javascript',body:`
+      import {installStudio as install} from '/src/studio-art.js?actual';
+      export async function installStudio(...args) {
+        const inspect=window.observeStudio(...args);
+        await install(...args);
+        inspect();
+      }
+    `}));
+    await page.goto(server.resolvedUrls.local[0]+'studio.html?renderer=webgl2');
+    const catalog=await page.evaluate(startRaces,fallback);
+    assert.equal(catalog.tracks.length,6);
+    for (const track of catalog.tracks) {
+      const poses=await page.evaluate(id=>window.startTrack(id),track);
+      if (fallback) assert.deepEqual(poses,reference.get(track),track+' changed racer positions');
+      else reference.set(track,poses);
+      for (const [id] of poses) drivers.add(id);
+      for (const mode of ['overhead','cockpit']) {
+        await page.evaluate(camera=>window.drawRace(camera),mode);
+        const label=track+'-'+mode+'-'+profile;
+        const png=await page.screenshot({path:join(output,label+'.png')});
+        assert.ok(png.length>12000,label+' empty image');
+      }
+      assert.deepEqual(errors,[]);
+      console.log(profile,track,poses.map(p=>p[0]).join(', '),'overhead + cockpit OK');
+    }
+    assert.deepEqual(drivers,new Set(catalog.drivers));
+    assert.ok(assets.size>0,'No studio requests');
+    if (fallback) assert.deepEqual(assets,reference.get('assets'));
+    else reference.set('assets',assets);
+    await page.evaluate(()=>window.disposeRace());
+    await page.close();
+    assert.deepEqual(errors,[]);
+  }
+}

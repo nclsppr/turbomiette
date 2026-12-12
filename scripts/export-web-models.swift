@@ -187,6 +187,7 @@ private final class GLB {
         let index = nodes.count; nodes.append([:])
         let n = entity.name
         let retain = n == "CockpitEnclosure" || n.hasPrefix("Zone ") || n.hasPrefix("car-") || n.hasPrefix("wheel")
+            || n == "LegacyDriver" || n == "LegacyCabin" || n == "RoofNumber"
             || n == "Lola star helmet" || n == "Driver head" || n.hasPrefix("Malia blonde")
             || n.hasPrefix("Pampy golden") || n.hasPrefix("Car brake") || n.hasPrefix("Car turbo")
             || n == "Moving cockpit steering wheel" || n == "Speed needle" || n.hasPrefix("Boost charge lamp")

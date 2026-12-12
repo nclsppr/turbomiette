@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		C10000000000000000000023 /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* TV.xcassets */; };
 		A10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
+		A10000000000000000000F21 /* Studio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F20 /* Studio */; };
 		A10000000000000000000001 /* TurboMietteCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* TurboMietteCore */; };
 		C10000000000000000000021 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* audio */; };
+		C10000000000000000000F21 /* Studio in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000F20 /* Studio */; };
 		C10000000000000000000001 /* TurboMietteCore in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000002 /* TurboMietteCore */; };
 /* End PBXBuildFile section */
 
@@ -27,6 +29,7 @@
 /* Begin PBXFileReference section */
 		C10000000000000000000022 /* TV.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/TV.xcassets; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000020 /* audio */ = {isa = PBXFileReference; lastKnownFileType = folder; path = web/public/audio; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000F20 /* Studio */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Studio; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000003 /* TurboMiette.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurboMiette.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000004 /* Resources/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000005 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
@@ -97,6 +100,7 @@
 				C10000000000000000000004 /* Resources/Info-tvOS.plist */,
 				C10000000000000000000022 /* TV.xcassets */,
 				A10000000000000000000020 /* audio */,
+				A10000000000000000000F20 /* Studio */,
 				A10000000000000000000005 /* Package.swift */,
 				A10000000000000000000009 /* Products */,
 			);
@@ -237,6 +241,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000021 /* audio in Resources */,
+				A10000000000000000000F21 /* Studio in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -252,6 +257,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C10000000000000000000021 /* audio in Resources */,
+				C10000000000000000000F21 /* Studio in Resources */,
 				C10000000000000000000023 /* TV.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

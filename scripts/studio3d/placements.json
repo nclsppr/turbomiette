@@ -1,0 +1,74 @@
+{
+  "breakfast": [
+    {"id":"big-plate","kind":"plate","x":504,"y":368,"z":0,"width":208,"depth":208,"rotation":0,"ellipse":true},
+    {"id":"second-plate","kind":"plate","x":1584,"y":424,"z":0,"width":208,"depth":208,"rotation":0,"ellipse":true},
+    {"id":"coffee-cup","kind":"cup","x":1416,"y":512,"z":0,"width":104,"depth":80,"rotation":-0.22,"ellipse":true},
+    {"id":"tea-cup","kind":"cup","x":840,"y":352,"z":0,"width":104,"depth":80,"rotation":0.2,"ellipse":true},
+    {"id":"spoon","kind":"spoon","x":808,"y":528,"z":0,"width":136,"depth":27.200000000000003,"rotation":-0.32,"ellipse":false},
+    {"id":"butter","kind":"butter","x":304,"y":360,"z":0,"width":88,"depth":60,"rotation":0.12,"ellipse":false},
+    {"id":"sugar","kind":"sugar","x":896.0000000000001,"y":480,"z":0,"width":17.599999999999998,"depth":17.599999999999998,"rotation":0.16,"ellipse":false},
+    {"id":"sugar-two","kind":"sugar","x":927.9999999999999,"y":504,"z":0,"width":17.599999999999998,"depth":17.599999999999998,"rotation":-0.13,"ellipse":false},
+    {"id":"cereal-one","kind":"cereal","x":616,"y":216,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"cereal-two","kind":"cereal","x":648,"y":240,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"cereal-three","kind":"cereal","x":1728,"y":480,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"cereal-four","kind":"cereal","x":216,"y":528,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"napkin","kind":"napkin","x":608,"y":520,"z":0,"width":176,"depth":120,"rotation":-0.1,"ellipse":false}
+  ],
+  "unicorn-bedroom": [
+    {"id":"cloud-pillow","kind":"pillow","x":520,"y":2672,"z":400,"width":480,"depth":320,"rotation":0,"ellipse":false},
+    {"id":"bed-unicorn","kind":"plush","x":680,"y":2416,"z":400,"width":224.00000000000003,"depth":192,"rotation":0.12,"ellipse":false},
+    {"id":"bed-left-rail","kind":"bedRail","x":164,"y":2120,"z":400,"width":8,"depth":1592,"rotation":0,"ellipse":false},
+    {"id":"bed-head-rail","kind":"bedRail","x":520,"y":2916,"z":400,"width":712,"depth":8,"rotation":0,"ellipse":false},
+    {"id":"bed-right-head-rail","kind":"bedRail","x":876,"y":2296,"z":400,"width":8,"depth":1240,"rotation":0,"ellipse":false},
+    {"id":"bed-right-foot-rail","kind":"bedRail","x":876,"y":1380,"z":400,"width":8,"depth":120,"rotation":0,"ellipse":false},
+    {"id":"bed-foot-left-rail","kind":"bedRail","x":200,"y":1324,"z":400,"width":72,"depth":8,"rotation":0,"ellipse":false},
+    {"id":"bed-foot-right-rail","kind":"bedRail","x":640,"y":1324,"z":400,"width":472,"depth":8,"rotation":0,"ellipse":false},
+    {"id":"descent-north-rail","kind":"bedRail","x":1400,"y":1441.6000000000001,"z":0,"width":1040,"depth":6.4,"rotation":0,"ellipse":false},
+    {"id":"descent-south-rail","kind":"bedRail","x":1400,"y":1598.4,"z":0,"width":1040,"depth":6.4,"rotation":0,"ellipse":false},
+    {"id":"return-west-rail","kind":"bedRail","x":241.6,"y":800,"z":0,"width":6.4,"depth":1040,"rotation":0,"ellipse":false},
+    {"id":"return-east-rail","kind":"bedRail","x":398.4,"y":800,"z":0,"width":6.4,"depth":1040,"rotation":0,"ellipse":false},
+    {"id":"dollhouse-left-rooms","kind":"dollHouseWall","x":1852,"y":2160,"z":0,"width":184,"depth":288,"rotation":0,"ellipse":false},
+    {"id":"dollhouse-right-rooms","kind":"dollHouseWall","x":2148,"y":2160,"z":0,"width":184,"depth":288,"rotation":0,"ellipse":false},
+    {"id":"bedroom-wardrobe","kind":"toyChest","x":1344,"y":2808,"z":0,"width":640,"depth":384,"rotation":0,"ellipse":false},
+    {"id":"rainbow-toy-chest","kind":"toyChest","x":1296,"y":2200,"z":0,"width":440.00000000000006,"depth":288,"rotation":-0.06,"ellipse":false},
+    {"id":"bedtime-books","kind":"bookStack","x":1496,"y":903.9999999999999,"z":0,"width":176,"depth":144,"rotation":0.14,"ellipse":false},
+    {"id":"floor-unicorn","kind":"plush","x":1040,"y":696,"z":0,"width":240,"depth":200,"rotation":-0.2,"ellipse":false},
+    {"id":"cyan-building-block","kind":"toyBlock","x":2144,"y":1080,"z":0,"width":36,"depth":36,"rotation":0.25,"ellipse":false},
+    {"id":"pink-building-block","kind":"toyBlock","x":2064,"y":1048,"z":0,"width":32,"depth":32,"rotation":-0.2,"ellipse":false},
+    {"id":"yellow-building-block","kind":"toyBlock","x":1704,"y":768,"z":0,"width":40,"depth":40,"rotation":0.08,"ellipse":false},
+    {"id":"violet-building-block","kind":"toyBlock","x":712,"y":640,"z":0,"width":32,"depth":32,"rotation":0.08,"ellipse":false},
+    {"id":"mint-building-block","kind":"toyBlock","x":760,"y":704,"z":0,"width":36,"depth":36,"rotation":-0.14,"ellipse":false},
+    {"id":"corner-books","kind":"bookStack","x":1855.9999999999998,"y":2776,"z":0,"width":176,"depth":144,"rotation":-0.09,"ellipse":false}
+  ],
+  "garage-workshop": [
+    {"id":"workbench-leg-0","kind":"workbenchLeg","x":2664,"y":3408,"z":0,"width":52,"depth":52,"rotation":0,"ellipse":false},
+    {"id":"workbench-leg-1","kind":"workbenchLeg","x":1016,"y":3408,"z":0,"width":52,"depth":52,"rotation":0,"ellipse":false},
+    {"id":"workbench-leg-2","kind":"workbenchLeg","x":2664,"y":2944,"z":0,"width":52,"depth":52,"rotation":0,"ellipse":false},
+    {"id":"workbench-leg-3","kind":"workbenchLeg","x":1016,"y":2944,"z":0,"width":52,"depth":52,"rotation":0,"ellipse":false},
+    {"id":"spare-tire","kind":"tire","x":1152,"y":2047.9999999999998,"z":0,"width":496,"depth":496,"rotation":3.141592653589793,"ellipse":true},
+    {"id":"open-toolbox","kind":"toolbox","x":1959.9999999999998,"y":2423.9999999999995,"z":0,"width":360,"depth":184,"rotation":3.021592653589793,"ellipse":false},
+    {"id":"paint-tin","kind":"paintCan","x":1512,"y":2215.9999999999995,"z":0,"width":128,"depth":128,"rotation":3.141592653589793,"ellipse":true},
+    {"id":"paint-tin-two","kind":"paintCan","x":1375.9999999999998,"y":2399.9999999999995,"z":0,"width":104,"depth":104,"rotation":3.141592653589793,"ellipse":true},
+    {"id":"dad-left-shoe","kind":"shoe","x":2695.9999999999995,"y":1199.9999999999995,"z":0,"width":224.00000000000003,"depth":92,"rotation":3.481592653589793,"ellipse":false},
+    {"id":"dad-right-shoe","kind":"shoe","x":2615.9999999999995,"y":1343.9999999999998,"z":0,"width":224.00000000000003,"depth":92,"rotation":2.981592653589793,"ellipse":false},
+    {"id":"lost-screwdriver","kind":"screwdriver","x":1496,"y":1127.9999999999998,"z":0,"width":192,"depth":28.000000000000004,"rotation":2.601592653589793,"ellipse":false},
+    {"id":"orange-cable-reel","kind":"cableReel","x":327.9999999999998,"y":903.9999999999995,"z":0,"width":192,"depth":184,"rotation":3.141592653589793,"ellipse":false},
+    {"id":"bicycle-rear-wheel","kind":"tire","x":2952,"y":3359.9999999999995,"z":0,"width":52,"depth":544,"rotation":3.141592653589793,"ellipse":false},
+    {"id":"bicycle-front-wheel","kind":"tire","x":2952,"y":2479.9999999999995,"z":0,"width":52,"depth":544,"rotation":3.141592653589793,"ellipse":false}
+  ],
+  "sandbox-square": [
+    {"id":"sand-bucket","kind":"outdoorRound","x":1160,"y":1040,"z":0,"width":240,"depth":240,"rotation":0,"ellipse":true},
+    {"id":"hand-rake","kind":"outdoorBox","x":1696,"y":672,"z":0,"width":320,"depth":76,"rotation":0,"ellipse":false},
+    {"id":"castle-mould","kind":"outdoorBox","x":704,"y":1192,"z":0,"width":128,"depth":144,"rotation":0,"ellipse":false}
+  ],
+  "forest-picnic": [
+    {"id":"picnic-basket","kind":"outdoorBox","x":1440,"y":1080,"z":0,"width":424,"depth":296,"rotation":0,"ellipse":false},
+    {"id":"pinecone-east","kind":"outdoorRound","x":2224,"y":1120,"z":0,"width":120,"depth":120,"rotation":0,"ellipse":true},
+    {"id":"pinecone-west","kind":"outdoorRound","x":824,"y":1144,"z":0,"width":120,"depth":120,"rotation":0,"ellipse":true}
+  ],
+  "christmas-garden": [
+    {"id":"christmas-fir","kind":"outdoorRound","x":2120,"y":1248,"z":0,"width":184,"depth":184,"rotation":0,"ellipse":true},
+    {"id":"ribbon-parcel","kind":"outdoorBox","x":1152,"y":1112,"z":0,"width":272,"depth":200,"rotation":0,"ellipse":false},
+    {"id":"square-parcel","kind":"outdoorBox","x":592,"y":1008,"z":0,"width":168,"depth":176,"rotation":0,"ellipse":false}
+  ]
+}

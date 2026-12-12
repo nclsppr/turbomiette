@@ -7,6 +7,9 @@ import {projection,projectGate,layoutData} from '../../scripts/track-projection.
 const local = new URL('../public/',import.meta.url);
 const sources = new URL('../../Resources/Art/Tracks/',import.meta.url);
 const {catalog} = await createEngine(await readFile(new URL('runtime/race.wasm',local)));
+const placements = JSON.parse(await readFile(new URL('../../scripts/studio3d/placements.json',import.meta.url)));
+assert.deepEqual(placements,Object.fromEntries(catalog.tracks.map(t=>[t.id,t.props])),
+  'Prop placements changed. Check new geometry and run node scripts/studio3d/placements.mjs before baking.');
 const courses = [...catalog.tracks,...catalog.season.stages];
 const {scenes,outputs} = JSON.parse(await readFile(new URL('generation-manifest.json',sources)));
 const hash = data=>createHash('sha256').update(data).digest('hex');

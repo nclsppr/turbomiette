@@ -18,3 +18,5 @@ web/dist/
 *.p12
 
 /wrangler.release.json
+
+/scripts/studio3d/__pycache__/

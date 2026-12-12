@@ -10,7 +10,7 @@ arch="$(uname -m)"
 xcrun swiftc -j 1 -swift-version 6 -emit-library -emit-module -module-name TurboMietteCore -parse-as-library \
     -target "$arch-apple-macos15.0" Sources/TurboMietteCore/*.swift \
     -emit-module-path "$cache/TurboMietteCore.swiftmodule" -o "$cache/libTurboMietteCore.dylib"
-art_sources=(Sources/TurboMiette/{ArtTexture,BedroomArt,CockpitArt,FirstPersonTrackArt,GarageArt,HouseholdMaterials,KitchenScene,LiquidSurfaces,MaliaCarArt,OutdoorArt,SurfaceCraft,RacingCarPolish,StudioLighting,SurfaceMaterials,SurfaceTextureGeometry,ToySurfaceArt,TrackArtPolish,WorldArt}.swift)
+art_sources=(Sources/TurboMiette/{ArtTexture,StudioAsset,CrewArt,BedroomArt,CockpitArt,FirstPersonTrackArt,GarageArt,HouseholdMaterials,KitchenScene,LiquidSurfaces,MaliaCarArt,OutdoorArt,SurfaceCraft,RacingCarPolish,StudioLighting,SurfaceMaterials,SurfaceTextureGeometry,ToySurfaceArt,TrackArtPolish,WorldArt}.swift)
 xcrun swiftc -j 1 -O -whole-module-optimization -num-threads 1 -swift-version 6 -parse-as-library -D RACE_RENDER_CAPTURE -D WEB_ASSET_EXPORT \
     -target "$arch-apple-macos15.0" -I "$cache" -L "$cache" -lTurboMietteCore \
     -Xlinker -rpath -Xlinker "$cache" "${art_sources[@]}" scripts/export-web-models.swift -o "$cache/export"
@@ -36,6 +36,7 @@ for kind in tracks cars cockpits; do
     done
 done
 
+node scripts/studio3d/prepare-tracks.mjs "$destination/tracks"
 python3 - "$cache/raw" "$destination" <<'PYTHON'
 import json
 from pathlib import Path

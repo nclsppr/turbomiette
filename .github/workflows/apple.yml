@@ -62,6 +62,9 @@ jobs:
           app=.build/xcode-tvos-device/Build/Products/Debug-appletvos/TurboMietteTV.app
           test -s "$app/TurboMietteTV"
           test -s "$app/Assets.car"
+          for file in Resources/Studio/*; do
+            test -s "$app/Studio/${file##*/}"
+          done
           test -s "$app/PrivacyInfo.xcprivacy"
           plutil -extract GCSupportedGameControllers xml1 -o - "$app/Info.plist"
           for score in web/public/audio/*.m4a; do

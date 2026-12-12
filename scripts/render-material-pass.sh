@@ -14,6 +14,7 @@ if [[ "$variant" == before ]]; then
     test -f "$app_root/WorldArt.swift" || { echo 'Before snapshot unavailable; supply TM_MATERIAL_BASELINE_APP_ROOT' >&2; exit 2; }
 else
     defines+=(-D MATERIAL_CAPTURE)
+    export TM_STUDIO_ASSET_ROOT="$PWD/Resources/Studio"
 fi
 export TM_TEXTURE_ASSET_ROOT="$PWD/Sources/TurboMiette/Assets.xcassets/SurfaceTextures"
 task_build="$PWD/.build/material-pass-native/$variant"
@@ -26,7 +27,7 @@ paths=sorted(app.glob('*.swift'))+sorted(Path('Sources/TurboMietteCore').glob('*
 paths += [Path('scripts/render-material-pass.sh'),Path('scripts/render-art-pass.swift')]
 if variant=='candidate':
     paths += sorted(p for p in Path('Sources/TurboMiette/Assets.xcassets/SurfaceTextures').rglob('*') if p.is_file())
-    paths += [Path('docs/TEXTURE-SOURCES.json')]
+    paths += [Path('docs/TEXTURE-SOURCES.json')] + sorted(Path('Resources/Studio').glob('*'))
 manifest={'variant':variant,'appSourceRoot':str(app),'resourcePolicy':'Source snapshot without packs' if variant=='before' else 'Explicit source datasets; all three packs strictly required',
           'files':{str(p.resolve()):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
 (build/'source-manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')

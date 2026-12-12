@@ -50,6 +50,7 @@ enum WorldArt {
         world.name = "Breakfast table"
         let width = Float(track.size.x) * 0.01
         let depth = Float(track.size.y) * 0.01
+        StudioAsset.addDetails("breakfast-details", to: world)
         addKitchenFloor(to: world, tableWidth: width, tableDepth: depth)
         // Construct the actual tabletop around each void: the bridge is not
         // painted on a continuous surface, and a falling car can pass through.
@@ -84,6 +85,12 @@ enum WorldArt {
             item.position = [Float(obstacle.center.x) * 0.01, 0.005, -Float(obstacle.center.y) * 0.01]
             item.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0])
             world.addChild(item)
+            if obstacle.kind == .plate,
+               let pastry = StudioAsset.instantiate(obstacle.id == "big-plate" ? "croissant" : "tartine") {
+                pastry.position = item.position + [0, 0.014 * w, 0]
+                pastry.scale = SIMD3(repeating: Float(HouseholdScale.world(meters: 1)))
+                world.addChild(pastry)
+            }
         }
         for hazard in track.hazards {
             let item: Entity
@@ -248,7 +255,9 @@ enum WorldArt {
         for y: Float in [0.115, 0.127, 0.139] {
             rod(car, from: [0.291, y, -0.055], to: [0.291, y, 0.055], radius: 0.0025, color: 0x486888)
         }
-        makePopDriver(car, cyan: cyan, pink: pink, yellow: yellow)
+        CrewArt.lola.install(on: car) { seat in
+            makePopDriver(seat, cyan: cyan, pink: pink, yellow: yellow)
+        }
         addPopMegaphone(car, cyan: cyan, pink: pink, yellow: yellow)
         addTailLights(to: car, x: -0.249, y: 0.15, width: 0.091)
     }
@@ -330,10 +339,12 @@ enum WorldArt {
             (0.11, 0.137, 0.08, 0.179), (0.23, 0.119, 0.087, 0.157),
             (0.281, 0.035, 0.10, 0.143)], color: paint, stripe: (0.038, 0xFFF2AE))
         addWheelArches(to: car, color: paint)
-        shell(car, id: "coupe-glass", sections: [
-            (-0.18, 0.024, 0.19, 0.205), (-0.13, 0.085, 0.181, 0.258),
-            (-0.062, 0.105, 0.181, 0.298), (0.017, 0.096, 0.181, 0.28),
-            (0.105, 0.030, 0.175, 0.195)], color: 0x11264A, roughness: 0.095, metallic: 0.32, stripe: (0.03, 0xFFF2AE), frameColor: paint, frameBands: [-0.067, 0.023], roofColor: 0xFFF2CB)
+        CrewArt.baron.install(on: car) { legacy in
+            shell(legacy, id: "coupe-glass", sections: [
+                (-0.18, 0.024, 0.19, 0.205), (-0.13, 0.085, 0.181, 0.258),
+                (-0.062, 0.105, 0.181, 0.298), (0.017, 0.096, 0.181, 0.28),
+                (0.105, 0.030, 0.175, 0.195)], color: 0x11264A, roughness: 0.095, metallic: 0.32, stripe: (0.03, 0xFFF2AE), frameColor: paint, frameBands: [-0.067, 0.023], roofColor: 0xFFF2CB)
+        }
         for side: Float in [-1, 1] {
             rod(car, from: [0.023, 0.223, side * 0.099], to: [0.025, 0.23, side * 0.137], radius: 0.005, color: paint)
         }
@@ -355,12 +366,14 @@ enum WorldArt {
             (0.269, 0.062, 0.10, 0.15), (0.29, 0.02, 0.11, 0.14)], color: paint)
         addWheelArches(to: car, color: paint, front: false)
         sphere(car, size: [0.157, 0.039, 0.158], at: [-0.107, 0.199, 0], color: 0x132545, roughness: 0.46)
-        let windshield = box(car, size: [0.015, 0.067, 0.155], at: [-0.012, 0.231, 0], color: 0x112E50, roughness: 0.12, metallic: 0.25)
-        windshield.name = "Rita inset tinted windscreen"
-        windshield.model?.materials = [RacingCarPolish.glass()]
-        windshield.orientation = simd_quatf(angle: -0.24, axis: [0, 0, 1])
-        rod(car, from: [-0.005, 0.265, -0.078], to: [-0.005, 0.265, 0.078], radius: 0.004, color: 0xE8F1F2)
-        makeHelmet(parent: car, index: 0, at: [-0.115, 0.247, 0], color: paint)
+        CrewArt.rita.install(on: car) { legacy in
+            let windshield = box(legacy, size: [0.015, 0.067, 0.155], at: [-0.012, 0.231, 0], color: 0x112E50, roughness: 0.12, metallic: 0.25)
+            windshield.name = "Rita inset tinted windscreen"
+            windshield.model?.materials = [RacingCarPolish.glass()]
+            windshield.orientation = simd_quatf(angle: -0.24, axis: [0, 0, 1])
+            rod(legacy, from: [-0.005, 0.265, -0.078], to: [-0.005, 0.265, 0.078], radius: 0.004, color: 0xE8F1F2)
+            makeHelmet(parent: legacy, index: 0, at: [-0.115, 0.247, 0], color: paint)
+        }
         for side: Float in [-1, 1] {
             rod(car, from: [-0.167, 0.175, side * 0.088], to: [-0.172, 0.356, side * 0.076], radius: 0.010, color: 0xD9EDF4)
             rod(car, from: [-0.172, 0.356, side * 0.076], to: [-0.172, 0.374, side * 0.050], radius: 0.010, color: 0xD9EDF4)
@@ -394,10 +407,12 @@ enum WorldArt {
             (0.095, 0.132, 0.083, 0.188), (0.215, 0.105, 0.095, 0.161),
             (0.261, 0.03, 0.113, 0.143)], color: paint)
         addWheelArches(to: car, color: paint)
-        shell(car, id: "hatch-bubble", sections: [(-0.213, 0.031, 0.189, 0.208),
-            (-0.151, 0.104, 0.191, 0.314), (-0.071, 0.114, 0.185, 0.368),
-            (0.029, 0.105, 0.182, 0.341), (0.118, 0.067, 0.183, 0.256),
-            (0.159, 0.022, 0.18, 0.198)], color: 0x082952, roughness: 0.09, metallic: 0.35, frameColor: 0x295CF5, frameBands: [-0.122, 0.069], roofColor: 0xFFF8DB)
+        CrewArt.bob.install(on: car) { legacy in
+            shell(legacy, id: "hatch-bubble", sections: [(-0.213, 0.031, 0.189, 0.208),
+                (-0.151, 0.104, 0.191, 0.314), (-0.071, 0.114, 0.185, 0.368),
+                (0.029, 0.105, 0.182, 0.341), (0.118, 0.067, 0.183, 0.256),
+                (0.159, 0.022, 0.18, 0.198)], color: 0x082952, roughness: 0.09, metallic: 0.35, frameColor: 0x295CF5, frameBands: [-0.122, 0.069], roofColor: 0xFFF8DB)
+        }
         for side: Float in [-1, 1] {
             rod(car, from: [0.035, 0.24, side * 0.10], to: [0.035, 0.251, side * 0.132], radius: 0.005, color: 0x295CF5)
             sphere(car, size: [0.029, 0.022, 0.029], at: [0.035, 0.251, side * 0.131], color: 0x295CF5, roughness: 0.18, metallic: 0.18)
@@ -410,11 +425,23 @@ enum WorldArt {
     }
 
     private static func makeVintageVan(_ car: Entity, paint: UInt32) {
+        CrewArt.papi.install(on: car) { cabin in
+            makeLegacyCabin(cabin, paint: paint)
+        }
+        addWheelArches(to: car, color: paint)
+        for side: Float in [-1, 1] {
+            RacingCarPolish.finishHeadlight(sphere(car, size: [0.023, 0.032, 0.036], at: [0.267, 0.167, side * 0.077], color: 0xFFF6C8, roughness: 0.14), color: 0xFFF6C8)
+        }
+        box(car, size: [0.025, 0.027, 0.229], at: [0.269, 0.111, 0], color: 0xD4EDF7, roughness: 0.24, metallic: 0.65)
+        box(car, size: [0.023, 0.028, 0.22], at: [-0.276, 0.112, 0], color: 0xD4EDF7, roughness: 0.24, metallic: 0.65)
+        addTailLights(to: car, x: -0.279, y: 0.155, width: 0.093)
+    }
+
+    private static func makeLegacyCabin(_ car: Entity, paint: UInt32) {
         shell(car, id: "van-body", sections: [(-0.283, 0.054, 0.11, 0.245),
             (-0.25, 0.124, 0.086, 0.316), (-0.15, 0.133, 0.082, 0.326),
             (0.15, 0.132, 0.083, 0.326), (0.235, 0.116, 0.09, 0.306),
             (0.278, 0.04, 0.13, 0.264)], color: paint, roundness: 0.42)
-        addWheelArches(to: car, color: paint)
         shell(car, id: "van-roof", sections: [(-0.252, 0.033, 0.30, 0.322),
             (-0.203, 0.108, 0.322, 0.352), (0.153, 0.108, 0.324, 0.353),
             (0.232, 0.039, 0.295, 0.325)], color: 0xFFF2C9)
@@ -430,13 +457,9 @@ enum WorldArt {
                 window.model?.materials = [RacingCarPolish.glass()]
             }
             box(car, size: [0.432, 0.023, 0.004], at: [-0.012, 0.205, side * 0.134], color: 0xBAEEFF, roughness: 0.35)
-            RacingCarPolish.finishHeadlight(sphere(car, size: [0.023, 0.032, 0.036], at: [0.267, 0.167, side * 0.077], color: 0xFFF6C8, roughness: 0.14), color: 0xFFF6C8)
             box(car, size: [0.028, 0.004, 0.005], at: [0.078, 0.206, side * 0.137], color: 0xE0F4FF, roughness: 0.22, metallic: 0.65)
         }
-        box(car, size: [0.025, 0.027, 0.229], at: [0.269, 0.111, 0], color: 0xD4EDF7, roughness: 0.24, metallic: 0.65)
-        box(car, size: [0.023, 0.028, 0.22], at: [-0.276, 0.112, 0], color: 0xD4EDF7, roughness: 0.24, metallic: 0.65)
         for z: Float in [-0.028, 0.028] { sphere(car, size: [0.011, 0.015, 0.066], at: [0.281, 0.204, z], color: 0xDBF6FF, roughness: 0.2, metallic: 0.55) }
-        addTailLights(to: car, x: -0.279, y: 0.155, width: 0.093)
     }
 
     private static func makeBuggy(_ car: Entity, paint: UInt32) {
@@ -456,7 +479,9 @@ enum WorldArt {
         }
         rod(car, from: [-0.115, 0.329, -0.084], to: [-0.115, 0.329, 0.084], radius: 0.01, color: 0x163C6A)
         rod(car, from: [0.24, 0.115, -0.12], to: [0.24, 0.115, 0.12], radius: 0.01, color: 0xBFE8F5)
-        makeHelmet(parent: car, index: 3, at: [-0.06, 0.232, 0], color: paint)
+        CrewArt.gigi.install(on: car) { legacy in
+            makeHelmet(parent: legacy, index: 3, at: [-0.06, 0.232, 0], color: paint)
+        }
         for z: Float in [-0.077, -0.026, 0.026, 0.077] {
             sphere(car, size: [0.037, 0.037, 0.036], at: [0.157, 0.212, z], color: 0x153651, roughness: 0.4)
             RacingCarPolish.finishHeadlight(sphere(car, size: [0.014, 0.027, 0.027], at: [0.174, 0.214, z], color: 0xF2FFCF, roughness: 0.13), color: 0xF2FFCF)
@@ -469,16 +494,18 @@ enum WorldArt {
             (-0.23, 0.137, 0.08, 0.214), (-0.11, 0.142, 0.077, 0.216),
             (0.10, 0.13, 0.078, 0.157), (0.239, 0.125, 0.081, 0.123),
             (0.287, 0.046, 0.092, 0.112)], color: paint, roundness: 0.36)
-        shell(car, id: "wedge-glass", sections: [(-0.175, 0.058, 0.19, 0.235),
-            (-0.108, 0.106, 0.187, 0.278), (-0.025, 0.106, 0.176, 0.258),
-            (0.108, 0.062, 0.154, 0.166)], color: 0x171A4C, roughness: 0.09, metallic: 0.38, roundness: 0.34, frameColor: 0x7632CF, frameBands: [-0.109, -0.025])
-        let roof = box(car, size: [0.08, 0.012, 0.153], at: [-0.12, 0.278, 0], color: 0xB8ED27, roughness: 0.19, metallic: 0.18)
-        roof.model?.materials = [RacingCarPolish.paint(0xB8ED27)]
+        CrewArt.prune.install(on: car) { legacy in
+            shell(legacy, id: "wedge-glass", sections: [(-0.175, 0.058, 0.19, 0.235),
+                (-0.108, 0.106, 0.187, 0.278), (-0.025, 0.106, 0.176, 0.258),
+                (0.108, 0.062, 0.154, 0.166)], color: 0x171A4C, roughness: 0.09, metallic: 0.38, roundness: 0.34, frameColor: 0x7632CF, frameBands: [-0.109, -0.025])
+            let roof = box(legacy, size: [0.08, 0.012, 0.153], at: [-0.12, 0.278, 0], color: 0xB8ED27, roughness: 0.19, metallic: 0.18)
+            roof.model?.materials = [RacingCarPolish.paint(0xB8ED27)]
+        }
         for z: Float in [-0.113, 0.113] {
             box(car, size: [0.026, 0.106, 0.014], at: [-0.23, 0.237, z], color: 0x442181, roughness: 0.29)
             box(car, size: [0.108, 0.054, 0.009], at: [-0.242, 0.291, z * 1.53], color: 0x4F259B, roughness: 0.24, metallic: 0.18)
             RacingCarPolish.finishHeadlight(box(car, size: [0.047, 0.014, 0.075], at: [0.224, 0.138, z * 0.72], color: 0xBEFFFF, roughness: 0.1), color: 0xBEFFFF)
-            box(car, size: [0.104, 0.026, 0.01], at: [-0.052, 0.149, z * 1.22], color: 0x6322A7, roughness: 0.31)
+            box(car, size: [0.104, 0.026, 0.01], at: [0.033, 0.149, z * 1.22], color: 0x6322A7, roughness: 0.31)
         }
         box(car, size: [0.118, 0.017, 0.354], at: [-0.242, 0.294, 0], color: 0x6CEAFF, roughness: 0.2, metallic: 0.18)
         box(car, size: [0.036, 0.015, 0.286], at: [0.264, 0.091, 0], color: 0x50238E, roughness: 0.32)

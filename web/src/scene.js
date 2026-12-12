@@ -3,12 +3,14 @@ import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
 import { courseArt } from './course-art.js';
+import { installStudio } from './studio-art.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const loadingManager = new T.LoadingManager().setURLModifier(url => gameAssetURL(url));
 const loader = new GLTFLoader(loadingManager).setMeshoptDecoder(MeshoptDecoder);
+const textures = new T.TextureLoader(loadingManager);
 const files = path => new URL('./models/' + path, document.baseURI).href;
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -138,14 +140,14 @@ function cockpitParts(model) {
   return { wheel, lamps, materials };
 }
 
-async function raceAssets(state, cameraMode, light) {
+async function raceAssets(state, cameraMode, light, track) {
   const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
   if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
   const assets = new Map();
   const loaded = await Promise.allSettled(entries.map(async ([name,path])=>{
     if (assets.has(path)) return [name,(await assets.get(path)).clone(true)];
     const asset=loader.loadAsync(files(path+'.glb')).then(async ({scene})=>{
-      await simplifyModel(scene,light);
+      await Promise.all([simplifyModel(scene,light), installStudio(scene,path,track,loader,textures)]);
       return scene;
     });
     assets.set(path,asset);
@@ -227,10 +229,11 @@ export async function makeRaceRenderer(canvas) {
     clear();
     const generation = version;
     if (state.duel) mode = 'overhead';
-    const models = await raceAssets(state, mode, lightProfile);
+    const original = catalog?.tracks.find(t=>t.id===state.track);
+    const models = await raceAssets(state, mode, lightProfile, original);
     if (generation !== version) { for (const model of models.values()) disposeTree(model); return; }
     const scene = new T.Scene();
-    const profile = lighting[state.track], original=catalog?.tracks.find(t=>t.id===state.track);
+    const profile = lighting[state.track];
     const circuit=state.seasonTrack ?? original;
     const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile);
     scene.background = new T.Color(profile.sky);
@@ -250,7 +253,7 @@ export async function makeRaceRenderer(canvas) {
     fill.position.set(-profile.direction[0]*6, 3, -profile.direction[2]*6); scene.add(fill);
     const track = models.get('track'), enclosures = [];
     track.traverse(node => {
-      if (node.isMesh) { node.receiveShadow = true; node.castShadow = true; }
+      if (node.isMesh) { node.receiveShadow = true; node.castShadow = !node.material?.transparent; }
       if (key(node).includes('cockpitenclosure') || key(node).includes('firstpersonroomenclosure')) enclosures.push(node);
       if (key(node).includes('indicator')) node.visible = false;
       if ((state.mode === 'freeLaps' || state.seasonTrack) && key(node).startsWith('zonerouteguide')) node.visible = false;
@@ -282,7 +285,7 @@ export async function makeRaceRenderer(canvas) {
       const wheels = [], brakes = [], jets = [], heads = [];
       const headNames = ['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'];
       object.traverse(node => {
-        if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+        if (node.isMesh) { node.castShadow = !node.material?.transparent; node.receiveShadow = true; }
         const name = key(node);
         if (node.name.toLowerCase().startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone(),front:node.position.x>0 });
         if (headNames.includes(name)) heads.push({ node, rest: node.quaternion.clone() });

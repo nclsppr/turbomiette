@@ -1,0 +1,283 @@
+"""Small reliefs on the existing Dodo Rodéo props. Absolute map coordinates."""
+import json
+from math import cos, sin, sqrt, pi
+from pathlib import Path
+import runpy
+
+from mathutils import Vector
+
+kit = runpy.run_path(str(Path(__file__).with_name('outdoor_mesh.py')))
+scene = kit['Set']('bedroom-details')
+X, Y, Z = kit['X'], kit['Y'], kit['Z']
+angles, ring, rect = kit['angles'], kit['ring'], kit['soft_rectangle']
+catalogue = json.loads(Path(__file__).with_name('placements.json').read_text())
+props = {p['id']: p for p in catalogue['unicorn-bedroom']}
+
+cream, white, butter = 0xFFF0D7, 0xFFFCF5, 0xFFDD91
+pink, blush, coral, gold = 0xEF4C91, 0xFF99BC, 0xF9585E, 0xFFB32D
+ink, plum, mint, lagoon, sky = 0x30214E, 0x76419D, 0x25CBC1, 0x1567AE, 0x67CFF3
+violet, mauve, leaf, apple = 0xAC80DD, 0xE6C6F2, 0x389E6C, 0xA6DC68
+
+
+def frame(item):
+    # The scene kit works in millimetres. Core uses 800 units per metre.
+    x,y,z,w,d = (item[k]*1000/800 for k in ('x','y','z','width','depth'))
+    a = item['rotation']
+    return Vector((x,y,z)),X*cos(a)+Y*sin(a),Y*cos(a)-X*sin(a),w,d
+
+
+def slab(mat, p, u, v, w, h, depth, r=2):
+    n = u.cross(v).normalized()
+    shape = [u*x+v*y for x,y in rect(w/2,h/2,r,1)]
+    scene.loft(mat,[[p-n],[p+q-n for q in shape],
+                    [p+q+n*depth*.7 for q in shape],
+                    [p+.96*q+n*depth for q in shape],[p+n*depth]])
+
+
+def border(mat, p, u, v, w, h, curve, thickness):
+    scene.cord(mat,[p+u*x+v*y for x,y in rect(w/2,h/2,curve,2 if curve>5 else 1)],
+               thickness,5,u.cross(v),True)
+
+
+def star(mat, p, u, v, r, points=5):
+    n = u.cross(v).normalized()
+    corners = [p+(u*-sin(t)+v*cos(t))*(r if j%2==0 else .44*r)
+               for j,t in enumerate(angles(2*points))]
+    scene.loft(mat,[[p-n*(r*.1)],corners,[p+n*(r*.22)]])
+
+
+def circle(mat, p, r, h=2, n=Z, steps=12):
+    scene.lathe(mat,p,[(0,-1),(r,-1),(r,h*.7),(.87*r,h),(0,h)],steps,n)
+
+
+# The five blocks retain their star prints. New inset panels form a counting
+# game, with one to five dots on the right face and a gilded frame in front.
+for number,item in enumerate((p for p in props.values() if p['kind']=='toyBlock'),1):
+    p,u,v,w,d = frame(item)
+    side = p+u*w*.47+Z*w*.425
+    slab(cream,side,v,Z,w*.67,w*.64,1.15,3.8)
+    border(butter,p-v*d*.47+Z*w*.44,u,Z,w*.73,w*.64,w*.068,1)
+    border(cream,p+Z*w*.831,u,v,.82*w,.82*d,2.2,.72)
+    dots = [(0,0)] if number%2 else []
+    if number>=2:
+        dots += [(-1,-1),(1,1)]
+    if number>=4:
+        dots += [(-1,1),(1,-1)]
+    color = [plum,lagoon,pink,coral,mint][number-1]
+    for i,j in dots:
+        scene.bead(color,side+u*1.1+(i*v+j*Z)*w*.15,(w*.069,w*.069,1.05),8,4,u)
+
+
+# Sew the face to the actual ellipsoid, keeping the original blue eyes inside
+# the button rims. The little cloud lobes are at the back of the pillow.
+p,u,v,w,d = frame(props['cloud-pillow'])
+def cotton(x,y):
+    return p+u*x+v*y+Z*(.07*w*(1+sqrt(1-(2*x/w)**2-(y/(.49*d))**2)))
+
+
+for sign in (-1,1):
+    eye = p+u*w*.17*sign-v*d*.06
+    scene.bead(ink,eye+Z*85,(20,21,9),16,8)
+    scene.bead(white,eye+Z*93-u*5+v*5,(5.6,5.6,2.2),9,4)
+    scene.bead(sky,eye+Z*92+u*8-v*7,(3.2,3.2,1.8),8,4)
+    cheek = cotton(132*sign,-61)
+    scene.bead(blush,cheek,(25,10,5),12,5,(Z+.075*sign*u-.077*v))
+    for j in range(2):
+        a,b = (sign*(130+8*j),-63)
+        scene.cord(cream,[cotton(a-1,b)+Z*4.5,cotton(a+1,b+5)+Z*4.5],1,4)
+smile = [cotton(x,-77+20*(x/48)**2)+Z*1.1 for x in range(-48,49,6)]
+scene.cord(ink,smile,3.8,7)
+for q in (smile[0],smile[-1]):
+    scene.bead(ink,q,(3.9,3.8,3.8),7,4)
+scene.cord(mauve,[p+u*.5*w*cos(a)+v*.49*d*sin(a)+Z*.07*w for a in angles(48)],
+           3.9,6,closed=True)
+for j in range(27):
+    a = pi+(j+.1)*pi/27
+    scene.cord(blush,[cotton(.474*w*cos(t),.46*d*sin(t)) for t in (a,a+.058)],1.9,5)
+for x,y,r,color in [(-177,4,19,blush),(-208,34,11,butter),(-213,-19,8,mint)]:
+    star(color,cotton(x,y)+Z,u,v,r,4)
+
+
+def train(p,u,v):
+    # Silhouette and colours echo the wooden pull train on the toy chest.
+    for x,y,a,b,h,col in [(-8,-2,83,9,3,cream),(-28,14,30,31,4,mint),
+                         (6,11,45,20,5,sky),(-28,32,38,7,5,coral),
+                         (-28,18,16,14,6,lagoon),(18,26,10,17,4,ink),
+                         (18,36,17,6,5,gold)]:
+        slab(col,p+u*x+v*y,u,v,a,b,h,2)
+    for x in (-30,-7,18):
+        circle(coral,p+u*x-v*7+Z*3,9,3)
+        circle(butter,p+u*x-v*7+Z*6,4,1.8,steps=8)
+    for i in range(3):
+        scene.bead(cream,p+u*(23+i*10)+v*(47+7*i),(3+i,3+i,2),8,4)
+
+
+def books(item,first):
+    c,right,back,width,depth = frame(item)
+    for layer in range(3):
+        a = (layer-1)*.11
+        # The toy's width and depth are applied *after* tilting each book.
+        u = right*cos(a)+back*(depth/width)*sin(a)
+        v = back*cos(a)-right*(width/depth)*sin(a)
+        p = c+right*(width*.05*(layer%2))+Z*width*.18*layer
+        front = p-v*depth*.45
+        for z in (.071,.092,.113):
+            scene.cord(cream,[front+u*(width*x)+Z*width*z for x in (-.41,.44)],1.04,4)
+        for x in (-.455,.46):
+            scene.cord(butter,[front+u*(width*x)+Z*width*z for z in (.025,.159)],1.58,5,right)
+        if layer==1:
+            # Fishtail ribbon pinched between two pages.
+            stem = front+u*23+Z*width*.104
+            shape = [stem+u*x-v*y+Z*z for x,y,z in
+                     [(-8,0,0),(8,0,0),(8,15,-18),(0,12,-11),(-8,15,-18)]]
+            scene.tile(pink,shape[::-1])
+
+    p += Z*width*.1945
+    border(butter,p,u,v,width*.93,depth*.83,6,1.6)
+    for x,y,r in [(-84,57,9),(-63,47,5),(85,56,8),(80,-27 if first else -55,8),(-86,-56,6)]:
+        star(cream,p+u*x+v*y+Z,u,v,r,4)
+    if first:
+        train(p+u*52-v*51,u*.80,v*.80)
+        for j,r in enumerate((49,57,65)):
+            path = [p+u*r*cos(a)+v*r*sin(a)+Z for a in (pi*(.36+i*.038) for i in range(16))]
+            scene.cord([mint,blush,butter][j],path,3.1,6)
+    else:
+        for i,col in enumerate((sky,mint,butter,blush,coral)):
+            r = 43+6*i
+            path = [p+u*r*cos(a)+v*r*sin(a)+Z for a in (pi*i/18 for i in range(19))]
+            scene.cord(col,path,3.5,6)
+        for side in (-1,1):
+            for x,y,r in [(-14,0,11),(0,4,15),(14,0,10)]:
+                scene.bead(cream,p+u*(56*side+x)-v*(3-y)+Z,(r,r,4),9,5)
+        for x,y,r in [(-34,-41,10),(-13,-53,7),(8,-47,9),(38,-34,6)]:
+            star(blush,p+u*x+v*y+Z,u,v,r,4)
+
+
+books(props['bedtime-books'],True)
+books(props['corner-books'],False)
+
+# Window boxes and occupants sit outside the existing mullions. The tunnel
+# between the rooms remains clear, right up to the original 180 mm lintel.
+def kitten(p,u,n):
+    fur, muzzle = 0xD57C3E, 0xFFF4D1
+    scene.bead(fur,p,(18,15,9),12,6,n)
+    for sign in (-1,1):
+        a = p+u*sign*12+Z*8
+        scene.loft(fur,[[a-4*Z],ring(a,u*6,n*-4,7),
+                        ring(a+Z*5,u*4,n*-3,7),[a+Z*12+u*sign*4]])
+        scene.bead(ink,p+u*6.7*sign+n*8+Z*2,(2,2.4,1.4),7,4,n)
+        scene.bead(muzzle,p+u*sign*9-Z*12+n*6,(5,4,3.8),8,4,n)
+    scene.bead(muzzle,p-Z*4+n*8,(6,4,1.4),8,5,n)
+    scene.bead(coral,p-Z*2+n*9,(2,1.6,1.2),7,4,n)
+
+
+def window(p,u,n,first,floor,front):
+    # Warm light behind the original white crossbars. Leave a few panes blue.
+    for stripe in (-1,1):
+        for row in (-1,1):
+            if (first and row<0) or (not first and floor==1):
+                q = p+u*(24*stripe)+Z*(26.5*row)-n*2
+                slab(butter if row==1 else 0xFFA965,q,u,Z,40,44,1.6,1)
+    for sign in (-1,1):
+        color = blush if first else mint
+        # The curtain pulls in at the waist, then opens over the sill.
+        path = [p+sign*u*x+Z*z+n*5 for x,z in [(34,48),(36,33),(40,13),(43,-9),(38,-38)]]
+        scene.cord(color,path,(9,3.4),6,u)
+        scene.bead(gold,path[3]+n*2,(8,3,3.5),7,4,n)
+        if front:
+            border(cream,p+sign*u*69+n*(-8),u,Z,24,106,4,1.8)
+            slab(plum if first else lagoon,p+sign*u*69-n*10,u,Z,22,101,2,3)
+            for i in (-2,-1,0,1,2):
+                q = p+sign*u*69-n*7+Z*i*16
+                scene.cord(mauve if first else sky,[q-7*u,q+7*u],1.45,4)
+    if floor==1 and front and first:
+        kitten(p-u*14-Z*32+n*7,u,n)
+    elif floor==1 and not first:
+        # A tiny enamel bedside lamp.
+        q = p+u*17-Z*46+n*3
+        scene.cord(plum,[q,q+Z*24],1.7,5,u)
+        scene.bead(coral,q,(9,3,4),8,4,n)
+        scene.lathe(coral,q,[(0,17),(13,17),(14,19),(8,34),(0,34)],9)
+    elif floor==0:
+        q = p-Z*51+n*7
+        slab(cream,q,u,Z,82,17,7,3)
+        for i,col in enumerate((pink,white,coral)):
+            f = q+u*(i-1)*25+Z*(19+5*(i%2))+n*4
+            scene.cord(leaf,[f-Z*14,f],1.5,4,u)
+            scene.bead(apple,f-u*6-Z*9,(5,3.5,2),6,3,n)
+            for a in angles(5):
+                petal = f+(u*cos(a)+Z*sin(a))*5.2
+                scene.bead(col,petal,(4,4,2.3),5,3,n)
+            scene.bead(gold,f+n*2,(4,4,2.6),7,3,n)
+
+
+left = props['dollhouse-left-rooms']
+right = props['dollhouse-right-rooms']
+c = (frame(left)[0]+frame(right)[0])*.5
+for front in (True,False):
+    n = -Y if front else Y
+    u = Z.cross(n)
+    for item in (left,right):
+        p,_,_,w,d = frame(item)
+        for floor in range(2):
+            window(p+n*(d*.5+11)+Z*(105+210*floor),u,n,item==left,floor,front)
+    # Painted triangular gable and little clock beneath the ridge.
+    base = c+n*(d*.5+4)+Z*439
+    corners = [base-X*325,base+X*325,base+Z*162]
+    scene.tile(mauve if front else violet,corners if front else corners[::-1])
+    q = base+Z*65+n*3
+    circle(plum,q,52,4,n,24)
+    circle(gold,q+n*4,47,3,n,24)
+    circle(cream,q+n*7,41,2,n,24)
+    for a in angles(12):
+        scene.bead(plum,q+n*9+(u*cos(a)+Z*sin(a))*33,(2.5,2.5,1.8),6,3,n)
+    scene.cord(ink,[q-Z*12-u*19+n*11,q+n*11,q+Z*26+n*11],2.65,7,n)
+    scene.bead(coral,q+n*13,(5,5,3),8,4,n)
+    for s in (-1,1):
+        star(cream,base+u*s*110+Z*41+n,u,Z,19,4)
+        star(butter,base+u*s*155+Z*28+n,u,Z,12,4)
+
+
+# Low-relief celestial panels on the existing wardrobe doors. The lower
+# landscape sits opposite the toy train, and the moon echoes the pillow.
+c,u,v,w,d = frame(props['bedroom-wardrobe'])
+n = -v
+for s in (-1,1):
+    q = c+u*(s*w/4)+n*(d/2+13)
+    border(mauve,q+Z*910,u,Z,312,1100,36,4.2)
+    for x,z,r in [(-107,1159,14),(-65,1254,25),(95,1277,15),(108,1113,20),
+                  (27,1019,21),(-80,974,13)]:
+        star(cream if z%2 else butter,q+u*s*x+Z*z,u,Z,r,4)
+    if s==1:
+        # Outline of a crescent cut from gold felt.
+        center = q+Z*1380+n*2
+        for i in range(16):
+            def arc(j,k):
+                a = pi*j/16
+                return center+u*(k*sin(a)+17*cos(a))+Z*57*cos(a)
+            crescent = [arc(i,-63),arc(i+1,-63),arc(i+1,-16),arc(i,-16)]
+            if i==0:
+                crescent.pop(0)
+            elif i==15:
+                crescent.pop(2)
+            scene.tile(butter,crescent)
+        star(cream,center+u*32-Z*9,u,Z,22)
+    # Two hot air balloons cresting different layers of clouds.
+    x,z = ((43,765) if s<0 else (-39,703))
+    balloon = q+u*x+Z*z
+    for j in (-1,1):
+        scene.cord(plum,[balloon+u*j*42-Z*45,balloon+u*j*21-Z*121],2.8,5,u)
+    scene.bead(pink if s<0 else lagoon,balloon,(78,89,13),16,7,n)
+    scene.bead(blush if s<0 else sky,balloon+n*4,(43,88,14),14,7,n)
+    star(cream,balloon+n*19,u,Z,26)
+    slab(0xB97146,balloon-Z*129,u,Z,54,39,7,7)
+    scene.cord(gold,[balloon-u*30-Z*111+n*6,balloon+u*30-Z*111+n*6],5,6,n)
+    for x,z,sc in [(-87,516,.72),(64,430,.91),(-19,412,.88)]:
+        for i in (-1,0,1):
+            r = 43 if i==0 else 32
+            scene.bead(white,q+u*(x+i*41*sc)*s+Z*(z+(17 if i==0 else 0)),
+                       (r*sc,r*sc,8),10,5,n)
+    for z in (957,1076):
+        scene.lathe(gold,c+u*s*25+Z*z,[(0,245),(8,245),(7,259),(0,259)],10,n)
+
+scene.save()

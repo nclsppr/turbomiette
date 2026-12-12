@@ -3,6 +3,7 @@
 # A snapshot without SurfaceMaterials never inherits the current checkout's maps.
 turbomiette_pbr_assets() {
     local task_project_root="$1"
+    export TM_STUDIO_ASSET_ROOT="$task_project_root/Resources/Studio"
     unset TM_TEXTURE_ASSET_ROOT
     export TM_PBR_MANIFEST_FILES='[]'
     if [[ ! -f "$task_project_root/Sources/TurboMiette/SurfaceMaterials.swift" ]]; then
@@ -27,6 +28,7 @@ for contents in root.glob('*.dataset/Contents.json'):
     assert records and all((contents.parent/record['filename']).is_file() for record in records), 'Missing dataset payload: '+str(contents)
 json.loads(provenance.read_text())
 paths.append(provenance)
+paths += sorted((provenance.parent.parent / 'Resources/Studio').glob('*'))
 print(json.dumps([str(p.resolve()) for p in paths]))
 PY
     )" || return 1
