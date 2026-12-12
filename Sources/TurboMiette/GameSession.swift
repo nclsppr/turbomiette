@@ -933,10 +933,10 @@ struct RaceScreen: View {
                 turboGauge(player: second ? 1 : 0, width: size * 1.1)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(size), spacing: 8), count: metrics.duelColumns), spacing: 8) {
-                HoldButton(label: second ? "Gauche J2" : "Gauche", symbol: "arrow.turn.up.left", color: color, size: size, held: second ? $session.secondLeft : $session.steerLeft)
-                HoldButton(label: second ? "Droite J2" : "Droite", symbol: "arrow.turn.up.right", color: color, size: size, held: second ? $session.secondRight : $session.steerRight)
-                HoldButton(label: second ? "Frein J2" : "Frein", symbol: "pause", color: color, size: size, held: second ? $session.secondBrake : $session.braking)
-                HoldButton(label: second ? "Turbo J2" : "Turbo", symbol: "bolt.fill", color: Palette.yellow, size: size, held: second ? $session.secondBoost : $session.boosting)
+                HoldButton(label: "Gauche", spokenLabel: second ? "Gauche J2" : nil, symbol: "arrow.turn.up.left", color: color, size: size, held: second ? $session.secondLeft : $session.steerLeft)
+                HoldButton(label: "Droite", spokenLabel: second ? "Droite J2" : nil, symbol: "arrow.turn.up.right", color: color, size: size, held: second ? $session.secondRight : $session.steerRight)
+                HoldButton(label: "Frein", spokenLabel: second ? "Frein J2" : nil, symbol: "pause", color: color, size: size, held: second ? $session.secondBrake : $session.braking)
+                HoldButton(label: "Turbo", spokenLabel: second ? "Turbo J2" : nil, symbol: "bolt.fill", color: Palette.yellow, size: size, held: second ? $session.secondBoost : $session.boosting)
             }.frame(width: CGFloat(metrics.duelColumns) * size + CGFloat(metrics.duelColumns - 1) * 8)
         }
     }
@@ -1116,20 +1116,24 @@ private struct RaceControlMetrics {
 }
 
 struct HoldButton: View {
+    // The player badge above the controls identifies the seat visually.
+    // VoiceOver needs the seat on each individual control as well.
     let label: String
+    var spokenLabel: String? = nil
     let symbol: String
     let color: Color
     let size: CGFloat
     @Binding var held: Bool
     var body: some View {
         #if os(iOS)
-        DrivingTouchButton(label: label, symbol: symbol, color: color, size: size, held: $held)
+        DrivingTouchButton(label: label, spokenLabel: spokenLabel ?? label, symbol: symbol, color: color, size: size, held: $held)
             .frame(width: size, height: size)
             .onDisappear { held = false }
         #else
         VStack(spacing: max(2, size * 0.045)) {
             Image(systemName: symbol).font(.system(size: size * 0.29, weight: .black))
-            Text(L(label.uppercased())).font(.system(size: max(9, size * 0.115), weight: .black, design: .rounded))
+            Text(L(label).uppercased()).font(.system(size: max(9, size * 0.115), weight: .black, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.82)
         }.frame(width: size, height: size)
             .background(color.opacity(held ? 1 : 0.9), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.ink.opacity(0.8), lineWidth: 2))
@@ -1140,7 +1144,7 @@ struct HoldButton: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in held = true }.onEnded { _ in held = false })
             .onDisappear { held = false }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L(label)).accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L(spokenLabel ?? label)).accessibilityAddTraits(.isButton)
             .accessibilityAction { held = true; Task { try? await Task.sleep(for: .milliseconds(250)); held = false } }
         #endif
     }

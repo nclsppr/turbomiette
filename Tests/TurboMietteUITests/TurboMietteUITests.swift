@@ -127,8 +127,11 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45), title)
             XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].exists)
             XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].exists)
-            let result = app.descendants(matching: .any)["specialRaceResult"].firstMatch
-            XCTAssertTrue(result.waitForExistence(timeout: 240), title)
+            // Wait on the actual podium action while the 3D scene is moving.
+            // Inspect the result container once the action has appeared.
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }
             else {
@@ -164,7 +167,17 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["COUPE 2/3"].waitForExistence(timeout: 45))
         XCTAssertTrue(app.staticTexts["DODO RODÉO"].exists)
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["Gauche J2"].exists)
+        // A single accessibility snapshot avoids querying the live scene once per button.
+        var pending = [try app.snapshot()]
+        var labels = Set<String>()
+        while let item = pending.popLast() {
+            if item.elementType == .button { labels.insert(item.label) }
+            pending.append(contentsOf: item.children)
+        }
+        for command in ["Gauche", "Droite", "Frein", "Turbo"] {
+            XCTAssertTrue(labels.contains(command), command)
+            XCTAssertTrue(labels.contains(command + " J2"), command + " J2")
+        }
         assertRaceCanvasIsVisible(in: capture("Coupe-deuxieme-circuit-duel", app: app))
         app.terminate()
     }
