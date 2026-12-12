@@ -33,6 +33,8 @@ Deux voitures peuvent franchir la ligne pendant le même pas de 1/120 seconde. L
 
 La course attend **l’arrivée de tous les joueurs locaux**. En duel, J1 garde son chrono pendant que J2 poursuit la course. Quand le dernier joueur franchit la ligne, les rivaux ont encore cinq secondes pour finir. Au-delà, le classement indique **Abandon**, sans rang ni chrono, dans l’ordre de leur progression.
 
+En course, si deux voitures ont la même progression, leurs identifiants de course départagent les positions affichées, même lorsque les joueurs choisissent le même pilote. Sur le Web, le voyant rouge avec un point d’exclamation indique que tu freines. En duel, les jauges ont la même échelle et le trait blanc indique le seuil de redémarrage du turbo.
+
 Les voitures décélèrent pendant 2,5 secondes avant l’affichage des résultats. Les places de départ tournent à chaque manche.
 
 ## Rester dans la course

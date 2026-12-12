@@ -48,6 +48,10 @@ byId('hud-player-2').textContent = 'J2';
 byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const boostPulseUntil = [0,0];
+const boostLabels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
+function showText(element,value) {
+  if (element.textContent!==value) element.textContent=value;
+}
 let pauseAfterLoad = false, lostPadOnPodium = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
@@ -350,27 +354,38 @@ function renderHud(s,index) {
   const car = s.racers[index];
   const field = name => byId(name + (index ? '-2' : ''));
   const trial = s.mode === 'timeTrial';
-  field('hud-rank').textContent = tr(trial ? 'Chrono' : car.rank === 1 ? '1ᵉʳ' : (car.rank || 1) + 'ᵉ');
-  field('hud-lap').textContent = tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3));
+  const rank=field('hud-rank');
+  const place=trial ? '' : String(car.rank ?? '');
+  if (rank.dataset.place!==place) rank.dataset.place=place;
+  showText(rank,tr(trial ? 'Chrono' : !place ? '—' : car.rank===1 ? '1ᵉʳ' : place+'ᵉ'));
+  showText(field('hud-lap'),tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3)));
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   gateCues[index](car,s.cameraMode,s.duel);
-  field('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
-  field('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
+  showText(field('hud-time'),timeText(finishResult?.finishTime ?? s.roundTime));
+  showText(field('hud-delta'), trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '');
+  // Use the same mapped inputs as the rear lamps, including swapped gamepad buttons.
+  const controls = index ? s.input?.second : s.input;
+  const braking = !s.demo && s.phase==='racing' && !car.finished && !car.falling && !!controls?.brake;
   const charge = car.boost;
-  const labels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
-  const status = tr(labels[car.turboState]);
+  const status = tr(boostLabels[car.turboState]);
   const percent = Math.round(charge * 100) + ' %';
   const meter = field('meter');
-  meter.value = charge;
-  meter.setAttribute('aria-valuetext', percent + ', ' + status);
-  meter.parentElement.dataset.state = car.turboState;
-  meter.parentElement.style.setProperty('--boost-start', (car.boostStartCharge * 100) + '%');
-  field('boost-state').textContent = status;
-  field('boost-percent').textContent = percent;
-  field('boost-fill').style.transform = 'scaleX(' + charge + ')';
-  if (s.phase === 'countdown') boostPulseUntil[index] = 0;
-  if (car.events & 16) boostPulseUntil[index] = s.roundTime + .55;
-  field('meter').parentElement.classList.toggle('earned', s.roundTime < boostPulseUntil[index]);
+  const panel = meter.parentElement;
+  const description = percent + ', ' + status + (braking ? ', ' + tr('Frein') : '');
+  if (meter.getAttribute('aria-valuetext')!==description) meter.setAttribute('aria-valuetext',description);
+  if (panel.dataset.state!==car.turboState) panel.dataset.state=car.turboState;
+  const threshold = (car.boostStartCharge * 100) + '%';
+  if (panel.style.getPropertyValue('--boost-start')!==threshold) panel.style.setProperty('--boost-start',threshold);
+  panel.classList.toggle('braking',braking);
+  showText(field('boost-state'),status);
+  showText(field('boost-percent'),percent);
+  if (meter.value!==charge) {
+    meter.value = charge;
+    field('boost-fill').style.transform = 'scaleX(' + charge + ')';
+  }
+  if (s.phase === 'countdown' || s.reduced) boostPulseUntil[index] = 0;
+  else if (car.events & 16) boostPulseUntil[index] = s.roundTime + .55;
+  panel.classList.toggle('earned', s.roundTime < boostPulseUntil[index]);
 }
 function clearInput() {
   pressedCodes.clear(); keys.clear(); pointers.clear();
@@ -521,6 +536,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
   race.dataset.duel = String(duel.checked);
   byId('camera').hidden = duel.checked;
   byId('hud-player').hidden = !duel.checked;
+  byId('meter').setAttribute('aria-label',(duel.checked ? tr('J1')+' · ' : '') + tr('Réserve de turbo'));
   secondHud.hidden = !duel.checked;
   syncTouch();
   closePanel(); say(''); garage.hidden=true; race.hidden=false;

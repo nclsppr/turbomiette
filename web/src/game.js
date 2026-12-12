@@ -51,7 +51,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
   function notify() {
-    onState({ ...state, backend: view.backend, cameraMode: view.cameraMode,
+    onState({ ...state, input, reduced: motion.matches || preferences.calm, backend: view.backend, cameraMode: view.cameraMode,
       cockpitUnavailable: view.cockpitUnavailable, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
   }
   async function finishRecord(token) {
