@@ -1,14 +1,14 @@
 // Offline material bake for the Christmas garden, using Node 24 and Sharp 0.35.5.
 // Usage: TM_STUDIO_BUILD=/tmp/tm3d node scripts/studio3d/snow.mjs
+// Inspect checked-in Web and Apple snow maps without rebaking: node scripts/studio3d/snow.mjs --check
 // No camera lighting or tyre marks are baked into the surface.
 import { createRequire } from 'node:module';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 const sharp = createRequire(import.meta.url)('sharp');
 const output = join(process.env.TM_STUDIO_BUILD || '/tmp/tm3d', 'snow');
-await mkdir(output, { recursive: true });
 
 const mix = (a,b,t) => a+(b-a)*t;
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -41,11 +41,20 @@ function noise(x,y) {
 }
 
 const sx=3.5, sy=2.8;
+
+// Distance to the actual contacts in OutdoorTracks.christmasGarden.
+// Gather powder against the two parcels, the trunk and the rim of tree-ice.
+// Do not extend the ice colour or bake a racing line into the second route.
+function footprint(x,y) {
+  const box = (cx,cy,w,h) => Math.hypot(Math.max(0,Math.abs(x-cx)-w/2), Math.max(0,Math.abs(y-cy)-h/2));
+  return Math.min(box(1.44,1.39,.34,.25),box(.74,1.26,.21,.22),
+    Math.hypot(x-2.65,y-1.56)-.115, box(2.89,1.79,.30,.20));
+}
 function snowField(x,y) {
   // Bend the wind around the banks. Blend soft snow, compacted patches and
   // swept streaks at different scales, so no loop runs across the course.
   const bank = Math.min(x,y,sx-x,sy-y);
-  const border = smooth(0,.085,bank);
+  const border = smooth(.018,.105,bank);
   const shift = .09*noise(x*1.1,y*1.9) + .013*noise(x*5+.35,y*6);
   const u = x + .21*y + shift*.5;
   const v = y - .23*x + shift;
@@ -53,12 +62,23 @@ function snowField(x,y) {
   const broad = noise(2*u+31,5*v+.47);
   const swept = noise(4*u,13*v) + .4*noise(7*u,21*v+.4);
   const drift = broad + .39*swept + .17*noise(u*2, 1.6*v);
-  const lip = smooth(.23,.94,drift);
-  const crest = (drift+.53*lip)*(1-.32*packed);
   const crust = .58*noise(29*u,46*v) + .36*noise(54*x+10,77*y);
-  const mound = border*(1+.64*smooth(.28,.025,bank));
-  const height = mound*(.009*crest+.00064*crust);
-  return {height, crest:crest*border, swept:swept*border, crust, packed};
+
+  // Short scalloped wind lips with a blue, compacted seam at their foot.
+  // Vary the breakup along each crest instead of repeating a grain stamp.
+  const softness = 1-.63*packed;
+  const cut = drift + .18*noise(8*u+.2,17*v);
+  const lip = smooth(.05,.38,cut)*(1-smooth(.38,.67,cut));
+  const seam = smooth(-.25,.018,cut)*(1-smooth(.018,.17,cut));
+  const torn = smooth(-.48,.62,noise(5*x,6*y+.33)+.42*swept);
+  const relief = (lip-.7*seam)*torn*softness;
+  const crest = (drift+.48*smooth(.20,.93,drift))*(1-.38*packed);
+
+  const distance = Math.min(bank,footprint(x,y)) + .026*swept + .008*crust;
+  const fringe = smooth(.178,.008,distance);
+  const ridge = fringe*(.8+.22*swept+.08*crust);
+  const height = border*(.010*crest+.005*relief+.012*ridge+.00042*crust);
+  return {height, crest, swept, crust, packed, relief, ridge, border};
 }
 function warmTint(x,y) {
   // Diffuse bounce at the windows, tree lights and row of six lanterns.
@@ -92,26 +112,26 @@ async function snow() {
   const displacement=new Float32Array(w*h), roughness=new Uint8ClampedArray(w*h);
   for (let j=0;j<height;j++) for (let i=0;i<width;i++) {
     const x=(i+.5)*sx/width, y=(height-j-.5)*sy/height;
-    const {height:z,crest,swept,crust,packed}=snowField(x,y);
+    const {height:z,crest,swept,crust,packed,relief,ridge,border}=snowField(x,y);
     const tint=warmTint(x,y);
     const k=j*width+i, r=hash(i,j)/4294967296;
     const crystal=smooth(.978,1,r)*(1-.58*packed);
-    const grain=(r-.5)*(7-3*packed)+20*crystal;
-    const powder=12*crest + 2.6*swept + 4*crust + grain;
-    albedo[3*k]   = 201+1.15*powder+46*tint;
-    albedo[3*k+1] = 218+powder+14*tint;
-    albedo[3*k+2] = 244+.55*powder-22*tint;
+    const grain=(r-.5)*(4-2*packed)+14*crystal;
+    const powder=18*crest + 3*swept + 4*crust + 24*relief + 20*ridge + grain;
+    albedo[3*k]   = 201+border*(1.26*powder+61*tint);
+    albedo[3*k+1] = 218+border*(powder+22*tint);
+    albedo[3*k+2] = 244+border*(.45*powder-28*tint);
     const a=(j>>1)*w+(i>>1);
-    displacement[a]+=(z+.00058*(r-.5))*.25;
+    displacement[a]+=(z+border*.00034*(r-.5))*.25;
     if ((i&1)===0 && (j&1)===0)
-      roughness[a]=212-47*packed+10*crust+7*swept+13*(r-.5)-55*crystal;
+      roughness[a]=203+border*(12-55*packed+10*crust+14*relief+9*ridge+9*(r-.5)-36*crystal);
   }
   const color=await sharp(albedo,{raw:{width,height,channels:3}})
     .jpeg({quality:90, mozjpeg:true}).toBuffer();
   const normals=await normalMap(displacement,w,h,sx/w,sy/h);
   const matte=await sharp(roughness,{raw:{width:w,height:h,channels:1}})
     .toColourspace('b-w').jpeg({quality:72,mozjpeg:true}).toBuffer();
-  await verifySnow(color);
+  await verifySnow(color,normals,matte);
   await save('snow-color.jpg',color);
   await save('snow-normal.jpg',normals);
   await save('snow-roughness.jpg',matte);
@@ -119,7 +139,11 @@ async function snow() {
 
 // Compare overlapping swaths after JPEG compression at the old 76 cm and
 // 152 cm repeats. A perfectly tiled texture scores +1 in each measurement.
-async function verifySnow(color) {
+async function verifySnow(color,normals,matte) {
+  assert.ok(color.length+normals.length+matte.length<=246421,'Exceeded previous compressed snow budget');
+  await verifyLayer('color',color,1536,1228,[201,218,244],9);
+  await verifyLayer('normal',normals,768,614,[128,128,255],10);
+  await verifyLayer('roughness',matte,768,614,[203],14);
   const {data,info:{width,height}}=await sharp(color).greyscale().raw().toBuffer({resolveWithObject:true});
   for (const step of [.76,1.52]) for (const horizontal of [true,false]) {
     const dx=horizontal?Math.round(step*width/sx):0, dy=horizontal?0:Math.round(step*height/sy);
@@ -130,14 +154,34 @@ async function verifySnow(color) {
     }
     const r=(count*xy-x*y)/Math.sqrt((count*xx-x*x)*(count*yy-y*y));
     console.log(`Snow correlation ${step} m ${horizontal?'X':'Y'} = ${r.toFixed(4)}`);
-    assert.ok(Math.abs(r)<.5,'Strong periodicity in snow texture');
+    assert.ok(Math.abs(r)<.25,'Strong periodicity in snow texture');
   }
 }
+
+// At the mirrored boundary, the last two texels should be neutral even
+// after JPEG quantization. The relief must still read at overview scale.
+async function verifyLayer(name,bytes,w,h,neutral,minContrast) {
+  const {data,info:{width,height,channels}}=await sharp(bytes).raw().toBuffer({resolveWithObject:true});
+  assert.deepEqual([width,height],[w,h],name+' dimensions');
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+    if (x>=2 && x<w-2 && y>=2 && y<h-2) continue;
+    for (let c=0;c<neutral.length;c++) {
+      assert.ok(Math.abs(data[(y*w+x)*channels+c]-neutral[c])<=6,name+' edge seam at '+x+','+y);
+    }
+  }
+  // Green carries luminance in the tint, Y in the normal, and roughness.
+  const mip=await sharp(bytes).resize(192).extractChannel('green').raw().toBuffer();
+  const mean=mip.reduce((sum,x)=>sum+x,0)/mip.length;
+  const contrast=Math.sqrt(mip.reduce((sum,x)=>sum+(x-mean)**2,0)/mip.length);
+  console.log(name+' overview contrast',contrast.toFixed(2));
+  assert.ok(contrast>minContrast,name+' lost contrast at distance');
+}
+
 async function save(name,bytes) {
   console.log(name,bytes.length);
   await writeFile(join(output,name),bytes);
 }
-await snow();
+
 // Hairline fractures radiating from the banks, in UV coordinates. The last
 // segment tapers towards the centre of the ice. Subpixel jitter is added below.
 const cracks = [
@@ -199,7 +243,7 @@ async function ice() {
   await save('ice-color.png',color);
   await save('ice-normal.jpg',normals);
 }
-await ice();
+
 // Decorative pond on the apron outside the physics boundary. Keep this
 // normalized contour in step with shoreline() in pond.py. North is +Y.
 function shoreline(a) {
@@ -263,4 +307,18 @@ async function pond() {
   await save('pond-color.png',color);
   await save('pond-normal.jpg',normals);
 }
-await pond();
+if (process.argv.includes('--check')) {
+  const layers=await Promise.all(['color','normal','roughness'].map(async layer=>{
+    const name='snow-'+layer+'.jpg';
+    const web=await readFile(new URL('../../web/public/studio/'+name,import.meta.url));
+    const apple=await readFile(new URL('../../Resources/Studio/'+name,import.meta.url));
+    assert.ok(web.equals(apple),name+' differs on Web and Apple');
+    return web;
+  }));
+  await verifySnow(...layers);
+} else {
+  await mkdir(output, { recursive: true });
+  await snow();
+  await ice();
+  await pond();
+}

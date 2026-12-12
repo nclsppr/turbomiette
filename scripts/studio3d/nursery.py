@@ -1,4 +1,4 @@
-"""A wooden pull train and two little passengers for Dodo Rodéo.
+"""A wooden pull train, its chick engineer and two passengers for Dodo Rodéo.
 
 Millimetres in the frame of the rainbow toy chest. Origin on top of the
 painted slats. The local +X axis follows the train, -Y faces the room.
@@ -18,12 +18,13 @@ red, melon = (0xDB2A47,.36,0), (0xFF6D63,.34,0)
 blue, dark, mint = (0x066B97,.39,0), 0x233359, (0x1DC7B7,.38,0)
 yellow, butter = (0xFFB32D,.39,0), (0xFFF2AB,.34,0)
 violet, berry = (0x8051B4,.38,0), (0xF485A9,.39,0)
+ink = (0x37233A,.33,0)
 
 
 def board(mat, center, size, radius=6, bevel=1.6):
     p = Vector(center)
     w, d, h = (s / 2 for s in size)
-    assert 0 < bevel < min(h,radius) <= min(w,d)
+    assert 0 < bevel < min(h,radius) and radius < min(w,d)
 
     def edge(z,b):
         return [p+Vector((x,y,z)) for x,y in soft_rectangle(w-b,d-b,radius-b,2)]
@@ -38,7 +39,7 @@ def star(p,u,v,size):
         toy.tile(butter if i%2 else yellow, [point,points[(i+1)%10],p+u.cross(v)*1.8])
 
 
-def truck(center,length,axles,color):
+def truck(center,length,axles,color,driven=False):
     board(maple,(center,0,31),(length,78,17),7,3)
     board(honey,(center,0,20),(length-12,65,6))
     for x in axles:
@@ -47,28 +48,64 @@ def truck(center,length,axles,color):
         for side in (-1,1):
             p = Vector((x,0,21))
             toy.lathe(color,p,[(0,37),(18,37),(21,40),(21,49),(18,52),(0,52)],16,side*Y)
-            toy.lathe(maple,p,[(10,51),(10,54),(8,56),(0,56)],12,side*Y)
-            toy.bead(cream,p+side*Y*56,(4,4,3),8,3,side*Y)
+            if driven:
+                # Recessed cranks leave room for the rod under the original 59 mm hubs.
+                toy.lathe(melon,p,[(16,51),(16,53),(14,53),(14,51)],16,side*Y)
+                pin = p - Z*6
+                toy.lathe(dark,pin,[(5,51),(5,55),(7,56.3),(6,57),(0,57)],12,side*Y)
+                toy.bead(cream,pin+side*Y*56,(4,4,3),8,4,side*Y)
+            else:
+                toy.lathe(maple,p,[(10,51),(10,54),(8,56),(0,56)],12,side*Y)
+                toy.bead(cream,p+side*Y*56,(4,4,3),8,3,side*Y)
+    if driven:
+        for side in (-1,1):
+            board(yellow,((axles[0]+axles[-1])/2,side*54.5,15),
+                  (axles[-1]-axles[0]+7,2.6,7),1.1,.6)
+
+
+def chick():
+    # Peeking over the sill, looking towards the same side as the passengers.
+    head = Vector((75,-29,103))
+    face = Vector((.13,-1,.2)).normalized()
+    right = Z.cross(face).normalized()
+    up = face.cross(right)
+    down = 0xFFE16C
+    toy.bead(down,head-Z*15+Y*8,(16,16,13),12,6)
+    toy.bead(down,head,(19,17,16),16,9,up)
+    for side in (-1,1):
+        eye = head+right*(side*7.4)+face*15
+        toy.bead(ink,eye,(2.8,2.8,3.3),10,5,up)
+        toy.bead(white,eye+face*2+up*1.3-right*.6,(1,1,1),7,4)
+        toy.bead(melon,head+right*(side*12)+face*12-up*4,(3.6,2,1.6),8,4,face)
+        toy.bead(down,(75+side*12,-36,87),(6,5,9),10,5,-Y)
+    toy.bead(melon,head+face*17-up*5,(5,2,3),10,4,face)
+    toy.bead(yellow,head+face*17-up*3,(6,2.6,5),12,5,face)
+    toy.bead(down,head+up*16+face*3,(4,4,7),10,5,(up-right).normalized())
 
 
 def engine():
-    truck(129,182,[63,124,186],red)
+    truck(129,182,[63,124,186],red,driven=True)
     board(blue,(129,0,48),(185,80,19))
     board(mint,(76,0,70),(70,75,31))
+    chick()
     for x in (47,103):
         for y in (-30,30):
-            board(maple,(x,y,104),(13,14,55),4)
+            board(maple,(x,y,107),(13,14,47),4)
     for side in (-1,1):
         star(Vector((76,side*37.7,70)),-side*X,Z,13)
     # Cambered cab roof. Front and back overhang the turned beech posts.
     board(red,(75,0,130),(90,94,10))
     for side in (-1,1):
-        roof = [Vector((x,side*45,134+14*(1-((x-75)/44)**2))) for x in range(31,120,11)]
+        roof = [Vector((x,side*45,134+14*(1-((x-75)/44)**2))) for x in range(31,120,4)]
         for a,b in zip(roof,roof[1:]):
             c,d = Vector((a.x,a.y,133)),Vector((b.x,b.y,133))
             toy.tile(melon,[c,d,b,a][:: -side])
             if side == 1:
                 toy.tile(red,[a-90*Y,b-90*Y,b,a])
+    # A matching badge on the crown for the overhead race camera.
+    toy.lathe(butter,(75,0,148),[(22,-5),(22,0),(20,2),(0,2)],20)
+    toy.lathe(blue,(75,0,150),[(18,-1),(18,1),(0,1)],20)
+    star(Vector((75,0,151.3)),X,Y,15)
 
     boiler = Vector((110,0,81))
     toy.lathe(mint,boiler,[(0,-5),(29,-5),(32,1),(32,85),(29,91),(0,91)],22,X)
@@ -80,9 +117,10 @@ def engine():
 
     # Flared chimney, painted collar and the smaller steam dome.
     stack = Vector((169,0,109))
-    toy.lathe(blue,stack,[(16,-7),(12,4),(12,21),(20,38),(20,43),(0,43)],16)
-    toy.lathe(red,stack,[(19,36),(22,38),(22,44),(20,46),(0,46)],16)
-    toy.lathe(dark,stack,[(15,46),(14,47),(0,47)],16)
+    toy.lathe(blue,stack,[(16,-7),(12,4),(12,21),(20,38)],16)
+    toy.lathe(yellow,stack,[(12,8),(14,9),(14,12),(12,13)],16)
+    toy.lathe(red,stack,[(19,36),(22,38),(22,44),(20,46),(16,46),(15,44)],16)
+    toy.lathe(dark,stack,[(15,44),(11,33),(0,33)],16)
     toy.lathe(yellow,(134,0,107),[(12,-2),(14,5),(12,16),(7,22),(0,23)],14)
     for y in (-23,23):
         toy.lathe(red,(221,y,41),[(8,-2),(9,2),(9,9),(7,11),(0,11)],12,X)
@@ -103,7 +141,6 @@ def passenger(x, rabbit):
     fur = cream if rabbit else 0xD9874C
     snout = white if rabbit else 0xFFE0A6
     blush = 0xFF96A3 if rabbit else 0xF5A47D
-    ink = (0x37233A,.33,0)
     yaw, tilt = (.23,.18) if rabbit else (.08,.29)
     right = X*cos(yaw)+Y*sin(yaw)
     front = right.cross(Z)
@@ -173,4 +210,10 @@ carriage(-39,blue,mint)
 passenger(-39,False)
 carriage(-171,violet,melon)
 passenger(-171,True)
+# Only the fourteen tyres may touch the slats. Keep the pins, wings and badge
+# within the original width and under the rabbit's ear tips.
+points = [p for vertices,_ in toy.batches() for p in vertices]
+assert all(-231 <= p.x <= 232 and abs(p.y) <= 59 and 0 <= p.z <= 216 for p in points)
+assert {(round(p.x),round(p.y)) for p in points if p.z < .001} == {
+    (x,y) for x in (-201,-141,-69,-9,63,124,186) for y in (-49,-40,40,49)}
 toy.save()

@@ -85,34 +85,51 @@ for bank in [
 
 
 def conifer(x, y, height, radius, colors, far=False):
-    """Stagger scalloped skirts and curl a pillow of snow over each lip."""
+    """Curl snow over alternating, uneven sprays with a continuous underside."""
     base = ground(x,y)
     trunk = radius*.129
     parts.lathe(twig,base,[(trunk*1.35,0),(trunk,height*.39)],7)
-    tilt = polar(rng.random()*tau)*rng.uniform(.02,.13)*radius
-    count = 10 if far else 14
-    for i, (z, width, rise) in enumerate(((.14,1,.43),(.36,.79,.416),(.576,.565,.424))):
+    tilt = polar(rng.random()*tau)*rng.uniform(.05,.19)*radius
+    # Spend the detail on the accessible side of each grove. The far line
+    # keeps the same rolled hems with fewer lobes and no secondary shoots.
+    counts = (10,8,8) if far else (16,14,12)
+    spread = rng.uniform(.72,.89)
+    for i,(z, width, rise) in enumerate(((.14,1,.43),(.36,spread,.416),(.576,spread*.71,.424))):
         root = base + Z*(height*z) + tilt*z
         phase = rng.random()*tau
+        span = width*radius
         outline = []
-        for j,a in enumerate(angles(count)):
-            tip = (1-j%2)*rng.uniform(.57,1.05)
-            d = polar(a+phase)*width*radius*(.86+.17*tip+.044*sin(3*a))
-            outline.append((d,tip))
+        for j,a in enumerate(angles(counts[i])):
+            u = polar(a+phase+rng.uniform(-.07,.07))
+            length = rng.uniform(.9,1.08) if j%2 == 0 else rng.uniform(.58,.72)
+            dip = rng.uniform(.05,.089) if j%2 == 0 else rng.uniform(-.015,.023)
+            outline.append((u,length,dip))
 
-        def tier(r,h):
-            return [root + d*r + tilt*h*rise + Z*(height*(h*rise-.071*tip*r))
-                    for d,tip in outline]
+        def tier(r,h,fold):
+            # The pleats fade into a single rounded crown. Tilt the whole
+            # profile together, including the tip, to avoid a pinched apex.
+            return [root + tilt*(rise*h) + u*(span*r*(1+(length-1)*fold))
+                    + Z*(height*(rise*h-dip*fold)) for u,length,dip in outline]
 
-        # Fold the lower edge back under the branch for wheel-height views.
-        parts.loft(needles[colors][i], [[root+Z*(height*.073)],tier(1,.05),
-                                       tier(.943,.237),tier(.51,.59)])
-        rows = [tier(.91,.182), tier(.989,.249)]
-        if not far:
-            rows.append(tier(.89,.38))
-        rows.extend([tier(.55,.552), tier(.168,.91),
-                     [root+tilt*rise+Z*(height*rise)]])
-        parts.loft(powder if far else snow, rows)
+        green = needles[colors]
+        edge, shoulder = tier(1,.09,1), tier(.86,.27,.89)
+        parts.loft(green[i], [[root+Z*(height*.087)],edge,shoulder])
+        # Share each boundary exactly. This prevents pinholes between the
+        # folded underside and the snow when viewed through the fence.
+        rim = tier(.97,.33,.88)
+        parts.loft(powder if far else snow, [shoulder,rim,tier(.82,.49,.55),tier(.26,.89,.2),
+                                             [root+tilt*rise+Z*(height*rise)]])
+        if far:
+            continue
+        for j in range(0,counts[i],2):
+            u = outline[j][0]
+            v = Z.cross(u)
+            start = root + u*(span*.46) + Z*(height*.124)
+            tip = edge[j] + v*span*(.23+.06*sin(phase+j)) + Z*height*rng.uniform(-.021,.012)
+            mid = start.lerp(tip,.54)
+            up = (tip-start).cross(v).normalized()
+            leaf = ring(mid,v*span*.18,up*span*.147,4 if i == 0 else 3)
+            parts.loft(green[min(2,i+1)], [[start],leaf,[tip]])
 
 
 # Small sisters live on the near side of each grove. The tallest are in
@@ -322,4 +339,5 @@ for vertices,_ in parts.batches():
         assert not (3480 <= x <= 4780 and 472 <= y <= 2167), (x,y,z)
         assert not (3820 <= x <= 4160 and 2100 <= y <= 2650), (x,y,z)
 
+assert sum(len(face)-2 for _, faces in parts.batches() for face in faces) <= 24_000
 parts.save(emissive=bulbs)
