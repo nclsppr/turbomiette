@@ -67,6 +67,8 @@ jobs:
           name: race-finishes
           path: finishes.json
           retention-days: 14
+      - name: Verify baked lighting against the six course models
+        run: node web/scripts/bake-light.mjs --check
       - name: Bundle the web game
         env:
           VITE_GAME_REVISION: ${{ github.sha }}
@@ -98,8 +100,12 @@ jobs:
           name: static-game
           path: web/dist
       - run: npm ci --prefix web
-      - run: npx playwright install --with-deps chrome
+      - name: Use Chrome from the runner or install it if missing
         working-directory: web
+        run: |
+          if ! /opt/google/chrome/chrome --version; then
+            npx playwright install --with-deps chrome
+          fi
       - name: Check profiles, recovery, controls and controller replacement
         run: |
           mkdir -p .build/career-proof
@@ -141,8 +147,12 @@ jobs:
           name: static-game
           path: web/dist
       - run: npm ci --prefix web
-      - run: npx playwright install --with-deps chrome
+      - name: Use Chrome from the runner or install it if missing
         working-directory: web
+        run: |
+          if ! /opt/google/chrome/chrome --version; then
+            npx playwright install --with-deps chrome
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

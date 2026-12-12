@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu';
 import { installCrew } from './crew-art.js';
 
-const file = name => new URL('./studio/' + name, document.baseURI).href;
 const units = 8; // HouseholdScale.world(meters: 1)
 
 // Keep the original geometry in the base bundle for offline and partial upgrades.
@@ -94,7 +93,7 @@ async function skatingPond(root, model, image) {
 
 // A slow decorative request must not lock racers out of the original course.
 // Late data never mutates the scene or enters a second race.
-async function optional(request) {
+export async function optional(request) {
   let timer;
   try {
     return await Promise.race([request,new Promise(resolve=>{
@@ -107,16 +106,22 @@ async function optional(request) {
   }
 }
 
-export async function installStudio(root, path, track, loader, textures) {
+export async function installStudio(root, path, track, loader, textures, base = document.baseURI) {
+  const file = name => new URL('./studio/' + name, base).href;
   const [kind,id] = path.split('/');
+  let complete = true;
+  function checked(asset) {
+    if (!asset) complete = false;
+    return asset;
+  }
   const model = name => optional(loader.loadAsync(file(name+'.glb')).then(({scene})=>{
     if (!scene.getObjectByName('Body') || (name==='plush' && !scene.getObjectByName('Head'))) return null;
     return scene;
-  }));
+  })).then(checked);
   const image = name => optional(textures.loadAsync(file(name)).then(texture=>{
     if (name.includes('-color.')) texture.colorSpace = T.SRGBColorSpace;
     return texture;
-  }));
+  })).then(checked);
   if (kind === 'cars') {
     installCrew(root,id,await model(id));
     return;
@@ -170,4 +175,5 @@ export async function installStudio(root, path, track, loader, textures) {
       break;
     }
   }
+  return complete;
 }

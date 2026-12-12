@@ -2,6 +2,67 @@ import * as T from 'three/webgpu';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+// Some of the original prop and dashboard primitives have a texture but
+// no TEXCOORD_0. Box-project each triangle along its strongest normal. Use
+// local coordinates so that instances and moving parts keep their grain.
+// Leave authored UVs, including the new crew palettes, completely intact.
+function projectFaces(source) {
+  const g=source.index ? source.toNonIndexed() : source.clone();
+  const p=g.attributes.position;
+  g.computeBoundingBox();
+  const span=g.boundingBox.getSize(new T.Vector3());
+  const scale=1/Math.max(span.x,span.y,span.z,1e-8);
+  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
+  const uv=new T.BufferAttribute(new Float32Array(p.count*2),2);
+  for(let i=0;i<p.count;i+=3){
+    a.fromBufferAttribute(p,i);
+    b.fromBufferAttribute(p,i+1).sub(a);
+    c.fromBufferAttribute(p,i+2).sub(a);
+    const normal=b.cross(c);
+    let dominant=Math.abs(normal.x)>Math.abs(normal.y)?0:1;
+    if(Math.abs(normal.z)>Math.abs(normal.getComponent(dominant)))dominant=2;
+    const u=(dominant+1)%3, v=(dominant+2)%3;
+    const flip=normal.getComponent(dominant)<0;
+    for(let j=i;j<i+3;j++){
+      a.fromBufferAttribute(p,j).sub(g.boundingBox.min).multiplyScalar(scale);
+      uv.setXY(j,flip?1-a.getComponent(u):a.getComponent(u),1-a.getComponent(v));
+    }
+  }
+  g.setAttribute('uv',uv);
+  return g;
+}
+
+function restoreMissingUVs(root) {
+  const geometry=new Map(),finishes=new Map(),textures=new Map();
+  function finish(source) {
+    if(finishes.has(source))return finishes.get(source);
+    // KHR_texture_transform can even carry zero scale when the UV set
+    // collapsed. Its quantization belongs to the old UVs, not these faces.
+    const m=source.clone();
+    for(const [slot,map] of Object.entries(source)){
+      if(!map?.isTexture)continue;
+      if(!textures.has(map)){
+        const plain=map.clone();
+        plain.offset.set(0,0);
+        plain.repeat.set(1,1);
+        plain.rotation=0;
+        plain.updateMatrix();
+        textures.set(map,plain);
+      }
+      m[slot]=textures.get(map);
+    }
+    finishes.set(source,m);
+    return m;
+  }
+  root.traverse(n=>{
+    if(!n.isMesh || n.geometry.attributes.uv || !n.material?.map)return;
+    const g=n.geometry;
+    if(!geometry.has(g))geometry.set(g,projectFaces(g));
+    n.geometry=geometry.get(g);
+    n.material=finish(n.material);
+  });
+}
+
 // Many materials and cars refer to the very same tessellation. Keep only a
 // small, bounded working set of CPU arrays. No GLB, scene or texture survives.
 const templates=[];
@@ -27,6 +88,7 @@ function simplifyIndices(source,coords,target,low) {
 // hundreds of times. Reduce only those known primitives, leaving authored art,
 // character silhouettes, letters, cloth, terrain and all collision data alone.
 export async function simplifyModel(root,low) {
+  restoreMissingUVs(root);
   if (!MeshoptSimplifier.supported) return;
   await MeshoptSimplifier.ready;
   const seen=new Set();
