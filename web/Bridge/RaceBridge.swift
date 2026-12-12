@@ -140,6 +140,37 @@ func catalog() -> UnsafeMutablePointer<UInt8>? {
     Session.encode(BrowserCatalog(tracks: Session.tracks.map(BrowserTrack.init), drivers: Driver.roster.map(BrowserDriver.init)))
 }
 
+// Request only the active special's strips. Each record is one colour
+// selector followed by four Y-up world vertices, in the same order as Apple.
+@MainActor @_cdecl("tm_stage_ribbon")
+func stageRibbon() -> UnsafeMutablePointer<UInt8>? {
+    guard let track = Session.engine?.track, track.specialStageID != nil else { return nil }
+    var quads = [Float]()
+    func append(_ points: [TMVector], ink: Float, lift: Double) {
+        quads.append(ink)
+        for point in points {
+            let v = track.decorationVertex(point, lift: lift)
+            quads.append(v.x)
+            quads.append(v.y)
+            quads.append(v.z)
+        }
+    }
+    track.forEachTapeMark { points, mark in
+        append(points, ink: mark == .second ? 1 : 0, lift: mark.lift)
+    }
+    track.forEachRaceCard { card in
+        card.forEachPatch { points, layer in
+            let ink: Float = switch layer {
+            case .chevron: 0
+            case .tab: 1
+            case .paper: 2
+            }
+            append(points, ink: ink, lift: layer.lift)
+        }
+    }
+    return Session.encode(quads)
+}
+
 @MainActor @_cdecl("tm_ghost_key")
 func ghostKey(_ track: Int32, _ driver: Int32, _ difficulty: Int32) -> UnsafeMutablePointer<UInt8>? {
     guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)) else { return nil }

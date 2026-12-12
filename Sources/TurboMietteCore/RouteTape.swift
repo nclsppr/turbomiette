@@ -1,0 +1,148 @@
+/// Flat route artwork only. Wheels, collisions, gates and replay signatures
+/// remain in the original Core coordinate system.
+public enum TapeMark: Sendable {
+    case first, second, arrow
+
+    public var lift: Double { self == .arrow ? 0.1 : 0 }
+}
+
+public extension BreakfastTrack {
+    func decorationVertex(_ point: TMVector, lift: Double = 0) -> SIMD3<Float> {
+        // The quilt is a few millimetres above the Core bed plane. Four
+        // Core units place the tape above its stitches without a road lip.
+        let height = elevation(at: point) + (id == "unicorn-bedroom" ? 4 : 1.2) + lift
+        return [Float(point.x) * 0.01, Float(height) * 0.01, -Float(point.y) * 0.01]
+    }
+
+    func decorationFits(_ points: [TMVector]) -> Bool {
+        points.allSatisfy { point in
+            guard point.x > 8, point.y > 8, point.x < size.x - 8, point.y < size.y - 8 else { return false }
+            // A coloured ribbon must never appear to bridge a void or
+            // conceal jam/oil, the rulers, or a physical obstacle.
+            if gaps.contains(where: { gap in
+                abs(point.x - gap.center.x) < gap.size.x / 2 + 5 && abs(point.y - gap.center.y) < gap.size.y / 2 + 5
+            }) { return false }
+            if hazards.contains(where: { $0.contains(point, inset: -5) }) { return false }
+            if obstacles.contains(where: { obstacle in
+                let local = (point - obstacle.center).rotated(by: -obstacle.rotation)
+                return abs(local.x) < obstacle.size.x / 2 + 3 && abs(local.y) < obstacle.size.y / 2 + 3
+            }) { return false }
+            return true
+        }
+    }
+
+    /// Deliver convex patches in driving order, including both halves of
+    /// each arrow. Apple and the Web renderer share these exact cut lines.
+    func forEachTapeMark(_ emit: ([TMVector], TapeMark) -> Void) {
+        let garage = id == "garage-workshop"
+        let seasonal = specialStageID != nil
+
+        // Narrow 7 mm tape strips leave the domestic material exposed. Short
+        // pieces follow ramps and turns; large altitude steps are omitted.
+        let tapeWidth = HouseholdScale.core(meters: 0.007)
+        let pieceLength = HouseholdScale.core(meters: 0.035)
+        var piece = 0
+        for index in route.indices {
+            let a = route[index], b = route[(index + 1) % route.count]
+            let delta = b - a, tangent = delta.normalized
+            let across = TMVector(x: -tangent.y, y: tangent.x)
+            let count = max(1, Int((delta.length / pieceLength).rounded(.up)))
+            for segment in 0..<count {
+                let start = a + delta * (Double(segment) / Double(count))
+                let end = a + delta * (Double(segment + 1) / Double(count))
+                for side in [-1.0, 1.0] {
+                    let centerOffset = across * (roadWidth * 0.39 * side)
+                    let half = across * (tapeWidth / 2)
+                    let points = [start + centerOffset - half, end + centerOffset - half,
+                                  end + centerOffset + half, start + centerOffset + half]
+                    let middle = (start + end) / 2 + centerOffset
+                    guard decorationFits(points + [middle]) else { continue }
+                    let heights = points.map { elevation(at: $0) }
+                    guard (heights.max()! - heights.min()!) < start.distance(to: end) * 0.85 + 2 else { continue }
+                    // The smaller alternating sections read as cut tape,
+                    // with one distinct colour rhythm for each room.
+                    emit(points, (piece / (garage ? 5 : 4)).isMultiple(of: 2) ? .first : .second)
+                }
+                piece += 1
+            }
+        }
+
+        // A chevron points along the itinerary at each third segment. It is
+        // paper on the existing floor, not a raised pad or a new road surface.
+        for index in route.indices where seasonal || index % 3 == 1 {
+            let a = route[index], b = route[(index + 1) % route.count]
+            let forward = (b - a).normalized, side = TMVector(x: -forward.y, y: forward.x)
+            let center = a + (b - a) * 0.45
+            // Keep the new centre arrows clear of the checkerboards and
+            // the active gate's approach mark, even on reversed courses.
+            if seasonal && (checkpoints + [finishLine]).contains(where: { $0.center.distance(to: center) < 155 }) { continue }
+            let length = HouseholdScale.core(meters: 0.028), width = HouseholdScale.core(meters: 0.025)
+            let points = [center - forward * length - side * width, center - side * width,
+                          center + forward * length, center + side * width, center - forward * length + side * width, center]
+            guard decorationFits(points + [center]) else { continue }
+            // Two convex halves form a crisp chevron without fan overlap.
+            emit([points[0], points[1], points[2], points[5]], .arrow)
+            emit([points[5], points[2], points[3], points[4]], .arrow)
+        }
+    }
+
+    func forEachRaceCard(_ emit: (RaceCard) -> Void) {
+        // Race cards are 12 × 9 cm scraps, held down with colourful tape.
+        // Placement is accepted only if the entire paper remains on one
+        // unobstructed flat surface, outside the normal driving centre line.
+        for index in route.indices where index.isMultiple(of: 3) {
+            let center = route[index], next = route[(index + 1) % route.count]
+            let forward = (next - center).normalized
+            let side = TMVector(x: -forward.y, y: forward.x)
+            let sideDistance = roadWidth / 2 + HouseholdScale.core(meters: 0.071)
+            for direction in [1.0, -1.0] {
+                let origin = center + side * sideDistance * direction
+                let card = RaceCard(origin: origin, forward: forward, side: side, seasonal: specialStageID != nil)
+                guard decorationFits(card.corners + [origin]),
+                      card.corners.allSatisfy({ abs(elevation(at: $0) - elevation(at: origin)) < 1 }) else { continue }
+                emit(card)
+                break
+            }
+        }
+    }
+}
+
+public enum CardLayer: Sendable {
+    case paper, tab, chevron
+
+    public var lift: Double {
+        switch self {
+        case .paper: 0.2
+        case .tab: 0.35
+        case .chevron: 0.45
+        }
+    }
+}
+
+public struct RaceCard: Sendable {
+    fileprivate let origin, forward, side: TMVector
+    fileprivate let seasonal: Bool
+
+    public func local(_ x: Double, _ y: Double) -> TMVector {
+        origin + forward * HouseholdScale.core(meters: x) + side * HouseholdScale.core(meters: y)
+    }
+
+    fileprivate var corners: [TMVector] {
+        [local(-0.061, -0.046), local(0.061, -0.046), local(0.061, 0.046), local(-0.061, 0.046)]
+    }
+
+    public func forEachPatch(_ emit: ([TMVector], CardLayer) -> Void) {
+        emit(corners, .paper)
+        for x in [-0.063, 0.050] {
+            emit([local(x, -0.034), local(x + 0.013, -0.034), local(x + 0.013, 0.034), local(x, 0.034)], .tab)
+        }
+        guard seasonal else { return }
+        // Two chevrons face the upcoming segment, including reversed bridges.
+        for x in [-0.020, 0.011] {
+            for sign in [-1.0, 1.0] {
+                let y = sign * 0.026
+                emit([local(x - 0.014, y), local(x, y), local(x + 0.019, 0), local(x + 0.005, 0)], .chevron)
+            }
+        }
+    }
+}
