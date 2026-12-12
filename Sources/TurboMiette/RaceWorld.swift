@@ -58,8 +58,7 @@ final class RaceWorld {
     }
 
     func build(engine: RaceEngine) {
-        let guided = engine.mode != .freeLaps || engine.grandPrixStatus != nil || engine.seasonStatus != nil
-        let table = WorldArt.makeTable(track: engine.track, showRoute: guided, finishLabel: L("FIN"))
+        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.hasRouteGuidance, finishLabel: L("FIN"))
         root.addChild(table)
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
         if localPlayerCount == 1, let player = engine.player {

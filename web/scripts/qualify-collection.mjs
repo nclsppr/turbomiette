@@ -44,6 +44,13 @@ try {
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.evaluate(()=>document.fonts.ready);
+  for (const [width,height] of [[320,568],[390,844],[560,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    const go=await page.locator('#go').boundingBox();
+    assert.ok(go.y>=0 && go.y+go.height<=height,'Start off screen at '+width+'×'+height);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
+  }
+  await page.setViewportSize({width:1366,height:850});
   await page.locator('#sound').uncheck();
   const revision=new URL((await runtime).url()).searchParams.get('v');
   const poster=page.locator('#track-image');
@@ -55,7 +62,9 @@ try {
     return expected.href;
   }
   async function checkStageThumbnails(seasonal) {
-    for(const {trackID,id} of stages) {
+    for(const {trackID,id,title} of stages) {
+      const classic=engine.catalog.tracks.find(track=>track.id===trackID);
+      assert.equal(await trackButton(trackID).getAttribute('aria-label'),seasonal?title:classic.name);
       assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
     }
   }
@@ -78,7 +87,7 @@ try {
     await checkCrew('#vehicle-image',id);
   }
   await page.locator('#crew-1').click();
-  await page.locator('.crew-pick[data-id=malia]').click();
+  await page.locator('.crew-gallery .crew-pick[data-id=malia]').click();
   await checkCrew('.crew-photo','malia');
   await capture('malia-pampy');
   await page.keyboard.press('Escape');
@@ -88,13 +97,19 @@ try {
   await page.selectOption('#second-driver','rita');
   await checkCrew('#second-image','rita');
   await page.locator('#crew-2').click();
-  await page.locator('.crew-pick[data-id=bob]').click();
+  await page.locator('.crew-gallery .crew-pick[data-id=bob]').click();
   await checkCrew('.crew-photo','bob');
   await page.locator('#panel-actions button').click();
   assert.equal(await page.inputValue('#second-driver'),'bob');
   await checkCrew('#second-image','bob');
   await checkCrew('#vehicle-image','malia');
   await page.selectOption('#second-driver',savedSecond);
+  await page.click('#help');
+  await page.click('.bindings summary');
+  await page.locator('.key-grid button').nth(4).click();
+  await page.keyboard.press('KeyT');
+  await page.keyboard.press('Escape');
+  assert.match(await page.innerText('#duel-help'),/J2 · T · L/);
   await page.locator('#duel').uncheck();
   await driverButton(selectedDriver).click();
   const initialTrack=await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id');
@@ -107,10 +122,13 @@ try {
     assert.equal(await poster.getAttribute('alt'),engine.catalog.artworkDescriptions[id]);
   }
   await trackButton(initialTrack).click();
-  await page.locator('#season-button').click();
+  await page.selectOption('#mode','season');
   assert.equal(await page.inputValue('#mode'),'season');
-  assert.equal(await page.textContent('#season-score'),'1 / 3');
-  assert.equal(await page.locator('.stage-list>div>*').count(),3);
+  assert.equal(await page.locator('#tracks .completed').count(),1);
+  assert.equal(await page.locator('#tracks button:disabled').count(),3);
+  await page.click('#profile-button');
+  assert.match(await page.innerText('.gp-score'),/Coupe des flocons · 1 \/ 3/);
+  await page.keyboard.press('Escape');
   assert.ok(await page.locator('#duel').isDisabled());
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
@@ -120,7 +138,7 @@ try {
   await page.selectOption('#mode','special');
   await checkStageThumbnails(true);
   for(const [index,stage] of stages.entries()) {
-    await page.locator('.stage-list button').nth(index).click();
+    await page.locator('#tracks button').nth(index).click();
     assert.equal(await decodedSource(poster),artwork(stage.id));
     assert.equal(await poster.getAttribute('alt'),engine.catalog.artworkDescriptions[stage.id]);
     assert.equal(await trackButton(stage.trackID).getAttribute('aria-pressed'),'true');

@@ -4,7 +4,7 @@
 
 **[Jouer dans le navigateur](https://turbomiette.com/)** · [Règles de course](docs/GAMEPLAY.md) · [Technologies et compilation web](docs/APPLE-WEB.md)
 
-Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le jeu web proposent les mêmes circuits. Les flèches dirigent la voiture, Maj freine et Espace déclenche le turbo. Pour un ordinateur moins puissant, le profil allégé réduit les ombres et la définition. [Jouer en qualité allégée](https://turbomiette.com/?quality=low)
+Sur Windows, ouvre le lien dans Microsoft Edge. Sur Mac, la version native et le jeu web proposent les mêmes circuits. La voiture accélère toute seule. Utilise ← et → pour tourner, Maj pour freiner et Espace pour le turbo. Dans le garage, **Réglages** regroupe la difficulté, la caméra et le classement du circuit. Pour un ordinateur moins puissant, le profil allégé réduit les ombres et la définition. [Jouer en qualité allégée](https://turbomiette.com/?quality=low)
 
 ![Lola sur la ligne de départ de Turbo Miette](Resources/Art/Title/turbo-miette-title-approved.png)
 
@@ -52,7 +52,7 @@ Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux p
 
 La jauge de turbo affiche la réserve en pourcentage. Après épuisement, relâche la commande et réappuie quand la charge dépasse 20 %. La voiture accélère automatiquement. Sur écran tactile, les boutons se maintiennent et se combinent. En duel sur clavier, J2 utilise J/L, M pour freiner et N pour le turbo, les commandes tactiles de droite ou une seconde manette.
 
-Dans le navigateur, coche **Duel local à deux** et choisis les commandes de chaque pilote. Pour rejoindre à la manette, relâche le stick et appuie sur Options. Les deux joueurs peuvent choisir le même personnage. Les deux jauges et les repères J1 et J2 restent distincts. Un écran d’au moins 560 × 320 pixels CSS est nécessaire pour le duel web.
+Dans le navigateur, coche **À deux sur cet écran** en championnat, en coupe classique ou en tours libres. Choisis les commandes de chaque pilote. Pour rejoindre à la manette, relâche le stick et appuie sur Options. Les deux joueurs peuvent choisir le même personnage. Les deux jauges et les repères J1 et J2 restent distincts. Un écran d’au moins 560 × 320 pixels CSS est nécessaire pour le duel web.
 
 ## Retrouver sa partie
 

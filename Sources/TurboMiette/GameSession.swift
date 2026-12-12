@@ -569,6 +569,17 @@ struct RaceScreen: View {
         }
     }
 
+    private func guidanceAngle(for racer: RacerState) -> Double {
+        let engine = session.engine
+        let target = engine.guidanceTarget(for: racer)
+        if session.cameraMode == .cockpit {
+            return -RaceCockpitCamera.bearing(to: target, from: racer.position, heading: racer.heading)
+        }
+        let delta = target - racer.position
+        let elevation = engine.track.elevation(at: target) - engine.track.elevation(at: racer.position)
+        return atan2(delta.x, delta.y + elevation * tan(.pi / 12))
+    }
+
     #if os(tvOS)
     private var tvHUD: some View {
         HStack(alignment: .top, spacing: 24) {
@@ -603,12 +614,7 @@ struct RaceScreen: View {
         let color = racer.isPlayer ? Palette.cyan : Palette.mint
         let count = engine.track.checkpoints.count
         let index = racer.passedCheckpoints
-        let next = index < count ? engine.track.checkpoints[index] : engine.track.finishLine
-        let delta = next.center - racer.position
-        let dy = engine.track.elevation(at: next.center) - engine.track.elevation(at: racer.position)
-        let angle = session.cameraMode == .cockpit
-            ? -RaceCockpitCamera.bearing(to: next.center, from: racer.position, heading: racer.heading)
-            : atan2(delta.x, delta.y + dy * tan(.pi / 12))
+        let angle = guidanceAngle(for: racer)
         return VStack(alignment: .leading, spacing: 8) {
             Text(L((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name)).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -723,13 +729,7 @@ struct RaceScreen: View {
 
     private func checkpointStatus(for racer: RacerState, compact: Bool) -> some View {
         let count = session.engine.track.checkpoints.count
-        let next = racer.passedCheckpoints < count ? session.engine.track.checkpoints[racer.passedCheckpoints] : session.engine.track.finishLine
-        let elevationDelta = session.engine.track.elevation(at: next.center) - session.engine.track.elevation(at: racer.position)
-        let delta = next.center - racer.position
-        // Same north-up view as the race camera, with its elevation projection.
-        let direction = session.cameraMode == .cockpit
-            ? -RaceCockpitCamera.bearing(to: next.center, from: racer.position, heading: racer.heading)
-            : atan2(delta.x, delta.y + elevationDelta * tan(.pi / 12))
+        let direction = guidanceAngle(for: racer)
         return VStack(spacing: 4) {
             HStack(spacing: 4) {
                 ForEach(0..<count, id: \.self) { index in

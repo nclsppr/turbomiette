@@ -131,6 +131,7 @@ try {
   await stale.requested;
   await click('Pause');
   await click('Retour au garage');
+  await page.click('#race-options summary');
   await page.locator('#view').selectOption('overhead');
   await click('Prendre le départ');
   await waitCamera('overhead');

@@ -13,6 +13,8 @@ public final class RaceEngine {
     public private(set) var seasonResults: [SeasonResult] = []
     private var campaign: GrandPrixRun?
     public var grandPrixStatus: GrandPrixStatus? { campaign?.status }
+    // Grand Prix and seasonal events use the free-lap race format with a marked route.
+    public var hasRouteGuidance: Bool { mode != .freeLaps || campaign != nil || seasonStatus != nil }
     public private(set) var personalGhost: RaceGhost?
     public private(set) var checkpointDelta: Double?
     public private(set) var improvedRecord = false
@@ -348,7 +350,7 @@ public final class RaceEngine {
         var controls = input
         controls.steering = clamped(input.steering.isFinite ? input.steering : 0, -1, 1)
         controls.throttle = clamped(input.throttle.isFinite ? input.throttle : 0, 0, 1)
-        if (mode != .freeLaps || campaign != nil || seasonStatus != nil) && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
+        if hasRouteGuidance && difficulty == .picnic && controls.steering == 0 && !input.brake && controls.throttle > 0 {
             // Straight-line stabilization only: no lookahead, obstacle avoidance or corner following.
             // A released control can correct a small wobble, never choose the next turn for the player.
             let previous = track.route[(racer.checkpoint - 1 + track.route.count) % track.route.count]
@@ -644,6 +646,21 @@ public final class RaceEngine {
             racer.lastSegmentFraction = fraction
             racer.navigationProgress = racer.checkpointDistance + fraction * segment.length
         }
+    }
+
+    /// Aim along the visible route, stopping at the gate the driver still owes.
+    public func guidanceTarget(for racer: RacerState) -> TMVector {
+        let index = racer.passedCheckpoints
+        let finish = index == track.checkpoints.count
+        let gate = finish ? track.finishLine : track.checkpoints[index]
+        if racer.missedCheckpoint || !hasRouteGuidance {
+            return gate.center
+        }
+        let lower = index == 0 ? 0 : track.checkpointRouteDistances[index - 1]
+        let upper = finish ? track.routeLength : track.checkpointRouteDistances[index]
+        // Look about 14 cm ahead so the arrow leads into a turn without skipping the approach.
+        let ahead = track.projectedDistance(at: racer.position, from: lower, through: upper) + 110
+        return ahead < upper ? point(onRouteAt: ahead) : gate.center
     }
 
     private func point(onRouteAt distance: Double) -> TMVector {

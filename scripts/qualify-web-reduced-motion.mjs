@@ -47,6 +47,7 @@ try {
   await page.getByRole('button', {name:'Lola Pop', exact:true}).click();
   await page.getByRole('button', {name:'Dodo Rodéo', exact:true}).click();
   await page.locator('#mode').selectOption('timeTrial');
+  await page.click('#race-options summary');
   await page.locator('#difficulty').selectOption('espresso');
   await page.locator('#view').selectOption('overhead');
   await page.locator('#sound').uncheck();

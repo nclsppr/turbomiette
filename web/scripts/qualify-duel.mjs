@@ -46,6 +46,7 @@ try {
   await menu(0,1);
   assert.ok(await page.locator('.gp-drawer').isHidden());
   await page.locator('#sound').uncheck();
+  await page.click('#race-options summary');
   await page.locator('#view').selectOption('cockpit');
   await page.locator('#duel').check();
   assert.ok(await page.locator('#go').isDisabled());

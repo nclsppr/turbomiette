@@ -191,6 +191,7 @@ try {
     const garage=await browser.newPage();
     await garage.goto(origin+'/game/?renderer=webgl2&quality=low');
     await garage.waitForFunction(()=>!document.querySelector('#go').disabled);
+    await garage.click('#race-options summary');
     await garage.locator('#online-board').click();
     await garage.getByRole('heading',{name:'Top 10 · Tartines en cavale'}).waitFor();
     await garage.locator('#panel-body ol li').first().waitFor();
