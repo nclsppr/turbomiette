@@ -15,21 +15,55 @@ data = json.loads((work / (name + '.json')).read_text())
 palette = data['colors']
 side = 2 ** math.ceil(math.log2(max(2, math.sqrt(len(palette)))))
 finishes = {'Soft': (.79, 0), 'Enamel': (.32, 0), 'Metal': (.26, .47),
-            'Glow': (.34, 0), 'Glass': (.12, .02)}
+            'Glow': (.34, 0), 'Glass': (.22, 0)}
+has_glass = any(g['finish'] == 'Glass' for g in data['groups'])
+
 # A tiny palette atlas keeps an arbitrary number of swatches in one draw per
 # finish. A face's three UVs hit the same texel centre, at constant LOD.
 def uv(index):
+    if isinstance(index, list):  # Blender has its origin at bottom left
+        u, v = index
+        assert 0 <= u <= 1 and 0 <= v <= 1
+        return u, 1-v
     return ((index % side + .5) / side, (index // side + .5) / side)
 
 
-def atlas():
+def png(width, height, pixels, rgba=False):
     def chunk(tag, b):
         return struct.pack('>I', len(b)) + tag + b + struct.pack('>I', zlib.crc32(tag + b))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>II5B', width, height, 8, 6 if rgba else 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''))
+
+
+def atlas():
     width = side * 8
     pixels = b''.join(b'\x00' + b''.join(bytes(palette[min(len(palette)-1, y//8*side+x//8)])
                                         for x in range(width)) for y in range(width))
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>II5B', width, width, 8, 2, 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''))
+    return png(width, width, pixels)
+
+
+def glazing():
+    # Soft sky tint near the seals and two tapered glints at the shoulders.
+    # Leave the eye line clear. Both engines filter the same small RGBA map.
+    def glint(u, v, x, y, length, width):
+        t = (v-y)/length
+        if not 0 < t < 1:
+            return 0
+        d = abs(u - x - .32*(v-y))
+        return min(1, max(0, (width*math.sin(math.pi*t)**.6 - d)*180 + .5))
+
+    def pixel(u, v):
+        rim = max(abs(2*u-1)**6, v**9, .6*(1-v)**10)
+        shine = max(glint(u, v, .043, .45, .51, .021),
+                    .7*glint(u, v, .148, .63, .27, .009),
+                    .8*glint(u, v, .856, .05, .32, .013))
+        return bytes((round(143+94*shine), round(208+40*shine), 255,
+                      round(10 + 51*rim + 96*shine)))
+
+    w, h = 128, 64
+    pixels = b''.join(b'\x00' + b''.join(pixel((x+.5)/w, 1-(y+.5)/h) for x in range(w))
+                      for y in range(h))
+    return png(w, h, pixels, rgba=True)
 
 
 def glb():
@@ -56,6 +90,10 @@ def glb():
         return len(doc['accessors']) - 1
 
     doc['images'] = [dict(bufferView=view(atlas()), mimeType='image/png')]
+    if has_glass:
+        doc['images'].append(dict(bufferView=view(glazing()), mimeType='image/png'))
+        doc['samplers'].append(dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
+        doc['textures'].append(dict(source=1, sampler=1))
     for part, pivot in data['nodes'].items():
         prims = []
         for batch in data['groups']:
@@ -66,7 +104,7 @@ def glb():
             info = dict(name=finish,pbrMetallicRoughness=dict(
                 baseColorTexture=dict(index=0), metallicFactor=metal, roughnessFactor=rough))
             if finish == 'Glass':
-                info['pbrMetallicRoughness']['baseColorFactor'] = [1,1,1,.13]
+                info['pbrMetallicRoughness']['baseColorTexture'] = dict(index=1)
                 info['alphaMode'] = 'BLEND'
             if finish == 'Glow':
                 info.update(emissiveFactor=[1,.94,.76], emissiveTexture=dict(index=0))
@@ -103,6 +141,10 @@ def glb():
 def usdz():
     texture = name + '-palette.png'
     (work / texture).write_bytes(atlas())
+    images = [work / texture]
+    if has_glass:
+        images.append(work / (name + '-glass.png'))
+        images[-1].write_bytes(glazing())
     stage = Usd.Stage.CreateNew(str(work / (name+'.usdc')))
     root = UsdGeom.Xform.Define(stage, '/Studio')
     stage.SetDefaultPrim(root.GetPrim())
@@ -129,13 +171,16 @@ def usdz():
         coords = shader('Coordinates', 'UsdPrimvarReader_float2')
         coords.CreateInput('varname', t.String).Set('st')
         paint = shader('Palette','UsdUVTexture')
-        paint.CreateInput('file', t.Asset).Set(Sdf.AssetPath('./'+texture))
+        source = images[1 if kind == 'Glass' else 0]
+        paint.CreateInput('file', t.Asset).Set(Sdf.AssetPath('./'+source.name))
         paint.CreateInput('sourceColorSpace', t.Token).Set('sRGB')
         paint.CreateInput('st',t.Float2).ConnectToSource(coords.CreateOutput('result',t.Float2))
         rgb = paint.CreateOutput('rgb',t.Float3)
         pbr.CreateInput('diffuseColor',t.Color3f).ConnectToSource(rgb)
         if kind == 'Glass':
-            pbr.CreateInput('opacity',t.Float).Set(.13)
+            for axis in ('S', 'T'):
+                paint.CreateInput('wrap'+axis, t.Token).Set('clamp')
+            pbr.CreateInput('opacity',t.Float).ConnectToSource(paint.CreateOutput('a', t.Float))
         if kind == 'Glow':
             pbr.CreateInput('emissiveColor',t.Color3f).ConnectToSource(rgb)
         mat.CreateSurfaceOutput().ConnectToSource(pbr.CreateOutput('surface',t.Token))
@@ -156,7 +201,7 @@ def usdz():
     stage.GetRootLayer().Save()
     # OpenUSD stores the input modification times in ZIP headers. Use a
     # stable epoch without repacking (AR readers require 64-byte alignment).
-    for source in (stage.GetRootLayer().identifier, work / texture):
+    for source in (stage.GetRootLayer().identifier, *images):
         os.utime(source, (946684800, 946684800))
     target = str(work / (name+'.usdz'))
     if not UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath(stage.GetRootLayer().identifier), target):

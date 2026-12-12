@@ -3,6 +3,7 @@ import './check-model-uv.mjs';
 import {lightAtlas} from '../src/light-rig.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {inflateSync} from 'node:zlib';
 import { access, readFile, readdir, stat } from 'node:fs/promises';
 const local = new URL('../public/', import.meta.url);
 const tracks = ['breakfast', 'unicorn-bedroom', 'garage-workshop', 'sandbox-square', 'forest-picnic', 'christmas-garden'];
@@ -56,6 +57,35 @@ const appleFile = name => name.replace(/\.glb$/,'.usdz');
 assert.deepEqual((await readdir(native)).sort(),released.map(appleFile).sort());
 const studioBytes = {};
 const glbJSON = bytes => JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+// The studio packer writes one unfiltered RGBA PNG, embedded in both
+// formats. Inspect its alpha after gltfpack, not just the source colours.
+function checkGlazing(doc, glb, usdz, id) {
+  const panes = doc.materials.filter(m=>m.alphaMode==='BLEND');
+  assert.deepEqual(panes.map(m=>m.name),['bob','prune','baron','papi','rita'].includes(id)?['Glass']:[],id);
+  if (!panes.length) return;
+  const {index} = panes[0].pbrMetallicRoughness.baseColorTexture;
+  const {sampler,source} = doc.textures[index];
+  const {wrapS,wrapT} = doc.samplers[sampler];
+  assert.deepEqual([wrapS,wrapT],[33071,33071],id+' clamped glass');
+  const {byteOffset=0,byteLength} = doc.bufferViews[doc.images[source].bufferView];
+  const start = 28 + glb.readUInt32LE(12) + byteOffset;
+  const png = glb.subarray(start,start+byteLength);
+  assert.ok(usdz.includes(png),id+' glass differs on Apple');
+  const width=png.readUInt32BE(16), height=png.readUInt32BE(20);
+  assert.deepEqual([width,height,png[24],png[25]],[128,64,8,6],id);
+  assert.equal(png.toString('ascii',37,41),'IDAT');
+  const rows = inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
+  const stride = 1+4*width;
+  for (let y=0;y<height;y++) {
+    assert.equal(rows[y*stride],0);
+    const alpha = x=>rows[y*stride+4*x+4];
+    assert.ok(alpha(0)>45 && alpha(width-1)>45,id+' glass edge');
+    if (y>=height/4 && y<height*3/4) {
+      for (let x=width/4;x<width*3/4;x++) assert.ok(alpha(x)<=16,id+' obscured driver');
+    }
+  }
+}
+
 for (const name of released) {
   const entry = manifest[name];
   const url = new URL(name,studio);
@@ -66,7 +96,8 @@ for (const name of released) {
     assert.equal(entry.web,entry.apple,name+' shared texture');
     continue;
   }
-  const doc = glbJSON(await readFile(url));
+  const glb = await readFile(url);
+  const doc = glbJSON(glb);
   const id = name.slice(0,-4), driver = cars.includes(id);
   assert.ok(doc.extensionsRequired.includes('EXT_meshopt_compression'),name);
   assert.ok(doc.images.every(image=>image.bufferView!=null),name+' palette');
@@ -80,6 +111,7 @@ for (const name of released) {
   const limit = id==='plush'?12000:driver?18000:24000;
   assert.ok(triangles>0 && triangles<=limit,name+' triangle budget');
   if (driver) {
+    checkGlazing(doc,glb,await readFile(new URL(appleFile(name),native)),id);
     const base = await readFile(new URL('models/cars/'+name,local));
     const nodes = glbJSON(base).nodes.map(node=>node.name);
     assert.ok(nodes.includes(['bob','papi','prune','baron'].includes(id)?'LegacyCabin':'LegacyDriver'),name);

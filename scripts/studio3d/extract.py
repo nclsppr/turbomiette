@@ -62,6 +62,7 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
     normal = matrix.to_3x3().inverted().transposed()
     mirrored = matrix.to_3x3().determinant() < 0
     materials = [paint(m) for m in mesh.materials]
+    glazing = mesh.uv_layers.get('Glazing')
     for tri in mesh.loop_triangles:
         if tri.area < 1e-14:
             continue
@@ -71,7 +72,10 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
         for corner in (reversed(tri.loops) if mirrored else tri.loops):
             pos = matrix @ mesh.vertices[mesh.loops[corner].vertex_index].co - centers[part]
             n = (normal @ mesh.corner_normals[corner].vector).normalized()
-            vertex = (*y_up(pos), *y_up(n), color)
+            # Solid paint uses a palette index. Preserve continuous glass UVs
+            # through triangulation, including corners on the canopy seam.
+            swatch = tuple(glazing.data[corner].uv) if kind == 'Glass' else color
+            vertex = (*y_up(pos), *y_up(n), swatch)
             if vertex not in cache:
                 cache[vertex] = len(batch['vertices'])
                 batch['vertices'].append(vertex)
