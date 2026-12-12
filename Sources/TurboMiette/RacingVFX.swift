@@ -11,6 +11,42 @@ final class RacingVFX {
     private static let sphere = MeshResource.generateSphere(radius: 0.5)
     private static let streak = MeshResource.generateBox(size: 1)
     private static let capacity = 72
+    private struct Contact {
+        let tints: (UInt32, UInt32)
+        let life: Double
+        let rise, spread, flutter: Float
+        let size: SIMD3<Float>
+
+        init(_ a: UInt32, _ b: UInt32, _ life: Double, _ rise: Float, _ spread: Float,
+             _ radius: Float, _ length: Float, _ thickness: Float, _ flutter: Float = 0) {
+            self.tints = (a, b)
+            self.life = life; self.rise = rise; self.spread = spread; self.flutter = flutter
+            // The pooled sphere has a unit diameter. Web uses a unit radius.
+            size = SIMD3<Float>(length, thickness, 1) * (2 * radius)
+        }
+    }
+
+    private static let contacts: [SurfaceKind: Contact] = [
+        .toast: Contact(0xFFCD6F, 0xDB8D42, 0.34, 0.082, 0.33, 0.027, 1.2, 0.8),
+        .cloth: Contact(0xFFDFFF, 0xC3B5F7, 0.41, 0.107, 0.25, 0.020, 2.1, 0.42, 0.025),
+        .table: Contact(0xA1B6CB, 0xFFCF79, 0.21, 0.054, 0.44, 0.014, 3.3, 0.75),
+        .sand: Contact(0xF6BF65, 0xFFE6A3, 0.26, 0.068, 0.48, 0.021, 1, 0.88),
+        .earth: Contact(0xDEB05B, 0xACC964, 0.42, 0.122, 0.37, 0.036, 1.6, 0.24, 0.048),
+        .snow: Contact(0xF6FAFF, 0xBEDAFF, 0.49, 0.138, 0.28, 0.033, 1, 0.86, 0.021),
+        .ice: Contact(0xB8EDFF, 0xEAFFFF, 0.28, 0.091, 0.53, 0.019, 2, 0.48),
+        .wood: Contact(0xD89A54, 0xFFDAA1, 0.23, 0.053, 0.29, 0.014, 1.8, 0.56),
+        .ruler: Contact(0xFFED9A, 0xFFCD5A, 0.19, 0.040, 0.24, 0.012, 1.3, 0.66),
+        .jam: Contact(0xE82F62, 0x971440, 0.32, 0.108, 0.27, 0.030, 0.93, 1.14),
+        .coffee: Contact(0x854020, 0xDD8F47, 0.27, 0.103, 0.38, 0.023, 0.87, 1.3),
+        .oil: Contact(0x3C415C, 0x63759C, 0.24, 0.074, 0.31, 0.024, 0.98, 1.25)
+    ]
+
+    private struct Axle {
+        var airborne = false
+        var speed: Double?
+    }
+    private var axles = [String: Axle]()
+    private var contactPaint = [UInt32: PhysicallyBasedMaterial]()
     private struct Spark {
         let head: ModelEntity
         let tail: ModelEntity
@@ -18,7 +54,8 @@ final class RacingVFX {
         var velocity: SIMD3<Float> = .zero
         var age: Double = 0
         var life: Double = 0
-        var debris = false
+        var contact: Contact?
+        var spin: Float = 0
         var tint: UInt32 = 0
         var bucket = -1
     }
@@ -36,7 +73,15 @@ final class RacingVFX {
     init(parent: Entity, racerIDs: [String]) {
         root.name = "Pooled candy racing sparks and turbo jets"
         parent.addChild(root)
-        for tint: UInt32 in [0x36E8FF, 0xFF3BA6, 0xFFE339, 0xFFF6D7, 0xFFCE82, 0xC28657, 0xD5F6FF] { _ = palette(tint) }
+        for tint: UInt32 in [0x36E8FF, 0xFF3BA6, 0xFFE339, 0xFFF6D7] { _ = palette(tint) }
+        for contact in Self.contacts.values {
+            for tint in [contact.tints.0, contact.tints.1] {
+                var paint = PhysicallyBasedMaterial()
+                paint.baseColor = .init(tint: nativeColor(tint))
+                paint.roughness = .init(floatLiteral: 0.65)
+                contactPaint[tint] = paint
+            }
+        }
         for _ in 0..<Self.capacity {
             let head = ModelEntity(mesh: Self.sphere, materials: [palette(0xFFE339)[7]])
             let tail = ModelEntity(mesh: Self.streak, materials: [palette(0xFFE339)[4]])
@@ -45,6 +90,7 @@ final class RacingVFX {
             sparks.append(Spark(head: head, tail: tail))
         }
         for id in racerIDs {
+            axles[id] = Axle()
             jets[id] = (0..<4).map { index in
                 let model = ModelEntity(mesh: Self.sphere, materials: [palette(index.isMultiple(of: 2) ? 0x36E8FF : 0xFFF6D7)[7]])
                 model.name = "Turbo exhaust \(id) \(index)"
@@ -58,7 +104,7 @@ final class RacingVFX {
     func update(engine: RaceEngine, cars: [String: Entity], dt: Double,
                 reduceMotion: Bool, conserveEffects: Bool) {
         if reduceMotion {
-            if activeParticleCount > 0 || jetsShowing { reset() }
+            if activeParticleCount > 0 || jetsShowing || !axles.isEmpty { reset() }
             return
         }
         guard !engine.paused, dt.isFinite, dt > 0 else { return }
@@ -84,25 +130,18 @@ final class RacingVFX {
                 let pulse = Float(0.88 + sin(elapsed * 29 + Double(index)) * 0.12)
                 jet.scale = [pulse * (inner ? 0.20 : 0.28), inner ? 0.027 : 0.056, inner ? 0.027 : 0.056]
             }
+            if racer.isHuman {
+                if active && engine.phase == .racing && !conserveEffects {
+                    tireContact(racer, car: car, track: engine.track, dt: step, rolling: emitNow, limit: limit)
+                } else {
+                    axles[racer.id] = Axle()
+                }
+            }
             guard emitNow, engine.phase == .racing, active else { continue }
             if boost || racer.drift > 0.42 {
                 let position = car.position + car.orientation.act([-0.25, 0.05, 0])
                 emit(at: position, velocity: car.orientation.act([-0.7, 0.22, 0]),
                      tint: boost ? 0x36E8FF : 0xFF3BA6, count: boost ? 2 : 1, limit: limit)
-            } else if racer.isHuman, !conserveEffects, racer.jumpHeight <= 0, racer.speed > 120 {
-                // Short, non-luminous flecks from alternating contact patches
-                // share the existing pool and drop out under thermal pressure.
-                let tint: UInt32
-                switch racer.surface {
-                case .sand, .toast: tint = 0xFFCE82
-                case .earth: tint = 0xC28657
-                case .snow: tint = 0xD5F6FF
-                default: continue
-                }
-                let side: Float = rightTrack ? 1 : -1
-                let wheel = car.position + car.orientation.act([-0.181, 0.026, side * 0.147])
-                let spray = car.orientation.act([-0.58, 0.72, side * 0.21])
-                emit(at: wheel, velocity: spray, tint: tint, count: 2, limit: limit, debris: true)
             }
         }
         guard activeParticleCount > 0 else { return }
@@ -150,41 +189,88 @@ final class RacingVFX {
             sparks[index].head.isEnabled = false; sparks[index].tail.isEnabled = false
         }
         for exhaust in jets.values { for jet in exhaust { jet.isEnabled = false } }
+        axles.removeAll(keepingCapacity: true)
         activeParticleCount = 0; emission = 0; jetsShowing = false; rightTrack = false
     }
 
-    private func emit(at position: SIMD3<Float>, velocity: SIMD3<Float>, tint: UInt32, count: Int, limit: Int, debris: Bool = false) {
+    private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double, rolling: Bool, limit: Int) {
+        let previous = axles[racer.id] ?? Axle()
+        let airborne = racer.jumpHeight >= 0.02
+        let landing = previous.airborne && !airborne
+        axles[racer.id] = Axle(airborne: airborne, speed: racer.speed)
+        guard !airborne, landing || (rolling && racer.speed >= 80 &&
+            (racer.speed >= 160 || racer.drift >= 0.09 || racer.isBoosting)) else { return }
+        var surface = racer.surface
+        if surface == .table {
+            if track.id == "breakfast" { surface = .toast }
+            if track.id == "unicorn-bedroom" {
+                surface = UnicornBedroomLayout.bed.contains(racer.position) ? .cloth : .wood
+            }
+        }
+        guard let contact = Self.contacts[surface] else { return }
+        let acceleration = min(1, abs(racer.speed - (previous.speed ?? racer.speed)) / (dt * 500))
+        let force = landing ? 1 : Float(min(1, racer.drift + 0.35 * acceleration))
+        let count = landing ? 4 : (force > 0.55 ? 2 : 1)
+        let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
+        for n in 0..<count {
+            let side: Float = rightTrack == n.isMultiple(of: 2) ? 1 : -1
+            let spin = Float(cursor + 1) * 2.399963
+            let variance = sin(spin)
+            let wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])
+            let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
+            let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
+            let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
+            let velocity = yaw.act([-back, rise, side * spread])
+            emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
+                 count: 1, limit: limit, contact: contact)
+        }
+    }
+
+    private func emit(at position: SIMD3<Float>, velocity: SIMD3<Float>, tint: UInt32, count: Int, limit: Int, contact: Contact? = nil) {
         for n in 0..<min(count, limit) {
             let index = cursor
             cursor = (cursor + 1) % limit
             let angle = Float(cursor) * 2.399963
             let wasActive = sparks[index].life > 0
             sparks[index].origin = position
-            let spread: Float = debris ? 0.25 : 0.65
-            sparks[index].debris = debris
-            sparks[index].velocity = velocity + [cos(angle) * spread, Float(n % 3) * 0.12, sin(angle) * spread]
+            sparks[index].contact = contact
             sparks[index].age = 0
-            sparks[index].life = debris ? 0.34 + Double(n) * 0.04 : 0.5 + Double(n % 3) * 0.08
+            if let contact {
+                sparks[index].spin = angle
+                sparks[index].velocity = velocity
+                sparks[index].life = contact.life * (1 + 0.12 * Double(sin(angle)))
+            } else {
+                sparks[index].velocity = velocity + [cos(angle) * 0.65, Float(n % 3) * 0.12, sin(angle) * 0.65]
+                sparks[index].life = 0.5 + Double(n % 3) * 0.08
+            }
             sparks[index].tint = tint; sparks[index].bucket = -1
             // Events are drained after the frame's world update. Install the
             // complete small transform before enabling a newly pooled mesh,
             // including when the next sync has dt=0 or the race is paused.
             placeSpark(index, bucket: 7)
-            sparks[index].head.isEnabled = true; sparks[index].tail.isEnabled = !debris
+            sparks[index].head.isEnabled = true; sparks[index].tail.isEnabled = contact == nil
             if !wasActive { activeParticleCount += 1 }
         }
     }
 
     private func placeSpark(_ index: Int, bucket: Int) {
         let age = Float(sparks[index].age)
-        if sparks[index].debris {
-            if sparks[index].bucket == -1 {
-                sparks[index].head.model?.materials = [palette(sparks[index].tint)[0]]
+        if let contact = sparks[index].contact {
+            let head = sparks[index].head
+            if sparks[index].bucket == -1, let paint = contactPaint[sparks[index].tint] {
+                head.model?.materials = [paint]
                 sparks[index].bucket = 0
             }
-            sparks[index].head.position = sparks[index].origin + sparks[index].velocity * age + [0, -2.25 * age * age, 0]
-            let size = 0.012 + Float(bucket) * 0.004
-            sparks[index].head.scale = [size, size * 0.70, size * 0.82]
+            let t = age / Float(sparks[index].life)
+            let distance = age * (1 - 0.32 * t)
+            let arc = 4 * t * (1 - t)
+            let spin = sparks[index].spin
+            let flutter = contact.flutter * arc * sin(spin + 8 * t)
+            let v = sparks[index].velocity
+            head.position = sparks[index].origin + SIMD3<Float>(v.x * distance + flutter, v.y * arc, v.z * distance)
+            head.scale = contact.size * ((1 - t * t) * (0.95 + 0.18 * sin(spin)))
+            head.orientation = simd_quatf(angle: spin + t * 4, axis: [1, 0, 0])
+                * simd_quatf(angle: spin + t * 3 + 12 * flutter, axis: [0, 1, 0])
             return
         }
         let position = sparks[index].origin + sparks[index].velocity * age + [0, -0.35 * age * age, 0]
