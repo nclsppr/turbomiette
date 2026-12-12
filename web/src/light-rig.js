@@ -35,16 +35,23 @@ export const receivers = {
   'garage-workshop':[[0,0,30.4,36.8,0],[9.6,28.96,17.6,5.6,7.2]],
   'sandbox-square':[[0,0,25.6,19.2,0]],
   'forest-picnic':[[0,0,29.6,21.6,.001]],
-  'christmas-garden':[[0,0,28,22.4,0],[28,0,11.2,22.4,-.472]]
+  'christmas-garden':[[0,0,28,22.4,0]]
 };
 
 // One vertically packed texture per circuit, with a gutter for filtered edges.
 export function lightAtlas(track) {
   const scale=track==='breakfast'?58:32;
   let width=0, height=0;
-  const tiles=receivers[track].map(([x,y,w,h,z])=>{
+  const surfaces=receivers[track].map(([x,y,w,h,z])=>({x,y,w,h,z,scale}));
+  if (lighting[track].outdoor) {
+    // The lower plane continues beneath the trees and the pond. Keep the
+    // texel density lower outside the boards and reuse the same draw call.
+    const {w,h}=surfaces[0],margin=22;
+    surfaces.push({x:-margin,y:-margin,w:w+margin*2,h:h+margin*2,z:-.472,scale:14,apron:true});
+  }
+  const tiles=surfaces.map(({x,y,w,h,z,scale,apron})=>{
     const tw=Math.round(w*scale), th=Math.round(h*scale);
-    const tile={x,y,w,h,z,tw,th,top:height+3};
+    const tile={x,y,w,h,z,tw,th,apron,top:height+3};
     width=Math.max(width,tw+6);
     height+=th+6;
     return tile;

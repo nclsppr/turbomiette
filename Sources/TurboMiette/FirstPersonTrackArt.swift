@@ -29,6 +29,7 @@ enum FirstPersonTrackArt {
             box(group, [0.10, 0.72, depth], [width - 0.02, 0.36, -depth / 2], skirting)
             box(group, [width, 0.72, 0.10], [width / 2, 0.36, -0.02], skirting)
             addBedroomWallDetails(to: group)
+            StudioAsset.addDetails("bedroom-walls", to: group)
         } else if track.id == "garage-workshop" {
             let height: Float = Float(HouseholdScale.world(meters: 2.4))
             let concrete = HouseholdMaterials.material(kind: .concrete, color: 0xD3DADD, roughness: 0.85, repeatCount: [18, 10])
@@ -42,6 +43,7 @@ enum FirstPersonTrackArt {
             box(group, [0.12, 1.04, depth], [0.06, 0.52, -depth / 2], trim)
             box(group, [width, 1.04, 0.12], [width / 2, 0.52, -0.06], trim)
             addGarageWallDetails(to: group)
+            StudioAsset.addDetails("workshop-walls", to: group)
         } else {
             let minX = Float(HouseholdScale.world(meters: KitchenLayout.roomMinX))
             let maxX = Float(HouseholdScale.world(meters: KitchenLayout.roomMaxX))
@@ -57,6 +59,7 @@ enum FirstPersonTrackArt {
             box(group, [roomWidth, height, 0.60], [(minX + maxX) / 2, floor + height / 2, frontZ + 0.32], wall)
             box(group, [roomWidth, 0.12, roomDepth], [(minX + maxX) / 2, floor + height + 0.06, (frontZ + backZ) / 2], wall)
             addKitchenWallDetails(to: group)
+            StudioAsset.addDetails("kitchen-walls", to: group)
         }
 
         let ink = HouseholdMaterials.material(kind: .plastic, color: 0x102448, roughness: 0.52)

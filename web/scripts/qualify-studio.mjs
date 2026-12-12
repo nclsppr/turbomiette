@@ -157,12 +157,12 @@ async function startRaces(fallback) {
   // Sample the demonstration driver's first lap near the new landmarks.
   // Lola and Malia join as AI rivals. The six other drivers take the wheel.
   const shots={
-    breakfast:{driver:'rita',ticks:360,props:['big-plate-pastry','second-plate-pastry','breakfast-details']},
-    'unicorn-bedroom':{driver:'bob',ticks:1110,props:['bed-unicorn','floor-unicorn','Toy train','bedroom-details','rails']},
-    'garage-workshop':{driver:'papi',ticks:780,props:['Workshop tools','garage-details']},
-    'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','StudioSandGround']},
-    'forest-picnic':{driver:'prune',ticks:925,props:['picnic-basket','pinecone-east','pinecone-west','StudioForestGround']},
-    'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','ribbon-parcel','square-parcel',
+    breakfast:{driver:'rita',ticks:360,props:['big-plate-pastry','second-plate-pastry','breakfast-details','CockpitEnclosure-kitchen-walls']},
+    'unicorn-bedroom':{driver:'bob',ticks:1110,props:['bed-unicorn','floor-unicorn','Toy train','bedroom-details','rails','CockpitEnclosure-bedroom-walls']},
+    'garage-workshop':{driver:'papi',ticks:780,props:['Workshop tools','garage-details','CockpitEnclosure-workshop-walls']},
+    'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','park-edge','park-grove','StudioSandGround']},
+    'forest-picnic':{driver:'prune',ticks:925,props:['picnic-basket','forest-edge','forest-grove','pinecone-east','pinecone-west','StudioForestGround']},
+    'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','winter-edge','winter-cottage','ribbon-parcel','square-parcel',
       'Skating pond','Snow bank','Skates','StudioSnowGround','StudioIce']}
   };
   const checked=new Set();

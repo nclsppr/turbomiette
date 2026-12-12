@@ -15,13 +15,16 @@ blender_job() {
     shift
     blender -b --factory-startup --threads 2 --python-exit-code 1 -P "scripts/studio3d/$source.py" -- "$@"
 }
-for source in drivers van pampy fir pond skates parcels plush nursery picnic pinecone sandbox garage bakery breakfast_details bedroom_details garage_details rails; do
+for source in drivers van pampy fir pond skates parcels plush nursery picnic pinecone sandbox garage bakery breakfast_details bedroom_details garage_details rails \
+              kitchen_walls bedroom_walls workshop_walls park_edge forest_edge winter_edge \
+              park_grove forest_grove winter_cottage; do
     blender_job "$source"
 done
 node scripts/studio3d/snow.mjs
 node scripts/studio3d/terrain.mjs
 models=(baron bob gigi lola malia papi prune rita croissant tartine plush nursery garage sandbox picnic pinecone fir skates pond ribbon square
-        breakfast-details bedroom-details garage-details rails)
+        breakfast-details bedroom-details garage-details rails
+        kitchen-walls bedroom-walls workshop-walls park-edge forest-edge winter-edge park-grove forest-grove winter-cottage)
 for id in "${models[@]}"; do
     blender_job extract "$TM_STUDIO_BUILD" "$id"
     python3 scripts/studio3d/package.py "$TM_STUDIO_BUILD" "$id"
