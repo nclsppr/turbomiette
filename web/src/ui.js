@@ -2,7 +2,7 @@ import {tr} from './i18n.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import {previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, tune, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -29,6 +29,8 @@ const rules = {
 const keys = new Set(), pointers = new Map();
 let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
+// Start the cover before the engine arrives, with the same revision as the thumbnails.
+byId('track-image').src = circuitArtwork(trackID);
 let campaign, seats, priorPadCamera = false;
 const duel = byId('duel'), secondDriver = byId('second-driver');
 const duelSpace = matchMedia('(min-width: 560px) and (min-height: 320px)');
@@ -74,6 +76,27 @@ function closePanel() {
   modalKind = null;
   if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
 }
+byId('enlarge-circuit').addEventListener('click', () => {
+  const poster = byId('track-image');
+  const map = new Image();
+  map.src = poster.src;
+  map.alt = poster.alt;
+  const zoom = makeButton('', event => {
+    const bounds = map.getBoundingClientRect();
+    const body = byId('panel-body');
+    const x = event.detail ? (event.clientX - bounds.left) / bounds.width : .5;
+    const y = event.detail ? (event.clientY - bounds.top) / bounds.height : .5;
+    const enlarged = zoom.getAttribute('aria-pressed') !== 'true';
+    zoom.setAttribute('aria-pressed', String(enlarged));
+    body.scrollLeft = x * map.clientWidth - body.clientWidth / 2;
+    body.scrollTop = y * map.clientHeight - body.clientHeight / 2;
+  }, 'map-zoom');
+  zoom.setAttribute('aria-pressed','false');
+  zoom.setAttribute('aria-label', 'Agrandir le circuit');
+  zoom.setAttribute('aria-description', map.alt);
+  zoom.append(map);
+  showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
+});
 function config() {
   return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
     duel:duel.checked, secondDriver:duel.checked ? secondDriver.value : null};
@@ -103,6 +126,7 @@ function chooseTrack(id) {
   const seasonal = ['season','special'].includes(byId('mode').value);
   const stage = seasonal && catalog.season.stages.find(s=>s.trackID===id);
   if (stage && byId('mode').value==='special') store('special-track',id);
+  byId('track-image').alt = catalog.artworkDescriptions[stage?.id ?? id];
   previewCircuit(track,stage?catalog.season.stages.indexOf(stage):catalog.tracks.indexOf(track),stage || null);
   byId('online-board').hidden=seasonal;
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
@@ -139,7 +163,12 @@ function changeMode() {
   const stages = catalog.season?.stages ?? [];
   const remembered = pref('track','breakfast');
   for (const b of byId('tracks').children) {
-    b.disabled = !!itinerary || mode==='season' || (seasonal && !stages.some(s=>s.trackID===b.dataset.id));
+    const stage = seasonal ? stages.find(s=>s.trackID===b.dataset.id) : null;
+    b.disabled = !!itinerary || mode==='season' || (seasonal && !stage);
+    // Buttons keep the base track ID for saved choices, but each route has its own map.
+    const image = b.querySelector('img');
+    const source = circuitArtwork(stage?.id ?? b.dataset.id);
+    if (image.src !== source) image.src = source;
   }
   const specialTrack=pref('special-track',remembered);
   const stage = mode==='special' && stages.find(s=>s.trackID===specialTrack) || stages[0];
@@ -149,7 +178,7 @@ function changeMode() {
 function populate() {
   for (const t of catalog.tracks) {
     const b = makeButton(trackLabels[t.id] || t.name, () => { chooseTrack(t.id); if(byId('mode').value!=='special') store('track', t.id); });
-    const image=document.createElement('img');image.alt='';image.src='./art/'+t.id+'.webp';
+    const image=document.createElement('img');image.alt='';
     const name=document.createElement('span');name.textContent=b.textContent;
     b.replaceChildren(image,name);
     b.dataset.id = t.id; b.setAttribute('aria-label', t.name); byId('tracks').append(b);

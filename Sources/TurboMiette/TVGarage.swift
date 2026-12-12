@@ -27,7 +27,7 @@ struct TVGarage: View {
         case track = "Circuit"
     }
     private enum Focus: Hashable {
-        case start, players, difficulty, camera, sound, board, chapters, profiles, settings, collection
+        case start, artwork, players, difficulty, camera, sound, board, chapters, profiles, settings, collection
         case edit(Editor), choice(Int)
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -94,9 +94,13 @@ struct TVGarage: View {
                 .frame(height: 320)
                 .clipShape(RoundedRectangle(cornerRadius: 24)).collectorPanel()
                 .animation(reduceMotion || comfort ? nil : .easeOut(duration: 0.22), value: focus)
-                Text(L(track.name))
-                    .font(.system(size: 48, weight: .black, design: .rounded).italic())
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 24) {
+                    Text(L(track.name))
+                        .font(.system(size: 48, weight: .black, design: .rounded).italic())
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    TrackArtworkZoomButton(track: track)
+                        .buttonStyle(.card).focused($focus, equals: .artwork)
+                }
                 Text(L(raceMode.tvRules)).foregroundStyle(Palette.yellow)
                 Text(L(raceMode.steeringHelp(spicy: spicy)))
                     .font(.system(size: 27, weight: .semibold, design: .rounded))
@@ -213,6 +217,7 @@ struct TVGarage: View {
                     }
                     .buttonStyle(.card)
                     .focused($focus, equals: .choice(index))
+                    .accessibilityValue(field == .track ? L(tracks[index].artworkDescription) : "")
                     .accessibilityAddTraits(current == index ? .isSelected : [])
                 }
             }

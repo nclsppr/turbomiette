@@ -120,6 +120,7 @@ struct CareerCenter: View {
         .focused($focusedChapter, equals: index)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityLabel(L("Chapitre \(index + 1) · \(item.title) · \(count) objectifs sur 3"))
+        .accessibilityValue(L(track.artworkDescription))
         .accessibilityIdentifier("chapter-" + item.trackID)
     }
 

@@ -21,7 +21,7 @@ for (const [source,english] of lines) {
 
 // Test the actual content passed from the shared Swift engine to the browser.
 const {catalog} = await createEngine(await readFile(join(root,'web/public/runtime/race.wasm')));
-const required = new Set();
+const required = new Set(Object.values(catalog.artworkDescriptions));
 for (const item of [...catalog.tracks, ...catalog.drivers, ...catalog.grandPrix,
   ...catalog.grandPrix.flatMap(c=>c.objectives), catalog.season, ...catalog.season.stages]) {
   for (const key of ['name','vehicleName','title','subtitle','quote','bio','brief']) {

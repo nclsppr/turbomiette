@@ -6,6 +6,16 @@ final class SeasonChampionshipTests: XCTestCase {
     private let season = SeasonChampionship.current
     private let lola = Driver.roster[6]
 
+    func testArtworkFollowsTheLayoutRatherThanTheSharedScene() {
+        let circuits = BreakfastTrack.allCircuits
+        let stages = season.stages.map(\.track)
+        XCTAssertEqual(circuits.map(\.artworkID), circuits.map(\.id))
+        XCTAssertEqual(stages.map(\.artworkID), season.stages.map(\.id))
+        let layouts = circuits + stages
+        XCTAssertEqual(Set(layouts.map(\.artworkID)).count, layouts.count)
+        XCTAssertEqual(Set(layouts.map(\.artworkDescription)).count, layouts.count)
+    }
+
     func testCourseFingerprintsAndRenderDataStayStable() throws {
         XCTAssertEqual(season.id, "flocons-01")
         XCTAssertEqual(season.stages.map(\.id), ["seau-express", "grand-detour", "etoile-polaire"])

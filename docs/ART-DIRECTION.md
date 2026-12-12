@@ -73,15 +73,11 @@ La course utilise les vrais maillages procéduraux RealityKit. Les images de gar
 
 ## Illustrations de sélection des circuits
 
-Chaque illustration part d’un rendu du circuit réellement construit. Après une modification de géométrie, on renouvelle d’abord cette référence native, puis l’image de sélection. La lumière et les matières peuvent reprendre la richesse du logo et des portraits ; l’emplacement des meubles, les passages et le rapport entre voitures et objets restent fidèles au jeu.
+Montrer d’abord le lieu à hauteur de jouet dans une maquette vue de trois quarts. La table et ses deux ponts se détachent au milieu des chaises. Dans la chambre, le lit domine les deux rampes arc-en-ciel. Au garage, la lumière sous l’établi laisse deviner le passage. Le banc du square, le couvert des arbres et les fenêtres éclairées du jardin prolongent la même idée dehors.
 
-| Circuit | Accroche | Illustration intégrée |
-| --- | --- | --- |
-| **Tartines en cavale** | Ne débarrasse surtout pas. | [tartines-en-cavale.png](../Resources/Art/Tracks/tartines-en-cavale.png) |
-| **Dodo Rodéo** | Les licornes n’ont pas le permis. | [dodo-rodeo.png](../Resources/Art/Tracks/dodo-rodeo.png) |
-| **Boucan au garage** | Papa avait pourtant tout rangé. | [boucan-au-garage.png](../Resources/Art/Tracks/boucan-au-garage.png) |
+Les six décors partagent un fond bleu nuit et un format 16:10. Réserver les pilotes et les bolides aux écrans de choix du garage. Garder la place du parcours libre, y compris au premier plan. Le titre et l’accroche restent du texte de l’interface.
 
-Les trois nouvelles illustrations sont des PNG RGB de **1586 × 992 pixels** en cuisine et au garage, **1585 × 992 pixels** dans la chambre, intégrés aux imagesets `TrackTartinesEnCavale`, `TrackDodoRodeo` et `TrackBoucanAuGarage`. Les copies Xcode sont identiques aux sources. Les [références natives refaites](../Resources/Art/Tracks/References), les prompts et le [manifeste de génération](../Resources/Art/Tracks/generation-manifest.json) conservent leur provenance. Les deux vues antérieures à la refonte sont [archivées séparément](../Resources/Art/Tracks/Archive/2026-09-08-diorama). Dans l’interface, les noms et accroches restent du texte SwiftUI distinct des images.
+Sur chaque carte, les pointillés passent sous les obstacles qui les masquent. Lire les portes jaune, cyan et rose dans l’ordre, puis le drapeau à damier. Les trois spéciales reprennent le décor de leur circuit et reçoivent chacune leur tracé. Le [guide des illustrations](../Resources/Art/Tracks/README.md) présente les neuf cartes et décrit la projection des coordonnées du moteur. Le [plan de production 3D](PLAN-3D-STUDIO.md) propose de retrouver ces matières et ces silhouettes en course.
 
 ## Matières, lumière et lisibilité
 
@@ -115,4 +111,4 @@ Les pilotes prennent une course minuscule beaucoup trop au sérieux. Une phrase 
 
 ## Niveau de preuve
 
-Le dépôt conserve les illustrations, les prompts et les empreintes des huit pilotes et de leurs bolides. Les références natives utilisées pour refaire les trois illustrations de circuits sont accompagnées de leur protocole. Les comparaisons de décembre montrent Lola et Malia en détail, les huit véhicules côte à côte, les trois circuits depuis les deux caméras et deux séquences de conduite. La qualification sur appareil précise les conditions des mesures de cadence. [Références des circuits](../Resources/Art/Tracks/References/README.md) · [Comparaison des captures](proofs/README.md) · [Qualification Apple et web](APPLE-WEB.md)
+Le dépôt conserve les illustrations, les prompts et les empreintes des huit pilotes et de leurs bolides. Les références natives des trois intérieurs de septembre sont accompagnées de leur protocole. Les comparaisons de décembre montrent Lola et Malia en détail, les huit véhicules côte à côte, les trois circuits depuis les deux caméras et deux séquences de conduite. La qualification sur appareil précise les conditions des mesures de cadence. [Références des circuits](../Resources/Art/Tracks/References/README.md) · [Comparaison des captures](proofs/README.md) · [Qualification Apple et web](APPLE-WEB.md)

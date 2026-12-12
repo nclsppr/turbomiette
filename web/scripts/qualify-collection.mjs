@@ -33,23 +33,61 @@ async function capture(name) {
   await mkdir(output,{recursive:true});
   await page.screenshot({path:join(output,name+'.png'),fullPage:true});
 }
+async function decodedSource(locator) {
+  return locator.evaluate(async image=>{await image.decode();return image.currentSrc;});
+}
 try {
   await page.addInitScript(saved=>{
     for(const [k,v] of Object.entries(saved))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
   },storage);
+  const runtime=page.waitForRequest(request=>new URL(request.url()).pathname.includes('/runtime/race.wasm'));
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await page.locator('#sound').uncheck();
+  const revision=new URL((await runtime).url()).searchParams.get('v');
+  const poster=page.locator('#track-image');
+  const trackButton=id=>page.locator('#tracks [data-id="'+id+'"]');
+  const stages=engine.catalog.season.stages;
+  function artwork(id) {
+    const expected=new URL('./art/'+id+'.webp',url);
+    if(revision)expected.searchParams.set('v',revision);
+    return expected.href;
+  }
+  async function checkStageThumbnails(seasonal) {
+    for(const {trackID,id} of stages) {
+      assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
+    }
+  }
+  const initialTrack=await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id');
+  assert.equal(await page.locator('#tracks img').count(),engine.catalog.tracks.length);
+  for(const {id} of engine.catalog.tracks) {
+    const button=trackButton(id);
+    assert.equal(await decodedSource(button.locator('img')),artwork(id));
+    await button.click();
+    assert.equal(await decodedSource(poster),artwork(id));
+    assert.equal(await poster.getAttribute('alt'),engine.catalog.artworkDescriptions[id]);
+  }
+  await trackButton(initialTrack).click();
   await page.locator('#season-button').click();
   assert.equal(await page.inputValue('#mode'),'season');
   assert.equal(await page.textContent('#season-score'),'1 / 3');
   assert.equal(await page.locator('.stage-list>div>*').count(),3);
   assert.ok(await page.locator('#duel').isDisabled());
+  await checkStageThumbnails(true);
+  assert.equal(await decodedSource(poster),artwork(stages[0].id));
+  await page.selectOption('#mode','promenadeCup');
+  await checkStageThumbnails(false);
+  assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
   await page.selectOption('#mode','special');
-  await page.locator('.stage-list button').last().click();
+  await checkStageThumbnails(true);
+  for(const [index,stage] of stages.entries()) {
+    await page.locator('.stage-list button').nth(index).click();
+    assert.equal(await decodedSource(poster),artwork(stage.id));
+    assert.equal(await poster.getAttribute('alt'),engine.catalog.artworkDescriptions[stage.id]);
+    assert.equal(await trackButton(stage.trackID).getAttribute('aria-pressed'),'true');
+  }
   assert.equal(await page.textContent('#track-name'),'Étoile polaire');
-  await page.waitForFunction(()=>document.querySelector('#track-image').complete);
   await page.waitForTimeout(420);
   await capture('etoile-polaire');
   for(const lang of ['fr','en']) {
@@ -58,11 +96,30 @@ try {
       await page.setViewportSize({width,height:800});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
       assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#tracks span')].every(el=>el.scrollWidth<=el.clientWidth+1)),'clipped track at '+width);
+      assert.ok(await page.evaluate(()=>{
+        const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
+        const cover=bounds('#track-image');
+        return Math.abs(cover.height-cover.width*5/8)<1 &&
+          bounds('#track-name').top>=cover.bottom &&
+          [...document.querySelectorAll('#tracks img')].every(img=>img.getBoundingClientRect().bottom<=img.nextElementSibling.getBoundingClientRect().top+1);
+      }),'cropped or obscured circuit artwork at '+width);
     }
   }
   await page.locator('#language').click();
   await page.setViewportSize({width:390,height:844});
   await capture('mobile-speciale');
+  await page.locator('#enlarge-circuit').click();
+  const zoom=page.locator('.map-zoom');
+  assert.equal(await decodedSource(zoom.locator('img')),artwork('etoile-polaire'));
+  await zoom.click();
+  assert.ok(await zoom.evaluate(button=>button.clientWidth>button.parentElement.clientWidth));
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#enlarge-circuit').evaluate(button=>button===document.activeElement));
+  await page.setViewportSize({width:1366,height:850});
+  await page.locator('#enlarge-circuit').click();
+  await capture('carte-en-grand');
+  await page.locator('#panel-actions button').click();
+  await page.setViewportSize({width:390,height:844});
   await page.locator('#workshop').click();
   assert.ok(await page.locator('[data-kit=sprint]').isDisabled());
   await page.waitForTimeout(320);
@@ -73,6 +130,8 @@ try {
   await page.locator('#go:enabled').waitFor();
   assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
   assert.equal(await page.textContent('#track-name'),'Étoile polaire');
+  assert.equal(await decodedSource(poster),artwork('etoile-polaire'));
+  await checkStageThumbnails(true);
   await page.locator('#go').click();
   await page.waitForFunction(()=>document.querySelector('#signal').textContent==='' && document.querySelector('#hud-lap').textContent==='Tour 1/2');
   await capture('speciale-mobile');
@@ -100,5 +159,5 @@ try {
   await page.locator('.bindings > button').click();
   assert.equal(await left.textContent(),'←');
   assert.deepEqual(errors,[]);
-  console.log('Season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
+  console.log('Circuit artwork, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
 } finally { await browser.close(); }

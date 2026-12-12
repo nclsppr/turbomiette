@@ -39,22 +39,27 @@ struct SeasonCollection: View {
             seasonCard
             Text(L("Épreuves spéciales")).font(.headline)
             ForEach(season.stages) { stage in
-                Button { onStart(.stage(stage.id)) } label: {
-                    HStack(spacing: 14) {
-                        TrackSelectionArtwork(track: stage.track)
-                            .frame(maxWidth: 120, maxHeight: 88)
-                            .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(L(stage.title)).font(.headline)
-                            Text(L(stage.brief)).font(.caption).multilineTextAlignment(.leading)
+                HStack(spacing: 12) {
+                    Button { onStart(.stage(stage.id)) } label: {
+                        HStack(spacing: 14) {
+                            TrackSelectionArtwork(track: stage.track)
+                                .frame(maxWidth: 120, maxHeight: 88)
+                                .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(L(stage.title)).font(.headline)
+                                Text(L(stage.brief)).font(.caption).multilineTextAlignment(.leading)
+                            }
+                            Spacer()
+                            Image(systemName: stats.stageIDs?.contains(stage.id) == true ? "checkmark.seal.fill" : "flag.checkered")
+                                .foregroundStyle(Palette.yellow)
                         }
-                        Spacer()
-                        Image(systemName: stats.stageIDs?.contains(stage.id) == true ? "checkmark.seal.fill" : "flag.checkered")
-                            .foregroundStyle(Palette.yellow)
+                        .padding(8)
                     }
-                    .padding(8)
+                    .buttonStyle(.bordered)
+                    .accessibilityValue(L(stage.track.artworkDescription))
+                    .accessibilityIdentifier("stage-" + stage.id)
+                    TrackArtworkZoomButton(track: stage.track)
                 }
-                .buttonStyle(.bordered).accessibilityIdentifier("stage-" + stage.id)
             }
             showroom
             achievementShelf
