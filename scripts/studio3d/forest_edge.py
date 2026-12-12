@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
+from foliage import tuft, frond
 
 scene = Set('forest-edge')
 rng = Random(50126)
@@ -60,7 +61,7 @@ def bank():
         scene.loft(mat, [sections[i+1], sections[i]])
 
 
-def tuft(p, height):
+def grasses(p, height):
     # Curved blades with a folded midrib visible from either side.
     for a in angles(6):
         d = unit(a+uniform(-.27,.27))
@@ -142,26 +143,34 @@ def birch(p, h, lean, pivot=None):
     """Ivory bark interrupted by small dark lenticels and warm branch forks."""
     axis = Z+lean
     bark = 0xEAD7AB
-    scene.loft(bark,[ring(p+axis*h*t,X*r*h,Y*r*h,8)
-                     for t,r in ((0,.119),(.22,.067),(.66,.051),(.94,.037))])
+    trunk = ((0,.119), (.22,.067), (.66,.051), (.94,.037))
+    scene.loft(bark, [ring(p+axis*h*t, X*r*h, Y*r*h, 8) for t,r in trunk])
     for a in angles(4):
         d = unit(a)
         mid = p+(d*.095+Z*.066)*h
         scene.loft(0xB3906E,[[p+d*h*.026],
                              ring(mid,Z.cross(d)*h*.041,Z*h*.06,4),
                              [p+d*h*.219]])
+
+    def on_bark(t, a):
+        # Follow the real taper and wrap at the trunk's octagonal ridges.
+        (t0, r0), (t1, r1) = trunk[:2] if t < .22 else trunk[1:3]
+        radius = r0 + (r1-r0)*(t-t0)/(t1-t0)
+        return p + (axis*t + unit(a)*(radius+.00065))*h
+
     for i in range(8):
-        t = .19+i*.061
-        r = (.067-.036*(t-.22))*h
+        t = .19 + i*.061
         a = round(i*2.35/(tau/8)) * (tau/8)
         span = uniform(.43,.88)
-        # Wrap narrow tapered patches around the octagonal trunk.
-        mid = p+axis*h*t
-        r *= 1.04
-        scene.tile(pick([0x79594A,0x957664]), [
-            mid+unit(a-span)*r, mid+unit(a)*r-Z*h*.014,
-            mid+unit(a+span)*r, mid+unit(a)*r+Z*h*.012
-        ])
+        pigment = pick([0x79594A,0x957664])
+        edge = on_bark(t, a)
+        for sign in (-1, 1):
+            width = span*(.95 if (i+sign)%3 else .59)
+            side = edge.lerp(on_bark(t, a+sign*tau/8), width)
+            rise = .004*sin(i*3.7)*sign
+            strip = [on_bark(t-.007, a), side+Z*h*(rise-.003),
+                     side+Z*h*(rise+.005), on_bark(t+.01, a)]
+            scene.tile(pigment, strip if sign > 0 else strip[::-1])
     phase = uniform(0,tau)
     # The branches pivot at the trunk, below the first fork.
     with scene.pivot(pivot, p+axis*h*.5) if pivot else nullcontext():
@@ -171,9 +180,21 @@ def birch(p, h, lean, pivot=None):
             stalk(bark, [p+axis*h*(.5+j*.084), center], h*.029, 5)
             # Offset clusters instead of a continuous horizontal band of shade.
             low = center+(Z.cross(ray)*.113-Z*.064)*h
-            scene.bead(shade[j],low,(h*.17,h*.154,h*.148),7,3)
-            scene.bead(sun[j],center,(h*.198,h*.185,h*.177),8,4)
-        scene.bead(sun[1], p+axis*h, (h*.229,h*.221,h*.197),8,4)
+            angle = phase + j*tau/3
+            tuft(scene, shade[j], low, (h*.17, h*.154, h*.148), angle, 6)
+            tuft(scene, sun[j], center, (h*.206, h*.194, h*.179), angle+1.4, 8, full=True)
+            # Let the ends droop below the skirt where a driver sees them.
+            outward = unit(angle-.82)
+            frond(scene, low + (outward*.081 - Z*.079)*h, outward, .16*h,
+                  -.88, (sun[0], sun[1], sun[j]))
+            # A drooping lower bough on the open side of the fork.
+            if j == 0:
+                toward = (X*(1850-p.x) + Y*(1350-p.y)).normalized()
+                bud = low + (toward*.078 - Z*.092)*h
+                tuft(scene, shade[2], bud, (h*.111,h*.104,h*.093), angle+2.5, 6)
+                frond(scene, bud+(toward*.054-Z*.041)*h, toward, .128*h,
+                      -.93, (sun[0],sun[1],sun[0]))
+        tuft(scene, sun[1], p+axis*h, (h*.229, h*.221, h*.197), phase, 7, full=True)
 
 
 def grove():
@@ -188,8 +209,18 @@ def grove():
         for i in range(9):
             p = origin + along*uniform(-420,length+420) + out*uniform(775,1430)
             h = uniform(165,438)
-            scene.bead(pick(shade), p+Z*80, (h*1.46,h*1.22,h), 7,4)
-            scene.bead(pick(sun), p+Z*(80+h*.46)+along*h*.6, (h,h*.9,h*.76), 7,4)
+            phase = h*.031
+            lower = p+Z*80
+            upper = lower + (Z*.46 + along*.6)*h
+            # The lower layer is mostly buried in the grass bank. Spend
+            # the extra detail on the sunlit crowns and the tallest bushes.
+            tuft(scene, pick(shade), lower, (h*1.46, h*1.22, h), phase, 5)
+            tuft(scene, pick(sun), upper, (h, h*.9, h*.76), phase+.9)
+            if h < 319:
+                continue
+            face = (-out + along*.61*sin(phase)).normalized()
+            frond(scene, upper + face*h*.56, face, h*.99, .54*cos(phase),
+                  (sun[1], sun[2], sun[0]))
 
 
 def border():
@@ -215,7 +246,7 @@ def border():
                            (size,size*.85,size*.79),6,4)
         for i in range(18):
             s = (i+uniform(.1,.87))*length/18
-            tuft(place(s,uniform(139,255)),uniform(90,170))
+            grasses(place(s,uniform(139,255)),uniform(90,170))
         for fraction in ((.24,.46,.91),(.089,.49,.93),(.27,.62,.75),(.055,.37,.58))[k]:
             s = fraction*length
             fern(place(s,226),uniform(142,191))

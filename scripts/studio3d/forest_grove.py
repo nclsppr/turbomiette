@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
+from foliage import tuft, frond
 
 scene = Set('forest-grove')
 rng = Random(9022)
@@ -35,21 +36,27 @@ def limb(color, path, radii, steps=6):
 
 
 def cloud(center, size, colors, level, phase):
-    """Three distinct volumes per branch, with a bright outer tuft."""
-    scene.bead(colors[level], center, (size,size*.93,size*.87),9,5)
-    for i, offset in enumerate((0,2.4)):
-        normal = radial(phase+offset)
-        pos = center+(normal*.69 + Z*(i*.58-.26))*size
-        r = size*(.61 if i else .71)
-        scene.bead(colors[level+i], pos, (r,r*.87,r*.84), 8,4)
-        # Young leaves emerging in little fans break up the canopy outline.
-        if normal.y < .09:
-            tip = pos+normal*r*.84
-            for turn in (-.79, 0, .66):
-                axis = radial(phase+offset+turn)+Z*(.73 if i else -.46)
-                w = Z.cross(axis).normalized()*r*.106
-                section = ring(tip+axis*r*.265,w,axis.cross(w)*.53,4)
-                scene.loft(colors[min(level+2,4)], [[tip],section,[tip+axis*r*.523]])
+    # A fluted central cushion and two offset tufts per branch. Recess the
+    # lower spray into the shade and expose the brighter, smaller tips.
+    tuft(scene, colors[level], center, (size, size*.94, size*.88), phase, 10, full=True)
+    for k, turn in enumerate((0, 2.4)):
+        ray = radial(phase + turn)
+        pos = center + (ray*.67 + Z*(k*.58-.26))*size
+        r = size*(.61 if k else .71)
+        tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 8)
+        d = radial(phase + turn + .32*sin(phase))
+        root = pos + (d*.44 - Z*.52)*r
+        frond(scene, root, d, r*.96, -.53 if k else -.91,
+              (colors[level+1], colors[min(level+2,4)], colors[level+1]))
+    # Oak leaves hang over the seams on the side facing the clearing.
+    if center.y < 4430:
+        front = radial(-1.57 + .59*cos(phase))
+        root = center + (front*.69 - Z*.24)*size
+        frond(scene, root, front, size*.75, -.84, colors[1:4])
+        if center.y < 3760:
+            side = Z.cross(front)
+            bud = root - (Z*.4 + side*.39)*size
+            tuft(scene, colors[level+1], bud, (size*.46, size*.44, size*.36), phase+.39, 6)
 
 
 def canopy(p, height, palette, lean, timber, phase):
@@ -69,7 +76,8 @@ def canopy(p, height, palette, lean, timber, phase):
         cloud(center, rand(.149,.198)*height, colors, i//2, a+1.14)
     crown = p+(Z+lean)*height
     cloud(crown,height*.225,colors,3,phase)
-    scene.bead(colors[4], crown+Z*height*.117, (height*.15,height*.158,height*.145),8,4)
+    tuft(scene, colors[4], crown + Z*height*.117,
+         (height*.15, height*.158, height*.145), phase+.9, 8, full=True)
 
 
 def trunk(p, h, color, lean, phase):

@@ -7,6 +7,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+from foliage import frond
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame, soft_rectangle
 
 parts = Set('park-grove')
@@ -38,15 +39,38 @@ def shoot(p, direction, length, tint):
 
 
 def lobe(p, r, h, shade, steps):
-    """Three soft flutes around a slightly tilted, broad-bottomed crown."""
-    phase = vary(0, tau)
-    drift = polar(phase) * r * .19
-    outline = [polar(a+phase)*r*(1 + .106*cos(a*3+phase)) for a in angles(steps)]
-    rows = ((-.69,.70),(-.19,1),(.41,.94),(.81,.59)) if steps > 8 else (
-        (-.62,.76), (.02,1.04), (.68,.78))
-    parts.loft(greens[shade], [[p-Z*h]] + [
-        [p + (Z*h+drift)*z + v*k for v in outline] for z,k in rows
-    ] + [[p+Z*h+drift]])
+    """Lean the crown towards the light. Its low skirt hangs in rounded points."""
+    phase = vary(0,tau)
+    drift = polar(phase)*r*.21
+    contour = angles(steps)
+    levels = ((-.69,.73),(-.19,1),(.41,.94),(.81,.59)) if steps > 8 else (
+        (-.61,.78), (.02,1.03), (.65,.81))
+    rows = []
+    for level,(z,k) in enumerate(levels):
+        row = []
+        for a in contour:
+            scallop = cos(3*a+phase)
+            radius = r*k*(1+.11*scallop+.051*cos(3*a+phase*.7))
+            tip = .14*scallop+.111*sin(2*a+phase)
+            lift = h*(z+tip*(-1 if level==0 else .72))
+            row.append(p+drift*z+polar(a+phase+level*.135)*radius+Z*lift)
+        rows.append(row)
+    parts.loft(greens[shade], [[p-Z*h-drift*.55]] + rows + [[p+Z*h+drift]])
+    return rows[0]
+
+
+def cherry_pair(stem, facing, tangent, scale):
+    """A shallow dimple around each stalk and a small cream glint on the fruit."""
+    base = stem-facing*81+Z*73
+    for sign in (-1,1):
+        drop = detail.uniform(.59,.87)
+        q = stem + (tangent*sign*.135 + facing*.27 - Z*drop)*scale
+        radius = detail.uniform(28,37)
+        parts.cord(hazel, (base, base.lerp(q,.42)+tangent*sign*17, q), 4, 6, tangent)
+        profile = ((0,-1),(.65,-.86),(.97,-.33),(1,.39),(.65,.93),(.35,.98),(0,.75))
+        parts.lathe(red if sign == -1 else cherry, q, [(r*radius,h*radius) for r,h in profile], 9)
+        parts.bead(cream, q+(facing*.83+Z*.60)*radius, (4,4,6), 5, 3)
+        shoot(q+Z*24, tangent*sign+Z*.49, 82, greens[4])
 
 
 def foliage(p, r, height, shade, fruit):
@@ -60,8 +84,14 @@ def foliage(p, r, height, shade, fruit):
         bud = p + d*r*.81 + Z*height*offset
         width = r*vary(.34,.59)
         tone = min(5, max(0, shade + (1 if offset > .12 else pick((-1,0)))))
-        lobe(bud, width, width*vary(.77,1.10), tone, 7)
-        if i%2 == 0:
+        rim = lobe(bud, width, width*vary(.77,1.10), tone, 8)
+        # Scallop the silhouette seen from the sand, below the swaying crowns.
+        if i%2:
+            low = max(rim, key=lambda point: (point-bud).dot(d))
+            joint = low.lerp(bud,.14)
+            frond(parts, joint, d, width*1.19, -.7,
+                  (greens[tone], greens[tone+1], greens[tone]))
+        else:
             tip = bud + (d*.59 + Z*.36)*width
             for sign in (-1, 1):
                 shoot(tip, d*.54+Z*.73+side*sign*.65, width*vary(.75,1.12),
@@ -70,13 +100,8 @@ def foliage(p, r, height, shade, fruit):
         facing = polar(detail.uniform(-2.48,-.77))
         tangent = Z.cross(facing)
         stem = p + facing*.77*r - Z*height*.22
-        for sign in (-1,1):
-            drop = detail.uniform(.59,.87)
-            q = stem + (tangent*sign*.135 + facing*.27 - Z*drop)*r
-            radius = detail.uniform(28,37)
-            parts.cord(hazel, (stem-facing*81+Z*73,q), 4, 5, tangent)
-            parts.bead(red if sign == -1 else cherry, q, (radius,radius,radius*1.1), 8, 4)
-            shoot(q+Z*24, tangent*sign+Z*.49, 82, greens[4])
+        shoot(stem-facing*24, facing+tangent*.68-Z*.79, r*.95, greens[shade+1])
+        cherry_pair(stem, facing, tangent, r)
 
 
 def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
@@ -141,9 +166,15 @@ def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
                    [ring(p, X*r*scale, Y*r*scale, 9) for p,r in (
                        (q,59), (q+d*reach*.35+Z*scale*165,52), (bend,41),
                        (end-d*32-Z*126,33), (end,19))])
-        tip = bend + side*scale*168 + Z*scale*202
+        # Tuck the fork into the core so its tip cannot poke through the
+        # underside of the scalloped skirt as the crown sways.
+        tip = end + side*scale*83 - Z*scale*42
+        assert (tip-end).length+16 < .54*min(293*spread, 275*scale)
         parts.loft(bark, [ring(p,X*r,Y*r,7) for p,r in (
-            (bend,30), (bend.lerp(tip,.54)+side*51,24), (tip,16))])
+            (bend,30), (bend.lerp(tip,.54)+side*46,24), (tip,16))])
+        # Small folded leaves at the fork, below the moving crown.
+        frond(parts, bend, (d*.83+side*.52).normalized(), 118*scale, -.41,
+              (greens[tone], greens[tone+1], greens[tone]))
         groups.append((end, 293*spread, 275*scale, tone+i%2, i != 1))
     groups += [(at(1431)+X*spread*143, 339*spread, 345*scale, tone+1, False),
                (at(1540)-X*spread*166-Y*77, 312*spread, 298*scale, tone+1, True),
@@ -231,5 +262,9 @@ sapling(208,3440,1.10,1.08,-.29,-84,2)
 sapling(2176,3378,1.13,1.02,.52,48,1,'LiveBreezeA')
 sapling(3170,3451,.84,.91,-.76,99,2)
 nesting_box()
+
+# Keep every leaf and fruit outside the northern side of the driving surface.
+for vertices,_ in parts.batches():
+    assert all(p.y > 2400 for p in vertices)
 
 parts.save()
