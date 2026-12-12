@@ -1,6 +1,6 @@
 # TurboMiette · Plan de production 3D
 
-**Décision proposée le 12 décembre 2026** · Audit du rendu de `64bdf17`. Les travaux de cette page restent à réaliser. Les mesures sur fichiers et les résultats antérieurs sont distingués des budgets proposés.
+**Décision proposée le 12 décembre 2026** · Audit du rendu de `64bdf17`. La première passe sur les six circuits et les huit équipages est décrite dans [Atelier 3D](ATELIER-3D.md). Les mesures ci-dessous sont celles de la référence initiale. Les mesures sur fichiers et les résultats antérieurs sont distingués des budgets proposés.
 
 ## Le premier tour à produire
 

@@ -11,7 +11,7 @@ art_sources=(Sources/TurboMiette/WorldArt.swift Sources/TurboMiette/KitchenScene
     Sources/TurboMiette/StudioLighting.swift Sources/TurboMiette/MaliaCarArt.swift
     Sources/TurboMiette/TrackArtPolish.swift Sources/TurboMiette/RacingCarPolish.swift
     Sources/TurboMiette/HouseholdMaterials.swift Sources/TurboMiette/LiquidSurfaces.swift)
-for name in SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift FirstPersonTrackArt.swift CockpitArt.swift; do
+for name in StudioAsset.swift CrewArt.swift SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift FirstPersonTrackArt.swift CockpitArt.swift; do
     if [[ -f "Sources/TurboMiette/$name" ]]; then art_sources+=("Sources/TurboMiette/$name"); fi
 done
 python3 - "$task_build" "${art_sources[@]}" <<'PY'

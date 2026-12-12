@@ -1,7 +1,7 @@
 import './check-track-art.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import { access, readFile, stat } from 'node:fs/promises';
+import { access, readFile, readdir, stat } from 'node:fs/promises';
 const local = new URL('../public/', import.meta.url);
 const tracks = ['breakfast', 'unicorn-bedroom', 'garage-workshop', 'sandbox-square', 'forest-picnic', 'christmas-garden'];
 const cars = ['rita', 'bob', 'papi', 'gigi', 'prune', 'baron', 'lola', 'malia'];
@@ -26,6 +26,66 @@ for (const {id,source,imageset,sha256} of crews) {
   if (id!=='malia') assert.notEqual(await sha(new URL(concept,vehicles)),sha256.apple,id+' has no driver');
 }
 
+// Enriched models load beside the fallback GLBs. Include both on a cold visit.
+const studio = new URL('studio/',local);
+const native = new URL('../../Resources/Studio/', import.meta.url);
+const manifest = JSON.parse(await readFile(new URL('../../Resources/Art/Studio/manifest.json',import.meta.url)));
+const terrain = name => ['color','normal','roughness'].map(layer=>name+'-'+layer+'.jpg');
+const decor = {
+  breakfast:['croissant.glb','tartine.glb','breakfast-details.glb'],
+  'garage-workshop':['garage.glb','garage-details.glb'],
+  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb'],
+  'sandbox-square':['sandbox.glb', ...terrain('sand')],
+  'forest-picnic':['picnic.glb','pinecone.glb', ...terrain('forest')],
+  'christmas-garden':['fir.glb','ribbon.glb','square.glb','skates.glb','pond.glb',
+    ...terrain('snow'),'ice-color.png','ice-normal.jpg','pond-color.png','pond-normal.jpg']
+};
+const fallbackNodes = {
+  'unicorn-bedroom':['LegacyBedUnicorn','LegacyFloorUnicorn'],
+  'sandbox-square':['LegacySandbox','StudioSandGround','StudioSandBase'],
+  'forest-picnic':['LegacyPicnic','LegacyConeEast','LegacyConeWest','StudioForestBase','StudioForestGround'],
+  'christmas-garden':['LegacyFir','LegacyRibbonParcel','LegacySquareParcel',
+    'StudioSnowGround','StudioSnowBase','StudioSnowApron','StudioIce']
+};
+const released = [...Object.values(decor).flat(),...cars.map(id=>id+'.glb')].sort();
+assert.deepEqual(Object.keys(manifest).sort(),released);
+assert.deepEqual((await readdir(studio)).sort(),released);
+const appleFile = name => name.replace(/\.glb$/,'.usdz');
+assert.deepEqual((await readdir(native)).sort(),released.map(appleFile).sort());
+const studioBytes = {};
+const glbJSON = bytes => JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+for (const name of released) {
+  const entry = manifest[name];
+  const url = new URL(name,studio);
+  assert.equal(await sha(url),entry.web,name+' web');
+  assert.equal(await sha(new URL(appleFile(name),native)),entry.apple,name+' Apple');
+  studioBytes[name] = (await stat(url)).size;
+  if (!name.endsWith('.glb')) {
+    assert.equal(entry.web,entry.apple,name+' shared texture');
+    continue;
+  }
+  const doc = glbJSON(await readFile(url));
+  const id = name.slice(0,-4), driver = cars.includes(id);
+  assert.ok(doc.extensionsRequired.includes('EXT_meshopt_compression'),name);
+  assert.ok(doc.images.every(image=>image.bufferView!=null),name+' palette');
+  const pivots = doc.nodes.filter(n=>n.name).map(n=>n.name);
+  assert.deepEqual(pivots,entry.pivots);
+  assert.ok(pivots.includes('Body'),name);
+  if (driver || id==='plush') assert.ok(pivots.includes('Head'),name);
+  if (id==='malia') assert.ok(pivots.includes('Pampy'),name);
+  const triangles = doc.meshes.flatMap(m=>m.primitives).reduce((s,p)=>s+doc.accessors[p.indices].count/3,0);
+  assert.equal(triangles,entry.triangles,name);
+  const limit = id==='plush'?12000:driver?18000:24000;
+  assert.ok(triangles>0 && triangles<=limit,name+' triangle budget');
+  if (driver) {
+    const base = await readFile(new URL('models/cars/'+name,local));
+    const nodes = glbJSON(base).nodes.map(node=>node.name);
+    assert.ok(nodes.includes(['bob','papi','prune','baron'].includes(id)?'LegacyCabin':'LegacyDriver'),name);
+    if (['baron','prune'].includes(id)) assert.ok(nodes.includes('RoofNumber'),name);
+    assert.ok(base.length+studioBytes[name]<=400*1024,id+' car and passengers exceed 400 KiB');
+  }
+}
+
 // The standard and free-lap renderers select different layers of the same model.
 for (const id of tracks) {
   const bytes = await readFile(new URL('models/tracks/' + id + '.glb', local));
@@ -34,11 +94,13 @@ for (const id of tracks) {
   // on a cold first visit. Cars, cockpit and music load separately.
   const textureFiles = new Set((gltf.images ?? []).map(image => image.uri));
   const sizes = await Promise.all([...textureFiles].map(uri => stat(new URL('models/tracks/' + uri, local))));
-  const courseBytes = sizes.reduce((sum, info) => sum + info.size, bytes.length);
+  const extra = decor[id].reduce((sum,name)=>sum+studioBytes[name],0);
+  const courseBytes = sizes.reduce((sum, info) => sum + info.size, bytes.length + extra);
   if (courseBytes > 4 * 1024 * 1024) throw new Error(id + ' model and referenced textures exceed 4 MiB: ' + courseBytes);
   if (!gltf.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('Uncompressed model ' + id);
-  console.log(id + ': ' + courseBytes + ' bytes for GLB and ' + textureFiles.size + ' material maps');
+  console.log(id + ': ' + courseBytes + ' bytes including ' + extra + ' of studio art');
   const nodes = gltf.nodes.map(node => node.name ?? '');
+  for (const name of fallbackNodes[id]??[]) assert.ok(nodes.includes(name),id+' missing '+name);
   if (['sandbox-square', 'forest-picnic', 'christmas-garden'].includes(id)) {
     const ground = gltf.nodes.find(node => node.name === 'Zone Surroundings');
     if (!ground || !ground.matrix || ground.matrix[0] < 2 || ground.matrix[10] < 2) {

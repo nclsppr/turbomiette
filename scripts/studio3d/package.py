@@ -1,0 +1,177 @@
+"""Build the GLB and ARKit USDZ from the exact same indexed, Y-up triangles."""
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import zlib
+from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
+
+folder, name = sys.argv[1:]
+work = Path(folder).resolve()
+data = json.loads((work / (name + '.json')).read_text())
+palette = data['colors']
+side = 2 ** math.ceil(math.log2(max(2, math.sqrt(len(palette)))))
+finishes = {'Soft': (.79, 0), 'Enamel': (.32, 0), 'Metal': (.26, .47),
+            'Glow': (.34, 0), 'Glass': (.12, .02)}
+# A tiny palette atlas keeps an arbitrary number of swatches in one draw per
+# finish. A face's three UVs hit the same texel centre, at constant LOD.
+def uv(index):
+    return ((index % side + .5) / side, (index // side + .5) / side)
+
+
+def atlas():
+    def chunk(tag, b):
+        return struct.pack('>I', len(b)) + tag + b + struct.pack('>I', zlib.crc32(tag + b))
+    width = side * 8
+    pixels = b''.join(b'\x00' + b''.join(bytes(palette[min(len(palette)-1, y//8*side+x//8)])
+                                        for x in range(width)) for y in range(width))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>II5B', width, width, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''))
+
+
+def glb():
+    binary = bytearray()
+    doc = dict(asset=dict(version='2.0', generator='TurboMiette Studio'), scene=0,
+               scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[],
+               bufferViews=[], textures=[dict(source=0, sampler=0)],
+               samplers=[dict(magFilter=9728, minFilter=9728)])
+
+    def view(blob):
+        i = len(doc['bufferViews'])
+        doc['bufferViews'].append(dict(buffer=0, byteLength=len(blob), byteOffset=len(binary)))
+        binary.extend(blob)
+        binary.extend(bytes(-len(binary) % 4))
+        return i
+
+    def attribute(rows, fmt, typ, scalar=5126, bounds=False):
+        pack = struct.Struct('<' + fmt).pack
+        data = b''.join(pack(*row) for row in rows)
+        desc = dict(bufferView=view(data), componentType=scalar, type=typ, count=len(rows))
+        if bounds:
+            desc.update(min=list(map(min, zip(*rows))), max=list(map(max, zip(*rows))))
+        doc['accessors'].append(desc)
+        return len(doc['accessors']) - 1
+
+    doc['images'] = [dict(bufferView=view(atlas()), mimeType='image/png')]
+    for part, pivot in data['nodes'].items():
+        prims = []
+        for batch in data['groups']:
+            if batch['node'] != part:
+                continue
+            finish = batch['finish']
+            rough, metal = finishes[finish]
+            info = dict(name=finish,pbrMetallicRoughness=dict(
+                baseColorTexture=dict(index=0), metallicFactor=metal, roughnessFactor=rough))
+            if finish == 'Glass':
+                info['pbrMetallicRoughness']['baseColorFactor'] = [1,1,1,.13]
+                info['alphaMode'] = 'BLEND'
+            if finish == 'Glow':
+                info.update(emissiveFactor=[1,.94,.76], emissiveTexture=dict(index=0))
+            if info not in doc['materials']:
+                doc['materials'].append(info)
+            v = batch['vertices']
+            attrs = dict(POSITION=attribute([p[:3] for p in v], '3f', 'VEC3', bounds=True),
+                         NORMAL=attribute([p[3:6] for p in v], '3f', 'VEC3'),
+                         TEXCOORD_0=attribute([uv(p[6]) for p in v], '2f', 'VEC2'))
+            index = attribute([(n,) for n in batch['indices']], 'I','SCALAR',5125)
+            prims.append(dict(attributes=attrs, indices=index, material=doc['materials'].index(info)))
+        assert prims, part
+        doc['scenes'][0]['nodes'].append(len(doc['nodes']))
+        doc['nodes'].append(dict(name=part, mesh=len(doc['meshes']), translation=pivot))
+        doc['meshes'].append(dict(primitives=prims))
+    doc['buffers'] = [dict(byteLength=len(binary))]
+    source = json.dumps(doc, separators=(',',':'), allow_nan=False).encode()
+    source += b' ' * (-len(source) % 4)
+    header = struct.pack('<4sIII4s', b'glTF', 2, 28+len(source)+len(binary), len(source), b'JSON')
+    path = work / (name+'.source.glb')
+    path.write_bytes(header + source + struct.pack('<I4s', len(binary), b'BIN\0') + binary)
+    subprocess.run(['node', '-e', """
+      const validator=require('gltf-validator'),file=process.argv[1];
+      validator.validateBytes(require('fs').readFileSync(file)).then(({issues})=>{
+        if(issues.numErrors || issues.numWarnings) {
+          console.error(issues.messages.slice(0,8)); process.exitCode=1;
+        }
+      });
+    """, str(path)], check=True)
+    subprocess.run(['gltfpack','-i',str(path),'-o',str(work/(name+'.glb')),
+                    '-cc','-ce','ext','-vp','16','-kn','-km'],check=True)
+
+
+def usdz():
+    texture = name + '-palette.png'
+    (work / texture).write_bytes(atlas())
+    stage = Usd.Stage.CreateNew(str(work / (name+'.usdc')))
+    root = UsdGeom.Xform.Define(stage, '/Studio')
+    stage.SetDefaultPrim(root.GetPrim())
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
+    UsdGeom.SetStageMetersPerUnit(stage, 1)
+    t = Sdf.ValueTypeNames
+    materials = {}
+    for batch in data['groups']:
+        kind = batch['finish']
+        if kind in materials:
+            continue
+        rough, metal = finishes[kind]
+        base = '/Studio/Looks/'+kind
+        mat = UsdShade.Material.Define(stage, base)
+        materials[kind] = mat
+
+        def shader(path, node):
+            op = UsdShade.Shader.Define(stage, base+'/'+path)
+            op.CreateIdAttr(node)
+            return op
+        pbr = shader('Surface','UsdPreviewSurface')
+        pbr.CreateInput('roughness', t.Float).Set(rough)
+        pbr.CreateInput('metallic', t.Float).Set(metal)
+        coords = shader('Coordinates', 'UsdPrimvarReader_float2')
+        coords.CreateInput('varname', t.String).Set('st')
+        paint = shader('Palette','UsdUVTexture')
+        paint.CreateInput('file', t.Asset).Set(Sdf.AssetPath('./'+texture))
+        paint.CreateInput('sourceColorSpace', t.Token).Set('sRGB')
+        paint.CreateInput('st',t.Float2).ConnectToSource(coords.CreateOutput('result',t.Float2))
+        rgb = paint.CreateOutput('rgb',t.Float3)
+        pbr.CreateInput('diffuseColor',t.Color3f).ConnectToSource(rgb)
+        if kind == 'Glass':
+            pbr.CreateInput('opacity',t.Float).Set(.13)
+        if kind == 'Glow':
+            pbr.CreateInput('emissiveColor',t.Color3f).ConnectToSource(rgb)
+        mat.CreateSurfaceOutput().ConnectToSource(pbr.CreateOutput('surface',t.Token))
+    for part, pivot in data['nodes'].items():
+        UsdGeom.Xform.Define(stage, '/Studio/'+part).AddTranslateOp().Set(tuple(pivot))
+    for group in data['groups']:
+        v, idx = group['vertices'], group['indices']
+        mesh = UsdGeom.Mesh.Define(stage, '/Studio/'+group['node']+'/'+group['finish'])
+        mesh.CreateSubdivisionSchemeAttr('none')
+        mesh.CreatePointsAttr([tuple(p[:3]) for p in v])
+        mesh.CreateNormalsAttr([tuple(p[3:6]) for p in v])
+        mesh.SetNormalsInterpolation('vertex')
+        mesh.CreateFaceVertexIndicesAttr(idx)
+        mesh.CreateFaceVertexCountsAttr([3]*(len(idx)//3))
+        st = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('st', t.TexCoord2fArray, 'vertex')
+        st.Set([(u,1-y) for u,y in (uv(p[6]) for p in v)])
+        UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(materials[group['finish']])
+    stage.GetRootLayer().Save()
+    # OpenUSD stores the input modification times in ZIP headers. Use a
+    # stable epoch without repacking (AR readers require 64-byte alignment).
+    for source in (stage.GetRootLayer().identifier, work / texture):
+        os.utime(source, (946684800, 946684800))
+    target = str(work / (name+'.usdz'))
+    if not UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath(stage.GetRootLayer().identifier), target):
+        raise RuntimeError(target)
+    result = Usd.Stage.Open(target)
+    registry = UsdValidation.ValidationRegistry()
+    checks = UsdValidation.ValidationContext(registry.GetOrLoadAllValidators())
+    problems = [error.GetErrorAsString() for error in checks.Validate(result)]
+    if problems:
+        raise RuntimeError(problems)
+    assert result.GetDefaultPrim() and UsdGeom.GetStageMetersPerUnit(result)==1
+    assert sum(len(UsdGeom.Mesh(p).GetFaceVertexCountsAttr().Get()) for p in result.Traverse()
+               if p.IsA(UsdGeom.Mesh)) == sum(len(g['indices'])//3 for g in data['groups'])
+
+
+glb()
+usdz()
+print(name, 'passed glTF validation and OpenUSD package checks')

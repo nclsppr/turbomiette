@@ -105,7 +105,9 @@ enum OutdoorArt {
         let center = SIMD3<Float>(width / 2, 0, -depth / 2)
         let finish: SurfaceCraft.Finish = setting == .square ? .sand : setting == .forest ? .woodland : .snow
         let repeatMeters: Float = setting == .christmas ? 0.76 : 0.91
-        let ground = SurfaceCraft.material(finish, repeatCount: [width / repeatMeters, depth / repeatMeters])
+        let landscape = setting == .square ? "sand" : setting == .forest ? "forest" : "snow"
+        let ground = StudioAsset.ground(landscape)
+            ?? SurfaceCraft.material(finish, repeatCount: [width / repeatMeters, depth / repeatMeters])
         part(meters, box, [width, 0.105, depth], center - [0, 0.055, 0], ground, name: "Playable ground")
         part(meters, plane, [width, 1, depth], center, ground)
         // A shared duel camera can frame both cars at opposite corners. Give
@@ -115,17 +117,33 @@ enum OutdoorArt {
         let outerSize = SIMD2(width + 2 * margin, depth + 2 * margin)
         let outerFinish: SurfaceCraft.Finish = setting == .square ? .grass : finish
         let outerPitch: Float = setting == .square ? 0.60 : repeatMeters
-        let outerGround = SurfaceCraft.material(outerFinish, repeatCount: outerSize / outerPitch)
+        let outerGround = (setting == .christmas ? StudioAsset.ground("snow", repeatCount: [14, 14]) : nil)
+            ?? SurfaceCraft.material(outerFinish, repeatCount: outerSize / outerPitch)
         part(meters, plane, [outerSize.x, 1, outerSize.y], center - [0, 0.059, 0],
              outerGround, name: "Outdoor surrounding ground")
         perimeter(meters, setting: setting, w: width, d: depth)
         addGroundDetails(meters, setting: setting, w: width, d: depth)
+        if setting == .christmas, let ice = StudioAsset.ice(pond: true) {
+            // Decorative pond beyond the driving surface. Keep the timed ice hazard intact.
+            let sheet = part(meters, plane, [1.56, 1, 1.08], [4.12, -0.0576, -1.28], ice, name: "Skating pond")
+            sheet.orientation = simd_quatf(angle: .pi / 2, axis: [0, 1, 0])
+            if let bank = StudioAsset.instantiate("pond") {
+                bank.position = [4.12, -0.059, -1.28]
+                bank.orientation = sheet.orientation
+                meters.addChild(bank)
+            }
+            if let skates = StudioAsset.instantiate("skates") {
+                skates.position = [3.99, -0.059, -2.40]
+                skates.orientation = simd_quatf(angle: -.pi / 2, axis: [0, 1, 0])
+                meters.addChild(skates)
+            }
+        }
         for hazard in track.hazards {
             let pos = SIMD3<Float>(Float(HouseholdScale.meters(core: hazard.center.x)), 0.0014, -Float(HouseholdScale.meters(core: hazard.center.y)))
             let w = Float(HouseholdScale.meters(core: hazard.size.x)), d = Float(HouseholdScale.meters(core: hazard.size.y))
             // Ramps draw their own inclined top at the Core surface height.
             if hazard.kind == .wood { continue }
-            let material = hazard.kind == .cloth ? SurfaceCraft.material(.gingham, repeatCount: [w / 0.19, d / 0.19]) : SurfaceCraft.icePatch()
+            let material = hazard.kind == .cloth ? SurfaceCraft.material(.gingham, repeatCount: [w / 0.19, d / 0.19]) : (StudioAsset.ice() ?? SurfaceCraft.icePatch())
             let patch = part(meters, plane, [w, 1, d], pos, material, name: hazard.id)
             patch.orientation = simd_quatf(angle: Float(hazard.rotation), axis: [0, 1, 0])
             if hazard.kind == .cloth {
@@ -145,6 +163,7 @@ enum OutdoorArt {
             let deck = part(section, box, [hypot(l, h1 - h0), 0.008, w], [0, (h0 + h1) / 2 - 0.004, 0], surface, name: zone.id)
             deck.orientation = simd_quatf(angle: atan2(h1 - h0, l), axis: [0, 0, 1])
         }
+        let toys = setting == .square ? StudioAsset.instantiate("sandbox") : nil
         for obstacle in track.obstacles {
             let local = Entity(); local.name = obstacle.id
             local.position = [Float(HouseholdScale.meters(core: obstacle.center.x)), 0,
@@ -152,12 +171,26 @@ enum OutdoorArt {
             local.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0]); meters.addChild(local)
             let width = Float(HouseholdScale.meters(core: obstacle.size.x)), depth = Float(HouseholdScale.meters(core: obstacle.size.y))
             switch setting {
-            case .square: sandboxToy(local, id: obstacle.id, w: width, d: depth)
+            case .square:
+                if let toys, ["sand-bucket", "hand-rake", "castle-mould"].contains(obstacle.id) {
+                    if obstacle.id == "sand-bucket" { local.addChild(toys) }
+                } else { sandboxToy(local, id: obstacle.id, w: width, d: depth) }
             case .forest:
-                if obstacle.id == "picnic-basket" { basket(local, w: width, d: depth) } else { pinecone(local, w: width) }
+                if obstacle.id == "picnic-basket" {
+                    if let picnic = StudioAsset.instantiate("picnic") { local.addChild(picnic) }
+                    else { basket(local, w: width, d: depth) }
+                } else if let cone = StudioAsset.instantiate("pinecone") {
+                    let angle: Float = obstacle.id == "pinecone-west" ? -1.8 : -0.8
+                    cone.orientation = simd_quatf(angle: angle, axis: [0, 1, 0])
+                    local.addChild(cone)
+                } else { pinecone(local, w: width) }
             case .christmas:
-                if obstacle.kind == .outdoorRound { fir(local, trunkDiameter: width) }
-                else { gift(local, w: width, d: depth, large: width > 0.27) }
+                if obstacle.kind == .outdoorRound {
+                    if let tree = StudioAsset.instantiate("fir") { local.addChild(tree) }
+                    else { fir(local, trunkDiameter: width) }
+                } else if let box = StudioAsset.instantiate(obstacle.id == "ribbon-parcel" ? "ribbon" : "square") {
+                    local.addChild(box)
+                } else { gift(local, w: width, d: depth, large: width > 0.27) }
             }
         }
         return root
@@ -292,7 +325,7 @@ enum OutdoorArt {
             part(g,mesh,[1,1,1],.zero,m,name:"Handmade flat art terrain")
         }
         if setting == .christmas {
-            let snow = SurfaceCraft.material(.snow, repeatCount: [3,2])
+            let snow = StudioAsset.ground("snow") ?? SurfaceCraft.material(.snow, repeatCount: [3,2])
             let edgeStart: [SIMD3<Float>] = [[0,0,0],[w,0,0],[w,0,-d],[0,0,-d]]
             for side in edgeStart.indices {
                 let a = edgeStart[side], b = edgeStart[(side+1)%4]

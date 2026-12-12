@@ -55,13 +55,32 @@ enum BedroomArt {
         for (index, obstacle) in track.obstacles.enumerated() {
             if obstacle.kind == .bedRail { makeRail(in: world, obstacle: obstacle, track: track); continue }
             if obstacle.kind == .dollHouseWall || obstacle.id == "bedroom-wardrobe" { continue }
+            if obstacle.kind == .plush, let toy = StudioAsset.instantiate("plush") {
+                toy.name = obstacle.id
+                toy.scale = SIMD3(repeating: Float(obstacle.size.x) / 30)
+                toy.position = point(obstacle.center, height: track.elevation(at: obstacle.center))
+                toy.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0])
+                let pose: SIMD3<Float> = obstacle.id == "bed-unicorn" ? [0.12, 0.21, -0.14] : [-0.05, -0.12, 0.08]
+                toy.findEntity(named: "Head")?.orientation = simd_quatf(angle: pose.x, axis: [1, 0, 0])
+                    * simd_quatf(angle: pose.y, axis: [0, 1, 0]) * simd_quatf(angle: pose.z, axis: [0, 0, 1])
+                world.addChild(toy)
+                continue
+            }
             let toy = makeToy(kind: obstacle.kind, tint: rainbow[index % rainbow.count])
             toy.name = obstacle.id
             let width = Float(obstacle.size.x) * 0.01
             toy.scale = [width, width * (obstacle.kind == .plush ? 0.85 : 1), Float(obstacle.size.y) * 0.01]
             toy.position = point(obstacle.center, height: track.elevation(at: obstacle.center))
             toy.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0]); world.addChild(toy)
+            if obstacle.id == "rainbow-toy-chest", let train = StudioAsset.instantiate("nursery") {
+                train.position = toy.position + [0, 0.641 * width, 0]
+                train.orientation = toy.orientation
+                train.scale = SIMD3(repeating: Float(HouseholdScale.world(meters: 1)))
+                world.addChild(train)
+            }
         }
+        StudioAsset.addDetails("bedroom-details", to: world)
+        StudioAsset.addDetails("rails", to: world)
         makeHouse(in: world)
         addRoomDetails(in: world)
         addLivedInDetails(in: world)

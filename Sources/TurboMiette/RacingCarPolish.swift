@@ -154,9 +154,9 @@ enum RacingCarPolish {
         // Side plaques and top numbers use one number mesh shared between all
         // instances. Each silhouette gets its own placement, never a floating
         // decal pretending to be stuck to an incompatible curved surface.
-        let sideX: Float = [0.105, -0.022, -0.070, 0.082, -0.080, -0.060, -0.012, 0.030][index]
+        let sideX: Float = [0.105, -0.022, -0.070, 0.018, -0.080, -0.060, -0.012, 0.030][index]
         let sideY: Float = [0.132, 0.166, 0.176, 0.142, 0.158, 0.171, 0.157, 0.144][index]
-        let sideZ: Float = [0.083, 0.135, 0.136, 0.093, 0.140, 0.137, 0.133, 0.142][index]
+        let sideZ: Float = [0.083, 0.135, 0.136, 0.098, 0.140, 0.137, 0.133, 0.142][index]
         let plaques = cachedMesh("side plaques \(index)") {
             var geometry = Geometry()
             for side: Float in [-1, 1] { geometry.ellipsoid(at: [sideX, sideY, side * sideZ], size: [0.076, 0.059, 0.006]) }
@@ -171,9 +171,10 @@ enum RacingCarPolish {
 
         let topX: Float = [0.214, -0.071, 0.012, 0.095, -0.115, -0.065, 0.163, 0.176][index]
         let topY: Float = [0.167, 0.371, 0.356, 0.193, 0.288, 0.301, 0.178, 0.192][index]
-        number(on: car, index: index, at: [topX, topY, 0],
+        let roofLift = CrewArt.roofLift(on: car, driverID: driver.id)
+        number(on: car, index: index, at: [topX, topY + roofLift, 0],
                orientation: simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]), size: index == 2 ? 0.082 : 0.058,
-               color: [0x102448, 0x1747C3, 0xE56824, 0x103653, 0x303765, 0x8F315F, 0xFFF8D5, 0xFFF3BD][index])
+               color: [0x102448, 0x1747C3, 0xE56824, 0x103653, 0x303765, 0x8F315F, 0xFFF8D5, 0xFFF3BD][index], roof: true)
 
         // Dark rocker edges and a coloured rear bumper break up the candy paint
         // at toy scale. All six moulding strips are batched into one mesh.
@@ -361,13 +362,13 @@ enum RacingCarPolish {
     }
 
     private static func number(on parent: Entity, index: Int, at position: SIMD3<Float>, orientation: simd_quatf,
-                               size: Float, color: UInt32) {
+                               size: Float, color: UInt32, roof: Bool = false) {
         let mesh = cachedMesh("race number \(index + 1)") {
             .generateText(String(index + 1), extrusionDepth: 0.015, font: .systemFont(ofSize: 1, weight: .black),
                           containerFrame: .zero, alignment: .center, lineBreakMode: .byClipping)
         }
         let glyph = ModelEntity(mesh: mesh, materials: [material(color, roughness: 0.45)])
-        glyph.name = "Original toy race number \(index + 1)"
+        glyph.name = roof ? "RoofNumber" : "Original toy race number \(index + 1)"
         let bounds = glyph.visualBounds(relativeTo: glyph)
         let scale = size / max(0.01, bounds.extents.y)
         glyph.scale = [scale, scale, scale]

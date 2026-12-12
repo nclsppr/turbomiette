@@ -1,0 +1,119 @@
+"""Small profile modelling kit for the miniature sets. All inputs in mm."""
+from collections import defaultdict
+from math import cos, sin, tau, pi
+import os
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+
+
+def angles(count):
+    return [tau * i / count for i in range(count)]
+
+
+def axis_frame(axis):
+    n = Vector(axis).normalized()
+    u = (Y if abs(n.y) < .95 else Z).cross(n).normalized()
+    return u, n.cross(u), n
+
+
+def ring(center, a, b, count):
+    return [Vector(center) + a * cos(t) + b * sin(t) for t in angles(count)]
+
+
+def soft_rectangle(a, b, radius, steps):
+    """CCW rectangle of half-extents (a,b), with a circular fillet per corner."""
+    for i, (sx, sy) in enumerate(((1,1), (-1,1), (-1,-1), (1,-1))):
+        for j in range(steps+1):
+            t = (i+j/steps)*pi/2
+            yield sx*(a-radius)+radius*cos(t), sy*(b-radius)+radius*sin(t)
+
+
+class Set:
+    def __init__(self, name):
+        self.name = name
+        self.parts = defaultdict(lambda: ([], []))
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.preferences.filepaths.save_version = 0
+
+    def loft(self, mat, sections, closed=False):
+        """Join sections in order. A singleton section forms a cap."""
+        verts, faces = self.parts[mat]
+        rows = []
+        for section in sections:
+            rows.append(list(range(len(verts), len(verts)+len(section))))
+            verts.extend(section)
+        if closed:
+            rows.append(rows[0])
+        for a,b in zip(rows, rows[1:]):
+            assert len(a) == 1 or len(b) == 1 or len(a) == len(b)
+            for i in range(max(len(a),len(b))):
+                corners = (a[i%len(a)],a[(i+1)%len(a)],b[(i+1)%len(b)],b[i%len(b)])
+                faces.append(tuple(dict.fromkeys(corners)))
+
+    def lathe(self, mat, origin, profile, steps=20, axis=Z, closed=False):
+        u,v,n = axis_frame(axis)
+        base = Vector(origin)
+        self.loft(mat, [ring(base+n*z,u*r,v*r,steps) if r else [base+n*z]
+                        for r,z in profile], closed)
+
+    def bead(self, mat, pos, size, steps=10, rows=6, axis=Z):
+        u,v,n = axis_frame(axis)
+        p = Vector(pos)
+        a,b,h = size
+        self.loft(mat, [[p-n*h]] + [
+            ring(p - n*(h*cos(i*pi/rows)), u*(a*sin(i*pi/rows)), v*(b*sin(i*pi/rows)), steps)
+            for i in range(1,rows)] + [[p+n*h]])
+
+    def cord(self, mat, path, radius, steps=6, normal=Z, closed=False):
+        """Tube around a path. Keep the requested axis aligned for closed loops."""
+        points = list(map(Vector,path))
+        u = normal.copy()
+        sections = []
+        for i,p in enumerate(points):
+            before = i-1 if closed else max(i-1,0)
+            after = (i+1)%len(points) if closed else min(i+1,len(points)-1)
+            n = (points[after]-points[before]).normalized()
+            if closed:
+                u = normal.copy()
+            u = (u - n*n.dot(u)).normalized()
+            a,b = radius if isinstance(radius,tuple) else (radius,radius)
+            sections.append(ring(p,u*a,n.cross(u)*b,steps))
+        self.loft(mat, sections if closed else [[points[0]]]+sections+[[points[-1]]],closed)
+
+    def tile(self, mat, vertices):
+        verts, faces = self.parts[mat]
+        faces.append(tuple(range(len(verts),len(verts)+len(vertices))))
+        verts.extend(vertices)
+
+    def save(self):
+        def linear(channel):
+            v = channel/255
+            return v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4
+
+        output = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / self.name
+        output.mkdir(parents=True,exist_ok=True)
+        total = 0
+        for finish,(vertices,faces) in self.parts.items():
+            color, rough, metallic = finish if isinstance(finish,tuple) else (finish,.79,0)
+            mat = bpy.data.materials.new(f'{self.name}_{color:06x}')
+            mat.diffuse_color = [linear((color>>bit)&255) for bit in (16,8,0)] + [1]
+            mat.roughness, mat.metallic = rough, metallic
+            mesh = bpy.data.meshes.new(mat.name)
+            mesh.from_pydata([Vector(p)*.001 for p in vertices], [], faces)
+            assert not mesh.validate(), mat.name
+            mesh.materials.append(mat)
+            mesh.polygons.foreach_set('use_smooth', [True]*len(faces))
+            mesh.update()
+            total += len(mesh.loop_triangles)
+            obj = bpy.data.objects.new(mat.name, mesh)
+            bpy.context.collection.objects.link(obj)
+        points = [p for vertices,_ in self.parts.values() for p in vertices]
+        print(self.name, 'triangles',total,'bounds in mm',
+              [(round(min(p[i] for p in points),2),round(max(p[i] for p in points),2))
+               for i in range(3)])
+        bpy.context.view_layer.update()
+        bpy.ops.wm.save_as_mainfile(filepath=str(output/(self.name+'.blend')))

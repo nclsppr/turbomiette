@@ -1,0 +1,264 @@
+{
+  "baron.glb": {
+    "web": "831420a5ffbb4ac36227445a919bcac0f2ecdbd24eb7663551c478ed38528f56",
+    "apple": "27e1d9d60cdd6d0588cbe468c94f2da43d883401a02deb4808e6c6892289f5a0",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 11264
+  },
+  "bedroom-details.glb": {
+    "web": "0384c5ddc721242113817dbb3eb42773e5470009c6d6257753aa09589d001131",
+    "apple": "f6225958d178447f95df735858a8bdf911a62f8af1f7647a8634c0b49e0d0d65",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 19934
+  },
+  "bob.glb": {
+    "web": "a80fd279b129cc6f5acc66f1e1d181307127323c3f538e54f5c17df74a802816",
+    "apple": "f57e335601caf65ca1ed00a507b74e0079a98649e445fe33dcb2660ba2d8298e",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 11630
+  },
+  "breakfast-details.glb": {
+    "web": "07bc2f5031161f6f595c15d986043fdeac82451e522292a2cfa8f1120738ae83",
+    "apple": "f3688a8d03708b8b8f4108a66918131a208a27acca2217db408da29eb277238d",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 10268
+  },
+  "croissant.glb": {
+    "web": "5f9735c461d19c263796ee4419722fbaac287ac70e80cb75706e0cc4ca517cd8",
+    "apple": "405fb18db1e9ff76a4b40ea870e11e0d8e1cb6fa7f702597cf32daf385ca8299",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 8764
+  },
+  "fir.glb": {
+    "web": "df6821b84d1163c1a067cd6a109b606a21862e4cb9910430a8c02e1ba4e69fe0",
+    "apple": "25b7452d9d599869f429c9d8a32cc584d6cb09832f548f1b591c194c496fccf4",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 22428
+  },
+  "forest-color.jpg": {
+    "web": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220",
+    "apple": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220"
+  },
+  "forest-normal.jpg": {
+    "web": "4c000d9fde3e569ed04efa3d3c637b9ea4e6d5afdc3d1ef3e02b13ad39766950",
+    "apple": "4c000d9fde3e569ed04efa3d3c637b9ea4e6d5afdc3d1ef3e02b13ad39766950"
+  },
+  "forest-roughness.jpg": {
+    "web": "613284475666c62d03f77ddc41c7762e3a2e093d61ebfdab5e58d0444934760c",
+    "apple": "613284475666c62d03f77ddc41c7762e3a2e093d61ebfdab5e58d0444934760c"
+  },
+  "garage-details.glb": {
+    "web": "1a618a6ddc580fba7893f023fd2fe7a9dcb3609a4d07a3e21e58a75e8f79586b",
+    "apple": "15a02b52988f6348ce0b4b46c1b72ec5e6b3515437f5e2e76fa203e95e3ec97a",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 21816
+  },
+  "garage.glb": {
+    "web": "47de113f6ac378bb1ba03f7acf6e588717cd05cfd000556d58d67a6d2460431e",
+    "apple": "c1e7760e609995b015673b6dd56197d46c78aeafed10fb5db49671a099238c0a",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 14368
+  },
+  "gigi.glb": {
+    "web": "825eff08d34cead8695013a0ce0c8e598179863084796c6e974a9d097d56fa4c",
+    "apple": "123aa60d81bbf7613123c88789f54d3712cd55fcc7186339c895ff210ac2aee1",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 10556
+  },
+  "ice-color.png": {
+    "web": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8",
+    "apple": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8"
+  },
+  "ice-normal.jpg": {
+    "web": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1",
+    "apple": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1"
+  },
+  "lola.glb": {
+    "web": "643f30835bb2ac7a49a9c50fbe9930af9322956fa456d933fe309e9e7898a909",
+    "apple": "75c83858fc97e11b226ac8ab4597f6fbf21680d91bd086a005bb3a05a203cf06",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 10292
+  },
+  "malia.glb": {
+    "web": "c9a1d7262099a29ee02e3e0084f5292d43b366a930f636addcce7aaeae31d189",
+    "apple": "b3a7f74276ce31e7ab657ea11c505ae07893742a1a6a29b9bd96f40d5d196409",
+    "pivots": [
+      "Body",
+      "Head",
+      "Pampy"
+    ],
+    "triangles": 17264
+  },
+  "nursery.glb": {
+    "web": "535179be1f290a00c14bb3dec9158d77ef77c6294e1713878e5a4e93f2beb995",
+    "apple": "7b6201148fb0561b3f3d0170faed1b05d1712164a1b239c1160c4852f6b0ff8c",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 11958
+  },
+  "papi.glb": {
+    "web": "073a19cd75cd499869448543872f59bd0c9b5802d38642553ed1f95ed4f13f2b",
+    "apple": "a48dc1ea86d58ec865af996f1f38fafb46c2a14d71dc486e0357ac74199890f1",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 15184
+  },
+  "picnic.glb": {
+    "web": "4c6842b811408a379034620e66934555b9fbd6dbd1e10f9d660d82d0f2349903",
+    "apple": "453aa887199eab5c598412c26f4c2b7d1f8b2ba9c02cbcfcb8964a6afa37882c",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 22218
+  },
+  "pinecone.glb": {
+    "web": "e5838505bda0258b55781efec6d5f5a4090d0f8bf57ef554e70181ae05862332",
+    "apple": "10cc940923f4bfab479b2d26cec60846432220f91b1bdf4163af5a63cf8dc99b",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 5810
+  },
+  "plush.glb": {
+    "web": "40d74a724e817d811cf8c6e837e40b7a61f2a10e1119a2da82c159f9366eda51",
+    "apple": "cd2b36ff5fca7d609032084917d2d648e01690c1c7660c66d0eba2853cbd1d7b",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 11520
+  },
+  "pond-color.png": {
+    "web": "6bd9e97328cc431afc4e22461172d193a5e0e9ee61b6fcc910c1822f9b5e918b",
+    "apple": "6bd9e97328cc431afc4e22461172d193a5e0e9ee61b6fcc910c1822f9b5e918b"
+  },
+  "pond-normal.jpg": {
+    "web": "8458bdaba0b0086b39b609633a23ec6feab3824b31023135098640a178b14955",
+    "apple": "8458bdaba0b0086b39b609633a23ec6feab3824b31023135098640a178b14955"
+  },
+  "pond.glb": {
+    "web": "698ce31ce0d71af97971848f0982117a11bdb03b674c76889a19ee5498b66f03",
+    "apple": "2e5a2db99e5421a9d068da0b948ebb371233ccdd9023fd81ad62cbacf41d893a",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 4451
+  },
+  "prune.glb": {
+    "web": "828a9780c88e7ddc7eabca40438839e18faeecccaf48b0f04510b7a6486d2a27",
+    "apple": "6eb949e999155d17ce5bc83c3ddc280b65198663ad14879c3ba34fae342059ae",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 12130
+  },
+  "rails.glb": {
+    "web": "f98fbb4f165ade912fdae719a90eb48dff118c1f89a0c4dcd12fa3f6a53b48d0",
+    "apple": "699638986d26ae3530ec9e1bd20256b3f784a7e1263dfd3449539823a12f5290",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 5428
+  },
+  "ribbon.glb": {
+    "web": "cbe2bad77637c93fdbfd4d88fbe2d9177b1b4c88d3620f064cee6ba5ee6c0ac1",
+    "apple": "2c28c9edc3e97055b7d0de9496d31f2d6c46df5c3602d9ffa399dd4faf953f39",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 6200
+  },
+  "rita.glb": {
+    "web": "50269b15a104608290f4b3febbfda16b9a2ed0e7d8b83d8ae6befa84d5dfc3a1",
+    "apple": "af0a38d1473bdcba38fa2ba68e22ad458bba9e00be5f3eb1c232ffb7b9566ae9",
+    "pivots": [
+      "Body",
+      "Head"
+    ],
+    "triangles": 10452
+  },
+  "sand-color.jpg": {
+    "web": "f6b9b42db8f4148783e3d83dac4f9f0e044736e7bead5838ad79938f1d94310d",
+    "apple": "f6b9b42db8f4148783e3d83dac4f9f0e044736e7bead5838ad79938f1d94310d"
+  },
+  "sand-normal.jpg": {
+    "web": "5085a017840bc8900332ee6d3d1a3216b4865b5d68c6c2148d3c2da5274f863d",
+    "apple": "5085a017840bc8900332ee6d3d1a3216b4865b5d68c6c2148d3c2da5274f863d"
+  },
+  "sand-roughness.jpg": {
+    "web": "639b86481ede885c39495291754117dd2d19480dda4417f0aa352b7e05fccc8b",
+    "apple": "639b86481ede885c39495291754117dd2d19480dda4417f0aa352b7e05fccc8b"
+  },
+  "sandbox.glb": {
+    "web": "73923f556a99623500d36fe91f98707e9cc2465c662be7d5ea28e52965c2791e",
+    "apple": "0ff607b3bfe3977d692aa7372e16f2e037f2a04268db05fdfff29d370a7fda73",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 23214
+  },
+  "skates.glb": {
+    "web": "ae9532b275dc191ca677e39a17232dbb104911c3421f70176c038b80bf154e30",
+    "apple": "bf22eddefe8c24b9c4bc3b62297919e68b44df5b01be8a13a9c6652532953ae6",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 16420
+  },
+  "snow-color.jpg": {
+    "web": "1402d471fdb325019729a1f6ae578c937aaf83e8ddab9f8d30e29f2dc753bda0",
+    "apple": "1402d471fdb325019729a1f6ae578c937aaf83e8ddab9f8d30e29f2dc753bda0"
+  },
+  "snow-normal.jpg": {
+    "web": "1a4bf95cc1ce1eafdca056dbc1ace8ffce50550b070aeacb15010c35d01a6a8e",
+    "apple": "1a4bf95cc1ce1eafdca056dbc1ace8ffce50550b070aeacb15010c35d01a6a8e"
+  },
+  "snow-roughness.jpg": {
+    "web": "abf4b92cf976d64778cac3193a6b87b38180c85228f15db7afd366c6eb6c0c65",
+    "apple": "abf4b92cf976d64778cac3193a6b87b38180c85228f15db7afd366c6eb6c0c65"
+  },
+  "square.glb": {
+    "web": "8326a8a150377791135280facd957ed28c91e4b95b3fc860df88dda1c0f28017",
+    "apple": "adcf846bf65a015e6ae0fd534d8e963a3db30b41857984d5ff502a3ded9c826f",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 6200
+  },
+  "tartine.glb": {
+    "web": "8cbfcfdf3146eb7a85c3e9071eb08667f33f9cadeab4abc4e071a14addb7eef3",
+    "apple": "03f439ac1e40eb8cc6a302562d4f2803218582afab6f0ae012435fa548b38ac8",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 7590
+  }
+}

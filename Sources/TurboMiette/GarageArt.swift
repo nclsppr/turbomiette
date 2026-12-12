@@ -63,6 +63,12 @@ enum GarageArt {
             sphere(indicator, [0.008, 0.004, 0.008], [cos(angle) * 0.045, 0, sin(angle) * 0.045],
                 index.isMultiple(of: 2) ? yellow : white, kind: .plastic)
         }
+        if let workshop = StudioAsset.instantiate("garage") {
+            workshop.position = [m(2.30), m(0.90), -m(3.97)]
+            workshop.scale = SIMD3(repeating: m(1))
+            root.addChild(workshop)
+        }
+        StudioAsset.addDetails("garage-details", to: root)
         root.addChild(indicator)
         return root
     }
