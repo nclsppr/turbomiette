@@ -1,0 +1,155 @@
+"""Exercise the XCUITest failure gate without starting Xcode or a simulator."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from datetime import datetime, timezone
+import io
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+check = runpy.run_path(str(Path(__file__).with_name("check-ios-journey.py")))
+TEST = "testHouseCupRebuildsTheCourseForTheSecondRoom"
+UDID = "11111111-1111-1111-1111-111111111111"
+FRESH = "22222222-2222-2222-2222-222222222222"
+MODEL = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
+LOG = (f"UITests.swift:152: error: -[TurboMietteUITests.TurboMietteUITests {TEST}] : "
+       "Failed to get matching snapshots: Lost connection to the application (pid 13637).")
+IPS = {"procName": "TurboMiette", "pid": 13637,
+       "termination": {"namespace": "METAL", "code": 102},
+       "exception": {"type": "EXC_CRASH", "signal": "SIGABRT"},
+       "usedImages": [{"name": "MTLSimDriver"}],
+       "threads": [{"triggered": True, "frames": [{"imageIndex": 0,
+                    "symbol": "MTLSimulator_encountered_XPC_error(char const*, int)"}]}]}
+
+
+class JourneyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(tmp.name)
+        self.log, self.crash = LOG, deepcopy(IPS)
+        self.commands, self.attempts = [], []
+        self.statuses = [65, 0]
+        self.summary = None
+
+    def xcode(self, args, log):
+        self.attempts.append(args)
+        self.status = self.statuses[len(self.attempts)-1]
+        log.write_text(self.log if self.status else "success")
+        return self.status
+
+    def tool(self, args, **kwargs):
+        self.commands.append(args)
+        if args[1:3] == ["simctl", "spawn"]:
+            return subprocess.CompletedProcess(args, 0, stdout="")
+        if args[1:3] == ["simctl", "create"]:
+            return FRESH + "\n"
+        if args[1:3] == ["xcresulttool", "get"]:
+            values = self.summary or (("Failed", 0, 1, 0, 1) if self.status else ("Passed", 1, 0, 0, 1))
+            return json.dumps(dict(zip(check["COUNTS"], values)))
+        if args[1:3] == ["xcresulttool", "export"]:
+            directory = args[-1]
+            directory.mkdir()
+            if args[3] == "diagnostics" and self.status:
+                self.crash.setdefault("captureTime", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f %z"))
+                (directory / "app.ips").write_text("{}\n" + json.dumps(self.crash))
+            if args[3] == "attachments":
+                (directory / "scene.png").write_text(str(len(self.attempts)))
+        return subprocess.CompletedProcess(args, 0)
+
+    def play(self):
+        env = {"IOS_RUNTIME": "27.2", "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
+               "TEST_NAME": TEST, "GITHUB_SHA": "fixture"}
+        with patch.dict(os.environ, env), patch.object(Path, "home", return_value=Path.cwd()), \
+             patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
+             patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
+            check["main"]()
+
+    def test_pass_needs_no_replay(self):
+        self.statuses = [0]
+        self.play()
+        self.assertEqual(len(self.attempts), 1)
+        self.assertFalse(any("create" in command for command in self.commands))
+
+    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self):
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        for args, device in zip(self.attempts, (UDID, FRESH)):
+            self.assertIn(f"platform=iOS Simulator,id={device}", args)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", args)
+        self.assertIn(["xcrun", "simctl", "create", "Turbo Miette XPC", MODEL,
+                       "com.apple.CoreSimulator.SimRuntime.iOS-27-2"], self.commands)
+        self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
+        root = check["PROOF"]
+        for i, path in enumerate([root / "initial", root], 1):
+            summary = json.loads((path / "summary.json").read_text())
+            self.assertEqual(summary["attempt"], i)
+            self.assertEqual(summary["result"], "Failed" if i == 1 else "Passed")
+            self.assertEqual((path / "scene.png").read_text(), str(i))
+            self.assertNotIn("13637", (path / "diagnostic.json").read_text())
+
+    def test_repeated_driver_failure_is_fatal(self):
+        self.statuses = [65, 65]
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
+
+    def test_other_pid(self):
+        self.crash["pid"] += 1
+        self.reject()
+
+    def test_stale_report(self):
+        self.crash["captureTime"] = "2024-01-01 10:20:30.1234 +0000"
+        self.reject()
+
+    def test_missing_timestamp(self):
+        self.crash["captureTime"] = None
+        self.reject()
+
+    def test_metal_without_xpc(self):
+        self.crash["threads"][0]["frames"][0]["symbol"] = "unrelated"
+        self.reject()
+
+    def test_non_metal_termination(self):
+        self.crash["termination"]["namespace"] = "SIGNAL"
+        self.reject()
+
+    def test_memory_pressure(self):
+        self.crash["processes"] = [{"name": "TurboMiette", "reason": "highwater"}]
+        self.reject()
+
+    def test_additional_assertion(self):
+        self.log += "\nUITests.swift:117: error: XCTAssertTrue failed"
+        self.reject()
+
+    def test_xcode_build_error(self):
+        self.statuses = [70]
+        self.reject()
+
+    def test_wrong_code(self):
+        self.crash["termination"]["code"] = 103
+        self.reject()
+
+    def test_wrong_journey(self):
+        self.log = LOG.replace(TEST, "testAnotherJourney")
+        self.reject()
+
+    def test_xcode_success_but_no_test(self):
+        self.statuses, self.summary = [0], ("Passed", 0, 0, 0, 0)
+        self.reject()
+
+    def reject(self):
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assertEqual(len(self.attempts), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

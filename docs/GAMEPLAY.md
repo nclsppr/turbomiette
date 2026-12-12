@@ -47,7 +47,7 @@ En vue aérienne solo, la caméra suit la voiture humaine, avec une petite antic
 
 ## Choisir sa vue
 
-En solo, choisis **Vue aérienne** ou **Vue pilote** dans les réglages du garage web ou dans le choix du circuit sur Apple. La vue pilote place la caméra au ras des roues, avec un capot, un volant animé, un compteur et six voyants de turbo en 3D. Elle est disponible sur les six circuits et pour les huit pilotes. La mini-carte montre les voitures et les portes. La flèche te guide le long du tracé jusqu’à la prochaine porte. En tours libres ou après une porte manquée, elle pointe directement vers la porte à franchir.
+En solo, choisis **Vue aérienne** ou **Vue pilote** dans les réglages du garage web ou dans le choix du circuit sur Apple. La vue pilote place la caméra au ras des roues, avec un capot, un volant animé, un compteur et six voyants de turbo en 3D. Elle est disponible sur les six circuits et pour les huit pilotes. La mini-carte montre les voitures et les portes. La flèche te guide le long du tracé jusqu’à la prochaine porte. En tours libres, elle pointe directement vers la porte à franchir. Si tu reviens à contresens après une porte manquée, **Reviens** te guide vers les chevrons au sol. Quand **Traverse** s’affiche, passe la porte dans le sens des chevrons. Seul le franchissement dans le bon sens compte.
 
 Le bouton de changement de caméra en course, l’action du menu Pause, **C** au clavier ou **Y** à la manette permettent de passer d’une vue à l’autre. Le choix est enregistré pour les prochaines courses. Le duel local conserve la vue aérienne commune aux deux joueurs.
 

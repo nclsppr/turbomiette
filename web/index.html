@@ -99,15 +99,15 @@
     <canvas id="screen" aria-label="Circuit 3D" tabindex="0"></canvas>
     <div class="hud">
       <div class="player-hud" id="first-hud">
-        <div class="timing"><b id="hud-player" hidden>J1</b><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate"><svg id="gate-arrow" aria-hidden="true" viewBox="0 0 20 20"><path fill="currentColor" d="M10 1 19 18 10 14 1 18Z"/></svg><span id="hud-gate"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
+        <div class="timing"><b id="hud-player" hidden>J1</b><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate" role="status" aria-atomic="true"><span class="gate-seat"></span><svg id="gate-arrow" aria-hidden="true" viewBox="0 0 20 20"><path fill="currentColor" d="M10 1 19 18 10 14 1 18Z"/></svg><span id="hud-gate" class="gate-text"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
         <div class="boost-meter"><span>Turbo</span><span id="boost-state">En attente</span><b id="boost-percent">100 %</b>
           <span class="boost-track"><span id="boost-fill"></span></span>
           <meter id="meter" aria-label="Réserve de turbo" min="0" max="1" value="1">100 %</meter></div>
       </div>
       <div class="race-actions"><button id="camera" aria-label="Changer de caméra">Vue</button><button id="pause">Pause</button></div>
+      <div id="grand-prix-hud" hidden></div>
     </div>
     <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
-    <div id="grand-prix-hud" hidden></div>
     <div id="coach" hidden role="status"></div>
     <div id="signal" aria-live="polite"></div>
     <div class="touch">

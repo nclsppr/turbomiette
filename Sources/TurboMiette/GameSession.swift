@@ -572,15 +572,76 @@ struct RaceScreen: View {
         }
     }
 
-    private func guidanceAngle(for racer: RacerState) -> Double {
+    // The compact HUD and the TV use the same per-driver prompt. A nil angle
+    // means that a fall is still in progress and steering is unavailable.
+    private struct GatePrompt {
+        let title: String
+        let announcement: String
+        let angle: Double?
+        let accent: Color?
+    }
+
+    private func gatePrompt(for racer: RacerState) -> GatePrompt? {
+        guard racer.isHuman, !racer.isFinished, !racer.isEliminated else { return nil }
         let engine = session.engine
-        let target = engine.guidanceTarget(for: racer)
+        let count = engine.track.checkpoints.count
+        let index = racer.passedCheckpoints
+        let progress = "\(index) portes validées sur \(count), "
+        if racer.isFalling || engine.recoveryTimeRemaining(for: racer.id) > 0 {
+            return GatePrompt(title: "Chute !", announcement: progress + "Chute !", angle: nil, accent: Color(hex: 0xB61947))
+        }
+        let guide = engine.gateGuidance(for: racer)
+        let angle = guidanceAngle(to: guide.target, for: racer)
+        // Sample the same 0.65 s window as the ring, even with motion reduced.
+        if racer.recoveryVisual(at: engine.roundTime, reduceMotion: true).markerCenter != nil {
+            return GatePrompt(title: "Retour en piste", announcement: progress + "retour en piste",
+                              angle: angle, accent: Color(hex: 0x66F5E9))
+        }
+        if racer.missedCheckpoint {
+            let step = guide.returning ? "Reviens" : "Traverse"
+            return GatePrompt(title: "Porte \(index + 1) · \(step)",
+                              announcement: progress + "porte \(index + 1) oubliée. \(step).",
+                              angle: angle, accent: guide.returning ? Palette.yellow : Color(hex: 0x66F5E9))
+        }
+        let finish = index == count
+        return GatePrompt(title: finish ? "Arrivée" : "Porte \(index + 1)",
+                          announcement: progress + (finish ? "prochaine étape : arrivée" : "prochaine porte : \(index + 1)"),
+                          angle: angle, accent: nil)
+    }
+
+    private func guidanceAngle(to target: TMVector, for racer: RacerState) -> Double {
+        let engine = session.engine
         if session.cameraMode == .cockpit {
             return -RaceCockpitCamera.bearing(to: target, from: racer.position, heading: racer.heading)
         }
         let delta = target - racer.position
         let elevation = engine.track.elevation(at: target) - engine.track.elevation(at: racer.position)
         return atan2(delta.x, delta.y + elevation * tan(.pi / 12))
+    }
+
+    private func gateLabel(_ prompt: GatePrompt, compact: Bool) -> some View {
+        #if os(tvOS)
+        let gap: CGFloat = 10
+        let size: CGFloat = session.preferences.largeText ? 34 : 28
+        #else
+        let gap: CGFloat = 4
+        let size: CGFloat = session.preferences.largeText ? 14 : (compact ? 9 : 10)
+        #endif
+        let highlighted = prompt.accent != nil
+        return HStack(spacing: gap) {
+            Image(systemName: prompt.angle == nil ? "arrow.down.to.line" : "location.north.fill")
+                .rotationEffect(.radians(prompt.angle ?? 0))
+                .frame(width: size + 3, height: size + 3)
+            Text(L(prompt.title))
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .font(.system(size: size, weight: .black, design: .rounded))
+        .foregroundStyle(prompt.angle == nil ? Palette.paper : (highlighted ? Palette.ink : Palette.yellow))
+        .padding(.horizontal, highlighted ? gap : 0)
+        .padding(.vertical, gap / 2)
+        .background(prompt.accent ?? Color.clear, in: RoundedRectangle(cornerRadius: gap * 1.5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L(prompt.announcement))
     }
 
     #if os(tvOS)
@@ -615,9 +676,6 @@ struct RaceScreen: View {
     private func tvDriver(_ racer: RacerState) -> some View {
         let engine = session.engine
         let color = racer.isPlayer ? Palette.cyan : Palette.mint
-        let count = engine.track.checkpoints.count
-        let index = racer.passedCheckpoints
-        let angle = guidanceAngle(for: racer)
         return VStack(alignment: .leading, spacing: 8) {
             Text(L((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name)).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -628,12 +686,13 @@ struct RaceScreen: View {
             if session.brakingNow(racer) { Label(L("Frein"), systemImage: "brakesignal").foregroundStyle(Palette.yellow) }
             if racer.isFinished {
                 Text(L("Arrivé · " + RaceTimeText.format(racer.finishTime)))
+            } else if racer.isEliminated {
+                Text(L("Abandon"))
             } else {
                 Text(L("Tour \(racer.completedLaps + 1)/\(engine.lapsToFinish)"))
-                HStack(spacing: 14) {
-                    Image(systemName: "arrow.up").rotationEffect(.radians(angle))
-                    Text(L(index == count ? "Arrivée" : "Porte \(index + 1)" + (racer.missedCheckpoint ? " oubliée" : "")))
-                }.foregroundStyle(Palette.yellow)
+                if let prompt = gatePrompt(for: racer) {
+                    gateLabel(prompt, compact: false)
+                }
                 HStack {
                     Text(L("Turbo · " + racer.turboState(during: engine.phase).label))
                     Text(L("\(Int((100 * racer.boostCharge).rounded())) %")).monospacedDigit()
@@ -677,6 +736,7 @@ struct RaceScreen: View {
             Spacer(minLength: 0)
             ForEach(session.engine.racers.filter { !session.preferences.largeText || $0.isHuman }) { racer in
                 let recovery = session.engine.recoveryTimeRemaining(for: racer.id)
+                let prompt = gatePrompt(for: racer)
                 VStack(spacing: 4) {
                     HStack(spacing: 5) {
                         Circle().fill(Color(hex: racer.driver.colorHex)).frame(width: 12, height: 12)
@@ -698,20 +758,20 @@ struct RaceScreen: View {
                             if session.brakingNow(racer) { Text(L("FREIN")).foregroundStyle(Palette.yellow) }
                         }.font(.system(size: session.preferences.largeText ? 16 : 11, weight: .black, design: .monospaced))
                     }
-                    Text(L(racer.isFinished ? "ARRIVÉ · \(RaceTimeText.format(racer.finishTime))" : "TOUR \(min(session.engine.lapsToFinish, racer.completedLaps + 1))/\(session.engine.lapsToFinish)"))
+                    Text(L(racer.isFinished ? "ARRIVÉ · \(RaceTimeText.format(racer.finishTime))" : racer.isEliminated ? "ABANDON" : "TOUR \(min(session.engine.lapsToFinish, racer.completedLaps + 1))/\(session.engine.lapsToFinish)"))
                         .font(.system(size: 8, weight: .black, design: .rounded))
                         .foregroundStyle(racer.isFinished ? Palette.yellow : Palette.paper)
-                    if recovery > 0 {
+                    if recovery > 0 && !racer.isHuman {
                         Text(L("RETOUR \(max(1, Int(ceil(recovery))))"))
                             .font(.system(size: 8, weight: .black, design: .rounded)).foregroundStyle(Palette.cyan)
                     }
-                    if racer.isHuman && !racer.isFinished {
-                        checkpointStatus(for: racer, compact: compact)
+                    if let prompt {
+                        checkpointStatus(for: racer, prompt: prompt, compact: compact)
                     }
                 }.padding(compact ? 8 : 11).background(Palette.ink.opacity(racer.isEliminated ? 0.5 : 0.94), in: RoundedRectangle(cornerRadius: 13))
                     .opacity(racer.isEliminated ? 0.6 : 1)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(L("\(racer.playerIndex.map { "Joueur \($0 + 1), " } ?? "")\(racer.driver.name), position \(session.position(racer))\(session.brakingNow(racer) ? ", frein" : ""), \(session.engine.scores[racer.id, default: 0]) points\(racer.isFinished ? ", arrivé en \(RaceTimeText.format(racer.finishTime))" : ", tour \(min(session.engine.lapsToFinish, racer.completedLaps + 1)) sur \(session.engine.lapsToFinish)")\(recovery > 0 ? ", retour en piste" : "")\(checkpointAccessibility(for: racer))"))
+                    .accessibilityLabel(driverAnnouncement(for: racer, prompt: prompt, recovery: recovery))
                     .accessibilityIdentifier(racer.isHuman ? "racerHUD-player\(racer.playerIndex ?? 0)" : "racerHUD-\(racer.id)")
             }
             VStack(spacing: 8) {
@@ -730,9 +790,19 @@ struct RaceScreen: View {
         }.foregroundStyle(Palette.paper)
     }
 
-    private func checkpointStatus(for racer: RacerState, compact: Bool) -> some View {
+    private func driverAnnouncement(for racer: RacerState, prompt: GatePrompt?, recovery: Double) -> String {
+        let engine = session.engine
+        let player = racer.playerIndex.map { "Joueur \($0 + 1), " } ?? ""
+        let brake = session.brakingNow(racer) ? ", frein" : ""
+        let progress = racer.isFinished ? "arrivé en \(RaceTimeText.format(racer.finishTime))"
+            : racer.isEliminated ? "Abandon" : "tour \(min(engine.lapsToFinish, racer.completedLaps + 1)) sur \(engine.lapsToFinish)"
+        let cue = prompt.map { ", " + $0.announcement } ?? (recovery > 0 ? ", retour en piste" : "")
+        let rank = "\(player)\(racer.driver.name), position \(session.position(racer))\(brake)"
+        return L("\(rank), \(engine.scores[racer.id, default: 0]) points, \(progress)\(cue)")
+    }
+
+    private func checkpointStatus(for racer: RacerState, prompt: GatePrompt, compact: Bool) -> some View {
         let count = session.engine.track.checkpoints.count
-        let direction = guidanceAngle(for: racer)
         return VStack(spacing: 4) {
             HStack(spacing: 4) {
                 ForEach(0..<count, id: \.self) { index in
@@ -748,24 +818,8 @@ struct RaceScreen: View {
                     .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
                 }
             }
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 11, weight: .black))
-                    .rotationEffect(.radians(direction))
-                    .frame(width: 13, height: 13)
-                Text(L(racer.missedCheckpoint ? "PORTE \(racer.passedCheckpoints + 1) OUBLIÉE" : racer.passedCheckpoints == count ? "ARRIVÉE" : "PORTE \(racer.passedCheckpoints + 1)"))
-                    .font(.system(size: session.preferences.largeText ? 14 : (compact ? 8 : 9), weight: .black, design: .rounded))
-                    .lineLimit(1)
-            }.foregroundStyle(racer.missedCheckpoint ? Palette.pink : Palette.yellow)
+            gateLabel(prompt, compact: compact)
         }
-    }
-
-    private func checkpointAccessibility(for racer: RacerState) -> String {
-        guard racer.isHuman, !racer.isFinished else { return "" }
-        let count = session.engine.track.checkpoints.count
-        let progress = ", \(racer.passedCheckpoints) portes validées sur \(count)"
-        if racer.missedCheckpoint { return progress + ", porte \(racer.passedCheckpoints + 1) oubliée. Passe les portes dans l’ordre avant l’arrivée." }
-        return progress + (racer.passedCheckpoints == count ? ", prochaine étape : arrivée" : ", prochaine porte : \(racer.passedCheckpoints + 1)")
     }
 
     #endif

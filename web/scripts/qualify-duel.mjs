@@ -64,6 +64,32 @@ try {
   assert.equal(await page.locator('#race').getAttribute('data-camera'),'overhead');
   assert.ok(await page.locator('#camera').isHidden());
   assert.ok(await page.locator('#second-hud').isVisible());
+  // Player colours are close to the recovery fills. Ensure seat-specific
+  // selectors cannot override the contrasting text in an active warning.
+  const contrasts=await page.evaluate(()=>{
+    function luminance(value) {
+      const [r,g,b]=value.match(/\d+/g).slice(0,3).map(x=>{
+        const c=Number(x)/255;
+        return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
+      });
+      return .2126*r+.7152*g+.0722*b;
+    }
+    return [...document.querySelectorAll('.timing .next-gate')].flatMap(node=>{
+      const sample=document.createElement('span');
+      sample.className='next-gate';
+      node.parentElement.append(sample);
+      try {
+        return ['fall','land','return','cross'].map(step=>{
+          sample.dataset.step=step;
+          const style=getComputedStyle(sample);
+          const a=luminance(style.color),b=luminance(style.backgroundColor);
+          return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        });
+      } finally {sample.remove();}
+    });
+  });
+  assert.equal(contrasts.length,8);
+  assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
   const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);
   await page.keyboard.down('KeyN');
   await page.waitForFunction(()=>document.querySelector('#meter-2').value < .92);

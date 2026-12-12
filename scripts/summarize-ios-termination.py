@@ -1,4 +1,5 @@
 """Export an allowlisted diagnosis from the ephemeral Apple Simulator test runner."""
+from datetime import datetime
 import json
 import re
 import subprocess
@@ -75,12 +76,12 @@ def jetsam(report):
             for item in report.get("processes", []) if item.get("name") in {"TurboMiette", "TurboMietteTV"} and item.get("reason")]
 
 
-def system_observations():
+def system_observations(udid):
     # Read the simulator OS log, scoped to this game. Publish only recognised reasons.
     predicate = ('(process == "runningboardd" OR process == "SpringBoard" OR process == "kernel")'
                  ' AND (eventMessage CONTAINS[c] "TurboMiette")')
     try:
-        query = subprocess.run(["xcrun", "simctl", "spawn", "booted", "log", "show", "--last", "30m",
+        query = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "30m",
                                 "--info", "--style", "compact", "--predicate", predicate],
                                capture_output=True, text=True, timeout=40)
     except (OSError, subprocess.TimeoutExpired):
@@ -108,33 +109,54 @@ def rendering_observations(diagnostics):
     return {"logs": len(logs), "occurrences": counts}
 
 
-def main():
+def collect(build, udid, started_at=0):
+    # Keep the process identity local. The exported report stays allowlisted.
+    incidents = set()
     library = Path.home() / "Library"
-    roots = [BUILD / "ui-diagnostics", library / "Logs/DiagnosticReports", Path("/Library/Logs/DiagnosticReports")]
+    roots = [build / "ui-diagnostics", library / "Logs/DiagnosticReports", Path("/Library/Logs/DiagnosticReports")]
     devices = library / "Developer/CoreSimulator/Devices"
     roots.extend(devices.glob("*/data/Library/Logs/CrashReporter"))
     roots.extend(devices.glob("*/data/Library/Logs/DiagnosticReports"))
     crashes, memory_events = [], []
     for root in roots:
         for path in root.rglob("*.ips"):
-            if not (path.name.startswith(("TurboMiette", "JetsamEvent")) or root == BUILD / "ui-diagnostics"):
+            if not (path.name.startswith(("TurboMiette", "JetsamEvent")) or root == build / "ui-diagnostics"):
                 continue
             try:
+                if path.stat().st_mtime < started_at:
+                    continue
                 report = read_ips(path)
                 crash = termination(report)
+                if crash and started_at:
+                    # Xcode can export a copy of the same host report. Check
+                    # the actual incident time too, not just the copied file.
+                    try:
+                        when = datetime.strptime(report["captureTime"], "%Y-%m-%d %H:%M:%S.%f %z")
+                        if when.timestamp() < started_at:
+                            continue
+                        incidents.add((report["procName"], report["pid"], report["captureTime"]))
+                    except (KeyError, TypeError, ValueError):
+                        incidents.add(None)
                 if crash and crash not in crashes:
                     crashes.append(crash)
                 for event in jetsam(report):
                     if event not in memory_events:
                         memory_events.append(event)
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, KeyError, TypeError):
+                # An unreadable incident makes an automatic retry unsafe.
+                incidents.add(None)
                 continue
-    xcode_log = BUILD / "ui.log"
+    xcode_log = build / "ui.log"
     text = xcode_log.read_text(errors="replace") if xcode_log.exists() else ""
     metal = re.search(r"TM_SIMULATOR_METAL=([a-zA-Z0-9 ()_-]{1,80})", text)
     report = {"simulatorMetalDevice": metal.group(1).strip() if metal else None, "crashes": crashes,
-              "jetsam": memory_events, "systemLog": system_observations(),
-              "appRendering": rendering_observations(BUILD / "ui-diagnostics")}
+              "jetsam": memory_events, "systemLog": system_observations(udid),
+              "appRendering": rendering_observations(build / "ui-diagnostics")}
+    return report, incidents
+
+
+def main():
+    report, _ = collect(BUILD, "booted")
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(report, indent=2) + "\n")
     print(OUTPUT.read_text())

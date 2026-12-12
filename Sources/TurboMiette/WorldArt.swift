@@ -180,20 +180,25 @@ enum WorldArt {
         }
     }
 
-    /// Original die-cast silhouettes. +X is forward; wheel attachment
-    /// points and names intentionally retain the race renderer's contract.
-    static func makeRecoveryMarker() -> Entity {
-        let marker = Entity()
-        marker.name = "Return to the track"
-        _ = torus(marker, radius: 0.37, tube: 0.016, at: [0, 0.018, 0], color: 0xFFE24B, roughness: 0.48)
-        for side: Float in [-1, 1] {
-            _ = box(marker, size: [0.07, 0.11, 0.028], at: [0, 0.065, side * 0.37],
-                    color: 0xFFF3B5, roughness: 0.48)
+    static func makeRecoveryMarker(falling: Bool) -> Entity {
+        let name = falling ? "Rescue-Fall.png" : "Rescue-Return.png"
+        let marker: Entity
+        if let material = StudioAsset.floorPrint(name) {
+            let plane = MeshResource.generatePlane(width: 1.28, depth: 1.28)
+            marker = ModelEntity(mesh: plane, materials: [material])
+        } else {
+            marker = Entity()
+            _ = torus(marker, radius: 0.37, tube: 0.026, at: .zero,
+                      color: falling ? 0xFFBB29 : 0x06E8EA, roughness: 0.48, minor: 6)
         }
+        marker.name = name
+        StudioLighting.disableShadows(in: marker)
         marker.isEnabled = false
         return marker
     }
 
+    /// Original die-cast silhouettes. +X is forward; wheel attachment
+    /// points and names intentionally retain the race renderer's contract.
     static func makeCar(driver: Driver) -> Entity {
         let car = Entity()
         car.name = "car-\(driver.id)"
@@ -1047,12 +1052,12 @@ enum WorldArt {
     }
 
     @discardableResult
-    private static func torus(_ parent: Entity, radius: Float, tube: Float, at position: SIMD3<Float>, color: UInt32, roughness: Float) -> ModelEntity {
-        let key = "torus-\(radius)-\(tube)"
+    private static func torus(_ parent: Entity, radius: Float, tube: Float, at position: SIMD3<Float>, color: UInt32, roughness: Float, minor: Int = 12) -> ModelEntity {
+        let key = "torus-\(radius)-\(tube)-\(minor)"
         let mesh = cachedMesh(key) {
             var descriptor = MeshDescriptor(name: key)
             var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], indices: [UInt32] = []
-            let major = 40, minor = 12
+            let major = 40
             for a in 0...major {
                 let angle = Float(a) * 2 * .pi / Float(major)
                 for b in 0...minor {

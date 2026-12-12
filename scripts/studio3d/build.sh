@@ -30,13 +30,15 @@ for id in "${models[@]}"; do
     python3 scripts/studio3d/package.py "$TM_STUDIO_BUILD" "$id"
 done
 node scripts/studio3d/gate-approach.mjs
+node scripts/studio3d/rescue.mjs
 # Only publish after every asset has validated on both export paths.
 mkdir -p web/public/studio Resources/Studio
 for id in "${models[@]}"; do
     cp "$TM_STUDIO_BUILD/$id.glb" web/public/studio/
     cp "$TM_STUDIO_BUILD/$id.usdz" Resources/Studio/
 done
-for image in "$TM_STUDIO_BUILD"/snow/*.{jpg,png} "$TM_STUDIO_BUILD"/gates/GateApproach-{1,2,3,4}.png; do
+for image in "$TM_STUDIO_BUILD"/snow/*.{jpg,png} "$TM_STUDIO_BUILD"/gates/GateApproach-{1,2,3,4}.png \
+             "$TM_STUDIO_BUILD"/rescue/Rescue-{Fall,Return}.png; do
     cp "$image" web/public/studio/
     cp "$image" Resources/Studio/
 done

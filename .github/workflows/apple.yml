@@ -14,6 +14,7 @@ on:
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
       - "scripts/summarize-ios-termination.py"
+      - "scripts/*ios-journey.py"
       - ".github/workflows/apple.yml"
   push:
     branches: [main]
@@ -30,6 +31,7 @@ on:
       - "TurboMiette.xcodeproj/**"
       - "Package.swift"
       - "scripts/summarize-ios-termination.py"
+      - "scripts/*ios-journey.py"
       - ".github/workflows/apple.yml"
   workflow_dispatch:
 
@@ -54,6 +56,7 @@ jobs:
         run: |
           python3 scripts/apple-release.py check
           python3 scripts/test-apple-release.py
+          python3 scripts/test-ios-journey.py
       - run: xcodebuild -version && xcodebuild -showsdks
       - run: bash scripts/build.sh tvos
       - run: bash scripts/build.sh tvos-device
@@ -166,48 +169,13 @@ jobs:
           subprocess.run([*simctl, "bootstatus", udid, "-b"], check=True, timeout=300)
           with open(os.environ["GITHUB_ENV"], "a") as env:
               print(f"IOS_UDID={udid}", file=env)
+              print(f"IOS_DEVICE_TYPE={phone.get('deviceTypeIdentifier', '')}", file=env)
+              print(f"IOS_WAS_COLD={phone.get('state') == 'Shutdown'}", file=env)
           PY
       - name: Jouer le parcours sur iPhone simulé
         run: |
-          set -o pipefail
-          mkdir -p .build
           xcodebuild -version
-          xcodebuild -project TurboMiette.xcodeproj -scheme TurboMiette \
-            -configuration Debug -destination "platform=iOS Simulator,id=$IOS_UDID" \
-            -derivedDataPath .build/ui -resultBundlePath .build/modes.xcresult \
-            -jobs 2 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
-            "-only-testing:TurboMietteUITests/TurboMietteUITests/$TEST_NAME" \
-            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee .build/ui.log
-      - name: Identifier une éventuelle terminaison sur le simulateur
-        if: always()
-        run: |
-          if [[ -f .build/modes.xcresult/Info.plist ]]; then
-            xcrun xcresulttool export diagnostics --path .build/modes.xcresult --output-path .build/ui-diagnostics || echo "Diagnostic Xcode indisponible"
-          fi
-          python3 scripts/summarize-ios-termination.py
-      - name: Extraire le bilan et les captures
-        if: always() && hashFiles('.build/modes.xcresult/Info.plist') != ''
-        run: |
-          mkdir -p .build/ui-proof
-          xcrun xcresulttool get test-results summary --path .build/modes.xcresult > .build/ui-summary.json
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          summary = json.loads(Path(".build/ui-summary.json").read_text())
-          fields = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
-          clean = {k: summary.get(k) for k in fields}
-          clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
-                       revision=os.environ["GITHUB_SHA"], test=os.environ["TEST_NAME"])
-          Path(".build/ui-proof/summary.json").write_text(json.dumps(clean, indent=2) + "\n")
-          PY
-          xcrun xcresulttool export attachments --filter '*.png' --path .build/modes.xcresult --output-path .build/ui-images
-          find .build/ui-images -name '*.png' -exec cp '{}' .build/ui-proof/ \;
-          python3 - <<'PY'
-          import json
-          with open(".build/ui-proof/summary.json") as f:
-              result = json.load(f)
-          assert result["totalTestCount"] == 1 and result["passedTests"] == 1, result
-          PY
+          python3 scripts/check-ios-journey.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

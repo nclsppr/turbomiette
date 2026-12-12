@@ -36,6 +36,61 @@ final class CheckpointGateTests: XCTestCase {
         XCTAssertEqual(progress.completedLaps, 1, "Oscillating over the line can't earn another lap.")
     }
 
+    func testMissedGatesLeadToThePaintedEntryBeforeAForwardCrossing() {
+        let driver = Driver.roster[0]
+        let races = BreakfastTrack.allCircuits.map { RaceEngine(player: driver, track: $0) }
+            + SeasonChampionship.current.stages.map { RaceEngine(player: driver, mode: .freeLaps, specialStageID: $0.id) }
+        var tested = 0
+        for race in races {
+            let track = race.track
+            let line = track.finishLine
+            var car = race.racers[0]
+            car.lapProgress.advance(from: line.center, to: line.center + line.forward * 210, on: track)
+            for (index, gate) in track.checkpoints.enumerated() {
+                let context = "\(track.specialStageID ?? track.id) gate \(index + 1)"
+                car.position = gate.center + gate.forward * 30
+                car.heading = atan2(-gate.forward.y, -gate.forward.x)
+                XCTAssertFalse(race.gateGuidance(for: car).returning, context)
+                cross(line, progress: &car.lapProgress, track: track)
+
+                let back = race.gateGuidance(for: car)
+                XCTAssertTrue(back.returning, context)
+                let print = track.gateApproach(gate)
+                XCTAssertEqual(back.target, gate.center - gate.forward * (print.distance * HouseholdScale.coreUnitsPerWorldUnit), context)
+                XCTAssertEqual(race.guidanceTarget(for: car), back.target, context)
+                XCTAssertTrue(track.isSupported(back.target), context)
+                XCTAssertEqual(track.elevation(at: back.target), track.elevation(at: gate.center), context)
+
+                // Coming back through the same arch is not a valid crossing.
+                cross(gate, progress: &car.lapProgress, track: track, forward: false)
+                car.position = gate.center - gate.forward
+                XCTAssertTrue(race.gateGuidance(for: car).returning, context)
+                car.heading = atan2(gate.forward.y, gate.forward.x)
+                XCTAssertFalse(race.gateGuidance(for: car).returning, context)
+                XCTAssertEqual(race.guidanceTarget(for: car), gate.center, context)
+
+                let side = TMVector(x: -gate.forward.y, y: gate.forward.x)
+                car.position += side * (gate.width / 2 + 1)
+                XCTAssertTrue(race.gateGuidance(for: car).returning, context)
+                car.position = back.target
+                car.heading += .pi
+                XCTAssertFalse(race.gateGuidance(for: car).returning, context)
+                XCTAssertEqual(race.guidanceTarget(for: car), gate.center, context)
+                XCTAssertTrue(car.missedCheckpoint, context)
+                XCTAssertEqual(car.passedCheckpoints, index, context)
+                cross(gate, progress: &car.lapProgress, track: track)
+                XCTAssertFalse(car.missedCheckpoint, context)
+                XCTAssertEqual(car.passedCheckpoints, index + 1, context)
+                XCTAssertFalse(race.gateGuidance(for: car).returning, context)
+                tested += 1
+            }
+            XCTAssertEqual(car.completedLaps, 0)
+            cross(line, progress: &car.lapProgress, track: track)
+            XCTAssertEqual(car.completedLaps, 1)
+        }
+        XCTAssertEqual(tested, 27)
+    }
+
     func testSweptGateCrossingHandlesBoostAndTestsTheIntersectionNotTheEndPoint() {
         let gate = CheckpointGate(center: .zero, forward: TMVector(x: 1, y: 0), width: 200)
         XCTAssertEqual(gate.crossingFraction(from: TMVector(x: -1000, y: 0), to: TMVector(x: 1000, y: 0)), 0.5)

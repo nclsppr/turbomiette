@@ -50,7 +50,7 @@ final class RaceWorld {
     private var scenery: SceneryMotion?
     private var thermalElapsed = 1.0
     private var conserveEffects = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
-    private var rescueMarkers: [String: Entity] = [:]
+    private var rescueMarkers: [String: (fall: Entity, reentry: Entity)] = [:]
     private var roofMarkers: [String: Entity] = [:]
     private static let approachMesh = MeshResource.generatePlane(width: 1, depth: 1)
     private var gateApproaches: [(index: Int, marker: ModelEntity)] = []
@@ -82,6 +82,8 @@ final class RaceWorld {
         addLighting(to: root)
         camera.name = "Race camera"
         root.addChild(camera)
+        let fallTemplate = WorldArt.makeRecoveryMarker(falling: true)
+        let returnTemplate = WorldArt.makeRecoveryMarker(falling: false)
         for racer in engine.racers {
             let car = WorldArt.makeCar(driver: racer.driver)
             if racer.isPlayer { RacingCarPolish.install(bodyKit: playerKit, on: car) }
@@ -98,9 +100,11 @@ final class RaceWorld {
                 root.addChild(marker)
                 roofMarkers[racer.id] = marker
             }
-            let rescue = WorldArt.makeRecoveryMarker()
-            root.addChild(rescue)
-            rescueMarkers[racer.id] = rescue
+            let fall = fallTemplate.clone(recursive: true)
+            let reentry = returnTemplate.clone(recursive: true)
+            root.addChild(fall)
+            root.addChild(reentry)
+            rescueMarkers[racer.id] = (fall, reentry)
             let ring = StudioLighting.makeCarContact()
             root.addChild(ring)
             shadows[racer.id] = ring
@@ -121,7 +125,7 @@ final class RaceWorld {
     /// print leaves that arch's fixed arrows and the other prints intact.
     private func installGateApproaches(on track: BreakfastTrack) {
         for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
-            guard let material = StudioAsset.gateApproachMaterial(index + 1) else { continue }
+            guard let material = StudioAsset.floorPrint("GateApproach-\(index + 1).png") else { continue }
             let placement = track.gateApproach(gate)
             let center = gate.center - gate.forward * (placement.distance * 100)
             let elevation = track.elevation(at: center) * 0.01 + placement.lift
@@ -306,11 +310,16 @@ final class RaceWorld {
                 : elevation + Float(racer.jumpHeight) * 0.65 + surfaceHeight
             car.position = [Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01]
             car.scale = SIMD3(repeating: Float(rescue.modelScale))
-            if let marker = rescueMarkers[racer.id] {
-                marker.isEnabled = rescue.markerCenter != nil
+            if let markers = rescueMarkers[racer.id] {
+                let falling = rescue.markerCenter != nil && racer.isFalling
+                let returning = rescue.markerCenter != nil && !racer.isFalling
+                if markers.fall.isEnabled != falling { markers.fall.isEnabled = falling }
+                if markers.reentry.isEnabled != returning { markers.reentry.isEnabled = returning }
                 if let center = rescue.markerCenter {
-                    let floor = racer.isFalling ? racer.fallOriginElevation : engine.track.elevation(at: center)
-                    marker.position = [Float(center.x) * 0.01, Float(floor) * 0.01 + 0.012, -Float(center.y) * 0.01]
+                    let marker = racer.isFalling ? markers.fall : markers.reentry
+                    let floor = racer.isFalling ? racer.fallOriginElevation * 0.01 : floorHeight(at: center, on: engine.track)
+                    // Match the bridge's 0.012 plus 0.05 above the quilt and rug.
+                    marker.position = [Float(center.x) * 0.01, Float(floor) + 0.062, -Float(center.y) * 0.01]
                     marker.scale = SIMD3(repeating: Float(rescue.markerScale))
                 }
             }
@@ -416,15 +425,19 @@ final class RaceWorld {
         ghostCar?.isEnabled = false
     }
 
+    private func floorHeight(at point: TMVector, on track: BreakfastTrack) -> Double {
+        let surface = track.surface(at: point)
+        let contact = surface == .ruler ? KitchenLayout.rulerContactHeight : surface == .toast ? KitchenLayout.toastContactHeight : 0
+        return track.elevation(at: point) * 0.01 + HouseholdScale.world(meters: contact)
+    }
+
     private func updateGhost(_ engine: RaceEngine) {
         guard showGhost, let pose = engine.ghostPose, let player = engine.player,
               pose.position.distance(to: player.position) > (effectiveCameraMode == .cockpit ? 53 : 12) else {
             ghostCar?.isEnabled = false
             return
         }
-        let surface = engine.track.surface(at: pose.position)
-        let contact = surface == .ruler ? KitchenLayout.rulerContactHeight : surface == .toast ? KitchenLayout.toastContactHeight : 0
-        let height = engine.track.elevation(at: pose.position) * 0.01 + HouseholdScale.world(meters: contact) + pose.jumpHeight * 0.65
+        let height = floorHeight(at: pose.position, on: engine.track) + pose.jumpHeight * 0.65
         ghostCar?.isEnabled = true
         ghostCar?.position = [Float(pose.position.x * 0.01), Float(height), Float(-pose.position.y * 0.01)]
         ghostCar?.orientation = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
