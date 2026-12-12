@@ -1,6 +1,6 @@
 # Turbo Miette · Les miniatures en course
 
-Le jeu utilise 25 ensembles Blender, dont huit équipages, et treize textures de terrain et de glace. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
+Le jeu utilise 34 ensembles Blender, dont huit équipages, et treize textures de terrain et de glace. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
 
 ## Ce qui change en piste
 
@@ -16,6 +16,23 @@ Le jeu utilise 25 ensembles Blender, dont huit équipages, et treize textures de
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
 Le bassin décoratif de 1,56 × 1,08 m se trouve hors de la trajectoire, côté est du jardin. L'adhérence de la plaque existante sous le sapin reste inchangée. Les chronos et fantômes existants restent comparables. Les toits de Baron et Prune ont été relevés pour laisser passer les casques. Les gabarits de collision restent ceux des voitures d'origine.
+
+## Au-delà de la piste
+
+Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur disparition en vue aérienne conserve la coupe des pièces. Les plantations, les animaux et le chalet restent visibles dans les deux caméras. Les neuf ensembles utilisent les coordonnées de la pièce en millimètres, avec X vers l’est, Y vers le nord et Z vers le haut avant conversion.
+
+| Circuit | Ensembles Blender | Repères depuis le volant |
+| --- | --- | --- |
+| Tartines en cavale | `kitchen-walls` | Vaisselier, bocaux, basilic, ustensiles et affiche de la tartine |
+| Chambre | `bedroom-walls` | Frise de collines, affiche de baleine, sac lapin, toise girafe et mobile |
+| Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye et écusson sous l’établi |
+| Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
+| Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
+| Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin à l’ouest, guirlande à l’est et chalet au nord |
+
+Le square et la forêt gardent leurs arbres d’origine en réserve. Le remplacement de la rangée nord ne s’effectue qu’au chargement du bosquet correspondant. Les panoramas restent ceux du jeu. Un dôme plus large et plus bas décale les raccords en miroir par rapport aux axes de la piste. Lors d’un changement, reporter les mêmes dimensions et azimuts dans `OutdoorArt.horizon` et `prepare-tracks.mjs`.
+
+Le contrôle des fichiers décode les triangles après compression et vérifie leur dégagement par rapport aux trois terrains extérieurs, à l’étang et aux patins. Le calcul de lumière prolonge chaque sol extérieur par une surface à 14 pixels par unité de jeu. Elle se fond dans le sol distant et partage le même atlas et le même appel de dessin que la piste.
 
 ## Reproduire les exports
 
@@ -71,8 +88,9 @@ Le calcul hors ligne lit les triangles des GLB et leurs instances avec les poses
 ```sh
 node web/scripts/qualify-studio.mjs .build/jeu --race
 node web/scripts/qualify-lighting.mjs .build/lumiere
+node web/scripts/qualify-lighting.mjs .build/decors --surroundings
 ```
 
-Le premier test compare 24 vues avec et sans les ressources facultatives. Le second active le rendu physique sur WebGL 2 avec SwiftShader pour contrôler les ombres dynamiques, les reflets, les textures et l’exposition dans les deux caméras. Un second chemin facultatif vers un dossier de référence vérifie les poses de chaque pilote et des caméras. Les captures logicielles ne mesurent pas la cadence sur matériel.
+Le premier test compare 24 vues avec et sans les ressources facultatives. Le second active le rendu physique sur WebGL 2 avec SwiftShader pour contrôler les ombres dynamiques, les reflets, les textures et l’exposition dans les deux caméras. Un second chemin facultatif vers un dossier de référence vérifie les poses de chaque pilote et des caméras. La variante `--surroundings` place la caméra à hauteur de pilote en quatre points par circuit pour inspecter les côtés, soit 24 vues de contrôle. Les deux modes vérifient la visibilité des différents éléments selon la caméra. Les captures logicielles ne mesurent pas la cadence sur matériel.
 
 Sur Apple, la projection suit la taille jouable du circuit. La vue aérienne conserve une cascade. La vue pilote en utilise trois sur les appareils récents lorsque le budget thermique le permet. Les pièces peintes partagent une géométrie allégée et les pièces texturées conservent leurs UV. Le cache des ressources Studio conserve les équipages et libère ses références au décor précédent au changement de circuit. Les scènes encore visibles restent propriétaires de leurs ressources. Vérifier sur appareils la mémoire dans Instruments, la stabilité des ombres dans les virages, les vitres des habitacles et les contacts en saut et sur les rampes.

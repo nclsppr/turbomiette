@@ -89,7 +89,7 @@ class Set:
         faces.append(tuple(range(len(verts),len(verts)+len(vertices))))
         verts.extend(vertices)
 
-    def save(self):
+    def save(self, emissive=()):
         def linear(channel):
             v = channel/255
             return v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4
@@ -99,7 +99,9 @@ class Set:
         total = 0
         for finish,(vertices,faces) in self.parts.items():
             color, rough, metallic = finish if isinstance(finish,tuple) else (finish,.79,0)
-            mat = bpy.data.materials.new(f'{self.name}_{color:06x}')
+            # Both exporters recognise emissive swatches by their prefix.
+            prefix = 'Glow' if finish in emissive else ''
+            mat = bpy.data.materials.new(f'{prefix}{self.name}_{color:06x}')
             mat.diffuse_color = [linear((color>>bit)&255) for bit in (16,8,0)] + [1]
             mat.roughness, mat.metallic = rough, metallic
             mesh = bpy.data.meshes.new(mat.name)

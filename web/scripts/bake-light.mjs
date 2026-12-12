@@ -142,7 +142,10 @@ function bake(scene,id) {
       const i=b*tw+a;
       const light=wash(id,x+(a+.5)*w/tw,y+h-(b+.5)*h/th);
       const shadow=clamp(layers[0][i]+layers[1][i]+layers[2][i]);
-      const value=light*(1-shadow)-.43*shadow;
+      // Fade to the continuous outer ground rather than drawing a dark
+      // rectangle when a wide camera looks past the last group of trees.
+      const edge=tile.apron ? smooth(Math.min(a,b,tw-1-a,th-1-b)*w/tw/6) : 1;
+      const value=(light*(1-shadow)-.43*shadow)*edge;
       pixels[(top+b)*(width+1)+4+a]=value<0?Math.round(-value*255):160+Math.round(value*255);
     }
   }

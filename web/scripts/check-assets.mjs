@@ -34,18 +34,18 @@ const native = new URL('../../Resources/Studio/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('../../Resources/Art/Studio/manifest.json',import.meta.url)));
 const terrain = name => ['color','normal','roughness'].map(layer=>name+'-'+layer+'.jpg');
 const decor = {
-  breakfast:['croissant.glb','tartine.glb','breakfast-details.glb'],
-  'garage-workshop':['garage.glb','garage-details.glb'],
-  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb'],
-  'sandbox-square':['sandbox.glb', ...terrain('sand')],
-  'forest-picnic':['picnic.glb','pinecone.glb', ...terrain('forest')],
-  'christmas-garden':['fir.glb','ribbon.glb','square.glb','skates.glb','pond.glb',
+  breakfast:['croissant.glb','tartine.glb','breakfast-details.glb','kitchen-walls.glb'],
+  'garage-workshop':['garage.glb','garage-details.glb','workshop-walls.glb'],
+  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb','bedroom-walls.glb'],
+  'sandbox-square':['sandbox.glb','park-edge.glb','park-grove.glb', ...terrain('sand')],
+  'forest-picnic':['picnic.glb','pinecone.glb','forest-edge.glb','forest-grove.glb', ...terrain('forest')],
+  'christmas-garden':['fir.glb','ribbon.glb','square.glb','skates.glb','pond.glb','winter-edge.glb','winter-cottage.glb',
     ...terrain('snow'),'ice-color.png','ice-normal.jpg','pond-color.png','pond-normal.jpg']
 };
 const fallbackNodes = {
   'unicorn-bedroom':['LegacyBedUnicorn','LegacyFloorUnicorn'],
-  'sandbox-square':['LegacySandbox','StudioSandGround','StudioSandBase'],
-  'forest-picnic':['LegacyPicnic','LegacyConeEast','LegacyConeWest','StudioForestBase','StudioForestGround'],
+  'sandbox-square':['LegacySandbox','LegacyGrove','StudioSandGround','StudioSandBase'],
+  'forest-picnic':['LegacyPicnic','LegacyGrove','LegacyConeEast','LegacyConeWest','StudioForestBase','StudioForestGround'],
   'christmas-garden':['LegacyFir','LegacyRibbonParcel','LegacySquareParcel',
     'StudioSnowGround','StudioSnowBase','StudioSnowApron','StudioIce']
 };
@@ -109,6 +109,7 @@ for (const id of tracks) {
   const nodes = gltf.nodes.map(node => node.name ?? '');
   for (const name of fallbackNodes[id]??[]) assert.ok(nodes.includes(name),id+' missing '+name);
   if (['sandbox-square', 'forest-picnic', 'christmas-garden'].includes(id)) {
+    assert.ok(nodes.includes('StudioHorizon'),id+' missing panorama');
     const ground = gltf.nodes.find(node => node.name === 'Zone Surroundings');
     if (!ground || !ground.matrix || ground.matrix[0] < 2 || ground.matrix[10] < 2) {
       throw new Error('Missing expanded outdoor terrain in ' + id);

@@ -121,6 +121,13 @@ enum OutdoorArt {
             ?? SurfaceCraft.material(outerFinish, repeatCount: outerSize / outerPitch)
         part(meters, plane, [outerSize.x, 1, outerSize.y], center - [0, 0.059, 0],
              outerGround, name: "Outdoor surrounding ground")
+        // Sculpted borders use absolute room coordinates, outside the playable footprint.
+        let edge = switch setting {
+        case .square: "park-edge"
+        case .forest: "forest-edge"
+        case .christmas: "winter-edge"
+        }
+        StudioAsset.addDetails(edge, to: root)
         perimeter(meters, setting: setting, w: width, d: depth)
         addGroundDetails(meters, setting: setting, w: width, d: depth)
         if setting == .christmas, let ice = StudioAsset.ice(pond: true) {
@@ -212,6 +219,10 @@ enum OutdoorArt {
                 part(bench, box, [1.12, 0.034, 0.077], [0, 0.41, Float(i) * 0.085 - 0.13], natural)
                 if i < 3 { part(bench, box, [1.12, 0.075, 0.03], [0, 0.58 + Float(i) * 0.092, -0.14], natural) }
             }
+            if let trees = StudioAsset.instantiate("park-grove") {
+                g.addChild(trees)
+                return
+            }
             for i in 0..<3 {
                 let x = w * [0.07, 0.68, 0.95][i]
                 part(g, post, [0.16,1.08,0.16], [x,0.48,-d-0.91], SurfaceCraft.material(.bark))
@@ -229,6 +240,10 @@ enum OutdoorArt {
                     link(g, from: a+(b-a)*Float(i)/7, to: a+(b-a)*Float(i+1)/7, radius: 0.019 + Float((i+side)%3)*0.004, material: bark)
                 }
             }
+            if let trees = StudioAsset.instantiate("forest-grove") {
+                g.addChild(trees)
+                return
+            }
             for i in 0..<10 {
                 let x = Float(i % 5) * w / 4.1 + (i < 5 ? -0.16 : 0.09)
                 let z = i < 5 ? -d - 0.38 : -d - 1.16
@@ -241,6 +256,7 @@ enum OutdoorArt {
                 }
             }
         case .christmas:
+            if let trim = StudioAsset.instantiate("winter-cottage") { g.addChild(trim) }
             // A cottage window gives the garden its warm focal point at wheel height.
             let house = Entity(); house.position = [w * 0.28, 0, -d - 0.64]; g.addChild(house)
             part(house, box, [1.50,1.00,0.62], [0,0.47,0], coat(0xA56B53,.wood))
@@ -479,7 +495,14 @@ enum OutdoorArt {
         }
         let shell = lathe("Open air horizon", rings: [[1,0],[1,0.42],[0.94,0.64],[0.72,0.83],[0.4,0.96],[0.001,1]])
         let cx = Float(track.size.x)*0.005, cz = -Float(track.size.y)*0.005
-        let landscape = part(group, shell, [44,57,44], [cx,-10,cz], mat, name: "Distant landscape")
-        landscape.orientation = simd_quatf(angle: setting == .christmas ? 0.79 : 1.56, axis: [0,1,0])
+        // Flatten the distant layer and keep the mirrored joins off the main axes.
+        // Match the dome in scripts/studio3d/prepare-tracks.mjs.
+        let azimuth: Float = switch setting {
+        case .forest: 2.24
+        case .square: 2.09
+        case .christmas: 1.98
+        }
+        let landscape = part(group, shell, [54,45,54], [cx,-7.5,cz], mat, name: "Distant landscape")
+        landscape.orientation = simd_quatf(angle: azimuth, axis: [0,1,0])
     }
 }

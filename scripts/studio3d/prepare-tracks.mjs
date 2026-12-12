@@ -63,10 +63,14 @@ function prepare(doc,id) {
         children.push(i);
         return false;
       });
-      assert(cell.children.length>0,zone+' unexpectedly emptied');
+      // A distant cell may contain only trees. Empty arrays are invalid glTF.
+      if (name==='LegacyGrove' && !cell.children.length) delete cell.children;
+      else assert(cell.children.length>0,zone+' unexpectedly emptied');
     }
     assert.equal(count,expected,name+' changed, check the exported materials and zones');
-    cells.get(zones[0]).children.push(nodes.push({name,children})-1);
+    const anchor=cells.get(zones[0]);
+    anchor.children??=[];
+    anchor.children.push(nodes.push({name,children})-1);
   }
 
   // Only the playfield, base and optional outer apron get the new UV mapping.
@@ -120,6 +124,26 @@ function prepare(doc,id) {
         || (image==='household-plastic-albedo.jpg' && triangles===8494);
     },47);
     terrain('StudioSand','squaresand.jpg',false);
+  }
+  if (id==='forest-picnic'||id==='sandbox-square') {
+    // All crowns use the leaf atlas. Only the trunks in row -4 use bark.
+    // The horizontal logs of the woodland course must remain in place.
+    const north=[...cells.keys()].filter(name=>/^Zone -?\d+ -[345]$/.test(name));
+    group('LegacyGrove',north,({image,triangles},zone)=>image==='canopyleaves.jpg' ||
+      (image==='oakbark.jpg' && triangles===166 && zone.endsWith(' -4')),id==='forest-picnic'?40:12);
+  }
+  // Match OutdoorArt.horizon on existing exports and fresh RealityKit exports.
+  // Change only the shell transform, never the cockpit signs in the same cell.
+  const azimuth={'forest-picnic':2.24,'sandbox-square':2.09,'christmas-garden':1.98}[id];
+  if (azimuth) {
+    const sky=nodes.findIndex((n,i)=>n.mesh!=null && part(i).image?.endsWith('horizon.jpg'));
+    const dome=nodes.find(n=>n.children?.includes(sky));
+    assert(sky>=0 && dome?.children.length===1 && dome.scale && dome.translation,'Missing panorama for '+id);
+    dome.name='StudioHorizon';
+    dome.scale=[54,45,54];
+    dome.translation[1]=-7.5;
+    dome.rotation=[0,Math.sin(azimuth/2),0,Math.cos(azimuth/2)];
+    names.push(dome.name);
   }
   for (const name of names) assert.equal(nodes.filter(n=>n.name===name).length,1,name);
   assert(nodes.some(n=>n.name==='CockpitEnclosure') && nodes.some(n=>n.name?.startsWith('Zone RouteGuide ')));

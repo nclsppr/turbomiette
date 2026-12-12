@@ -1,0 +1,315 @@
+"""Christmas garden apron, in Core millimetres. East X, north Y, up Z.
+
+Keep the west snow family low, the southern foreground open in chase view
+and the party lights beyond the pond. Everything here is non-interactive.
+"""
+from math import cos, sin, tau
+from pathlib import Path
+from random import Random
+import sys
+
+sys.path.insert(0, str(Path(__file__).parent))
+from outdoor_mesh import Set, X, Y, Z, ring, angles
+
+parts = Set('winter-edge')
+rng = Random(231224)
+snow, powder, packed = 0xF5FAFF, 0xDAEAFC, 0xAECDED
+coal, twig, cedar = 0x21223B, 0x743D2A, 0x9C5036
+cranberry, ribbon, cherry = 0xB81438, 0xF93148, (0xEF1232,.29,0)
+peach, caramel, vanilla = 0xFF9199, 0xFF751D, 0xFFF2C6
+gold, brass = (0xFFB32A,.29,.45), (0xBD651F,.32,.5)
+pine, mint = 0x136651, 0x22BEB7
+needles = [(0x103739,0x10614F,0x308251), (0x143B49,0x136664,0x3A9585),
+           (0x1C4145,0x266F5C,0x5FA671)]
+
+
+def ground(x, y):
+    return X*x + Y*y - Z*59
+
+
+def polar(a):
+    return X*cos(a) + Y*sin(a)
+
+
+def drift(x, y, length, width, height, angle=0, far=False):
+    """Asymmetric windward ridge. The blue foot sinks into the apron."""
+    base = ground(x, y)
+    u, v = polar(angle), polar(angle+tau/4)
+    phase = rng.random()*tau
+    skew = rng.uniform(-.27,.27)
+    outline = []
+    for a in angles(10 if far else 15):
+        scale = 1+.08*sin(3*a+phase)+.034*cos(5*a-phase)
+        outline.append((u*(length*cos(a))+v*(width*sin(a)))*scale)
+
+    def tier(r, z):
+        return [base + d*r + u*(length*skew*z) + v*(width*.18*z)
+                + Z*(height*z*(1+.11*sin(phase+d.dot(u)*6/length)) if z>0 else -12)
+                for d in outline]
+
+    edge = tier(.82,.43)
+    parts.loft(powder, [tier(1,0), edge])
+    parts.loft(powder if far else snow, [edge, tier(.51,.84),
+                                         [base+u*(length*skew)+v*(width*.18)+Z*height]])
+
+
+# Recess the second line of snow hills behind the trees. Individual, offset
+# crests let the horizon show through the intervals between the groves.
+for bank in [
+        (-1720,-360,1390,790,321,1.3), (-2300,1600,1570,960,469,1.8),
+        (-1190,3750,1740,840,640,.46), (1270,4810,2070,980,428,-.1),
+        (3680,4580,1770,940,742,-.18), (5650,3540,1900,870,490,-.69),
+        (6200,1140,1880,932,470,1.48), (5770,-1160,1820,953,362,.98),
+        (3290,-1570,1910,641,328,-.11), (390,-1840,1840,840,420,.14)]:
+    drift(*bank, far=True)
+
+for bank in [
+        # West, with a clearing for the snowman.
+        (-390,70,542,315,120,1.28), (-239,486,289,152,82,1.65),
+        (-980,631,624,435,205,.98), (-905,1820,698,403,219,1.35),
+        (-270,2114,403,206,137,1.89), (-360,2730,553,326,161,1.34),
+        # North. Low along the front of the fence, deeper on the cottage side.
+        (383,2929,362,99,112,.03), (1484,2918,566,88,103,0),
+        (2857,2933,494,99,138,.01), (2272,3597,555,431,247,-.4),
+        (3207,3500,666,442,267,.22), (3987,3167,620,353,152,-.17),
+        # East. Leave the entire skating pond and pair of skates uncovered.
+        (4844,2606,525,364,158,-.15), (5368,1603,643,381,172,1.27),
+        (5367,488,609,354,240,1.78), (4100,131,522,266,135,.06),
+        (4562,-312,685,371,188,.49),
+        # South. Leave the gaps between existing small lanterns visible.
+        (71,-408,500,304,139,-.18), (616,-308,331,215,93,.25),
+        (1171,-740,618,373,174,-.36), (1667,-241,389,151,72,.19),
+        (2495,-557,596,371,162,.15), (2959,-287,291,132,90,-.3),
+        (3624,-361,557,295,150,.13)]:
+    drift(*bank)
+
+
+def conifer(x, y, height, radius, colors, far=False):
+    """Stagger scalloped skirts and curl a pillow of snow over each lip."""
+    base = ground(x,y)
+    trunk = radius*.129
+    parts.lathe(twig,base,[(trunk*1.35,0),(trunk,height*.39)],7)
+    tilt = polar(rng.random()*tau)*rng.uniform(.02,.13)*radius
+    count = 10 if far else 14
+    for i, (z, width, rise) in enumerate(((.14,1,.43),(.36,.79,.416),(.576,.565,.424))):
+        root = base + Z*(height*z) + tilt*z
+        phase = rng.random()*tau
+        outline = []
+        for j,a in enumerate(angles(count)):
+            tip = (1-j%2)*rng.uniform(.57,1.05)
+            d = polar(a+phase)*width*radius*(.86+.17*tip+.044*sin(3*a))
+            outline.append((d,tip))
+
+        def tier(r,h):
+            return [root + d*r + tilt*h*rise + Z*(height*(h*rise-.071*tip*r))
+                    for d,tip in outline]
+
+        # Fold the lower edge back under the branch for wheel-height views.
+        parts.loft(needles[colors][i], [[root+Z*(height*.073)],tier(1,.05),
+                                       tier(.943,.237),tier(.51,.59)])
+        rows = [tier(.91,.182), tier(.989,.249)]
+        if not far:
+            rows.append(tier(.89,.38))
+        rows.extend([tier(.55,.552), tier(.168,.91),
+                     [root+tilt*rise+Z*(height*rise)]])
+        parts.loft(powder if far else snow, rows)
+
+
+# Small sisters live on the near side of each grove. The tallest are in
+# the north behind the cottage and to the side of the pond, never over it.
+for tree in [
+        (-777,147,729,294,1), (-532,526,432,166,2),
+        (-665,2329,884,325,0), (-1030,2705,579,243,1),
+        (2162,3307,892,323,1), (3440,3386,1133,398,0),
+        (4530,2877,776,312,2), (5310,2271,1056,361,1),
+        (4950,129,695,255,0), (4397,-257,409,163,1),
+        (2596,-745,510,206,1), (548,-782,554,228,0)]:
+    conifer(*tree)
+
+for tree in [
+        (-1370,1007,1231,402,0),(-1646,1903,1416,477,1),
+        (-740,3490,1556,562,1),(83,4027,1326,463,0),
+        (2732,4175,1644,600,0),(4238,3920,1312,494,2),
+        (5791,1695,1625,572,0),(5593,796,1307,419,1),
+        (3676,-1428,900,352,1),(115,-1586,987,385,2)]:
+    conifer(*tree,far=True)
+
+
+def face(head, front, radius):
+    right = Z.cross(front)
+    for sign in (-1,1):
+        eye = (front + right*(sign*.32) + Z*.21).normalized()
+        p = head + eye*(.986*radius)
+        parts.bead(coal,p,(radius*.101,radius*.123,radius*.057),9,5,eye)
+        parts.bead(snow,p+(eye*.052-right*.025+Z*.046)*radius,(radius*.032,)*3,6,3)
+        normal = (front+right*(sign*.661)-Z*.064).normalized()
+        parts.bead(peach,head+normal*(.979*radius),
+                   (radius*.175,radius*.10,radius*.044),8,4,normal)
+
+
+def snowman(base):
+    front = polar(-.56)
+    right = Z.cross(front)
+    # Three hand-packed balls, a line of glossy buttons and a carrot.
+    for z, r, h in ((108,154,132),(267,122,113),(425,106,99)):
+        parts.bead(snow,base+Z*z,(r,r,h),20,11)
+    head = base+Z*425
+    face(head,front,106)
+    for x in (-.34,-.179,0,.179,.34):
+        n = (front+right*x-Z*(.365-x*x)).normalized()
+        parts.bead(coal,head+n*104,(6,6,5),7,4,n)
+    parts.lathe(caramel,head+front*99,[(16,-5),(17,6),(8,46),(4,54),(0,56)],11,
+                front-Z*.072-right*.12)
+    for z, reach in ((178,128),(247,119),(303,114)):
+        parts.lathe(coal,base+Z*z+front*reach,[(12,-6),(12,4),(9,9),(0,10)],9,front)
+    # Slouched cap, folded band, contrasting welt, and a fluffy pompom.
+    hat = head+Z*45
+    axis = (Z-right*.179).normalized()
+    parts.lathe(cranberry,hat,[(101,10),(95,43),(83,68),(57,89),
+                                (32,96),(0,97)],17,axis)
+    parts.lathe(ribbon,hat,[(85,-8),(101,-8),(110,0),(110,21),
+                             (104,32),(89,32)],21,axis)
+    parts.lathe(vanilla,hat,[(111,7),(111,15)],21,axis)
+    parts.bead(vanilla,hat+axis*111,(35,35,36),12,7)
+    # The long end of the scarf wraps around the belly. Continue the
+    # knitted stripes around the back so they show up from the shortcut.
+    neck = base+Z*348
+    axis = (Z+right*.13).normalized()
+    parts.lathe(cranberry,neck,[(83,-25),(101,-27),(113,-17),(115,13),
+                                (108,25),(79,29)],21,axis)
+    parts.lathe(ribbon,neck,[(115,-12),(118,-6),(117,12),(115,14)],21,axis)
+    fringe = (front+right*.577).normalized()
+    across = Z.cross(fringe)
+    folds = []
+    for z, distance, swing in ((169,142,38),(183,138,31),(196,132,27),(208,128,24),
+                               (228,124,20),(258,125,13),(286,123,6),(312,117,1),(342,103,0)):
+        p = base+fringe*distance+Z*z+across*swing
+        folds.append(ring(p,fringe*10,across*26,8))
+    for k in range(len(folds)-1):
+        parts.loft(vanilla if k in (1,3) else ribbon,folds[k:k+2])
+    for offset in (-15,0,15):
+        p = base+fringe*142+Z*171+across*(38+offset)
+        parts.cord(cranberry,[p,p-Z*21+across*5+fringe*7],6,5,across)
+    # One mitten waves towards the far corner.
+    for sign in (-1,1):
+        shoulder = base+right*(sign*91)+Z*277
+        elbow = base+right*(sign*170)+Z*295
+        up = (right*(sign*.58)+Z*(1 if sign<0 else -.72)+front*.21).normalized()
+        wrist = elbow+up*(83 if sign<0 else 56)
+        parts.cord(twig,[shoulder,elbow,wrist],10,8,front)
+        parts.lathe(vanilla,wrist,[(13,-8),(25,-7),(29,5),(26,16),(15,19)],10,up)
+        parts.bead(ribbon,wrist+up*37,(29,27,36),10,6,up)
+        thumb = up.cross(front)*sign
+        parts.bead(cranberry,wrist+up*27+thumb*23,(12,13,22),8,4,up+thumb*.59)
+
+
+def bunny(base):
+    """The snowman's tiny snow-bunny friend looks up towards him."""
+    front = polar(.71)
+    right = Z.cross(front)
+    body = base+Z*60
+    head = base+Z*125+front*13
+    parts.bead(powder,body,(70,70,69),13,8)
+    parts.bead(snow,body-front*64,(26,26,26),8,5)
+    parts.bead(snow,head,(66,66,63),16,9)
+    parts.lathe(mint,base+Z*94,[(50,-11),(67,-8),(70,1),(66,12),(50,13)],15)
+    parts.bead(gold,base+Z*89+front*68,(12,12,12),9,5)
+    for sign in (-1,1):
+        up = (Z+right*(sign*.46)-front*.23).normalized()
+        ear = head+right*(sign*18)+up*(91+sign*7)
+        parts.bead(snow,ear,(21,21,59),10,6,up)
+        parts.bead(peach,ear+front*17,(10,10,43),8,5,up)
+        parts.bead(snow,base+Z*17+front*35+right*(sign*45),(25,32,18),8,5)
+    face(head,front,66)
+    parts.bead(0x9E515D,head+front*66,(8,6,5),8,5,front)
+    for sign in (-1,1):
+        parts.cord(coal,[head+front*66-Z*4,head+front*65-Z*9+right*(sign*6),
+                         head+front*65-Z*7+right*(sign*12)],1.9,5,front)
+
+
+snowman(ground(-421,1436))
+bunny(ground(-287,1020))
+for x,y,r in [(-207,1506,47),(-235,1589,55),(-300,1662,41),(-211,1644,23),
+              (-285,720,32),(-373,832,54)]:
+    parts.bead(snow,ground(x,y)+Z*(r*.54),(r,r,r),9,5)
+
+
+def star(p, front, radius):
+    right = Z.cross(front)
+    outline = [p + (Z*cos(t)-right*sin(t))*radius*(.47 if j%2 else 1)
+               for j,t in enumerate(angles(10))]
+    parts.loft(gold, [[p-front*(radius*.34)],outline,[p+front*(radius*.34)]])
+
+
+bulbs = (0xFFF2A5, 0xFF3B52, 0x28FFD1, 0xFFBD2F)
+
+
+def string_lights():
+    """Party lights over the outer bank, always behind the skating gear."""
+    posts = []
+    for x,y,h in ((4863,429,420),(4921,1258,537),(4852,2207,395)):
+        foot = ground(x,y)
+        top = foot+Z*h
+        parts.lathe(cedar,foot,[(28,0),(24,h)],10)
+        parts.lathe(pine,foot,[(35,0),(35,52),(27,71)],10)
+        parts.lathe(cranberry,top,[(23,-68),(32,-62),(32,-5),(22,9)],10)
+        parts.lathe(gold,top,[(33,-48),(33,-35)],10)
+        parts.lathe(snow,top,[(34,-12),(38,-4),(34,9),(20,17),(0,17)],10)
+        star(top+Z*51,polar(tau/2+(y-1300)*.0005),53)
+        posts.append(top-Z*49)
+    for k,(a,b) in enumerate(zip(posts,posts[1:])):
+        curve = [a.lerp(b,i/7)-Z*((i*(7-i))*(10+k)) for i in range(8)]
+        parts.cord(0x263448,curve,4.5,5)
+        for i,p in enumerate(curve[1:-1]):
+            parts.lathe(brass,p,[(13,-17),(13,1),(8,6),(0,6)],7)
+            parts.lathe(bulbs[(i+k*2)%4],p,
+                        [(0,-68),(15,-62),(21,-49),(20,-34),(10,-16)],9)
+            parts.bead(vanilla,p-X*18+Z*(-39)-Y*5,(5,5,8),5,3)
+
+
+string_lights()
+
+
+def holly(x,y,size,angle):
+    """Folded leaves poke through the near drifts in little trios."""
+    foot = ground(x,y)
+    parts.bead(powder,foot,(size*.72,size*.61,size*.50),8,4)
+    crown = foot+Z*size
+    parts.cord(twig,[foot,crown],size*.059,5,Y)
+    for i,offset in enumerate((0,2.2,4.44)):
+        along = polar(angle+offset)
+        across = Z.cross(along)
+        tip = along*size*.8 + Z*(size*(.54 if i==0 else .19))
+        for sign in (-1,1):
+            # One fan on each side of the crease gives the leaf its teeth.
+            edge = [crown+tip*t+across*(size*w*sign)-Z*(size*h)
+                    for t,w,h in [(.22,.216,.12),(.39,.159,.09),(.60,.245,.134),
+                                  (.72,.127,.073),(1,0,0)]]
+            outline = [crown,*edge]
+            ridge = crown+tip*.46+Z*(size*.08)
+            if sign>0:
+                outline.reverse()
+            for a,b in zip(outline,outline[1:]):
+                parts.tile((0x11816B,pine)[sign>0],[ridge,a,b])
+    for i in range(3):
+        p = crown + polar(angle+tau*i/3)*(size*.158) + Z*(size*(.132+.055*i))
+        parts.bead(cherry,p,(size*.148,)*3,7,4)
+
+
+for stem in [
+        (-200,724,92,.5),(-173,1845,106,0),(-319,2420,141,1.8),
+        (862,2921,123,4.8),(2187,2903,91,4.0),(3284,2910,94,5.6),
+        (3636,366,93,3.8),(4471,2372,107,3.1),
+        (432,-174,94,1.8),(1054,-220,108,3.1),
+        (2141,-204,83,.3),(3055,-200,117,1.7)]:
+    holly(*stem)
+
+# Include even the buried edges in the clearances. Coordinates are rounded
+# outwards from the existing ice bank and both skates, in the same frame.
+for vertices,_ in parts.parts.values():
+    for x,y,z in vertices:
+        assert not (0 <= x <= 3500 and 0 <= y <= 2800), (x,y,z)
+        assert not (3480 <= x <= 4780 and 472 <= y <= 2167), (x,y,z)
+        assert not (3820 <= x <= 4160 and 2100 <= y <= 2650), (x,y,z)
+
+parts.save(emissive=bulbs)

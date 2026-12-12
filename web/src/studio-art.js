@@ -129,9 +129,18 @@ export async function installStudio(root, path, track, loader, textures, base = 
   if (kind !== 'tracks') return;
   const props = track?.props;
   const details = async name=>place(root,await model(name),name,0,0,0);
+  // Like the room shell, tall wall furnishings disappear for the cutaway view.
+  const walls = async name=>place(root,await model(name),'CockpitEnclosure-'+name,0,0,0);
+  const grove = async name=>{
+    const trees = await model(name);
+    const old = root.getObjectByName('LegacyGrove');
+    if (!old || !trees) return;
+    old.removeFromParent();
+    place(root,trees,name,0,0,0);
+  };
   switch (id) {
     case 'breakfast': {
-      const pastries = await Promise.all([model('croissant'),model('tartine'),details('breakfast-details')]);
+      const pastries = await Promise.all([model('croissant'),model('tartine'),details('breakfast-details'),walls('kitchen-walls')]);
       for (const [i,key] of ['big-plate','second-plate'].entries()) {
         const p = props?.find(prop=>prop.id===key);
         if (p) place(root,pastries[i],key+'-pastry',p.x/800,(.005+p.width*.00014)/units,p.y/800);
@@ -139,13 +148,13 @@ export async function installStudio(root, path, track, loader, textures, base = 
       break;
     }
     case 'garage-workshop': {
-      const [tools] = await Promise.all([model('garage'),details('garage-details')]);
+      const [tools] = await Promise.all([model('garage'),details('garage-details'),walls('workshop-walls')]);
       place(root,tools,'Workshop tools',2.30,.90,3.97);
       break;
     }
     case 'christmas-garden': {
       const [tree,ribbon,square] = await Promise.all([model('fir'),model('ribbon'),model('square'),
-        ground(root,image,'Snow'),winter(root,image),skatingPond(root,model,image)]);
+        ground(root,image,'Snow'),winter(root,image),skatingPond(root,model,image),details('winter-edge'),details('winter-cottage')]);
       replace(root,props,tree,'christmas-fir','LegacyFir');
       replace(root,props,ribbon,'ribbon-parcel','LegacyRibbonParcel');
       replace(root,props,square,'square-parcel','LegacySquareParcel');
@@ -153,7 +162,7 @@ export async function installStudio(root, path, track, loader, textures, base = 
     }
     case 'unicorn-bedroom': {
       const [toy,train] = await Promise.all([model('plush'), model('nursery'),
-        details('bedroom-details'),details('rails')]);
+        details('bedroom-details'),details('rails'),walls('bedroom-walls')]);
       const lid = props?.find(p=>p.id==='rainbow-toy-chest');
       if (lid) place(root,train,'Toy train',lid.x/800,(lid.z+.641*lid.width)/800,lid.y/800,lid.rotation);
       replace(root,props,toy?.clone(true),'bed-unicorn','LegacyBedUnicorn',[.12,.21,-.14]);
@@ -161,7 +170,7 @@ export async function installStudio(root, path, track, loader, textures, base = 
       break;
     }
     case 'forest-picnic': {
-      const [basket,cone] = await Promise.all([model('picnic'),model('pinecone'),ground(root,image,'Forest')]);
+      const [basket,cone] = await Promise.all([model('picnic'),model('pinecone'),ground(root,image,'Forest'),details('forest-edge'),grove('forest-grove')]);
       replace(root,props,basket,'picnic-basket','LegacyPicnic');
       const east = replace(root,props,cone?.clone(true),'pinecone-east','LegacyConeEast');
       const west = replace(root,props,cone,'pinecone-west','LegacyConeWest');
@@ -170,7 +179,7 @@ export async function installStudio(root, path, track, loader, textures, base = 
       break;
     }
     case 'sandbox-square': {
-      const [toys] = await Promise.all([model('sandbox'),ground(root,image,'Sand')]);
+      const [toys] = await Promise.all([model('sandbox'),ground(root,image,'Sand'),details('park-edge'),grove('park-grove')]);
       replace(root,props,toys,'sand-bucket','LegacySandbox');
       break;
     }
