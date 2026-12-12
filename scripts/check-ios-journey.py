@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -9,32 +10,55 @@ import sys
 import time
 import uuid
 
-collect = runpy.run_path(str(Path(__file__).with_name("summarize-ios-termination.py")))["collect"]
+diagnostics = runpy.run_path(str(Path(__file__).with_name("summarize-ios-termination.py")))
+collect = diagnostics["collect"]
+verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 
 
+def matches_xctest_failure(test, log, pid):
+    lines = log.splitlines()
+    errors = [i for i, line in enumerate(lines) if "error:" in line.lower()]
+    if len(errors) != 1:
+        return False
+    index = errors[0]
+    case = f"-[TurboMietteUITests.TurboMietteUITests {test}]"
+    _, prefix, message = lines[index].partition(f"error: {case} : ")
+    if not prefix:
+        return False
+    if message.startswith(f"Failed to get matching snapshots: Lost connection to the application (pid {pid})."):
+        return True
+
+    # Xcode can report the PID on the last operation instead of the error.
+    # Never borrow it from a previous app launch, test or unrelated action.
+    start = next((i for i in reversed(range(index)) if lines[i].startswith("Test Case ")), None)
+    if start is None or lines[start] != f"Test Case '{case}' started.":
+        return False
+    operations = [match[1] for line in lines[start+1:index]
+                  if (match := re.fullmatch(r"\s*t =\s*\d+\.\d+s\s+(.+)", line))]
+    if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
+        # The crash may arrive after XCTest has started its own teardown.
+        while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):
+            operations.pop()
+        return operations[-2:] == ["Added attachment named 'Coupe-deuxieme-circuit-duel'",
+                                   f"Terminate fr.pieper.turbomiette:{pid}"]
+    if (test == "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
+            and message == 'Failed to determine hittability of "resumeButton" Button: '
+                           'Activation point invalid and no suggested hit points based on element frame'):
+        return operations[-2:] == ['Find the "resumeButton" Button',
+                                   f"Requesting snapshot of accessibility hierarchy for app with pid {pid}"]
+    return False
+
+
 def metal_disconnect(test, log, diagnostic, incidents):
     # An unrelated crash on a shared host must never turn an assertion into a retry.
-    errors = [line for line in log.splitlines() if "error:" in line.lower()]
-    if len(errors) != 1 or len(incidents) != 1 or None in incidents:
+    if len(incidents) != 1 or None in incidents:
         return False
     proc, pid, _ = next(iter(incidents))
-    prefix = f"error: -[TurboMietteUITests.TurboMietteUITests {test}] : "
-    if proc != "TurboMiette" or not isinstance(pid, int) or pid <= 0:
-        return False
-    if prefix + f"Failed to get matching snapshots: Lost connection to the application (pid {pid})." not in errors[0]:
-        return False
-    if diagnostic["jetsam"] or diagnostic["systemLog"] != {"available": True, "indicators": []}:
-        return False
-    if len(diagnostic["crashes"]) != 1:
-        return False
-    crash = diagnostic["crashes"][0]
-    return (crash["namespace"] == "METAL" and crash["code"] == 102
-            and crash["exception"] == "EXC_CRASH" and crash["signal"] == "SIGABRT"
-            and "MTLSimDriver" in crash["topImages"] and not crash["metalReasons"]
-            and crash["metalDriverFrames"][:1] == ["MTLSimulator_encountered_XPC_error(char const*, int)"])
+    return (proc == "TurboMiette" and type(pid) is int and pid > 0
+            and matches_xctest_failure(test, log, pid) and verified_metal_xpc(diagnostic))
 
 
 def run_xcode(command, log):

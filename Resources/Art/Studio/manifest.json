@@ -116,20 +116,20 @@
     "apple": "613284475666c62d03f77ddc41c7762e3a2e093d61ebfdab5e58d0444934760c"
   },
   "garage-details.glb": {
-    "web": "1a618a6ddc580fba7893f023fd2fe7a9dcb3609a4d07a3e21e58a75e8f79586b",
-    "apple": "15a02b52988f6348ce0b4b46c1b72ec5e6b3515437f5e2e76fa203e95e3ec97a",
+    "web": "496bd13465898823e9f89f9edcb1cf2ce3835f2c2ba31cca50cfe4f87a9de77a",
+    "apple": "fb140f7e7dcf9b3edea94dc1a8253233eaa383d13046fe5cdabde4a088b1070e",
     "pivots": [
       "Body"
     ],
-    "triangles": 21816
+    "triangles": 23580
   },
   "garage.glb": {
-    "web": "47de113f6ac378bb1ba03f7acf6e588717cd05cfd000556d58d67a6d2460431e",
-    "apple": "c1e7760e609995b015673b6dd56197d46c78aeafed10fb5db49671a099238c0a",
+    "web": "d50a93012b7437835d3e893ffbd3032704f9be7bf8d3bcc11bc86c103f098195",
+    "apple": "07ef8f90f2801852c1f8c99c748b1cd66dbeb57be728d95cc7ad15654a86562d",
     "pivots": [
       "Body"
     ],
-    "triangles": 14368
+    "triangles": 23837
   },
   "gigi.glb": {
     "web": "dbd68b2ffaa3642dc4bbcfa3f845bfc01e4ffee12b3920b049773fd36cd5592d",

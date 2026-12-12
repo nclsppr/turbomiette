@@ -57,6 +57,13 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  panneau: {track:'garage-workshop',eye:[18.2,12.1,-16.8],target:[18.2,10.76,-35.98],fov:36},
+  ardoise: {track:'garage-workshop',eye:[13.45,12.24,-28],target:[11.84,11.24,-36.28],fov:31},
+  cles: {track:'garage-workshop',eye:[22.15,12.1,-29.56],target:[23.63,11.32,-36.2],fov:32},
+  pince: {track:'garage-workshop',eye:[18.4,11.9,-28.3],target:[16.26,11,-36.2],fov:32},
+  empeigne: {track:'garage-workshop', eye:[25.35,1.46,-8.8],target:[26.94,.64,-12],fov:30},
+  cuir: {track:'garage-workshop', eye:[27.89,1.54,-8.8],target:[26.96,.59,-12],fov:36},
+  caisse: {track:'garage-workshop', eye:[21.4,2.55,-18.55],target:[19.6,1.3,-24.26],fov:31},
   gilet: {track:room, eye:[8.38,3.88,-6.6], target:[7.3,.1,-9.2], fov:39},
   couture: {track:room, eye:[6.65,1.38,-6.1], target:[7.28,.1,-9.3], fov:34},
   pommier: {track:'sandbox-square', eye:[23.51,5.35,-13.2], target:[34.05,6.69,-13.3], fov:58},

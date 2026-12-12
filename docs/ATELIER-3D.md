@@ -142,7 +142,11 @@ La [révision des caméras](https://github.com/nclsppr/turbomiette/pull/26) a pa
 - Sur le Web, après une baisse de résolution, chaque remontée demande six secondes de cadence stable. Un palier trop coûteux est écarté pour le reste de la course. Après douze secondes stables au plafond, les effets peuvent revenir au chargement suivant. Le [test de cadence](../web/scripts/test-render-quality.mjs) simule aussi les pauses et les profils allégés.
 - Sur le podium Web, **Revoir mon arrivée** affiche le tracé complet sans lecture automatique en mode calme ou avec la réduction des animations du système. Les flèches du curseur permettent d’avancer pose par pose. En lecture animée, déplacer le curseur suspend la lecture. Le [test du podium](../web/scripts/qualify-resilience.mjs) rejoue ces gestes dans une course de démonstration.
 
-Pour la suite, comparer les silhouettes en duel et reprendre les accessoires du garage au ras du sol. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
+- La [révision des bosquets](https://github.com/nclsppr/turbomiette/pull/28) passe le [contrôle public Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49029448097) avec les deux cadrages attendus. Le [simulateur tvOS](https://github.com/nclsppr/turbomiette/actions/runs/49028351380/job/150806149885) a quitté la vue aérienne en cuisine sur une rupture XPC du pilote Metal. La vue pilote a atteint la course. Les [critères de reprise](proofs/VALIDATION.md) exigent un diagnostic concordant avant de rejouer les deux vues.
+- Dans **Boucan au garage**, le panneau de l’établi porte trois clés sur une réglette, une pince articulée, un mètre déroulé et un manche nervuré. L’ardoise reprend les 22 points du tracé, les trois portes et le damier de la véritable ligne d’arrivée. Le [test du modèle compressé](../web/scripts/test-stage-ribbon.mjs) vérifie les points, les centres des repères et les quatre coins du damier par rapport au moteur de course. Les deux chaussures reprennent l’éclair de la caisse, avec bout ivoire, col rembourré et lacets asymétriques.
+- Les deux modèles du garage utilisent 23 837 et 23 580 triangles. Les exports GLB et USDZ sont reproductibles avec l’environnement ci-dessous. Le chargement du décor Web pèse 3 202 402 octets avec les textures et la lumière. Sur les 23 prises légères comparées à `4df7f66`, le nombre d’appels et la position du premier pilote restent identiques. Les deux prises du garage gagnent 1 764 triangles chacune. Le maximum de la série reste de 250 appels et 388 311 triangles. Les douze prises en éclairage complet conservent les caméras et les positions des quatre bolides.
+
+Pour la suite, examiner les accessoires du petit déjeuner au niveau des tables et la lisibilité des deux équipages quand la caméra du duel s’éloigne. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
 ## Reproduire les exports
 
@@ -162,7 +166,7 @@ bash scripts/studio3d/build.sh
 
 Le répertoire de travail par défaut est `.build/studio3d`. La variable `TM_STUDIO_BUILD` permet d'indiquer un chemin absolu différent. Les scènes en mètres utilisent X vers l'avant et Z vers le haut. Les pilotes prennent une largeur de casque comme unité. Leur point d'ancrage correspond au siège. Le convertisseur passe une seule fois à Y vertical. Il sépare les nœuds Body, Head et Pampy et utilise une palette sRGB par modèle. Les instances de jeu placent huit unités du monde par mètre. Les modèles sont assemblés avant l'animation des roues et des têtes.
 
-Si les positions changent, reconstruire le WASM, exécuter `node scripts/studio3d/placements.mjs`, vérifier les contacts et relancer la génération. Le contrôle des ressources bloque un catalogue obsolète. La [préparation des circuits](../scripts/studio3d/prepare-tracks.mjs) est intégrée à l'export macOS. Elle identifie les groupes à remplacer dans les GLB existants. Un changement de leur structure doit être inspecté si les nombres de pièces ne correspondent plus. Le script de migration des voitures ne sert qu'aux anciennes bases de la révision 485273b.
+Le script de placement produit aussi `garage-plan.json` pour l’ardoise, en unités de Core. Si le tracé, les portes ou les positions changent, reconstruire le WASM, exécuter `node scripts/studio3d/placements.mjs`, vérifier les contacts et relancer la génération. Le contrôle des ressources bloque un catalogue obsolète. La [préparation des circuits](../scripts/studio3d/prepare-tracks.mjs) est intégrée à l'export macOS. Elle identifie les groupes à remplacer dans les GLB existants. Un changement de leur structure doit être inspecté si les nombres de pièces ne correspondent plus. Le script de migration des voitures ne sert qu'aux anciennes bases de la révision 485273b.
 
 ## Contrôle continu
 
@@ -172,6 +176,7 @@ Une fois le moteur web construit, les commandes ci-dessous vérifient les emprei
 npm --prefix web run build
 node web/scripts/qualify-studio.mjs .build/controle-course --race
 node web/scripts/qualify-studio.mjs .build/mesures
+node scripts/studio3d/inspect.mjs panneau ardoise cles pince empeigne cuir lacets caisse
 node scripts/studio3d/inspect.mjs malia train virage etang
 node scripts/studio3d/inspect.mjs locomotive poupee soeur sapin branches ecorce bosquet lisiere poudreuse
 node scripts/studio3d/snow.mjs --check

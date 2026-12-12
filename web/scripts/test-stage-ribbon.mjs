@@ -16,6 +16,37 @@ loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture
 const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, fillText(){}};
 globalThis.document = {documentElement:{lang:'fr'}, createElement:() => ({getContext:() => context})};
 
+// Check the *packed* pegboard, even if someone refreshed the placement JSON
+// without baking the mesh. All measurements below are millimetres at the bench.
+async function checkWorkshopPlan(track) {
+  const bytes = await asset('studio/garage.glb');
+  const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+  scene.updateMatrixWorld();
+  const points = [];
+  scene.traverse(n=>{
+    if (!n.isMesh) return;
+    const position = n.geometry.attributes.position;
+    for (let i=0;i<position.count;i++) {
+      const p = new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(n.matrixWorld).multiplyScalar(1000);
+      if (p.x < -680 && p.z < -495) points.push(p);
+    }
+  });
+  function hasVertex(x,y,depth,label) {
+    const expected = new T.Vector3(-869+(x-track.size.x/2)*.095,519+(y-track.size.y/2)*.095,depth-561);
+    assert.ok(points.some(p=>p.distanceTo(expected)<.05),'Workshop plan differs from '+label);
+  }
+  // Front edge of the chalk stroke, then the centres of the enamel pins.
+  for (const [i,p] of track.route.entries()) hasVertex(p.x,p.y,11.4,'route point '+i);
+  assert.equal(track.gateGeometry.length,4);
+  for (const [i,g] of track.gateGeometry.slice(0,-1).entries()) hasVertex(g.x,g.y,25,'gate '+(i+1));
+  // Four corners of the actual transverse chequered stripe.
+  const {x,y,dx,dy,width} = track.gateGeometry.at(-1);
+  for (const u of [-width/2,width/2]) for (const v of [-width/4,width/4]) {
+    hasVertex(x-dy*u+dx*v,y+dx*u+dy*v,17,'finish');
+  }
+}
+await checkWorkshopPlan(engine.catalog.tracks.find(t=>t.id==='garage-workshop'));
+
 function checkClassicArt(model, track, profile, light) {
   const scene = new T.Scene(), copy = model.clone();
   const before = new Map(), arrows = new Set(), cardLayers = new Set();
