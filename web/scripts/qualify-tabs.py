@@ -35,7 +35,12 @@ def check_tabs(driver, report):
     driver.switch_to.new_window("tab")
     time.sleep(1)
     driver.switch_to.window(race_tab)
-    wait.until(lambda wd: wd.find_element(By.ID, "panel-title").text == "En pause")
+    # WebDriver's .text includes CSS text-transform on the Studio headings.
+    heading = wait.until(EC.visibility_of_element_located(
+        (By.CSS_SELECTOR, '#panel[open][data-kind="pause"] #panel-title')
+    ))
+    report["pauseTitle"] = heading.text
+    assert report["pauseTitle"].casefold() == "en pause", report["pauseTitle"]
     transitions = driver.execute_script("return window.tabTransitions")
     assert [entry["state"] for entry in transitions] == ["hidden", "visible"], transitions
     paused = driver.find_element(By.ID, "hud-time").text

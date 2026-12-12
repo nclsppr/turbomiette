@@ -112,7 +112,7 @@ jobs:
       - name: Verify audio, driving cues, two-car mix and next-track prefetch
         run: |
           mkdir -p web/public/runtime
-          cp web/dist/runtime/race.wasm web/public/runtime/race.wasm
+          cp web/dist/runtime/race.wasm web/dist/runtime/race.wasm.gz web/public/runtime/
           node web/scripts/qualify-language.mjs
           npm --prefix web run test:audio
           node web/scripts/qualify-race-effects.mjs .build/career-proof
