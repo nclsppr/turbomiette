@@ -14,11 +14,24 @@ from unittest.mock import patch
 
 check = runpy.run_path(str(Path(__file__).with_name("check-ios-journey.py")))
 TEST = "testHouseCupRebuildsTheCourseForTheSecondRoom"
+CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 UDID = "11111111-1111-1111-1111-111111111111"
 FRESH = "22222222-2222-2222-2222-222222222222"
 MODEL = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
 LOG = (f"UITests.swift:152: error: -[TurboMietteUITests.TurboMietteUITests {TEST}] : "
        "Failed to get matching snapshots: Lost connection to the application (pid 13637).")
+TEARDOWN_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {TEST}]' started.
+    t =   125.73s Added attachment named 'Coupe-deuxieme-circuit-duel'
+    t =   127.68s Terminate fr.pieper.turbomiette:13637
+    t =   173.85s Tear Down
+    t =   174.64s     Interface orientation changed to Portrait
+<unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {TEST}] : fr.pieper.turbomiette crashed"""
+SNAPSHOT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
+    t =   106.34s Terminate fr.pieper.turbomiette:13500
+    t =   107.41s     Launch fr.pieper.turbomiette
+    t =   142.62s Find the "resumeButton" Button
+    t =   145.26s Requesting snapshot of accessibility hierarchy for app with pid 13637
+UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to determine hittability of "resumeButton" Button: Activation point invalid and no suggested hit points based on element frame"""
 IPS = {"procName": "TurboMiette", "pid": 13637,
        "termination": {"namespace": "METAL", "code": 102},
        "exception": {"type": "EXC_CRASH", "signal": "SIGABRT"},
@@ -33,6 +46,7 @@ class JourneyTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(tmp.name)
+        self.test = TEST
         self.log, self.crash = LOG, deepcopy(IPS)
         self.commands, self.attempts = [], []
         self.statuses = [65, 0]
@@ -65,7 +79,7 @@ class JourneyTests(unittest.TestCase):
 
     def play(self):
         env = {"IOS_RUNTIME": "27.2", "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
-               "TEST_NAME": TEST, "GITHUB_SHA": "fixture"}
+               "TEST_NAME": self.test, "GITHUB_SHA": "fixture"}
         with patch.dict(os.environ, env), patch.object(Path, "home", return_value=Path.cwd()), \
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
@@ -100,6 +114,40 @@ class JourneyTests(unittest.TestCase):
             self.play()
         self.assertEqual(len(self.attempts), 2)
         self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
+
+    def test_driver_loss_during_duel_termination(self):
+        self.log = TEARDOWN_LOG
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+
+    def test_driver_loss_during_camera_resume_snapshot(self):
+        self.test, self.log = CAMERAS, SNAPSHOT_LOG
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+
+    def test_reject_earlier_launch_or_missing_operation(self):
+        matches = check["matches_xctest_failure"]
+        for test, log in ((TEST, TEARDOWN_LOG), (CAMERAS, SNAPSHOT_LOG)):
+            self.assertFalse(matches(test, log, 13500))
+            self.assertFalse(matches(test, log.splitlines()[-1], 13637))
+            self.assertFalse(matches(test, log + "\nerror: XCTAssertTrue failed", 13637))
+            self.assertFalse(matches(test, log.replace(" started.", " failed."), 13637))
+            for event in ("    t =   182.92s Launch fr.pieper.turbomiette", "Test Case 'unrelated' started."):
+                before, error = log.rsplit("\n", 1)
+                self.assertFalse(matches(test, "\n".join([before, event, error]), 13637))
+        self.assertFalse(matches(TEST, TEARDOWN_LOG.replace("circuit-duel", "circuit-solo"), 13637))
+        self.assertFalse(matches(CAMERAS, SNAPSHOT_LOG.replace("resumeButton", "pauseButton"), 13637))
+
+    def test_unreachable_button_without_confirmed_metal_loss(self):
+        self.test, self.log = CAMERAS, SNAPSHOT_LOG
+        self.crash["termination"]["namespace"] = "SIGNAL"
+        self.reject()
+
+    def test_crash_during_termination_without_confirmed_driver_loss(self):
+        self.log = TEARDOWN_LOG
+        self.crash["threads"][0]["frames"][0]["symbol"] = "unrelated"
+        self.reject()
 
     def test_other_pid(self):
         self.crash["pid"] += 1

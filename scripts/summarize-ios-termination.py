@@ -71,6 +71,19 @@ def termination(report):
     return result
 
 
+def verified_metal_xpc(diagnostic):
+    """Only the simulator driver XPC disconnect, with no other cause of death."""
+    if diagnostic["jetsam"] or diagnostic["systemLog"] != {"available": True, "indicators": []}:
+        return False
+    if len(diagnostic["crashes"]) != 1:
+        return False
+    crash = diagnostic["crashes"][0]
+    return (crash["namespace"] == "METAL" and crash["code"] == 102
+            and crash["exception"] == "EXC_CRASH" and crash["signal"] == "SIGABRT"
+            and "MTLSimDriver" in crash["topImages"] and not crash["metalReasons"]
+            and crash["metalDriverFrames"][:1] == ["MTLSimulator_encountered_XPC_error(char const*, int)"])
+
+
 def jetsam(report):
     return [{"reason": token(item["reason"]), "residentPages": token(item.get("rpages"))}
             for item in report.get("processes", []) if item.get("name") in {"TurboMiette", "TurboMietteTV"} and item.get("reason")]

@@ -27,37 +27,5 @@ if [[ -z "$configuration" ]]; then
     exit 0
 fi
 read -r runtime model <<< "$configuration"
-udid=$(xcrun simctl create "Turbo Miette TV $$" "$model" "$runtime")
-trap 'xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid"' EXIT
-xcrun simctl boot "$udid"
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl install "$udid" "$app"
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
-printf '%s %s\n' "$runtime" "$model" | tee "$proof/model.txt"
-failed=0
-for camera in overview cockpit; do
-    log="$proof/$camera.log"
-    xcrun simctl launch --console "$udid" "$bundle" --race --demo --endurance "--$camera" > "$log" 2>&1 &
-    pid=$!
-    for ((attempt=0;attempt<240;attempt++)); do
-        if grep -q 'TM_PROFILE track=breakfast phase=racing ' "$log"; then break; fi
-        if ! kill -0 "$pid" 2>/dev/null; then break; fi
-        sleep 1
-    done
-    cat "$log"
-    xcrun simctl io "$udid" screenshot "$proof/$camera.png"
-    if ! grep -q 'TM_PROFILE track=breakfast phase=racing ' "$log"; then
-        echo "::error::La vue $camera n’a pas atteint la course."
-        failed=1
-    fi
-    if ! xcrun simctl terminate "$udid" "$bundle"; then
-        echo "::error::Le jeu s’est arrêté avant la fin de la capture $camera."
-        failed=1
-    fi
-    wait "$pid" || true
-done
-if [[ "$failed" == 1 ]]; then
-    # Export an allowlisted termination reason before the disposable simulator is removed.
-    python3 scripts/summarize-ios-termination.py > "$proof/diagnostic.json"
-fi
-exit "$failed"
+exec python3 scripts/check-tv-simulator.py "$runtime" "$model" "$app" "$bundle"
