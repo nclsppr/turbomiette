@@ -49,7 +49,11 @@ final class GameSession: ObservableObject {
     func applyPreferences(reduceMotion: Bool) {
         preferences = ArcadePreferences()
         systemReduceMotion = reduceMotion
-        world.reduceMotion = comfortable
+        if world.reduceMotion != comfortable {
+            world.reduceMotion = comfortable
+            // Neither the pause menu nor the results screen advances the race.
+            world.sync(engine: engine, dt: 0)
+        }
         audio.apply(preferences)
         controllers.preferences = preferences
         revision += 1
@@ -530,7 +534,6 @@ struct RaceScreen: View {
                 .onAppear { session.applyPreferences(reduceMotion: reduceMotion) }
                 .onChange(of: reduceMotion) { _, value in
                     session.applyPreferences(reduceMotion: value)
-                    session.world.sync(engine: session.engine, dt: 0)
                 }
         }
         #if os(tvOS)

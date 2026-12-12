@@ -1,0 +1,48 @@
+import { MathUtils, Quaternion, Vector3 } from 'three/webgpu';
+
+const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
+const turn = new Quaternion(), yaw = new Quaternion();
+
+// Secondary motion only. Keep tire travel and the speed sample for the brake
+// lights, even when a zero-time redraw returns the passengers to their poses.
+export function updateVehicleMotion(car, racer, dt, reduced) {
+  const elapsed = Math.min(dt, .1);
+  const airborne = racer.jumpHeight > .02;
+  if (reduced) {
+    car.steering = car.tilt = car.compression = car.roll = 0;
+    // A turn or landing during reduced motion must not play on reactivation.
+    car.previousHeading = undefined;
+    car.airborne = false;
+  } else {
+    const delta = racer.heading - (car.previousHeading ?? racer.heading);
+    const rate = elapsed > 0 ? Math.atan2(Math.sin(delta), Math.cos(delta)) / elapsed : 0;
+    const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
+    car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * (1 - Math.exp(-elapsed * 18));
+    if (racer.falling) {
+      car.tilt = car.compression = 0;
+    } else if (elapsed > 0) {
+      if (car.airborne && !airborne) car.compression = -.022;
+      car.compression *= Math.exp(-elapsed * 11);
+      const acceleration = (racer.speed - (car.lastSpeed ?? racer.speed)) / elapsed;
+      const tilt = MathUtils.clamp(acceleration * .00022, -.10, .08) + (racer.jumpHeight || 0) * .07;
+      car.tilt += (tilt - car.tilt) * (1 - Math.exp(-elapsed * 12));
+    }
+    const roll = MathUtils.clamp(-rate * racer.speed * .00014, -.095, .095);
+    car.roll = airborne || racer.falling ? 0 : MathUtils.lerp(car.roll, roll, 1 - Math.exp(-elapsed * 10));
+    car.previousHeading = racer.heading;
+    car.airborne = airborne;
+  }
+  car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / 7.8) % (2 * Math.PI);
+  turn.setFromAxisAngle(zAxis, -car.wheelAngle);
+  yaw.setFromAxisAngle(yAxis, car.steering);
+  for (const wheel of car.wheels) {
+    wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest);
+    if (wheel.front) wheel.node.quaternion.premultiply(yaw);
+  }
+  car.suspension.position.y = car.compression;
+  car.suspension.rotation.z = car.tilt;
+  car.suspension.rotation.x = car.roll;
+  turn.setFromAxisAngle(zAxis, -car.tilt * .7);
+  if (!reduced) turn.premultiply(yaw.setFromAxisAngle(yAxis, car.steering * .45));
+  for (const head of car.heads) head.node.quaternion.multiplyQuaternions(turn, head.rest);
+}

@@ -51,16 +51,25 @@ Les huit équipages sont livrés avec les pièces fixes de leur carrosserie. Les
 | Fichier Blender générateur | Pièces visibles |
 | --- | --- |
 | `open_cars.py` | Ouïes et porte-voix de Lola, compresseur et échappements de Rita, ressorts et garde-boue de Gigi |
-| `coupes.py` | Calandres, vitrages et pièces de carrosserie des coupés de Bob, Prune et Baron |
+| `coupes.py` | Calandres et pièces de carrosserie des coupés de Bob, Prune et Baron |
+| `van.py` | Verrières des trois coupés, pare-brise et vitres latérales du fourgon, saute-vent de Rita |
 | `utility_cars.py` | Arches et briques de Malia, écusson, pare-chocs et toit du fourgon de Papi |
 
-`coachwork.py` exprime les positions en millimètres depuis le centre du châssis, X vers l’avant et Z vers le haut. Avant la sauvegarde, le générateur compare les sommets et centres de faces des pièces ajoutées aux pneus de `WorldArt.addDieCastWheels` à 25 angles de braquage, de −0,48 à +0,48 radian. Ce contrôle se fait au repos de la suspension. Examiner aussi les réceptions en course. Les vues de contrôle acceptent le nom d’un pilote seul, suivi de `-rear` ou de `-top`.
+`coachwork.py` exprime les positions en millimètres depuis le centre du châssis, X vers l’avant et Z vers le haut. Avant la sauvegarde, le générateur compare les sommets et centres de faces des pièces ajoutées aux pneus de `WorldArt.addDieCastWheels` à 25 angles de braquage, de −0,48 à +0,48 radian. Ce contrôle se fait au repos de la suspension. Examiner aussi les réceptions en course. Les vues de contrôle acceptent le nom d’un pilote seul ou suivi de `-face`, `-profile`, `-rear` ou `-top`.
 
 ```sh
-node scripts/studio3d/inspect.mjs prune prune-rear prune-top
+node scripts/studio3d/inspect.mjs prune prune-face prune-profile prune-rear prune-top
 ```
 
+Les cinq équipages vitrés partagent le même motif RGBA de 128 × 64 pixels, intégré à chaque GLB et USDZ. Le centre reste clair, avec une opacité proche de 4 %. Les traits de lumière longent les montants et les bords sont teintés. Le reflet dynamique du lieu se superpose au motif. Les UV sont continus sur le nez du coupé et repartent à chaque montant. Sur le fourgon, la projection de la vitre latérale est affine pour éviter une cassure du reflet. Le contrôle de compilation relit le canal alpha dans le GLB et vérifie la présence du même PNG dans le paquet Apple.
+
 Le Web reprend les quatre états de matériau de `RacingCarPolish`. Les cabochons rouges restent visibles et les commandes de frein des deux joueurs sont indépendantes, même avec deux exemplaires du même bolide. Les adversaires et le mode de démonstration utilisent la décélération.
+
+### Confort et profil léger
+
+En mouvement réduit, les têtes, le volant et la suspension reviennent au repos. Le mouvement des pneus suit la distance parcourue. À la reprise, les virages et les réceptions effectués pendant cette période ne déclenchent aucun rattrapage. Sur Apple, le changement de préférence resynchronise aussi la scène en pause. Sur le Web, la pause conserve son image et le changement s’applique à la première image suivante.
+
+Sur le Web, le regroupement des peintures détache les conteneurs anonymes qu’il a vidés. Le test applique le braquage, la suspension et les feux sur les huit voitures avec et sans équipage Studio. Il compare les maillages et les matrices avec ceux de la hiérarchie complète. Les huit assemblages Studio totalisent 273 nœuds contre 778 auparavant, et les huit versions de secours 212 contre 809. La fréquence d’affichage sur appareil reste à mesurer.
 
 ## Balisage des trois spéciales
 
@@ -70,7 +79,9 @@ Les découpes du ruban jaune et cobalt et les cartes en papier viennent de `Rout
 
 ## Suivi du travail graphique
 
-Les [murs et lisières](https://github.com/nclsppr/turbomiette/pull/16) et les [mouvements et contacts](https://github.com/nclsppr/turbomiette/pull/17) ont précédé le travail sur les huit carrosseries, leurs feux et le balisage des spéciales. Pour la suite, vérifier d’abord les résultats de la CI et les captures disponibles. Les priorités sont la lisibilité des pilotes derrière les vitrages, la cohérence des reflets, puis la fluidité sur appareil et le confort en mouvement réduit. Vérifier les six circuits et les trois spéciales en conservant la même géométrie de course. Conserver les liens vers les résultats de validation et actualiser cette section à chaque livraison.
+Les [murs et lisières](https://github.com/nclsppr/turbomiette/pull/16), les [mouvements et contacts](https://github.com/nclsppr/turbomiette/pull/17) et les [carrosseries, feux et spéciales](https://github.com/nclsppr/turbomiette/pull/18) ont précédé les vitrages, le confort et l’allègement des assemblages. La [qualification Web précédente](https://github.com/nclsppr/turbomiette/actions/runs/48963956196) sert de référence. Les 23 cadrages de contrôle locaux couvrent les six circuits et les trois spéciales. Les poses et les coûts en triangles et appels de rendu sont inchangés. Voir les [contrôles de la livraison](https://github.com/nclsppr/turbomiette/actions/workflows/web.yml?query=branch%3Amain) et les [exécutions Apple](https://github.com/nclsppr/turbomiette/actions/workflows/apple.yml?query=branch%3Amain).
+
+Pour la suite, examiner les captures de course en priorité. Vérifier la lecture des portes sur la neige et le sable en plein jour, puis le contraste des repères et du fantôme à petite échelle et sur téléviseur. Sur appareil Apple, vérifier les reflets et la transparence sur les cinq habitacles, les transitions de confort en pause et les temps d’image avec quatre véhicules. Garder les tracés et les portes de Core. Actualiser ce suivi avec les résultats réels à chaque livraison.
 
 ## Reproduire les exports
 

@@ -46,9 +46,10 @@ final class VehicleMotion {
     }
 
     func update(racer: RacerState, dt: Double, reduceMotion: Bool) {
-        guard dt > 0 else { return }
-        let elapsed = min(dt, 0.1)
-        let acceleration = (racer.speed - (speed ?? racer.speed)) / elapsed
+        // A comfort change also redraws the frozen scene while paused.
+        guard dt > 0 || reduceMotion else { return }
+        let elapsed = max(0, min(dt, 0.1))
+        let previousSpeed = speed ?? racer.speed
         speed = racer.speed
         let radius: Double = racer.driver.portraitIndex == 3 ? 0.078 : 0.074
         let travel = elapsed * racer.speed * 0.01
@@ -69,6 +70,7 @@ final class VehicleMotion {
             steering += (steer - steering) * (1 - exp(-Float(elapsed) * 15))
             if wasAirborne && !airborne { compression = -0.022 }
             compression *= exp(-Float(elapsed) * 11)
+            let acceleration = (racer.speed - previousSpeed) / elapsed
             let target = Float(max(-0.10, min(0.08, acceleration * 0.00022))) + Float(racer.jumpHeight) * 0.07
             tilt += (target - tilt) * (1 - exp(-Float(elapsed) * 12))
         }
@@ -80,7 +82,7 @@ final class VehicleMotion {
         wasAirborne = airborne && !neutral
         sprungBody.position.y = compression
         sprungBody.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
-        if racer.isFinished { salute = min(1, salute + Float(elapsed)) }
+        if racer.isFinished { salute = reduceMotion ? 1 : min(1, salute + Float(elapsed)) }
         // One damped double nod on crossing the line. A passenger looks out
         // of the turn while the driver looks ahead to the apex.
         let nod: Float = neutral ? 0 : 0.16 * sin(salute * 4 * .pi) * (1 - salute)
