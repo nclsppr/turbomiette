@@ -1,7 +1,7 @@
 {
   "baron.glb": {
-    "web": "bec24a7e8c2c4fd331e226eddff8774ab9052fcc77f8fec3a14e48f6c83a77d3",
-    "apple": "90b1c3f6696ff3feb7505b2447251b80b9c990a3ee1ae7ee1607070e4ac53431",
+    "web": "9d0f07a3bdbfe6ad08986f059a98e3721077997c1c0fc96ed521597b8b5b7675",
+    "apple": "8e8c2c1897fe6f6dff8e14aa556424790ebf9ae40f0a0e5c34e248339eef5fc1",
     "pivots": [
       "Body",
       "Head"
@@ -28,8 +28,8 @@
     "triangles": 23791
   },
   "bob.glb": {
-    "web": "a578075ba98dccdf85eb2b3784a0be0b20cf365ea3a809537ce81b4ea6ccb13e",
-    "apple": "0c16358262af4febd25c5b09a21a871bbdb2c29f694dee49b4e95ab9d3980ec2",
+    "web": "c1abed1c38ef1b0d689b2caaf144d0d68f14ac430913e45676f20ac5f53a4816",
+    "apple": "6b3fc11e970b6ccd6aaa4def77ca66c019501bf53093e60cd0c401f944969b2a",
     "pivots": [
       "Body",
       "Head"
@@ -161,8 +161,8 @@
     "triangles": 11958
   },
   "papi.glb": {
-    "web": "e0750af7fedc44c78170ebc79dbeb2bc364eee2ea42857b8bca520d1229f529d",
-    "apple": "63db97b813464cf04fb598b6b948cb4f65201b25c924e2c868cf728d1ce5c1d3",
+    "web": "02ab77e6b9ebde0dcf5cab90be5f57d3ed7f07d2692f92f3ca16eed94de4d7b5",
+    "apple": "61f3ac85c7d61bb5dc20f2206d5e407811f5e80c46b50672dd3017e4b398cbff",
     "pivots": [
       "Body",
       "Head"
@@ -232,8 +232,8 @@
     "triangles": 4451
   },
   "prune.glb": {
-    "web": "dbc333633d32f5eaead3b9e642a97451374f61fd9ddfd0db8286fc70a26bc758",
-    "apple": "10d995be97b6608d916eedf28f8c728395b9c4ae973b92f928127b35bda7537d",
+    "web": "e44f6a11b03640d6ef2ca9dfc2125cec774730a63d4269de1f9ee3556991f1cf",
+    "apple": "444fede8fd560865b37ce93fcbb0c2c184a7e6180e190515ba533de22d7968ac",
     "pivots": [
       "Body",
       "Head"
@@ -257,8 +257,8 @@
     "triangles": 6200
   },
   "rita.glb": {
-    "web": "534002bb7a6bafa9a25cd8378fafe96fb8e23b6f7d6b12fb50ce55e4f0b48927",
-    "apple": "1ffeeaa507617625556179ef3d5b987c06b22661b70ad48e35b1e698b4482006",
+    "web": "53423196df18da2ce323d99510d49bd2cfb59e0c02f52679775903b879a9ca40",
+    "apple": "caeb091385e48e5464407e29b2e20513dbac12aad93cc8943fa2004b11d55419",
     "pivots": [
       "Body",
       "Head"

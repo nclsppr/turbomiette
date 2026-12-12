@@ -34,7 +34,16 @@ def pane(name, rows, flip=False):
             a = n*j+i
             face = (a, a+1, a+n+1, a+n)
             faces.append(face[::-1] if flip else face)
-    mesh(name, glass, [v for row in rows for v in row], faces)
+    geo = mesh(name, glass, [v for row in rows for v in row], faces)
+    uv = geo.uv_layers.new(name='Glazing')
+    for loop in geo.loops:
+        j, i = divmod(loop.vertex_index, n)
+        u = i/(n-1)
+        if name == 'Quarterlight':
+            # Affine projection on the tapered side window. Normalising each
+            # row independently would kink the reflection on the diagonal.
+            u = (rows[j][i][0]-rows[0][0][0]) / (rows[0][-1][0]-rows[0][0][0])
+        uv.data[loop.index].uv = (u, j/(len(rows)-1))
 
 
 start('papi')
@@ -44,7 +53,7 @@ seam = paint('Biscuit', 'CA8E56')
 black = paint('Rubber', '131D32', .62)
 leather = paint('Leather', '293550', .64)
 chrome = paint('Trim', 'D4EDF7', .22, .72)
-glass = paint('Glass windshield', '97D9FF', .12, .02, .13)
+glass = paint('Glass windshield', '97D9FF', .22, 0, .05)
 rear = paint('Smoked glass', '20395A', .16)
 
 
@@ -128,7 +137,7 @@ def canopy(name, colors, contours, exponent):
     frame, roof = paint('Frame', colors[0]), paint('Roof', colors[1])
     seal = paint('Seal', '12203A', .56)
     smoked = paint('Smoked glass', '20395A', .16)
-    clear = paint('Glass canopy', '9BDBFF', .12, .02, .13)
+    clear = paint('Glass canopy', '9BDBFF', .22, 0, .05)
     n = 48
 
     def curve(t):
@@ -146,6 +155,7 @@ def canopy(name, colors, contours, exponent):
     geo = solid('Canopy', frame, sections)
     for m in [roof, seal, smoked, clear]:
         geo.materials.append(m)
+    uv = geo.uv_layers.new(name='Glazing')
     geo.polygons[1].material_index = 1
     for j in range(len(contours)-1):
         for i in range(n):
@@ -160,7 +170,19 @@ def canopy(name, colors, contours, exponent):
                 slot = 1
             else:
                 slot = 0
-            geo.polygons[2+n*j+i].material_index = slot
+            panel = geo.polygons[2+n*j+i]
+            panel.material_index = slot
+            if slot == 4:
+                # Unwrap the front as one continuous pane across the ring seam.
+                # Restart at each side pillar. UVs belong to face corners.
+                for loop in panel.loop_indices:
+                    row, col = divmod(geo.loops[loop].vertex_index, n)
+                    if arc < 8:
+                        u = ((col + n//2) % n - n//2 + 8) / 16
+                    else:
+                        # Keep the longer glint by the rear pillar on both sides.
+                        u = (15-col)/6 if i < n//2 else (col-33)/6
+                    uv.data[loop].uv = (u, (row-3)/3)
     # Match the raked sill with a dark upholstered tub. The track camera sees
     # the tops of the bolsters through the glass.
     x0, x1, w, h, rise = contours[2]
@@ -215,7 +237,7 @@ canopy('baron', ('FFE43B', 'FFF2CB'), [
 # Rita's open hot rod. Her original dark windscreen occupied the same space
 # as the gloves. A shallow chrome-framed flyscreen leaves the roll hoop intact.
 start('rita')
-glass = paint('Glass flyscreen', '9BDBFF', .12, .02, .13)
+glass = paint('Glass flyscreen', '9BDBFF', .22, 0, .05)
 red = paint('Scarlet', 'FF4438')
 chrome = paint('Chrome', 'D4EDF7', .22, .72)
 leather = paint('Leather', '182439', .62)

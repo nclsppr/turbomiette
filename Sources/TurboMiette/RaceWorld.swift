@@ -326,8 +326,8 @@ final class RaceWorld {
                     BedroomArt.updateIndicator(marker, at: racer.position, active: active)
                 }
             }
-            if !engine.paused {
-                vehicleMotion[racer.id]?.update(racer: racer, dt: dt, reduceMotion: reduceMotion)
+            if !engine.paused || reduceMotion {
+                vehicleMotion[racer.id]?.update(racer: racer, dt: engine.paused ? 0 : dt, reduceMotion: reduceMotion)
             }
         }
         updateGhost(engine)

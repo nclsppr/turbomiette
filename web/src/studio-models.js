@@ -155,7 +155,17 @@ export function bakePaint(root,low,exclude=new Set()) {
         }
         indices.push(remap[i]);
       }
+      // A GLB primitive often has an anonymous transform of its own. Remove
+      // only the chain emptied by this bake, stopping at the assembly pivot.
+      let parent=node.parent;
       node.removeFromParent();
+      while(parent && parent!==root && parent.constructor===T.Object3D &&
+            !parent.children.length && !parent.name && !parent.animations.length &&
+            !Object.keys(parent.userData).length) {
+        const next=parent.parent;
+        parent.removeFromParent();
+        parent=next;
+      }
     }
     const geometry=new T.BufferGeometry();
     for(const [key,values] of [['position',positions],['normal',normals],['color',colors]]) {

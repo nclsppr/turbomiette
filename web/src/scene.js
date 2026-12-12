@@ -1,5 +1,6 @@
 import { gameAssetURL } from './asset-url.js';
 import { sceneryMotion } from './scenery-motion.js';
+import { updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
@@ -250,8 +251,7 @@ export async function makeRaceRenderer(canvas) {
   const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
   pixelRatio = software ? Math.min(.6, maxRatio) : lightProfile ? Math.min(1, maxRatio) : maxRatio;
   renderer.setPixelRatio(pixelRatio);
-  const target = new T.Vector3(), look = new T.Vector3(), zAxis = new T.Vector3(0, 0, 1), turn = new T.Quaternion();
-  const yaw = new T.Quaternion(), yAxis = new T.Vector3(0,1,0);
+  const target = new T.Vector3(), look = new T.Vector3();
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     if (w !== width || h !== height) {
@@ -441,34 +441,7 @@ export async function makeRaceRenderer(canvas) {
       car.contact.scale.setScalar(1+racer.jumpHeight*.38);
       car.pose.rotation.set(0, racer.heading,
         racer.pitch + racer.rescueRoll, 'YZX');
-      const elapsed = Math.min(dt, .1), airborne = racer.jumpHeight > .02;
-      const delta=racer.heading-(car.previousHeading??racer.heading);
-      const rate=elapsed>0?Math.atan2(Math.sin(delta),Math.cos(delta))/elapsed:0;
-      car.previousHeading=racer.heading;
-      const steer=Math.atan2(.31*rate,Math.max(.45,racer.speed/100));
-      car.steering += (T.MathUtils.clamp(steer,-.48,.48)-car.steering)*(1-Math.exp(-elapsed*18));
-      car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / 7.8) % (2 * Math.PI);
-      turn.setFromAxisAngle(zAxis, -car.wheelAngle);
-      yaw.setFromAxisAngle(yAxis,car.steering);
-      for (const wheel of car.wheels) {
-        wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest);
-        if (wheel.front) wheel.node.quaternion.premultiply(yaw);
-      }
-      if (reduced || racer.falling) { car.compression = 0; car.tilt = 0; }
-      else if (elapsed > 0) {
-        if (car.airborne && !airborne) car.compression = -.022;
-        car.compression *= Math.exp(-elapsed * 11);
-        const acceleration = (racer.speed - (car.lastSpeed ?? racer.speed)) / elapsed;
-        const tilt = T.MathUtils.clamp(acceleration * .00022, -.10, .08) + (racer.jumpHeight || 0) * .07;
-        car.tilt += (tilt - car.tilt) * (1 - Math.exp(-elapsed * 12));
-      }
-      car.airborne = airborne; car.suspension.position.y = car.compression; car.suspension.rotation.z = car.tilt;
-      const targetRoll=T.MathUtils.clamp(-rate*racer.speed*.00014,-.095,.095);
-      car.roll=reduced||airborne||racer.falling?0:T.MathUtils.lerp(car.roll,targetRoll,1-Math.exp(-elapsed*10));
-      car.suspension.rotation.x=car.roll;
-      turn.setFromAxisAngle(zAxis, -car.tilt * .7);
-      if(!reduced)turn.premultiply(yaw.setFromAxisAngle(yAxis,car.steering*.45));
-      car.heads.forEach(head => head.node.quaternion.multiplyQuaternions(turn, head.rest));
+      updateVehicleMotion(car, racer, dt, reduced);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
       car.lastSpeed = racer.speed;

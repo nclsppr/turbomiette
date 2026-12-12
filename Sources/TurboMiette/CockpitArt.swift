@@ -110,11 +110,11 @@ final class CockpitArt {
 
     func update(racer: RacerState, phase: RacePhase = .racing, dt: Double, reduceMotion: Bool) {
         let turn = lastHeading.map { atan2(sin(racer.heading - $0), cos(racer.heading - $0)) } ?? 0
-        lastHeading = racer.heading
+        lastHeading = reduceMotion ? nil : racer.heading
         // Drift is an unsigned slip amount in the engine. Heading rate keeps
         // right and left steering faithful instead of always adding left lock.
         let target = reduceMotion || dt <= 0 ? Float(0) : Float(max(-0.65, min(0.65, turn / max(1.0 / 120, dt) * 0.18)))
-        let blend = Float(dt > 0 ? 1 - exp(-min(dt, 0.25) * 14) : 1)
+        let blend = Float(dt > 0 && !reduceMotion ? 1 - exp(-min(dt, 0.25) * 14) : 1)
         steeringAngle += (target - steeringAngle) * blend
         steering.orientation = simd_quatf(angle: steeringAngle, axis: [0, 0, 1])
         let speed = Float(max(0, min(1, racer.speed / 600)))
