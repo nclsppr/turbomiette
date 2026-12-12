@@ -15,8 +15,8 @@
     <header class="mast">
       <img class="brand" src="./art/title.webp" alt="Turbo Miette" width="640" height="480">
       <h1>Le garage</h1>
-      <button id="profile-button" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-1a8 7 0 0 1 16 0v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Profils et options</span></button>
-      <button id="help" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10q4 0 5 10c.5 4-2 5-6 0H8c-4 5-6.5 4-6 0Q3 6 7 6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg><span>Commandes</span></button>
+      <button aria-label="Profils et options" id="profile-button" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-1a8 7 0 0 1 16 0v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Profils et options</span></button>
+      <button aria-label="Commandes" id="help" class="outline" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10q4 0 5 10c.5 4-2 5-6 0H8c-4 5-6.5 4-6 0Q3 6 7 6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg><span>Commandes</span></button>
       <button id="language" type="button" class="outline">English</button>
     </header>
     <div class="grid">
@@ -28,22 +28,13 @@
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><g id="zoom-symbol"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></g></svg>
             </button>
           </div>
-          <div class="stage-label"><span id="stage-number">Circuit 01</span></div>
+          <div class="stage-label"><span id="stage-number">Circuit</span></div>
           <div class="track-caption">
             <h2 id="track-name">Tartines en cavale</h2>
             <p id="track-place">La table de la cuisine</p>
-            <svg id="route-map" viewBox="0 0 144 98" fill="none" aria-hidden="true">
-              <path class="route-bottom"/><path class="route-top"/><circle r="6"/>
-            </svg>
           </div>
         </div>
         <div id="tracks" class="tracks" aria-label="Circuit"></div>
-        <div id="progress-strip">
-          <button type="button" id="season-button">
-            <span><small>Saison 01</small><strong>Coupe des flocons</strong></span>
-            <b id="season-score">0 / 3</b>
-          </button>
-        </div>
       </section>
       <section class="setup" aria-labelledby="pilot-name">
         <div class="pilot-head">
@@ -60,9 +51,12 @@
         </div>
         <div id="drivers" class="drivers" aria-label="Choisir le pilote"></div>
         <form id="config">
-          <label for="mode">Épreuve</label>
-          <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="season">Coupe des flocons</option><option value="special">Épreuve spéciale</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
+          <div class="event">
+            <label for="mode">Épreuve</label>
+            <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="season">Coupe des flocons</option><option value="special">Épreuve spéciale</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
+          </div>
           <p id="mode-rule">Remporte trois manches pour gagner la coupe.</p>
+          <div class="options"><label id="duel-option"><input id="duel" type="checkbox"> À deux sur cet écran</label><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>
           <div id="grand-prix"></div>
           <fieldset id="duel-setup" hidden>
             <legend>Vue aérienne partagée</legend>
@@ -84,12 +78,14 @@
             <p id="duel-help"></p>
             <p id="duel-size" role="status" hidden>Passe en paysage ou agrandis la fenêtre pour voir les deux joueurs.</p>
           </fieldset>
-          <div class="selects"><div><label for="difficulty">Difficulté</label>
+          <details id="race-options">
+            <summary>Réglages</summary>
+            <div class="selects"><div><label for="difficulty">Difficulté</label>
             <select id="difficulty"><option value="picnic">Tartine tranquille</option><option value="espresso">Café serré</option></select></div>
             <div><label for="view">Caméra</label><select id="view"><option value="overhead">Vue aérienne</option><option value="cockpit">Vue pilote</option></select></div></div>
-          <div class="options"><label class="duel-toggle" id="duel-option"><input id="duel" type="checkbox"> Duel local à deux</label><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>
+            <button id="online-board" type="button" class="outline"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5c0 4-2 7-5 7s-5-3-5-7ZM7 5H3c0 4 1 6 5 6m9-6h4c0 4-1 6-5 6M12 15v5m-4 1h8"/></svg><span>Classement du circuit</span></button>
+          </details>
           <button id="go" class="primary" type="submit" disabled>Chargement…</button>
-          <button id="online-board" type="button" class="outline"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5c0 4-2 7-5 7s-5-3-5-7ZM7 5H3c0 4 1 6 5 6m9-6h4c0 4-1 6-5 6M12 15v5m-4 1h8"/></svg><span>Classement du circuit</span></button>
           <p id="status" role="status" hidden></p>
         </form>
       </section>
@@ -103,7 +99,7 @@
     <canvas id="screen" aria-label="Circuit 3D" tabindex="0"></canvas>
     <div class="hud">
       <div class="player-hud" id="first-hud">
-        <div class="timing"><b id="hud-player" hidden>J1</b><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate"><span id="gate-arrow" aria-hidden="true">↑</span><span id="hud-gate"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
+        <div class="timing"><b id="hud-player" hidden>J1</b><strong id="hud-rank"></strong><span id="hud-lap"></span><span class="next-gate"><svg id="gate-arrow" aria-hidden="true" viewBox="0 0 20 20"><path fill="currentColor" d="M10 1 19 18 10 14 1 18Z"/></svg><span id="hud-gate"></span></span><time id="hud-time">0:00.0</time><span id="hud-delta"></span></div>
         <div class="boost-meter"><span>Turbo</span><span id="boost-state">En attente</span><b id="boost-percent">100 %</b>
           <span class="boost-track"><span id="boost-fill"></span></span>
           <meter id="meter" aria-label="Réserve de turbo" min="0" max="1" value="1">100 %</meter></div>

@@ -1,13 +1,9 @@
-#config #online-board { display:block; width:100%; margin-top:12px; }
-.gp-strip, .gp-heading, .gp-chapter { display:flex; align-items:center; gap:12px; }
-.gp-strip { background:#131936; color:var(--paper); justify-content:space-between; padding:14px 18px; border-top:2px solid #536799; }
-.gp-strip small,.gp-chapter small,.gp-score small { display:block; font-size:.8rem; font-weight:750; }
-.gp-strip small { color:#b5dfff; }
-.gp-strip strong,.gp-chapter strong { display:block; font-size:clamp(1rem,1.65vw,1.3rem); font-weight:900; letter-spacing:-.03em; }
-.gp-jump,.gp-button { display:block; border:2px solid var(--ink); border-radius:11px; background:#fffef9; color:var(--ink); padding:9px 12px; min-height:44px; font-size:.95rem; line-height:1.26; font-weight:800; }
-.gp-jump,.gp-tabs [aria-pressed=true],.resume-cup { background:var(--yellow); box-shadow:0 3px 0 var(--ink); }
-.gp-jump { white-space:nowrap; border-color:var(--paper); }
-.gp-button:hover,.gp-jump:hover { background:#fff2b0; }
+.gp-heading, .gp-chapter { display:flex; align-items:center; gap:12px; }
+.gp-chapter small,.gp-score small { display:block; font-size:.8rem; font-weight:750; }
+.gp-chapter strong { display:block; font-size:clamp(1rem,1.65vw,1.3rem); font-weight:900; letter-spacing:-.03em; }
+.gp-button { display:block; border:2px solid var(--ink); border-radius:11px; background:#fffef9; color:var(--ink); padding:9px 12px; min-height:44px; font-size:.95rem; line-height:1.26; font-weight:800; }
+.gp-tabs [aria-pressed=true],.resume-cup { background:var(--yellow); box-shadow:0 3px 0 var(--ink); }
+.gp-button:hover { background:#fff2b0; }
 #grand-prix:not(:empty),.gp-summary { border-top:2px dashed #c0ae85; padding-block:10px; margin-block:8px; }
 #grand-prix p,.gp-summary p,.gp-drawer p,.workshop p,.gp-clip p { font-size:.9rem; line-height:1.35; margin:5px 0; }
 #grand-prix .gp-button,.gp-week .gp-button,.resume-cup,.gp-clip input { width:100%; margin-top:6px; }
@@ -37,8 +33,7 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
 @media (max-width:640px) {
   #grand-prix-hud { top:max(96px,calc(env(safe-area-inset-top) + 90px)); font-size:.8rem; padding:6px 8px; }
   #race[data-camera=cockpit] #grand-prix-hud { top:max(142px,calc(env(safe-area-inset-top) + 136px)); }
-  .gp-strip { padding:12px 10px; }
-  .gp-jump,.gp-tabs button { padding:8px; }
+  .gp-tabs button { padding:8px; }
 }
 @media (max-height:480px) and (min-width:641px) {
   #grand-prix-hud, #race[data-camera=cockpit] #grand-prix-hud { top:64px; left:50%; transform:translateX(-50%); max-width:40vw; font-size:.78rem; padding:5px 8px; }

@@ -48,11 +48,11 @@ try {
   assert.match(await dialog.textContent(),/Applause required/);
   await page.keyboard.press('Escape');
   await page.selectOption('#mode','special');
-  assert.match(await page.textContent('#grand-prix'),/Bucket Express/);
+  assert.match(await page.textContent('#track-name'),/Bucket Express/);
   await page.click('#language');
   assert.equal(await page.textContent('#go'),'Prendre le départ');
   assert.equal(await page.inputValue('#mode'),'special');
-  assert.match(await page.textContent('#grand-prix'),/Seau express/);
+  assert.match(await page.textContent('#track-name'),/Seau express/);
   await page.click('#language');
   await page.reload();
   await page.waitForSelector('#go:enabled');

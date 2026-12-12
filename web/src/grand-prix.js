@@ -1,5 +1,5 @@
 import {tr} from './i18n.js';
-import {achievements, awardNotices, honours, seasonPanel, vehicleKits} from './studio.js';
+import {achievements, awardNotices, honours, vehicleKits} from './studio.js';
 import './studio.css';
 import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
 import {raceSettings, preferences} from './race-settings.js';
@@ -57,10 +57,9 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
   const challenges=localChallenges(catalog);
   const drawer=tag('dialog',null,'gp-drawer');
   drawer.setAttribute('aria-labelledby','profile-title');
+  drawer.setAttribute('closedby','any');
   document.body.append(drawer);
   const settings = raceSettings();
-  const quick=tag('div',null,'gp-strip');
-  byId('progress-strip').prepend(quick);
   let current={}, session, pendingGrid;
   function warning() {
     if (isDemo) return 'Démonstration · aucun résultat enregistré.';
@@ -84,17 +83,6 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     const chapter=chapters.find(c=>c.trackID===course);
     const racer=driver(config.driver);
     if(racer)kits.update(owner,p,racer);
-    byId('season-score').textContent=p.stages.length+' / '+catalog.season.stages.length;
-    const banner=tag('div');
-    banner.append(tag('small',profileNames[owner] + '  /  '+titleOf(p.medals.length)),
-      tag('strong','Grand Prix des Miettes'));
-    const jump=button('★ '+p.medals.length+' / 18',()=>{
-      if(mode==='grandPrix') openProfiles();
-      else selectChapter(chapters.find(c=>scores(c,p.medals)!=='★★★')?.trackID ?? course);
-    },'gp-jump');
-    jump.setAttribute('aria-label','Grand Prix des Miettes · '+p.medals.length+' étoiles sur 18');
-    quick.hidden=!chapters.length;
-    quick.replaceChildren(banner,jump);
     panel.replaceChildren();
     if (mode==='grandPrix' && chapter) {
       const row=tag('div',null,'gp-chapter');
@@ -106,7 +94,13 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       row.append(thumb,info);
       panel.append(row,text(chapter.brief),objectives(chapter,p.medals));
     }
-    if (['season','special'].includes(mode)) panel.append(seasonPanel(catalog.season,config,p,chooseTrack));
+    if (mode==='season' || mode==='special') {
+      if (mode==='season') panel.append(text(catalog.season.brief),
+        tag('small','Trois manches en une session. Les succès sont enregistrés à chaque arrivée.'));
+      for (const button of byId('tracks').children) {
+        button.classList.toggle('completed',p.stages.includes(button.dataset.course));
+      }
+    }
     const saved=p.series[mode];
     if (saved && !isDemo) panel.append(resumeButton(saved));
     if (duel) panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
@@ -154,6 +148,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       text('★ '+p.medals.length+'/18   ·   '+p.podiums+' podiums   ·   '+p.cups+' coupes'));
     const next=titles.find(([n])=>n>p.medals.length);
     if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
+    score.append(text('Coupe des flocons · '+p.stages.length+' / '+catalog.season.stages.length));
     drawer.append(score,honours(p),settings);
     if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
       drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));

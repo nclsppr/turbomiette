@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createEngine } from '../src/engine.js';
+import { createEngine, supportsDuel } from '../src/engine.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const native = spawnSync(process.env.NATIVE_SWIFT || 'swift', ['run', '-j', '2', '--package-path', root, '-c', 'release', 'RaceBridge', '--replay'], { encoding: 'utf8' });
@@ -13,7 +13,34 @@ const engine = await createEngine(await readFile(new URL('../public/runtime/race
 assert.equal(engine.catalog.drivers.length, 8);
 assert.equal(engine.ghostKey('garage-workshop', 'lola', 'picnic'), 'turbo-miette.ghost.v3.garage-workshop.lola.picnic');
 assert.equal(engine.ghostKey('breakfast', 'lola', 'picnic'), 'turbo-miette.ghost.v2.breakfast.lola.picnic');
+engine.start({ seed: 42 });
+assert.equal(engine.step(0).difficulty, 'picnic');
+assert.equal(engine.ghostKey('breakfast', 'lola'), engine.ghostKey('breakfast', 'lola', 'picnic'));
+assert.deepEqual(engine.catalog.modes.filter(supportsDuel).sort(), ['championship', 'freeLaps', 'houseCup', 'promenadeCup']);
+for (const difficulty of ['espresso', 'spicy']) {
+  engine.start({ difficulty, seed: 42 });
+  assert.equal(engine.step(0).difficulty, 'spicy');
+  assert.equal(engine.ghostKey('breakfast', 'lola', difficulty), 'turbo-miette.ghost.v2.breakfast.lola.spicy');
+}
+for (const difficulty of ['unknown', null]) {
+  assert.throws(() => engine.start({ difficulty }));
+  assert.throws(() => engine.ghostKey('breakfast', 'lola', difficulty));
+}
 assert.equal(engine.catalog.tracks.length, references.length);
+// The demo knows the route. A new player only sees the arrow. Can they follow
+// it over the kitchen ruler and through every gate without steering help?
+for (const {id:track} of engine.catalog.tracks) {
+  engine.start({track, seed:42});
+  let car = engine.step(0).racers[0];
+  for (let tick = 0; tick < 930 && !car.laps; tick++) {
+    const angle = car.guideHeading - car.heading;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const steering = Math.max(-1, Math.min(1, 2.3 * turn));
+    car = engine.step(.1, {steering}).racers[0];
+  }
+  assert.equal(car.laps, 1, track + ' first lap following the arrow');
+}
+
 for (const reference of references) {
   const track = engine.catalog.tracks[reference.track].id;
   engine.start({ track, driver: 'lola', seed: 42 });

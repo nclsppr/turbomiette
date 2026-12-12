@@ -87,7 +87,7 @@ try {
   assert.ok(requests.some(r=>r.includes('/tracks/unicorn-bedroom.glb')));
   await capture('reprise');
   await back();
-  await page.locator('.gp-jump').click();
+  await page.selectOption('#mode','grandPrix');
   await page.locator('#go').click();
   await page.locator('#grand-prix-hud').waitFor();
   assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);

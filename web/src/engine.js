@@ -4,6 +4,17 @@ const phases = ['countdown', 'racing', 'finishing', 'roundOver', 'finished'];
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
+export function supportsDuel(mode) {
+  return ['championship', 'houseCup', 'promenadeCup', 'freeLaps'].includes(mode);
+}
+
+function difficultyIndex(difficulty) {
+  if (difficulty === 'picnic') return 0;
+  // The garage stores "espresso", while replays and standings use "spicy".
+  if (difficulty === 'espresso' || difficulty === 'spicy') return 1;
+  throw new Error('Cette configuration de course est inconnue.');
+}
+
 // WASI provides Swift's standard runtime services. No user files or network are exposed.
 export async function createEngine(source) {
   const wasi = new WASI([], [], [new Fd(), new Fd(), new Fd()]);
@@ -36,9 +47,9 @@ export async function createEngine(source) {
       result.finishTime ??= null;
     }
   }
-  function ghostKey(track, driver, difficulty) {
+  function ghostKey(track, driver, difficulty = 'picnic') {
     return readJSON(api.tm_ghost_key(catalog.tracks.findIndex(t => t.id === track),
-      catalog.drivers.findIndex(d => d.id === driver), difficulty === 'picnic' ? 0 : 1));
+      catalog.drivers.findIndex(d => d.id === driver), difficultyIndex(difficulty)));
   }
   function writeInput(record) {
     if (typeof record !== 'string' || record.length > 4 * 1024 * 1024) return false;
@@ -53,6 +64,7 @@ export async function createEngine(source) {
   }
   function start({ track = 'breakfast', driver = 'lola', secondDriver, difficulty = 'picnic',
     mode = 'championship', seed, ghost, resume, bodyKit, specialStageID } = {}) {
+    const level = difficultyIndex(difficulty);
     kit = ['raid','sprint'].includes(bodyKit) ? bodyKit : undefined;
     if (mode === 'special' && specialStageID != null) track = stages.get(specialStageID)?.trackID;
     if (resume != null) {
@@ -67,12 +79,12 @@ export async function createEngine(source) {
     if (trackIndex < 0 || driverIndex < 0 || !modes.includes(mode) || (secondDriver != null && !secondSlot)) {
       throw new Error('Cette configuration de course est inconnue.');
     }
-    if (secondSlot && (['timeTrial','grandPrix','special','season'].includes(mode) || !api.tm_resume)) {
+    if (secondSlot && (!supportsDuel(mode) || !api.tm_resume)) {
       throw new Error('Le duel est indisponible pour cette épreuve.');
     }
     if (mode === 'timeTrial' && ghost) writeInput(ghost);
     const raceSeed = seed ?? globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
-    if (!api.tm_start(trackIndex, driverIndex, difficulty === 'picnic' ? 0 : 1, modes.indexOf(mode), raceSeed, secondSlot)) {
+    if (!api.tm_start(trackIndex, driverIndex, level, modes.indexOf(mode), raceSeed, secondSlot)) {
       throw new Error('Impossible de préparer cette course.');
     }
     metaPhase = null;
@@ -110,7 +122,8 @@ export async function createEngine(source) {
       const playerIndex = i === 0 || (i === 1 && meta.duel) ? i : null;
       const tires = playerIndex == null ? null : {cutoff:data[soundIndex+i*2] ?? 400, volume:data[soundIndex+i*2+1] ?? 0};
       const events = i === 0 ? data[20] : playerIndex === 1 ? data[soundIndex+4] : 0;
-      return { bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
+      const guideHeading = playerIndex == null ? null : data[soundIndex + 5 + playerIndex];
+      return { guideHeading, bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
         name: drivers.get(driverID).name, color: drivers.get(driverID).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],

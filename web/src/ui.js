@@ -1,8 +1,9 @@
+import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import {circuitArtwork, crewArtwork, crewGallery, showCrew, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, showCrew, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, tune, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -29,6 +30,7 @@ const rules = {
 const keys = new Set(), pointers = new Map();
 let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
+let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
 byId('track-image').src = circuitArtwork(trackID);
 byId('vehicle-image').src = crewArtwork(driverID);
@@ -64,6 +66,7 @@ function paragraph(text) {
 }
 function showPanel(kind, title, content, actions) {
   if (!panel.open) focusTrigger = document.activeElement;
+  panel.setAttribute('closedby', racing ? 'closerequest' : 'any');
   panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').textContent = title;
   byId('panel-body').replaceChildren(...content);
@@ -74,6 +77,7 @@ function showPanel(kind, title, content, actions) {
 }
 function closePanel() {
   if (panel.open) panel.close();
+  if (modalKind === 'help' && duel.checked) updateDuel();
   modalKind = null;
   if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
 }
@@ -102,8 +106,8 @@ function config() {
   return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
     duel:duel.checked, secondDriver:duel.checked ? secondDriver.value : null};
 }
-function updateDuel() {
-  const soloOnly = ['timeTrial','grandPrix','season','special'].includes(byId('mode').value);
+function syncPlayers() {
+  const soloOnly = !supportsDuel(byId('mode').value);
   if (soloOnly) duel.checked = false;
   byId('duel-option').hidden = soloOnly;
   duel.disabled = soloOnly;
@@ -122,18 +126,16 @@ function updateDuel() {
   byId('duel-help').textContent = instructions.join('\n');
   byId('duel-size').hidden = duelSpace.matches;
   if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
+}
+function updateDuel() {
+  syncPlayers();
   campaign?.garage(config());
 }
 function chooseTrack(id) {
-  if (!catalog?.tracks.some(t => t.id === id)) return;
+  const course = courses.find(c => c.trackID === id);
+  if (!course) return;
   trackID = id;
-  const track = catalog.tracks.find(t => t.id === id);
-  const seasonal = ['season','special'].includes(byId('mode').value);
-  const stage = seasonal && catalog.season.stages.find(s=>s.trackID===id);
-  if (stage && byId('mode').value==='special') store('special-track',id);
-  byId('track-image').alt = catalog.artworkDescriptions[stage?.id ?? id];
-  previewCircuit(track,stage?catalog.season.stages.indexOf(stage):catalog.tracks.indexOf(track),stage || null);
-  byId('online-board').hidden=seasonal;
+  previewCircuit(course, catalog.artworkDescriptions[course.id]);
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   campaign?.garage(config());
 }
@@ -162,38 +164,41 @@ function changeMode() {
   // The garage is interactive while the engine and its catalog are downloading.
   // populate() reapplies the latest selection when the track buttons exist.
   if (!catalog) return;
-  updateDuel();
   const itinerary = catalog.cups[mode];
-  const seasonal = ['season','special'].includes(mode);
-  const stages = catalog.season?.stages ?? [];
-  const remembered = pref('track','breakfast');
-  for (const b of byId('tracks').children) {
-    const stage = seasonal ? stages.find(s=>s.trackID===b.dataset.id) : null;
-    b.disabled = !!itinerary || mode==='season' || (seasonal && !stage);
-    // Buttons keep the base track ID for saved choices, but each route has its own map.
-    const image = b.querySelector('img');
-    const source = circuitArtwork(stage?.id ?? b.dataset.id);
-    if (image.src !== source) image.src = source;
-  }
-  const specialTrack=pref('special-track',remembered);
-  const stage = mode==='special' && stages.find(s=>s.trackID===specialTrack) || stages[0];
-  const fallback=catalog.tracks.some(t=>t.id===remembered)?remembered:catalog.tracks[0].id;
-  chooseTrack(seasonal ? stage.trackID : (itinerary?.[0] ?? fallback));
+  const seasonal = mode === 'season' || mode === 'special';
+  const fixed = !!itinerary || mode === 'season';
+  const key = mode === 'special' ? 'special-track' : 'track';
+  const tracks = itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
+  courses = seasonal ? catalog.season.stages.map(stage => ({
+    ...stage, name:stage.title, subtitle:stage.brief
+  })) : tracks.map(track => ({...track, trackID:track.id}));
+  byId('online-board').hidden = seasonal;
+  byId('tracks').replaceChildren(...courses.map(course => {
+    const b = makeButton('', () => {
+      store(key, course.trackID);
+      chooseTrack(course.trackID);
+    });
+    b.disabled = fixed;
+    b.dataset.id = course.trackID;
+    b.dataset.course = course.id;
+    b.setAttribute('aria-label', course.name);
+    const image = new Image();
+    image.alt = '';
+    image.src = circuitArtwork(course.id);
+    const label = document.createElement('span');
+    label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
+    b.append(image, label);
+    return b;
+  }));
+  const remembered = pref(key, pref('track','breakfast'));
+  const selected = !fixed && courses.find(c => c.trackID === remembered);
+  syncPlayers();
+  chooseTrack((selected || courses[0]).trackID);
 }
 function populate() {
-  for (const t of catalog.tracks) {
-    const b = makeButton(trackLabels[t.id] || t.name, () => { chooseTrack(t.id); if(byId('mode').value!=='special') store('track', t.id); });
-    const image=document.createElement('img');image.alt='';
-    const name=document.createElement('span');name.textContent=b.textContent;
-    b.replaceChildren(image,name);
-    b.dataset.id = t.id; b.setAttribute('aria-label', t.name); byId('tracks').append(b);
-  }
   for (const d of catalog.drivers) {
     secondDriver.add(new Option(d.name,d.id));
-    const b = makeButton('', () => chooseDriver(d.id));
-    b.setAttribute('aria-label', d.name); b.title = d.name; b.dataset.id = d.id;
-    const img = document.createElement('img'); img.src = './art/' + d.id + '.webp'; img.alt = '';
-    b.append(img); byId('drivers').append(b);
+    byId('drivers').append(driverPortrait(d, () => chooseDriver(d.id)));
   }
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
@@ -348,11 +353,8 @@ function renderHud(s,index) {
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   const courseTarget = finishResult ? 'Arrivé' : (car.missedCheckpoint ? 'Porte manquée · ' : '') + (car.nextGate ? 'Porte ' + car.nextGate : 'Arrivée');
   field('hud-gate').textContent = tr(car.falling ? 'Chute !' : car.rescueMark ? 'Retour en piste' : courseTarget);
-  const circuit = s.seasonTrack ?? catalog.tracks.find(track => track.id === s.track);
-  const target = car.nextGate ? circuit.checkpoints[car.nextGate - 1] : circuit.finish;
-  const dx = target.x - car.x, dy = target.y - car.y;
-  const angle = s.cameraMode === 'cockpit' ? car.heading - Math.atan2(dy, dx) : Math.atan2(dx, dy);
-  field('gate-arrow').style.visibility = finishResult ? 'hidden' : '';
+  const angle = (s.cameraMode === 'cockpit' ? car.heading : Math.PI / 2) - car.guideHeading;
+  field('gate-arrow').style.visibility = finishResult || !Number.isFinite(angle) ? 'hidden' : '';
   field('gate-arrow').style.transform = 'rotate(' + angle + 'rad)';
   field('hud-time').textContent = timeText(finishResult?.finishTime ?? s.roundTime);
   field('hud-delta').textContent = trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '';
@@ -579,7 +581,7 @@ byId('help').onclick=()=>showPanel('help','Les commandes',[
   byId('difficulty').value='picnic';
   start(false,null,false,true);
 }],['Retour au garage',closePanel]]);
-byId('mode').addEventListener('change',()=>{store('mode',byId('mode').value);changeMode();});
+byId('mode').addEventListener('change',changeMode);
 for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
 duel.addEventListener('change',updateDuel);
@@ -595,10 +597,6 @@ duelSpace.addEventListener('change',()=>{
   if (modalKind === 'pause') showPause();
   else if (!duelSpace.matches) pauseRace();
 });
-byId('season-button').onclick=()=>{
-  byId('mode').value='season';byId('mode').dispatchEvent(new Event('change'));
-  byId('go').focus({preventScroll:true});
-};
 byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
   try {
