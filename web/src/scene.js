@@ -1,5 +1,6 @@
 import { gameAssetURL } from './asset-url.js';
 import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
+import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
 import { updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
@@ -213,7 +214,6 @@ function prefetchTrack(id) {
 export async function makeRaceRenderer(canvas) {
   const query = new URLSearchParams(location.search);
   const forceWebGL = query.get('renderer') === 'webgl2';
-  let lightProfile = query.get('quality') === 'low';
   const renderer = new T.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL,
     powerPreference: 'high-performance' });
   await renderer.init();
@@ -233,20 +233,16 @@ export async function makeRaceRenderer(canvas) {
   const gpuName = gpuInfo ? gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL) : adapter?.description;
   const software = adapter?.isFallbackAdapter === true ||
     /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(gpuName || '');
-  if (software) lightProfile = true;
+  const quality = renderQuality({deviceRatio: devicePixelRatio, mobile: matchMedia('(pointer:coarse)').matches,
+    low: query.get('quality') === 'low', software});
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .98;
-  renderer.shadowMap.enabled = !lightProfile;
   renderer.shadowMap.type = T.PCFShadowMap;
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   const perspective = new T.PerspectiveCamera(72, 1, .015, 90);
   const overview = new OverviewCamera();
   let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
-  let slowSeconds = 0, pixelRatio = 1;
-  const mobile = matchMedia('(pointer:coarse)').matches;
-  const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.45 : 1.7);
-  pixelRatio = software ? Math.min(.6, maxRatio) : lightProfile ? Math.min(1, maxRatio) : maxRatio;
-  renderer.setPixelRatio(pixelRatio);
+  renderer.setPixelRatio(quality.ratio);
   const look = new T.Vector3();
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
@@ -271,6 +267,9 @@ export async function makeRaceRenderer(canvas) {
   }
   async function load(state,catalog) {
     clear();
+    quality.startRace();
+    const lightProfile = quality.light;
+    renderer.shadowMap.enabled = !lightProfile;
     const generation = version;
     if (state.duel) mode = 'overhead';
     const original = catalog?.tracks.find(t=>t.id===state.track);
@@ -387,7 +386,7 @@ export async function makeRaceRenderer(canvas) {
     if (mode === 'cockpit' && race && !race.cockpit && !race.cockpitPending) {
       race.cockpitPending = true;
       return loader.loadAsync(files('cockpits/' + race.player + '.glb')).then(async gltf => {
-        await simplifyModel(gltf.scene,lightProfile);
+        await simplifyModel(gltf.scene,quality.light);
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
         race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
@@ -441,27 +440,20 @@ export async function makeRaceRenderer(canvas) {
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
       updateCockpit(gauges, c, player, reduced, input.steering);
     }
-    current.scenery(dt,reduced,lightProfile,driverView?c.eye:null);
+    current.scenery(dt,reduced,quality.light,driverView?c.eye:null);
     current.course(state,driverView);
-    current.effects(state,input,dt,height,driverView,reduced,lightProfile);
+    current.effects(state,input,dt,height,driverView,reduced,quality.light);
     if (state.phase === 'roundOver' && current.nextTrack) {
       current.prefetch = prefetchTrack(current.nextTrack);
       current.nextTrack = null;
     }
-    const threshold = pixelRatio > .8 ? 1 / 41 : 1 / 27;
-    if (dt > threshold) slowSeconds += Math.min(dt, .1);
-    else slowSeconds = Math.max(0, slowSeconds - dt * .7);
-    if (slowSeconds > 2) {
-      slowSeconds = 0;
-      if (pixelRatio > .8) {
-        pixelRatio = Math.max(.8, pixelRatio * .85);
-        renderer.setPixelRatio(pixelRatio);
-      } else if (!lightProfile) {
-        lightProfile = true;
-        keyLight.castShadow = false;
-        if(current.floorLight)current.floorLight.material.opacity=1;
-        renderer.shadowMap.enabled = false;
-      }
+    const ratio = quality.ratio;
+    quality.sample(dt, performance.now(), !document.hidden && !state.paused);
+    if (ratio !== quality.ratio) renderer.setPixelRatio(quality.ratio);
+    if (quality.light && renderer.shadowMap.enabled) {
+      keyLight.castShadow = false;
+      if (current.floorLight) current.floorLight.material.opacity = 1;
+      renderer.shadowMap.enabled = false;
     }
     // Resizing the drawing buffer clears it. Draw after applying any resolution change.
     renderer.render(scene, driverView ? perspective : overview);

@@ -8,6 +8,8 @@ En local, neutraliser le transfert WebGL des seuls `ImageBitmap` reproduit ces d
 
 Le [test de course Chromium](../../web/scripts/qualify-studio.mjs) simule les transferts vides sur le chemin WebGL d’Apple et vérifie les images externes, les images intégrées et le passage tardif au cockpit. Sur le site déployé, le [contrôle Safari](../../scripts/qualify-safari-frames.py) vérifie dans `rendered-views.json` au moins huit zones chaudes par vue et 4 % de rose dans la bande du tableau de bord. Un avertissement et le champ `palettePass` distinguent cette mesure visuelle du résultat de la course. Ces seuils concernent uniquement le départ en cuisine avec Lola.
 
+Sur le site publié en [3e28b0e](https://github.com/nclsppr/turbomiette/actions/runs/49022539351), les captures WebGL 2 de Safari 27.0.1 sur Mac passent toutes deux le contrôle. Elles comptent 69 zones chaudes sur 96 du dessus et 32 au volant. Le rose du tableau de bord occupe 21,29 % de la bande. Les [courses publiées dans Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49022539425) portent sur cette même révision. Ces contrôles ne couvrent ni iOS ni tvOS.
+
 ## Simulation
 
 Le même conducteur prend des décisions à 60 Hz pour les deux versions de la simulation à 120 Hz. Le test rejoue les trois circuits avec Lola, la graine 42 et trois adversaires. Il compare les positions au début de la course, chaque changement de porte et de tour pour les quatre voitures, leur ordre d’arrivée et leurs temps à une image de 60 Hz près. Il recommence avec quatre affichages par seconde pour vérifier que les décisions du conducteur restent identiques. La Coupe de la maison et les records du contre-la-montre ont leurs propres replays. [Test reproductible](../../web/scripts/test-engine.mjs)

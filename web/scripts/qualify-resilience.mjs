@@ -125,6 +125,8 @@ try {
   assert.deepEqual(modes, ['overhead', 'cockpit', 'overhead']);
   console.log('Cockpit failure, fallback, retry and first-frame HUD passed');
 
+  // Reduced motion keeps the full finish path accessible without autoplay.
+  await page.emulateMedia({reducedMotion:'reduce'});
   const advance = page.getByRole('button',{name:'Manche suivante'});
   await advance.waitFor({timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
@@ -132,6 +134,38 @@ try {
   assert.equal(places.length, 1, JSON.stringify(places));
   assert.match(places[0], /^1ᵉʳ 0:36\.2$/);
   console.log('Official rank and clock unchanged until the podium', places[0]);
+  const summary = page.getByText('Revoir mon arrivée',{exact:true});
+  await summary.click();
+  const seek = page.getByRole('slider',{name:'Position dans l’extrait'});
+  await seek.waitFor();
+  const last = Number(await seek.getAttribute('max'));
+  assert.ok(last >= 2 && last < 95);
+  await page.waitForFunction(()=>{
+    const range=document.querySelector('.gp-transport input');
+    return range?.hasAttribute('aria-valuetext') && range.valueAsNumber===Number(range.max);
+  });
+  const playback=page.locator('.gp-transport button');
+  assert.ok(await playback.isHidden());
+  await seek.press('Home');
+  await seek.press('ArrowRight');
+  await pollInput();
+  assert.equal(await seek.inputValue(),'1');
+  assert.ok(await seek.getAttribute('aria-valuetext'));
+  await seek.press('End');
+  assert.equal(Number(await seek.inputValue()),last);
+  await summary.click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await summary.click();
+  await page.locator('.gp-transport').getByRole('button',{name:'Pause',exact:true}).waitFor();
+  await page.waitForFunction(()=>{
+    const range=document.querySelector('.gp-transport input');
+    return range.valueAsNumber>0 && range.valueAsNumber<Number(range.max);
+  });
+  await seek.press('Home');
+  await pollInput();
+  assert.equal(await seek.inputValue(),'0');
+  await summary.click();
+  console.log('Static finish path, keyboard seeking and playback interruption passed');
   const disconnectAtPodium = process.env.DISCONNECT_AT_PODIUM === '1';
   if (disconnectAtPodium) {
     await page.evaluate(() => { window.pads[1] = null; });
@@ -153,7 +187,13 @@ try {
   if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#signal').textContent(),'3');
-  await click('Reprendre');
+  if (disconnectAtPodium) {
+    // The next grid cannot resume with J1 unassigned. Pick the fallback
+    // explicitly, just as a player without a spare controller would.
+    assert.ok(await page.getByRole('button',{name:'Reprendre',exact:true}).isHidden());
+    await click('J1 · Utiliser le clavier ou le tactile');
+  } else await click('Reprendre');
+  await waitForResume();
   await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
   console.log(disconnectAtPodium ? 'Losing a pad on the podium preserved the next countdown'
     : 'Interruption during the second track load preserved the countdown');

@@ -58,6 +58,35 @@ const appleFile = name => name.replace(/\.glb$/,'.usdz');
 assert.deepEqual((await readdir(native)).sort(),released.map(appleFile).sort());
 const studioBytes = {};
 const glbJSON = bytes => JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+// Bounds in metres, Y up. Each swaying crown is packed relative to a
+// stationary hinge. Bound its entire arc, not just a particular movie frame.
+const clearances = {
+  'park-grove':   (lo,hi) => -hi[2] - 2.4,
+  'forest-grove': (lo,hi) => -hi[2] - 2.7,
+  'park-edge':    lo => lo[0] - 3.2,
+  // Include the south edge's projection into the overhead racing camera.
+  'forest-edge':  (lo,hi) => lo[2] - .268 * hi[1]
+};
+function checkWindClearance(doc,id) {
+  const pivot = doc.nodes.find(node => node.name === (id.endsWith('grove') ? 'LiveBreezeA' : 'LiveBreezeB'));
+  assert.ok(pivot?.children?.length && pivot.translation && !pivot.rotation && !pivot.scale && !pivot.matrix,id);
+  for (const child of pivot.children) {
+    const node = doc.nodes[child];
+    assert.ok(!node.rotation && !node.matrix && node.mesh != null,id);
+    for (const mesh of doc.meshes[node.mesh].primitives) {
+      const position = doc.accessors[mesh.attributes.POSITION];
+      const decode = v => v.map((value,i) => (node.translation?.[i] ?? 0) + value * (node.scale?.[i] ?? 1));
+      const min = decode(position.min), max = decode(position.max);
+      const radius = Math.hypot(...min.map((v,i) => Math.max(Math.abs(v), Math.abs(max[i]))));
+      // Each component moves by at most the sum of the arc lengths around
+      // the two axes (scenery-motion.js and RaceWorld.swift).
+      const travel = radius * (.012 + .028 * 1.32);
+      const lo = min.map((v,i) => pivot.translation[i] + v - travel);
+      const hi = max.map((v,i) => pivot.translation[i] + v + travel);
+      assert.ok(clearances[id](lo,hi) > 0, id+' canopy can obscure the track');
+    }
+  }
+}
 // The studio packer writes one unfiltered RGBA PNG, embedded in both
 // formats. Inspect its alpha after gltfpack, not just the source colours.
 function checkGlazing(doc, glb, usdz, id) {
@@ -104,6 +133,7 @@ for (const name of released) {
   assert.ok(doc.images.every(image=>image.bufferView!=null),name+' palette');
   const pivots = doc.nodes.filter(n=>n.name).map(n=>n.name);
   assert.deepEqual(pivots,entry.pivots);
+  if (clearances[id]) checkWindClearance(doc,id);
   assert.ok(pivots.includes('Body'),name);
   if (driver || id==='plush') assert.ok(pivots.includes('Head'),name);
   if (id==='malia') assert.ok(pivots.includes('Pampy'),name);

@@ -7,6 +7,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+from foliage import frond, tuft
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 
 parts = Set('park-edge')
@@ -42,15 +43,22 @@ def hummock(mat, p, a, b, h):
                      [p.lerp(crown, .68)+v*.75 for v in outline], [crown]])
 
 
-def crown(mat, p, r, h):
-    # Lobed, slightly leaning masses, with their widest part below the centre.
+def crown(shade, p, r, h, low=False):
+    """Round tops above smaller, darker hanging tufts along the lower forks."""
     phase = vary(0, tau)
-    offset = heading(phase)*r*.23
-    contour = [heading(t)*r*(1 + .11*cos(3*t + phase)) for t in angles(7 if r > 200 else 6)]
-    parts.loft(mat, [[p-Z*h]] + [
-        [p + offset*z + Z*h*z + v*k for v in contour]
-        for z, k in ((-.65, .76), (-.06, 1.07), (.68, .81))
-    ] + [[p+offset+Z*h]])
+    tuft(parts, greens[shade], p, (r,r*.95,h), phase, 8 if low else 7)
+    if low:
+        # Bring both low tufts around to the playing side of the tree.
+        inward = (centre-Vector((p.x,p.y,0))).normalized()
+        side = Z.cross(inward)
+        for i in (-1,1):
+            d = (inward*.69 + side*i).normalized()
+            p1 = p + d*r*.72 - Z*h*(.24+.15*i)
+            radius = r*(.54+.06*i)
+            tuft(parts, greens[shade if i < 0 else shade-1], p1,
+                 (radius, radius, h*.55), phase+i, 6)
+        frond(parts, p+inward*r*.54-Z*h*.59, inward, r*.82, -.79,
+              (greens[shade],greens[shade+1],greens[shade]))
 
 
 def tree(x, y, scale, phase, pivot=None):
@@ -69,13 +77,23 @@ def tree(x, y, scale, phase, pivot=None):
         parts.loft(pick(wood[1:]), [ring(at(i, j, k), X*r*scale, Y*r*scale, 6)
                                     for i,j,k,r in ((-16,0,h,50), (225*a,225*b,h+243,39),
                                                     (306*a,306*b,h+512,22))])
+    # Tapered bark ridges on the side of each trunk facing the sand.
+    inward = (centre-Vector((x,y,0))).normalized()
+    side = Z.cross(inward)
+    for sign in (-1, 0, 1):
+        normal = (inward+side*(sign*.76)).normalized()
+        cross = Z.cross(normal)
+        low = at(0,0,123)+normal*scale*87
+        high = at(-36,0,515)+normal*scale*63
+        parts.loft(wood[1], [[low-normal*scale*12], ring(low.lerp(high,.38),
+                    normal*scale*12,cross*scale*16,4), [high-normal*scale*5]])
     # Move the lobes together around the fork. The branch tips stay buried.
     with parts.pivot(pivot, at(0,0,655)) if pivot else nullcontext():
         for i, (a,b,z,r,h) in enumerate(((-312,51,1010,364,324), (289,-130,1090,349,370),
                                          (67,248,1126,330,342), (-16,-46,1395,419,460),
                                          (-152,-278,1295,245,219), (169,98,1593,214,220))):
-            crown(greens[pick((1,2,2,3)) if i < 3 else pick((2,3,3,4))],
-                  at(a,b,z), r*scale, h*scale*vary(.9, 1.15))
+            crown(pick((1,2,2,3)) if i < 3 else pick((2,3,3,4)),
+                  at(a,b,z), r*scale, h*scale*vary(.9, 1.15), low=i<3)
     hummock(greens[1], p, 407*scale, 315*scale, 56*scale)
 
 
@@ -92,9 +110,17 @@ def copse(x, y, radius):
     phase = vary(0, tau)
     for i, a in enumerate(angles(4)):
         size = radius*vary(.57, .83)
-        crown(greens[pick((1, 2, 3))], p+heading(a+phase)*radius+Z*size*.48,
-              size, size*(1.3 if i == 0 else .84))
-    crown(greens[pick((2, 3, 4))], p+Z*radius*.79, 1.1*radius, radius*vary(.85,1.23))
+        bud = p + heading(a+phase)*radius + Z*size*.48
+        tuft(parts, greens[pick((1,2,3))], bud, (size, size, size*(1.3 if i == 0 else .84)),
+             vary(0,tau), 6)
+    shade = pick((2,3,4))
+    core = p + Z*radius*.79
+    tuft(parts, greens[shade], core, (1.1*radius,radius,radius*vary(.85,1.23)),
+         vary(0,tau), 6)
+    if radius >= 242:
+        inward = (centre-Vector((x,y,0))).normalized()
+        frond(parts, core+(inward*.78+Z*.25)*radius, inward, radius*.94, -.2,
+              (greens[shade-1], greens[shade], greens[shade-1]))
 
 
 for place in ((-889,2379,275), (-1220,1932,320), (-730,514,209), (-701,-600,225),
@@ -102,6 +128,12 @@ for place in ((-889,2379,275), (-1220,1932,320), (-730,514,209), (-701,-600,225)
               (3845,-429,199), (4244,539,269), (4613,882,314), (3934,2278,226),
               (3607,2910,231), (2750,3302,206), (1680,3580,251), (-186,3266,207)):
     copse(*place)
+
+
+# No part of the new crowns may enter the sandbox's playable rectangle.
+for vertices,_ in parts.batches():
+    for x,y,z in vertices:
+        assert not (0 <= x <= 3200 and 0 <= y <= 2400), (x,y,z)
 
 
 def pinwheel(x, y, height, radius, rotation, rotor):

@@ -215,10 +215,8 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     if (warning()) content.push(text(warning()));
     else if (!saved && Object.hasOwn(cupNames,state.mode)) content.push(text('La sauvegarde a changé. La dernière version disponible a été conservée.'));
     else if (state.cupResume && state.phase==='roundOver') content.push(text('Manche enregistrée · reprends depuis le profil '+profileNames[owner]+'.'));
-    if (!preferences.calm && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const clip=replay.panel();
-      if(clip) content.push(clip);
-    }
+    const clip=replay.panel(preferences.calm);
+    if (clip) content.push(clip);
     garage(current);
   }
   return {garage,starting,onState,results,friendGhost:challenges.match,

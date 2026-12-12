@@ -57,6 +57,16 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  gilet: {track:room, eye:[8.38,3.88,-6.6], target:[7.3,.1,-9.2], fov:39},
+  couture: {track:room, eye:[6.65,1.38,-6.1], target:[7.28,.1,-9.3], fov:34},
+  pommier: {track:'sandbox-square', eye:[23.51,5.35,-13.2], target:[34.05,6.69,-13.3], fov:58},
+  maille: {track:room, eye:[7.3,6,-9.12], target:[7.3,.1,-9.3], fov:32},
+  verger: {track:'sandbox-square', eye:[9.8,5.25,-13.1], target:[14.6,6.63,-26.68], fov:51},
+  branche: {track:'sandbox-square', eye:[15.2,4.98,-21.65], target:[18.75,6.32,-26.48], fov:46},
+  chenes: {track:'forest-picnic', eye:[21,6,-17], target:[15,10,-38], fov:54},
+  perchoir: {track:'forest-picnic', eye:[7,3.2,-19.7], target:[1.75,6.6,-34], fov:40},
+  bouleaux: {track:'forest-picnic', eye:[16,6,-10], target:[44,8,-12.5], fov:42},
+  taillis: {track:'forest-picnic', eye:[23.6,1.12,-10.3], target:[24,2.3,.2], fov:39},
   ecorce: {track:garden, eye:[24.8,.34,-9.6], target:[21.2,.85,-12.48], fov:36},
   bosquet: {track:garden, eye:[8,4,-17], target:[-5,3,-21], fov:35},
   sapin: {track:garden, eye:[32,15,8.2], target:[21.2,6.28,-12.48], fov:39},
@@ -105,8 +115,8 @@ async function capture({driver,track='breakfast',eye,target,fov,span,width,heigh
       'unicorn-bedroom':['bed-unicorn','floor-unicorn','Toy train','rails','bedroom-details'],
       'garage-workshop':['Workshop tools','garage-details'],
       breakfast:['big-plate-pastry','second-plate-pastry','breakfast-details'],
-      'sandbox-square':['sand-bucket'],
-      'forest-picnic':['picnic-basket','pinecone-east','pinecone-west']
+      'sandbox-square':['sand-bucket','park-edge','park-grove'],
+      'forest-picnic':['picnic-basket','pinecone-east','pinecone-west','forest-edge','forest-grove']
     }[track] ?? [];
     for (const name of required) if (!scene.getObjectByName(name)) throw new Error('Missing model '+name);
   }
