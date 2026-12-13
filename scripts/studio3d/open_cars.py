@@ -5,7 +5,7 @@ stay in place. All brightwork here shares the crew's metal palette.
 """
 from math import cos, sin, tau
 
-from coachwork import bar, box, paint, solid
+from coachwork import bar, box, paint, shell, solid
 
 
 def collar(name, material, center, axis, sections, count=12):
@@ -17,6 +17,21 @@ def collar(name, material, center, axis, sections, count=12):
     unit = [u*cos(i*tau/count)+v*sin(i*tau/count) for i in range(count)]
     solid(name, material, [[origin+normal*x+d*radius for d in unit]
                            for x, radius in sections], capped=False)
+
+
+def tail_fittings(body, trim, chrome, lamp_x, height, spacing, plate_x):
+    # WorldArt.addTailLights places the lenses beyond the tapered end of
+    # the shell. Extend the body up to the backs of their dark bezels.
+    # Each lens is 58 mm across. Narrow the backing on the buggy so the
+    # original 77 mm plate is still the only overlap with its lamps.
+    frame_width = min(85, 2*spacing-58)
+    box('Number frame', trim, (plate_x+5, 0, 133), (13, frame_width, 43), 3)
+    for s in (-1, 1):
+        bar('Plate stud', chrome, (plate_x-2, s*31, 133), (plate_x-4, s*31, 133), 3.5, 6)
+        solid('Lamp fairing', body, [
+            [(lamp_x+dx, s*spacing+width*sin(i*tau/16), height+radius*cos(i*tau/16))
+             for i in range(16)]
+            for dx, width, radius in [(48, 31, 20), (11, 36, 23), (4, 34, 21)]])
 
 
 def pop_roadster(chrome, deep):
@@ -58,6 +73,21 @@ def pop_roadster(chrome, deep):
     bar('Megaphone end cap', pink, (-217, 65, 331), (-217, 73, 330), 18, 16)
     bar('Megaphone button', yellow, (-217, 72, 330), (-217, 76, 330), 10, 12)
 
+    tail_fittings(cyan, pink, chrome, -249, 150, 91, -268)
+    # Lola's helmet star, mounted between the horn mast and the roll hoop.
+    # The medallion sits just below the optional luggage rack.
+    badge = (-218, 0, 230)
+    collar('Star bezel', chrome, badge, (-1, 0, 0),
+           [(-8, 19), (-4, 24), (3, 24), (6, 21), (4, 19)], 20)
+    bar('Star enamel', pink, (-227, 0, 230), (-209, 0, 230), 20, 20)
+    points = [(r*sin(i*tau/10), r*cos(i*tau/10)) for i, r in enumerate([18, 8]*5)]
+    solid('Pop star', yellow, [
+        [(x, y*scale, 230+z*scale) for y, z in points]
+        for x, scale in [(-225, 1), (-229, 1), (-231, .86)]])
+    for s in (-1, 1):
+        bar('Star wing', chrome, (-216, s*15, 231), (-167, s*88, 246), 5, 8)
+        bar('Star piping', pink, (-216, s*15, 221), (-167, s*88, 236), 3, 7)
+
 
 def piment_gt(chrome, deep):
     alloy = paint('Gunmetal', '435379', .23, .58)
@@ -89,6 +119,21 @@ def piment_gt(chrome, deep):
                [(-24, 11), (-15, 20), (0, 24), (5, 23), (5, 20)], 16)
         bar('Lamp bracket', alloy, (241, 53*s, 129), (245, 90*s, 137), 6)
         bar('Roll hoop grip', cherry, (-169, 82*s, 259), (-171, 78*s, 321), 12, 12)
+
+    tail_fittings(cherry, alloy, chrome, -264, 132, 88, -279)
+    # The short swept spoiler from Rita's portrait curls into the shoulders
+    # of the hot rod. The narrower Sprint uprights start at 81 mm on Apple.
+    blade = [(-210, 214), (-217, 209), (-271, 217), (-276, 224),
+             (-272, 228), (-221, 221), (-213, 219)]
+    solid('Chilli tail', cherry, [
+        [(x+sweep, y, z-drop) for x, z in blade]
+        for y, sweep, drop in [(-79, 19, 32), (-75, 14, 13), (-66, 8, 3),
+                               (-50, 0, 0), (50, 0, 0), (66, 8, 3),
+                               (75, 14, 13), (79, 19, 32)]])
+    for s in (-1, 1):
+        bar('Wing post', alloy, (-228, s*56, 180), (-241, s*56, 216), 8)
+        bar('Wing foot', chrome, (-228, s*56, 185), (-232, s*56, 195), 11)
+    bar('Trailing edge', gold, (-273, -49, 226), (-273, 49, 226), 3)
 
 
 def buggy(chrome, deep):
@@ -128,6 +173,26 @@ def buggy(chrome, deep):
     box('Skid plate', blue, (221, 0, 96), (39, 93, 18), 6)
     for y in (-30, -10, 10, 30):
         box('Skid rib', chrome, (240, y, 95), (6, 6, 14), 1)
+
+    tail_fittings(blue, orange, chrome, -230, 134, 65, -245)
+    # A moulded bucket hugs the existing seat, clear of Gigi's turning head.
+    shell('Bucket seat', blue, [(-93, -54, 46, 10, 175), (-94, -62, 55, 11, 199),
+                                (-99, -68, 52, 12, 231), (-98, -74, 43, 9, 238)])
+    for s in (-1, 1):
+        box('Seat strap', orange, (-95, s*25, 212), (10, 13, 54), 3)
+        box('Buckle', chrome, (-100, s*25, 218), (6, 19, 13), 2)
+        box('Webbing', deep, (-103, s*25, 218), (2, 12, 5))
+        bar('Cage stay', blue, (-117, s*83, 293), (-197, s*66, 154), 7)
+        bar('Stay sleeve', orange, (-134, s*79, 264), (-149, s*76, 238), 9)
+    # An exposed, finned engine between the rear mudguards.
+    box('Motor', deep, (-162, 0, 175), (84, 92, 42), 7)
+    for x in range(-194, -126, 11):
+        bar('Cooling fin', chrome, (x, -40, 196), (x, 40, 196), 3, 6)
+    for s in (-1, 1):
+        box('Valve bank', orange, (-162, s*42, 191), (86, 14, 20), 3)
+    for z in (170, 178, 186):
+        bar('Cooling rib', blue, (-204, -30, z), (-204, 30, z), 2.5, 6)
+    box('Vent mount', blue, (-222, 0, 98), (32, 101, 32), 3)
 
 
 def build(driver):
