@@ -148,6 +148,100 @@ def window(x):
     cornice(point(x-178,3088,763),point(x+178,3088,763),36,17,12)
 
 
+def christmas_window(x):
+    """Paper silhouettes between the warm glazing (3108) and frame (3095)."""
+    def cutout(color, y, profile):
+        # Both windows share one stencil, reversed in the second pane.
+        facing = 1 if x > 0 else -1
+        edge = [point(x+facing*dx,y,h) for dx,h in profile]
+        normal = sum(a.x*b.z-a.z*b.x for a,b in zip(edge,edge[1:]+edge[:1]))
+        parts.tile(color,edge if normal>0 else edge[::-1])
+
+    for sign in sides:
+        for i,mat in enumerate((berry,scarlet,berry,scarlet)):
+            # Taper the folds to the brass tiebacks, then fan out again.
+            rows = []
+            for h,reach in [(427,49),(531,15),(577,21),(644,48),(696,82),(731,125)]:
+                width = reach/4
+                rows.append([point(x+sign*(143-(i+j)*width),3070+(j-.5)**2*26,h)
+                             for j in (0,.5,1)])
+            for a,b in zip(rows,rows[1:]):
+                for j in range(2):
+                    face = [a[j],a[j+1],b[j+1],b[j]]
+                    parts.tile(mat,face if sign<0 else face[::-1])
+        beam(gold,point(x+sign*119,3069,531),point(x+sign*143,3069,531),11,15)
+        nail(point(x+sign*120,3062,529),7,gold)
+        star(point(x+sign*45,3091,688),16,cedar)
+
+    # A spruce, its treetop and the cat watching it from the other side.
+    cutout(walnut,3104,[(-63,574),(-63,606),(-55,606),(-55,574)])
+    for i in range(3):
+        w = 42-i*9
+        h = 585+i*18
+        cutout((spruce,sage,wintergreen)[i],3103-i,
+               [(-59-w,h),(-59,h+32),(-59+w,h)])
+    star(point(x+(-59 if x>0 else 59),3098,651),10,scarlet)
+    cutout(walnut,3103,[(24,575),(27,592),(37,607),(49,611),
+                       (61,606),(70,592),(72,575)])
+    cutout(walnut,3102,[(25,627),(25,647),(38,636),(49,638),(58,636),
+                       (70,647),(70,622),(64,612),(51,606),(34,610),(26,617)])
+    cutout(berry,3100,[(30,601),(30,609),(65,609),(65,601)])
+    direction = 1 if x>0 else -1
+    for dx in (38,56):
+        # A wink from the west window. Keep the paper eyes slightly in
+        # front of the dark silhouette, even after mesh quantisation.
+        if x<0 and dx==56:
+            cutout(candle,3098,[(51,621),(56,625),(61,621),(56,623)])
+        else:
+            nail(point(x+direction*dx,3101,623),3,candle)
+            cutout(walnut,3096,[(dx-1,623),(dx,626),(dx+1,623),(dx,620)])
+    cutout(ruby,3098,[(44,618),(50,618),(47,615)])
+    for dx,h in [(-64,631),(-52,618),(-74,604),(-47,596)]:
+        nail(point(x+direction*dx,3100,h),4,honey)
+    star(point(x+direction*47,3098,603),6,honey)
+    parts.cord(walnut,[point(x+direction*dx,3101,h) for dx,h in
+                       [(65,583),(79,585),(86,594),(84,608),(90,615)]],4,6,Y)
+
+
+def festival():
+    """Five groups follow the post spacing and leave the course side clear."""
+    for post in (1,5,9,13,16):
+        x = post*3500/17-980
+        for s in sides:
+            # Evergreen fans peek out from under the folded velvet loops.
+            for j in range(3):
+                base = point(x+s*32,2918,350)
+                tip = point(x+s*(170-j*24),2912,378-j*39)
+                axis = (tip-base).normalized()
+                up = axis.cross(Y)
+                mid = base.lerp(tip,.55)
+                parts.loft((spruce,wintergreen,sage)[j],
+                           [[base],ring(mid,up*23,front*14,6),[tip]])
+            for dx,h,r,mat in [(87,339,15,ruby),(112,351,12,scarlet),(112,327,11,ruby)]:
+                p = point(x+s*dx,2901,h)
+                parts.bead(mat,p,(r,r,r),6,3)
+            base = point(x+s*10,2892,361)
+            for j in (-1,1):
+                end = point(x+s*(42+j*18),2895,239+j*11)
+                edge = [base,point(x+s*(39+j*15),2879,301),end,
+                        point(x+s*40,2890,258)]
+                parts.tile(berry if j==1 else scarlet,edge if j*s<0 else edge[::-1])
+            # Pinched at the knot, broad, hollow and rolled at the edges.
+            rows = [ring(point(x+s*d,2888,h),Z*r,front*(r*.66*s),10)
+                    for d,h,r in ((5,365,15),(44,374,34),(75,378,46),
+                                  (82,379,41),(62,376,27),(17,366,8))]
+            parts.loft(scarlet,rows[:2])
+            # A narrow gilt stripe follows both faces of the fold.
+            rim = [a.lerp(b,.73) for a,b in zip(rows[1],rows[2])]
+            parts.loft(berry,[rows[1],rim])
+            parts.loft(honey,[rim,rows[2]])
+            parts.loft(scarlet,rows[2:4])
+            parts.loft(berry,rows[3:])
+        center = point(x,2866,360)
+        parts.bead(gold,center,(31,22,30),10,6)
+        star(center+front*19,23,candle)
+
+
 def door():
     # Cedar frame, arched planks and a diamond fanlight.
     plank(walnut,0,3100,314,312,44,682,5)
@@ -260,5 +354,8 @@ wreath()
 lights()
 chimney()
 palisade()
+christmas_window(-420)
+christmas_window(420)
+festival()
 
 parts.save(emissive=(honey, candle))
