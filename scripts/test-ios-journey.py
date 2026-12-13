@@ -178,6 +178,20 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(len(self.attempts), 2)
         self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
 
+    def test_single_camera_snapshot_with_pid_and_metal_loss(self):
+        self.test = CAMERAS
+        self.log = (LOG.replace(TEST, CAMERAS).replace("snapshots:", "snapshot:")
+                    + " (Underlying Error: Couldn’t communicate with a helper application.)")
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+
+    def test_single_snapshot_rejects_other_pid_or_unrelated_message(self):
+        log = LOG.replace(TEST, CAMERAS).replace("snapshots:", "snapshot:")
+        matches = check["matches_xctest_failure"]
+        self.assertFalse(matches(CAMERAS, log, 1363))
+        self.assertFalse(matches(CAMERAS, log.replace("snapshot:", "snapshot mismatch:"), 13637))
+        self.assertFalse(matches(CAMERAS, log + "\nerror: other failure", 13637))
+
     def test_driver_loss_during_duel_termination(self):
         self.log = TEARDOWN_LOG
         self.play()

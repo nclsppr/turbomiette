@@ -152,7 +152,9 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     _, prefix, message = lines[index].partition(f"error: {case} : ")
     if not prefix:
         return False
-    if message.startswith(f"Failed to get matching snapshots: Lost connection to the application (pid {pid})."):
+    # XCTest uses the singular for one element and the plural for a query.
+    lost = f"Lost connection to the application (pid {pid})."
+    if message.startswith(("Failed to get matching snapshot: " + lost, "Failed to get matching snapshots: " + lost)):
         return True
 
     # Xcode can report the PID on the last operation instead of the error.
