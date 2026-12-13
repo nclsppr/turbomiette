@@ -842,26 +842,43 @@ struct DriverAvatar: View {
     }
 }
 
-/// One turn per selection. Unsubscribe after the car returns to the
-/// three-quarter pose, including when a garage sheet is dismissed mid-turn.
+/// Keep the display link out of SwiftUI. One turn per selection, or no
+/// subscription at all in reduced motion. Manual changes only touch the car.
 @MainActor
 private final class DisplayTurntable {
     var subscription: EventSubscription?
-    private var seconds = 0.0
+    private weak var car: Entity?
+    private(set) var rotation = ShowcaseRotation(automatic: false)
 
-    func update(car: Entity, dt: Double) {
-        guard dt.isFinite, dt > 0 else { return }
-        seconds += min(dt, 0.1)
-        let progress = min(1.0, max(0, seconds - 0.45) / 6.4)
-        let ease = progress * progress * (3 - 2 * progress)
-        car.orientation = simd_quatf(angle: Float(ease) * 2 * .pi, axis: [0, 1, 0])
-        if progress >= 1 { stop() }
+    func install(car: Entity, automatic: Bool) {
+        stop()
+        self.car = car
+        rotation = ShowcaseRotation(automatic: automatic)
+    }
+
+    func advance(dt: Double) {
+        rotation.advance(dt: dt)
+        apply()
+    }
+
+    func step(right: Bool) {
+        rotation.step(right: right)
+        apply()
+    }
+
+    func drag(delta: CGFloat, width: CGFloat) {
+        rotation.drag(delta: Double(delta), width: Double(width))
+        apply()
+    }
+
+    private func apply() {
+        car?.orientation = simd_quatf(angle: Float(rotation.turns) * 2 * .pi, axis: [0, 1, 0])
+        if !rotation.isPlaying { stop() }
     }
 
     func stop() {
         subscription?.cancel()
         subscription = nil
-        seconds = 0
     }
 }
 
@@ -870,7 +887,25 @@ struct CarShowcase: View {
     var bodyKit: String = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
+
+    var body: some View {
+        // Give each selection its own subscription. An outgoing preview
+        // must never cancel the new one when the TV focus moves rapidly.
+        let automatic = !reduceMotion && !comfort
+        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic)
+            .id("\(index)-\(bodyKit)-\(automatic)")
+    }
+}
+
+private struct CarDisplayStage: View {
+    let index: Int
+    let bodyKit: String
+    let automatic: Bool
     @State private var turntable = DisplayTurntable()
+    @State private var manualAngle: Int?
+    #if !os(tvOS)
+    @GestureState private var drag: CGFloat? = nil
+    #endif
     private static let disc = MeshResource.generateCylinder(height: 1, radius: 0.5)
 
     private func pedestal(_ root: Entity) {
@@ -908,16 +943,20 @@ struct CarShowcase: View {
             projection.scaleDirection = .vertical
             projection.near = 0.01; projection.far = 10
             camera.components.set(projection)
-            camera.look(at: [0, 0.090, 0], from: [0.96, 0.75, 1.08], relativeTo: nil)
+            // Keep the top of Lola’s roll bar and the base of the pedestal
+            // inside the frame at every angle, preserving the camera pitch.
+            camera.look(at: [0, 0.130, 0], from: [0.96, 0.79, 1.08], relativeTo: nil)
             root.addChild(camera)
             content.add(root)
-            turntable.stop()
-            #if !targetEnvironment(simulator)
-            if !reduceMotion && !comfort {
+            #if targetEnvironment(simulator)
+            turntable.install(car: car, automatic: false)
+            #else
+            turntable.install(car: car, automatic: automatic)
+            if automatic {
                 let display = turntable
-                display.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak display, weak car] event in
+                display.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak display] event in
                     MainActor.assumeIsolated {
-                        if let car { display?.update(car: car, dt: event.deltaTime) }
+                        if let display { display.advance(dt: event.deltaTime) }
                     }
                 }
             }
@@ -927,13 +966,70 @@ struct CarShowcase: View {
             content.renderingEffects.motionBlur = .disabled
             await StudioLighting.prepareEnvironment(on: root)
         }
-        .id("\(index)-\(bodyKit)-\(reduceMotion || comfort)")
         .onDisappear { turntable.stop() }
         .background(RadialGradient(colors: [Color(hex: 0x5767CB), Color(hex: 0x212B68), Color(hex: 0x131940)],
                                    center: .center, startRadius: 0, endRadius: 195))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
         .accessibilityLabel(L("Le bolide de \(Driver.roster[index].name) en trois dimensions"))
+        #if !os(tvOS)
+        .overlay {
+            GeometryReader { geometry in
+                // The collection is scrollable. Only follow horizontal drags
+                // and let the scroll view handle vertical travel.
+                Color.clear.contentShape(Rectangle())
+                    .simultaneousGesture(DragGesture(minimumDistance: 10).updating($drag) { value, offset, _ in
+                        let shift = value.translation
+                        if offset != nil || abs(shift.width) > abs(shift.height) { offset = shift.width }
+                    })
+                    .onChange(of: drag) { previous, next in
+                        guard let next else { return }
+                        turntable.drag(delta: next - (previous ?? 0), width: geometry.size.width)
+                        manualAngle = turntable.rotation.degrees
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
+        #endif
+        .overlay(alignment: .bottom) {
+            HStack {
+                rotationButton(right: false)
+                Spacer()
+                rotationButton(right: true)
+            }
+            #if os(tvOS)
+            .padding(24)
+            #endif
+        }
+    }
+
+    // Ordinary buttons leave directional navigation to the TV focus engine.
+    private func rotationButton(right: Bool) -> some View {
+        Button {
+            turntable.step(right: right)
+            manualAngle = turntable.rotation.degrees
+        } label: {
+            Image(systemName: right ? "arrow.clockwise" : "arrow.counterclockwise")
+                #if os(tvOS)
+                .font(.system(size: 34, weight: .bold))
+                .frame(width: 80, height: 80)
+                .foregroundStyle(Palette.paper).background(Palette.ink)
+                #else
+                .font(.system(size: 16, weight: .bold))
+                .frame(width: 32, height: 32)
+                .foregroundStyle(Palette.paper).background(Palette.ink, in: Circle())
+                .overlay(Circle().strokeBorder(Palette.cyan, lineWidth: 2))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+                #endif
+        }
+        #if os(tvOS)
+        .buttonStyle(.card)
+        #else
+        .buttonStyle(.plain)
+        #endif
+        .accessibilityIdentifier(right ? "rotateCarRight" : "rotateCarLeft")
+        .accessibilityLabel(L(right ? "Tourner le bolide à droite" : "Tourner le bolide à gauche"))
+        .accessibilityValue(Text(manualAngle.map { "\($0)°" } ?? ""))
     }
 }
 
