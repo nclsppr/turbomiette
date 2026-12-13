@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
 
@@ -65,31 +66,107 @@ function badge(parent, width, height, name) {
   return {sprite,paint};
 }
 
+const ground=Math.cos(Math.PI/12), lift=Math.sin(Math.PI/12);
+
+// Only one of the ground ring and the heading marker is drawn. The eight
+// in-between sizes share one small texture. Turning never repaints the canvas.
+function duelHeading(scene,i) {
+  const canvas=document.createElement('canvas');
+  canvas.width=384; canvas.height=192;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(2,2);
+  ctx.lineJoin='round';
+  for(let n=0;n<8;n++) {
+    const t=(n+1)/8, radius=14.5-2.5*t, line=1.25+1.5*t;
+    ctx.save();
+    ctx.translate(24+(n%4)*48,24+Math.floor(n/4)*48);
+    // Paint the pointer behind the bright rim, leaving the centre transparent.
+    ctx.beginPath();
+    ctx.arc(0,0,radius,0,Math.PI*2);
+    ctx.lineWidth=line+3*t; ctx.strokeStyle=ink; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(radius-2*t,-7*t);
+    ctx.lineTo(radius+9*t,0);
+    ctx.lineTo(radius-2*t,7*t);
+    ctx.closePath();
+    ctx.lineWidth=3*t; ctx.stroke(); ctx.fillStyle=colors[i]; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0,0,radius,0,Math.PI*2);
+    ctx.lineWidth=line; ctx.strokeStyle=colors[i]; ctx.stroke();
+    ctx.restore();
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  map.repeat.set(.25,.5);
+  const marker=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthTest:false,
+    depthWrite:false,toneMapped:false}));
+  marker.name='Duel heading '+(i+1);
+  marker.renderOrder=8;
+  marker.visible=false;
+  scene.add(marker);
+  return (ring,p,px,separation)=>{
+    // At 30 pixels the car is still readable. Keep both original rings in
+    // a close pass, even if the camera is still zooming in after a split.
+    const size=T.MathUtils.smoothstep(30-.634/px,0,10);
+    const frame=Math.round(8*size*T.MathUtils.smoothstep(separation,46,58))-1;
+    marker.visible=ring.visible && frame>=0;
+    if(!marker.visible) return 0;
+    ring.visible=false;
+    marker.position.copy(ring.position);
+    marker.scale.set(48*px,48*px,1);
+    map.offset.set((frame%4)*.25,frame < 4 ? .5 : 0);
+    // Project the car's forward vector through the 15° overhead camera.
+    marker.material.rotation=Math.atan2(Math.sin(p.heading)*ground,Math.cos(p.heading));
+    return 16+7*(frame+1)/8;
+  };
+}
+
 function humanMarker(scene,i,duel) {
   const ring = new T.Mesh(new T.RingGeometry(.29,.317,40),new T.MeshBasicMaterial({
     color:colors[i], depthTest:false, depthWrite:false, transparent:true, opacity:.84, toneMapped:false
   }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 8; scene.add(ring);
   const label = duel && badge(scene,46,32,'J'+(i+1));
+  const heading = duel && duelHeading(scene,i);
   const sparks = makeDriftSparks(scene);
   let rumbleAt = -1;
-  return (state,input,dt,viewport,driverView,reduced) => {
+  return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
     sparks(p,dt,!!(bits & 16),reduced);
     ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated && !p.rescueMark;
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
     if (label) {
       label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1),colors[i]);
-      const px = state.camera.height / viewport;
+      const span = overview?.duelSpan || state.camera.height;
+      const px = span / viewport;
       const tag = label.sprite;
-      tag.visible = !p.eliminated && !p.finished;
+      tag.visible = ring.visible && !p.finished;
       tag.scale.set(px*46,px*32,1);
       const other = state.racers[1-i];
       // Stack vertically for a side-by-side pass. Keep each label at the car's x.
-      const dy = (other.y-p.y)/100*.966 + (other.height-p.height)*.259;
-      const close = !other.finished && Math.abs(other.x-p.x) < 5100*px && Math.abs(dy) < .62+40*px;
-      const below = close && (dy > 0 || (dy === 0 && i === 1));
-      tag.position.set(p.x/100,p.height+.08,-p.y/100 + (below ? 1 : -1) * (.31+px*18));
+      const dy = (other.y-p.y)/100*ground + (other.height-p.height)*lift;
+      const dx = (other.x-p.x)/100;
+      const paired = !other.finished && !other.eliminated && !other.falling && !other.rescueMark;
+      ring.visible = tag.visible;
+      const reach = heading(ring,p,px,paired ? Math.hypot(dx,dy)/px : Infinity);
+      const gap = Math.max(.31+px*18, (reach+18)*px/ground);
+      const close = paired && Math.abs(dx) < 51*px && Math.abs(dy) < 2*gap*ground + 34*px;
+      const north = projectedNorth(p,state.camera,overview?.deck ?? state.camera.y);
+      const top = span*(.5 + (overview?.duelShift ?? 0));
+      const ceiling = top - span*(overview?.hudFraction ?? 0);
+      const floor = top - span*(1 - (overview?.touchFraction ?? 0));
+      const clearance = gap*ground + 18*px;
+      tag.position.copy(ring.position);
+      if (close && (Math.max(north,north+dy)+clearance > ceiling ||
+                    Math.min(north,north+dy)-clearance < floor)) {
+        // Neither name fits between the drivers. Put both on the outside
+        // instead of hiding one behind a timer or a touch control.
+        const left = dx > 0 || (dx === 0 && i === 0);
+        tag.position.x += (left ? -1 : 1) * (Math.max(.317,reach*px)+25*px);
+      } else {
+        const below = close ? dy > 0 || (dy === 0 && i === 1) : north+clearance > ceiling;
+        tag.position.z += (below ? 1 : -1) * gap;
+      }
     }
     if (preferences.haptics && Number.isInteger(input?.padIndex) && (bits & 59) && state.roundTime >= rumbleAt) {
       rumbleAt = state.roundTime + .13;
@@ -241,10 +318,10 @@ export function raceEffects(scene,camera,state,track,light) {
   if (state.duel) humans.push(humanMarker(scene,1,true));
   const dust = wheelDust(scene,state,light);
   const gate = track && !state.duel ? gateSign(camera,track) : null;
-  return (state,input,dt,height,driverView,reduced,low) => {
+  return (state,input,dt,height,driverView,reduced,low,overview) => {
     const viewport = Math.max(220,Math.min(940,height));
-    humans[0](state,input,dt,viewport,driverView,reduced);
-    humans[1]?.(state,input.second,dt,viewport,driverView,reduced);
+    humans[0](state,input,dt,viewport,driverView,reduced,overview);
+    humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
     dust(state,dt,reduced || driverView,low);
     gate?.(state,driverView && preferences.gates,viewport);
   };

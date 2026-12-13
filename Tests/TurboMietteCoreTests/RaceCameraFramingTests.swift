@@ -46,4 +46,85 @@ final class RaceCameraFramingTests: XCTestCase {
             XCTAssertLessThan(abs(player.y - center.y), viewport.y * RaceCameraFraming.verticalSafeFraction / 2)
         }
     }
+
+    private func driver(_ slot: Int?, heading: Double = 0) -> RacerState {
+        RacerState(id: "test", driver: Driver.roster[0], playerIndex: slot, position: .zero, heading: heading)
+    }
+
+    func testDuelPointerShowsActualHeadingAndFadesWithProjectedSize() {
+        func badge(_ diameter: Double, _ heading: Double) -> RaceCameraFraming.DuelBadge {
+            .init(racer: driver(0, heading: heading), pointsPerUnit: diameter / 63.4, fontSize: 11, toOpponent: nil, toSafeCenterY: 0)
+        }
+        XCTAssertEqual(badge(15, 0).ringOpacity, 1)
+        XCTAssertEqual(badge(20, 0).ringOpacity, 1, accuracy: 1e-8)
+        XCTAssertEqual(badge(25, 0).ringOpacity, 0.5, accuracy: 1e-8)
+        XCTAssertEqual(badge(30, 0).ringOpacity, 0, accuracy: 1e-8)
+        XCTAssertEqual(badge(70, 0).ringOpacity, 0)
+        XCTAssertEqual(badge(15, 0).screenAngle, 0)
+        XCTAssertEqual(badge(15, .pi / 2).screenAngle, -.pi / 2, accuracy: 1e-8)
+        XCTAssertEqual(badge(15, -.pi / 2).screenAngle, .pi / 2, accuracy: 1e-8)
+        XCTAssertEqual(badge(15, .pi / 4).screenAngle, -atan(RaceCameraFraming.groundProjection), accuracy: 1e-8)
+    }
+
+    func testDuelLabelsLeaveSpaceForBothPointersFromPhoneToTV() {
+        for (width, height) in [(568.0, 320.0), (844, 390), (1194, 834), (1920, 1080)] {
+            let fontSize = max(11, min(30, height * 0.027)) * 1.2
+            let viewport = RaceCameraFraming.viewport(height: 3880, aspectRatio: width / height)
+            let scale = width / viewport.x
+            for dy in [-120.0, -60, -25, 0, 25, 60, 120] {
+                let delta = TMVector(x: 3, y: dy)
+                let a = RaceCameraFraming.DuelBadge(racer: driver(0), pointsPerUnit: scale,
+                                                    fontSize: fontSize, toOpponent: delta, toSafeCenterY: dy / 2)
+                let b = RaceCameraFraming.DuelBadge(racer: driver(1), pointsPerUnit: scale,
+                                                    fontSize: fontSize, toOpponent: -delta, toSafeCenterY: -dy / 2)
+                let halfLabel = fontSize * 0.7 + 2
+                XCTAssertEqual(a.ringOpacity, abs(dy) < 46 ? 0 : 1)
+                XCTAssertEqual(a.ringOpacity, b.ringOpacity)
+                XCTAssertGreaterThan(abs(a.labelOffset) - halfLabel, 23)
+                XCTAssertGreaterThan(abs(a.labelOffset - (dy + b.labelOffset)), 2 * halfLabel)
+                XCTAssertLessThan(abs(a.labelOffset) + halfLabel, (1 - RaceCameraFraming.verticalSafeFraction) * height / 2)
+                XCTAssertEqual(a.labelOffset, -b.labelOffset)
+            }
+        }
+    }
+
+    func testDuelLabelsPreferTheInsideOfTheSafeAreaWhenPlayersSeparate() {
+        for (height, top, bottom) in [(320.0, 0.0, 0.0), (390, 0, 21), (1080, 60, 60)] {
+            let safeCenter = (height + top - bottom) / 2
+            let font = max(11, min(30, height * 0.027)) * 1.2
+            let halfLabel = font * 0.7 + 2
+            let topCar = (1 - RaceCameraFraming.verticalSafeFraction) * height / 2
+            let bottomCar = height - topCar
+            func offset(_ slot: Int, _ y: Double, _ other: Double) -> Double {
+                RaceCameraFraming.DuelBadge(racer: driver(slot), pointsPerUnit: height / 3880, fontSize: font,
+                    toOpponent: TMVector(x: 0, y: other - y), toSafeCenterY: safeCenter - y).labelOffset
+            }
+            let first = topCar + offset(0, topCar, bottomCar)
+            let second = bottomCar + offset(1, bottomCar, topCar)
+            XCTAssertGreaterThan(first - halfLabel, topCar + 23)
+            XCTAssertLessThan(second + halfLabel, bottomCar - 23)
+            XCTAssertGreaterThan(second - first, 2 * halfLabel)
+            // Two labels cannot turn inward into the same space on a close pass.
+            XCTAssertLessThan(offset(0, topCar, topCar + 60), 0)
+            XCTAssertGreaterThan(offset(1, topCar + 60, topCar), 0)
+        }
+    }
+
+    func testDuelBadgesYieldToFallsAndReentry() {
+        var player = driver(1)
+        let badge = RaceCameraFraming.DuelBadge.self
+        XCTAssertFalse(badge.isVisible(driver(nil), at: 0))
+        XCTAssertTrue(badge.isVisible(player, at: 0))
+        player.isFalling = true
+        XCTAssertFalse(badge.isVisible(player, at: 0))
+        player.isFalling = false
+        player.reentryMark = RaceReentryMark(position: .zero, time: 1)
+        XCTAssertFalse(badge.isVisible(player, at: 1.64))
+        XCTAssertTrue(badge.isVisible(player, at: 1.66))
+        player.isFinished = true
+        XCTAssertFalse(badge.isVisible(player, at: 2))
+        player.isFinished = false
+        player.isEliminated = true
+        XCTAssertFalse(badge.isVisible(player, at: 2))
+    }
 }

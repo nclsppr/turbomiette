@@ -244,6 +244,18 @@ export async function makeRaceRenderer(canvas) {
   let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
   renderer.setPixelRatio(quality.ratio);
   const look = new T.Vector3();
+  // Measure the actual phone safe area, translated text and touch layout
+  // on resize, without forcing layout on every rendered frame.
+  const duelObserver = new ResizeObserver(measureDuel);
+  function measureDuel() {
+    if (!current?.duel) return;
+    const h = canvas.clientHeight;
+    if (!h) return;
+    const {hud,touch} = current;
+    const top = hud ? hud.offsetTop + hud.offsetHeight : 0;
+    const bottom = touch?.offsetHeight ? h - touch.offsetTop : 0;
+    overview.setDuelInsets(h,top,bottom);
+  }
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     if (w !== width || h !== height) {
@@ -255,6 +267,7 @@ export async function makeRaceRenderer(canvas) {
   function clear() {
     version++;
     if (current) {
+      duelObserver.disconnect();
       current.prefetch?.remove();
       current.scene.environment?.dispose();
       current.keyLight.shadow.dispose();
@@ -374,6 +387,12 @@ export async function makeRaceRenderer(canvas) {
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     overview.resetHeight();
+    if (state.duel && canvas.parentElement) {
+      current.hud = canvas.parentElement.querySelector('.hud');
+      current.touch = canvas.parentElement.querySelector('.touch');
+      for (const el of [canvas,current.hud,current.touch]) if (el) duelObserver.observe(el);
+      measureDuel();
+    }
     resize();
   }
   function cameraMode() {
@@ -434,7 +453,7 @@ export async function makeRaceRenderer(canvas) {
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
-    overview.follow(c, aspect, dt, reduced, driverView);
+    overview.follow(c, aspect, dt, reduced, driverView, state.duel ? state.racers : null);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
@@ -442,7 +461,7 @@ export async function makeRaceRenderer(canvas) {
     }
     current.scenery(dt,reduced,quality.light,driverView?c.eye:null);
     current.course(state,driverView);
-    current.effects(state,input,dt,height,driverView,reduced,quality.light);
+    current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
     if (state.phase === 'roundOver' && current.nextTrack) {
       current.prefetch = prefetchTrack(current.nextTrack);
       current.nextTrack = null;
