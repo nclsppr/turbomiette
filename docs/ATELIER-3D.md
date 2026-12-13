@@ -197,7 +197,7 @@ swiftc -parse-as-library Sources/TurboMiette/CockpitGeometry.swift \
 .build/check-cockpit
 ```
 
-La [leçon en anglais sur iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49055459610/job/150894305359) est restée à la première consigne après un appui de 180 ms. L’ancien code ne lisait les touches qu’à la mise à jour de la scène. Le coach observe aussi le début d’un appui gauche, droite ou frein pendant la course. Un geste entre deux images peut ainsi valider la consigne sans conserver une commande après le relâchement. Le turbo, les portes et le tour exigent toujours leur effet dans le jeu. [Le contrôle de carrière](../scripts/check-local-career.swift) couvre les appuis brefs, le maintien du bouton et le refus d’un turbo non déclenché.
+La [leçon en anglais sur iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49055459610/job/150894305359) est restée à la première consigne après un appui de 180 ms. L’ancien code ne lisait les touches qu’à la mise à jour de la scène. Le coach observe aussi le début d’un appui gauche, droite ou frein pendant la course. Un geste entre deux images peut ainsi valider la consigne sans conserver une commande après le relâchement. La consigne de direction reste visible pendant une chute. Comme sur le Web, un geste de direction reste reconnu pendant cet intervalle. Le frein attend le retour en piste. Le turbo, les portes et le tour exigent toujours leur effet dans le jeu. [Le contrôle de carrière](../scripts/check-local-career.swift) couvre les appuis brefs, le maintien du bouton et le refus d’un turbo non déclenché.
 
 ### Les jouets du bac à sable et la visibilité des décors
 

@@ -266,8 +266,8 @@ final class GameSession: ObservableObject {
     // command into the next physics update. Held keys and pads use tick(dt:).
     private func lessonPress(_ input: RaceInput) {
         guard lesson != nil, !isStopped, sceneActive, !paused,
-              engine.phase == .racing, let player = engine.player, !player.isFalling else { return }
-        if lesson?.observeControl(input) == true { revision += 1 }
+              engine.phase == .racing, let player = engine.player else { return }
+        if lesson?.observeControl(input, player: player) == true { revision += 1 }
     }
 
     func clearInput() {
@@ -330,7 +330,7 @@ final class GameSession: ObservableObject {
         if EnduranceProfile.enabled { EnduranceProfile.shared.frame(dt: rawDT, engine: engine) }
         if demo { engine.updateDemo(dt: dt) }
         else { engine.update(dt: dt, input: input, secondInput: second) }
-        if lesson?.complete == false, engine.phase == .racing, let player = engine.player, !player.isFalling {
+        if lesson?.complete == false, engine.phase == .racing, let player = engine.player {
             lesson?.observe(input, player: player)
         }
         if showingResults && recordedRound != engine.roundNumber {

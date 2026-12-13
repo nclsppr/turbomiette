@@ -117,18 +117,35 @@ struct CheckLocalCareer {
         // Touch-down and release fit between two frames. The coach sees the
         // gesture but the next frame still receives a neutral steering input.
         var taps = DrivingLesson()
-        precondition(!taps.observeControl(RaceInput(steering: -1)))
-        precondition(taps.observeControl(RaceInput(steering: 1)))
+        precondition(!taps.observeControl(RaceInput(steering: -1), player: trial.player!))
+        precondition(taps.observeControl(RaceInput(steering: 1), player: trial.player!))
         taps.observe(RaceInput(), player: trial.player!)
         precondition(taps.step == .right)
-        precondition(!taps.observeControl(RaceInput(steering: 1)))
-        precondition(taps.observeControl(RaceInput(steering: -1)))
+        precondition(!taps.observeControl(RaceInput(steering: 1), player: trial.player!))
+        precondition(taps.observeControl(RaceInput(steering: -1), player: trial.player!))
         taps.observe(RaceInput(steering: -1), player: trial.player!)
         precondition(taps.step == .brake)
-        precondition(taps.observeControl(RaceInput(brake: true)))
-        precondition(!taps.observeControl(RaceInput(boost: true)))
+        precondition(taps.observeControl(RaceInput(brake: true), player: trial.player!))
+        precondition(!taps.observeControl(RaceInput(boost: true), player: trial.player!))
         taps.observe(RaceInput(boost: true), player: trial.player!)
         precondition(taps.step == .boost) // Only an actual turbo can advance it.
+
+        // Drive straight off the table while a steering prompt is visible.
+        // A tap and a held direction both count. Braking must wait for landing.
+        let edge = RaceEngine(player: lola, mode: .timeTrial)
+        for _ in 0..<60 {
+            edge.update(dt: 0.25, input: RaceInput())
+            if edge.player!.isFalling { break }
+        }
+        let falling = edge.player!
+        precondition(falling.isFalling)
+        var recovery = DrivingLesson()
+        precondition(recovery.observeControl(RaceInput(steering: 1), player: falling))
+        recovery.observe(RaceInput(steering: -1), player: falling)
+        precondition(!recovery.observeControl(RaceInput(brake: true), player: falling))
+        recovery.observe(RaceInput(brake: true), player: falling)
+        precondition(recovery.step == .brake)
+        precondition(recovery.observeControl(RaceInput(brake: true), player: trial.player!))
 
         var lesson = DrivingLesson()
         lesson.observe(RaceInput(steering: 1), player: trial.player!)
