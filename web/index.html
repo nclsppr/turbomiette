@@ -91,7 +91,27 @@
       </section>
     </div>
     <footer>
-      <p>Un jeu de <a href="https://nicolaspieper.com/">Nicolas Pieper</a>, le papa de Malia et Pampy.</p>
+      <p>Un jeu de <a href="https://nicolaspieper.com/">Nicolas Pieper</a>,
+        <span class="signature">le papa de cœur de Malia et Pampy.
+          <button id="hearts" type="button" aria-label="Un petit mot pour Malia et Pampy" aria-expanded="false" aria-controls="dedication">
+            <svg aria-hidden="true" viewBox="0 0 36 24">
+              <g transform="rotate(-14 10 11)">
+                <path fill="#ff77af" d="M10 21C7 18 1 13 1 8a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5-6 10-9 13Z"/>
+                <path fill="#fff5ec" d="m6 5 1 2.5 2.5 1L7 9.5 6 12l-1-2.5-2.5-1 2.5-1Z"/>
+              </g>
+              <g transform="rotate(13 26 13)">
+                <path fill="#ffad46" d="M26 22c-3-3-9-8-9-13a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 5-6 10-9 13Z"/>
+                <g fill="#803419">
+                  <circle cx="21.5" cy="11" r="1.15"/><circle cx="24.3" cy="8.7" r="1.25"/>
+                  <circle cx="27.7" cy="8.7" r="1.25"/><circle cx="30.5" cy="11" r="1.15"/>
+                  <path d="M26 11c-2 0-5.5 5.2-2 5.2l2-.5 2 .5c3.5 0 0-5.2-2-5.2Z"/>
+                </g>
+              </g>
+            </svg>
+          </button>
+        </span>
+      </p>
+      <p id="dedication" hidden>Malia et Pampy, je vous aime d’amour. <span>À chaque tour et pour toujours.</span></p>
     </footer>
   </main>
 
