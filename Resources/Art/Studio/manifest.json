@@ -243,8 +243,8 @@
     "apple": "a511b45f611f6d6d3952f9a6844a64f6c57d5a0e97a1e661a45442c4af696c53"
   },
   "picnic.glb": {
-    "web": "b2008745cd37af6a74aceb7346d9dc433db328c99edd66a7c5a534672b73235e",
-    "apple": "14bb63a102b3e97ca13535f278dbfb9c346cb9914a6943ceaceb885d53bc6578",
+    "web": "6fe5374f2088f509569307e6991404279ba49305a7969acaac40edc8435292f7",
+    "apple": "dac60d951071387e150b53b24647c2d56037ced817572c22137d647180254dd0",
     "pivots": [
       "Body"
     ],
@@ -342,20 +342,20 @@
     "apple": "639b86481ede885c39495291754117dd2d19480dda4417f0aa352b7e05fccc8b"
   },
   "sandbox.glb": {
-    "web": "cc0082021b58bfbfa05cc02bde55983afdf1ed8104b93c1ff9ea5c9d595b19d1",
-    "apple": "1a4c1baff03c44dd2e55423b61ce96ce325d4a320f8bcd94fb4d9f932d03e46f",
+    "web": "dc983222c00e4cba1dc9d4193ccb5100d9d8f58fddedef74ff10959b36b4b94d",
+    "apple": "c03ff201e6c75e5f1e9db7be114e305b881f3e96b7860df01048087914ab8365",
     "pivots": [
       "Body"
     ],
     "triangles": 23664
   },
   "skates.glb": {
-    "web": "4ea4e4ab3bf4e326eeaaf32bb114d5ed2c97f6bcc5384d83491f94bf71bc9ee8",
-    "apple": "6227b64fd7bb1cda87c4625804bffdd7c94541a5e634059a1d57eb6180607035",
+    "web": "1f728535c761b744adbc1a610fb7b199896ac9145c96ba64a602ecda64211486",
+    "apple": "69cec7fbdfad85d6f28f02fcdc117fc923eb7f13595a69cd2b3ffa2fff9c3bd8",
     "pivots": [
       "Body"
     ],
-    "triangles": 16420
+    "triangles": 16696
   },
   "snow-color.jpg": {
     "web": "799f49a2c70cd9cfe3ff5f7f2569ded33fbd87bece15a2e4e0b7aaec90442be1",

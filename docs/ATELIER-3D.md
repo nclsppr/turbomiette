@@ -393,6 +393,31 @@ Deux exports locaux avec Blender, glTF et OpenUSD ont donné les six mêmes fich
 
 Le [test iOS de la saison](https://github.com/nclsppr/turbomiette/actions/runs/49103609021/job/151047090740) a expiré dans une recherche XCTest sur toute la hiérarchie. Il attend désormais le bouton de fin d’étape, puis vérifie toujours le classement. Sur [tvOS](https://github.com/nclsppr/turbomiette/actions/runs/49103609021/job/151047090532), la vue aérienne montrait l’accueil du simulateur après un relevé de course valide. La cause de l’arrêt reste inconnue. Le [contrôle](../scripts/check-tv-simulator.py) vérifie la console avant et après chaque capture et conserve les durées et codes de sortie en cas d’échec. Seule la déconnexion Metal déjà documentée autorise une relance. Les tests locaux du script ne remplacent pas une exécution Xcode.
 
+### Du square à la patinoire
+
+La [PR 46](https://github.com/nclsppr/turbomiette/pull/46) a passé les contrôles [Web](https://github.com/nclsppr/turbomiette/actions/runs/49126700132) et [les trois courses publiques](https://github.com/nclsppr/turbomiette/actions/runs/49127800752). Revoir séparément les essais [Apple](https://github.com/nclsppr/turbomiette/actions/runs/49126700101) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49127800672).
+
+Les [seize motifs](../scripts/studio3d/season_paint.py) s’enroulent sur les volumes existants. Le [contrôle des modèles](../web/scripts/check-model-uv.mjs) vérifie le nombre de faces peintes de chaque matière, même lorsque deux pièces partagent le même tissu. Les deux générations locales des trois fichiers GLB et des trois USDZ sont identiques octet pour octet. Les pivots gardent leurs coordonnées et les cartes de lumière restent valides.
+
+| Circuit et spéciale | Finitions | Triangles du modèle | Octets du circuit Web avec éclairage |
+| --- | --- | ---: | ---: |
+| Pelle Position et Seau express | Tours du château, grain du sable, veinage du râteau et frise marine sur le seau | 23 664 | 3 342 021 |
+| Miettes en sous-bois et Le grand détour | Peau des trois pommes, farine et croûte de la baguette, ruban et émail de la gourde | 23 656 | 3 971 400 |
+| Mon beau dérapage et Étoile polaire | Étoiles en relief sur les pointes, ailes bleues du cuir, moufles et écharpe en maille | 16 696 | 3 575 965 |
+
+Reproduire les gros plans avec `node scripts/studio3d/inspect.mjs chateau crabe voilier cour rateau plage picnic pommeRouge croute nomade ruban vichy moufles bottine paire revers tricot patins`. Vérifier sur appareil les petits motifs à distance, notamment en vue pilote devant les moufles.
+
+### Dérapages, réserve et visibilité des décors
+
+- Le [pont Swift](../web/Bridge/RaceBridge.swift) ajoute en fin de trame les deux gains de dérapage reçus du moteur. Le [tableau de bord](../web/src/drift-feedback.js) affiche chaque gain pendant 1,1 seconde de course et l’annonce avec le numéro du joueur en duel. La réduction des animations conserve la quantité gagnée. Avec un ancien module en cache, seul le signe + apparaît. Le [test de pilotage](../web/scripts/test-engine.mjs) reproduit un gain de 15 points pour J2 en cuisine et de 13 points pour J1 dans la chambre. Les 960 classements à 60 et 4 Hz restent identiques.
+- Le [rendu des étincelles](../web/src/drift-effect.js) réunit les huit éclats d’un pilote en un dessin. Sur 26 images locales de duel, les pixels coïncident avant et après avec WebGL 2 et WebGPU. En gros plan, un éventail partiellement hors champ soumet aussi ses pointes masquées. Sur cette série, on passe de 225 à 34 appels et de 1 800 à 2 176 triangles.
+- Les [décors fixes](../web/src/track-culling.js) conservent leurs sphères de visibilité dans le repère du circuit. Le contrôle local de 1 637 lots à 60 positions sous trois angles donne les mêmes 294 660 décisions. La médiane de cette série isolée sous Node passe de 24,18 à 21,50 ms. La fluidité sur appareil reste à mesurer.
+- Sur les 18 cadrages de référence des neuf parcours, WebGL 2 et WebGPU gardent chacun 6 651 appels et passent de 12 872 449 à 12 873 001 triangles. Les 23 cadrages légers gardent 2 067 appels. Les positions des bolides et des caméras sont inchangées.
+
+### Retour au jeu après un changement de caméra sur iPhone simulé
+
+Dans [le parcours iOS 27.0 de la PR 45](https://github.com/nclsppr/turbomiette/actions/runs/49120669062/job/151101021255), le diagnostic indique une rupture XPC du pilote Metal (code 102). XCTest signalait que le bouton Reprendre était inaccessible. Pour ce cas précis, le [contrôle](../scripts/check-ios-journey.py) exige aussi un processus concordant et un arrêt horodaté pendant les recherches du bouton. L’unique relance autorisée rejoue tout le parcours. Une assertion seule, deux incidents ou une chronologie incertaine restent des échecs. Les [essais locaux](../scripts/test-ios-journey.py) simulent les identifiants et horaires absents de l’archive publique. Vérifier la reprise sur Xcode lors du prochain incident de ce type.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

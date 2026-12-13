@@ -52,6 +52,16 @@ def wrap_sections(chart, first, sections, turn=0, repeats=1):
             chart[first + row*count+i] = lower + upper
 
 
+def paint_spans(chart, first, sections, spans):
+    # A span goes from one complete ring to another. Caps, bevels and
+    # neighbouring rings keep their original, shaded swatch.
+    for start, stop, repeats in spans:
+        assert 0 <= start < stop < len(sections)
+        count = len(sections[start])
+        assert count > 1 and all(len(r)==count for r in sections[start:stop+1])
+        wrap_sections(chart, first+start*count, sections[start:stop+1], repeats=repeats)
+
+
 def set_pattern_uv(mesh, chart):
     layer = mesh.uv_layers.new(name='Canopy', do_init=False)
     for index, corners in chart.items():
@@ -71,9 +81,11 @@ class Set:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version = 0
 
-    def loft(self, mat, sections, closed=False):
+    def loft(self, mat, sections, closed=False, paint=()):
         """Join sections in order. A singleton section forms a cap."""
         verts, faces = self.parts[mat]
+        if paint:
+            paint_spans(self.canopies.setdefault(id(faces), {}), len(faces), sections, paint)
         rows = []
         for section in sections:
             rows.append(list(range(len(verts), len(verts)+len(section))))
@@ -110,11 +122,11 @@ class Set:
         assert len(faces)-first == len(sections[1])*(len(sections)-1)
         wrap_sections(self.canopies.setdefault(id(faces), {}), first, sections, turn, repeats)
 
-    def lathe(self, mat, origin, profile, steps=20, axis=Z, closed=False):
+    def lathe(self, mat, origin, profile, steps=20, axis=Z, closed=False, paint=()):
         u,v,n = axis_frame(axis)
         base = Vector(origin)
         self.loft(mat, [ring(base+n*z,u*r,v*r,steps) if r else [base+n*z]
-                        for r,z in profile], closed)
+                        for r,z in profile], closed, paint)
 
     def bead(self, mat, pos, size, steps=10, rows=6, axis=Z):
         u,v,n = axis_frame(axis)

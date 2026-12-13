@@ -83,7 +83,8 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
             if canopy:
                 u,v = canopy.data[corner].uv
                 if u >= 1:
-                    assert kind == 'Soft' or (asset == 'fir' and kind == 'Metal')
+                    assert (kind == 'Soft' or (asset == 'fir' and kind == 'Metal')
+                            or (asset in ('sandbox','picnic','skates') and kind == 'Enamel'))
                     swatch = (color, u-1, v)
             corners.append((*y_up(pos), *y_up(n), swatch))
         # Tiny bevels can collapse after transforming to scene precision.

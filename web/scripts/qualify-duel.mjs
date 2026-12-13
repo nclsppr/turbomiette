@@ -94,6 +94,24 @@ try {
   });
   assert.equal(contrasts.length,8);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
+  // On a compact screen a static reward shares the label column with
+  // the state. Keep the bar at the same scale for both drivers.
+  const badges=await page.locator('.boost-meter').evaluateAll(meters=>meters.map(panel=>{
+    const title=panel.querySelector('.boost-title'), label=title.nextElementSibling;
+    const track=panel.querySelector('.boost-track'), width=track.clientWidth;
+    const initial=title.textContent;
+    try {
+      title.classList.add('gained');
+      title.textContent='+15 %';
+      const a=title.getBoundingClientRect(), b=label.getBoundingClientRect();
+      return a.width>0 && a.bottom<=b.top && a.right<=track.getBoundingClientRect().left &&
+        title.scrollWidth<=title.clientWidth && width===track.clientWidth;
+    } finally {
+      title.classList.remove('gained');
+      title.textContent=initial;
+    }
+  }));
+  assert.deepEqual(badges,[true,true],'reward must leave both states and reserves visible');
   const ranks=await page.locator('.timing strong').allTextContents();
   assert.equal(new Set(ranks).size,2,'identical drivers still have distinct places');
   const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);

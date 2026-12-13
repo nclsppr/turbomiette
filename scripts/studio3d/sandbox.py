@@ -28,7 +28,7 @@ O = Vector((0,0,0))
 # Flared double-wall pail. Raised toe and lip pick up highlights at wheel height.
 scene.lathe(blue,O,[(0,1),(96,1),(99,0),(103,0),(106,3),(107,6),(107,12),
                    (134,234),(136,244),(141,249),(142,258),(140,261),
-                   (133,261),(131,257),(129,243),(101,17),(98,13),(0,13)],40)
+                   (133,261),(131,257),(129,243),(101,17),(98,13),(0,13)],40,paint=[(6,7,4)])
 scene.lathe(sky,O,[(134,249),(144,249),(148,252),(149,257),(148,261),(144,264),
                   (138,264),(134,261)],40,closed=True)
 for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
@@ -177,7 +177,7 @@ bubbles(-1,[(-91,117,6),(-88,138,4),(9,137,4.8),(27,153,7.4)])
 
 
 # Sand left in the bucket and a little paper boat, with four folded panels.
-scene.loft(dune,[[Z*156]]+[
+scene.canopy(dune,[[Z*156]]+[
     [Vector((r*cos(t),r*sin(t),h+3.1*cos(t*4+.04*r)+2*sin(t*3))) for t in angles(32)]
     for r,h in [(121,157),(124,176),(96,184),(66,192),(36,195)]]+[[Z*196]])
 for i in range(58):
@@ -214,7 +214,7 @@ for s in (-1,1):
 R = Vector((670,-460,0))
 grip = R+Z*18
 scene.lathe(wood,grip,[(0,-198),(10,-198),(14,-194),(15,-184),(15,-168),
-                      (13,-138),(12,-114),(12,61),(14,87),(14,113),(0,113)],20,X)
+                      (13,-138),(12,-114),(12,61),(14,87),(14,113),(0,113)],20,X,paint=[(4,8,2)])
 for i,t in enumerate(angles(11)):
     path = []
     for j in range(11):
@@ -236,6 +236,18 @@ def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2):
     for z,b in [(0,edge),(edge,0),(height-edge,0),(height,edge)]:
         corners = rect(width/2-b,depth/2-b,max(.2,radius-b),steps)
         rings.append([center+u*x+v*y+Z*z for x,y in corners])
+    if mat==dune and height==63:
+        # Paint the five long walls by distance along the perimeter. A
+        # corner must not take up as much of the swatch as a whole rampart.
+        _, faces = scene.parts[mat]
+        chart = scene.canopies.setdefault(id(faces), {})
+        rim = rings[2]
+        length = [0]
+        for a,b in zip(rim,rim[1:]+rim[:1]):
+            length.append(length[-1]+(b-a).length)
+        for i in range(len(rim)):
+            a,b = length[i]/length[-1],length[i+1]/length[-1]
+            chart[len(faces)+2*len(rim)+i] = [(a,1),(b,1),(b,0),(a,0)]
     scene.loft(mat,rings+[[center+height*Z]])
 
 
@@ -274,7 +286,7 @@ for i,(sx,sy) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
     c = C+X*(58*sx)+Y*(68*sy)
     h = [113,111,109,112][i]
     scene.lathe(sand,c,[(0,0),(20,0),(22,2),(22,12),(21,16),(18,h-16),
-                        (20,h-11),(20,h-6),(19,h),(16,h),(14,h-3),(0,h-4)],16)
+                        (20,h-11),(20,h-6),(19,h),(16,h),(14,h-3),(0,h-4)],16,paint=[(4,5,1)])
     scene.lathe(dune,c,[(17,h-17),(19,h-17),(21,h-14),(21,h-11),(20,h-9),(17,h-10)],
                 16,closed=True)
     for j,t in enumerate(angles(6)):

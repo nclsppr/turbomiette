@@ -18,6 +18,14 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  bottine: {track:garden,eye:[28.86,.86,-18.76],target:[31.37,.69,-20.07],fov:38},
+  moufles: {track:garden,eye:[30.23,1.88,-17.65],target:[31.86,-.11,-17.93],fov:31},
+  revers: {track:garden,eye:[30.38,.98,-17.89],target:[31.57,-.12,-18.39],fov:26},
+  tricot: {track:garden,eye:[33.29,1.19,-17.35],target:[32.37,-.16,-17.79],fov:37},
+  paire: {track:garden,eye:[28.67,1.95,-17.25],target:[31.92,.76,-19.92],fov:29},
+  rateau: {track:'sandbox-square',eye:[17.95,1.23,-4.3],target:[16.91,.16,-6.73],fov:38},
+  pommeRouge: {track:'forest-picnic',eye:[11.72,3.24,-11.83],target:[13.46,1.88,-11.04],fov:34},
+  croute: {track:'forest-picnic',eye:[15.93,4.39,-11.74],target:[14.67,1.87,-10.85],fov:37},
   nappeSousBois: {track:'forest-picnic',eye:[17,.49,-8],target:[4,4,-28],fov:54},
   bosquetSquare: {track:'sandbox-square',eye:[7,.44,-4],target:[4.2,5,-25],fov:49},
   cerises: {track:'sandbox-square',eye:[13.5,3,-18.2],target:[19.2,7.5,-26.7],fov:44},

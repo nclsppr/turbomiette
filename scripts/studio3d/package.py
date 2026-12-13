@@ -10,6 +10,7 @@ import zlib
 import leaf_paint
 import winter_paint
 import toy_paint
+import season_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -41,7 +42,7 @@ def uv(index, shade=0):
         assert 0 <= u <= 1 and 0 <= v <= 1
         # Slide occluded leaves a few texels toward the cooler underside.
         x = (slot % columns)*leaf_paint.WIDTH + 4 + u*leaf_paint.PERIOD
-        if name in ('plush', 'bedroom-details'):
+        if name in ('plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
             # Printed hems, seams and stitches must stay at the same height.
             offset = v*58
         elif name in ('fir', 'winter-edge'):
@@ -88,7 +89,9 @@ def atlas():
         pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
     for slot, color in enumerate(foliage):
         x, y = (slot%columns)*leaf_paint.WIDTH, (1+slot//columns)*leaf_paint.HEIGHT
-        if name in ('plush', 'bedroom-details'):
+        if name in ('picnic', 'skates', 'sandbox'):
+            pattern = season_paint.pattern(name, palette[color])
+        elif name in ('plush', 'bedroom-details'):
             pattern = toy_paint.pattern(palette[color])
         elif name in ('fir', 'winter-edge'):
             pattern = winter_paint.pattern(palette[color])

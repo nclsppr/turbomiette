@@ -26,10 +26,17 @@ export function tightenTrackBounds(track, fixed=false) {
         // Include a margin for float roundoff at a viewport or shadow-map edge.
         boxes.push(local.clone().applyMatrix4(transform).expandByScalar(.001));
       }
+      // Three normally transforms this sphere for each view and shadow pass.
+      // Match Frustum.intersectsObject, including the whole instanced batch.
+      const source = node.boundingSphere === undefined ? node.geometry : node;
+      if (fixed && !source.boundingSphere) source.computeBoundingSphere();
+      const sphere = fixed && source.boundingSphere.clone().applyMatrix4(world);
       node.intersectsFrustum = frustum => {
-        if (!frustum.intersectsObject(node)) return false;
         // If a prop ever moves, retain Three's usual visibility decision.
-        if (!world.equals(node.matrixWorld) || version !== node.instanceMatrix?.version || boxes.length !== node.count) return true;
+        if (!world.equals(node.matrixWorld) || version !== node.instanceMatrix?.version || boxes.length !== node.count) {
+          return frustum.intersectsObject(node);
+        }
+        if (!(sphere ? frustum.intersectsSphere(sphere) : frustum.intersectsObject(node))) return false;
         for (const box of boxes) if (frustum.intersectsBox(box)) return true;
         return false;
       };

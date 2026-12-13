@@ -4,6 +4,7 @@ import {makeGateCue} from './gate-cue.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
+import {makeDriftFeedback} from './drift-feedback.js';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, showCrew, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
@@ -49,7 +50,7 @@ byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
 byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
-const boostPulseUntil = [0,0];
+const driftFeedback = [...document.querySelectorAll('.hud .boost-meter')].map(makeDriftFeedback);
 const boostLabels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
 function showText(element,value) {
   if (element.textContent!==value) element.textContent=value;
@@ -416,9 +417,7 @@ function renderHud(s,index) {
     meter.value = charge;
     field('boost-fill').style.transform = 'scaleX(' + charge + ')';
   }
-  if (s.phase === 'countdown' || s.reduced) boostPulseUntil[index] = 0;
-  else if (car.events & 16) boostPulseUntil[index] = s.roundTime + .55;
-  panel.classList.toggle('earned', s.roundTime < boostPulseUntil[index]);
+  driftFeedback[index](s,car);
 }
 function clearInput() {
   heldInputs.clear();

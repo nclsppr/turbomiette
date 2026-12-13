@@ -363,7 +363,9 @@ final class GameSession: ObservableObject {
                 if let racer = engine.racers.first(where: { $0.id == event.racerID && $0.isHuman }) {
                     boostPulseUntil[racer.playerIndex ?? 0] = elapsed + 0.55
                     let prefix = racer.playerIndex == 1 ? "J2 · " : ""
-                    message = prefix + "DÉRAPAGE · TURBO +\(Int((event.intensity * 100).rounded())) %"
+                    let percent = Int((event.intensity * 100).rounded())
+                    let gain = percent == 0 ? "moins de 1 %" : "+\(percent) %"
+                    message = prefix + "DÉRAPAGE · TURBO " + gain
                     messageUntil = elapsed + 1.1
                 }
             case .raceStarted: audio.play(effect: .go)
@@ -951,7 +953,7 @@ struct RaceScreen: View {
             }.frame(height: 7)
         }.padding(4).frame(width: max(width, 70))
             .background(Palette.ink.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(session.showsBoostPulse(for: player) ? Palette.mint : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(!session.comfortable && session.showsBoostPulse(for: player) ? Palette.mint : .clear))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L(player == 0 ? "Réserve de turbo" : "Réserve de turbo J2"))
             .accessibilityValue(L("\(percent) pour cent, \(state.label)"))

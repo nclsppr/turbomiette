@@ -41,6 +41,8 @@ const known = new Set([...Object.keys(dictionary), ...Object.keys(dictionary).ma
 assert.deepEqual([...required].filter(t=>!known.has(t)),[],'Missing English text');
 
 const examples = [
+  ['J2 · DÉRAPAGE · TURBO +13 %','P2 · DRIFT · TURBO +13 %'],
+  ['DÉRAPAGE · TURBO moins de 1 %','DRIFT · TURBO less than 1 %'],
   ['Trois quarts avant droit · 0°','Front right three-quarter view · 0°'],
   ['Profil droit · 45°','Right side · 45°'],
   ['Mini-carte · Porte 3','Minimap · Gate 3'],['Mini-carte · Arrivée','Minimap · Finish'],

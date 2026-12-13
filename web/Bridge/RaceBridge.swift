@@ -24,10 +24,10 @@ private enum Session {
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
     static let surfaces = SurfaceKind.allCases
-    // Append a pair of angles per car, then the ghost, after both rear axles.
+    // After the axles and angles, append the actual charge earned by each player.
     // This keeps every prior offset readable by cached clients.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 + 2 * racers + 2 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 + 2 * racers + 2 + 2 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -388,6 +388,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[18] = ghost?.heading ?? 0
     out[19] = ghost.map { Session.elevation($0.position, track: e.track) + $0.jumpHeight * 0.65 } ?? 0
     var events = 0, secondEvents = 0
+    var driftGain = 0.0, secondDriftGain = 0.0
     for event in e.drainEvents() {
         let bit: Int
         switch event.kind {
@@ -395,7 +396,12 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         case .collision: bit = 2
         case .jump: bit = 4
         case .fall: bit = 8
-        case .driftReward: bit = 16
+        case .driftReward:
+            // A nearly full tank only takes part of the bonus. Frame-to-frame
+            // charge differences would also include passive refill or use.
+            bit = 16
+            if event.racerID == playerID { driftGain += event.intensity }
+            if let secondID, event.racerID == secondID { secondDriftGain += event.intensity }
         case .finishedRacer: bit = 32
         case .raceStarted: bit = 64
         default: continue
@@ -409,6 +415,8 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[23] = Double(e.lapsToFinish)
     let soundIndex = 24 + 27 * e.racers.count
     let ghostAngles = soundIndex + 17 + 2 * e.racers.count
+    out[ghostAngles + 2] = driftGain
+    out[ghostAngles + 3] = secondDriftGain
     if let ghost {
         let forward = TMVector(x: cos(ghost.heading), y: sin(ghost.heading))
         out[ghostAngles] = e.track.chassisPitch(at: ghost.position, forward: forward)

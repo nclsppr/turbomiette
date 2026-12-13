@@ -122,6 +122,29 @@ for (const track of engine.catalog.tracks) {
 }
 console.log('Six duel cameras, labels, headings, touch controls and recovery passed.');
 
+// Each rewarded driver keeps an independent burst at its original launch
+// position even if the other car triggers, or the camera moves in between.
+{
+  const track=engine.catalog.tracks[0], scene=new Scene();
+  engine.start({track:track.id,driver:'lola',secondDriver:'malia',seed:42});
+  const state=engine.step(0,{},aspect), update=raceEffects(scene,null,state,track,true);
+  const [a,b]=scene.children.filter(node=>node.name==='Drift sparks');
+  const frame=(j1,j2,reduced=false)=>{
+    state.racers[0].events=j1;
+    state.racers[1].events=j2;
+    update(state,{},.04,height,false,reduced,true);
+  };
+  frame(16,0);
+  assert(a.visible && !b.visible);
+  const position=a.position.clone();
+  state.racers[0].x+=35;
+  frame(0,16);
+  assert(a.visible && b.visible && a.position.equals(position));
+  assert.equal(b.position.x,state.racers[1].x/100);
+  frame(16,16,true);
+  assert(!a.visible && !b.visible);
+}
+
 // The floor slabs are larger than the routes. Check the underside and
 // contact contour against the actual authored boxes in the shipped GLBs.
 for(const {id} of engine.catalog.tracks) {
