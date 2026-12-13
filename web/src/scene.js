@@ -1,9 +1,9 @@
 import { prepareShowroom } from './showroom.js';
 import { gameAssetURL } from './asset-url.js';
-import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
+import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { alignVehicle, cacheRigidTransforms, updateVehicleMotion } from './vehicle-motion.js';
+import { VehicleGroup, alignVehicle, cacheRigidTransforms, updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -254,7 +254,7 @@ export async function makeRaceRenderer(canvas) {
   renderer.toneMappingExposure = .98;
   renderer.shadowMap.type = T.PCFShadowMap;
   const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
-  const perspective = new T.PerspectiveCamera(72, 1, .015, 90);
+  const perspective = new CockpitCamera(72, 1, .015, 90);
   const overview = new OverviewCamera();
   let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
   renderer.setPixelRatio(quality.ratio);
@@ -389,7 +389,7 @@ export async function makeRaceRenderer(canvas) {
       } else instancePaint(suspension,independent);
       const updateWheels = instanceWheels(root,wheels,lightProfile);
       cacheRigidTransforms(object, new Set([suspension, ...pivots]));
-      const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
+      const pose = new VehicleGroup(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';
       scene.add(contact);
@@ -449,7 +449,7 @@ export async function makeRaceRenderer(canvas) {
     const { scene, cars, ghost, keyLight, gauges } = current;
     const driverView = cameraMode() === 'cockpit', c = state.camera, player = state.racers[0];
     current.enclosures.forEach(node => { node.visible = driverView; });
-    if (current.cockpit) current.cockpit.visible = driverView;
+    perspective.visible = driverView;
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);

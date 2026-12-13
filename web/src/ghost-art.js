@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { VehicleGroup } from './vehicle-motion.js';
 
 // Replay poses are rigid. Bake only positions, two inks and winding once, after
 // the driver, suspension and optional kit have been assembled at rest.
@@ -53,7 +54,7 @@ export function makeGhost(car) {
 
   // Same pre-pass as RealityKit. Render the nearest surface once instead of
   // accumulating transparent wheels, passengers and body panels through it.
-  const ghost = new T.Group();
+  const ghost = new VehicleGroup();
   const depth = new T.Mesh(geometry, new T.MeshBasicMaterial({
     transparent:true, colorWrite:false, depthWrite:true
   }));

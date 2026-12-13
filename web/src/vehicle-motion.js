@@ -1,7 +1,17 @@
-import { MathUtils, Quaternion, Vector3 } from 'three/webgpu';
+import { Group, MathUtils, Quaternion, Vector3 } from 'three/webgpu';
 
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
 const turn = new Quaternion(), yaw = new Quaternion(), spin = new Quaternion();
+
+// Three normally propagates world matrices even below invisible roots.
+// These race models have no consumers outside the render passes. Keep
+// them attached for disposal and honour explicit forced updates. The root's
+// automatic local update refreshes the entire branch as soon as it returns.
+export class VehicleGroup extends Group {
+  updateMatrixWorld(force) {
+    if (this.visible || force) super.updateMatrixWorld(force);
+  }
+}
 
 // A bolt on the steering wheel moves with it, but never relative to it.
 // Cache just the local transforms after assembly. Keep world propagation
