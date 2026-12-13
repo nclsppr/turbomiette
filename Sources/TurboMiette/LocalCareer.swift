@@ -386,11 +386,21 @@ struct DrivingLesson {
     private(set) var step = Step.left
     var complete: Bool { step == .complete }
 
-    mutating func observe(_ input: RaceInput, player: RacerState) {
+    // The first three prompts ask for a gesture. A release can arrive before
+    // the next render tick, so the touch handler can also report that gesture.
+    mutating func observeControl(_ input: RaceInput) -> Bool {
         switch step {
         case .left where input.steering > 0.15: step = .right
         case .right where input.steering < -0.15: step = .brake
         case .brake where input.brake: step = .boost
+        default: return false
+        }
+        return true
+    }
+
+    mutating func observe(_ input: RaceInput, player: RacerState) {
+        if observeControl(input) { return }
+        switch step {
         case .boost where player.isBoosting: step = .gate
         case .gate where player.passedCheckpoints > 0 || player.completedLaps > 0: step = .lap
         case .lap where player.completedLaps > 0: step = .complete

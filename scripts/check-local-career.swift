@@ -114,6 +114,22 @@ struct CheckLocalCareer {
         precondition(reloaded.history(.one).equipped == .sprint)
 
         let trial = RaceEngine(player: lola, mode: .timeTrial)
+        // Touch-down and release fit between two frames. The coach sees the
+        // gesture but the next frame still receives a neutral steering input.
+        var taps = DrivingLesson()
+        precondition(!taps.observeControl(RaceInput(steering: -1)))
+        precondition(taps.observeControl(RaceInput(steering: 1)))
+        taps.observe(RaceInput(), player: trial.player!)
+        precondition(taps.step == .right)
+        precondition(!taps.observeControl(RaceInput(steering: 1)))
+        precondition(taps.observeControl(RaceInput(steering: -1)))
+        taps.observe(RaceInput(steering: -1), player: trial.player!)
+        precondition(taps.step == .brake)
+        precondition(taps.observeControl(RaceInput(brake: true)))
+        precondition(!taps.observeControl(RaceInput(boost: true)))
+        taps.observe(RaceInput(boost: true), player: trial.player!)
+        precondition(taps.step == .boost) // Only an actual turbo can advance it.
+
         var lesson = DrivingLesson()
         lesson.observe(RaceInput(steering: 1), player: trial.player!)
         lesson.observe(RaceInput(steering: -1), player: trial.player!)
