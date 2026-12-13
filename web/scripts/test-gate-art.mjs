@@ -111,6 +111,8 @@ for (const track of tracks) {
   assert.deepEqual(active(),[1]);
   update({racers:[{...one,gates:0,finished:true},{...two,gates:3,eliminated:true},rival]},false);
   assert.deepEqual(active(),[]);
+  update({racers:[{...one,gates:32},{...two,gates:1.5}]},false);
+  assert.deepEqual(active(),[]);
 }
 assert.equal(checked,36);
 const legacy={gateGeometry:tracks[0].gateGeometry.map(({approach,...gate})=>gate)};
@@ -118,6 +120,60 @@ const scene=new T.Scene();
 courseArt(scene,new T.Group(),legacy,legacy,{},true,[null]);
 assert.ok(scene.getObjectByName('Next crossing 1').material.map.isCanvasTexture);
 assert.deepEqual(await loadGateArt({},()=>assert.fail('No geometry')),[]);
+courseArt(new T.Scene(),new T.Group(),null,null,{},true)({});
+
+// Count only products on the course artwork, including hidden marks. Check
+// every world matrix against a fresh composition without dirtying the cache.
+let normalProducts=0, comparisons=0;
+function checkTransforms(track,layout,light) {
+  const world=new T.Scene(), live=new T.Group(), parts=[], expected=new T.Matrix4();
+  world.add(live);
+  world.matrixAutoUpdate=false;
+  const update=courseArt(world,new T.Group(),track,layout,{direction:[1,1,1]},light);
+  assert.ok(live.matrixAutoUpdate);
+  assert.ok(world.getObjectByName('Ground contact'));
+  let products=0;
+  world.traverse(node=>{
+    if (node===world || node===live) return;
+    parts.push(node);
+    const multiply=node.matrixWorld.multiplyMatrices;
+    node.matrixWorld.multiplyMatrices=function(a,b){ products++; return multiply.call(this,a,b); };
+  });
+  const plates=parts.filter(node=>node.isSprite);
+  assert.equal(plates.length,track===layout?0:4);
+  function checkWorld(force=false) {
+    world.updateMatrixWorld(force);
+    for(const node of parts) {
+      expected.compose(node.position,node.quaternion,node.scale).premultiply(node.parent.matrixWorld);
+      assert.ok(expected.equals(node.matrixWorld),layout.id+' stale pose '+node.name);
+    }
+  }
+  const state={racers:[{playerIndex:0,gates:0}]};
+  for (let frame=0;frame<360;frame++) {
+    const cockpit=frame>=120 && frame<240;
+    state.racers[0].gates=Math.floor(frame/90);
+    update(state,cockpit);
+    checkWorld();
+    for(const [i,plate] of plates.entries()) {
+      near(plate.position.y,cockpit?1.78:1.3);
+      near(plate.position.z,cockpit?0:layout.gateGeometry[i].width/200+.33);
+    }
+  }
+  // Initial render and two camera switches. Keep the legacy fallback
+  // separate from the nine layouts in the totals.
+  assert.equal(products,parts.length+2*plates.length);
+  if (track===layout || layout.ribbon) {
+    normalProducts+=products;
+    comparisons+=360*parts.length;
+  }
+  world.position.set(3,1,-2);
+  world.rotation.y=.35;
+  world.updateMatrix();
+  checkWorld();
+  checkWorld(true);
+  assert.equal(products,3*parts.length+2*plates.length);
+}
+for (const track of engine.catalog.tracks) checkTransforms(track,track,true);
 
 // Looking straight down, the arch hides the checkerboard. Sample the actual
 // top face in each section, so the finish also reads without its text plate.
@@ -126,6 +182,9 @@ assert.ok(contrast(new T.Color(yellow),new T.Color(charcoal))>=9);
 for (const stage of engine.catalog.season.stages) {
   engine.start({mode:'special',specialStageID:stage.id,seed:42});
   const circuit=engine.step(0).seasonTrack;
+  const track=engine.catalog.tracks.find(t=>t.id===stage.trackID);
+  checkTransforms(track,circuit,false);
+  checkTransforms(track,{...circuit,ribbon:undefined},true);
   for (const light of [true,false]) {
     const world=new T.Scene();
     courseArt(world,new T.Group(),{},circuit,{},light);
@@ -154,4 +213,5 @@ for (const stage of engine.catalog.season.stages) {
     }
   }
 }
+console.log(comparisons,'course poses checked with',normalProducts,'world matrix products');
 console.log(checked,'gate approaches, nine layouts, cockpit, duel, striped finishes and cached engine OK');

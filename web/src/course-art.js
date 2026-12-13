@@ -70,6 +70,7 @@ function gatePlates(parent,index,halfWidth,color) {
   parent.add(plate);
   return cockpit=>{
     plate.position.set(0,cockpit?1.78:1.3,cockpit?0:halfWidth+.33);
+    plate.updateMatrix();
   };
 }
 
@@ -182,6 +183,7 @@ function stageDirections(scene,{route,gateGeometry}) {
 }
 
 export function courseArt(scene,model,original,circuit,profile,light,approaches=[]) {
+  const first=scene.children.length;
   floorShadows(scene,original?.props,profile);
   const changes = circuit && circuit!==original;
   if (!changes) {
@@ -206,11 +208,27 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
       markers.push({plate,mark});
     }
   }
-  return (state,cockpit)=>{
-    for(let i=0;i<markers.length;i++) {
-      const {plate,mark}=markers[i];
-      plate?.(cockpit);
-      mark.visible=state.racers.some(p=>p.playerIndex!=null && !p.finished && !p.eliminated && p.gates===i);
+  // Keep scene order intact. Only the visuals added here are rigid, and
+  // the sprite offsets are refreshed explicitly when the view changes.
+  for (const part of scene.children.slice(first)) part.traverse(node=>{
+    node.updateMatrix();
+    node.matrixAutoUpdate=false;
+  });
+  if (!markers.length) return ()=>{};
+  let lastView, lastGates=0;
+  return (state,cockpit=false)=>{
+    if (lastView!==cockpit) {
+      for (const {plate} of markers) plate?.(cockpit);
+      lastView=cockpit;
     }
+    // One bit per crossing, including when both players share a target.
+    let gates=0;
+    for (const p of state.racers) {
+      if (p.playerIndex!=null && !p.finished && !p.eliminated &&
+          Number.isInteger(p.gates) && p.gates>=0 && p.gates<markers.length) gates|=1<<p.gates;
+    }
+    if (gates===lastGates) return;
+    for (let i=0;i<markers.length;i++) markers[i].mark.visible=!!(gates & (1<<i));
+    lastGates=gates;
   };
 }
