@@ -23,10 +23,20 @@ final class CockpitArt {
         let trimColor: UInt32 = driver.id == "malia" ? 0xFFAA64 : driver.id == "lola" ? 0xFF2FA8 : 0xFFF2B8
         let kit = RacingCarPolish.colors(for: bodyKit)
         let accent = kit?.accent ?? trimColor
+        #if targetEnvironment(simulator)
+        // On the hosted simulator the three custom meshes with UVs can
+        // disappear together while the solid-colour needle and lamps remain.
+        // Use the same tint-only path for the complete assembly there.
+        let body = UnlitMaterial(color: nativeColor(kit?.paint ?? paint))
+        let rubber = UnlitMaterial(color: nativeColor(0x18243D))
+        let metal = UnlitMaterial(color: nativeColor(0xD2E0EA))
+        let trim = UnlitMaterial(color: nativeColor(accent))
+        #else
         let body = RacingCarPolish.paint(kit?.paint ?? paint, roughness: 0.16, metallic: 0.26)
         let rubber = HouseholdMaterials.material(kind: .rubber, color: 0x18243D, roughness: 0.77)
         let metal = HouseholdMaterials.material(kind: .metal, color: 0xD2E0EA, roughness: 0.21, metallic: 0.86)
         let trim = HouseholdMaterials.material(kind: .plastic, color: accent, roughness: 0.24)
+        #endif
 
         // A smooth die-cast bonnet, rather than a screen-space image.
         let bonnet = ModelEntity(mesh: Self.bonnetMesh(), materials: [body])
@@ -143,7 +153,9 @@ final class CockpitArt {
             var descriptor = MeshDescriptor(name: "Smooth die-cast cockpit bonnet")
             descriptor.positions = MeshBuffers.Positions(positions)
             descriptor.normals = MeshBuffers.Normals(normals)
+            #if !targetEnvironment(simulator)
             descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(uv)
+            #endif
             descriptor.primitives = .triangles(indices)
             return (try? MeshResource.generate(from: [descriptor])) ?? .generateBox(size: [0.34, 0.01, 0.13])
         }
@@ -179,7 +191,9 @@ final class CockpitArt {
         var descriptor = MeshDescriptor(name: name)
         descriptor.positions = MeshBuffers.Positions(shape.positions)
         descriptor.normals = MeshBuffers.Normals(shape.normals)
+        #if !targetEnvironment(simulator)
         descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(shape.uv)
+        #endif
         descriptor.primitives = .triangles(shape.indices)
         descriptor.materials = .perFace(shape.finishes)
         let resource = try? MeshResource.generate(from: [descriptor])

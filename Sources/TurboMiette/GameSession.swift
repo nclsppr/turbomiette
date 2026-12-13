@@ -11,6 +11,7 @@ import CoreFoundation
 final class GameSession: ObservableObject {
     let id = UUID()
     let engine: RaceEngine
+    private(set) var minimapFrame: MinimapFrame
     private(set) var audio: ArcadeAudio
     private(set) var world = RaceWorld()
     @Published var saveFailed = false
@@ -115,6 +116,7 @@ final class GameSession: ObservableObject {
         legacyTime = localTrial ? TimeTrialRecords.read(key: oldKey)?.finishTime : nil
         self.guest = guest
         engine = resume ?? RaceEngine(player: driver, secondPlayer: secondDriver, difficulty: difficulty, seed: demo ? 3 : UInt64.random(in: 1...UInt64.max), track: track, mode: mode, ghost: ghost, grandPrix: grandPrix, season: season, specialStageID: stage)
+        minimapFrame = MinimapFrame(track: engine.track, guided: engine.hasRouteGuidance)
         audio = ArcadeAudio(trackID: engine.track.id, duel: engine.racers.contains { $0.playerIndex == 1 })
         controllers = ControllerInput(players: engine.racers.filter(\.isHuman).count, demo: demo)
         self.demo = demo
@@ -236,6 +238,7 @@ final class GameSession: ObservableObject {
         replay = RaceHighlight()
         lastSignals.removeAll(keepingCapacity: true)
         engine.startNextRound()
+        minimapFrame = MinimapFrame(track: engine.track, guided: engine.hasRouteGuidance)
         beginRankedAttempt()
         if previousTrack != (engine.track.specialStageID ?? engine.track.id) {
             subscription?.cancel()
@@ -693,7 +696,7 @@ struct RaceScreen: View {
                     }
                 }
                 if session.cameraMode == .cockpit {
-                    RaceMinimap(engine: session.engine).frame(width: 210, height: 110)
+                    RaceMinimap(engine: session.engine, layout: session.minimapFrame).frame(width: 210, height: 110)
                 }
             }
             .padding(18).background(Palette.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 16))
@@ -763,7 +766,7 @@ struct RaceScreen: View {
                 if session.cameraMode == .cockpit {
                     Text(L("VUE PILOTE")).font(.system(size: 8, weight: .black, design: .rounded))
                         .foregroundStyle(Palette.yellow).accessibilityIdentifier("cockpitModeIndicator")
-                    RaceMinimap(engine: session.engine).frame(width: compact ? 100 : 136, height: compact ? 58 : 78)
+                    RaceMinimap(engine: session.engine, layout: session.minimapFrame).frame(width: compact ? 100 : 136, height: compact ? 58 : 78)
                 }
             }.padding(compact ? 10 : 14).background(Palette.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
             Spacer(minLength: 0)

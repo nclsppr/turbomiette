@@ -5,6 +5,7 @@ import TurboMietteCore
 /// Draws the authoritative route and gates, without another 3D scene.
 struct RaceMinimap: View {
     let engine: RaceEngine
+    let layout: MinimapFrame
 
     // Match web/src/minimap.js at compact phone size and across the room on TV.
     // The round numbered gates and rectangular finish also differ without colour.
@@ -42,48 +43,51 @@ struct RaceMinimap: View {
         }
     }
 
+    private var objective: String {
+        guard let player = engine.player else { return "" }
+        if player.isFinished { return L("Arrivé") }
+        if player.isEliminated { return L("Abandon") }
+        if player.passedCheckpoints == engine.track.checkpoints.count { return L("Arrivée") }
+        return L("Porte") + " " + String(player.passedCheckpoints + 1)
+    }
+
     var body: some View {
         Canvas { context, size in
             let track = engine.track
-            let guided = engine.hasRouteGuidance
-            // Keep the 8 pt numerals and their surrounding discs at compact phone size.
-            let unit = max(8.0 / 21.0, min(size.width / 256, size.height / 176))
-            let points = guided ? track.route + track.checkpoints.map(\.center) + [track.finishLine.center] : [.zero, track.size]
-            guard let first = points.first, unit > 0 else { return }
-            let minX = points.reduce(first.x) { min($0, $1.x) }
-            let maxX = points.reduce(first.x) { max($0, $1.x) }
-            let minY = points.reduce(first.y) { min($0, $1.y) }
-            let maxY = points.reduce(first.y) { max($0, $1.y) }
-            let scale = min((size.width - 44 * unit) / max(1, maxX - minX),
-                            (size.height - 44 * unit) / max(1, maxY - minY))
-            let offset = CGPoint(x: (size.width - (maxX - minX) * scale) / 2,
-                                 y: (size.height - (maxY - minY) * scale) / 2)
-            func project(_ position: TMVector) -> CGPoint {
-                CGPoint(x: offset.x + (position.x - minX) * scale,
-                        y: size.height - offset.y - (position.y - minY) * scale)
-            }
-            if guided, let start = track.route.first {
-                var route = Path()
-                route.move(to: project(start))
-                for point in track.route.dropFirst() { route.addLine(to: project(point)) }
-                route.closeSubpath()
-                context.stroke(route, with: .color(Palette.paper), style: StrokeStyle(lineWidth: 4 * unit, lineJoin: .round))
-            }
+            let projection = layout.projection(width: size.width, height: size.height)
+            let unit = CGFloat(projection.unit)
+            func screenPoint(_ v: TMVector) -> CGPoint { CGPoint(x: v.x, y: v.y) }
+            func project(_ position: TMVector) -> CGPoint { screenPoint(projection.point(position)) }
             let player = engine.player
             let count = track.checkpoints.count
             let next = player.map { $0.isFinished ? count + 1 : $0.isEliminated ? -1 : $0.passedCheckpoints } ?? -1
+            if !layout.legs.isEmpty, let start = track.route.first {
+                var route = Path()
+                route.move(to: project(start))
+                for position in track.route.dropFirst() { route.addLine(to: project(position)) }
+                route.closeSubpath()
+                context.stroke(route, with: .color(Palette.paper), style: StrokeStyle(lineWidth: 4 * unit, lineJoin: .round))
+                if layout.legs.indices.contains(next) {
+                    var active = Path()
+                    active.addLines(layout.legs[next].map(project))
+                    context.stroke(active, with: .color(Palette.ink),
+                                   style: StrokeStyle(lineWidth: 12 * unit, lineCap: .round, lineJoin: .round))
+                    context.stroke(active, with: .color(Palette.yellow),
+                                   style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
+                }
+            }
             for (i, gate) in track.checkpoints.enumerated() {
                 Self.badge(&context, at: project(gate.center), unit: unit, number: i + 1, active: next == i, passed: i < next)
             }
             Self.badge(&context, at: project(track.finishLine.center), unit: unit, number: nil, active: next == count, passed: false)
             for racer in engine.racers where !racer.isPlayer && !racer.isEliminated {
-                let point = project(racer.position)
+                let point = screenPoint(projection.marker(racer.position, player: false))
                 let dot = Path(ellipseIn: CGRect(x: point.x - 5 * unit, y: point.y - 5 * unit, width: 10 * unit, height: 10 * unit))
                 context.fill(dot, with: .color(Color(hex: racer.driver.colorHex)))
                 context.stroke(dot, with: .color(Palette.ink), lineWidth: 3 * unit)
             }
             if let player, !player.isEliminated {
-                let point = project(player.position)
+                let point = screenPoint(projection.marker(player.position, player: true))
                 let forward = CGPoint(x: cos(player.heading) * unit, y: -sin(player.heading) * unit)
                 func vertex(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
                     CGPoint(x: point.x + x * forward.x - y * forward.y, y: point.y + x * forward.y + y * forward.x)
@@ -94,12 +98,14 @@ struct RaceMinimap: View {
                 arrow.addLine(to: vertex(-6, 0))
                 arrow.addLine(to: vertex(-9, 9))
                 arrow.closeSubpath()
+                context.stroke(arrow, with: .color(Palette.paper), style: StrokeStyle(lineWidth: 7 * unit, lineJoin: .round))
                 context.fill(arrow, with: .color(Color(hex: 0x00DCEC)))
                 context.stroke(arrow, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 3 * unit, lineJoin: .round))
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("Mini-carte du circuit, ta voiture en cyan et les trois portes numérotées"))
+        .accessibilityValue(Text(objective))
         .accessibilityIdentifier("raceMinimap")
         .allowsHitTesting(false)
     }
