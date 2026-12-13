@@ -308,14 +308,15 @@ final class RaceWorld {
             guard let car = cars[racer.id] else { continue }
             // Closed car roofs, helmets and passengers would obscure the eye.
             // Rivals retain their complete models; the player's returns in overview.
-            car.isEnabled = (!racer.isEliminated || racer.isFalling) && !(effectiveCameraMode == .cockpit && racer.isPlayer)
+            let cockpitPlayer = effectiveCameraMode == .cockpit && racer.isPlayer
+            let visible = (!racer.isEliminated || racer.isFalling) && !cockpitPlayer
+            if car.isEnabled != visible { car.isEnabled = visible }
             let wheelHeight = Float(engine.track.renderedFloorHeight(at: racer.position))
             let rescue = racer.recoveryVisual(at: engine.roundTime, reduceMotion: reduceMotion)
             let height = racer.isFalling
                 ? Float(racer.fallOriginElevation) * 0.01 - Float(racer.fallTime * racer.fallTime) * 5.5
                 : wheelHeight + Float(racer.jumpHeight) * 0.65
-            car.position = [Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01]
-            car.scale = SIMD3(repeating: Float(rescue.modelScale))
+            let position = SIMD3<Float>(Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01)
             if let markers = rescueMarkers[racer.id] {
                 let falling = rescue.markerCenter != nil && racer.isFalling
                 let returning = rescue.markerCenter != nil && !racer.isFalling
@@ -325,22 +326,26 @@ final class RaceWorld {
                     let marker = racer.isFalling ? markers.fall : markers.reentry
                     let floor = racer.isFalling ? racer.fallOriginElevation * 0.01 : engine.track.renderedFloorHeight(at: center)
                     // Match the bridge's 0.012 plus 0.05 above the quilt and rug.
-                    marker.position = [Float(center.x) * 0.01, Float(floor) + 0.062, -Float(center.y) * 0.01]
-                    marker.scale = SIMD3(repeating: Float(rescue.markerScale))
+                    marker.transform = .init(scale: SIMD3(repeating: Float(rescue.markerScale)), rotation: marker.orientation,
+                        translation: [Float(center.x) * 0.01, Float(floor) + 0.062, -Float(center.y) * 0.01])
                 }
             }
             let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
             let plane = engine.track.tirePlane(at: racer.position, forward: forward)
             let pitch = engine.track.chassisPitch(at: racer.position, forward: forward)
             let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
-            car.orientation = racer.isFalling ? yaw : StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
-            if rescue.roll != 0 { car.orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
+            var orientation = racer.isFalling ? yaw : StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
+            if rescue.roll != 0 { orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
+            // Commit the whole pose once, including for a hidden cockpit car.
+            // Wheel spray and event bursts read this root on the same tick.
+            car.transform = .init(scale: SIMD3(repeating: Float(rescue.modelScale)), rotation: orientation, translation: position)
             if let ring = shadows[racer.id] {
-                ring.isEnabled = !racer.isEliminated && !racer.isFalling && !(effectiveCameraMode == .cockpit && racer.isPlayer)
-                if ring.isEnabled {
+                let showsContact = visible && !racer.isFalling
+                if ring.isEnabled != showsContact { ring.isEnabled = showsContact }
+                if showsContact {
                     let clearance = StudioLighting.contactLift(at: racer.position, track: engine.track)
-                    ring.position = [car.position.x, wheelHeight + clearance, car.position.z]
-                    ring.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: plane)
+                    ring.transform = .init(scale: ring.scale, rotation: StudioLighting.contactOrientation(yaw: yaw, plane: plane),
+                        translation: [position.x, wheelHeight + clearance, position.z])
                     // Only write an opacity component in the air. During a
                     // jump or rescue the tires progressively leave the ground.
                     let lift = max(Float(racer.jumpHeight), Float(rescue.lift))

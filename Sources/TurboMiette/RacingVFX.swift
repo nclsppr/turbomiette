@@ -118,17 +118,23 @@ final class RacingVFX {
             guard let car = cars[racer.id], let exhaust = jets[racer.id] else { continue }
             let active = !racer.isFinished && !racer.isFalling && !racer.isEliminated
             let boost = racer.isBoosting && active
-            if boost { jetsShowing = true }
-            for (index, jet) in exhaust.enumerated() {
-                let visible = boost && (!conserveEffects || index.isMultiple(of: 2))
-                if jet.isEnabled != visible { jet.isEnabled = visible }
-                guard visible else { continue }
-                let side: Float = index < 2 ? -1 : 1
-                let inner = !index.isMultiple(of: 2)
-                jet.position = car.position + car.orientation.act([-0.32 - (inner ? 0.035 : 0), 0.095, side * 0.105])
-                jet.orientation = car.orientation
-                let pulse = Float(0.88 + sin(elapsed * 29 + Double(index)) * 0.12)
-                jet.scale = [pulse * (inner ? 0.20 : 0.28), inner ? 0.027 : 0.056, inner ? 0.027 : 0.056]
+            if boost {
+                jetsShowing = true
+                let pose = car.transform
+                for (index, jet) in exhaust.enumerated() {
+                    let inner = !index.isMultiple(of: 2)
+                    let visible = !conserveEffects || !inner
+                    if jet.isEnabled != visible { jet.isEnabled = visible }
+                    guard visible else { continue }
+                    let side: Float = index < 2 ? -1 : 1
+                    let offset = SIMD3<Float>(-0.32 - (inner ? 0.035 : 0), 0.095, side * 0.105)
+                    let pulse = Float(0.88 + sin(elapsed * 29 + Double(index)) * 0.12)
+                    let radius: Float = inner ? 0.027 : 0.056
+                    jet.transform = .init(scale: [pulse * (inner ? 0.20 : 0.28), radius, radius], rotation: pose.rotation,
+                                          translation: pose.translation + pose.rotation.act(offset))
+                }
+            } else {
+                for jet in exhaust where jet.isEnabled { jet.isEnabled = false }
             }
             if racer.isHuman {
                 if active && engine.phase == .racing && !conserveEffects &&
@@ -156,8 +162,7 @@ final class RacingVFX {
                 continue
             }
             activeParticleCount += 1
-            let bucket = max(0, min(7, Int((1 - sparks[index].age / sparks[index].life) * 7)))
-            placeSpark(index, bucket: bucket)
+            placeSpark(index)
         }
     }
 
@@ -247,13 +252,13 @@ final class RacingVFX {
             // Events are drained after the frame's world update. Install the
             // complete small transform before enabling a newly pooled mesh,
             // including when the next sync has dt=0 or the race is paused.
-            placeSpark(index, bucket: 7)
+            placeSpark(index)
             sparks[index].head.isEnabled = true; sparks[index].tail.isEnabled = contact == nil
             if !wasActive { activeParticleCount += 1 }
         }
     }
 
-    private func placeSpark(_ index: Int, bucket: Int) {
+    private func placeSpark(_ index: Int) {
         let age = Float(sparks[index].age)
         if let contact = sparks[index].contact {
             let head = sparks[index].head
@@ -267,24 +272,37 @@ final class RacingVFX {
             let spin = sparks[index].spin
             let flutter = contact.flutter * arc * sin(spin + 8 * t)
             let v = sparks[index].velocity
-            head.position = sparks[index].origin + SIMD3<Float>(v.x * distance + flutter, v.y * arc, v.z * distance)
-            head.scale = contact.size * ((1 - t * t) * (0.95 + 0.18 * sin(spin)))
-            head.orientation = simd_quatf(angle: spin + t * 4, axis: [1, 0, 0])
+            let position = sparks[index].origin + SIMD3<Float>(v.x * distance + flutter, v.y * arc, v.z * distance)
+            let scale = contact.size * ((1 - t * t) * (0.95 + 0.18 * sin(spin)))
+            let orientation = simd_quatf(angle: spin + t * 4, axis: [1, 0, 0])
                 * simd_quatf(angle: spin + t * 3 + 12 * flutter, axis: [0, 1, 0])
+            head.transform = .init(scale: scale, rotation: orientation, translation: position)
             return
         }
+        let fresh = sparks[index].bucket == -1
+        let bucket = fresh ? 7 : max(0, min(7, Int((1 - sparks[index].age / sparks[index].life) * 7)))
         let position = sparks[index].origin + sparks[index].velocity * age + [0, -0.35 * age * age, 0]
+        let head = sparks[index].head
+        let tail = sparks[index].tail
         if bucket != sparks[index].bucket {
             sparks[index].bucket = bucket
-            sparks[index].head.model?.materials = [palette(sparks[index].tint)[bucket]]
-            sparks[index].tail.model?.materials = [palette(sparks[index].tint)[max(0, bucket - 2)]]
+            head.model?.materials = [palette(sparks[index].tint)[bucket]]
+            tail.model?.materials = [palette(sparks[index].tint)[max(0, bucket - 2)]]
+            head.transform = .init(scale: SIMD3(repeating: 0.024 + Float(bucket) * 0.002),
+                                   rotation: head.orientation, translation: position)
+        } else {
+            head.position = position
         }
-        sparks[index].head.position = position
-        sparks[index].head.scale = SIMD3(repeating: 0.024 + Float(bucket) * 0.002)
+        // Every emission invalidates the slot's bucket, even when a burst
+        // replaces a live contact. Velocity is fixed until the next reuse.
         let delta = sparks[index].velocity * 0.08
-        sparks[index].tail.position = position - delta / 2
-        sparks[index].tail.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(delta))
-        sparks[index].tail.scale = [0.009, simd_length(delta), 0.009]
+        if fresh {
+            tail.transform = .init(scale: [0.009, simd_length(delta), 0.009],
+                                    rotation: simd_quatf(from: [0, 1, 0], to: simd_normalize(delta)),
+                                    translation: position - delta / 2)
+        } else {
+            tail.position = position - delta / 2
+        }
     }
 
     private func palette(_ tint: UInt32) -> [PhysicallyBasedMaterial] {
