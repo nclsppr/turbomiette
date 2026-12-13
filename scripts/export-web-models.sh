@@ -27,7 +27,7 @@ mkdir -p "$destination"/{tracks,cars,cockpits,textures}
 # The shared source-image registry also sees Apple-only textures at build time.
 # Preserve the runtime joints and the one-metre culling groups. glTF keeps
 # shared textures external and uses MeshoptDecoder, bundled with Three.js.
-for kind in tracks cars cockpits; do
+for kind in tracks cars; do
     for model in "$cache/raw/$kind/"*.glb; do
         final="$destination/$kind/$(basename "$model")"
         npm exec --yes --package=gltfpack@1.3.0 -- gltfpack -i "$model" -o "$final.tmp.glb" -tr -kn -cc -ce ext -vp 16 -si 0.65 -se 0.0007
@@ -36,6 +36,9 @@ for kind in tracks cars cockpits; do
     done
 done
 
+# Use the standalone cockpit pipeline here too so a full export retains the
+# per-finish batches, dial marks and narrow steering and needle pivots.
+bash scripts/export-cockpits.sh "$destination/cockpits"
 node scripts/studio3d/prepare-tracks.mjs "$destination/tracks"
 python3 - "$cache/raw" "$destination" <<'PYTHON'
 import json

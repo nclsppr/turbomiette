@@ -9,7 +9,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
+import { simplifyModel, bakePaint, instancePaint, bodyKit, kitColors } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -379,10 +379,11 @@ export async function makeRaceRenderer(canvas) {
         scene.add(ghost);
       }
       const pivots = [...heads,...wheels].map(part=>part.node);
+      const independent = new Set([...pivots,...brakes,...jets]);
       if (lightProfile) {
-        bakePaint(suspension,true,new Set([...pivots,...brakes,...jets]));
+        bakePaint(suspension,true,independent);
         for(const pivot of pivots)bakePaint(pivot,true);
-      }
+      } else instancePaint(suspension,independent);
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';
@@ -394,7 +395,8 @@ export async function makeRaceRenderer(canvas) {
     if (cockpitUnavailable) mode = 'overhead';
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, gauges: cockpit && cockpitParts(cockpit),
+    const livery = kitColors(state.racers[0].bodyKit);
+    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile),
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
@@ -427,7 +429,7 @@ export async function makeRaceRenderer(canvas) {
         await simplifyModel(gltf.scene,quality.light);
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
-        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene); perspective.add(gltf.scene);
+        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene, race.livery); perspective.add(gltf.scene);
       }).catch(() => {
         if (current !== race || mode !== 'cockpit') return;
         mode = 'overhead';

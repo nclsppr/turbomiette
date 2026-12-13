@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint} from '../src/studio-models.js';
+import {bakePaint, instancePaint} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -14,10 +14,29 @@ async function model(path) {
   return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
 }
 
-function bake(car, reference) {
+// Expand instanced draws back to individual components for comparison.
+function physicalParts(car) {
+  let count=0;
+  const parts=[];
+  car.traverseVisible(node=>{
+    if (!node.isMesh) return;
+    count++;
+    const m=node.material, matrix=new T.Matrix4();
+    const finish=[node.geometry.id,m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,
+      m.opacity,m.transparent,m.roughness,m.metalness,m.map?.id,node.castShadow,node.receiveShadow].join('/');
+    for (let i=0;i<node.count;i++) {
+      if (node.isInstancedMesh) node.getMatrixAt(i,matrix);
+      parts.push({finish,world:node.matrixWorld.clone().multiply(matrix).elements});
+    }
+  });
+  return {count,parts};
+}
+
+function bake(car, reference, physical=false) {
   const root = car.children[0], suspension = new T.Group();
   const wheels = [], heads = [], brakes = [], jets = [];
   car.traverse(node => {
+    if (physical && node.isMesh) { node.castShadow=!node.material.transparent; node.receiveShadow=true; }
     const key = node.name.toLowerCase().replace(/[^a-z0-9]/g,'');
     if (node.name.startsWith('wheel-')) wheels.push(node);
     if (['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'].includes(key)) heads.push(node);
@@ -32,8 +51,13 @@ function bake(car, reference) {
   for (const part of [...root.children]) if (!wheels.includes(part)) suspension.add(part);
   root.add(suspension);
   const pivots = [...wheels,...heads];
-  bakePaint(suspension,true,new Set([...pivots,...brakes,...jets]));
-  for (const pivot of pivots) bakePaint(pivot,true);
+  const independent=new Set([...pivots,...brakes,...jets]);
+  if (physical) {
+    if (!reference) instancePaint(suspension,independent);
+  } else {
+    bakePaint(suspension,true,independent);
+    for (const pivot of pivots) bakePaint(pivot,true);
+  }
 
   // Exercise the independent transforms and lenses after baking.
   suspension.rotation.z = .06;
@@ -44,6 +68,7 @@ function bake(car, reference) {
   for (const pivot of [...pivots,...brakes,...jets]) {
     assert(car.getObjectById(pivot.id) && pivot.getObjectByProperty('isMesh',true),pivot.name);
   }
+  if (physical) return physicalParts(car);
   const parts = [];
   let count = 0;
   car.traverse(node => {
@@ -60,17 +85,27 @@ function bake(car, reference) {
 const files = (await readdir(new URL('../public/models/cars/',import.meta.url))).filter(file=>file.endsWith('.glb'));
 assert(files.length >= 8);
 for (const studio of [false,true]) {
-  let before = 0, after = 0;
+  let before = 0, after = 0, draws = 0, batched = 0;
   for (const file of files) {
     const car = await model('models/cars/'+file);
     if (studio) assert(installCrew(car,file.slice(0,-4),await model('studio/'+file)));
+    const full=bake(car.clone(true),true,true), grouped=bake(car.clone(true),false,true);
+    assert(grouped.count < full.count,file);
+    draws+=full.count;
+    batched+=grouped.count;
+    for (const {finish,world} of grouped.parts) {
+      const index=full.parts.findIndex(p=>p.finish===finish && p.world.every((n,i)=>Math.abs(n-world[i])<1e-6));
+      assert(index>=0,file+' changed finish or transform');
+      full.parts.splice(index,1);
+    }
+    assert.equal(full.parts.length,0,file+' missing parts');
     const reference = bake(car.clone(true),true), result = bake(car,false);
     assert.deepEqual(result.parts,reference.parts,file);
     assert(result.count < reference.count,file);
     before += reference.count;
     after += result.count;
   }
-  console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after);
+  console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after,'physical draws',draws,'->',batched);
 }
 
 // Stop at anonymous assembly roots too. Leave unrelated empty siblings alone.
@@ -84,3 +119,29 @@ assert.equal(root.parent,scene);
 assert.equal(wrapper.parent,null);
 assert.equal(empty.parent,scene);
 assert(root.children[0].isMesh);
+
+// Only ordinary opaque leaves with the same paint and shadow flags may share a draw.
+const frame = new T.Group(), bolt = new T.BoxGeometry(), enamel = new T.MeshStandardMaterial();
+const make = (material=enamel) => new T.Mesh(bolt,material);
+const mirror=make(), shear=make(), shadow=make(), ordered=make(), hidden=make(), layer=make();
+mirror.scale.x=-1;
+shear.matrixAutoUpdate=false;
+shear.matrix.makeShear(.1,0,0,0,0,.1);
+shadow.castShadow=true;
+ordered.renderOrder=1;
+hidden.visible=false;
+layer.layers.set(1);
+const separate = [mirror,shear,shadow,ordered,hidden,layer,make(enamel.clone())];
+for (const options of [{opacity:.8},{transparent:true},{alphaTest:.5},{alphaMap:new T.Texture()},
+                       {map:new T.Texture()},{alphaHash:true}]) {
+  const material=new T.MeshStandardMaterial(options);
+  separate.push(make(material),make(material));
+}
+frame.add(...separate,make(),make());
+instancePaint(frame,new Set());
+for (const part of separate) assert.equal(part.parent,frame);
+const instances=frame.children.filter(node=>node.isInstancedMesh);
+assert.equal(instances.length,1);
+assert.equal(instances[0].count,2);
+assert.equal(instances[0].material,enamel);
+assert.equal(instances[0].geometry,bolt);

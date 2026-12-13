@@ -111,6 +111,46 @@ export async function simplifyModel(root,low) {
   });
 }
 
+// On the physical profile, reuse the exact paint and geometry of repeated
+// rigid details. Never flatten moving pivots or combine separate finishes.
+export function instancePaint(root,exclude) {
+  root.updateWorldMatrix(true,true);
+  const inverse=root.matrixWorld.clone().invert(), batches=new Map();
+  const x=new T.Vector3(), y=new T.Vector3(), z=new T.Vector3();
+  function visit(node) {
+    if (!node.visible || exclude.has(node) || node.renderOrder || node.layers.mask!==1) return;
+    const m=node.material;
+    if (node.isMesh && !node.isInstancedMesh && !node.isSkinnedMesh && !node.children.length &&
+        !node.morphTargetInfluences && node.frustumCulled && m?.isMeshStandardMaterial &&
+        !m.map && !m.transparent && m.opacity===1 && !m.alphaMap && !m.alphaTest &&
+        !m.alphaHash && !m.transmission) {
+      const matrix=new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld);
+      // Instanced normals support nonuniform scale, but not shear or reflection.
+      x.setFromMatrixColumn(matrix,0).normalize();
+      y.setFromMatrixColumn(matrix,1).normalize();
+      z.setFromMatrixColumn(matrix,2).normalize();
+      if (matrix.determinant()<=0 || Math.max(Math.abs(x.dot(y)),Math.abs(y.dot(z)),Math.abs(z.dot(x)))>1e-5) return;
+      const key=[node.geometry.id,m.id,node.castShadow,node.receiveShadow].join('/');
+      if (!batches.has(key)) batches.set(key,[]);
+      batches.get(key).push({node,matrix});
+    }
+    for (const child of node.children) visit(child);
+  }
+  visit(root);
+  for (const parts of batches.values()) {
+    if (parts.length<2) continue;
+    const {node}=parts[0];
+    const mesh=new T.InstancedMesh(node.geometry,node.material,parts.length);
+    mesh.castShadow=node.castShadow;
+    mesh.receiveShadow=node.receiveShadow;
+    for (const [i,part] of parts.entries()) {
+      mesh.setMatrixAt(i,part.matrix);
+      part.node.removeFromParent();
+    }
+    root.add(mesh);
+  }
+}
+
 // Local-space merged paint for small independent assemblies. One draw per
 // finish instead of one per bolt. Wheels and pilots retain independent pivots.
 export function bakePaint(root,low,exclude=new Set()) {
@@ -182,10 +222,17 @@ export function bakePaint(root,low,exclude=new Set()) {
   }
 }
 
+// Match RacingCarPolish.colors(for:) for both views of the same car.
+export function kitColors(kit) {
+  if (kit==='raid') return {paint:0xff6533,trim:0xfff0cf};
+  if (kit==='sprint') return {paint:0x235aca,trim:0x48eedc};
+}
+
 export function bodyKit(kit,low) {
   const carrier=new T.Group();
   carrier.name=kit;
-  const carbon=0x1e2040, steel=0x9ca8bf, cream=0xfff0cf, raid=0xff6533, sprint=0x235aca, aqua=0x48eedc;
+  const carbon=0x1e2040, steel=0x9ca8bf;
+  const {paint, trim}=kitColors(kit);
   function piece(geometry,tint,x,y,z,angle=0) {
     geometry.clearGroups();
     const material=new T.MeshStandardMaterial({color:tint,roughness:tint===carbon?.68:.21});
@@ -201,37 +248,37 @@ export function bodyKit(kit,low) {
   }
   if(kit==='raid') {
     // Orange protective bull bar with four recessed ivory driving lamps.
-    block(.291,.094,0,.068,.071,.38,raid);
+    block(.291,.094,0,.068,.071,.38,paint);
     block(.325,.083,0,.009,.025,.27,carbon);
     for(const side of [-1,1]) {
       block(.298,.143,side*.155,.018,.106,.017,steel);
-      block(-.247,.064,side*.153,.018,.11,.094,raid,-.13);
-      block(-.247,.028,side*.153,.019,.018,.095,cream,-.13);
-      block(0,.098,side*.152,.162,.066,.029,raid);
-      block(0,.115,side*.168,.149,.015,.006,cream);
+      block(-.247,.064,side*.153,.018,.11,.094,paint,-.13);
+      block(-.247,.028,side*.153,.019,.018,.095,trim,-.13);
+      block(0,.098,side*.152,.162,.066,.029,paint);
+      block(0,.115,side*.168,.149,.015,.006,trim);
       block(-.245,.19,side*.126,.025,.19,.026,steel,.14);
     }
     block(.297,.191,0,.018,.018,.33,steel);
-    block(-.253,.272,0,.103,.025,.34,raid);
+    block(-.253,.272,0,.103,.025,.34,paint);
     for(const z of [-.119,-.04,.04,.119]) {
       pipe(.305,.17,z,.038,.05,carbon);
-      pipe(.331,.17,z,.032,.006,cream);
-      block(.302,.213,z,.061,.013,.067,raid);
+      pipe(.331,.17,z,.032,.006,trim);
+      block(.302,.213,z,.061,.013,.067,paint);
     }
-    for(const z of [-.12,-.06,0,.06,.12]) block(-.253,.287,z,.10,.009,.012,cream);
+    for(const z of [-.12,-.06,0,.06,.12]) block(-.253,.287,z,.10,.009,.012,trim);
   } else {
     // Splitter and a double-element wing lie outside the helmet and wheels.
     block(.262,.056,0,.128,.021,.43,carbon);
-    block(.323,.055,0,.015,.024,.432,aqua);
-    block(-.285,.084,0,.055,.072,.326,sprint);
-    block(-.29,.257,0,.118,.026,.441,sprint,-.12);
-    block(-.331,.285,0,.038,.019,.441,aqua,-.21);
+    block(.323,.055,0,.015,.024,.432,trim);
+    block(-.285,.084,0,.055,.072,.326,paint);
+    block(-.29,.257,0,.118,.026,.441,paint,-.12);
+    block(-.331,.285,0,.038,.019,.441,trim,-.21);
     for(const side of [-1,1]) {
       block(-.268,.185,side*.109,.029,.161,.018,steel,-.14);
-      block(-.29,.259,side*.218,.132,.093,.017,aqua,-.12);
-      block(0,.078,side*.158,.169,.069,.044,sprint);
-      block(0,.047,side*.176,.185,.012,.033,aqua);
-      block(.253,.088,side*.175,.096,.06,.037,sprint,-.17);
+      block(-.29,.259,side*.218,.132,.093,.017,trim,-.12);
+      block(0,.078,side*.158,.169,.069,.044,paint);
+      block(0,.047,side*.176,.185,.012,.033,trim);
+      block(.253,.088,side*.175,.096,.06,.037,paint,-.17);
       pipe(-.312,.091,side*.09,.03,.075,steel);
       pipe(-.35,.091,side*.09,.022,.005,carbon);
     }

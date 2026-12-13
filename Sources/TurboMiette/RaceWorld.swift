@@ -63,18 +63,21 @@ final class RaceWorld {
     }
 
     func build(engine: RaceEngine) {
+        // Submit the near-camera geometry before the full room and its props.
+        localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
+        if localPlayerCount == 1, let player = engine.player {
+            let instruments = CockpitArt(driver: player.driver, bodyKit: playerKit)
+            instruments.root.isEnabled = cameraMode == .cockpit
+            camera.addChild(instruments.root)
+            cockpit = instruments
+        }
         let table = WorldArt.makeTable(track: engine.track, showRoute: engine.hasRouteGuidance, finishLabel: L("FIN"))
         root.addChild(table)
         installGateApproaches(on: engine.track)
-        localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
-        if localPlayerCount == 1, let player = engine.player {
+        if cockpit != nil {
             let enclosure = FirstPersonTrackArt.make(track: engine.track, finishLabel: L("FIN"))
             root.addChild(enclosure)
             firstPersonTrack = enclosure
-            let instruments = CockpitArt(driver: player.driver, bodyKit: playerKit)
-            instruments.root.isEnabled = false
-            camera.addChild(instruments.root)
-            cockpit = instruments
         }
         cameraSubjects.reserveCapacity(engine.racers.count)
         kitchenAmbience = KitchenAmbience(root: table)
@@ -720,8 +723,8 @@ struct RaceRealityView: View {
         RealityView { [session, world = session.world] content in
             content.camera = .virtual
             world.camera.removeFromParent()
-            content.add(world.root)
             content.add(world.camera)
+            content.add(world.root)
             await StudioLighting.prepareEnvironment(on: world.root)
             guard !Task.isCancelled, world === session.world else { return }
             world.prepareCockpitLighting()
