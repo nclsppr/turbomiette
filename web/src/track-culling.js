@@ -5,14 +5,17 @@ import { Matrix4, StaticDrawUsage } from 'three/webgpu';
 // are outside the view. Three invokes this hook independently for each camera,
 // including shadow maps. Never hide a mesh globally or reorder its instances.
 export function tightenTrackBounds(track, fixed=false) {
-  const transform = new Matrix4();
+  const transform = new Matrix4(), moving = [];
   track.updateWorldMatrix(true, true);
   function visit(node) {
-    // Scenery motion animates these pivots after installation.
-    if (node.name.startsWith('Live')) return;
+    // Each moving root updates all its descendants, including nested pivots.
+    if (node.name.startsWith('Live') || (fixed && (node.isSkinnedMesh || node.isBone || node.animations.length))) {
+      moving.push(node);
+      return;
+    }
     // Matrices were just computed above. A fixed room only needs updates
     // on its live branches. Keep parent transforms and culling active.
-    if (fixed && !node.isSkinnedMesh && !node.isBone && !node.animations.length) node.matrixAutoUpdate = false;
+    if (fixed) node.matrixAutoUpdate = false;
     const local = node.geometry?.boundingBox;
     if (node.isMesh && local && node.frustumCulled && !node.isSkinnedMesh &&
         !node.morphTargetInfluences && (!node.isInstancedMesh || node.instanceMatrix.usage === StaticDrawUsage)) {
@@ -44,4 +47,16 @@ export function tightenTrackBounds(track, fixed=false) {
     for (const child of node.children) visit(child);
   }
   visit(track);
+  if (!fixed || moving.includes(track)) return;
+
+  // Even with matrixAutoUpdate off, Three walks the whole room each frame.
+  // For this assembled set only, jump directly to the moving branches.
+  // Forced passes and parent or root changes still use the complete walk.
+  const update = track.updateMatrixWorld;
+  track.updateMatrixWorld = function(force) {
+    if (force || this.matrixAutoUpdate || this.matrixWorldNeedsUpdate) {
+      return update.call(this, force);
+    }
+    for (const pivot of moving) pivot.updateMatrixWorld(false);
+  };
 }

@@ -21,7 +21,7 @@ PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 
 
-def captured_app_pid(directory):
+def captured_app_pid(directory, camera_log=""):
     # Only the app stream exported from this xcresult can supply a PID
     # when XCTest omits it. Never search the host log or publish the stream.
     streams = list(directory.rglob("StandardOutputAndStandardError-fr.pieper.turbomiette.txt"))
@@ -34,6 +34,12 @@ def captured_app_pid(directory):
             pids = {int(m[1]) for line in stream if (m := prefix.match(line))}
     except (OSError, ValueError):
         return None
+    # A six-circuit stream can contain earlier launches. Only a PID whose
+    # termination XCTest recorded may be excluded, never simply take the last.
+    if camera_log:
+        for match in re.finditer(r"^\s*t =\s*\d+\.\d+s\s+Terminate fr\.pieper\.turbomiette:(\d+)$",
+                                 camera_log, re.MULTILINE):
+            pids.discard(int(match[1]))
     return pids.pop() if len(pids) == 1 else None
 
 
@@ -82,13 +88,58 @@ def interrupted_resume(events, capture_time):
             continue
         if re.sub(r" \(retry \d+\)$", "", op) not in (find, scroll):
             return False
+    return during(events, capture_time, start, -1)
+
+
+def during(events, capture_time, start, stop):
     try:
-        origin = datetime.strptime(ops[0], "Start Test at %Y-%m-%d %H:%M:%S.%f")
+        origin = datetime.strptime(events[0][1], "Start Test at %Y-%m-%d %H:%M:%S.%f")
         crash = datetime.strptime(capture_time, "%Y-%m-%d %H:%M:%S.%f %z")
         elapsed = crash.timestamp() - origin.timestamp()
     except (TypeError, ValueError, OverflowError, OSError):
         return False
-    return float(events[start][0]) <= elapsed < float(events[-1][0])
+    return float(events[start][0]) <= elapsed < float(events[stop][0])
+
+
+def interrupted_camera_wait(events, capture_time, pid):
+    # The test launches a new process per circuit. All earlier instances
+    # must have exited explicitly, with no termination of this instance.
+    ops = [op for _, op in events]
+    launch = "Launch fr.pieper.turbomiette"
+    lifecycle = [op for op in ops if op.startswith(("Launch ", "Terminate "))]
+    if len(lifecycle) % 2 != 1 or any(op != launch for op in lifecycle[::2]):
+        return False
+    ended = lifecycle[1::2]
+    if (len(set(ended)) != len(ended) or f"Terminate fr.pieper.turbomiette:{pid}" in ended
+            or not all(re.fullmatch(r"Terminate fr\.pieper\.turbomiette:\d+", op) for op in ended)):
+        return False
+    offset = max(i for i, op in enumerate(ops) if op == launch)
+    current = ops[offset:]
+    resume = 'Tap "resumeButton" Button'
+    wait = 'Waiting 5.0s for "cameraModeButton" Button to exist'
+    if current.count(resume) != 1:
+        return False
+    tap = current.index(resume)
+    if 'Tap "pauseCameraButton" Button' not in current[:tap] or wait not in current[tap+1:]:
+        return False
+    # The initial HUD wait has a variable timeout and can also print 5.0s.
+    query = current.index(wait, tap+1)
+    # An ordinary missing control, even on a slow machine, is a failure.
+    # Require both loss-of-monitoring messages during this exact tap.
+    idle = "Wait for fr.pieper.turbomiette to idle"
+    after = current[tap+1:query]
+    if [op for op in after if op != "Interface orientation changed to Portrait"] != [
+            idle, 'Find the "resumeButton" Button', 'Check for interrupting elements affecting "resumeButton" Button',
+            "Synthesize event", idle, "Unable to monitor event loop", "Unable to monitor animations"]:
+        return False
+    check = 'Checking existence of `"cameraModeButton" Button`'
+    polls = current[query+1:]
+    allowed = {check, 'Checking `Expect predicate `existsNoRetry == 1` for object "cameraModeButton" Button`',
+               "Capturing element debug description", "Interface orientation changed to Portrait",
+               "Collecting debug information to assist test failure triage"}
+    if check not in polls or any(re.sub(r" \(retry \d+\)$", "", op) not in allowed for op in polls):
+        return False
+    return during(events, capture_time, offset+tap, offset+query+1)
 
 
 def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
@@ -101,7 +152,9 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     _, prefix, message = lines[index].partition(f"error: {case} : ")
     if not prefix:
         return False
-    if message.startswith(f"Failed to get matching snapshots: Lost connection to the application (pid {pid})."):
+    # XCTest uses the singular for one element and the plural for a query.
+    lost = f"Lost connection to the application (pid {pid})."
+    if message.startswith(("Failed to get matching snapshot: " + lost, "Failed to get matching snapshots: " + lost)):
         return True
 
     # Xcode can report the PID on the last operation instead of the error.
@@ -116,6 +169,8 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         during_query = interrupted_resume(events, capture_time)
         print(f"Reprise caméra · même processus {same_app} · arrêt pendant la requête {during_query}")
         return same_app and during_query
+    if test == CAMERAS and message == "XCTAssertTrue failed - Camera missing after resume":
+        return app_pid == pid and interrupted_camera_wait(events, capture_time, pid)
     operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
         return app_pid is not None and pid == app_pid and waiting_for_first_podium(operations)
@@ -189,10 +244,14 @@ def journey(udid, build, retry=False):
     if (status == 0 and values == ("Passed", 1, 0, 0, 1) and not summary.get("testFailures")
             and not report["crashes"] and not report["jetsam"]):
         return True
+    transcript = log.read_text(errors="replace")
+    app_pid = None
+    if test in (PROMENADE, CAMERAS):
+        previous = transcript if test == CAMERAS and "Camera missing after resume" in transcript else ""
+        app_pid = captured_app_pid(build / "ui-diagnostics", previous)
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
             and len(summary.get("testFailures", [])) <= 1
-            and metal_disconnect(test, log.read_text(errors="replace"), report, incidents,
-                                 captured_app_pid(build / "ui-diagnostics") if test in (PROMENADE, CAMERAS) else None)):
+            and metal_disconnect(test, transcript, report, incidents, app_pid)):
         return False
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 

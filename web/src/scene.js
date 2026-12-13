@@ -350,7 +350,6 @@ export async function makeRaceRenderer(canvas) {
     // A changing scene matrix would force every fixed descendant to
     // recompute its world transform on every render, even off screen.
     scene.matrixAutoUpdate = false;
-    tightenTrackBounds(track,true);
     const cars = new Map();
     const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
     const markers = rescueTemplate(rescueMaps);
@@ -408,6 +407,9 @@ export async function makeRaceRenderer(canvas) {
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
+    // Freeze only after sceneryMotion has installed the snowfall mesh.
+    // During the race its instance buffer changes, its transform stays fixed.
+    tightenTrackBounds(track,true);
     if (!software) {
       current.reflections = studioEnvironment(renderer,profile);
       scene.environment = current.reflections.texture;

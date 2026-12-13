@@ -15,6 +15,72 @@ const pivots={
   'winter-edge':['LightsA','LightsB','Rabbit','Mitten']
 };
 
+// Probe the compressed static meshes, not the Blender source. Positions
+// below are millimetres in Three's Y-up frame, before placing each model.
+function checkWinterSet(root,id) {
+  root.updateMatrixWorld(true);
+  const body=root.getObjectByName('Body');
+  let draws=0;
+  body.traverse(n=>{ if(n.isMesh)draws++; });
+  assert.equal(draws,id==='pond' ? 1 : 4,id+' static material budget');
+  const ray=new T.Raycaster();
+  const down=new T.Vector3(0,-1,0), north=new T.Vector3(0,0,-1);
+  function hits(x,y,z,direction) {
+    ray.set(new T.Vector3(x,y,z).multiplyScalar(.001),direction);
+    return ray.intersectObject(body,true);
+  }
+  if(id==='pond') {
+    // Across the front and rear runners the deck must sit above the bank.
+    // The higher snow on the ice side buries the top edge of that runner.
+    for(const x of [-165,-60])for(const z of [530,626]) {
+      const heights=hits(x,420,z,down).map(h=>h.point.y*1000);
+      assert(heights.some(h=>Math.abs(h-76)<.3),'missing seat');
+      assert(heights.some(h=>Math.abs(h-21)<.3),'missing runner');
+      // Probe the snow just inside each runner so we don't hit the steel
+      // edge itself. Its bottom must be buried beneath the local surface.
+      const surface=hits(x,54,z+(z===530 ? 15 : -15),down)[0];
+      const edge=hits(x,-15,z,new T.Vector3(0,1,0))[0];
+      assert(surface && edge && edge.point.y<0 && edge.point.y<surface.point.y,
+        'sled does not meet the snow');
+    }
+    assert(hits(-151,390,583,down)[0].point.y>.325,'bear detached from the bank');
+    // The full swept volume of the skaters must remain empty.
+    const centre=new T.Vector3(),nearest=new T.Vector3();
+    const tri=new T.Triangle();
+    body.traverse(n=>{
+      if(!n.isMesh)return;
+      const {index,attributes:{position}}=n.geometry;
+      for(let i=0;i<index.count;i+=3){
+        tri.setFromAttributeAndIndices(position,index.getX(i),index.getX(i+1),index.getX(i+2));
+        tri.a.applyMatrix4(n.matrixWorld);
+        tri.b.applyMatrix4(n.matrixWorld);
+        tri.c.applyMatrix4(n.matrixWorld);
+        // Project each face onto the plane to test the disk. A box would
+        // incorrectly include the corners of the irregular shoreline.
+        tri.a.y=tri.b.y=tri.c.y=0;
+        tri.closestPointToPoint(centre,nearest);
+        assert(nearest.length()>.33,'bank crosses the skating area at '+nearest.length());
+      }
+    });
+    return;
+  }
+  for(const sign of [-1,1]) {
+    // Stencils sit behind the folds and in front of the stock glass at
+    // 3108. An unobstructed ray between them must reach the wood behind it.
+    for(const [dx,h,low,high] of [[47,630,3096,3108],[-59,614,3096,3108],
+                                 [16,633,3108,3120],[-112,709,3068,3079]]) {
+      const hit=hits(980+sign*(420+dx),h,-3050,north)[0];
+      assert(hit && -1000*hit.point.z>low && -1000*hit.point.z<high,'window layers');
+    }
+  }
+  for(const i of [1,5,9,13,16]) {
+    const [star,knot]=hits(i*3500/17,360,-2800,north);
+    assert.equal(star.object.material.name,'Glow');
+    assert.equal(knot.object.material.name,'Metal');
+    assert(star.distance>.03 && star.distance<knot.distance && knot.distance<.05);
+  }
+}
+
 // The skaters make a full turn around the centre of the ice. Check the
 // swept disk, including the scarf and tail, on the decoded production GLB.
 function checkSkaters(root,joint,update) {
@@ -63,6 +129,7 @@ export function checkMotion(root,id,checkClearance) {
     if(name.startsWith('Lights'))lamps.push(mesh.material);
     else joints.push(node);
   }
+  if(id==='pond'||id==='winter-cottage')checkWinterSet(root,id);
   if(id==='pond')checkSkaters(root,joints[0],update);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();

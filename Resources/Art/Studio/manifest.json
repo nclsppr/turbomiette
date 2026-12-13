@@ -276,13 +276,13 @@
     "apple": "84dfe72ae8f0c4cde2abf5a630af129259c1369cca3f36accb083b67a34b9fe4"
   },
   "pond.glb": {
-    "web": "1875ad0638bc8907006095734eff09c0a4975dfc1a95abe344c2c52091a0afcc",
-    "apple": "287d03358f3a33ddd8c81c548865e6f86f8d56af1476c05779ff22669ba9cda3",
+    "web": "f0c0854cf1920d6f7f0f7396ee836a69f2bf8743b03c9bf28de64c549d30cf2a",
+    "apple": "e7c9ea18ddc5bc64dec8b8b334149f18b16a0b3aaa13a8a6ee614b80f8c8c156",
     "pivots": [
       "Body",
       "LiveSkaters"
     ],
-    "triangles": 16309
+    "triangles": 23929
   },
   "prune.glb": {
     "web": "85d30667e7218b5978b75dbb2b885151e4eaad54f847c5b11ccf0a37f7fbbfed",
@@ -387,14 +387,14 @@
     "triangles": 7782
   },
   "winter-cottage.glb": {
-    "web": "07899765b78f7c264eb8c4c5bdb68aa56fecba5a25d860d2a1a361751bf272be",
-    "apple": "eaee586e327cf0220ad8705fef8c558bea4b93367df8e74c889631a31f743c63",
+    "web": "a1c34a17b78a6c6bc1d3f5f5ee1cb2f40917783d7980b41ba0a4b6b053d84d12",
+    "apple": "434ddab57955df5d36f5fad12a4cbc441de99e8a6b1361bccbcb991bc96d8a15",
     "pivots": [
       "Body",
       "LiveLightsA",
       "LiveLightsB"
     ],
-    "triangles": 19684
+    "triangles": 23893
   },
   "winter-edge.glb": {
     "web": "2d98a0e385bda4028a062501d05d2471b29ad3e7cb29a19133f7e2b3c1909abd",

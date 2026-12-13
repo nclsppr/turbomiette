@@ -1,4 +1,5 @@
 import {publishTrial,readBoard,retryPending} from './online-records.js';
+import {trialGap} from './trial-gap.js';
 
 function element(tag,text) {
   const node=document.createElement(tag); node.textContent=text; return node;
@@ -27,7 +28,7 @@ export function trialResultView(state,format,onBoard) {
     const best=trial.bestLapIndex;
     section.append(element('p','Meilleur tour · T'+(best+1)+' en '+format(trial.lapsMs[best]/1000,2)));
     const s=trial.sectorComparison;
-    if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+(Math.abs(s.deltaMs)/1000).toFixed(2)+' s '+(s.deltaMs<0?'gagnées':'perdues')+(state.friendChallenge?' sur le fantôme ami.':' sur ton fantôme.')));
+    if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+trialGap(s.deltaMs/1000,state.friendChallenge).summary));
     if (state.legacyTime) section.append(element('p','Anciennes règles · record local '+format(state.legacyTime,2)));
   }
   if (!state.demo && !state.guest && !state.friendChallenge && trial) {
