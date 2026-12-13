@@ -69,12 +69,12 @@
     "triangles": 14570
   },
   "breakfast-details.glb": {
-    "web": "56627f82b7e1eb8104e0cb2b242119bc4f53108bb222a795a19d8664bebbd780",
-    "apple": "fb276807ccb829188d7b0252dbcaedad04d9da2454e421e8611a5d61e8a6b889",
+    "web": "b5bea9ff432c40804b7fb60c3c1b3c9c811aa73a1d6fbb62d80de5b35619b743",
+    "apple": "58748d27bd010d5acd0f31348963e7665d3adad5540d4fbb5dc71c23c0bfa901",
     "pivots": [
       "Body"
     ],
-    "triangles": 23938
+    "triangles": 23890
   },
   "croissant.glb": {
     "web": "105ca2c12c54732b10a58f19404b0d12ea002759e8610f84c7fa858fb63cc044",
@@ -230,6 +230,18 @@
     ],
     "triangles": 20670
   },
+  "parquet-color.jpg": {
+    "web": "0b6a91f25bbc0dbd9115aa72c654c94fdab0d0ba94cc7cb2fd326d42faa855a3",
+    "apple": "0b6a91f25bbc0dbd9115aa72c654c94fdab0d0ba94cc7cb2fd326d42faa855a3"
+  },
+  "parquet-normal.jpg": {
+    "web": "f811f2a48e41afebdd5c7c1ef3f3da50c1463a1da3b521cbec3cdbeb92f233d7",
+    "apple": "f811f2a48e41afebdd5c7c1ef3f3da50c1463a1da3b521cbec3cdbeb92f233d7"
+  },
+  "parquet-roughness.jpg": {
+    "web": "a511b45f611f6d6d3952f9a6844a64f6c57d5a0e97a1e661a45442c4af696c53",
+    "apple": "a511b45f611f6d6d3952f9a6844a64f6c57d5a0e97a1e661a45442c4af696c53"
+  },
   "picnic.glb": {
     "web": "b2008745cd37af6a74aceb7346d9dc433db328c99edd66a7c5a534672b73235e",
     "apple": "14bb63a102b3e97ca13535f278dbfb9c346cb9914a6943ceaceb885d53bc6578",
@@ -287,6 +299,18 @@
       "Body"
     ],
     "triangles": 9222
+  },
+  "resin-color.jpg": {
+    "web": "6f70727e9d50d3647adec25520ac829ad8515f4522680da851a70beaa3b5c23b",
+    "apple": "6f70727e9d50d3647adec25520ac829ad8515f4522680da851a70beaa3b5c23b"
+  },
+  "resin-normal.jpg": {
+    "web": "21f8d388ea1c00e730fa48e4b6432841044af0ecd65084585250088313e6af12",
+    "apple": "21f8d388ea1c00e730fa48e4b6432841044af0ecd65084585250088313e6af12"
+  },
+  "resin-roughness.jpg": {
+    "web": "b9a36cf7a4912951747959ab19ce9c9c57dbc55db71feeb3737ff18cd3fb83a2",
+    "apple": "b9a36cf7a4912951747959ab19ce9c9c57dbc55db71feeb3737ff18cd3fb83a2"
   },
   "ribbon.glb": {
     "web": "de6f71514a5557a7576755f6f39b15aa5f6376bc414c4934d0c79bfeb75dba49",

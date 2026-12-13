@@ -1,8 +1,10 @@
-// Bake each entire playground once with Node 24 + Sharp 0.35.5.
+// Bake each entire floor once with Node 24 + Sharp 0.35.5.
 // TM_STUDIO_BUILD=/tmp/tm3d node scripts/studio3d/terrain.mjs
-// All dimensions are metres, matching OutdoorTracks. The first JPEG scanline
+// All dimensions are metres in racing coordinates. The first JPEG scanline
 // is at the far (positive Y) edge. No camera light or racing line is painted in.
 import assert from 'node:assert/strict';
+import {hash, noise, smooth, mix} from './material-noise.mjs';
+import {roomFloor} from './room-floors.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -12,26 +14,6 @@ const output = join(process.env.TM_STUDIO_BUILD || '/tmp/tm3d', 'snow');
 await mkdir(output, {recursive:true});
 
 const tau = 2*Math.PI;
-const mix = (a,b,t) => a+(b-a)*t;
-function smooth(a,b,x) {
-  const t = Math.max(0,Math.min(1,(x-a)/(b-a)));
-  return t*t*(3-2*t);
-}
-
-// Stable value noise on a rotated grid, independent of the order of the bakes.
-function hash(x,y) {
-  let n = Math.imul(x,0x1e35a7bd) ^ Math.imul(y,0x93feb2a9) ^ 0x348e08e3;
-  n = Math.imul(n ^ (n>>>16),0x7feb352d);
-  n = Math.imul(n ^ (n>>>15),0x846ca68b);
-  return ((n^(n>>>16))>>>0)/4294967296;
-}
-function noise(x,y) {
-  const a=.8*x+.6*y, b=.8*y-.6*x;
-  const i=Math.floor(a), j=Math.floor(b);
-  const u=smooth(0,1,a-i), v=smooth(0,1,b-j);
-  return 2*mix(mix(hash(i,j), hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v)-1;
-}
-
 function playground(sand) {
   const sx=sand?3.2:3.7, sy=sand?2.4:2.7;
   const width=1536, height=2*Math.round(width*sy/sx/2);
@@ -216,14 +198,23 @@ function playground(sand) {
   return {albedo,relief,rough,width,height,dx,dy};
 }
 
-// Compare the finished albedo to itself at the former 91 cm repeats.
+// Check the final JPEG at the actual repeat distances of the old materials.
 async function checkRepeats(name,jpeg,dx,dy) {
   const {data,info:{width,height}}=await sharp(jpeg).greyscale().raw().toBuffer({resolveWithObject:true});
-  for (const step of [.91,1.82]) for (const horizontal of [true,false]) {
+  // A board is a metre long. Along its grain the same dark seam and
+  // tint persist over several periods. Compare changes in luminance over
+  // 1 cm in that direction to catch repeating fibres, knots and pores.
+  const offset=name==='parquet' ? Math.round(.01/dy)*width : 0;
+  const period=name==='parquet' ? [.43,.32] : name==='resin' ? [.5,.5] : [.91,.91];
+  for (const multiple of [1,2]) for (const horizontal of [true,false]) {
+    const step=multiple*period[horizontal?0:1];
     const sx=horizontal?Math.round(step/dx):0, sy=horizontal?0:Math.round(step/dy);
+    const delta=horizontal ? 0 : offset;
     let count=0,x=0,y=0,xx=0,yy=0,xy=0;
-    for (let j=0;j<height-sy;j++) for (let i=0;i<width-sx;i++) {
-      const a=data[j*width+i], b=data[(j+sy)*width+i+sx];
+    for (let j=0;j<height-sy-delta/width;j++) for (let i=0;i<width-sx;i++) {
+      const p=j*width+i, q=p+sy*width+sx;
+      const a=delta ? data[p+delta]-data[p] : data[p];
+      const b=delta ? data[q+delta]-data[q] : data[q];
       x+=a; y+=b; xx+=a*a; yy+=b*b; xy+=a*b; count++;
     }
     const r=(count*xy-x*y)/Math.sqrt((count*xx-x*x)*(count*yy-y*y));
@@ -232,8 +223,8 @@ async function checkRepeats(name,jpeg,dx,dy) {
   }
 }
 
-async function bake(name) {
-  const {albedo,relief,rough,width,height,dx,dy}=playground(name==='sand');
+async function bake(name, field) {
+  const {albedo,relief,rough,width,height,dx,dy}=field;
   const w=width/2,h=height/2;
   const z=new Float32Array(w*h), matte=new Uint8ClampedArray(w*h);
   const normal=new Uint8ClampedArray(w*h*3);
@@ -272,6 +263,8 @@ async function bake(name) {
   return total;
 }
 
-const sand=await bake('sand');
-const forest=await bake('forest');
-assert.ok(sand<=460000 && forest<=460000, 'Terrain exceeds material budget');
+const sand=await bake('sand',playground(true));
+const forest=await bake('forest',playground(false));
+const parquet=await bake('parquet',roomFloor('parquet'));
+const resin=await bake('resin',roomFloor('resin'));
+assert.ok(Math.max(sand,forest,parquet,resin)<=460000, 'Terrain exceeds material budget');

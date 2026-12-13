@@ -25,9 +25,14 @@ enum BedroomArt {
     static func makeWorld(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
         let world = Entity(); world.name = "Unicorn bedroom with raised bed"
         let w = Float(track.size.x) * 0.01, d = Float(track.size.y) * 0.01
+        // The parquet includes the 0.16-unit lip on all four sides.
+        let floor = box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2],
+                        0xD2A275, material: .wood, repeats: [8, 12])
+        if let parquet = StudioAsset.roomFloor("parquet", clearcoat: 0.24) {
+            floor.model?.materials = [parquet]
+        }
         // Full-height rear/left walls are the two retained faces of a cutaway
         // 3.4 × 3.8 m room. Their scale makes every die-cast car visibly tiny.
-        box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2], 0xD2A275, material: .wood, repeats: [8, 12])
         let wallHeight = Float(UnicornBedroomLayout.wallHeight) * 0.01
         box(world, [w + 0.32, wallHeight, 0.16], [w / 2, wallHeight / 2, -d - 0.08], 0xEACFDF, material: .paper, repeats: [6, 4])
         box(world, [0.16, wallHeight, d + 0.32], [-0.08, wallHeight / 2, -d / 2], 0xE2D7EB, material: .paper, repeats: [6, 4])

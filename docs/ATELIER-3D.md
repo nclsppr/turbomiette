@@ -1,14 +1,14 @@
 # Turbo Miette · Les miniatures en course
 
-Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend aussi treize textures de terrain et de glace, quatre repères de porte et deux anneaux de secours. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
+Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend aussi dix-neuf textures de sols et de glace, quatre repères de porte et deux anneaux de secours. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
 
 ## Ce qui change en piste
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. |
-| Chambre | 24 | Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
-| Boucan au garage | 14 | Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
+| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
+| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Nouveau seau et bateau, râteau et château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écussons en feutrine, gourde fleurie et nappe. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
@@ -40,7 +40,7 @@ Les neuf ensembles portent 19 pivots `Live` définis en millimètres autour des 
 
 La pause fige ces animations et le réglage de réduction des mouvements restaure les poses de repos. La neige disparaît en qualité allégée sur le Web. Sur Apple, trois maillages la cantonnent à la périphérie du jardin sur appareil. Elle est désactivée sur simulateur. En économie d’énergie ou en cas de pression thermique, les mouvements de décor s’arrêtent sur Apple.
 
-Le moteur transmet le sol déjà calculé pour chacun des deux joueurs. Le rendu peut ainsi distinguer la neige de la glace et la nappe de la terre. Les particules gardent le matériau reçu à leur émission. La réception d’un saut déclenche une projection sur les deux roues. Ces effets sont indépendants du calcul des trajectoires et de l’adhérence.
+Chaque pneu arrière prélève le matériau à son point d’appui. Sur le bord de la patinoire, une roue peut soulever de la poudreuse et l’autre des éclats de glace. Dans le vide, la roue ne projette rien. À la réception d’un saut, chaque particule garde le matériau reçu à son émission. Le son et la conduite utilisent toujours le sol sous le centre du bolide. Ces effets sont indépendants du calcul des trajectoires et de l’adhérence.
 
 Après une modification, reconstruire le moteur WebAssembly et lancer `npm --prefix web test` pour vérifier les deux pilotes, les sols et les atterrissages. `node web/scripts/check-assets.mjs` vérifie les pivots, le retour au repos, la neige et la séparation des ampoules. Les triangles décodés sont testés à plusieurs instants du mouvement.
 
@@ -317,6 +317,18 @@ Mesures locales sur Chromium avec SwiftShader, comparées à `28efa5c` aux même
 | Léger, dont trois spéciales et deux kits | 23 | 2 264 | 2 264 | 4 404 149 | 4 410 689 |
 
 Le total des deux caméras baisse de 26,2 % en appels de dessin avec les matériaux physiques. Les rameaux et la marge de visibilité des roues au garage ajoutent 0,16 % de triangles. Le profil léger culmine à 199 appels et 400 164 triangles. La cuisine reste le décor le plus lourd avec 4 015 098 octets pour un plafond de 4 Mio. Le débit d’images, la teinte des ombres en RealityKit et les commandes sur appareils physiques, y compris Apple TV, restent à mesurer.
+
+### Les sols et les appuis des miniatures
+
+La [livraison précédente](https://github.com/nclsppr/turbomiette/pull/39) a passé les contrôles [Web](https://github.com/nclsppr/turbomiette/actions/runs/49091920680), [Chrome, Firefox et Edge en production](https://github.com/nclsppr/turbomiette/actions/runs/49093139211) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49093139208). Pour cette même PR, la [compilation tvOS et le test sur simulateur](https://github.com/nclsppr/turbomiette/actions/runs/49090854672/job/151006790314) ont réussi.
+
+- Le [générateur des sols](../scripts/studio3d/room-floors.mjs) peint chaque pièce en une seule fois. Dans la chambre, les fibres du chêne contournent les nœuds et les extrémités des lames suivent les joints en relief. Au garage, les traces de gomme entourent la roue de secours et les gouttes de peinture partent des pots du circuit. Les JPEG de couleur, de relief et de rugosité sont identiques sur les deux plateformes. Ils pèsent 293 852 octets pour le parquet et 399 866 pour la résine. Chaque circuit reste sous 4 Mio.
+- Le [contrôle des pièces](../web/scripts/test-room-details.mjs) vérifie le calage des trois textures sur le parcours à 289 endroits par sol et par niveau de détail. La projection tient compte de la bordure de la chambre et du demi-tour du garage. Seul le sol reçoit les nouvelles coordonnées de texture. Les meubles qui partagent sa boîte conservent les leurs. Si un fichier manque, le jeu conserve le sol initial.
+- Au ras de la table, un filet de jour séparait les assiettes et les tasses du bois. Le [modèle du petit-déjeuner](../scripts/studio3d/breakfast_details.py) ajoute les pieds en biscuit de porcelaine et le rebord du beurrier. Le contrôle du GLB décompressé couvre les douze accessoires, dont les deux extrémités de la cuillère. Le modèle passe de 23 938 à 23 890 triangles en trois lots. Sur les 23 cadrages légers de Chromium en local, le total reste à 2 264 appels de dessin et passe à 4 410 593 triangles. Les positions et les collisions restent inchangées.
+- En solo sur le Web, remplacer une manette débranchée rendait le clavier et le tactile inopérants. Le [test en course](../web/scripts/qualify-duel.mjs) reconnecte la manette à un autre index, freine au clavier puis au toucher. En duel, les commandes restent réservées à leur pilote.
+- Le [pont WebAssembly](../web/Bridge/RaceBridge.swift) ajoute quatre valeurs à la fin de la trame. Un indice négatif désigne une roue dans le vide. Une valeur absente dans un ancien moteur conserve l’effet du centre du bolide. En local, avec Lola en démo, graine 42 à 60 Hz sur les six circuits et les trois spéciales, les 33 540 états comparés à `d6b27d5` concordent hors nouveaux champs visuels. Les 960 qualifications d’arrivée donnent les mêmes classements.
+
+À vérifier sur matériel Apple après déploiement de cette version, en particulier le reflet du parquet en vue pilote, la transition neige-glace, les deux postes en duel, la manette PlayStation et la Siri Remote sur Apple TV.
 
 ## Reproduire les exports
 

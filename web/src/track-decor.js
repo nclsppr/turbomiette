@@ -2,8 +2,8 @@
 const terrain = name => ['color','normal','roughness'].map(layer=>name+'-'+layer+'.jpg');
 export const decor = {
   breakfast:['croissant.glb','tartine.glb','breakfast-details.glb','kitchen-walls.glb','kitchen-furniture.glb'],
-  'garage-workshop':['garage.glb','garage-details.glb','workshop-walls.glb','bicycle.glb'],
-  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb','bedroom-walls.glb'],
+  'garage-workshop':['garage.glb','garage-details.glb','workshop-walls.glb','bicycle.glb', ...terrain('resin')],
+  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb','bedroom-walls.glb', ...terrain('parquet')],
   'sandbox-square':['sandbox.glb','park-edge.glb','park-grove.glb', ...terrain('sand')],
   'forest-picnic':['picnic.glb','pinecone.glb','forest-edge.glb','forest-grove.glb', ...terrain('forest')],
   'christmas-garden':['fir.glb','ribbon.glb','square.glb','skates.glb','pond.glb','winter-edge.glb','winter-cottage.glb',

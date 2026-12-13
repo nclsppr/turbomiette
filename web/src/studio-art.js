@@ -44,10 +44,54 @@ function drape(root, name, maps, repeats = 1) {
     normalScale: new T.Vector2(.84,-.84), transparent: ice, depthWrite: !ice});
 }
 
+function surfaceMaps(image, name) {
+  return Promise.all(['color','normal','roughness'].map(channel=>image(name+'-'+channel+'.jpg')));
+}
+
+// The two indoor slabs predate named Studio meshes. Identify the single
+// below-ground box by its full footprint, independent of batching and names.
+async function roomFloor(root, image, name, width, depth) {
+  const maps = await surfaceMaps(image, name);
+  const slab = new T.Box3(), size = new T.Vector3(), floors = [];
+  root.updateWorldMatrix(true,true);
+  root.traverse(n=>{
+    if (!n.isMesh || n.isInstancedMesh || !n.material?.map || !n.geometry.attributes.uv) return;
+    if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+    slab.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld).getSize(size);
+    if (slab.max.y <= .01 && slab.max.y >= -.02 && slab.min.y < -.1 &&
+        Math.abs(size.x-width) < .04 && Math.abs(size.z-depth) < .04) floors.push(n);
+  });
+  if (floors.length!==1 || !maps.every(Boolean)) {
+    for (const t of maps) t?.dispose();
+    return;
+  }
+  // Meshopt may substitute bevel vertices for the corners of the playing
+  // surface, moving the old UVs by up to 1 cm. Project from racing space
+  // once, after the garage rotation. Keep the packed two-short format.
+  const floor = floors[0], position = floor.geometry.attributes.position;
+  const uv = new T.BufferAttribute(new Uint16Array(position.count*2),2,true);
+  const point = new T.Vector3(), border = name==='parquet' ? .16 : 0;
+  for (let i=0; i<position.count; ++i) {
+    point.fromBufferAttribute(position,i).applyMatrix4(floor.matrixWorld);
+    uv.setXY(i,T.MathUtils.clamp((point.x+border)/width,0,1),T.MathUtils.clamp(1+(point.z-border)/depth,0,1));
+  }
+  // The exported rounded box is also used by furniture and wall panels.
+  // Share its vertex data and indices, but give the floor its own UV slot.
+  const source = floor.geometry, geometry = new T.BufferGeometry();
+  geometry.setIndex(source.index);
+  for (const [key,attribute] of Object.entries(source.attributes)) geometry.setAttribute(key,attribute);
+  geometry.boundingBox = source.boundingBox.clone();
+  geometry.setAttribute('uv',uv);
+  floor.geometry = geometry;
+  const [map,normalMap,roughnessMap] = maps;
+  for (const texture of maps) texture.flipY = false;
+  floor.material = new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.96,
+    normalScale:new T.Vector2(.84,-.84)});
+}
+
 async function ground(root, image, name) {
   const prefix = 'Studio'+name;
-  const [map,normalMap,roughnessMap] = await Promise.all(['color','normal','roughness'].map(
-    channel=>image(name.toLowerCase()+'-'+channel+'.jpg')));
+  const [map,normalMap,roughnessMap] = await surfaceMaps(image, name.toLowerCase());
   if (!map) return;
   const old = root.getObjectByName(prefix+'Ground')?.material.map?.source;
   const maps = {map,normalMap,roughnessMap};
@@ -149,7 +193,8 @@ export async function installStudio(root, path, track, loader, textures, base = 
       break;
     }
     case 'garage-workshop': {
-      const [tools] = await Promise.all([model('garage'),details('garage-details'),walls('workshop-walls'),details('bicycle')]);
+      const [tools] = await Promise.all([model('garage'),details('garage-details'),walls('workshop-walls'),
+        details('bicycle'),roomFloor(root,image,'resin',3.8*units,4.6*units)]);
       place(root,tools,'Workshop tools',2.30,.90,3.97);
       break;
     }
@@ -163,7 +208,7 @@ export async function installStudio(root, path, track, loader, textures, base = 
     }
     case 'unicorn-bedroom': {
       const [toy,train] = await Promise.all([model('plush'), model('nursery'),
-        details('bedroom-details'),details('rails'),walls('bedroom-walls')]);
+        details('bedroom-details'),details('rails'),walls('bedroom-walls'),roomFloor(root,image,'parquet',3.44*units,3.84*units)]);
       const lid = props?.find(p=>p.id==='rainbow-toy-chest');
       if (lid) place(root,train,'Toy train',lid.x/800,(lid.z+.641*lid.width)/800,lid.y/800,lid.rotation);
       replace(root,props,toy?.clone(true),'bed-unicorn','LegacyBedUnicorn',[.12,.21,-.14]);

@@ -77,6 +77,24 @@ enum StudioAsset {
         return material
     }
 
+    /// One set of maps covers the entire room. Keep the original varnish
+    /// strength and leave the box's UVs at their native, single repeat.
+    static func roomFloor(_ prefix: String, clearcoat: Float) -> PhysicallyBasedMaterial? {
+        #if targetEnvironment(simulator)
+        // Simulator lighting keeps only the base map of opaque materials.
+        // Avoid decoding and retaining two maps that will never be sampled.
+        guard let base = texture(prefix + "-color.jpg", .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
+        else { return nil }
+        var material = PhysicallyBasedMaterial()
+        material.baseColor.texture = .init(base)
+        #else
+        guard var material = ground(prefix) else { return nil }
+        material.clearcoat = .init(floatLiteral: clearcoat)
+        material.clearcoatRoughness = .init(floatLiteral: 0.26)
+        #endif
+        return material
+    }
+
     static func ground(_ prefix: String, repeatCount: SIMD2<Float> = [1, 1]) -> PhysicallyBasedMaterial? {
         guard let base = texture(prefix + "-color.jpg", .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
               let relief = texture(prefix + "-normal.jpg", .init(semantic: .normal, mipmapsMode: .allocateAndGenerateAll)),
