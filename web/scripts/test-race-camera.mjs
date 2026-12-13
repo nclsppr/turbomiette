@@ -93,6 +93,24 @@ function checkChargeRow(scene, id) {
     }
   }
   assert.equal(row.instanceMatrix.version,0);
+  // A moving camera and both dials must carry their attached parts
+  // exactly as before, even when coming back from reduced motion.
+  for (const [root,gauges] of [[scene,original],[model,batched]]) {
+    const moving = new Set([root,gauges.wheel,gauges.needle]);
+    root.traverse(node=>assert.equal(node.matrixAutoUpdate,moving.has(node),node.name));
+    for (const reduced of [false,true,false]) {
+      root.rotation.y += .18;
+      updateCockpit(gauges, {}, {speed:reduced?0:450,boost:.8}, reduced, -.72);
+      root.updateMatrixWorld();
+      const matrices = new Map();
+      root.traverse(node=>{
+        matrices.set(node,node.matrixWorld.clone());
+        node.updateMatrix();
+      });
+      root.updateMatrixWorld(true);
+      for (const [node,cached] of matrices) assert(node.matrixWorld.equals(cached),node.name);
+    }
+  }
   const legacy = scene.clone(true);
   const lamp = legacy.getObjectByName(original.lamps[1].name);
   lamp.children[0].material = lamp.children[0].material.clone();

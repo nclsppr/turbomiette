@@ -1,4 +1,5 @@
 import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, Sphere } from 'three/webgpu';
+import { cacheRigidTransforms } from './vehicle-motion.js';
 
 const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
 
@@ -138,7 +139,9 @@ export function cockpitParts(model, livery, light = false) {
   for (const lamp of lamps) lamp.traverse(part => {
     if (part.isMesh && part.material?.color) materials.add(part.material);
   });
-  return { wheel, needle, lamps, materials, row: light && chargeRow(lamps) };
+  const row = light && chargeRow(lamps);
+  cacheRigidTransforms(model, new Set([wheel, needle]));
+  return { wheel, needle, lamps, materials, row };
 }
 
 export function updateCockpit(gauges, camera, player, reduced, steering) {

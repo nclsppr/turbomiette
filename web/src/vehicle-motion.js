@@ -3,6 +3,21 @@ import { MathUtils, Quaternion, Vector3 } from 'three/webgpu';
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
 const turn = new Quaternion(), yaw = new Quaternion();
 
+// A bolt on the steering wheel moves with it, but never relative to it.
+// Cache just the local transforms after assembly. Keep world propagation
+// on, including on fixed parts below the suspension and the passengers.
+export function cacheRigidTransforms(model, pivots) {
+  function visit(node) {
+    if (node.animations.length || node.isSkinnedMesh || node.isBone) return;
+    if (node !== model && node.matrixAutoUpdate && !pivots.has(node)) {
+      node.updateMatrix();
+      node.matrixAutoUpdate = false;
+    }
+    for (const child of node.children) visit(child);
+  }
+  visit(model);
+}
+
 // The shadow hugs the actual slope. The car smooths its pitch across
 // crests. Older WASM modules only supply the smoothed longitudinal pitch.
 export function alignVehicle(car, racer) {
