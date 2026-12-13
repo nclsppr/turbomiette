@@ -356,7 +356,8 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
             RaceCameraFraming.projectedPosition($0.position, elevation: elevation($0), cameraElevation: cameraElevation)
         }
         let required = RaceCameraFraming.requiredHeight(subjects: projected, center: e.cameraCenter,
-                                                         aspectRatio: aspect, baseHeight: baseHeight)
+            aspectRatio: aspect, baseHeight: baseHeight,
+            fitLastDriver: RaceCameraFraming.followingLastDriver(subjects))
         viewportHeight = RaceCameraFraming.advance(current: Session.sharedHeight, target: required, dt: dt, reduceMotion: reduceMotion != 0)
         Session.sharedHeight = viewportHeight
     }

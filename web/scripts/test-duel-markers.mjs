@@ -92,6 +92,34 @@ for (const track of engine.catalog.tracks) {
   assert.equal(camera.top,-camera.bottom,'solo after a duel');
   assert.equal(camera.duelSpan,state.camera.height);
 }
+// When the leader finishes far ahead, the centre is still halfway between
+// cars. Reduced motion used to restore the solo zoom one frame too soon.
+{
+  const track=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
+  const w=1024, h=768, ratio=w/h;
+  engine.start({track:track.id,driver:'lola',secondDriver:'malia',mode:'championship',seed:27});
+  const scene=new Scene(), update=raceEffects(scene,null,engine.step(0,{},ratio,true,true),track,true);
+  const first=scene.getObjectByName('J1'), last=scene.getObjectByName('J2');
+  camera.resetHeight();
+  camera.setDuelInsets(h,73,96);
+  let handoff=false, recentered=false;
+  for(let i=0;i<440;i++) {
+    const state=engine.step(.25,{},ratio,true,true);
+    if(state.phase==='roundOver') break;
+    camera.follow(state.camera,ratio,.25,true,false,state.racers);
+    if(!state.racers[0].finished || state.racers[1].finished) continue;
+    camera.updateMatrixWorld();
+    update(state,{},.25,h,false,true,true,camera);
+    assert(!first.visible && last.visible,'only the remaining driver has a badge');
+    const label=last.position.clone().project(camera);
+    const x=(1+label.x)*w/2, y=(1-label.y)*h/2;
+    assert(x>=23 && x<=w-23 && y>=73+16 && y<=h-96-16,'J2 must stay in frame at the finish');
+    handoff ||= state.camera.height>8.4;
+    recentered ||= handoff && state.camera.height===8.4;
+    if(recentered) break;
+  }
+  assert(handoff && recentered,'return to normal zoom after J2 is safely in frame');
+}
 console.log('Six duel cameras, labels, headings, touch controls and recovery passed.');
 
 // The floor slabs are larger than the routes. Check the underside and

@@ -51,6 +51,45 @@ final class RaceCameraFramingTests: XCTestCase {
         RacerState(id: "test", driver: Driver.roster[0], playerIndex: slot, position: .zero, heading: heading)
     }
 
+    func testLastDriverStaysInFrameUntilTheDuelCameraCatchesUp() {
+        // Garage at the first finish. J2 is still more than half a solo screen away.
+        let center = TMVector(x: 2179.64, y: 1289.25)
+        let remaining = TMVector(x: 2032.76, y: 1817)
+        for aspect in [0.75, 4.0 / 3, 16.0 / 9, 2.17] {
+            let base = aspect < 1.1 ? 1150.0 : 840.0
+            for offset in [remaining - center, TMVector(x: -1250, y: 0), TMVector(x: 300, y: -650)] {
+                let point = center + offset
+                let required = RaceCameraFraming.requiredHeight(subjects: [point], center: center,
+                    aspectRatio: aspect, baseHeight: base, fitLastDriver: true)
+                for reduced in [true, false] {
+                    let height = RaceCameraFraming.advance(current: 1856, target: required, dt: 0.25, reduceMotion: reduced)
+                    let size = RaceCameraFraming.viewport(height: height, aspectRatio: aspect)
+                    XCTAssertLessThan(abs(offset.x), size.x * RaceCameraFraming.horizontalSafeFraction / 2)
+                    XCTAssertLessThan(abs(offset.y), size.y * RaceCameraFraming.verticalSafeFraction / 2)
+                }
+                XCTAssertEqual(RaceCameraFraming.requiredHeight(subjects: [point], center: point,
+                    aspectRatio: aspect, baseHeight: base, fitLastDriver: true), base)
+                XCTAssertEqual(RaceCameraFraming.requiredHeight(subjects: [point], center: center,
+                    aspectRatio: aspect, baseHeight: base), base, "solo")
+            }
+        }
+    }
+
+    func testLastDriverExcludesSpectatorsAndKeepsEitherHumanSeat() {
+        XCTAssertFalse(RaceCameraFraming.followingLastDriver([]))
+        XCTAssertFalse(RaceCameraFraming.followingLastDriver([driver(nil)]))
+        XCTAssertFalse(RaceCameraFraming.followingLastDriver([driver(0), driver(1)]))
+        for slot in [0, 1] {
+            var last = driver(slot)
+            XCTAssertTrue(RaceCameraFraming.followingLastDriver([last]))
+            last.isFinished = true
+            XCTAssertFalse(RaceCameraFraming.followingLastDriver([last]))
+            last.isFinished = false
+            last.isEliminated = true
+            XCTAssertFalse(RaceCameraFraming.followingLastDriver([last]))
+        }
+    }
+
     func testDuelPointerShowsActualHeadingAndFadesWithProjectedSize() {
         func badge(_ diameter: Double, _ heading: Double) -> RaceCameraFraming.DuelBadge {
             .init(racer: driver(0, heading: heading), pointsPerUnit: diameter / 63.4, fontSize: 11, toOpponent: nil, toSafeCenterY: 0)
