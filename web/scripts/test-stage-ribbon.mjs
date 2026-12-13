@@ -66,6 +66,41 @@ function checkCardLayout(before, after, trackID) {
   }
 }
 
+// The classic border is baked into the GLBs, so testing the Swift layout
+// alone won't catch stale strips which cross one another inside a turn.
+function checkBorder(model, track) {
+  const faces=[];
+  model.updateMatrixWorld();
+  model.traverse(zone=>{
+    if (!/^Zone[ _]RouteGuide[ _]/.test(zone.name)) return;
+    zone.traverse(m=>{
+      if (!m.isMesh || m.material.side!==T.DoubleSide || Math.abs(m.material.roughness-.66)>.001) return;
+      const g=m.geometry;
+      const points=Array.from({length:g.attributes.position.count},(_,i)=>{
+        const p=new T.Vector3().fromBufferAttribute(g.attributes.position,i).applyMatrix4(m.matrixWorld);
+        return new T.Vector2(p.x,p.z);
+      });
+      for(let i=0;i<g.index.count;i+=3) {
+        const face=[0,1,2].map(j=>points[g.index.getX(i+j)]);
+        faces.push({face,bounds:new T.Box2().setFromPoints(face)});
+      }
+    });
+  });
+  // One millimetre in the Web scene covers quantization at shared edges.
+  const separation=(a,b)=>a.some((p,i)=>{
+    const normal=a[(i+1)%3].clone().sub(p);
+    normal.set(-normal.y,normal.x).normalize();
+    const here=a.map(q=>q.dot(normal)),there=b.map(q=>q.dot(normal));
+    return Math.max(...here)<=Math.min(...there)+.001 || Math.max(...there)<=Math.min(...here)+.001;
+  });
+  assert.ok(faces.length>track.route.length*4,track.id+' missing border');
+  for (const [i,a] of faces.entries()) for(let j=0;j<i;j++){
+    const b=faces[j];
+    if (!a.bounds.intersectsBox(b.bounds)) continue;
+    assert.ok(separation(a.face,b.face) || separation(b.face,a.face), track.id+' crossing tape');
+  }
+}
+
 function checkClassicArt(model, track, profile, light) {
   const scene = new T.Scene(), copy = model.clone();
   const before = new Map(), arrows = new Set(), cardLayers = new Set();
@@ -140,6 +175,7 @@ for (const track of engine.catalog.tracks) {
   const model = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
   engine.start({track:track.id, seed:42});
   assert.equal(engine.step(0).seasonTrack, undefined);
+  checkBorder(model,track);
   const profile = {direction:[1,1,1]};
   for (const light of [false,true]) checkClassicArt(model,track,profile,light);
   if (!stage) continue;
