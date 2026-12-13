@@ -38,6 +38,9 @@ class Table(Set):
         self.origin = Vector((prop["x"]*mm, prop["y"]*mm, prop["z"]*mm+.625))
         self.transform = Matrix.Rotation(prop["rotation"], 3, Z) @ Matrix.Diagonal((width, depth, height))
 
+    def tile(self, mat, vertices):
+        super().tile(mat, [self.origin+self.transform @ p for p in vertices])
+
     def loft(self, mat, sections, closed=False):
         super().loft(mat, [[self.origin+self.transform @ Vector(p) for p in row]
                            for row in sections], closed)
@@ -217,6 +220,157 @@ def napkin():
             table.bead(stitch, p+Vector((i*16, y+i%2*8, 6)), (3.6, 8, 2.6), 5, 3)
 
 
+def jam_lid():
+    # Match the lid from KitchenScene.addJamStory. The original gold lip
+    # frames a little ceramic strawberry on a gingham ground.
+    table.origin += Vector((670, -50, -300)) / 8
+    table.transform = Matrix.Identity(3) * .125
+    pink = (0xFB5691, .34, 0)
+    table.lathe(berry, Vector(), [(312, -34), (323, -34), (329, -28),
+                (329, -23), (322, -19), (312, -20)], 40, closed=True)
+    table.lathe(pink, Vector(), [(306, 16), (324, 16), (329, 22),
+                (328, 34), (319, 42), (304, 43)], 40, closed=True)
+    # Shallow vertical flutes on the crimped edge.
+    for a in angles(40):
+        p = radial(a)*322
+        u, v = radial(a)*9, radial(a+pi/2)*11
+        table.loft(pink, [[p-Z*27], ring(p-Z*19, u, v, 6),
+                          ring(p+Z*18, u, v, 6), [p+Z*27]])
+    # Paint right up to the rolled lip. Clipping each coloured square
+    # against the circle keeps the three colours in a single opaque layer.
+    count, cell = 6, 46
+    inks = [0xED4576, 0xFF91A6, 0xFFE1D1]
+    for i in range(-count, count):
+        for j in range(-count, count):
+            square = [Vector((x*cell, y*cell, 0)) for x, y in
+                      [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]]
+            if all(v.length > 274 for v in square):
+                continue
+            table.tile(inks[i % 2+j % 2], [
+                (p.normalized()*274 if p.length > 274 else p)+Z*40 for p in square])
+
+    # Small scallops cast a soft edge around the embossed seal.
+    outline = [(195+7*cos(16*a))*radial(a) for a in angles(64)]
+    for color, h, size in [(berry, 48, 1.05), (stitch, 56, 1)]:
+        table.loft(color, [[Z*36], [p*size+Z*38 for p in outline],
+                           [p*(size-.015)+Z*h for p in outline], [Z*h]])
+    table.lathe(brass, Vector(), [(164, 55), (173, 55), (172, 60),
+                (166, 61)], 40, closed=True)
+    # A tapered berry angled on its side, with raised seeds and a calyx.
+    u, v = radial(-.39), radial(pi/2-.39)
+    p = Z*56-v*16
+    table.loft(syrup, [[p-v*111]] + [
+        ring(p+v*y, u*w, -Z*h, 20) for y, w, h in
+        [(-103, 24, 8), (-60, 64, 20), (4, 92, 30), (46, 90, 27),
+         (78, 65, 18), (86, 29, 9)]] + [[p+v*89]])
+    for y, height, seeds in [(-68, 18, 2), (-23, 27, 3), (20, 29, 4)]:
+        for i in range(seeds):
+            x = (i-(seeds-1)/2)*34
+            table.bead(yellow, p+u*x+v*y+Z*(height-.003*x*x),
+                       (6, 5, 11), 6, 3, v)
+    stem = p+v*86+Z*16
+    for i, (x, y, z) in enumerate([(-84, 109, 14), (-49, 38, 34),
+                                    (19, 27, 35), (84, 85, 16), (29, 137, 12)]):
+        petal(pine if i % 2 else mint, stem, p+u*x+v*y+Z*z, 23, Z, 8, 9)
+    table.cord(pine, [stem, stem-v*18+Z*14, stem+v*28-u*27+Z*9], 9, 7, X)
+
+
+def jam_mouth():
+    # The open jar lies on its side. The old end cap becomes the back
+    # of the mouth, behind the recessed meniscus and the darker headspace.
+    wine = (0x651032, .32, 0)
+    table.lathe(wine, Vector(), [(0, 632), (265, 632), (265, 648),
+                (249, 643), (233, 638), (0, 639)], 40, Y)
+    edge = [Vector((255*cos(a), 0, 255*sin(a))) for a in
+            [pi-.18+(pi+.36)*i/24 for i in range(25)]]
+    for x, z in [(196, 26), (127, 20), (68, 33), (26, 35),
+                 (-50, 18), (-148, 15), (-202, 27)]:
+        edge.append(Vector((x, 0, z)))
+    center = -Z*95
+    table.loft(berry, [[center+Y*637]] + [
+        [center.lerp(point, scale)+Y*y for point in reversed(edge)]
+        for scale, y in [(1, 637), (.998, 645), (.93, 651), (.84, 649)]
+    ] + [[center+Y*648]])
+    for x, z, radius in [(-129, -80, 40), (125, -95, 52), (47, -161, 33)]:
+        table.bead(syrup, (x, 641, z), (radius, radius*.63, 17), 12, 5, Y)
+    for x, y, z in [(-112, 656, -92), (128, 656, -94), (29, 654, -155),
+                    (-91, 650, -178), (84, 650, -45)]:
+        table.bead(yellow, (x, y, z), (5, 9, 5), 6, 3, Y)
+    table.cord(foam, [(-149, 649, -64), (-133, 654, -60), (-118, 651, -62)], 4)
+    # Draw the syrup across the lip to meet the very start of the trail.
+    # The two moving drops keep their path through the centre of the rim.
+    table.cord(berry, [(-86, 642, -196), (-73, 649, -225),
+               (-64, 658, -248), (-55, 669, -270), (-53, 671, -297),
+               (-48, 674, -320), (-42, 689, -342), (-34, 704, -349)],
+               (31, 19), 12, X)
+    table.bead(berry, (-30, 709, -347), (46, 58, 14), 12, 5)
+    table.cord(syrup, [(-61, 682, -260), (-60, 688, -276), (-58, 688, -303)], 5, 6, X)
+
+
+def strawberry_blossom():
+    # The base is visible from table height. A moulded blossom repeats
+    # the fruit motif, surrounded by a thin maker's seal.
+    table.lathe(berry, Vector(), [(174, 6), (193, 6), (190, 16),
+                (181, 16)], 40, -Y, closed=True)
+    for a in angles(5):
+        u = X*cos(a)-Z*sin(a)
+        v = X*sin(a)+Z*cos(a)
+        p = -Y*10
+        table.loft(stitch, [[p+u*5]]+[
+            ring(p+u*r, v*width, -Y*h, 10) for r, width, h in
+            [(27, 17, 7), (79, 52, 15), (108, 56, 16), (137, 38, 12)]
+        ]+[[p+u*151]])
+    table.bead(sun, -Y*24, (42, 42, 12), 16, 5, -Y)
+    for a in angles(10):
+        table.bead(brass, (X*cos(a)+Z*sin(a))*221-Y*10, (12, 12, 8), 6, 3, -Y)
+
+
+def jam_jar(cloth):
+    # KitchenScene.addJamStory positions the base relative to the napkin
+    # and aims it at KitchenTrack's spill. Local +Y points out of the mouth.
+    # All dimensions below are in thousandths of a world unit.
+    table.origin = Vector((cloth["x"]/100-.20, cloth["y"]/100+.07, .37))*125
+    spill = Vector((.70*8+.23, .85*8+.52, .37))*125
+    axis = (spill-table.origin).normalized()
+    table.transform = Matrix((axis.cross(Z), axis, Z)).transposed() * .125
+    ruby = (0xAF184F, .32, 0)
+    rose = (0xDC3062, .32, 0)
+    # Moulded base, shoulder and two lips. Leave the original butter-yellow
+    # rim intact. The feet touch the napkin without intersecting the table.
+    for color, profile in [
+        (ruby, [(295, 23), (295, -8), (305, -16), (324, -14), (334, -3),
+                (336, 14), (331, 22), (320, 32)]),
+        (rose, [(320, 544), (333, 557), (335, 574), (330, 584),
+                (317, 592), (287, 597), (281, 587)]),
+        (brass, [(290, 597), (300, 598), (304, 603), (300, 610), (291, 611)]),
+        (brass, [(267, -2), (268, -13), (278, -15), (286, -11), (286, -3)])]:
+        table.lathe(color, Vector(), profile, 40, Y, closed=True)
+
+    for a in angles(24):
+        outward = X*cos(a)+Z*sin(a)
+        for y in (89, 488):
+            table.bead(rose, outward*322+Y*y, (19, 51, 10), 8, 4, outward)
+    # Fine foil lines on the white paper, with trailing leaves to either
+    # side of the original raised fruit. Wrap the ornaments onto the jar.
+    for y in (159, 417):
+        table.lathe(brass, Vector(), [(324, y-7), (330, y-7),
+                    (332, y+6), (325, y+7)], 40, Y, closed=True)
+    for sign in (-1, 1):
+        path = [(sign*(.37+i*.1), 286+sign*30*sin(i*.45)) for i in range(19)]
+        table.cord(pine, [(X*sin(a)+Z*cos(a))*333+Y*y for a, y in path], 5, 5, Y)
+        for i in (1, 5, 9, 13, 17):
+            a, y = path[i]
+            outward = X*sin(a)+Z*cos(a)
+            tangent = X*cos(a)-Z*sin(a)
+            root = outward*333+Y*y
+            for side in (-1, 1):
+                petal(pine if side == 1 else mint, root, root+sign*tangent*63+
+                      Y*side*68-outward*6, 22, outward, 5, 9)
+    strawberry_blossom()
+    jam_mouth()
+    jam_lid()
+
+
 def build():
     recipes = {"coffee-cup": coffee, "tea-cup": tea, "spoon": spoon,
                "butter": butter_curl, "napkin": napkin}
@@ -232,6 +386,9 @@ def build():
             recipes[prop["id"]]()
     total = sum(len(f)-2 for _, faces in table.parts.values() for f in faces)
     assert 8_000 <= total <= 13_000, total
+    jam_jar(next(prop for prop in catalog if prop["id"] == "napkin"))
+    total = sum(len(f)-2 for _, faces in table.parts.values() for f in faces)
+    assert total <= 24_000, total
     table.save()
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]

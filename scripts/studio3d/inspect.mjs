@@ -57,6 +57,11 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  pot: {track:'breakfast',eye:[7.64,1.49,-7.08],target:[5.95,.28,-5.77],fov:28},
+  couvercle: {track:'breakfast',eye:[7.13,1.02,-4.25],target:[6.55,.07,-5.22],fov:33},
+  confiture: {track:'breakfast',eye:[7.2,2.32,-3.92],target:[6.11,.20,-5.46],fov:34},
+  sucre: {track:'breakfast',eye:[10.33,.62,-4.26],target:[8.88,.12,-4.98],fov:24},
+  cereales: {track:'breakfast',eye:[7.62,.8,-1.28],target:[6.35,.10,-2.27],fov:23},
   panneau: {track:'garage-workshop',eye:[18.2,12.1,-16.8],target:[18.2,10.76,-35.98],fov:36},
   ardoise: {track:'garage-workshop',eye:[13.45,12.24,-28],target:[11.84,11.24,-36.28],fov:31},
   cles: {track:'garage-workshop',eye:[22.15,12.1,-29.56],target:[23.63,11.32,-36.2],fov:32},
