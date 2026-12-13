@@ -11,6 +11,7 @@ import leaf_paint
 import winter_paint
 import toy_paint
 import season_paint
+import helmet_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -23,14 +24,19 @@ finishes = {'Soft': (.79, 0), 'Enamel': (.32, 0), 'Metal': (.26, .47),
 has_glass = any(g['finish'] == 'Glass' for g in data['groups'])
 
 # Ordinary swatches keep their original texel size in the top left.
-# Extra rows hold the leaf patterns without introducing new draw calls.
+# Extra rows hold the painted charts without introducing new draw calls.
 foliage = sorted({p[6][0] for g in data['groups'] for p in g['vertices']
                   if isinstance(p[6], list) and len(p[6]) == 3})
 width = height = side*8
+helmet = name in helmet_paint.LIVERIES
+if helmet:
+    assert len(foliage) == 1
 if foliage:
     assert height <= 64 and len(foliage) <= 28
     width = height = 256 if len(foliage) <= 6 else 512
-    columns = width//leaf_paint.WIDTH
+    chart = helmet_paint if helmet else leaf_paint
+    columns = width//chart.WIDTH
+    assert 64 + math.ceil(len(foliage)/columns)*chart.HEIGHT <= height
 
 
 # Slide U only within a colour's strip. The two outer texels on
@@ -41,17 +47,17 @@ def uv(index, shade=0):
         slot = foliage.index(color)
         assert 0 <= u <= 1 and 0 <= v <= 1
         # Slide occluded leaves a few texels toward the cooler underside.
-        x = (slot % columns)*leaf_paint.WIDTH + 4 + u*leaf_paint.PERIOD
-        if name in ('plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
+        x = (slot % columns)*chart.WIDTH + 4 + u*chart.PERIOD
+        if helmet or name in ('plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
             # Printed hems, seams and stitches must stay at the same height.
-            offset = v*58
+            offset = v*(chart.HEIGHT-6)
         elif name in ('fir', 'winter-edge'):
             # Keep the enamel band level across faces. Occluded needles
             # sample a darker stretch nearer their stem.
             offset = v*58 if winter_paint.is_ornament(palette[color]) else 6 + v*52 - shade
         else:
             offset = v*52 + shade
-        y = (1 + slot//columns)*leaf_paint.HEIGHT + 3 + offset
+        y = 64 + slot//columns*chart.HEIGHT + 3 + offset
         return x/width, y/height
     if isinstance(index, list):  # Blender has its origin at bottom left
         u, v = index
@@ -88,8 +94,10 @@ def atlas():
     for y in range(side*8):
         pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
     for slot, color in enumerate(foliage):
-        x, y = (slot%columns)*leaf_paint.WIDTH, (1+slot//columns)*leaf_paint.HEIGHT
-        if name in ('picnic', 'skates', 'sandbox'):
+        x, y = (slot%columns)*chart.WIDTH, 64 + slot//columns*chart.HEIGHT
+        if helmet:
+            pattern = helmet_paint.pattern(name, palette[color])
+        elif name in ('picnic', 'skates', 'sandbox'):
             pattern = season_paint.pattern(name, palette[color])
         elif name in ('plush', 'bedroom-details'):
             pattern = toy_paint.pattern(palette[color])

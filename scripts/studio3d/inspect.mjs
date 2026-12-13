@@ -161,8 +161,19 @@ Object.assign(views, {
 });
 // Use the same lighting and model installer for inspecting the far side and
 // the roof. Add named views without changing the historical default set.
+// A three-quarter portrait shot at eye level, looking past the A-pillar.
+const helmets = {
+  lola:[-.08,.311,0], papi:[.148,.267,-.038], baron:[-.064,.274,-.024],
+  bob:[-.05,.282,-.024], gigi:[-.04,.284,0], malia:[-.054,.266,.067],
+  prune:[-.067,.272,-.024], rita:[-.108,.303,0]
+};
 for (const {driver} of Object.values(views)) {
   if (!driver) continue;
+  const [x,y,z] = helmets[driver];
+  const closed=['papi','baron','bob','prune'].includes(driver);
+  const eye=closed ? [x+.12,y+.046,z-.92] : driver==='gigi' ?
+    [x+.82,y+.24,z-.42] : [x+.51,y+.123,z+(driver==='malia'?.79:-.79)];
+  views[driver+'-helmet'] = {driver,eye,target:[x,y,z],fov:closed?9.5:11};
   views[driver+'-face'] = {driver, eye:[.94,.34,-.158], target:[0,.273,-.008], fov:17};
   views[driver+'-profile'] = {driver, eye:[.364,.328,-.912], target:[0,.26,0], fov:17};
   views[driver+'-rear'] = {driver, eye:[-1.08,.71,.88], target:[0,.168,0], fov:22.8};
@@ -170,6 +181,7 @@ for (const {driver} of Object.values(views)) {
   views[driver+'-wing'] = {driver, eye:[-.685,.826,.001], target:[-.210,.23,0], fov:20};
   views[driver+'-top'] = {driver, eye:[0,1.56,.19], target:[0,.15,0], span:.91};
 }
+views.duo={driver:'malia',eye:[.87,.389,-.192],target:[-.034,.243,0],fov:14.5};
 for (const name of shots) if (!Object.hasOwn(views,name)) throw new Error('Unknown view '+name);
 await mkdir(folder,{recursive:true});
 const work = await mkdtemp(folder+'/.inspect-');

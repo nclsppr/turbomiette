@@ -12,6 +12,8 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from helmet_paint import lip
+
 OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'drivers'
 OUT.mkdir(exist_ok=True, parents=True)
 # Use the same metallic and roughness values for both export paths.
@@ -63,10 +65,11 @@ def linear(rgb):
 
 
 def reset(name):
-    global driver, papi, batches, level, on_head, shell, fabric, accent, trim, hair_tint, iris_tint
+    global driver, papi, batches, helmet_uv, level, on_head, shell, fabric, accent, trim, hair_tint, iris_tint
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     batches = defaultdict(lambda: ([], []))
+    helmet_uv = {}
     driver = name
     papi = driver == 'papi'
     shell, fabric, accent, trim, hair_tint, iris_tint, skin, level = CAST[driver]
@@ -89,6 +92,11 @@ def finish(filename):
             raise ValueError(f'Invalid geometry: {name}')
         for polygon in mesh.polygons:
             polygon.use_smooth = True
+        if is_head and key == shell and helmet_uv:
+            layer = mesh.uv_layers.new(name='Canopy')
+            for loop in mesh.loops:
+                # Blender may initialise unrelated faces with the unit square.
+                layer.data[loop.index].uv = helmet_uv.get(loop.vertex_index, (0, 0))
         triangles += len(mesh.loop_triangles)
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
@@ -227,14 +235,17 @@ def dome(a, t, lift=0):
                    (.500+lift)*sin(a)*sin(t), .052 + (.476+lift)*cos(t)))
 
 
-def lip(a):
-    # Open around the brow, descending over the ear before the rear edge.
-    return 1.278 + 1.086 * min(1, max(0, (1-cos(a))/.79))**1.65 - .28*max(0, -cos(a))
-
-
 def cap():
-    grid(shell, 32, 11, lambda u,v: dome(u*tau, lip(u*tau)*(1-v)+v*.008), True)
-    surface(shell, [dome(i*tau/32,.008) for i in range(32)], [tuple(range(32))])
+    # Mirror the enamel around the fore/aft plane. Start above the
+    # brow and follow each cheek down to the gasket. No seam at the back.
+    sides, rows = 32, 11
+    start = len(batches[on_head, shell][0])
+    grid(shell, sides, rows, lambda u,v: dome(u*tau, lip(u*tau)*(1-v)+v*.008), True)
+    for j in range(rows+1):
+        for i in range(sides):
+            u = 2*min(i, sides-i)/sides
+            helmet_uv[start+j*sides+i] = (1.05+.90*u, 1-j/rows)
+    surface(shell, [dome(i*tau/sides,.008) for i in range(sides)], [tuple(range(sides))])
     rail('leather' if papi else 'black', 40, lambda u: (*dome(tau*u, lip(tau*u), -.005), .026), 7, True)
     # Longitudinal piping and racing stripes on the curved helmet.
     def top(y,t,r):
