@@ -185,9 +185,9 @@ La carte de départ reprend l’illustration du circuit ou de la spéciale et le
 
 Sur quatre des 24 captures historiques du simulateur iPhone 18 Pro, le cadran ou la jante du volant était incomplet. Le contrôle du centre de l’écran ne couvrait pas les instruments. La cause exacte de ces disparitions reste à confirmer sur appareil.
 
-La planche de bord Apple regroupe le cadran, son cerclage, ses graduations et les logements des voyants dans un maillage de 2 528 triangles. Les 1 600 triangles du volant suivent un seul pivot. Le moyeu et les branches le suivent en virage. L’aiguille et les six voyants gardent leur mouvement indépendant. Les autres équipages conservent leur peinture et leurs accessoires. Les GLB actuels du Web conservent leurs pivots. Le script d’export Apple utilise la nouvelle géométrie lors de la prochaine génération des GLB.
+[La planche de bord et le capot](../Sources/TurboMiette/CockpitGeometry.swift) utilisent les mêmes formes dans RealityKit et les huit GLB du Web. Les 1 600 triangles du volant suivent un seul pivot. L’aiguille et les six voyants gardent leur mouvement indépendant.
 
-Le contrôle iOS des six circuits conserve la première capture. Sur le simulateur en 2 622 × 1 206, il normalise l’orientation et mesure le fond du cadran et le sommet de la jante. Si l’un manque, il examine deux autres images de la même course. Les lectures sont consignées sous `TM_INSTRUMENTS`. Trois lectures incomplètes font échouer le test. Le contrôle Swift ci-dessous vérifie les maillages, leurs normales, leurs UV et la projection des instruments à 27 angles de braquage, avec deux témoins auxquels il manque une pièce. Il fonctionne sans RealityKit.
+Le contrôle iOS des six circuits conserve la première capture. Sur le simulateur en 2 622 × 1 206, il normalise l’orientation et mesure le fond du cadran et le sommet de la jante. Si l’un manque, il examine deux autres images de la même course. Les lectures sont consignées sous `TM_INSTRUMENTS`. Trois lectures incomplètes font échouer le test. Le contrôle Swift ci-dessous vérifie les maillages, leurs normales, leurs UV et la projection des instruments à 27 angles de braquage, avec trois témoins privés respectivement de la planche de bord, du volant ou du capot. Il fonctionne sans RealityKit et tourne dans la CI Web.
 
 ```bash
 mkdir -p .build
@@ -209,7 +209,7 @@ Sur les 23 vues Web légères, l’optimisation seule a conservé les pixels et 
 
 Sur [iOS 27.2 dans la PR #33](https://github.com/nclsppr/turbomiette/actions/runs/49064400303/job/150923217990), cinq circuits ont montré les instruments dès la première lecture. Dans le jardin, la première image affichait les six témoins et l’aiguille sans le panneau, la jante et le centre du capot. Les scores sont passés de 0/0 à 68/64 à la deuxième lecture. Les trois maillages concernés avaient des coordonnées de texture. Cette corrélation ne prouve pas la cause.
 
-Un essai limité au simulateur emploie des teintes unies pour tout l’habitacle et omet les UV de ces trois maillages. Sur appareil et pour les exports, les matériaux et les UV restent inchangés. Le contrôle iPhone archive aussi les images de suivi éventuelles, avec les mêmes délais et seuils. Comparer en priorité les premières images et les relevés `TM_INSTRUMENTS` des deux versions d’iOS.
+Le simulateur emploie des teintes unies pour tout l’habitacle. Sur appareil et pour les exports, les maillages conservent leurs UV et leurs matériaux texturés. Le contrôle iPhone archive aussi les images de suivi éventuelles, avec les mêmes délais et seuils. Comparer en priorité les premières images et les relevés `TM_INSTRUMENTS` des deux versions d’iOS.
 
 ### Le goûter et les cadeaux
 
@@ -238,7 +238,7 @@ La [dernière vérification Safari de la version précédente](https://github.co
 La fiche d’un pilote s’ouvre sur son illustration. **Voir en 3D** présente son bolide avec le modèle utilisé en course. On peut alors changer de pilote et comparer les voitures sous le même éclairage. En duel, J1 retrouve la carrosserie équipée et J2 garde la carrosserie de série.
 
 - Sur le Web, [la galerie](../web/src/studio.js) emprunte le canvas du jeu à l’arrêt. Deux GLB suffisent pour l’équipage sélectionné. Le [rendu](../web/src/showroom.js) redessine la scène sur demande. Au changement de pilote et à la fermeture, il annule les téléchargements et libère la scène. Une erreur ou une attente de plus de 12 secondes ramène à l’illustration.
-- Le glissement horizontal fait un tour complet sur la largeur de la vue. Les boutons tournent par pas de 45°. Sur le Web, les flèches du clavier font de même lorsque le modèle a le focus. La touche Début rétablit la pose de départ.
+- Le glissement horizontal fait un tour complet sur la largeur de la vue. Les boutons tournent par pas de 45°. Sur le Web, les flèches gauche et droite du clavier font de même dès l’ouverture du modèle et après le choix d’un autre pilote. La touche Début rétablit la pose de départ.
 - Sur Apple, [la première commande](../Sources/TurboMietteCore/ShowcaseRotation.swift) interrompt le tour automatique à l’angle courant. La vue reste immobile au départ en mode calme, avec la réduction des animations ou sur simulateur. Sur tvOS, les deux boutons utilisent le focus système. La caméra vise 4 cm plus haut pour conserver l’arceau de Lola dans le cadre.
 
 Lola porte une étoile émaillée sur son mégaphone. Rita gagne un becquet bas et Gigi un siège baquet à sangles et un moteur nervuré. Les contours des feux de Bob, Baron et Prune laissent désormais les cabochons dégagés. On distingue les bulles de Bob, les deux tuyères en laiton de Baron et les chevrons de Prune. Les gabarits de jeu et les groupes de matériaux sont conservés.
@@ -268,7 +268,23 @@ Dans les cinq circuits qui déplacent des cartes, Three.js 0.187 peut réutilise
 
 Pour les seuls lots modifiés, [le balisage](../web/src/stage-ribbon.js) décode aussi les normales compactées. Le cache de Three.js reconnaît ainsi deux formats distincts. Les coordonnées, les dessins et les matériaux partagés sont conservés. [Le test de balisage](../web/scripts/test-stage-ribbon.mjs) exerce la clé réelle du moteur et compare les normales avant et après conversion. En complément, contrôler les deux caméras sur les neuf tracés avec WebGPU actif. Vérifier dans la console que chaque chargement se termine sans erreur de validation GPU et que l’image change bien avec le circuit.
 
+### Huit postes de conduite
+
+Le haut du tableau de bord reprend la peinture du bolide et ses bandes. Lola garde le rose au-dessus du capot turquoise. Le médaillon émaillé porte le numéro de l’équipage et un petit damier souligne la jauge. Le volant a deux poignées tricolores. Les couleurs Raid et Sprint suivent le choix de carrosserie, y compris lors du passage de la vue aérienne à la vue pilote en pleine course.
+
+- Les huit GLB passent de 1 042 856 à 323 508 octets au total. Chacun compte 15 maillages au lieu de 46 à 49 et 4 996 à 5 488 triangles, voyants allumés. Le [test Web](../web/scripts/test-race-camera.mjs) décode les huit fichiers, lit les chiffres par lancer de rayons, vérifie les teintes, les budgets et l’animation. Conserver le rose de Lola dans le contrôle de palette de la cuisine.
+- Sur [iOS 27.2 avant cette modification](https://github.com/nclsppr/turbomiette/actions/runs/49074873616), la seconde capture a encore été nécessaire sur deux circuits. L’habitacle est désormais préparé avant la pièce. Sur simulateur uniquement, chaque finition est découpée en groupes de 240 sommets maximum. Le contrôle Swift reconstitue les triangles d’origine et vérifie les huit chiffres. Le relevé `TM_INSTRUMENTS` ajoute `bonnet` pour distinguer la disparition du capot d’un volant incomplet. Les critères de réussite du cadran et du volant sont inchangés. Comparer les **premières** captures iOS 27.0 et 27.2 après ce changement. Le résultat du simulateur reste à confirmer sur appareil.
+- Sur le Web, les pièces opaques identiques d’une même suspension partagent un appel de dessin en qualité haute. Le [test des bolides](../web/scripts/test-bake-paint.mjs) compare les transformations, les peintures et les ombres des modèles Studio et de secours. Les roues, les têtes, les feux et les vitrages restent indépendants. Le fantôme est construit avant ce regroupement.
+
+Comparaison locale avec [2a8dd6b](https://github.com/nclsppr/turbomiette/commit/2a8dd6bf8b2c8357a0e7967b333ba129747e2861), sur Chromium et SwiftShader, aux mêmes positions et avec les mêmes caméras. Sur les six circuits et trois spéciales, les deux vues en qualité haute totalisent, sous WebGL 2 comme sous WebGPU, 9 007 appels de dessin contre 11 530 (−21,9 %), avec 2,0 % de triangles en moins. Dans le profil léger de `qualify-studio.mjs`, les neuf vues pilote passent de 1 150 à 871 appels (−24,3 %). Les 14 autres vues gardent leur coût. Ces mesures comptent les commandes de rendu. La cadence réelle reste à mesurer sur appareil.
+
+### Choisir un équipage au clavier ou au toucher
+
+Le garage Web précise la carrosserie et l’angle dans la vue 3D. Les deux boutons de sélection annoncent J1 ou J2, même si les deux joueurs choisissent le même pilote. À la fermeture, le focus revient au joueur concerné. Les portraits de la galerie gardent des cibles de 44 pixels CSS au minimum. Sur une fenêtre très basse, les deux rangées peuvent défiler verticalement. La [qualification du garage](../web/scripts/qualify-showroom.mjs) couvre le clavier, les libellés, les formats compacts et les interruptions de chargement. Vérifier encore les annonces avec VoiceOver et la rotation avec une manette physique.
+
 ## Reproduire les exports
+
+Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
 
 L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.
 
