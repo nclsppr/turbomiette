@@ -303,11 +303,11 @@ struct MainMenu: View {
                     if showModel {
                         CarShowcase(index: currentIndex, bodyKit: kit.rawValue)
                     } else {
-                        VehiclePortrait(index: currentIndex)
+                        VehiclePortrait(index: currentIndex).id(currentIndex)
                     }
                 }
                 .frame(width: height * 4 / 3, height: height)
-                .id(currentIndex).transition(.opacity)
+                .transition(.opacity)
                 .animation(transitionAnimation, value: showModel)
                 driverRoster(compact: compact, width: width - height * 4 / 3 - gap, height: height, kit: kit)
             }

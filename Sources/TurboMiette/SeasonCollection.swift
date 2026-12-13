@@ -85,7 +85,7 @@ struct SeasonCollection: View {
             Text(L("Carrosseries de collection")).font(.title2.bold())
             Text(L("Pour le premier pilote. Les performances restent identiques.")).font(.caption)
             CarShowcase(index: driver.portraitIndex, bodyKit: kit.rawValue)
-                .id(kit).frame(height: 200)
+                .frame(height: 200)
                 .transition(.opacity)
                 .animation(reduceMotion || comfort ? nil : .easeInOut(duration: 0.22), value: kit)
             HStack(spacing: 16) {
