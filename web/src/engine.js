@@ -137,6 +137,8 @@ export async function createEngine(source) {
       const playerIndex = i === 0 || (i === 1 && meta.duel) ? i : null;
       const tires = playerIndex == null ? null : {cutoff:data[soundIndex+i*2] ?? 400, volume:data[soundIndex+i*2+1] ?? 0};
       const events = i === 0 ? data[20] : playerIndex === 1 ? data[soundIndex+4] : 0;
+      // Older modules have only the event flag. Never guess the amount.
+      const driftGain = playerIndex == null ? 0 : (data[ghostAngles + 2 + playerIndex] ?? 0);
       const guideHeading = playerIndex == null ? null : data[soundIndex + 5 + playerIndex];
       // Modules predating contact effects omit both the lookup and these trailing values.
       const surface = playerIndex == null ? undefined : catalog.surfaces?.[data[soundIndex + 7 + playerIndex]];
@@ -147,7 +149,7 @@ export async function createEngine(source) {
       // Older WASM ends after the surfaces. No explicit return cue there.
       const returningToGate = playerIndex != null && data[soundIndex + 9 + playerIndex] === 1;
       return { guideHeading, returningToGate, surface, rearLeftSurface, rearRightSurface,
-        bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events,
+        bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events, driftGain,
         name: drivers.get(driverID).name, color: drivers.get(driverID).color, x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],

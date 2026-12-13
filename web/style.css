@@ -113,14 +113,15 @@ dialog:has(.race-podium) #panel-actions {
 .braking .brake-light { color: white; background: #b61947; border-radius: 6px; outline: 1px solid white; }
 .braking .brake-mark { visibility: visible; }
 .earned:not(.braking) .brake-light { color: #132138; }
-.boost-meter .boost-title { letter-spacing: 0; }
+.boost-meter .boost-title { min-width: 36px; text-align: center; letter-spacing: 0; white-space: nowrap; }
+.boost-title.gained { background: #ffe43b; color: #10172d; border-radius: 4px; font-variant-numeric: tabular-nums; }
 #race:not([data-duel=true]) .boost-meter span { font-size: 11px; }
 .boost-meter :is(#boost-state,#boost-state-2) { text-align: center; letter-spacing: 0; white-space: nowrap; }
 .boost-meter #boost-percent { font: bold 12px monospace; text-align: right; white-space: nowrap; }
 .boost-meter .boost-track { grid-column: 2/-1; height: 8px; position: relative; overflow: hidden; border-radius: 4px; background: #424a60; }
 .boost-track::after { content: ''; position: absolute; left: var(--boost-start,20%); top: 0; bottom: 0; width: 2px; background: white; box-shadow: 0 0 0 1px #10172d; }
 #boost-fill { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
-.boost-meter meter { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.boost-meter :is(meter,.boost-reward) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Garage and controller choices */
 #duel-setup {
@@ -211,6 +212,11 @@ dialog:has(.race-podium) #panel-actions {
   #race[data-duel=true] .race-actions button { padding: 5px; }
   #race[data-duel=true] .boost-meter { grid-template-columns: 22px 74px 1fr 37px; }
   #race[data-duel=true] .boost-title { display: none; }
+  /* Share the brake lamp's 22px height. Neither player's scale moves. */
+  #race[data-duel=true] .boost-title.gained {
+    display: block; grid-area: 1 / 2; justify-self: center; align-self: start; line-height: 11px;
+  }
+  #race[data-duel=true] .boost-title.gained + span { grid-area: 1 / 2; align-self: end; line-height: 11px; }
   #race[data-duel=true] .boost-meter b { grid-column: 4; }
   #race[data-duel=true] .boost-track { grid-column: 3; }
 }
