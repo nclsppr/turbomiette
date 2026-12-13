@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 // no TEXCOORD_0. Box-project each triangle along its strongest normal. Use
 // local coordinates so that instances and moving parts keep their grain.
 // Leave authored UVs, including the new crew palettes, completely intact.
-function projectFaces(source) {
+export function projectFaces(source) {
   const g=source.index ? source.toNonIndexed() : source.clone();
   const p=g.attributes.position;
   g.computeBoundingBox();
