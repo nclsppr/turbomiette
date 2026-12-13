@@ -2,16 +2,23 @@ import {tr} from './i18n.js';
 
 // A missed gate is still owed until Core registers a forward crossing.
 // The return flag changes the instruction, never the lap or checkpoint count.
-function cue(car) {
-  if (car.finished) return ['done','Arrivé'];
-  if (car.eliminated) return ['done','Abandon'];
-  if (car.falling || car.recovery > 0) return ['fall','Chute !'];
-  if (car.rescueMark) return ['land','Retour en piste'];
-  if (!car.nextGate) return ['route','Arrivée'];
+export function gateStep(car) {
+  if (car.finished || car.eliminated) return 'done';
+  if (car.falling || car.recovery > 0) return 'fall';
+  if (car.rescueMark) return 'land';
+  if (!car.nextGate || !car.missedCheckpoint) return 'route';
+  return car.returningToGate ? 'return' : 'cross';
+}
+
+export function gateMessage(car,step) {
+  if (step==='done') return car.finished ? 'Arrivé' : 'Abandon';
+  if (step==='fall') return 'Chute !';
+  if (step==='land') return 'Retour en piste';
+  if (!car.nextGate) return 'Arrivée';
   const gate='Porte '+car.nextGate;
-  if (!car.missedCheckpoint) return ['route',gate];
-  if (car.returningToGate) return ['return',gate+' · Reviens'];
-  return ['cross',gate+' · Traverse'];
+  if (step==='return') return gate+' · Reviens';
+  if (step==='cross') return gate+' · Traverse';
+  return gate;
 }
 
 export function makeGateCue(root, seat) {
@@ -19,9 +26,9 @@ export function makeGateCue(root, seat) {
   const label=root.querySelector('.gate-text'), player=root.querySelector('.gate-seat');
   const pointer=glyph.getAttribute('d');
   return (car,cameraMode,duel) => {
-    const [step,message]=cue(car);
+    const step=gateStep(car);
     const who=duel ? tr('J'+(seat+1))+' · ' : '';
-    const text=tr(message);
+    const text=tr(gateMessage(car,step));
     // Keep the live region quiet while only the bearing is changing.
     if (player.textContent!==who) player.textContent=who;
     if (label.textContent!==text) label.textContent=text;

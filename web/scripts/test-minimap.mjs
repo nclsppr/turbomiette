@@ -10,14 +10,14 @@ function surface() {
   return {
     paints:0, labels:0, getContext(){return this;},
     setAttribute(name,value){assert.equal(name,'aria-label');this.labels++;this.label=value;},
-    clearRect(){this.paints++; this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;},
+    clearRect(){this.paints++; this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
     closePath(){if (this.points.length>4) this.route=this.points;},
-    arc(x,y){this.shape=['gate',x,y];this.badges.push([x,y]);},
+    arc(x,y,r){this.discs.push([x,y,r]);this.shape=['gate',x,y];this.badges.push([x,y]);},
     rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];this.badges.push(this.shape.slice(1));},
-    fillRect(){this.checks++;},
+    fillRect(...box){this.checks++;this.blocks.push(box);},
     fillText(text){this.numbers.push(text);},
     stroke(){
       if (this.strokeStyle!=='#ffe43b') return;
@@ -88,6 +88,37 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     checkCorner(6.5);
     assert.deepEqual(bg.route,original);
   }
+  // The visible cue and the accessible name must follow the same state
+  // even when Core keeps the same checkpoint through all of these frames.
+  function stage(change,word) {
+    const car={...initial.racers[0],heading:.9,...change};
+    const state={...initial,racers:[car]};
+    draw(state,true);
+    assert.equal(canvas.label,'Mini-carte · '+word,course.id);
+    assert.equal(bg.chevron,null);
+    const paints=bg.paints, labels=canvas.labels;
+    draw(state,true);
+    assert.equal(canvas.labels,labels);
+    assert.equal(bg.paints,paints);
+    checkPoint(canvas.lastCenter,car);
+  }
+  stage({missedCheckpoint:true,returningToGate:true},'Porte 1 · Reviens');
+  const back=bg.paints;
+  stage({missedCheckpoint:true},'Porte 1 · Traverse');
+  stage({missedCheckpoint:true,falling:true,rescueMark:{}},'Chute !');
+  assert.equal(canvas.lastRotation,null);
+  assert.deepEqual(canvas.discs,[[0,0,13]]);
+  assert.equal(canvas.blocks.length,2);
+  stage({recovery:.1},'Chute !');
+  assert.equal(canvas.lastRotation,null);
+  stage({rescueMark:{}},'Retour en piste');
+  near(canvas.lastRotation,-.9);
+  assert.deepEqual(canvas.discs,[[0,0,13]]);
+  assert.equal(canvas.blocks.length,0);
+  assert.equal(bg.paints,back,'Only the marker and name should change during a rescue');
+  draw(initial,true);
+  assert.ok(canvas.discs.every(disc=>disc[2]===5));
+  assert.equal(canvas.label,'Mini-carte · Porte 1');
   for (let frame=0;frame<720;frame++) {
     const state=engine.step(.25,{},1.6,true,true), player=state.racers[0];
     draw(state,true);
@@ -144,6 +175,25 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   }
 }
 assert.equal(visible.size,28,'28 of 36 legs can fit a full notch clear of the badges');
+// Drive straight into the kitchen gap. The 3D mark disappears before the
+// fall ends, then returns on the supported surface with unchanged progress.
+for (const reduced of [false,true]) {
+  engine.start({track:'breakfast',driver:'malia',mode:'timeTrial',seed:42});
+  const phases=[];
+  for (let tick=0;tick<170;tick++) {
+    const state=engine.step(.05,{},1.6,reduced), car=state.racers[0];
+    draw(state,true);
+    const phase=car.falling ? (car.rescueMark?'drop':'wait') : car.rescueMark?'land':'drive';
+    if (phase!==phases.at(-1)) phases.push(phase);
+    const expected=car.falling?'Chute !':car.rescueMark?'Retour en piste':'Porte 1';
+    assert.equal(canvas.label,'Mini-carte · '+expected);
+    if (phase==='drive') assert.ok(bg.chevron);
+    else assert.equal(bg.chevron,null);
+    if (car.falling) assert.equal(canvas.lastRotation,null);
+    else near(canvas.lastRotation,-car.heading);
+  }
+  assert.deepEqual(phases,['drive','drop','wait','land','drive']);
+}
 // Reproduce a real shortcut beyond the old forest minimap crop.
 engine.start({track:'forest-picnic',mode:'championship',driver:'lola',seed:42});
 let shortcut;
@@ -159,4 +209,4 @@ offline(shortcut,true);
 assert.deepEqual(bg.leg,[]);
 assert.equal(bg.chevron,null);
 assert(bg.route.length>0 && bg.halos.length===1);
-console.log('Minimap positions, direction, gate sequence, finish and cache verified on six tracks and three specials');
+console.log('Minimap positions, direction, recovery, gate sequence, finish and cache verified on six tracks and three specials');
