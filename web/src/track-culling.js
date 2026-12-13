@@ -4,12 +4,15 @@ import { Matrix4, StaticDrawUsage } from 'three/webgpu';
 // Retain the fast sphere test and reject the batch only if ALL of its copies
 // are outside the view. Three invokes this hook independently for each camera,
 // including shadow maps. Never hide a mesh globally or reorder its instances.
-export function tightenTrackBounds(track) {
+export function tightenTrackBounds(track, fixed=false) {
   const transform = new Matrix4();
   track.updateWorldMatrix(true, true);
   function visit(node) {
     // Scenery motion animates these pivots after installation.
     if (node.name.startsWith('Live')) return;
+    // Matrices were just computed above. A fixed room only needs updates
+    // on its live branches. Keep parent transforms and culling active.
+    if (fixed && !node.isSkinnedMesh && !node.isBone && !node.animations.length) node.matrixAutoUpdate = false;
     const local = node.geometry?.boundingBox;
     if (node.isMesh && local && node.frustumCulled && !node.isSkinnedMesh &&
         !node.morphTargetInfluences && (!node.isInstancedMesh || node.instanceMatrix.usage === StaticDrawUsage)) {

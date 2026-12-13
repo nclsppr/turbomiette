@@ -41,6 +41,23 @@ track.position.x = 4;
 track.updateMatrixWorld();
 assert(pair.intersectsFrustum(driver), 'moved props must not use stale bounds');
 
+// Freeze only a static set after installation. The animation pivot, its
+// children and unrelated moving objects must still follow each new pose.
+const room=new T.Scene(), car=new T.Group();
+room.add(track,car);
+room.matrixAutoUpdate=false;
+tightenTrackBounds(track,true);
+const fixedWorld=pair.matrixWorld.clone();
+assert(!track.matrixAutoUpdate && !pair.matrixAutoUpdate);
+assert(live.matrixAutoUpdate && hand.matrixAutoUpdate && car.matrixAutoUpdate);
+live.position.y=2;
+hand.position.y=.25;
+car.position.z=3;
+room.updateMatrixWorld();
+assert(pair.matrixWorld.equals(fixedWorld));
+assert.equal(hand.matrixWorld.elements[13],2.25);
+assert.equal(car.matrixWorld.elements[14],3);
+
 // Check the actual packed GLBs. Quantized coordinates and the non-uniform
 // transforms of individual instances must remain inside the culling boxes.
 const asset = name => readFile(new URL('../public/'+name, import.meta.url));
@@ -50,7 +67,7 @@ loader.register(()=>({name:'skipImages',loadTexture:async()=>new T.Texture()}));
 for (const {id} of engine.catalog.tracks) {
   const bytes = await asset('models/tracks/'+id+'.glb');
   const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
-  tightenTrackBounds(scene);
+  tightenTrackBounds(scene,true);
   let tested = 0;
   scene.traverse(node=>{
     if (!node.isMesh || !Object.hasOwn(node,'intersectsFrustum')) return;

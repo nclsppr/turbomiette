@@ -66,16 +66,21 @@ export const bindings = {
   KeyJ:'p2-left', KeyL:'p2-right', KeyM:'p2-brake', Semicolon:'p2-brake', KeyN:'p2-boost'
 };
 
-export function readControls(slots, assigned, pending) {
+export function readControls(slots, assigned, pending, padSettings) {
   const commands = slots.map((slot,i) => {
     const pad = assigned[i];
+    const settings = padSettings?.[i];
     const pressed = name => slot.source !== 'pad' && pending.has((i ? 'p2-' : '') + name);
+    // In solo a pad can coexist with the keyboard and touch buttons. Tune
+    // only its stick and face buttons before combining the input sources.
     const stick = pad?.axes[0] || 0;
+    const analog = Math.abs(stick)>.13 ? Math.max(-1,Math.min(1,-stick*(settings?.gain ?? 1))) : 0;
     const left = pressed('left') || pad?.buttons[14]?.pressed;
     const right = pressed('right') || pad?.buttons[15]?.pressed;
     const value = Number(!!left) - Number(!!right);
-    return {steering: value || (Math.abs(stick)>.13 ? -stick : 0), padIndex:pad?.index,
-      brake:pressed('brake') || !!pad?.buttons[1]?.pressed, boost:pressed('boost') || !!pad?.buttons[0]?.pressed};
+    return {steering:value || analog, padIndex:pad?.index,
+      brake:pressed('brake') || !!pad?.buttons[settings?.swap ? 0 : 1]?.pressed,
+      boost:pressed('boost') || !!pad?.buttons[settings?.swap ? 1 : 0]?.pressed};
   });
   if (commands.length > 1) commands[0].second = commands[1];
   return commands[0];

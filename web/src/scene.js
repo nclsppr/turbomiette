@@ -9,7 +9,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, bakePaint, instancePaint, bodyKit, kitColors } from './studio-models.js';
+import { simplifyModel, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -347,7 +347,10 @@ export async function makeRaceRenderer(canvas) {
       if (/^zone(flatart|routeguide|surroundings)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
-    tightenTrackBounds(track);
+    // A changing scene matrix would force every fixed descendant to
+    // recompute its world transform on every render, even off screen.
+    scene.matrixAutoUpdate = false;
+    tightenTrackBounds(track,true);
     const cars = new Map();
     const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
     const markers = rescueTemplate(rescueMaps);
@@ -384,11 +387,12 @@ export async function makeRaceRenderer(canvas) {
         bakePaint(suspension,true,independent);
         for(const pivot of pivots)bakePaint(pivot,true);
       } else instancePaint(suspension,independent);
+      const updateWheels = lightProfile ? null : instanceWheels(root,wheels);
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';
       scene.add(contact);
-      cars.set(racer.id, { pose, contact, rescue, wheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
+      cars.set(racer.id, { pose, contact, rescue, wheels, updateWheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
     }
     const cockpit = models.get('cockpit');
     const cockpitUnavailable = mode === 'cockpit' && !cockpit;
@@ -468,6 +472,7 @@ export async function makeRaceRenderer(canvas) {
       car.pose.rotation.set(0, racer.heading,
         racer.pitch + racer.rescueRoll, 'YZX');
       updateVehicleMotion(car, racer, dt, reduced);
+      if (car.pose.visible) car.updateWheels?.();
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
       car.lastSpeed = racer.speed;

@@ -40,6 +40,7 @@ done
 # per-finish batches, dial marks and narrow steering and needle pivots.
 bash scripts/export-cockpits.sh "$destination/cockpits"
 node scripts/studio3d/prepare-tracks.mjs "$destination/tracks"
+node web/scripts/repair-model-uv.mjs "$destination"/tracks/*.glb
 python3 - "$cache/raw" "$destination" <<'PYTHON'
 import json
 from pathlib import Path

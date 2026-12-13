@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint, instancePaint} from '../src/studio-models.js';
+import {bakePaint, instancePaint, instanceWheels} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -89,6 +89,7 @@ for (const studio of [false,true]) {
   for (const file of files) {
     const car = await model('models/cars/'+file);
     if (studio) assert(installCrew(car,file.slice(0,-4),await model('studio/'+file)));
+    checkWheels(car.clone(true));
     const full=bake(car.clone(true),true,true), grouped=bake(car.clone(true),false,true);
     assert(grouped.count < full.count,file);
     draws+=full.count;
@@ -145,3 +146,38 @@ assert.equal(instances.length,1);
 assert.equal(instances[0].count,2);
 assert.equal(instances[0].material,enamel);
 assert.equal(instances[0].geometry,bolt);
+
+// Compare the real wheel assemblies with and without instancing at several
+// phases of steering and roll. The static bounds must include every tire.
+function checkWheels(car) {
+  const root=car.children[0], reference=root.clone(true);
+  const wheels=model=>model.children.filter(n=>n.name.startsWith('wheel-')).map(node=>({node}));
+  const original=wheels(reference), grouped=wheels(root);
+  const sync=instanceWheels(root,grouped);
+  assert.equal(typeof sync,'function');
+  for (const steer of [0,.48,-.48]) {
+    for (const {node} of [...original,...grouped]) {
+      node.rotateOnWorldAxis(new T.Vector3(0,0,1),1.1);
+      if (node.position.x>0) node.rotateOnWorldAxis(new T.Vector3(0,1,0),steer);
+    }
+    sync();
+    reference.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
+    const before=physicalParts(reference), after=physicalParts(root);
+    assert.ok(before.count-after.count>=22);
+    for (const {finish,world} of after.parts) {
+      const i=before.parts.findIndex(p=>p.finish===finish && p.world.every((n,k)=>Math.abs(n-world[k])<1e-6));
+      assert(i>=0,'wheel changed finish or pose');
+      before.parts.splice(i,1);
+    }
+    assert.equal(before.parts.length,0);
+    for (const mesh of root.children.filter(n=>n.isInstancedMesh)) {
+      for (let i=0;i<mesh.count;i++) {
+        const pose=new T.Matrix4();
+        mesh.getMatrixAt(i,pose);
+        const sphere=mesh.geometry.boundingSphere.clone().applyMatrix4(pose);
+        assert.ok(sphere.center.distanceTo(mesh.boundingSphere.center)+sphere.radius<=mesh.boundingSphere.radius);
+      }
+    }
+  }
+}

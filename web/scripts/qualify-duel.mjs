@@ -33,6 +33,7 @@ async function menu(index,button=9) {
 }
 try {
   await page.addInitScript(()=>{
+    localStorage.setItem('turbo-ui-driving-v1',JSON.stringify({pads:[{swap:true,gain:.65},{swap:false,gain:1.5}]}));
     window.pads=[0,1,2].map(index=>({id:'DualSense',index,mapping:'standard',
       axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}));
     Object.defineProperty(navigator,'getGamepads',{value:()=>window.pads});
@@ -144,10 +145,13 @@ try {
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   await menu(1,0);
   await running();
-  await page.evaluate(()=>{window.pads[0].buttons[0].pressed=true;});
-  await page.waitForFunction(()=>document.querySelector('#meter-2').value<.92);
+  // Same button on both controllers. P1 joined on index 1 with swapped
+  // controls, P2 on index 0 with defaults. Menu confirm above is unchanged.
+  await page.evaluate(()=>{for (const pad of window.pads.slice(0,2)) pad.buttons[0].pressed=true;});
+  await page.waitForFunction(()=>document.querySelector('#meter-2').value<.92 && document.querySelector('#first-hud .braking'));
   assert.equal(await charge(1),1);
-  await page.evaluate(()=>{window.pads[0]=null;});
+  assert.equal(await page.locator('#second-hud .braking').count(),0);
+  await page.evaluate(()=>{window.pads[1].buttons[0].pressed=false;window.pads[0]=null;});
   await page.getByText(/Manette déconnectée.*J2/).waitFor();
   await snapshot('duel-unplugged');
   await menu(1);

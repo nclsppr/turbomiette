@@ -45,6 +45,35 @@ const keyboard=readControls(local.slots,local.poll(pads).assigned,keys);
 assert.ok(keyboard.brake && !keyboard.boost && keyboard.steering===1);
 assert.ok(!keyboard.second.brake && keyboard.second.boost && keyboard.second.steering===-1);
 
+// A solo pad remains assigned after it goes idle. Its preferences must not
+// change the keyboard, touch, or digital steering used alongside it.
+const profiles=[{swap:true,gain:.65},{swap:false,gain:1.5}];
+const solo=new ControllerSeats(['auto'],[]);
+const pad={id:'DualSense',index:7,mapping:'standard',axes:[0],buttons:[]};
+const soloInput=(...keys)=>readControls(solo.slots,solo.poll([pad]).assigned,new Set(keys),profiles);
+const localBrake=soloInput(bindings.ShiftLeft,'left');
+assert.equal(localBrake.padIndex,undefined);
+pad.axes[0]=.13;
+assert.equal(soloInput().steering,0);
+pad.axes[0]=.5;
+assert.equal(soloInput().steering,-.325);
+pad.axes[0]=0;
+assert.deepEqual(soloInput(bindings.ShiftLeft,'left'),{...localBrake,padIndex:7});
+assert.deepEqual(soloInput('boost','right'),{steering:-1,brake:false,boost:true,padIndex:7});
+pad.buttons[14]={pressed:true};
+pad.buttons[0]={pressed:true};
+assert.deepEqual(soloInput('brake'),{steering:1,brake:true,boost:false,padIndex:7});
+assert.deepEqual(soloInput('boost'),{steering:1,brake:true,boost:true,padIndex:7});
+
+// Profiles follow the player seat, regardless of hardware indexes.
+const other={...pad,index:2,axes:[-.9],buttons:[{pressed:true}]};
+const duelInput=()=>readControls([{source:'pad'},{source:'pad'}],[pad,other],new Set(['boost','p2-brake']),profiles);
+assert.deepEqual(duelInput(),{steering:1,brake:true,boost:false,padIndex:7,
+  second:{steering:1,brake:false,boost:true,padIndex:2}});
+for (const controller of [pad,other]) controller.buttons=[{pressed:false},{pressed:true}];
+assert.deepEqual(duelInput(),{steering:0,brake:false,boost:true,padIndex:7,
+  second:{steering:1,brake:true,boost:false,padIndex:2}});
+
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const config={driver:'lola',secondDriver:'lola',seed:42};
 for (const mode of ['timeTrial','grandPrix']) assert.throws(()=>engine.start({...config,mode}));

@@ -78,6 +78,42 @@ function checkWindClearance(doc,id) {
     }
   }
 }
+function texturePNG(doc,glb,source) {
+  const {byteOffset=0,byteLength}=doc.bufferViews[doc.images[source].bufferView];
+  const start=28+glb.readUInt32LE(12)+byteOffset;
+  return glb.subarray(start,start+byteLength);
+}
+
+// Both renderers must use exactly the same paint. Check the shipped
+// PNG and the flat guard pixels around each three-texel shading gradient.
+function checkPaint(doc,glb,usdz,id) {
+  const {index}=doc.materials.find(m=>m.name!=='Glass').pbrMetallicRoughness.baseColorTexture;
+  const {source,sampler}=doc.textures[index];
+  const {magFilter,minFilter}=doc.samplers[sampler];
+  assert.deepEqual([magFilter,minFilter],[9729,9729],id+' linear palette without mip bleed');
+  const png=texturePNG(doc,glb,source);
+  assert.ok(usdz.includes(png),id+' paint differs on Apple');
+  const width=png.readUInt32BE(16);
+  assert.deepEqual([width%8,png.readUInt32BE(20),png[24],png[25]],[0,width,8,2],id);
+  assert.equal(png.toString('ascii',37,41),'IDAT');
+  const rows=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
+  const stride=1+width*3;
+  let shaded=false;
+  for(let y=0;y<width;y++) {
+    assert.equal(rows[y*stride],0);
+    for(let x=0;x<width;x+=8) for(let c=0;c<3;c++) {
+      const i=y*stride+1+3*x+c;
+      const light=rows[i], dark=rows[i+21];
+      assert.ok(light===rows[i+3] && light===rows[i+6],id+' light guard');
+      assert.ok(dark===rows[i+15] && dark===rows[i+18],id+' dark guard');
+      assert.ok(light>=rows[i+9] && rows[i+9]>=rows[i+12] && rows[i+12]>=dark,id+' paint ramp');
+      assert.ok(dark>=.62*light-1,id+' excessive shading');
+      shaded ||= light>dark;
+    }
+  }
+  assert.ok(shaded,id+' unshaded atlas');
+}
+
 // The studio packer writes one unfiltered RGBA PNG, embedded in both
 // formats. Inspect its alpha after gltfpack, not just the source colours.
 function checkGlazing(doc, glb, usdz, id) {
@@ -88,9 +124,7 @@ function checkGlazing(doc, glb, usdz, id) {
   const {sampler,source} = doc.textures[index];
   const {wrapS,wrapT} = doc.samplers[sampler];
   assert.deepEqual([wrapS,wrapT],[33071,33071],id+' clamped glass');
-  const {byteOffset=0,byteLength} = doc.bufferViews[doc.images[source].bufferView];
-  const start = 28 + glb.readUInt32LE(12) + byteOffset;
-  const png = glb.subarray(start,start+byteLength);
+  const png=texturePNG(doc,glb,source);
   assert.ok(usdz.includes(png),id+' glass differs on Apple');
   const width=png.readUInt32BE(16), height=png.readUInt32BE(20);
   assert.deepEqual([width,height,png[24],png[25]],[128,64,8,6],id);
@@ -132,8 +166,10 @@ for (const name of released) {
   assert.equal(triangles,entry.triangles,name);
   const limit = id==='plush'?12000:driver?18000:24000;
   assert.ok(triangles>0 && triangles<=limit,name+' triangle budget');
+  const usdz=await readFile(new URL(appleFile(name),native));
+  checkPaint(doc,glb,usdz,id);
   if (driver) {
-    checkGlazing(doc,glb,await readFile(new URL(appleFile(name),native)),id);
+    checkGlazing(doc,glb,usdz,id);
     const base = await readFile(new URL('models/cars/'+name,local));
     const nodes = glbJSON(base).nodes.map(node=>node.name);
     assert.ok(nodes.includes(['bob','papi','prune','baron'].includes(id)?'LegacyCabin':'LegacyDriver'),name);
