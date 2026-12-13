@@ -13,6 +13,17 @@ public struct Driver: Identifiable, Equatable, Sendable {
     public let speed: Double
     public let grip: Double
     public let portraitIndex: Int
+
+    /// Notes de garage sur 100, sur les mêmes échelles fixes que studio.js.
+    /// Elles comparent les bolides de série avant les ajustements de saison.
+    public var speedRating: Int { Self.rating(speed, in: 0.82...1.11) }
+    public var gripRating: Int { Self.rating(grip, in: 0.67...1.18) }
+
+    private static func rating(_ value: Double, in scale: ClosedRange<Double>) -> Int {
+        let relative = (value - scale.lowerBound) / (scale.upperBound - scale.lowerBound)
+        return Int((min(1, max(0, relative)) * 100).rounded())
+    }
+
     public static let roster: [Driver] = [
         Driver(id: "rita", name: "Rita Piment", title: "Freiner ? Mauvaise habitude.",
                quote: "Si ça brûle, c’est que je suis devant.", vehicleName: "Piment GT", personalityTag: "Mauvaise foi. Plein gaz.",

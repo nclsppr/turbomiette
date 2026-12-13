@@ -17,7 +17,29 @@ export const crewArtwork = id => gameAssetURL('./art/vehicles/'+id+'.webp');
 const crewName = driver => driver.id==='malia' ? 'Malia Doux et Pampy' : driver.name;
 const crewDescription = driver => crewName(driver)+' · '+driver.vehicleName;
 
-export function showCrew(image,driver) {
+// Fixed garage scales shared with Driver.speedRating and Driver.gripRating.
+// Compare the standard cars, independently of paint and seasonal balancing.
+export function garageRatings(driver) {
+  const score=(value,min,max)=>Math.round(100*Math.min(1,Math.max(0,(value-min)/(max-min))));
+  return {speed:score(driver.speed,.82,1.11),grip:score(driver.grip,.67,1.18)};
+}
+
+function describeRatings(driver) {
+  const {speed,grip}=garageRatings(driver);
+  return 'Vitesse '+speed+' sur 100 · Tenue '+grip+' sur 100';
+}
+
+function renderRatings(container,driver) {
+  const {speed,grip}=garageRatings(driver);
+  container.replaceChildren();
+  for (const [label,score] of [['Vitesse',speed],['Tenue',grip]]) {
+    const item=element('span',label+' ');
+    item.append(element('b',score+'/100'));
+    container.append(item);
+  }
+}
+
+function showCrew(image,driver) {
   image.alt=crewDescription(driver);
   image.src=crewArtwork(driver.id);
 }
@@ -26,7 +48,8 @@ export function driverPortrait(driver, select, full=false) {
   const pick=button('',select,'crew-pick');
   pick.dataset.id=driver.id;
   pick.setAttribute('aria-label',full?crewDescription(driver):driver.name);
-  if (!full) pick.setAttribute('aria-description',driver.vehicleName+(driver.id==='malia'?' · Pampy':''));
+  const detail=full?'':driver.vehicleName+(driver.id==='malia'?' · Pampy':'')+' · ';
+  pick.setAttribute('aria-description',detail+describeRatings(driver));
   pick.title=crewDescription(driver);
   const portrait=element('img');
   portrait.src='./art/'+driver.id+'.webp';
@@ -35,10 +58,21 @@ export function driverPortrait(driver, select, full=false) {
   return pick;
 }
 
-export function previewDriver(driver) {
-  showCrew(byId('vehicle-image'),driver);
-  byId('speed').value=driver.speed;
-  byId('grip').value=driver.grip;
+export function previewDriver(driver,seat=1) {
+  showCrew(byId(seat===2?'second-image':'vehicle-image'),driver);
+  const description=crewDescription(driver)+' · '+describeRatings(driver);
+  byId('crew-'+seat).setAttribute('aria-description',description);
+  if (seat===2) {
+    renderRatings(byId('second-ratings'),driver);
+    byId('second-driver').setAttribute('aria-description',description);
+    return;
+  }
+  for (const [id,score] of Object.entries(garageRatings(driver))) {
+    const meter=byId(id);
+    meter.value=score;
+    meter.setAttribute('aria-valuetext',score+' sur 100');
+    meter.nextElementSibling.textContent=score;
+  }
   byId('garage').style.setProperty('--pilot-color',driver.color);
 }
 
@@ -189,7 +223,9 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
   function render(driver) {
     current=driver;
     showCrew(image,driver);
-    caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName));
+    const ratings=element('div',null,'crew-ratings');
+    renderRatings(ratings,driver);
+    caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName),ratings);
     for (const item of row.children) item.setAttribute('aria-pressed',String(item.dataset.id===driver.id));
     if (request) void preview();
     else stop();

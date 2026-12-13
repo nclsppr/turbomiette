@@ -5,7 +5,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeDriftFeedback} from './drift-feedback.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, showCrew, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -141,8 +141,7 @@ function syncPlayers() {
   else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
   if (duel.checked && secondDriver.value) {
     const driver=catalog.drivers.find(d=>d.id===secondDriver.value);
-    showCrew(byId('second-image'),driver);
-    byId('crew-2').setAttribute('aria-description',byId('second-image').alt);
+    previewDriver(driver,2);
   }
   const keyboard = [controlSummary(0),controlSummary(1)];
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
@@ -176,7 +175,6 @@ function chooseDriver(id) {
   previewDriver(d);
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
-  byId('crew-1').setAttribute('aria-description',byId('vehicle-image').alt);
   for (const b of byId('drivers').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   store('driver', id);
   campaign?.garage(config());

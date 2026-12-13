@@ -410,8 +410,6 @@
     "C’EST PARTI": "LET’S GO",
     "English": "English",
     "Circuit 01": "Track 01",
-    "Vitesse": "Speed",
-    "Tenue": "Grip",
     "Tenue de route": "Handling",
     "Atelier des bolides": "Car workshop",
     "Atelier": "Workshop",
@@ -579,6 +577,9 @@
     "LIGNE": "FINISH"
   },
   "phrases": {
+    "Vitesse": "Speed",
+    "Tenue": "Grip",
+    "sur 100": "out of 100",
     "Vue de face": "Front view",
     "Trois quarts avant droit": "Front right three-quarter view",
     "Profil droit": "Right side",

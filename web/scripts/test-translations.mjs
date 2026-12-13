@@ -41,6 +41,8 @@ const known = new Set([...Object.keys(dictionary), ...Object.keys(dictionary).ma
 assert.deepEqual([...required].filter(t=>!known.has(t)),[],'Missing English text');
 
 const examples = [
+  ['La Bricabrac · Pampy · Vitesse 52 sur 100 · Tenue 96 sur 100',
+    'La Bricabrac · Pampy · Speed 52 out of 100 · Grip 96 out of 100'],
   ['J2 · DÉRAPAGE · TURBO +13 %','P2 · DRIFT · TURBO +13 %'],
   ['DÉRAPAGE · TURBO moins de 1 %','DRIFT · TURBO less than 1 %'],
   ['Trois quarts avant droit · 0°','Front right three-quarter view · 0°'],

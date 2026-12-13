@@ -6,13 +6,23 @@ import {Box3, Matrix4, Raycaster, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {showroomSide} from '../src/studio.js';
+import {garageRatings,showroomSide} from '../src/studio.js';
 import {showroomCamera} from '../src/showroom.js';
 import {bodyKit} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path,import.meta.url));
 const {catalog} = await createEngine(await asset('runtime/race.wasm'));
+// Same eight base-car scores as the Apple garage, including the two top scores.
+assert.deepEqual(Object.fromEntries(catalog.drivers.map(driver=>{
+  const {speed,grip}=garageRatings(driver);
+  return [driver.id,[speed,grip]];
+})),{
+  rita:[90,43],bob:[59,80],papi:[45,100],gigi:[69,69],
+  prune:[100,31],baron:[55,88],lola:[76,65],malia:[52,96]
+});
+assert.deepEqual(garageRatings({speed:.7,grip:1.5}),{speed:0,grip:100});
+
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
 

@@ -180,7 +180,8 @@ struct TVGarage: View {
             .background(Palette.ink)
         }
         .buttonStyle(.card).focused($focus, equals: target)
-        .accessibilityLabel(L(title)).accessibilityValue(L(value))
+        .accessibilityLabel(L(title))
+        .accessibilityValue(avatar.map { L(value) + " · " + Driver.roster[$0].garageAnnouncement } ?? L(value))
     }
 
     private func driver(_ field: Editor, index: Int) -> some View {
@@ -199,7 +200,7 @@ struct TVGarage: View {
     private func driverPreview(second: Bool) -> some View {
         let driver = Driver.roster[previewDriver]
         let kit = second ? BodyKit.standard : LocalCareer.shared.history(primary).equipped
-        return VStack(spacing: 18) {
+        return VStack(spacing: 10) {
             Group {
                 if showModel {
                     CarShowcase(index: previewDriver, bodyKit: kit.rawValue)
@@ -212,6 +213,7 @@ struct TVGarage: View {
                 .font(.system(size: 42, weight: .black, design: .rounded).italic())
             Text(L(driver.vehicleName) + (showModel ? " · " + L(kit.name) : ""))
                 .foregroundStyle(Palette.yellow)
+            GarageRatings(driver: driver)
         }
         .frame(width: 672)
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -243,7 +245,7 @@ struct TVGarage: View {
                 }
                 .buttonStyle(.card)
                 .focused($focus, equals: .choice(index))
-                .accessibilityValue(isDriver ? L(Driver.roster[index].vehicleName)
+                .accessibilityValue(isDriver ? Driver.roster[index].garageAnnouncement
                                     : field == .track ? L(tracks[index].artworkDescription) : "")
                 .accessibilityAddTraits(current == index ? .isSelected : [])
             }

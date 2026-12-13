@@ -106,6 +106,10 @@ try {
   assert.ok(await toggle.evaluate(node=>node===document.activeElement),'Start on the first control');
   assert.match(await page.locator('#drivers [data-id=malia]').getAttribute('aria-description'),/Pampy/);
   await pick('malia').click();
+  assert.equal(await pick('malia').getAttribute('aria-description'),'Vitesse 52 sur 100 · Tenue 96 sur 100');
+  assert.deepEqual(await gallery.locator('.crew-ratings b').allTextContents(),['52/100','96/100']);
+  assert.equal(await page.locator('#speed').getAttribute('aria-valuetext'),'52 sur 100');
+  assert.equal(await page.locator('#grip').getAttribute('aria-valuetext'),'96 sur 100');
   await photo.evaluate(image=>image.decode());
   assert.match(await photo.getAttribute('alt'),/Pampy/);
   assert.deepEqual(models,[],'The illustration must not request a 3D model');
@@ -148,6 +152,7 @@ try {
 
   if(all) {
     const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+    const primaryScores=await page.locator('.stat b').allTextContents();
     await page.locator('#duel').check();
     await page.selectOption('#second-driver',primary);
     for (const seat of [1,2]) {
@@ -177,13 +182,17 @@ try {
     await sample('second');
     await page.route('**/studio/papi.glb*',route=>route.abort(),{times:1});
     await pick('papi').click();
+    assert.deepEqual(await gallery.locator('.crew-ratings b').allTextContents(),['45/100','100/100']);
     await gallery.locator('.crew-status').filter({hasText:/indisponible/i}).waitFor();
     await photo.waitFor();
     await photo.evaluate(image=>image.decode());
     assert.match(await photo.getAttribute('src'),/vehicles\/papi\.webp/);
     await whileLoading('papi',()=>close(2));
     assert.equal(await page.inputValue('#second-driver'),'papi');
+    assert.deepEqual(await page.locator('#second-ratings b').allTextContents(),['45/100','100/100']);
+    assert.match(await page.locator('#second-driver').getAttribute('aria-description'),/Vitesse 45 sur 100 · Tenue 100 sur 100/);
     assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),primary);
+    assert.deepEqual(await page.locator('.stat b').allTextContents(),primaryScores,'J2 cannot change J1’s ratings');
     assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
     await page.locator('#sound').uncheck();
     await page.locator('#go').click();
