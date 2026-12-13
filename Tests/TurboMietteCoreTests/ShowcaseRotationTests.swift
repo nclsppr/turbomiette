@@ -2,6 +2,24 @@ import XCTest
 @testable import TurboMietteCore
 
 final class ShowcaseRotationTests: XCTestCase {
+    func testAnnouncedSidesFollowTheCameraAcrossStepsAndTheFrontSeam() {
+        let views = [
+            "Trois quarts avant droit", "Profil droit",
+            "Trois quarts arrière droit", "Vue de dos",
+            "Trois quarts arrière gauche", "Profil gauche",
+            "Trois quarts avant gauche", "Vue de face"
+        ]
+        var rotation = ShowcaseRotation(automatic: false)
+        for view in views {
+            XCTAssertEqual(ShowcaseRotation.viewName(at: rotation.degrees), view)
+            rotation.step(right: true)
+        }
+        XCTAssertEqual(ShowcaseRotation.viewName(at: -45), "Vue de face")
+        XCTAssertEqual(ShowcaseRotation.viewName(at: 359), views[0])
+        XCTAssertEqual(ShowcaseRotation.viewName(at: 19), views[0])
+        XCTAssertEqual(ShowcaseRotation.viewName(at: 20), views[1])
+    }
+
     func testAutomaticTourPausesAtStartAndStopsExactlyAtItsOriginalAngle() {
         var rotation = ShowcaseRotation(automatic: true)
         for dt in [0, -1, Double.nan, .infinity, 42, 0.1, 0.1, 0.1, 0.05] {

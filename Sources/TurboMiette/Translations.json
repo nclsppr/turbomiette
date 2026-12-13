@@ -579,6 +579,14 @@
     "LIGNE": "FINISH"
   },
   "phrases": {
+    "Vue de face": "Front view",
+    "Trois quarts avant droit": "Front right three-quarter view",
+    "Profil droit": "Right side",
+    "Trois quarts arrière droit": "Rear right three-quarter view",
+    "Vue de dos": "Rear view",
+    "Trois quarts arrière gauche": "Rear left three-quarter view",
+    "Profil gauche": "Left side",
+    "Trois quarts avant gauche": "Front left three-quarter view",
     "Mini-carte": "Minimap",
     "Malia Doux et Pampy": "Malia Doux and Pampy",
     "J1": "P1",

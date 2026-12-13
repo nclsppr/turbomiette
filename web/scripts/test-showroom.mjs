@@ -6,6 +6,7 @@ import {Box3, Matrix4, Raycaster, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
+import {showroomSide} from '../src/studio.js';
 import {showroomCamera} from '../src/showroom.js';
 import {bodyKit} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
@@ -52,6 +53,18 @@ function checkLight(id, crew, light, side) {
 // In each screen axis it covers an interval, including angles between clicks.
 const camera = showroomCamera();
 camera.updateMatrixWorld();
+// Rotate the real camera into the car's local coordinates for a full turn.
+const sides=[
+  "Vue de face", "Trois quarts avant droit",
+  "Profil droit", "Trois quarts arrière droit",
+  "Vue de dos", "Trois quarts arrière gauche",
+  "Profil gauche", "Trois quarts avant gauche"
+];
+for (let deg=-360;deg<=360;deg++) {
+  const p=camera.position.clone().applyAxisAngle(new Vector3(0,1,0),-deg*Math.PI/180);
+  const sector=Math.round(Math.atan2(p.z,p.x)*4/Math.PI);
+  assert.equal(showroomSide(deg),sides[(sector+8)%8],deg+'°');
+}
 const clip = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
 function checkFraming(root) {
   root.updateMatrixWorld(true);
