@@ -131,7 +131,8 @@ final class RacingVFX {
                 jet.scale = [pulse * (inner ? 0.20 : 0.28), inner ? 0.027 : 0.056, inner ? 0.027 : 0.056]
             }
             if racer.isHuman {
-                if active && engine.phase == .racing && !conserveEffects {
+                if active && engine.phase == .racing && !conserveEffects &&
+                    racer.recoveryVisual(at: engine.roundTime, reduceMotion: false).lift == 0 {
                     tireContact(racer, car: car, track: engine.track, dt: step, rolling: emitNow, limit: limit)
                 } else {
                     axles[racer.id] = Axle()
@@ -200,20 +201,19 @@ final class RacingVFX {
         axles[racer.id] = Axle(airborne: airborne, speed: racer.speed)
         guard !airborne, landing || (rolling && racer.speed >= 80 &&
             (racer.speed >= 160 || racer.drift >= 0.09 || racer.isBoosting)) else { return }
-        var surface = racer.surface
-        if surface == .table {
-            if track.id == "breakfast" { surface = .toast }
-            if track.id == "unicorn-bedroom" {
-                surface = UnicornBedroomLayout.bed.contains(racer.position) ? .cloth : .wood
-            }
-        }
-        guard let contact = Self.contacts[surface] else { return }
+        let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+        let rear = track.rearTireSurfaces(at: racer.position, forward: forward)
         let acceleration = min(1, abs(racer.speed - (previous.speed ?? racer.speed)) / (dt * 500))
         let force = landing ? 1 : Float(min(1, racer.drift + 0.35 * acceleration))
         let count = landing ? 4 : (force > 0.55 ? 2 : 1)
         let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
         for n in 0..<count {
             let side: Float = rightTrack == n.isMultiple(of: 2) ? 1 : -1
+            // Local +Z is the driver's right. Keep each grain's launch
+            // material when the other tire has already crossed a seam.
+            guard let surface = side > 0 ? rear.right : rear.left else { continue }
+            let kind: SurfaceKind = surface == .table && track.id == "breakfast" ? .toast : surface
+            guard let contact = Self.contacts[kind] else { continue }
             let spin = Float(cursor + 1) * 2.399963
             let variance = sin(spin)
             let wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])

@@ -24,10 +24,10 @@ private enum Session {
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
     static let surfaces = SurfaceKind.allCases
-    // Append per-seat return flags after the existing bearings and surfaces.
+    // Append both rear tire surfaces per seat after the cockpit angles.
     // This keeps every prior offset readable by cached clients.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -409,6 +409,9 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[21] = Double(e.racers.count)
     out[22] = Double(e.track.checkpoints.count)
     out[23] = Double(e.lapsToFinish)
+    let soundIndex = 24 + 27 * e.racers.count
+    out[soundIndex + 15] = .nan
+    out[soundIndex + 16] = .nan
     for (index, racer) in e.racers.enumerated() {
         let f = out.advanced(by: 24 + 19 * index)
         f[0] = racer.position.x
@@ -427,7 +430,15 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         f[13] = racer.isFinished ? 1 : 0
         f[14] = e.recoveryTimeRemaining(for: racer.id)
         f[15] = racer.driftChargeReady ? 1 : 0
-        let ahead = TMVector(x: cos(racer.heading), y: sin(racer.heading)) * 12
+        let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+        if let seat = racer.playerIndex {
+            let rear = e.track.rearTireSurfaces(at: racer.position, forward: forward)
+            // A negative index means a wheel over a gap. No particles there.
+            let slot = soundIndex + 13 + 2 * seat
+            out[slot] = Double(rear.left.flatMap { Session.surfaces.firstIndex(of: $0) } ?? -1)
+            out[slot + 1] = Double(rear.right.flatMap { Session.surfaces.firstIndex(of: $0) } ?? -1)
+        }
+        let ahead = forward * 12
         let slope = e.track.elevation(at: racer.position + ahead) - e.track.elevation(at: racer.position - ahead)
         f[16] = abs(slope) < 60 && !racer.isFalling ? atan2(slope, 24) : 0
         f[17] = racer.progress
@@ -444,7 +455,6 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         out[24 + 26 * e.racers.count + index] = Double(racer.turboState(during: e.phase).rawValue)
     }
     let tires = TireSound(racer: p, track: e.track, phase: e.phase)
-    let soundIndex = 24 + 27 * e.racers.count
     out[soundIndex] = tires.cutoff
     out[soundIndex + 1] = tires.volume
     if secondID != nil {
