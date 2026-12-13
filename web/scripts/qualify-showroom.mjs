@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium,webkit} from 'playwright';
+import {progressBook} from '../src/progress-book.js';
+
+// The CI pass exercises one real car. Add --all for the full roster, second
+// seat and failed or delayed downloads. --webkit runs either pass in WebKit.
+const [site,output]=process.argv.slice(2).filter(arg=>!arg.startsWith('--'));
+if(!site) throw new Error('Usage: node web/scripts/qualify-showroom.mjs URL [output] [--all] [--webkit]');
+const all=process.argv.includes('--all');
+const url=new URL(site);
+url.searchParams.set('quality','low');
+url.searchParams.set('lang','fr');
+url.searchParams.delete('demo');
+const browser=process.argv.includes('--webkit') ? await webkit.launch() : await chromium.launch({
+  ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]
+});
+const page=await browser.newPage({viewport:{width:1024,height:720},reducedMotion:'reduce',hasTouch:true});
+page.setDefaultTimeout(60000);
+const errors=[],models=[];
+let revision,screen;
+page.on('pageerror',error=>errors.push(error.message));
+page.on('request',request=>{
+  const {pathname,searchParams}=new URL(request.url());
+  if(pathname.includes('/runtime/race.wasm')) revision=searchParams.get('v');
+  if(pathname.endsWith('.glb')) models.push([pathname,searchParams.get('v')]);
+});
+const gallery=page.locator('.crew-gallery');
+const pick=id=>gallery.locator('.crew-pick[data-id="'+id+'"]');
+const toggle=gallery.locator('.crew-toggle');
+const canvas=gallery.locator('canvas.crew-model');
+const photo=gallery.locator('.crew-photo');
+const firstKit=all?'raid':'classic';
+
+async function ready(id,kit=firstKit) {
+  await gallery.locator('canvas.crew-model[role=img][data-driver="'+id+'"][data-kit="'+kit+'"]').waitFor();
+  assert.equal(await pick(id).getAttribute('aria-pressed'),'true');
+  assert.ok(await canvas.evaluate((model,screen)=>model===screen,screen),'The gallery must reuse the race canvas');
+  assert.ok(await canvas.getAttribute('aria-label'));
+  assert.ok(await photo.isHidden());
+}
+
+// Sample the actual composited frame, including on WebGL implementations
+// that discard the drawing buffer as soon as a frame has been presented.
+async function sample(name,element=canvas) {
+  const png=await element.screenshot({path:output&&name?join(output,'showroom-'+name+'.png'):undefined});
+  const pixels=await page.evaluate(async data=>{
+    const image=new Image();
+    image.src='data:image/png;base64,'+data;
+    await image.decode();
+    const c=document.createElement('canvas');
+    c.width=48;c.height=36;
+    const ctx=c.getContext('2d');
+    ctx.drawImage(image,image.width*.15,image.height*.15,image.width*.7,image.height*.7,0,0,48,36);
+    const rgb=ctx.getImageData(0,0,48,36).data;
+    const result=[];
+    for(let i=0;i<rgb.length;i+=4) result.push((rgb[i]>>4)*256+(rgb[i+1]>>4)*16+(rgb[i+2]>>4));
+    return result;
+  },png.toString('base64'));
+  assert.ok(new Set(pixels).size>=30,'Blank or uniform frame');
+  return pixels;
+}
+const changed=(a,b)=>a.filter((pixel,i)=>pixel!==b[i]).length;
+async function close() {
+  await page.keyboard.press('Escape');
+  await page.locator('#panel').waitFor({state:'hidden'});
+  await canvas.waitFor({state:'detached'});
+  assert.ok(await screen.evaluate(node=>node.matches('#race #screen') && node.getAttribute('aria-label')==='Circuit 3D'),
+    'Missing canvas or stale driver label');
+}
+
+// Hold the crew file while a newer selection or the race takes ownership.
+async function whileLoading(id,action) {
+  const pattern='**/studio/'+id+'.glb*';
+  const {promise,resolve}=Promise.withResolvers();
+  await page.route(pattern,async route=>{await promise;await route.continue();},{times:1});
+  try {
+    await Promise.all([page.waitForRequest(pattern),toggle.click()]);
+    await action();
+  } finally {resolve();}
+}
+
+try {
+  if(output) await mkdir(output,{recursive:true});
+  if(all) {
+    // One earned special unlocks Raid for the first profile only.
+    const book=progressBook([],{getItem:()=>null});
+    book.player(0).stages.push('seau-express');
+    await page.addInitScript(players=>{
+      localStorage.setItem('turbo-miette.progress.v1',JSON.stringify({version:1,players}));
+      localStorage.setItem('turbo-ui-kit-0','raid');
+    },[book.player(0),book.player(1)]);
+  }
+  await page.route('**/*',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());
+  await page.goto(url.href,{waitUntil:'domcontentloaded'});
+  await page.locator('#go:enabled').waitFor();
+  screen=await page.locator('#race #screen').evaluateHandle(node=>node);
+  await page.locator('#crew-1').click();
+  await pick('malia').click();
+  await photo.evaluate(image=>image.decode());
+  assert.match(await photo.getAttribute('alt'),/Pampy/);
+  assert.deepEqual(models,[],'The illustration must not request a 3D model');
+  await toggle.tap();
+  await ready('malia');
+  assert.match(await canvas.getAttribute('aria-label'),/Pampy/);
+  const original=await sample('malia');
+  await page.waitForTimeout(1000);
+  assert.ok(changed(original,await sample())<15,'Unrequested motion');
+  await canvas.press('ArrowRight');
+  await gallery.locator('canvas[data-angle="45"]').waitFor();
+  assert.ok(changed(original,await sample('turn'))>100,'The rendered car must rotate');
+  await gallery.locator('.crew-left').tap();
+  await gallery.locator('canvas[data-angle="0"]').waitFor();
+  assert.ok(changed(original,await sample())<15,'Touch must restore the same pose');
+  const ids=all?await gallery.locator('.crew-pick').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)):['malia'];
+  assert.equal(new Set(ids).size,all?8:1);
+  const poses=[original];
+  for(const id of ids) if(id!=='malia') {
+    await pick(id).click();
+    await ready(id);
+    const pose=await sample(id);
+    assert.ok(poses.every(previous=>changed(previous,pose)>100),id+' repeats another car');
+    poses.push(pose);
+  }
+  const expected=ids.flatMap(id=>['models/cars','studio'].map(dir=>new URL(dir+'/'+id+'.glb',url).pathname));
+  assert.deepEqual(models.map(([path])=>path).sort(),expected.sort());
+  assert.ok(models.every(([,v])=>v===revision),'3D files must match the racing engine revision');
+  await close();
+  console.log('Showroom: illustration first, '+ids.length+' rendered car(s), stable pose, keyboard and touch passed');
+
+  if(all) {
+    const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+    await page.locator('#duel').check();
+    await page.selectOption('#second-driver','malia');
+    await page.locator('#crew-2').click();
+    await toggle.click();
+    await ready('malia','classic');
+    assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
+    for(const [width,height] of [[320,568],[640,390]]) {
+      await page.setViewportSize({width,height});
+      const box=await canvas.boundingBox();
+      assert.ok(box.x>=0 && box.x+box.width<=width && Math.abs(box.width*.75-box.height)<2,'Clipped preview at '+width);
+      await gallery.locator('.crew-right').tap();
+    }
+    await toggle.click();
+    await photo.waitFor();
+    await canvas.waitFor({state:'detached'});
+
+    await pick('bob').click();
+    await whileLoading('bob',()=>pick('rita').click());
+    await ready('rita','classic');
+    await sample('second');
+    await page.route('**/studio/papi.glb*',route=>route.abort(),{times:1});
+    await pick('papi').click();
+    await gallery.locator('.crew-status').filter({hasText:/indisponible/i}).waitFor();
+    await photo.waitFor();
+    await photo.evaluate(image=>image.decode());
+    assert.match(await photo.getAttribute('src'),/vehicles\/papi\.webp/);
+    await whileLoading('papi',close);
+    assert.equal(await page.inputValue('#second-driver'),'papi');
+    assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),primary);
+    assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
+    await page.locator('#sound').uncheck();
+    await page.locator('#go').click();
+    await page.waitForFunction(()=>{
+      const elapsed=document.querySelector('#hud-time').textContent;
+      return !document.querySelector('#signal').textContent && elapsed && elapsed!=='0:00.0';
+    });
+    await page.locator('#second-hud').waitFor();
+    await sample('duel',page.locator('#race #screen'));
+    console.log('Showroom: J1 Raid, J2 standard, compact layouts, interrupted and missing GLBs, duel startup passed');
+  }
+  assert.deepEqual(errors,[]);
+} finally {await browser.close();}

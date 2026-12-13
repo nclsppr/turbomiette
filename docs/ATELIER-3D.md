@@ -233,6 +233,27 @@ Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) couvrent les
 
 La [dernière vérification Safari de la version précédente](https://github.com/nclsppr/turbomiette/actions/runs/49066549469) a relevé 21,67 s jusqu’à la grille et 47,45 images/s sur une course. Pour la suite, comparer les relevés de `TM_INSTRUMENTS` aux captures des deux versions d’iOS. Vérifier les repères dans les coins de la minicarte avec VoiceOver, notamment en récupération. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
+### Le garage à 360°
+
+La fiche d’un pilote s’ouvre sur son illustration. **Voir en 3D** présente son bolide avec le modèle utilisé en course. On peut alors changer de pilote et comparer les voitures sous le même éclairage. En duel, J1 retrouve la carrosserie équipée et J2 garde la carrosserie de série.
+
+- Sur le Web, [la galerie](../web/src/studio.js) emprunte le canvas du jeu à l’arrêt. Deux GLB suffisent pour l’équipage sélectionné. Le [rendu](../web/src/showroom.js) redessine la scène sur demande. Au changement de pilote et à la fermeture, il annule les téléchargements et libère la scène. Une erreur ou une attente de plus de 12 secondes ramène à l’illustration.
+- Le glissement horizontal fait un tour complet sur la largeur de la vue. Les boutons tournent par pas de 45°. Sur le Web, les flèches du clavier font de même lorsque le modèle a le focus. La touche Début rétablit la pose de départ.
+- Sur Apple, [la première commande](../Sources/TurboMietteCore/ShowcaseRotation.swift) interrompt le tour automatique à l’angle courant. La vue reste immobile au départ en mode calme, avec la réduction des animations ou sur simulateur. Sur tvOS, les deux boutons utilisent le focus système. La caméra vise 4 cm plus haut pour conserver l’arceau de Lola dans le cadre.
+
+Lola porte une étoile émaillée sur son mégaphone. Rita gagne un becquet bas et Gigi un siège baquet à sangles et un moteur nervuré. Les contours des feux de Bob, Baron et Prune laissent désormais les cabochons dégagés. On distingue les bulles de Bob, les deux tuyères en laiton de Baron et les chevrons de Prune. Les gabarits de jeu et les groupes de matériaux sont conservés.
+
+Le [contrôle géométrique](../web/scripts/test-showroom.mjs) calcule les limites de chaque modèle pendant une révolution, avec et sans équipage. Il vérifie aussi les kits Raid et Sprint. Ses 600 rayons testent si les ajouts Studio occultent les feux et le turbo de dos. Les trois anciens coupés échouent à ce contrôle. Le châssis de base peut encore recouvrir des bords de lentille. Sur Chromium logiciel, les 23 poses légères de `a8e525e` gardent leurs 2 543 appels de dessin. La somme passe de 4 467 799 à 4 483 959 triangles (+0,36 %). Les maxima de 230 appels et 400 197 triangles restent dans les budgets. Ces mesures ne donnent pas la cadence sur appareil.
+
+Pour les [essais navigateur](../web/scripts/qualify-showroom.mjs), lancer le jeu Web localement puis utiliser l’adresse du serveur. L’option `--all` ajoute les huit pilotes, les deux sièges, un abandon en plein chargement, un fichier manquant et le démarrage d’un duel. Ajouter `--webkit` pour la version Playwright de WebKit.
+
+```sh
+node web/scripts/qualify-showroom.mjs 'http://127.0.0.1:5173/?renderer=webgl2' .build/garage --all
+node scripts/studio3d/inspect.mjs bob-tail baron-tail prune-tail lola-rear rita-wing gigi-rear
+```
+
+Le [dernier passage Safari de la version précédente](https://github.com/nclsppr/turbomiette/actions/runs/49071884832) a terminé les trois tours et validé les deux caméras (20,21 s jusqu’à la grille et 57,03 images/s sur une course). Sur Apple, vérifier le focus entre les pilotes et les boutons à la Siri Remote et à la manette, le glissement dans la collection, VoiceOver et la netteté des feux en course. Le suivi des instruments et de l’erreur Metal sur simulateur iOS 27.0 reste distinct de ce contrôle.
+
 ## Reproduire les exports
 
 L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.

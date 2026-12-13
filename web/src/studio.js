@@ -41,18 +41,124 @@ export function previewDriver(driver) {
   byId('garage').style.setProperty('--pilot-color',driver.color);
 }
 
+// Only the stopped race can lend out this canvas. Return it synchronously on
+// every exit, even if a GLB is still loading when the player starts a race.
+function displayModel(stage, label, draw, signal, onError) {
+  const canvas=byId('screen');
+  const parent=canvas.parentElement, sibling=canvas.nextSibling;
+  const original=canvas.getAttribute('aria-label');
+  canvas.classList.add('crew-model');
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',label);
+  stage.prepend(canvas);
+  let angle=0, frame, drag;
+  function paint() {
+    frame=0;
+    try {
+      draw(angle,stage.clientWidth);
+      canvas.dataset.angle=String(angle);
+      canvas.setAttribute('aria-description',Math.round(angle)%360+'°');
+    } catch { onError(); }
+  }
+  function rotate(value) {
+    angle=(value%360+360)%360;
+    if (!frame) frame=requestAnimationFrame(paint);
+  }
+  const step=delta=>rotate(angle+delta);
+  canvas.addEventListener('keydown',event=>{
+    if (event.key==='ArrowLeft') step(-45);
+    else if (event.key==='ArrowRight') step(45);
+    else if (event.key==='Home') rotate(0);
+    else return;
+    event.preventDefault();
+  },{signal});
+  canvas.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0) return;
+    drag={id:event.pointerId,x:event.clientX,angle,width:canvas.clientWidth};
+    canvas.setPointerCapture(event.pointerId);
+  },{signal});
+  canvas.addEventListener('pointermove',event=>{
+    if (event.pointerId===drag?.id) rotate(drag.angle+360*(event.clientX-drag.x)/drag.width);
+  },{signal});
+  canvas.addEventListener('lostpointercapture',()=>{drag=null;},{signal});
+  const resize=new ResizeObserver(()=>rotate(angle));
+  resize.observe(stage);
+  signal.addEventListener('abort',()=>{
+    resize.disconnect();
+    cancelAnimationFrame(frame);
+    canvas.classList.remove('crew-model');
+    canvas.removeAttribute('role');
+    canvas.removeAttribute('aria-description');
+    canvas.setAttribute('aria-label',original);
+    for (const name of ['driver','kit','angle']) delete canvas.dataset[name];
+    parent.insertBefore(canvas,sibling);
+  },{once:true});
+  paint();
+  return step;
+}
+
 // Keep the same selection and saved preference in the garage and in the gallery.
-export function crewGallery(drivers,selected,choose) {
+export function crewGallery(drivers,selected,choose,showroom,kit) {
   const gallery=element('div',null,'crew-gallery');
+  const stage=element('div',null,'crew-stage');
   const image=element('img',null,'crew-photo');
   image.width=1024;image.height=768;
   const caption=element('div',null,'crew-caption');
   caption.setAttribute('aria-live','polite');
   const row=element('div',null,'drivers');
+  const status=element('span',null,'crew-status');
+  status.setAttribute('role','status');
+  let current, request, turn;
+  const toggle=button('',()=>request ? stop() : preview(),'crew-toggle');
+  const left=button('',()=>turn(-45),'crew-left');
+  const right=button('',()=>turn(45),'crew-right');
+  for (const control of [left,right]) {
+    control.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v7h-7M21 10a9 9 0 1 0-.7 6"/></svg>';
+  }
+  left.setAttribute('aria-label','Tourner le bolide à gauche');
+  right.setAttribute('aria-label','Tourner le bolide à droite');
+  function stop() {
+    request?.abort();
+    request=turn=null;
+    image.hidden=false;
+    left.hidden=right.hidden=true;
+    toggle.textContent='Voir en 3D';
+    toggle.setAttribute('aria-label',toggle.textContent);
+    status.textContent='';
+  }
+  async function preview() {
+    stop();
+    request=new AbortController();
+    const {signal}=request;
+    toggle.textContent='Illustration';
+    toggle.setAttribute('aria-label','Voir l’illustration d’origine');
+    status.textContent='Chargement…';
+    function failed() {
+      if (signal.aborted) return;
+      stop();
+      status.textContent='Vue 3D indisponible';
+    }
+    const timeout=setTimeout(failed,12000);
+    signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
+    try {
+      const draw=await showroom(current.id,kit,signal);
+      if (signal.aborted) return;
+      clearTimeout(timeout);
+      turn=displayModel(stage,crewDescription(current),draw,signal,failed);
+      if (signal.aborted) return;
+      Object.assign(byId('screen').dataset,{driver:current.id,kit});
+      image.hidden=true;
+      status.textContent='';
+      left.hidden=right.hidden=false;
+    } catch { failed(); }
+  }
   function render(driver) {
+    current=driver;
     showCrew(image,driver);
     caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName));
     for (const item of row.children) item.setAttribute('aria-pressed',String(item.dataset.id===driver.id));
+    if (request) void preview();
+    else stop();
   }
   for (const driver of drivers) {
     const pick=driverPortrait(driver,()=>{ choose(driver.id); render(driver); });
@@ -60,8 +166,11 @@ export function crewGallery(drivers,selected,choose) {
     row.append(pick);
   }
   render(drivers.find(driver=>driver.id===selected));
-  gallery.append(image,caption,row);
-  return gallery;
+  const content=element('div',null,'crew-content');
+  stage.append(image,left,right,status);
+  content.append(stage,caption,row);
+  gallery.append(toggle,content);
+  return {gallery,stop};
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
