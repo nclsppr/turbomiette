@@ -10,8 +10,8 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
 | Boucan au garage | 14 | Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Nouveau seau et bateau, râteau et château. Sable avec de légers sillons et des empreintes. |
-| Miettes en sous-bois | 3 | Panier tressé, pique-nique et couverture. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux noués, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
+| Miettes en sous-bois | 3 | Panier tressé, écussons en feutrine, gourde fleurie et nappe. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -207,7 +207,27 @@ Sur le Web, la sphère qui entoure un groupe d’objets peut recouvrir la piste 
 
 Sur les 23 vues Web légères, l’optimisation seule a conservé les pixels et la pose du pilote par rapport à `f3326d4`. En incluant les nouveaux jouets, le total passe de 2 775 à 2 543 appels de dessin et de 4 900 910 à 4 450 393 triangles. Les maxima passent de 250 à 230 appels et de 424 200 à 399 017 triangles. Ces comptages sur images fixes ne mesurent ni les images par seconde ni le temps de chargement. Le [dernier test Safari avant cette passe](https://github.com/nclsppr/turbomiette/actions/runs/49056426396) a relevé 26 s du clic à la grille et 40,3 images/s. Répéter les mesures sur le même matériel avant de conclure.
 
-Pour la suite, comparer les relevés de `TM_INSTRUMENTS` aux captures des deux versions d’iOS et examiner les raccords des matériaux dans les trois spéciales. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
+### Le goûter et les cadeaux
+
+Le renard brodé sur le panier de **Miettes en sous-bois** et du **Grand détour** porte une écharpe sur le cadeau rouge de **Mon beau dérapage** et d’**Étoile polaire**. Le paquet turquoise arbore un manchot. Les fleurs sur les deux côtés du panier se retrouvent sur la gourde et son bouchon. La face du nœud accueille une abeille et des cerises. Chaque objet garde trois groupes de matériaux et ses dimensions d’origine.
+
+| Ensemble | Triangles GLB et USDZ | Gros plans avec `node scripts/studio3d/inspect.mjs` |
+| --- | ---: | --- |
+| Panier | 23 656 | `ruban broderie nomade couronne souci vichy` |
+| Cadeau rouge | 13 150 | `renardeau lutin houx frimas` |
+| Cadeau turquoise | 13 780 | `bonnet floconBleu` |
+
+Les 23 cadrages légers gardent les poses et les 2 543 appels de dessin de `6ccf985`. La somme passe de 4 450 393 à 4 467 799 triangles (+0,39 %). Le maximum reste de 230 appels et 399 017 triangles. Un contrôle local supplémentaire a couvert les quatre passages de chacune des trois spéciales dans les deux caméras. Sur ces 24 images, les maxima sont de 169 appels et 322 543 triangles. Les mesures proviennent de Chromium en rendu logiciel.
+
+### La minicarte dans les raccourcis
+
+En allant tout droit avec Lola dans la forêt, la flèche du pilote sortait du dessin avant le bord du terrain. Sept tracés ont reproduit ce problème, y compris les trois spéciales. La minicarte conserve son échelle et ses repères. Seules les icônes des véhicules s’arrêtent au bord, sans changer de cap. Sur le Web, la marge suit les quatre coins arrondis.
+
+[Le calcul commun](../Sources/TurboMietteCore/Minimap.swift) découpe le tracé aux distances déjà employées par le guidage. Un trait jaune bordé et deux fois plus large indique la section à parcourir. En tours libres, aucune ligne ne relie les portes. Le libellé accessible indique l’objectif courant ou le résultat, sans nouvelle annonce à chaque image. Apple prépare le plan au changement de manche. Le Web reçoit les sections au chargement du catalogue et redessine le fond quand la cible change. Un ancien moteur hors ligne conserve les portes et le tracé simple.
+
+Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) couvrent les virages, les distances et quatre dimensions d’affichage. Le [test Web](../web/scripts/test-minimap.mjs) entraîne les neuf parcours jusqu’à l’arrivée, les raccourcis, les coins, les tours libres et le cache. Sur 1 800 pas de simulation, les neuf courses et six duels ont conservé les états de course de `6ccf985`.
+
+La [dernière vérification Safari de la version précédente](https://github.com/nclsppr/turbomiette/actions/runs/49066549469) a relevé 21,67 s jusqu’à la grille et 47,45 images/s sur une course. Pour la suite, comparer les relevés de `TM_INSTRUMENTS` aux captures des deux versions d’iOS. Vérifier les repères dans les coins de la minicarte avec VoiceOver, notamment en récupération. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
 ## Reproduire les exports
 
