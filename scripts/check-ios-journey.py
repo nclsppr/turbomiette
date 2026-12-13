@@ -16,9 +16,46 @@ verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
+PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 
 
-def matches_xctest_failure(test, log, pid):
+def captured_app_pid(directory):
+    # Only the app stream exported from this xcresult can supply a PID
+    # when XCTest omits it. Never search the host log or publish the stream.
+    streams = list(directory.rglob("StandardOutputAndStandardError-fr.pieper.turbomiette.txt"))
+    if len(streams) != 1:
+        return None
+    prefix = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{4})? "
+                        r"TurboMiette\[(\d+):\d+\]")
+    try:
+        with streams[0].open(errors="replace") as stream:
+            pids = {int(m[1]) for line in stream if (m := prefix.match(line))}
+    except (OSError, ValueError):
+        return None
+    return pids.pop() if len(pids) == 1 else None
+
+
+def waiting_for_first_podium(operations):
+    launch = "Launch fr.pieper.turbomiette"
+    wait = 'Waiting 240.0s for "nextRoundButton" Button to exist'
+    check = 'Checking existence of `"nextRoundButton" Button`'
+    if operations.count(launch) != 1 or operations.count(wait) != 1:
+        return False
+    before = operations[:operations.index(wait)]
+    if launch not in before or before[-2:] != ['Checking existence of `"COUPE 1/3" StaticText`',
+                                              'Checking existence of `"racerHUD-player1" Any`']:
+        return False
+    if any(op.startswith("Terminate ") for op in before):
+        return False
+    # A driver disconnect can rotate the display back to portrait while
+    # XCTest continues polling the very same button.
+    polling = operations[len(before)+1:]
+    allowed = {check, 'Checking `Expect predicate `existsNoRetry == 1` for object "nextRoundButton" Button`',
+               "Capturing element debug description", "Interface orientation changed to Portrait"}
+    return check in polling and all(op in allowed for op in polling)
+
+
+def matches_xctest_failure(test, log, pid, app_pid=None):
     lines = log.splitlines()
     errors = [i for i, line in enumerate(lines) if "error:" in line.lower()]
     if len(errors) != 1:
@@ -38,6 +75,8 @@ def matches_xctest_failure(test, log, pid):
         return False
     operations = [match[1] for line in lines[start+1:index]
                   if (match := re.fullmatch(r"\s*t =\s*\d+\.\d+s\s+(.+)", line))]
+    if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
+        return app_pid is not None and pid == app_pid and waiting_for_first_podium(operations)
     if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
         # The crash may arrive after XCTest has started its own teardown.
         while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):
@@ -52,13 +91,13 @@ def matches_xctest_failure(test, log, pid):
     return False
 
 
-def metal_disconnect(test, log, diagnostic, incidents):
+def metal_disconnect(test, log, diagnostic, incidents, app_pid=None):
     # An unrelated crash on a shared host must never turn an assertion into a retry.
     if len(incidents) != 1 or None in incidents:
         return False
     proc, pid, _ = next(iter(incidents))
     return (proc == "TurboMiette" and type(pid) is int and pid > 0
-            and matches_xctest_failure(test, log, pid) and verified_metal_xpc(diagnostic))
+            and matches_xctest_failure(test, log, pid, app_pid) and verified_metal_xpc(diagnostic))
 
 
 def run_xcode(command, log):
@@ -110,7 +149,8 @@ def journey(udid, build, retry=False):
         return True
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
             and len(summary.get("testFailures", [])) <= 1
-            and metal_disconnect(test, log.read_text(errors='replace'), report, incidents)):
+            and metal_disconnect(test, log.read_text(errors="replace"), report, incidents,
+                                 captured_app_pid(build / "ui-diagnostics") if test == PROMENADE else None)):
         return False
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 

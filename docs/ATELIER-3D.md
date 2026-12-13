@@ -343,6 +343,12 @@ La [PR 40](https://github.com/nclsppr/turbomiette/pull/40) a passé les contrôl
 
 À vérifier sur appareil Apple avec les deux caméras, notamment le feuillage au loin en mouvement, les deux rampes de la chambre, un fantôme sur la pente, la nappe et la glace. Sur Apple TV, reprendre le duel à la manette PlayStation et avec la Siri Remote.
 
+### Coupe en promenade sur iPhone simulé
+
+Pendant [la première manche de la PR 41](https://github.com/nclsppr/turbomiette/actions/runs/49101941835/job/151041843778), le pilote Metal du simulateur iOS 27.0 a signalé une rupture XPC (code 102). XCTest attendait le bouton de manche suivante et son message de plantage ne contenait aucun identifiant de processus. La reprise a donc été refusée. Les traces brutes étant privées au simulateur, le rapport public ne permet pas de confirmer cet identifiant après coup.
+
+Le [contrôle iOS](../scripts/check-ios-journey.py) peut maintenant recouper le processus de l’unique rapport de plantage avec celui du flux de l’application dans le même résultat Xcode. Ce cas se limite au premier podium de la Coupe en promenade après un lancement unique. Une preuve manquante ou ambiguë, une autre action, une assertion, une pression mémoire ou un second échec restent bloquants. Seul un parcours complet réussi sur un simulateur neuf peut valider la reprise. Les [tests locaux](../scripts/test-ios-journey.py) simulent les deux essais. Le comportement sur Xcode reste à confirmer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
