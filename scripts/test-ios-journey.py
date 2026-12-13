@@ -32,6 +32,18 @@ SNAPSHOT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]
     t =   142.62s Find the "resumeButton" Button
     t =   145.26s Requesting snapshot of accessibility hierarchy for app with pid 13637
 UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to determine hittability of "resumeButton" Button: Activation point invalid and no suggested hit points based on element frame"""
+PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
+    t =   0.87s Launch fr.pieper.turbomiette
+    t =  22.25s Checking existence of `"COUPE 1/3" StaticText`
+    t =  22.35s Checking existence of `"racerHUD-player1" Any`
+    t =  22.45s Waiting 240.0s for "nextRoundButton" Button to exist
+    t =  86.50s Checking existence of `"nextRoundButton" Button`
+    t =  86.60s Capturing element debug description
+    t =  87.30s Interface orientation changed to Portrait
+    t =  87.71s Checking `Expect predicate `existsNoRetry == 1` for object "nextRoundButton" Button`
+    t =  87.71s Checking existence of `"nextRoundButton" Button`
+<unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
+APP_LINE = "2026-12-13 11:18:18.123456+0000 TurboMiette[13637:1791] render"
 IPS = {"procName": "TurboMiette", "pid": 13637,
        "termination": {"namespace": "METAL", "code": 102},
        "exception": {"type": "EXC_CRASH", "signal": "SIGABRT"},
@@ -51,6 +63,7 @@ class JourneyTests(unittest.TestCase):
         self.commands, self.attempts = [], []
         self.statuses = [65, 0]
         self.summary = None
+        self.app_log = None
 
     def xcode(self, args, log):
         self.attempts.append(args)
@@ -72,6 +85,8 @@ class JourneyTests(unittest.TestCase):
             directory.mkdir()
             if args[3] == "diagnostics" and self.status:
                 self.crash.setdefault("captureTime", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f %z"))
+                if self.app_log is not None:
+                    (directory / "StandardOutputAndStandardError-fr.pieper.turbomiette.txt").write_text(self.app_log)
                 (directory / "app.ips").write_text("{}\n" + json.dumps(self.crash))
             if args[3] == "attachments":
                 (directory / "scene.png").write_text(str(len(self.attempts)))
@@ -138,6 +153,52 @@ class JourneyTests(unittest.TestCase):
                 self.assertFalse(matches(test, "\n".join([before, event, error]), 13637))
         self.assertFalse(matches(TEST, TEARDOWN_LOG.replace("circuit-duel", "circuit-solo"), 13637))
         self.assertFalse(matches(CAMERAS, SNAPSHOT_LOG.replace("resumeButton", "pauseButton"), 13637))
+
+    def test_promenade_driver_loss_linked_by_xcresult(self):
+        self.test, self.log = check["PROMENADE"], PROMENADE_LOG
+        self.app_log = APP_LINE + "\n" + APP_LINE.replace("1791", "4712")
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", self.attempts[1])
+        for path in check["PROOF"].rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"13637", path.read_bytes())
+
+    def test_promenade_requires_one_proven_app_pid(self):
+        self.test, self.log = check["PROMENADE"], PROMENADE_LOG
+        self.reject()
+
+    def test_promenade_other_app_pid(self):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_LOG, APP_LINE
+        self.crash["pid"] += 1
+        self.reject()
+
+    def test_promenade_reject_ambiguous_streams(self):
+        pid = check["captured_app_pid"]
+        folder = Path("diagnostics")
+        folder.mkdir()
+        path = folder / "StandardOutputAndStandardError-fr.pieper.turbomiette.txt"
+        for content in ("plain text " + APP_LINE, APP_LINE.replace("TurboMiette", "TurboMietteUITests"),
+                        APP_LINE + "\n" + APP_LINE.replace("13637", "17298")):
+            path.write_text(content)
+            self.assertIsNone(pid(folder))
+        path.write_text(APP_LINE)
+        (folder / "other").mkdir()
+        (folder / "other" / path.name).write_text(APP_LINE)
+        self.assertIsNone(pid(folder))
+
+    def test_promenade_requires_metal_xpc(self):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_LOG, APP_LINE
+        self.crash["termination"]["namespace"] = "SIGNAL"
+        self.reject()
+
+    def test_promenade_reject_wrong_context(self):
+        for bad in (PROMENADE_LOG.replace("1/3", "2/3"),
+                    PROMENADE_LOG.replace("nextRoundButton", "playAgainButton"),
+                    PROMENADE_LOG.replace("Capturing element debug description", "Tap another button"),
+                    PROMENADE_LOG.replace("Capturing element debug description", "Launch fr.pieper.turbomiette"),
+                    PROMENADE_LOG + "\nerror: XCTAssertTrue failed"):
+            self.assertFalse(check["matches_xctest_failure"](check["PROMENADE"], bad, 13637, 13637))
 
     def test_unreachable_button_without_confirmed_metal_loss(self):
         self.test, self.log = CAMERAS, SNAPSHOT_LOG
