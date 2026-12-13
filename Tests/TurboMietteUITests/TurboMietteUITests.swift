@@ -727,11 +727,18 @@ final class TurboMietteUITests: XCTestCase {
             print("TM_INSTRUMENTS track=\(track) unsupported=\(raw.width)x\(raw.height)")
             return
         }
-        // Always keep the original attachment. Recheck the same running scene
-        // only if it looked incomplete, without replacing or duplicating evidence.
+        // Also retain any follow-up so a transient omission is visible in
+        // the archive even when the next frame passes. Keep the first image.
         for sample in 1...3 {
             if sample > 1 { Thread.sleep(forTimeInterval: 0.25) }
-            let image = try uprightThumbnail(sample == 1 ? first : XCUIScreen.main.screenshot(), maxSize: 656)
+            let screenshot = sample == 1 ? first : XCUIScreen.main.screenshot()
+            if sample > 1 {
+                let attachment = XCTAttachment(screenshot: screenshot)
+                attachment.name = "Cockpit-\(track)-sample-\(sample)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+            let image = try uprightThumbnail(screenshot, maxSize: 656)
             let width = image.width, height = image.height
             var rgba = [UInt8](repeating: 0, count: width * height * 4)
             let reading = try rgba.withUnsafeMutableBytes { pixels in

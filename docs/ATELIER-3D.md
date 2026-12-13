@@ -207,6 +207,10 @@ Sur le Web, la sphère qui entoure un groupe d’objets peut recouvrir la piste 
 
 Sur les 23 vues Web légères, l’optimisation seule a conservé les pixels et la pose du pilote par rapport à `f3326d4`. En incluant les nouveaux jouets, le total passe de 2 775 à 2 543 appels de dessin et de 4 900 910 à 4 450 393 triangles. Les maxima passent de 250 à 230 appels et de 424 200 à 399 017 triangles. Ces comptages sur images fixes ne mesurent ni les images par seconde ni le temps de chargement. Le [dernier test Safari avant cette passe](https://github.com/nclsppr/turbomiette/actions/runs/49056426396) a relevé 26 s du clic à la grille et 40,3 images/s. Répéter les mesures sur le même matériel avant de conclure.
 
+Sur [iOS 27.2 dans la PR #33](https://github.com/nclsppr/turbomiette/actions/runs/49064400303/job/150923217990), cinq circuits ont montré les instruments dès la première lecture. Dans le jardin, la première image affichait les six témoins et l’aiguille sans le panneau, la jante et le centre du capot. Les scores sont passés de 0/0 à 68/64 à la deuxième lecture. Les trois maillages concernés avaient des coordonnées de texture. Cette corrélation ne prouve pas la cause.
+
+Un essai limité au simulateur emploie des teintes unies pour tout l’habitacle et omet les UV de ces trois maillages. Sur appareil et pour les exports, les matériaux et les UV restent inchangés. Le contrôle iPhone archive aussi les images de suivi éventuelles, avec les mêmes délais et seuils. Comparer en priorité les premières images et les relevés `TM_INSTRUMENTS` des deux versions d’iOS.
+
 ### Le goûter et les cadeaux
 
 Le renard brodé sur le panier de **Miettes en sous-bois** et du **Grand détour** porte une écharpe sur le cadeau rouge de **Mon beau dérapage** et d’**Étoile polaire**. Le paquet turquoise arbore un manchot. Les fleurs sur les deux côtés du panier se retrouvent sur la gourde et son bouchon. La face du nœud accueille une abeille et des cerises. Chaque objet garde trois groupes de matériaux et ses dimensions d’origine.
