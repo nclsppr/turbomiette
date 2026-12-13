@@ -2,7 +2,7 @@
 // transforms. Millimetres in the layout, Z up, origin on the play surface.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Raycaster, SRGBColorSpace, Texture, Vector3} from 'three/webgpu';
+import {Box3, Matrix4, Raycaster, SRGBColorSpace, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installStudio} from '../src/studio-art.js';
@@ -41,6 +41,7 @@ for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom'
   for (const light of [false,true]) {
     const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
     await simplifyModel(scene,light);
+    scene.updateMatrixWorld(true);
     const original=new Map(), originalUV=new Map(), released=[];
     scene.traverse(n=>{
       if (!n.isMesh) return;
@@ -55,6 +56,22 @@ for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom'
       t.addEventListener('dispose',()=>released.push(t.name));
       return t;
     }};
+    if (name==='parquet') {
+      // Keep the floor details within the plinth on the open right side.
+      // Check each copy, including those batched with shorter in-room rows.
+      const bounds=new Box3(), transform=new Matrix4();
+      for (const mesh of original.keys()) {
+        for(let i=0;i<mesh.count;i++) {
+          if (mesh.isInstancedMesh) {
+            mesh.getMatrixAt(i,transform);
+            transform.premultiply(mesh.matrixWorld);
+          } else transform.copy(mesh.matrixWorld);
+          bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform);
+          if (bounds.min.y<.2) assert(bounds.max.x<=track.size.x/100+border+.01,
+            mesh.name+' protrudes past the open side of the bedroom');
+        }
+      }
+    }
     const install=()=>installStudio(scene,'tracks/'+id,track,{loadAsync:async()=>null},
       textures,'https://example.invalid/game/');
     await install();

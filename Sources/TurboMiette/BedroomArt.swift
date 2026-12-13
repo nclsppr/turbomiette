@@ -42,6 +42,9 @@ enum BedroomArt {
         for strip in 0..<25 {
             let x = Float(strip) * 1.12 + 0.40
             box(world, [0.014, 0.003, d], [x, 0.003, -d / 2], 0xB89A86)
+            // The last longitudinal seam sits on the lip. No full board
+            // starts there, so its end joints would hang in open air.
+            guard x < w else { continue }
             for joint in 0..<4 {
                 let z = -(Float(joint) * 8.0 + Float(strip % 3) * 2.0 + 1.1)
                 if z > -d { box(world, [1.10, 0.003, 0.014], [x + 0.55, 0.003, z], 0xB89A86) }
