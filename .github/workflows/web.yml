@@ -134,6 +134,7 @@ jobs:
           node web/scripts/qualify-grand-prix.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
           node web/scripts/qualify-duel.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
           node web/scripts/qualify-collection.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
+          node web/scripts/qualify-showroom.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
           node web/scripts/qualify-sharing.mjs 'http://127.0.0.1:8080/?renderer=webgl2' .build/career-proof
       - name: Verify audio, driving cues, two-car mix and next-track prefetch
         run: |
