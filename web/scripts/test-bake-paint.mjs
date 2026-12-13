@@ -165,8 +165,30 @@ function checkWheels(car,light=false) {
   const root=car.children[0], reference=root.clone(true);
   const wheels=model=>model.children.filter(n=>n.name.startsWith('wheel-')).map(node=>({node}));
   const original=wheels(reference), grouped=wheels(root);
-  if (light) for (const {node} of original) bakePaint(node,true);
+  // The two light-mode wheels on a side use one bake. Count actual vertex
+  // reads from their shared buffers before either version reaches the GPU.
+  const positions=new Map();
+  let reads=0;
+  if (light) {
+    for (const {node} of original) node.traverse(part=>{
+      const attributes=part.geometry?.attributes;
+      if (!attributes || positions.has(attributes)) return;
+      const position=attributes.position;
+      positions.set(attributes,position);
+      const probe=Object.create(position);
+      probe.getX=i=>{ reads++; return position.getX(i); };
+      attributes.position=probe;
+    });
+    for (const {node} of original) bakePaint(node,true);
+  }
+  const complete=reads;
+  reads=0;
   const sync=instanceWheels(root,grouped,light);
+  if (light) {
+    for (const [attributes,position] of positions) attributes.position=position;
+    assert.ok(complete>0);
+    assert.equal(reads*2,complete,'each side should be baked only once');
+  }
   assert.equal(typeof sync,'function');
   for (const steer of [0,.48,-.48]) {
     for (const {node} of [...original,...grouped]) {
@@ -207,6 +229,27 @@ function checkWheels(car,light=false) {
       }
     }
   }
+}
+
+// Sharing a shape does not imply sharing all its paint or its offset.
+for (const change of ['colour','offset']) {
+  const root=new T.Group(), geometry=new T.PlaneGeometry(), paint=new T.MeshStandardMaterial();
+  const wheels=Array.from({length:4},()=>{
+    const node=new T.Group();
+    node.add(new T.Group().add(new T.Mesh(geometry,paint)));
+    root.add(node);
+    return {node};
+  });
+  const special=wheels[3].node.children[0];
+  if (change==='offset') special.position.x=.02;
+  else {
+    special.children[0].material=paint.clone();
+    special.children[0].material.color.setHex(0xffcc00);
+  }
+  const sync=instanceWheels(root,wheels,true);
+  sync();
+  assert.equal(root.children.find(n=>n.isInstancedMesh).count,3);
+  assert(wheels[3].node.getObjectByProperty('isMesh',true));
 }
 
 // Identical selections may share the source GLB. The first driver can

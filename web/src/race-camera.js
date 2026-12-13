@@ -1,4 +1,4 @@
-import { MathUtils, MeshBasicMaterial, OrthographicCamera } from 'three/webgpu';
+import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, Sphere } from 'three/webgpu';
 
 const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
 
@@ -64,7 +64,52 @@ export class OverviewCamera extends OrthographicCamera {
 
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export function cockpitParts(model, livery) {
+// The six enamel segments share the same charge colour on every frame.
+// Their fill grows from left to right, so the lit segments are always a
+// prefix of one static buffer. Leave older or custom dashboards untouched.
+function chargeRow(lamps) {
+  if (lamps.length !== 6) return;
+  const parent = lamps[0].parent, source = lamps[0].children[0];
+  if (!parent || !source?.isMesh || !source.geometry.boundingSphere) return;
+  for (const lamp of lamps) {
+    const part = lamp.children[0], m = part?.material;
+    if (lamp.parent !== parent || lamp.isMesh || lamp.children.length !== 1 || !part?.isMesh ||
+        !part.visible || part.children.length || part.isInstancedMesh || part.isSkinnedMesh ||
+        lamp.animations.length || part.animations.length || part.morphTargetInfluences ||
+        part.geometry !== source.geometry || !m?.isMeshBasicMaterial || m.map || m.alphaMap ||
+        m.transparent || m.opacity !== 1 || m.vertexColors || m.side !== source.material.side ||
+        m.wireframe || m.envMap || m.lightMap || m.aoMap || m.fog !== source.material.fog ||
+        m.toneMapped !== source.material.toneMapped) return;
+  }
+  const row = new InstancedMesh(source.geometry, source.material, lamps.length);
+  const matrix = new Matrix4(), sphere = new Sphere(), bounds = [];
+  for (const [i, lamp] of lamps.entries()) {
+    const part = lamp.children[0];
+    lamp.updateMatrix();
+    part.updateMatrix();
+    matrix.multiplyMatrices(lamp.matrix, part.matrix);
+    if (matrix.determinant() <= 0) return;
+    row.setMatrixAt(i, matrix);
+    bounds.push(source.geometry.boundingSphere.clone().applyMatrix4(matrix));
+  }
+  // On portrait screens the right edge can cut through the gauge.
+  // Exclude the hidden tail without stretching or moving its neighbours.
+  row.intersectsFrustum = frustum => {
+    for (let i = lamps.length-1; i >= 0; i--) {
+      if (lamps[i].visible && frustum.intersectsSphere(sphere.copy(bounds[i]).applyMatrix4(row.matrixWorld))) {
+        row.count = i+1;
+        return true;
+      }
+    }
+    row.count = 0;
+    return false;
+  };
+  for (const lamp of lamps) lamp.removeFromParent();
+  parent.add(row);
+  return row;
+}
+
+export function cockpitParts(model, livery, light = false) {
   let wheel, needle;
   const lamps = [];
   model.traverse(node => {
@@ -93,7 +138,7 @@ export function cockpitParts(model, livery) {
   for (const lamp of lamps) lamp.traverse(part => {
     if (part.isMesh && part.material?.color) materials.add(part.material);
   });
-  return { wheel, needle, lamps, materials };
+  return { wheel, needle, lamps, materials, row: light && chargeRow(lamps) };
 }
 
 export function updateCockpit(gauges, camera, player, reduced, steering) {
@@ -107,5 +152,10 @@ export function updateCockpit(gauges, camera, player, reduced, steering) {
     const color = player.turboState === 'active' ? '#54eaff' : player.turboState === 'ready' ? '#79f6cc' : '#ffe43b';
     for (const material of gauges.materials) material.color.set(color);
   }
-  for (let i = 0; i < lamps.length; i++) lamps[i].visible = player.boost * lamps.length > i;
+  const lit = MathUtils.clamp(Math.ceil(player.boost * lamps.length),0,lamps.length);
+  for (let i = 0; i < lamps.length; i++) lamps[i].visible = i < lit;
+  if (gauges.row) {
+    gauges.row.visible = lit > 0;
+    gauges.row.count = lit;
+  }
 }

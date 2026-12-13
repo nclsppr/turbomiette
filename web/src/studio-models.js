@@ -67,6 +67,7 @@ function restoreMissingUVs(root) {
 // small, bounded working set of CPU arrays. No GLB, scene or texture survives.
 const templates=[];
 function same(a,b) {
+  if(a===b) return true;
   if(a.length!==b.length) return false;
   for(let i=0;i<a.length;i++) if(a[i]!==b[i])return false;
   return true;
@@ -164,9 +165,9 @@ function groupParts(root,parts) {
 // partner on the same side often has exactly the same local paint. Match
 // the baked buffers, never just the shape or the name of the wheel.
 function bakedWheelParts(wheels) {
-  const groups=[];
+  const groups=[], cache=[];
   for (const {node:pivot} of wheels) {
-    for (const node of bakePaint(pivot,true)) {
+    for (const node of bakePaint(pivot,true,undefined,cache)) {
       const {attributes,index}=node.geometry;
       // bakePaint emits only two fixed Phong finishes, keyed by shininess.
       const batch=groups.find(([first])=>{
@@ -239,9 +240,55 @@ export function instancePaint(root,exclude) {
   }
 }
 
+// Front and rear wheels often share all the source pieces on a given
+// side. Match the actual GLB resources and their exact pivot-local poses
+// before expanding any indexed geometry. Never retain a car between loads.
+function paintGeometry(root,nodes,inverse,cache) {
+  const parts=cache && nodes.map(node=>{
+    const local=new T.Matrix4();
+    for(let p=node;p!==root;p=p.parent) local.premultiply(p.matrix);
+    return {geometry:node.geometry,material:node.material,local};
+  });
+  if (parts) {
+    const hit=cache.find(item=>item.parts.length===parts.length && item.parts.every((p,i)=>
+      p.geometry===parts[i].geometry && p.material===parts[i].material && p.local.equals(parts[i].local)));
+    if (hit) return hit.geometry;
+  }
+  const positions=[], normals=[], colors=[], indices=[];
+  const v=new T.Vector3(), transform=new T.Matrix4(), normal=new T.Matrix3();
+  for(const node of nodes) {
+    const {geometry:g,material:m}=node;
+    const remap=new Int32Array(g.attributes.position.count).fill(-1);
+    transform.multiplyMatrices(inverse,node.matrixWorld);
+    normal.getNormalMatrix(transform);
+    const reverse=transform.determinant()<0;
+    const count=g.index?.count??g.attributes.position.count;
+    for(let j=0;j<count;j++) {
+      const k=reverse ? Math.floor(j/3)*3+2-(j%3) : j;
+      const i=g.index?g.index.getX(k):k;
+      if(remap[i]===-1) {
+        remap[i]=positions.length/3;
+        v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(transform);
+        positions.push(v.x,v.y,v.z);
+        v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normal);
+        normals.push(v.x,v.y,v.z);
+        colors.push(m.color.r,m.color.g,m.color.b);
+      }
+      indices.push(remap[i]);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  for(const [key,values] of [['position',positions],['normal',normals],['color',colors]]) {
+    geometry.setAttribute(key,new T.Float32BufferAttribute(values,3));
+  }
+  geometry.setIndex(indices);
+  if (parts) cache.push({parts,geometry});
+  return geometry;
+}
+
 // Local-space merged paint for small independent assemblies. One draw per
 // finish instead of one per bolt. Wheels and pilots retain independent pivots.
-export function bakePaint(root,low,exclude=new Set()) {
+export function bakePaint(root,low,exclude=new Set(),wheelCache) {
   root.updateWorldMatrix(true,true);
   const inverse=root.matrixWorld.clone().invert();
   const batches=new Map();
@@ -262,28 +309,8 @@ export function bakePaint(root,low,exclude=new Set()) {
   const painted=[];
   for(const [finish,nodes] of batches) {
     if (!nodes.length) continue;
-    const positions=[], normals=[], colors=[], indices=[];
-    const v=new T.Vector3(), transform=new T.Matrix4(), normal=new T.Matrix3();
-    for(const node of nodes) {
-      const {geometry:g,material:m}=node;
-      const remap=new Int32Array(g.attributes.position.count).fill(-1);
-      transform.multiplyMatrices(inverse,node.matrixWorld);
-      normal.getNormalMatrix(transform);
-      const reverse=transform.determinant()<0;
-      const count=g.index?.count??g.attributes.position.count;
-      for(let j=0;j<count;j++) {
-        const k=reverse ? Math.floor(j/3)*3+2-(j%3) : j;
-        const i=g.index?g.index.getX(k):k;
-        if(remap[i]===-1) {
-          remap[i]=positions.length/3;
-          v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(transform);
-          positions.push(v.x,v.y,v.z);
-          v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normal);
-          normals.push(v.x,v.y,v.z);
-          colors.push(m.color.r,m.color.g,m.color.b);
-        }
-        indices.push(remap[i]);
-      }
+    const geometry=paintGeometry(root,nodes,inverse,wheelCache);
+    for (const node of nodes) {
       // A GLB primitive often has an anonymous transform of its own. Remove
       // only the chain emptied by this bake, stopping at the assembly pivot.
       let parent=node.parent;
@@ -296,11 +323,6 @@ export function bakePaint(root,low,exclude=new Set()) {
         parent=next;
       }
     }
-    const geometry=new T.BufferGeometry();
-    for(const [key,values] of [['position',positions],['normal',normals],['color',colors]]) {
-      geometry.setAttribute(key,new T.Float32BufferAttribute(values,3));
-    }
-    geometry.setIndex(indices);
     const matte=finish==='matte';
     const material=low
       ? new T.MeshPhongMaterial({vertexColors:true,specular:matte?0x111222:0x787589,shininess:matte?10:42})

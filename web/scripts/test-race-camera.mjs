@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Raycaster, Texture, Vector3 } from 'three/webgpu';
+import { Frustum, Matrix4, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { kitColors } from '../src/studio-models.js';
@@ -52,6 +52,55 @@ function readNumber(scene, number) {
   }).join('');
 }
 
+function checkChargeRow(scene, id) {
+  const model = scene.clone(true);
+  const original = cockpitParts(scene), batched = cockpitParts(model, undefined, true);
+  const {row} = batched;
+  assert(row?.isInstancedMesh && row.instanceMatrix.count === 6, id);
+  scene.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);
+  const meshes = root => {
+    let count=0;
+    root.traverse(n=>{if (n.isMesh) count++;});
+    return count;
+  };
+  assert.equal(meshes(scene)-meshes(model),5);
+  const transform = new Matrix4();
+  for (const [i,lamp] of original.lamps.entries()) {
+    const source = lamp.children[0];
+    assert.equal(source.geometry,row.geometry);
+    row.getMatrixAt(i,transform);
+    transform.premultiply(row.matrixWorld);
+    assert(transform.elements.every((v,k)=>Math.abs(v-source.matrixWorld.elements[k]) < 1e-8));
+  }
+  // The outermost lamps can leave a narrow viewport. Restore them as the
+  // screen widens, including a paused resize with no new charge sample.
+  const states = [['active',0x54eaff],['ready',0x79f6cc],['charging',0xffe43b]];
+  for (const aspect of [1.6,.76,.55,.4,2]) {
+    const camera = new PerspectiveCamera(72,aspect,.015,90);
+    const view = new Frustum().setFromProjectionMatrix(camera.projectionMatrix);
+    for (const [turboState,color] of states) {
+      for (const boost of [1,0,.01,1/6,.25,.5,.66,.8,.99]) {
+        const player = {speed:120, turboState, boost};
+        updateCockpit(original, {}, player, false, 0);
+        updateCockpit(batched, {}, player, false, 0);
+        const visible = original.lamps.filter(l=>l.visible && view.intersectsObject(l.children[0]));
+        assert.equal(row.visible && row.intersectsFrustum(view),visible.length>0);
+        assert.equal(row.count,visible.length,id+' clipped turbo row');
+        assert.equal(row.material.color.getHex(),color);
+        assert.deepEqual(batched.lamps.map(l=>l.visible), original.lamps.map(l=>l.visible));
+      }
+    }
+  }
+  assert.equal(row.instanceMatrix.version,0);
+  const legacy = scene.clone(true);
+  const lamp = legacy.getObjectByName(original.lamps[1].name);
+  lamp.children[0].material = lamp.children[0].material.clone();
+  lamp.children[0].material.transparent = true;
+  assert.equal(cockpitParts(legacy,undefined,true).row,undefined);
+  assert.equal(meshes(legacy),meshes(scene));
+}
+
 const digits = ['bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg'];
 for (const [index, {id}] of engine.catalog.drivers.entries()) {
   const bytes = await asset('models/cockpits/' + id + '.glb');
@@ -66,6 +115,7 @@ for (const [index, {id}] of engine.catalog.drivers.entries()) {
   // A pink landmark in Safari's kitchen capture, above Lola's blue bonnet.
   assert.equal(dash.object.material.name, id === 'lola' ? 'CockpitTrim' : 'CockpitPaint');
   if (id === 'lola') assert.equal(dash.object.material.color.getHex(), 0xff2fa8);
+  checkChargeRow(scene.clone(true), id);
   const gauges = cockpitParts(scene);
   const {wheel, needle, lamps, materials} = gauges;
   assert(wheel && needle && lamps.length === 6 && materials.size > 0, id);
