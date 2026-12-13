@@ -32,14 +32,7 @@ function save() {
   apply();
   try { localStorage.setItem(settingsKey,JSON.stringify({shortcuts,pads})); } catch {}
 }
-export function tune(input) {
-  for(const [i,car] of [input,input.second].entries()) {
-    if(!car || car.padIndex==null) continue;
-    if(pads[i].swap) [car.brake,car.boost]=[car.boost,car.brake];
-    car.steering=Math.min(1,Math.max(-1,car.steering*pads[i].gain));
-  }
-  return input;
-}
+export {pads as padSettings};
 export function controlSummary(i) {
   return shortcuts.slice(i*4,i*4+4).map(label).join(' · ');
 }

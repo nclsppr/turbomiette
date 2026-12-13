@@ -5,7 +5,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, showCrew, previewCircuit, previewDriver} from './studio.js';
-import {drivingSchool, tune, controlsPanel, controlSummary} from './driving-school.js';
+import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
@@ -437,7 +437,7 @@ function updateInput(pads = connectedPads()) {
     return;
   }
   if (seats.waiting >= 0 || menu) { pauseRace(); return; }
-  const input=tune(readControls(seats.slots,assigned,new Set([...keys,...pointers.values()])));
+  const input=readControls(seats.slots,assigned,new Set([...keys,...pointers.values()]),padSettings);
   school.drive(input,lastState);
   engine.setInput(input);
   const c = !!assigned[0]?.buttons[3]?.pressed;
