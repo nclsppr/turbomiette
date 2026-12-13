@@ -111,6 +111,20 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  transistor: {track:'garage-workshop',eye:[21.41,8.96,-28.05],target:[22,8.18,-33],fov:29},
+  email: {track:'garage-workshop',eye:[21.68,11.95,-28.78],target:[23,10.45,-31.31],fov:39},
+  embouts: {track:'garage-workshop',eye:[17.76,8.91,-30.2],target:[18.77,8.22,-33.14],fov:40},
+  poignees: {track:'garage-workshop',eye:[16.94,10.92,-32.24],target:[16.26,10.6,-36.19],fov:35},
+  damier: {track:'garage-workshop',eye:[13.09,8.12,-16.57],target:[11.57,1.3,-20.44],fov:40},
+  peinture: {track:'garage-workshop',eye:[17.84,3.31,-20.08],target:[15.12,.74,-22.16],fov:31},
+  talon: {track:'garage-workshop',eye:[30.12,1.82,-12.74],target:[27.62,.49,-12.35],fov:34},
+  languette: {track:'garage-workshop',eye:[25.14,2.62,-11],target:[26.65,.43,-11.91],fov:36},
+  semelle: {track:'garage-workshop',eye:[26.34,.56,-10.04],target:[26.88,.48,-12.04],fov:34},
+  guidon: {track:'garage-workshop',eye:[25.98,9.19,-24.45],target:[28.78,7.77,-26.72],fov:36},
+  selle: {track:'garage-workshop',eye:[26.87,9.02,-32.54],target:[29.54,7.28,-30.58],fov:36},
+  rayons: {track:'garage-workshop',eye:[22.3,3.56,-23.04],target:[29.52,2.77,-24.8],fov:48},
+  fourche: {track:'garage-workshop',eye:[25,4.12,-23.32],target:[29.4,3.84,-25.22],fov:40},
+  cyclisme: {track:'garage-workshop',eye:[20.82,5.56,-21.04],target:[29.48,4.51,-27.38],fov:52},
   citron: {track:'breakfast',eye:[8.68,1.72,-3.04],target:[8.32,.57,-3.54],fov:39},
   sachet: {track:'breakfast',eye:[8.53,.57,-2.28],target:[8.34,.37,-3.22],fov:37},
   rosette: {track:'breakfast',eye:[14.54,1.87,-4.54],target:[14.13,.62,-5.11],fov:33},

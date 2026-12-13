@@ -21,7 +21,7 @@ teal, pine = (0x079D98, .28, 0), (0x075055, .39, 0)
 rubber, navy, leather = 0x1B2737, 0x102034, 0x713226
 
 
-def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3):
+def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3, paint=()):
     """Rounded case in a right-handed local frame, with a fillet on each face."""
     a, b, d = (s / 2 for s in size)
     n = u.cross(v)
@@ -31,7 +31,7 @@ def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3):
         return [center + u*x + v*y + n*z
                 for x,y in soft_rectangle(a-inset, b-inset, radius-inset, steps)]
     bench.loft(mat, [[center-n*d], edge(-d,bevel), edge(-d+bevel,0),
-                     edge(d-bevel,0), edge(d,bevel), [center+n*d]])
+                     edge(d-bevel,0), edge(d,bevel), [center+n*d]], paint=paint)
 
 
 def radio():
@@ -42,8 +42,8 @@ def radio():
     def at(x, z, depth=0):
         return Vector((450,170,z)) + right*x + front*depth
 
-    def panel(mat,x,z,depth,w,h,d,r,bev=1.5,steps=3):
-        block(mat, at(x,z,depth), (w,h,d), right,Z,r,bev,steps)
+    def panel(mat,x,z,depth,w,h,d,r,bev=1.5,steps=3,paint=()):
+        block(mat, at(x,z,depth), (w,h,d), right,Z,r,bev,steps,paint)
 
     def dial(mat,x,z,depth,profile,sides=20):
         bench.lathe(mat, at(x,z,depth), profile, sides, front)
@@ -52,7 +52,7 @@ def radio():
         for depth in (-33,33):
             bench.lathe(rubber, at(x,0,depth), [(0,0),(12,0),(14,13),(0,13)], 10)
     panel(ruby,0,110,-6,350,202,106,38,19,6)
-    panel(cherry,0,110,24,352,204,69,39,14,6)
+    panel(cherry,0,110,24,352,204,69,39,14,6,paint=[(1,4,1)])
     panel(gilt,0,110,57,330,183,12,32,5,5)
     panel(warm,0,110,62,320,174,10,27,4,5)
 
@@ -93,7 +93,7 @@ def radio():
     for x,z in [(-107,213),(-107,248),(-104,256),(-96,260),(-88,261),
                 (88,261),(96,260),(104,256),(107,248),(107,213)]:
         strap.append(at(x,z,3))
-    bench.cord(leather,strap,(13,6),10,front)
+    bench.cord(leather,strap,(13,6),10,front,paint=[(1,len(strap),1)])
     for side in (-1,1):
         dial(gilt,side*107,231,15,[(0,0),(5,0),(5,2),(0,3)],10)
     socket = at(-112,210,-28)
@@ -151,7 +151,7 @@ def lamp():
     bench.lathe(pine,head,[(0,42),(32,42),(37,48),(37,80),(0,84)],20,axis)
     bench.lathe(gilt,head,[(37,52),(39,53),(39,58),(37,59)],20,axis)
     bench.lathe(teal,head,[(35,69),(43,71),(47,76),(52,93),(60,110),(75,132),
-                           (97,151),(101,154),(101,157),(97,160)],32,axis)
+                           (97,151),(101,154),(101,157),(97,160)],32,axis,paint=[(2,7,4)])
     bench.lathe(warm,head,[(97,160),(94,154),(72,134),(55,110),(45,86),(0,86)],32,axis)
     bench.lathe(gilt,head,[(98,151),(102,153),(102,157),(99,160),(96,160)],32,axis)
     bench.lathe(chrome,head,[(23,84),(23,106),(0,106)],16,axis)
@@ -175,7 +175,7 @@ def tools():
     # A reusable tin on the clear rear strip between the cartons and the radio.
     center = Vector((44,172,0))
     bench.lathe(pine,center,[(0,0),(50,0),(53,4),(53,92),(48,92),(48,6),(0,6)],22)
-    bench.lathe(teal,center,[(53,4),(54,8),(54,85),(53,90)],22)
+    bench.lathe((0x0BA5A0,.28,0),center,[(53,4),(54,8),(54,85),(53,90)],22,paint=[(1,2,2)])
     for z in (14,69,76):
         bench.lathe(warm,center,[(54.5,z),(54.5,z+3)],22)
     bench.lathe(gilt,center,[(53,88),(55,91),(54,95),(49,95),(48,93),(48,89)],22)
@@ -310,7 +310,7 @@ def pegboard():
 
     # Flared handle, brass collar and the steel cheeks of the existing hammer.
     h = Vector((60,555,280))
-    bench.lathe(blue,h,[(0,-5),(19,-5),(23,0),(23,11),(18,28),(18,114),(21,124),(21,136),(0,138)],16)
+    bench.lathe(blue,h,[(0,-5),(19,-5),(23,0),(23,11),(18,28),(18,114),(21,124),(21,136),(0,138)],16,paint=[(4,5,2)])
     for z in (8,33,46,59,72,85,98,128):
         bench.lathe(gilt if z in (8,128) else navy,h,[(18,z-3),(22,z),(22,z+3),(18,z+5)],12)
     bench.lathe(gilt,h,[(16,255),(22,263),(23,281),(20,288)],16)
@@ -326,7 +326,7 @@ def pegboard():
     for side in (-1,1):
         grip = Vector((side*35,0,-140)).normalized()
         bench.lathe(ruby,joint,[(14,31),(19,34),(18,46),(16,61),(16,118),
-                               (20,135),(18,146),(13,151),(0,151)],14,grip)
+                               (20,135),(18,146),(13,151),(0,151)],14,grip,paint=[(2,5,2)])
         for z in (39,128):
             bench.lathe(amber,joint,[(15,z-4),(19,z-1),(19,z+4),(16,z+6)],10,grip)
         jaw = Vector((side*25,0,80)).normalized()

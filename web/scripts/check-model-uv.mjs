@@ -45,6 +45,7 @@ export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
   fir:6,'winter-edge':9,plush:8,'bedroom-details':3,
+  garage:6,'garage-details':6,bicycle:5,
   skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
 };
 
@@ -52,6 +53,9 @@ export const paintChartCounts={
 // This catches a missing glove or a single unpainted tower even if its twin
 // still references the right pattern.
 const surfacePaint={
+  'garage.glb': {Soft:[32,180], Enamel:[44,168,168,320]}, // hammer, strap / tool cup, pliers, radio, shade
+  'garage-details.glb': {Soft:[144,192,256,450,480,512], Enamel:[]}, // tins, tyre, shoes
+  'bicycle.glb': {Soft:[36,40,260,288,840], Enamel:[]}, // crown, forks, saddle, wheels, grips
   'breakfast-details.glb': {Soft:[24,120,624,672], Enamel:[224,240]}, // tea tag, napkin, butter, foam / citrus, lid
   'croissant.glb': {Soft:[640,640,812,1600], Enamel:[192,256]}, // nine dough folds, porcelain and strawberry
   'tartine.glb': {Soft:[288,396,396,504], Enamel:[192,672]}, // crumb, berry cuts, crust, porcelain and jam

@@ -119,8 +119,15 @@ function checkPaint(doc,glb,usdz,id) {
         if(helmet && y>100 && y<218) {
           const greens=rows.subarray(start,start+3*tile).filter((_,i)=>i%3===1);
           if(Math.max(...greens)-Math.min(...greens)>=80) crowns.add('helmet');
-        } else if(!helmet && y%64===32 && rows[start+1]) {
+        } else if(!helmet && y%64===32) {
+          // The red plier grips legitimately start at zero green. Use the
+          // packer's row-major slot order, independent of the pigment.
+          const slot=Math.floor((y-64)/64)*(width/tile)+x/tile;
           const mid=rows.subarray(start,start+3*tile);
+          if(slot>=charts) {
+            assert(!mid.some(Boolean),id+' unexpected paint outside the declared slots');
+            continue;
+          }
           const greens=mid.filter((_,i)=>i%3===1);
           assert(Math.max(...greens)-Math.min(...greens)>=20,id+' flat paint pattern');
           crowns.add(mid.toString('hex'));

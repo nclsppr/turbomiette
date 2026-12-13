@@ -136,7 +136,7 @@ class Set:
             ring(p - n*(h*cos(i*pi/rows)), u*(a*sin(i*pi/rows)), v*(b*sin(i*pi/rows)), steps)
             for i in range(1,rows)] + [[p+n*h]])
 
-    def cord(self, mat, path, radius, steps=6, normal=Z, closed=False):
+    def cord(self, mat, path, radius, steps=6, normal=Z, closed=False, paint=()):
         """Tube around a path. Keep the requested axis aligned for closed loops."""
         points = list(map(Vector,path))
         u = normal.copy()
@@ -150,7 +150,7 @@ class Set:
             u = (u - n*n.dot(u)).normalized()
             a,b = radius if isinstance(radius,tuple) else (radius,radius)
             sections.append(ring(p,u*a,n.cross(u)*b,steps))
-        self.loft(mat, sections if closed else [[points[0]]]+sections+[[points[-1]]],closed)
+        self.loft(mat, sections if closed else [[points[0]]]+sections+[[points[-1]]],closed,paint)
 
     def tile(self, mat, vertices):
         verts, faces = self.parts[mat]
