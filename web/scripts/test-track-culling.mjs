@@ -58,6 +58,21 @@ assert(pair.matrixWorld.equals(fixedWorld));
 assert.equal(hand.matrixWorld.elements[13],2.25);
 assert.equal(car.matrixWorld.elements[14],3);
 
+// The same static hull can be queried by both cameras. If the parent moves,
+// or the instance buffer is rewritten, let Three re-evaluate the object.
+const fallbacks={intersectsObject:node=>node===pair,intersectsSphere:()=>false};
+assert(!pair.intersectsFrustum(fallbacks));
+room.position.z=1;
+room.updateMatrix();
+room.updateMatrixWorld();
+assert(pair.intersectsFrustum(fallbacks));
+room.position.z=0;
+room.updateMatrix();
+room.updateMatrixWorld();
+assert(!pair.intersectsFrustum(fallbacks));
+pair.instanceMatrix.needsUpdate=true;
+assert(pair.intersectsFrustum(fallbacks));
+
 // Check the actual packed GLBs. Quantized coordinates and the non-uniform
 // transforms of individual instances must remain inside the culling boxes.
 const asset = name => readFile(new URL('../public/'+name, import.meta.url));
@@ -76,7 +91,17 @@ for (const {id} of engine.catalog.tracks) {
     const matrix = new T.Matrix4();
     let i = 0;
     // Visit every box in this draw call by rejecting each intersect test.
-    node.intersectsFrustum({intersectsObject:()=>true,intersectsBox:box=>{
+    const expected=(node.boundingSphere ?? geometry.boundingSphere).clone().applyMatrix4(node.matrixWorld);
+    let first;
+    const sphereCheck={intersectsSphere:sphere=>{
+      assert(sphere.equals(expected));
+      first ??= sphere;
+      assert.equal(sphere,first,'reuse world bounds across camera and shadow passes');
+      return false;
+    }};
+    assert(!node.intersectsFrustum(sphereCheck));
+    assert(!node.intersectsFrustum(sphereCheck));
+    node.intersectsFrustum({intersectsSphere:()=>true,intersectsBox:box=>{
       if (node.isInstancedMesh) node.getMatrixAt(i,matrix);
       else matrix.identity();
       matrix.premultiply(node.matrixWorld);
