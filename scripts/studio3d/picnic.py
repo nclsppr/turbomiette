@@ -95,7 +95,7 @@ for side in (-1,1):
         u = (Z - v*Z.dot(v)).normalized()
         width = [9,15,21,24,24,24,21,13,9][j]
         sections.append(ring(p,u*width,v.cross(u)*4,8))
-    scene.loft(linen, [[Vector(loop[0])]] + sections + [[Vector(loop[-1])]])
+    scene.canopy(linen, [[Vector(loop[0])]] + sections + [[Vector(loop[-1])]])
     scene.cord(shadow,[(side*9,-187,150),(side*27,-190,138),
                        (side*47,-190,111),(side*67,-185,88)],(14,3.8),7,X)
 scene.bead(linen,(0,-197,155),(17,12,22),12,7)
@@ -217,7 +217,7 @@ def apple(pos, color, size, angle):
                 (35,31),(25,36),(17,35),(9,29)]:
         sections.append([p+size*(Vector((r*cos(t),r*sin(t),z))*(1+.035*sin(t*5+angle)))
                          for t in angles(16)])
-    scene.loft((color,.4,0),sections+[[p+24*size*Z]])
+    scene.canopy((color,.4,0),sections+[[p+24*size*Z]])
     scene.cord(0x5F3020,[p+size*(Z*h+axis*dx) for h,dx in [(22,0),(39,2),(56,11)]],
                2.8,7,X)
     q = p+size*(Z*44+axis*5)
@@ -258,7 +258,7 @@ for k in range(45):
         height -= max(0,1-cut/12)*8*max(0,sin(t))
         return origin+direction*x+across*y+up*height
     sections.append([bread(t) for t in angles(16)])
-scene.loft(0xE89532,[[origin-direction*180]]+sections+[[origin+direction*180]])
+scene.canopy(0xE89532,[[origin-direction*180]]+sections+[[origin+direction*180]])
 for mark in (-126,-63,0,63,126):
     curve = []
     for i in range(-4,5):
@@ -272,7 +272,7 @@ for mark in (-126,-63,0,63,126):
 # Vacuum flask, rolled stainless cup, gaskets, and enamel trim.
 base = (167,-37,145)
 scene.lathe(enamel,base,[(0,0),(40,0),(45,6),(46,12),(46,166),(45,172),
-                        (42,178),(36,181),(35,194),(0,194)],28)
+                        (42,178),(36,181),(35,194),(0,194)],28,paint=[(3,4,4)])
 scene.lathe(wine,base,[(0,177),(39,178),(40,182),(40,187),(38,192),(0,193)],28)
 scene.lathe(silver,base,[(0,190),(39,190),(41,192),(41,232),(39,238),(35,241),
                         (30,242),(27,240),(0,240)],28)

@@ -38,7 +38,17 @@ function checkClearance(scene,id) {
 
 export const paintChartCounts={
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
-  fir:6,'winter-edge':9,plush:8,'bedroom-details':3
+  fir:6,'winter-edge':9,plush:8,'bedroom-details':3,
+  skates:6,picnic:6,sandbox:4
+};
+
+// Painted triangle counts per swatch, independent of material/palette order.
+// This catches a missing glove or a single unpainted tower even if its twin
+// still references the right pattern.
+const outdoorPaint={
+  'skates.glb': {Soft:[432,448,2496], Enamel:[96,160,704]}, // scarf, hands, cuffs / heels, tongues, boots
+  'picnic.glb': {Soft:[288,1440], Enamel:[56,320,320,320]}, // bow, bread / flask, three apples
+  'sandbox.glb': {Soft:[128,160,440], Enamel:[80]} // towers, rake, walls and sand / pail
 };
 
 // Apply the quantised GLB texture transform before checking every
@@ -52,6 +62,7 @@ function checkPaintUV(scene,b,id) {
   const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
   const canopies=paintChartCounts[id.slice(0,-4)];
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
+  const expected=outdoorPaint[id], painted={Soft:new Map(),Enamel:new Map()};
   let enamelFaces=0, skirtFaces=0;
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
@@ -67,7 +78,8 @@ function checkPaintUV(scene,b,id) {
       pos.y*=height;
       if (canopies && pos.y>=64) {
         const ornament=id==='fir.glb' && n.material.name==='Metal';
-        if(!ornament) assert.equal(n.material.name,'Soft');
+        const enamelPaint = expected && n.material.name==='Enamel';
+        if(!ornament && !enamelPaint) assert.equal(n.material.name,'Soft');
         const x=pos.x%128, y=pos.y%64;
         assert(pos.x<width && pos.y<height && x>=3.99 && x<=124.01 && y>=2.99 && y<=61.01,
           id+' canopy tile guard');
@@ -91,7 +103,13 @@ function checkPaintUV(scene,b,id) {
         // skirt repeats its swatch every four panels, hair wraps only once.
         const metal=n.material.name==='Metal';
         const dress=id==='bedroom-details.glb';
-        const sides=metal?9:(id==='fir.glb'||dress)?4:id==='winter-edge.glb'?3:5;
+        // The long straight sides of a rampart span nearly half a strip.
+        const rampart=id==='sandbox.glb' && n.material.name==='Soft';
+        const sides=metal?9:(id==='fir.glb'||dress)?4:id==='winter-edge.glb'?3:rampart?2:5;
+        if(expected) {
+          const counts=painted[n.material.name];
+          counts.set(a,(counts.get(a)??0)+1);
+        }
         if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
         const width=Math.max(...u)-Math.min(...u);
@@ -111,6 +129,9 @@ function checkPaintUV(scene,b,id) {
     assert.equal(enamelFaces,24*9*10,'24 complete ornaments');
   }
   if(id==='bedroom-details.glb')assert.equal(skirtFaces,2*20*2*2,'two complete printed skirts');
+  if(expected) for(const [finish,counts] of Object.entries(painted)) {
+    assert.deepEqual([...counts.values()].sort((a,b)=>a-b),expected[finish],id+' incomplete '+finish+' artwork');
+  }
   if (canopies) {
     assert.deepEqual(patterns,new Set(Array.from({length:canopies},(_,i)=>i)),id+' missing paint patterns');
   }

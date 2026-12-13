@@ -5,12 +5,14 @@ Lengths are in centimetres while modelling, metres in the scene. Front is -Y.
 """
 from math import copysign, cos, pi, radians, sin, tau
 import os
+import runpy
 from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
 
 
+kit = runpy.run_path(str(Path(__file__).with_name("outdoor_mesh.py")))
 OUT = Path(os.environ.get("TM_STUDIO_BUILD", "/tmp/tm3d")) / "skates"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
@@ -59,13 +61,18 @@ class Piece:
         self.center = Vector(center)
         self.rotation = Matrix.Rotation(radians(angle), 3, Z)
         self.vertices, self.faces, self.finish = [], [], []
+        self.patterns = {}
 
-    def loft(self, rings, color, smooth=True, loop=False):
+    def loft(self, rings, color, smooth=True, loop=False, paint=()):
         """Sweep oriented sections, optionally painting each span separately."""
         def emit(indices, i, j, soft):
             self.faces.append(tuple(dict.fromkeys(indices)))
             self.finish.append((color(i, j) if callable(color) else color, soft))
 
+        if paint:
+            # This builder adds a flat polygon before open-ended sweeps.
+            cap = int(not loop and len(rings[0]) > 1)
+            kit['paint_spans'](self.patterns, len(self.faces)+cap, rings, paint)
         last = []
         for i, ring in enumerate(rings):
             first = len(self.vertices)
@@ -111,6 +118,8 @@ class Piece:
             face.use_smooth = smooth
         mesh.update()
         assert not mesh.validate(), self.name
+        if self.patterns:
+            kit['set_pattern_uv'](mesh, self.patterns)
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         return len(mesh.loop_triangles)
@@ -173,13 +182,32 @@ def leatherwork(part):
             return marine
         return leather
 
-    part.loft([[upper(i, j*tau/24) for j in range(24)] for i in range(len(BOOT))], hue)
+    part.loft([[upper(i, j*tau/24) for j in range(24)] for i in range(len(BOOT))], hue,
+              paint=[(5,15,1)])
+    # Three inset stars sit on the toe below the first crossing of the
+    # laces. Follow the actual boot facets rather than a tangent plane.
+    def toe(column, row):
+        j, i = int(column+24), int(row)
+        def sample(k):
+            a, b = upper(k,j*tau/24), upper(k,(j+1)*tau/24)
+            return a.lerp(b,column+24-j)
+        return sample(i).lerp(sample(i+1),row-i)
+
+    for offset, size in [(-1.39,.43),(0,.98),(1.39,.43)]:
+        def sparkle(k, scale, depth):
+            a = k*pi/4
+            r = size*scale*(.34 if k%2 else 1)
+            return toe(offset+.65*r*cos(a),6.13+1.07*r*sin(a))+X*depth
+        part.loft([[sparkle(k,r,h) for k in range(8)]
+                   for r,h in [(1,-.12),(1,.09),(.76,.14)]]+[[toe(offset,6.13)+X*.22]],
+                  lambda i,j: marine if i<2 else brass, False)
+
     # Padded rolled cuff, with an undulating edge on each tuft.
     part.loft([[Vector((-4.55 + r*cos(t), .81*r*sin(t), z + .12*cos(16*t)))
                 for t in (tau*k/64 for k in range(64))]
                for z, r in [(21.83, 6.35), (22.36, 7.11), (23.48, 7.28),
                              (24.47, 6.67), (24.70, 5.92), (24.22, 5.32),
-                             (23.18, 5.15), (22.36, 5.48)]], snow, loop=True)
+                             (23.18, 5.15), (22.36, 5.48)]], snow, loop=True, paint=[(0,6,4)])
     for s in (-1, 1):
         # Star badge on each side so the pair reads from either bank.
         mid = Vector((-6, s*4.49, 16.78))
@@ -264,7 +292,7 @@ def scarf():
         d = Y*sin(a) - Z*cos(a)
         x = -.1*y if i < 10 else -1.2 + max(0, 13-y)*.205
         rings.append(oval(Vector((x, y, z)), X*7.52, d*.91, 18, .4))
-    part.loft(rings, lambda i, j: bands[i])
+    part.loft(rings, lambda i, j: bands[i], paint=[(5,15,1),(20,22,1)])
     for h, dx, dy in [(.72, 1.2, -11.85), (1.97, 3.07, -7.78)]:
         for i in range(-6, 7):
             x = dx+i*1.1
@@ -285,7 +313,8 @@ def mitten(name, x, y, angle, side):
                (4.39, 5.32, 3.68, 1.9), (6.49, 5.2, 3.8, 1.9)]
     part.loft([[Vector((0, -8.81, 2.33))]] +
               [oval(Vector((0, dy, z)), X*w, -Z*h, 16, .86) for dy, z, w, h in profile],
-              lambda i, j: [ruby, red, red, red, red, red, red, red, cream, red, ruby, ruby][i])
+              lambda i, j: [ruby, red, red, red, red, red, red, red, cream, red, ruby, ruby][i],
+              paint=[(1,8,2)])
     # Rounded thumb, angled away from the fingers.
     part.loft([oval(Vector((side*dx, dy, z)), X*r, -Z*r, 10)
                for dx, dy, z, r in [(6.12, -3.49, 4.43, .71), (6.16, -2.94, 4.6, 1.27),
@@ -297,7 +326,8 @@ def mitten(name, x, y, angle, side):
                for dy, w, h in [(3.88, 3.57, 1.79), (4.05, 4.21, 2.12),
                                  (4.62, 4.54, 2.48), (6.77, 4.54, 2.43),
                                  (7.21, 4.1, 2.14), (7.23, 3.24, 1.64),
-                                 (6.42, 3.14, 1.5)]], lambda i, j: cream if i == 5 else snow)
+                                 (6.42, 3.14, 1.5)]], lambda i, j: cream if i == 5 else snow,
+              paint=[(0,5,3)])
     # Raised six-point snowflake, fitted to the convex back of the hand.
     def embroidery(p):
         y = p.y-1.42
