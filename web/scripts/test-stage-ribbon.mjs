@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three/webgpu';
+import RenderObject from 'three/src/renderers/common/RenderObject.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
@@ -47,6 +48,24 @@ async function checkWorkshopPlan(track) {
 }
 await checkWorkshopPlan(engine.catalog.tracks.find(t=>t.id==='garage-workshop'));
 
+// Exercise Three's actual shader cache key, including shadow passes. WebGPU
+// rejects a float vertex buffer bound to a cached vec3<u32> position input.
+function checkCardLayout(before, after, trackID) {
+  const key = geometry => RenderObject.prototype.getGeometryCacheKey.call({geometry});
+  const source = before.attributes, moved = after.attributes;
+  if (source.position.array.constructor !== moved.position.array.constructor) {
+    assert.notEqual(key(before), key(after), trackID+' packed and moved cards share a shader');
+  }
+  if (source.normal) {
+    assert.equal(source.normal.count, moved.normal.count);
+    for (let i = 0; i < source.normal.count; i++) {
+      const a = new T.Vector3().fromBufferAttribute(source.normal,i);
+      const b = new T.Vector3().fromBufferAttribute(moved.normal,i);
+      assert.ok(a.distanceTo(b) < 1e-6,trackID+' card normal changed');
+    }
+  }
+}
+
 function checkClassicArt(model, track, profile, light) {
   const scene = new T.Scene(), copy = model.clone();
   const before = new Map(), arrows = new Set(), cardLayers = new Set();
@@ -74,6 +93,7 @@ function checkClassicArt(model, track, profile, light) {
     const [geometry,material,ink] = before.get(node);
     if (!cardLayers.has(node)) assert.equal(node.geometry,geometry);
     else {
+      checkCardLayout(geometry, node.geometry, track.id);
       const a = geometry.attributes.position, b = node.geometry.attributes.position;
       assert.equal(a.count, b.count);
       assert.deepEqual(node.geometry.index.array, geometry.index.array);

@@ -54,7 +54,7 @@ function shadowFrame(light,direction) {
 
 // The same HDR sources as StudioLighting.swift. Three.js measures azimuth
 // from +X towards +Z. Vertical texture coordinates start at the south pole.
-function studioEnvironment(profile) {
+function studioEnvironment(renderer, profile) {
   const {bounce, outdoor, night, direction:[dx,dy,dz]}=profile;
   const w=256, h=128, pixels=new Uint16Array(w*h*4);
   const u0=.5+Math.atan2(dz,dx)/(2*Math.PI);
@@ -103,7 +103,17 @@ function studioEnvironment(profile) {
   const image=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.HalfFloatType);
   image.mapping=T.EquirectangularReflectionMapping;
   image.needsUpdate=true;
-  return image;
+
+  // Generate the reflections explicitly. Disposing the input panorama alone
+  // leaves Three's temporary cube, geometry and uniforms alive per selection.
+  // Only the filtered cube belongs to the scene.
+  const generator = new T.PMREMGenerator(renderer);
+  try {
+    return generator.fromEquirectangular(image);
+  } finally {
+    generator.dispose();
+    image.dispose();
+  }
 }
 
 const sourceMaterials = new WeakMap();
@@ -274,7 +284,7 @@ export async function makeRaceRenderer(canvas) {
     if (current) {
       duelObserver.disconnect();
       current.prefetch?.remove();
-      current.scene.environment?.dispose();
+      current.reflections?.dispose();
       current.keyLight.shadow.dispose();
       if (current.cockpit) { perspective.remove(current.cockpit); disposeTree(current.cockpit); }
       disposeTree(current.scene);
@@ -310,8 +320,6 @@ export async function makeRaceRenderer(canvas) {
     scene.background = new T.Color(profile.sky);
     if (software) {
       for (const model of models.values()) useDiffuseLighting(model);
-    } else {
-      scene.environment = studioEnvironment(profile);
     }
     scene.environmentIntensity = profile.ambient;
     const keyLight = new T.DirectionalLight(profile.sun, profile.power);
@@ -393,6 +401,10 @@ export async function makeRaceRenderer(canvas) {
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
+    if (!software) {
+      current.reflections = studioEnvironment(renderer,profile);
+      scene.environment = current.reflections.texture;
+    }
     overview.resetHeight();
     if (state.duel && canvas.parentElement) {
       current.hud = canvas.parentElement.querySelector('.hud');
@@ -488,7 +500,7 @@ export async function makeRaceRenderer(canvas) {
   function showroom(driver,kit,signal) {
     return prepareShowroom(driver,kit,signal,{
       renderer, loader, light:quality.light, disposeTree, contactMaterial,
-      environment:()=>studioEnvironment(lighting.breakfast)
+      environment:()=>studioEnvironment(renderer,lighting.breakfast)
     });
   }
   return { backend, load, draw, clear, showroom, setCamera, setGhost(value) { withGhost = !!value; },

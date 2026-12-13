@@ -69,6 +69,17 @@ export function alignClassicCards(root, moves) {
     if (!changed) continue;
     const geometry = node.geometry.clone();
     geometry.setAttribute('position', positions);
+    // Three r187 keys shaders by attribute name, size and normalization,
+    // omitting the scalar type. Decode the matching normals too so these
+    // float cards never share the packed layer's uint position input on WebGPU.
+    const normal = geometry.attributes.normal;
+    if (normal?.normalized) {
+      const decoded = new T.Float32BufferAttribute(normal.count * 3, 3);
+      for (let i = 0; i < normal.count; i++) {
+        decoded.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
+      }
+      geometry.setAttribute('normal', decoded);
+    }
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     node.geometry = geometry;

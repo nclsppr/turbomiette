@@ -143,6 +143,8 @@ jobs:
           node web/scripts/qualify-language.mjs
           npm --prefix web run test:audio
           node web/scripts/qualify-race-effects.mjs .build/career-proof
+      - name: Verify graphics resources after closing the showroom
+        run: node web/scripts/qualify-showroom-memory.mjs
       - name: Check both race cameras and the fallback on every course
         run: node web/scripts/qualify-studio.mjs .build/career-proof/studio --race
       - uses: actions/upload-artifact@v4
