@@ -386,7 +386,6 @@ struct MainMenu: View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 3)) : AnyLayout(VStackLayout(spacing: 2))
         return Button {
             if selectingSecond { secondSelected = index } else { selected = index }
-            showModel = false
         } label: {
             layout {
                 DriverAvatar(index: index).frame(width: portrait, height: portrait)

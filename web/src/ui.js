@@ -70,7 +70,13 @@ function makeButton(label, fn, className) {
 function paragraph(text) {
   const el = document.createElement('p'); el.textContent = text; return el;
 }
+let openGallery;
+function dismissGallery() {
+  openGallery?.stop();
+  openGallery=null;
+}
 function showPanel(kind, title, content, actions) {
+  if (kind!=='crew') dismissGallery();
   if (!panel.open) focusTrigger = document.activeElement;
   panel.setAttribute('closedby', racing ? 'closerequest' : 'any');
   panel.dataset.kind = kind;
@@ -81,7 +87,9 @@ function showPanel(kind, title, content, actions) {
   byId('panel-body').scrollTop=0;panel.scrollTop=0;
   byId('panel-actions').firstElementChild?.focus({preventScroll:true});
 }
+panel.addEventListener('close',()=>{if (!panel.open) dismissGallery();});
 function closePanel() {
+  dismissGallery();
   if (panel.open) panel.close();
   if (modalKind === 'help' && duel.checked) updateDuel();
   modalKind = null;
@@ -216,8 +224,9 @@ function populate() {
         secondDriver.value=id;
         secondDriver.dispatchEvent(new Event('change'));
       };
+      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic');
       showPanel('crew',seat===1?'Pilote J1':'Pilote J2',
-        [crewGallery(catalog.drivers,selected,select)],[['Fermer',closePanel]]);
+        [openGallery.gallery],[['Fermer',closePanel]]);
     };
   }
   campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});

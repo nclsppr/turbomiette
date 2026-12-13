@@ -157,7 +157,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     else if (running && !paused) { audio.play(); void audio.setTrack(state.track); raf = requestAnimationFrame(frame); }
   }
   document.addEventListener('visibilitychange', visibility);
-  return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, start, nextRound, stop, setPaused,
+  return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, showroom: view.showroom, start, nextRound, stop, setPaused,
     setCamera(value) { if (!state?.duel) view.setCamera(value); },
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },

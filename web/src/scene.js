@@ -1,3 +1,4 @@
+import { prepareShowroom } from './showroom.js';
 import { gameAssetURL } from './asset-url.js';
 import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
@@ -484,7 +485,13 @@ export async function makeRaceRenderer(canvas) {
     // Resizing the drawing buffer clears it. Draw after applying any resolution change.
     renderer.render(scene, driverView ? perspective : overview);
   }
-  return { backend, load, draw, clear, setCamera, setGhost(value) { withGhost = !!value; },
+  function showroom(driver,kit,signal) {
+    return prepareShowroom(driver,kit,signal,{
+      renderer, loader, light:quality.light, disposeTree, contactMaterial,
+      environment:()=>studioEnvironment(lighting.breakfast)
+    });
+  }
+  return { backend, load, draw, clear, showroom, setCamera, setGhost(value) { withGhost = !!value; },
     get cameraMode() { return cameraMode(); },
     get cockpitUnavailable() { return !!current?.cockpitUnavailable; },
     dispose() { clear(); renderer.dispose(); } };

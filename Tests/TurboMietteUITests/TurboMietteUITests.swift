@@ -432,7 +432,26 @@ final class TurboMietteUITests: XCTestCase {
         tap("Fermer", in: app)
         tap("vehiclePreview", in: app)
         XCTAssertEqual(app.buttons["vehiclePreview"].label, "Voir l’illustration d’origine")
+        tap("rotateCarRight", in: app)
+        let right = app.buttons["rotateCarRight"]
+        XCTAssertEqual(right.label, "Tourner le bolide à droite")
+        #if targetEnvironment(simulator)
+        // The simulator starts at rest. A real device can be mid-turn.
+        XCTAssertEqual(right.value as? String, "45°")
+        #endif
+        capture("14b-Malia-Pampy-en-3D", app: app)
+        tap("rotateCarLeft", in: app)
+        XCTAssertEqual(app.buttons["rotateCarLeft"].label, "Tourner le bolide à gauche")
+        #if targetEnvironment(simulator)
+        XCTAssertEqual(app.buttons["rotateCarLeft"].value as? String, "0°")
+        #endif
+        tap("driver-3", in: app)
+        XCTAssertTrue(app.buttons["driver-3"].isSelected)
+        XCTAssertEqual(app.buttons["vehiclePreview"].label, "Voir l’illustration d’origine")
+        tap("driver-7", in: app)
+        XCTAssertTrue(app.buttons["driver-7"].isSelected)
         tap("vehiclePreview", in: app)
+        XCTAssertTrue(app.buttons["rotateCarLeft"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.images["La Bricabrac, le bolide de Malia Doux"].waitForExistence(timeout: 5))
         tap("chooseTrackButton", in: app)
         tap("track-1", in: app)

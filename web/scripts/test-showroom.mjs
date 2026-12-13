@@ -1,0 +1,87 @@
+// A working brake light can still disappear behind a solid tail panel.
+// Probe the shipped meshes at race scale after mounting the Studio body.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Box3, Matrix4, Raycaster, Texture, Vector3} from 'three/webgpu';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {installCrew} from '../src/crew-art.js';
+import {showroomCamera} from '../src/showroom.js';
+import {bodyKit} from '../src/studio-models.js';
+import {createEngine} from '../src/engine.js';
+
+const asset = path => readFile(new URL('../public/'+path,import.meta.url));
+const {catalog} = await createEngine(await asset('runtime/race.wasm'));
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
+
+async function model(path) {
+  const bytes = await asset(path+'.glb');
+  const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+  return scene;
+}
+
+function checkLight(id, crew, light, side) {
+  // +X points forward. RacingCarPolish uses a single mesh for both 58 mm
+  // brake lenses. The turbo strip is centred on the same longitudinal axis.
+  const bounds = new Box3().setFromObject(light,true);
+  const center = bounds.getCenter(new Vector3());
+  const radius = bounds.getSize(new Vector3()).multiplyScalar(.5);
+  if (side) {
+    center.z += side*(radius.z-.029);
+    radius.z = .029;
+  }
+  const ray = new Raycaster();
+  ray.ray.direction.set(1,0,0);
+  // Include the inside edge of each lens. A single ray through the middle
+  // would have missed the clipping on the three coupés.
+  for (const [scale,count] of [[0,1],[.6,8],[.93,16]]) {
+    for (let i=0; i<count; i++) {
+      const a = 2*Math.PI*i/count;
+      ray.ray.origin.set(-1,center.y+scale*radius.y*Math.cos(a),center.z+scale*radius.z*Math.sin(a));
+      const [lens] = ray.intersectObject(light);
+      const [panel] = ray.intersectObject(crew);
+      const label = id+' '+light.name+' side '+side+' ring '+scale+' sample '+i;
+      assert(lens,label+' missing');
+      assert(!panel || panel.distance>lens.distance,label+' hidden by Studio body');
+    }
+  }
+}
+
+// Over a full turn a vertex at radius r sweeps a horizontal circle.
+// In each screen axis it covers an interval, including angles between clicks.
+const camera = showroomCamera();
+camera.updateMatrixWorld();
+const clip = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
+function checkFraming(root) {
+  root.updateMatrixWorld(true);
+  const point = new Vector3();
+  let peak = 0;
+  const extent = [0,1].map(i=>Math.hypot(clip[i],clip[i+8]));
+  root.traverse(mesh=>{
+    if (!mesh.isMesh) return;
+    const position = mesh.geometry.attributes.position;
+    for (let j=0;j<position.count;j++) {
+      point.fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld);
+      const radius = Math.hypot(point.x,point.z);
+      for(let i=0;i<2;i++) {
+        peak = Math.max(peak,Math.abs(clip[i+4]*point.y + clip[i+12]) + radius*extent[i]);
+      }
+    }
+  });
+  assert(peak>0 && peak<=.95, root.name+' too close to the frame '+peak);
+}
+
+for (const kit of ['raid','sprint']) checkFraming(bodyKit(kit,false));
+for (const {id} of catalog.drivers) {
+  const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
+  checkFraming(car);
+  assert(installCrew(car,id,crew),id);
+  checkFraming(car);
+  const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
+  const glow = car.getObjectByName('Car_turbo_glow') ?? car.getObjectByName('Carturboglow');
+  assert(lamps && glow,id);
+  for (const side of [-1,1]) checkLight(id,crew,lamps,side);
+  checkLight(id,crew,glow,0);
+}
+console.log(catalog.drivers.length,'cars and two kits framed at every angle. Studio keeps rear lamps and turbo clear.');

@@ -131,6 +131,8 @@ for (const {driver} of Object.values(views)) {
   views[driver+'-face'] = {driver, eye:[.94,.34,-.158], target:[0,.273,-.008], fov:17};
   views[driver+'-profile'] = {driver, eye:[.364,.328,-.912], target:[0,.26,0], fov:17};
   views[driver+'-rear'] = {driver, eye:[-1.08,.71,.88], target:[0,.168,0], fov:22.8};
+  views[driver+'-tail'] = {driver, eye:[-1.1,.246,.001], target:[-.2,.164,0], fov:17};
+  views[driver+'-wing'] = {driver, eye:[-.685,.826,.001], target:[-.210,.23,0], fov:20};
   views[driver+'-top'] = {driver, eye:[0,1.56,.19], target:[0,.15,0], span:.91};
 }
 for (const name of shots) if (!Object.hasOwn(views,name)) throw new Error('Unknown view '+name);
