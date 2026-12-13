@@ -115,7 +115,9 @@ jobs:
       cancel-in-progress: false
     name: iOS ${{ matrix.runtime }} · ${{ matrix.journey.label }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    # The six-room run can finish XCTest and upload its evidence just
+    # before 30 minutes. Leave room for the runner to close the simulator.
+    timeout-minutes: ${{ matrix.journey.id == 'cockpit' && 32 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -176,6 +178,7 @@ jobs:
               print(f"IOS_WAS_COLD={phone.get('state') == 'Shutdown'}", file=env)
           PY
       - name: Jouer le parcours sur iPhone simulé
+        timeout-minutes: 30
         run: |
           xcodebuild -version
           python3 scripts/check-ios-journey.py
