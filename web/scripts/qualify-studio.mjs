@@ -166,9 +166,10 @@ async function startRaces(fallback) {
     'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','park-edge','park-grove','StudioSandGround']},
     'forest-picnic':{driver:'prune',ticks:925,props:['picnic-basket','forest-edge','forest-grove','pinecone-east','pinecone-west','StudioForestGround']},
     'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','winter-edge','winter-cottage','ribbon-parcel','square-parcel',
-      'Skating pond','Snow bank','Skates','StudioSnowGround','StudioIce']}
+      'Skating pond','Snow bank','LiveSkaters','Skates','StudioSnowGround','StudioIce']}
   };
   const checked=new Set();
+  let skaters;
   window.observeStudio=(root,path)=>{
     const [kind,id]=path.split('/');
     const base=[];
@@ -192,6 +193,7 @@ async function startRaces(fallback) {
           let found=false;
           object?.traverseVisible(n=>{if(n.isMesh && n.geometry.attributes.position.count)found=true;});
           if (!found) throw Error(path+' missing '+name);
+          if (name==='LiveSkaters') skaters=object;
           if (name.startsWith('Studio') && !object.material.normalMap) throw Error(name+' missing normal map');
         }
         if (legacy.some(([n])=>n.parent)) throw Error(path+' still has legacy geometry');
@@ -204,6 +206,7 @@ async function startRaces(fallback) {
     view.clear();
     view.setCamera('overhead');
     checked.clear();
+    skaters=undefined;
     const {driver,ticks}=shots[track];
     engine.start({track,driver,mode:'championship',seed:42});
     for(let i=0;i<ticks;i++)state=engine.step(1/60,{},aspect,false,true);
@@ -217,7 +220,10 @@ async function startRaces(fallback) {
   };
   window.drawRace=async mode=>{
     await view.setCamera(mode);
+    const previous=skaters?.matrixWorld.clone();
     view.draw(state,1/60,false);
+    // A valid pivot can still be frozen when the renderer batches static scenery.
+    if (skaters && skaters.matrixWorld.equals(previous)) throw Error('Frozen skaters in '+mode);
     const gl=canvas.getContext('webgl2');
     if (view.cameraMode!==mode || gl.isContextLost() || gl.getError()!==gl.NO_ERROR)
       throw Error(state.track+' failed to draw '+mode);

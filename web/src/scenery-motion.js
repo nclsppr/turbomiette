@@ -20,6 +20,11 @@ function animate(node, t, a, b) {
     case 'LiveMobile': node.rotation.z=.12*sin(2.42*t);break;
     case 'LiveTowel': node.rotation.z=.066*a;break;
     case 'LiveNeedle': node.rotation.x=.155*sin(3.2*t)+.047*sin(8.42*t);break;
+    case 'LiveSkaters': {
+      const arc=Math.PI*t/5;
+      node.rotation.y=arc+.08*sin(2*arc);
+      break;
+    }
     case 'LiveRabbit': node.rotation.y=.22*sin(1.29*t);break;
     case 'LiveMitten': node.quaternion.setFromAxisAngle(arm,.16*sin(2.27*t));break;
   }

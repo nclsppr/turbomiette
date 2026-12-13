@@ -272,7 +272,11 @@ function blade(x,y,drift) {
     const fade = smooth(-.28,.12,a-.4*b);
     return fade*(smooth(.008,0,Math.abs(d))+.52*smooth(.006,0,Math.abs(d+.033)));
   };
-  return turn(x+.27,y+.28*x-.065)+turn(.95*(.26-x),.82*y-.15*x+.02);
+  // The clockwork pair shares a circle of radius 115 mm. Both blades
+  // follow it, so break up the frost rather than drawing a painted ring.
+  const d = Math.hypot(780*x,540*y)-115;
+  const circle = smooth(4,0,Math.abs(d))+.45*smooth(3,0,Math.abs(d-7+3*drift));
+  return circle+turn(x+.27,y+.28*x-.065)+turn(.95*(.26-x),.82*y-.15*x+.02);
 }
 
 async function pond() {

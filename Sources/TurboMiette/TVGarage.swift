@@ -99,7 +99,7 @@ struct TVGarage: View {
                     Text(L(track.name))
                         .font(.system(size: 48, weight: .black, design: .rounded).italic())
                         .lineLimit(1).minimumScaleFactor(0.8)
-                    TrackArtworkZoomButton(track: track)
+                    TrackArtworkZoomButton(track: track, route: raceMode.isCircuitCup ? raceMode.itinerary : tracks)
                         .buttonStyle(.card).focused($focus, equals: .artwork)
                 }
                 Text(L(raceMode.tvRules)).foregroundStyle(Palette.yellow)

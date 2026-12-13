@@ -497,6 +497,26 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    func testMapPreviewPreservesTheStartingCircuit() {
+        continueAfterFailure = false
+        let app = launchGame()
+        tap("playButton", in: app)
+        tap("chooseTrackButton", in: app)
+        tap("track-1", in: app)
+        tap("enlarge-track-unicorn-bedroom", in: app)
+        XCTAssertTrue(app.images["enlarged-track-unicorn-bedroom"].waitForExistence(timeout: 5))
+        tap("previousMap", in: app)
+        XCTAssertTrue(app.images["enlarged-track-breakfast"].waitForExistence(timeout: 5))
+        tap("previousMap", in: app)
+        XCTAssertTrue(app.images["enlarged-track-christmas-garden"].waitForExistence(timeout: 5))
+        tap("nextMap", in: app)
+        XCTAssertTrue(app.images["enlarged-track-breakfast"].waitForExistence(timeout: 5))
+        tap("Fermer", in: app)
+        XCTAssertTrue(app.images["track-artwork-unicorn-bedroom"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["track-1"].isSelected)
+        app.terminate()
+    }
+
     func testIllustratedCircuitsKeepTheirNamesAndSelection() throws {
         continueAfterFailure = false
         let app = launchGame()

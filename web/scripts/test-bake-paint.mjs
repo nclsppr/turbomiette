@@ -7,7 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {bakePaint, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
-import {cacheRigidTransforms} from '../src/vehicle-motion.js';
+import {cacheRigidTransforms, updateVehicleMotion} from '../src/vehicle-motion.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture()}));
@@ -198,6 +198,31 @@ function checkWheels(car,light=false) {
     assert.equal(reads*2,complete,'each side should be baked only once');
   }
   assert.equal(typeof sync,'function');
+  // Even a motionless grid needs one initial write. Later redraws should
+  // leave the instance buffers untouched until travel or steering changes.
+  const paint=root.children.filter(n=>n.isInstancedMesh);
+  for (const mesh of paint) assert.notEqual(mesh.instanceMatrix.usage,T.DynamicDrawUsage);
+  const vehicle={wheels:grouped.map(({node})=>({node,rest:node.quaternion.clone(),front:node.position.x>0})),
+    updateWheels:sync, heads:[], suspension:new T.Group(), pose:root,
+    wheelAngle:0, steering:0, roll:0, tilt:0, compression:0};
+  const frame=(heading,speed,dt=1/60)=>updateVehicleMotion(vehicle,{heading,speed,jumpHeight:0},dt,false);
+  const versions=()=>paint.map(mesh=>mesh.instanceMatrix.version);
+  const initial=versions();
+  frame(0,0,0);
+  const parked=versions();
+  assert(parked.every((v,i)=>v===initial[i]+1));
+  frame(0,0);
+  assert.deepEqual(versions(),parked);
+  frame(.1,0);
+  const steering=versions();
+  assert(steering.every((v,i)=>v===parked[i]+1));
+  root.visible=false;
+  frame(.2,100);
+  assert.deepEqual(versions(),steering);
+  root.visible=true;
+  frame(.2,100,0);
+  assert(versions().every((v,i)=>v===steering[i]+1));
+  for (const {node,rest} of vehicle.wheels) node.quaternion.copy(rest);
   for (const steer of [0,.48,-.48]) {
     for (const {node} of [...original,...grouped]) {
       node.rotateOnWorldAxis(new T.Vector3(0,0,1),1.1);
@@ -215,7 +240,7 @@ function checkWheels(car,light=false) {
       before.parts.splice(i,1);
     }
     assert.equal(before.parts.length,0);
-    for (const mesh of root.children.filter(n=>n.isInstancedMesh)) {
+    for (const mesh of paint) {
       if (light) {
         assert.equal(mesh.count,2);
         // A thin slice in the empty centre misses both wheels, while the

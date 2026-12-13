@@ -56,4 +56,21 @@ frame(1.1, 200, 0);
 assertNeutral();
 frame(1.2, 200, 0);
 assert(car.steering > 0 && car.suspension.rotation.x < 0);
+// Apply steering after tire spin, including the authored rest rotation.
+const steer = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), car.steering);
+const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -car.wheelAngle);
+for (const wheel of wheels) {
+  const expected = spin.clone().multiply(wheel.rest);
+  if (wheel.front) expected.premultiply(steer);
+  assert(wheel.node.quaternion.equals(expected));
+}
+// Reduced motion may be enabled during a hidden cockpit frame.
+car.pose = scene;
+scene.visible = false;
+const before = car.wheelAngle;
+frame(1.3, 200, 0, true);
+assert.notEqual(car.wheelAngle, before);
+scene.visible = true;
+frame(1.3, 200, 0, true, 0);
+assertNeutral();
 console.log('Malia and Pampy: steering, landing, zero-time comfort switch, reactivation OK');

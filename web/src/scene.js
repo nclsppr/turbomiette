@@ -471,7 +471,6 @@ export async function makeRaceRenderer(canvas) {
       car.contact.material.opacity = 1 - Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift)) * .83;
       car.contact.scale.setScalar(1+racer.jumpHeight*.38);
       updateVehicleMotion(car, racer, dt, reduced);
-      if (car.pose.visible) car.updateWheels?.();
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
       car.lastSpeed = racer.speed;

@@ -436,6 +436,28 @@ node scripts/studio3d/inspect.mjs duo malia-helmet lola-helmet rita-helmet gigi-
 - Les [projections sous les roues](../web/src/race-effects.js) ne transmettent que la plage des couleurs modifiées. Sur un duel de contrôle avec douze matériaux, les mises à jour de couleurs passent de 87 à 53 et de 62 640 à 8 436 octets hors création. Les [flocons](../web/src/scenery-motion.js) ne réécrivent que les six coefficients variables sur seize. Les 90 images de projections et les 12 vues de neige comparées pour chaque moteur logiciel WebGL 2 et WebGPU sont identiques au pixel près.
 - Sur les neuf tracés, les mêmes 18 vues gardent 6 651 appels de dessin par moteur et passent de 12 873 001 à 12 873 055 triangles. Les 23 vues légères gardent 2 067 appels. Les 960 classements à 60 et 4 Hz coïncident avec la version précédente. La cadence et la mémoire sur matériel, ainsi que le rendu des casques dans RealityKit, restent à mesurer.
 
+### Une ronde sur l’étang du jardin
+
+La [PR 48](https://github.com/nclsppr/turbomiette/pull/48) a passé les [contrôles Web et la publication](https://github.com/nclsppr/turbomiette/actions/runs/49139027424) puis les [courses publiques sur trois navigateurs](https://github.com/nclsppr/turbomiette/actions/runs/49140389334). Les tâches [Apple TV](https://github.com/nclsppr/turbomiette/actions/runs/49137893233/job/151155786563) et [duel sur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49137893233/job/151155786774) de cette PR ont réussi sur simulateur. Les essais sur matériel restent à faire.
+
+Dans **Mon beau dérapage** et **Étoile polaire**, les [deux figurines](../scripts/studio3d/skaters.py) reprennent le renard et le manchot des paquets. Leur ronde dure dix secondes. Un seul pivot `LiveSkaters` anime les deux corps et leurs accessoires sur le Web et sur Apple. Les lames suivent le même sillon de 115 mm de rayon. La pause fige le mouvement et la réduction des animations remet les figurines face à la piste. La [lumière fixe](../web/scripts/bake-light.mjs) exclut ce pivot pour éviter une ombre fantôme. La plaque de verglas jouable, les trajectoires et les portes restent inchangées.
+
+- Le [contrôle du GLB livré](../web/scripts/check-scenery-motion.mjs) vérifie les deux appuis, le rayon balayé, la vitesse et le retour au repos. Le [test en course](../web/scripts/qualify-studio.mjs) vérifie que le pivot bouge encore après les optimisations du décor dans les deux vues.
+- Les berges conservent leurs 4 451 triangles. Les figurines en partagent 11 858 dans un seul maillage. Deux exports Blender ont produit les mêmes fichiers GLB, USDZ, couleur et normales. Les positions, normales, indices et coordonnées UV de la source glTF et de l’USDZ concordent après conversion de l’axe vertical des textures. Le jardin passe de 3 575 965 à 3 635 017 octets sur les 4 Mio disponibles.
+
+```sh
+node scripts/studio3d/inspect.mjs patineurs patinage ronde pirouette rive berges etang
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+### Feuilleter les cartes et alléger l’animation des roues
+
+- La loupe du garage permet de feuilleter les circuits du mode en cours, dans l’ordre de la coupe ou des spéciales. Les flèches du clavier font défiler les cartes sur le Web et sur Mac. Sur le Web, elles déplacent la vue quand la carte est agrandie. Fermer l’album conserve le circuit de départ. Les [essais Web](../web/scripts/qualify-collection.mjs) et le [scénario iOS](../Tests/TurboMietteUITests/TurboMietteUITests.swift) couvrent le retour au choix initial.
+- Les [roues](../web/src/studio-models.js) réutilisent les transformations communes sur un même moyeu. La distance continue de s’accumuler en vue pilote. Les [tests de pose](../web/scripts/test-bake-paint.mjs) vérifient le premier affichage, l’arrêt, le braquage et le retour de la caméra. Sur huit bolides en mouvement, les multiplications locales par image passent de 264 à 168 en qualité complète et de 64 à 0 en léger. Une fois les roues immobiles, les écritures dans les instances tombent à zéro. Les 125 952 matrices comparées à la PR 48 sur 384 images visibles par profil sont identiques à l’octet près.
+- Sur les neuf tracés, les mêmes 18 vues passent de 6 651 à 6 654 appels de dessin et de 12 873 055 à 12 908 629 triangles pour chacun des deux moteurs logiciels WebGL 2 et WebGPU. Les 23 vues légères passent de 2 067 à 2 069 appels, avec un pic à 404 119 triangles. Les 960 classements à 60 et 4 Hz restent identiques.
+- Les essais locaux Chromium et WebKit Linux couvrent 14 formats en français et en anglais, le tactile, le retour du focus à la loupe et une DualSense simulée. À contrôler sur appareil avec la Siri Remote et VoiceOver, en particulier le nom de la carte à chaque changement, puis la fluidité de la ronde en vue pilote.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
