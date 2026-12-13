@@ -58,7 +58,7 @@ struct SeasonCollection: View {
                     .buttonStyle(.bordered)
                     .accessibilityValue(L(stage.track.artworkDescription))
                     .accessibilityIdentifier("stage-" + stage.id)
-                    TrackArtworkZoomButton(track: stage.track)
+                    TrackArtworkZoomButton(track: stage.track, route: season.stages.map(\.track))
                 }
             }
             showroom

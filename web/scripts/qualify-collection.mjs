@@ -61,6 +61,36 @@ try {
     if(revision)expected.searchParams.set('v',revision);
     return expected.href;
   }
+  async function checkMaps(ids, start = 0) {
+    const trigger = page.locator('#enlarge-circuit');
+    const zoom = page.locator('.map-zoom');
+    const selected = page.locator('#tracks [aria-pressed=true]');
+    assert.equal(await trigger.getAttribute('aria-description'),await selected.getAttribute('aria-label'));
+    // Activate without giving the trigger focus, as some touch browsers do.
+    await page.locator('#mode').focus();
+    await trigger.evaluate(button=>button.click());
+    async function checkPage(index) {
+      const id = ids[index];
+      assert.equal(await decodedSource(zoom.locator('img')),artwork(id));
+      assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]);
+      assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+      assert.equal(await page.textContent('#panel-title small'),'Aperçu '+(index+1)+'/'+ids.length+' · Départ inchangé');
+    }
+    for(let i=0;i<ids.length;i++) {
+      await checkPage((start+i)%ids.length);
+      await page.keyboard.press('ArrowRight');
+    }
+    await checkPage(start);
+    await zoom.click();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true','Arrows pan while enlarged');
+    await page.getByRole('button',{name:'Carte précédente'}).click();
+    await checkPage((start+ids.length-1)%ids.length);
+    await page.keyboard.press('Escape');
+    assert.ok(await trigger.evaluate(button=>button===document.activeElement));
+    assert.equal(await selected.getAttribute('data-course'),ids[start]);
+    assert.equal(await decodedSource(poster),artwork(ids[start]));
+  }
   async function checkStageThumbnails(seasonal) {
     for(const {trackID,id,title} of stages) {
       const classic=engine.catalog.tracks.find(track=>track.id===trackID);
@@ -117,11 +147,15 @@ try {
   for(const {id} of engine.catalog.tracks) {
     const button=trackButton(id);
     assert.equal(await decodedSource(button.locator('img')),artwork(id));
+    assert.equal(await button.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]);
     await button.click();
     assert.equal(await decodedSource(poster),artwork(id));
     assert.equal(await poster.getAttribute('alt'),engine.catalog.artworkDescriptions[id]);
   }
+  await checkMaps(engine.catalog.tracks.map(track=>track.id),engine.catalog.tracks.length-1);
   await trackButton(initialTrack).click();
+  await page.selectOption('#mode','houseCup');
+  await checkMaps(engine.catalog.cups.houseCup);
   await page.selectOption('#mode','season');
   assert.equal(await page.inputValue('#mode'),'season');
   assert.equal(await page.locator('#tracks .completed').count(),1);
@@ -132,7 +166,9 @@ try {
   assert.ok(await page.locator('#duel').isDisabled());
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
+  await checkMaps(stages.map(stage=>stage.id));
   await page.selectOption('#mode','promenadeCup');
+  await checkMaps(engine.catalog.cups.promenadeCup);
   await checkStageThumbnails(false);
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
   await page.selectOption('#mode','special');
@@ -152,6 +188,13 @@ try {
     const note=page.locator('#dedication');
     assert.ok(await note.isHidden());
     await page.setViewportSize({width:320,height:568});
+    await page.locator('#enlarge-circuit').click();
+    await page.getByRole('button',{name:lang==='fr'?'Carte suivante':'Next map'}).click();
+    assert.equal(await decodedSource(page.locator('.map-zoom img')),artwork(stages[0].id));
+    assert.equal(await page.getAttribute('.map-zoom','aria-description'),await trackButton(stages[0].trackID).getAttribute('aria-description'));
+    assert.ok(await page.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+    await page.getByRole('button',{name:lang==='fr'?'Fermer':'Close',exact:true}).click();
+    assert.equal(await decodedSource(poster),artwork(stages.at(-1).id));
     await hearts.press('Enter');
     assert.equal(await hearts.getAttribute('aria-expanded'),'true');
     assert.ok((await note.innerText()).includes(lang==='fr'?'je vous aime d’amour':'I love you with all my heart'));
@@ -186,7 +229,7 @@ try {
   await page.setViewportSize({width:1366,height:850});
   await page.locator('#enlarge-circuit').click();
   await capture('carte-en-grand');
-  await page.locator('#panel-actions button').click();
+  await page.getByRole('button',{name:'Fermer',exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await page.locator('#workshop').click();
   assert.ok(await page.locator('[data-kit=sprint]').isDisabled());
@@ -247,5 +290,5 @@ try {
   await page.locator('.bindings > button').click();
   assert.equal(await left.textContent(),'←');
   assert.deepEqual(errors,[]);
-  console.log('Eight driver and car pairs, J1/J2 galleries, circuit artwork, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
+  console.log('Eight driver and car pairs, J1/J2 galleries, circuit artwork and map browsing, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
 } finally { await browser.close(); }

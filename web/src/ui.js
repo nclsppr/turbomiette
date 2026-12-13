@@ -105,7 +105,7 @@ byId('hearts').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-expanded', String(!note.hidden));
   if (!note.hidden) note.scrollIntoView({block:'nearest'});
 });
-byId('enlarge-circuit').addEventListener('click', () => {
+byId('enlarge-circuit').addEventListener('click', openEvent => {
   const poster = byId('track-image');
   const map = new Image();
   map.src = poster.src;
@@ -124,7 +124,54 @@ byId('enlarge-circuit').addEventListener('click', () => {
   zoom.setAttribute('aria-label', 'Agrandir le circuit');
   zoom.setAttribute('aria-description', map.alt);
   zoom.append(map);
+  // Browsing never writes the garage selection, even on a locked cup itinerary.
+  const route = courses;
+  let index = route.findIndex(course => course.trackID === trackID);
   showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
+  // A tap or accessibility action may activate the button without giving it focus.
+  focusTrigger = openEvent.currentTarget;
+  if (index < 0 || route.length < 2) return; // The catalog may still be loading.
+
+  const caption = document.createElement('span');
+  caption.setAttribute('aria-live','polite');
+  caption.setAttribute('aria-atomic','true');
+  byId('panel-title').replaceChildren(caption);
+  function preview(step) {
+    index = (index + step + route.length) % route.length;
+    const course = route[index];
+    const position = document.createElement('small');
+    position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
+    caption.replaceChildren(position, tr(course.name));
+    zoom.setAttribute('aria-pressed','false');
+    map.src = circuitArtwork(course.id);
+    map.alt = tr(catalog.artworkDescriptions[course.id]);
+    zoom.setAttribute('aria-description', map.alt);
+    byId('panel-body').scrollTo(0,0);
+  }
+  function arrow(symbol, label, step) {
+    const button = makeButton(symbol, () => preview(step), 'map-step');
+    button.setAttribute('aria-label', tr(label));
+    button.title = tr(label);
+    return button;
+  }
+  const actions = byId('panel-actions');
+  const close = actions.firstElementChild;
+  close.textContent = '×';
+  close.setAttribute('aria-label',tr('Fermer'));
+  close.title = tr('Fermer');
+  actions.prepend(arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
+  preview(0);
+});
+panel.addEventListener('keydown', event => {
+  // Leave arrows to native panning while zoomed, and to the browser for shortcuts.
+  if (modalKind !== 'circuit' || event.defaultPrevented || event.isComposing ||
+      event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+      !['ArrowLeft','ArrowRight'].includes(event.key) || !panel.querySelector('.map-zoom[aria-pressed=false]')) return;
+  const button = panel.querySelectorAll('.map-step')[event.key === 'ArrowLeft' ? 0 : 1];
+  if (button) {
+    event.preventDefault();
+    button.click();
+  }
 });
 function config() {
   return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
@@ -159,6 +206,7 @@ function chooseTrack(id) {
   if (!course) return;
   trackID = id;
   previewCircuit(course, catalog.artworkDescriptions[course.id]);
+  byId('enlarge-circuit').setAttribute('aria-description',course.name);
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   campaign?.garage(config());
 }
@@ -204,6 +252,7 @@ function changeMode() {
     b.dataset.id = course.trackID;
     b.dataset.course = course.id;
     b.setAttribute('aria-label', course.name);
+    b.setAttribute('aria-description', catalog.artworkDescriptions[course.id]);
     const image = new Image();
     image.alt = '';
     image.src = circuitArtwork(course.id);

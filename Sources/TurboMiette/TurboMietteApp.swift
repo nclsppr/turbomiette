@@ -479,6 +479,7 @@ struct MainMenu: View {
                         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedTrack == index ? Palette.yellow : Palette.cyan, lineWidth: 2))
                     }.buttonStyle(.plain)
                         .accessibilityLabel(L(track.name))
+                        .accessibilityValue(L(track.artworkDescription))
                         .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
                         .accessibilityIdentifier("track-\(index)")
                         .disabled(raceMode.isCircuitCup)
@@ -491,7 +492,8 @@ struct MainMenu: View {
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.cyan.opacity(0.8), lineWidth: 3))
                         .overlay(alignment: .topTrailing) {
-                            TrackArtworkZoomButton(track: chosenTrack).padding(6)
+                            TrackArtworkZoomButton(track: chosenTrack, route: raceMode.isCircuitCup ? raceMode.itinerary : tracks)
+                                .padding(6)
                         }
                     HStack {
                         if !compact {
