@@ -18,6 +18,10 @@ REPORT = {"crashes": [{"namespace": "METAL", "code": 102, "exception": "EXC_CRAS
           "systemLog": {"available": True, "indicators": []}, "jetsam": []}
 INCIDENT = ("TurboMietteTV", 14010, "2026-12-12 22:32:23.518 +0000")
 LOG = f"TM_PROFILE_READY\n{BUNDLE}: 14010\n"
+COLD = ("TM_PROFILE track=breakfast phase=racing fps=28.37 p95_ms=48.61 "
+        "footprint_mib=180 thermal=0 p99_ms=533.34\n")
+WARM = COLD.replace("28.37", "51.85").replace("533.34", "55.08")
+LAST = WARM.replace("51.85", "48.29").replace("180", "-1")
 
 
 class TVTests(unittest.TestCase):
@@ -44,6 +48,7 @@ class TVTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.proof = Path(directory.name)
         self.cameras, self.deleted = [], []
+        self.now = 0
         outcomes = iter(outcomes)
 
         def launch(args, stdout, **kwargs):
@@ -51,11 +56,25 @@ class TVTests(unittest.TestCase):
             self.outcome = next(outcomes)
             self.captured = False
             text = LOG
-            if self.outcome not in ("missing", "xpc"):
-                text += tv["RACING"] + "fps=45\n"
+            if self.outcome == "stream":
+                self.pending = iter([WARM, LAST[:-1], "\n"])
+                self.console = stdout
+                text += COLD
+            elif self.outcome == "timeout":
+                text += COLD + WARM
+            elif self.outcome == "finishing":
+                text += COLD + WARM + LAST.replace("racing", "finishing") + LAST
+            elif self.outcome not in ("missing", "xpc"):
+                text += COLD + WARM + LAST
             stdout.write(text.encode())
             stdout.flush()
             return self
+
+        def sleep(seconds):
+            self.now += seconds
+            if self.outcome == "stream":
+                self.console.write(next(self.pending).encode())
+                self.console.flush()
 
         def simulate(args, **kwargs):
             if args[2] == "delete":
@@ -75,6 +94,7 @@ class TVTests(unittest.TestCase):
         with patch.dict(tv["main"].__globals__, PROOF=self.proof), \
              patch.dict(tv["diagnostics"], collect=collect), \
              patch("subprocess.Popen", side_effect=launch), patch("subprocess.run", side_effect=simulate), \
+             patch("time.monotonic", lambda: self.now), patch("time.sleep", sleep), \
              patch("subprocess.check_output", side_effect=DEVICES), redirect_stdout(io.StringIO()), \
              redirect_stderr(io.StringIO()):
             tv["main"]("tvOS", "AppleTV", "app", BUNDLE)
@@ -92,6 +112,44 @@ class TVTests(unittest.TestCase):
         self.assertEqual(self.deleted, DEVICES[:1])
         self.assertFalse((self.proof / "initial").exists())
 
+    def test_wait_for_two_complete_warm_windows_per_view(self):
+        self.exercise(["stream", "stream"])
+        self.assertEqual(self.now, 6)
+        for camera in ("overview", "cockpit"):
+            result = json.loads((self.proof / f"{camera}-profile.json").read_text())
+            self.assertEqual(result["camera"], camera)
+            self.assertEqual((result["runtime"], result["model"]), ("tvOS", "AppleTV"))
+            self.assertEqual(result["targetWindowSeconds"], 10)
+            windows = result["windows"]
+            self.assertEqual([row["period"] for row in windows], ["startup", "warm", "warm"])
+            self.assertEqual([row["fps"] for row in windows], [28.37, 51.85, 48.29])
+            self.assertEqual(windows[0]["p99_ms"], 533.34)
+            self.assertEqual(windows[1]["p95_ms"], 48.61)
+            self.assertIsNone(windows[2]["footprint_mib"])
+
+    def test_transition_from_countdown_is_not_a_warm_window(self):
+        rows = tv["scene_windows"](LOG + COLD.replace("racing", "countdown") + COLD + WARM)
+        self.assertEqual([row["period"] for row in rows], ["startup", "transition", "warm"])
+
+    def test_reject_incomplete_or_unrelated_samples(self):
+        for invalid in (COLD.replace("breakfast", "sandbox-square"), COLD.replace("28.37", "0.00"),
+                        COLD.replace("533.34", "1.00"), COLD.split(" p99")[0] + "\n",
+                        COLD.replace("racing", "countdown"), "TM_PROFILE_READY\n"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                tv["scene_windows"](LOG + COLD + invalid + WARM + LAST)
+        with self.assertRaises(ValueError):
+            tv["scene_windows"](COLD + WARM + LAST)
+
+    def test_never_pass_with_one_warm_sample_or_another_round(self):
+        for outcome in ("timeout", "finishing"):
+            with self.subTest(outcome=outcome):
+                with self.assertRaises(SystemExit):
+                    self.exercise([outcome, "pass"])
+                self.assertEqual(self.now, 240 if outcome == "timeout" else 0)
+                self.assertFalse((self.proof / "overview-profile.json").exists())
+                self.assertTrue((self.proof / "cockpit-profile.json").exists())
+                self.assertEqual(self.deleted, DEVICES[:1])
+
     def test_restart_both_views_and_preserve_evidence(self):
         self.exercise(["pass", "xpc", "pass", "pass"])
         self.assertEqual(self.cameras, [(d, c) for d in DEVICES for c in ("--overview", "--cockpit")])
@@ -99,6 +157,8 @@ class TVTests(unittest.TestCase):
         report = json.loads((self.proof / "initial/diagnostic.json").read_text())
         self.assertEqual(report.pop("capture")["camera"], "cockpit")
         self.assertEqual(report, REPORT)
+        self.assertTrue((self.proof / "initial/overview-profile.json").is_file())
+        self.assertFalse((self.proof / "initial/cockpit-profile.json").exists())
         for camera in ["overview", "cockpit"]:
             self.assertEqual((self.proof / f"initial/{camera}.png").read_text(), DEVICES[0])
             self.assertEqual((self.proof / f"{camera}.png").read_text(), DEVICES[1])
@@ -126,6 +186,7 @@ class TVTests(unittest.TestCase):
                     self.exercise([outcome, "pass"])
                 self.assertEqual(self.deleted, DEVICES[:1])
                 self.assertTrue((self.proof / "cockpit.png").is_file())
+                self.assertFalse((self.proof / "overview-profile.json").exists())
                 proof = json.loads((self.proof / "diagnostic.json").read_text())["capture"]
                 self.assertEqual(proof["camera"], "overview")
                 self.assertTrue(proof["racing"])
