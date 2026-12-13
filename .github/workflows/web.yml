@@ -77,6 +77,8 @@ jobs:
           .build/career/check
       - name: Compare native and browser race replays
         run: npm --prefix web test
+      - name: Compare native and browser wheel inserts on all eight cars
+        run: node web/scripts/test-wheel-art.mjs --swift
       - name: Verify two-player races and Grand Prix saves
         run: |
           node web/scripts/test-duel.mjs
