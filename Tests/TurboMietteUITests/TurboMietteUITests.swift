@@ -269,7 +269,7 @@ final class TurboMietteUITests: XCTestCase {
             tap("pauseCameraButton", in: app)
             XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
             tap("resumeButton", in: app)
-            XCTAssertTrue(camera.waitForExistence(timeout: 5), track)
+            XCTAssertTrue(camera.waitForExistence(timeout: 5), "Camera missing after resume")
             XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             XCTAssertFalse(map.exists, track)
             tap("cameraModeButton", in: app)

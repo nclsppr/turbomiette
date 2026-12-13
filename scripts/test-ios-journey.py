@@ -32,7 +32,7 @@ SNAPSHOT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]
     t =   142.62s Find the "resumeButton" Button
     t =   145.26s Requesting snapshot of accessibility hierarchy for app with pid 13637
 UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to determine hittability of "resumeButton" Button: Activation point invalid and no suggested hit points based on element frame"""
-TEST_START = datetime.now() - timedelta(minutes=2)
+TEST_START = datetime.now() - timedelta(minutes=3)
 RESUME_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
     t =     0.04s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
     t =     1.86s     Launch fr.pieper.turbomiette
@@ -57,6 +57,28 @@ def resume_capture(seconds):
     start = TEST_START.astimezone(timezone.utc)
     return (start + timedelta(seconds=seconds)).strftime("%Y-%m-%d %H:%M:%S.%f %z")
 
+
+CAMERA_WAIT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
+    t =     0.05s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     5.12s Launch fr.pieper.turbomiette
+    t =    93.41s Terminate fr.pieper.turbomiette:13500
+    t =    96.50s Launch fr.pieper.turbomiette
+    t =   131.84s Waiting 5.0s for "cameraModeButton" Button to exist
+    t =   142.62s Tap "pauseCameraButton" Button
+    t =   147.20s Tap "resumeButton" Button
+    t =   147.20s     Wait for fr.pieper.turbomiette to idle
+    t =   147.26s     Find the "resumeButton" Button
+    t =   147.71s     Check for interrupting elements affecting "resumeButton" Button
+    t =   147.95s     Synthesize event
+    t =   148.46s     Wait for fr.pieper.turbomiette to idle
+    t =   148.51s Unable to monitor event loop
+    t =   148.54s Unable to monitor animations
+    t =   148.60s Waiting 5.0s for "cameraModeButton" Button to exist
+    t =   149.64s     Checking existence of `"cameraModeButton" Button`
+    t =   150.35s Interface orientation changed to Portrait
+    t =   151.75s     Checking existence of `"cameraModeButton" Button` (retry 1)
+    t =   154.94s Collecting debug information to assist test failure triage
+UITests.swift:271: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : XCTAssertTrue failed - Camera missing after resume"""
 
 PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
     t =   0.87s Launch fr.pieper.turbomiette
@@ -174,6 +196,38 @@ class JourneyTests(unittest.TestCase):
         self.play()
         self.assertEqual(len(self.attempts), 2)
         self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_interrupted_camera_return_on_second_track(self, _):
+        self.test, self.log = CAMERAS, CAMERA_WAIT_LOG
+        self.app_log = APP_LINE.replace("13637", "13500") + "\n" + APP_LINE
+        self.crash["captureTime"] = resume_capture(148.5)
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_camera_wait_rejects_ambiguous_app_stream(self, _):
+        self.test, self.log = CAMERAS, CAMERA_WAIT_LOG
+        self.app_log = APP_LINE.replace("13637", "13501") + "\n" + APP_LINE
+        self.crash["captureTime"] = resume_capture(148.5)
+        self.reject()
+
+    def test_camera_wait_requires_interruption_during_resume(self):
+        matches = check["matches_xctest_failure"]
+        for before, after in [("Unable to monitor animations", "Tap something else"),
+                              ("Unable to monitor event loop", "Capturing element debug description"),
+                              ("Terminate fr.pieper.turbomiette:13500", "Other operation"),
+                              ("Tap \"resumeButton\"", "Tap \"quitButton\""),
+                              ("cameraModeButton", "pauseButton"),
+                              ("Interface orientation changed to Portrait", "Swipe up"),
+                              ("Camera missing after resume", "other failure")]:
+            with self.subTest(before=before):
+                self.assertFalse(matches(CAMERAS, CAMERA_WAIT_LOG.replace(before, after),
+                                         13637, 13637, resume_capture(148.5)))
+        for pid, app, stamp in [(13500, 13500, 148.5), (13637, None, 148.5), (13637, 13500, 148.5),
+                                (13637, 13637, 147), (13637, 13637, 150)]:
+            self.assertFalse(matches(CAMERAS, CAMERA_WAIT_LOG, pid, app, resume_capture(stamp)))
 
     def test_resume_assertion_alone_is_fatal(self):
         self.test, self.log, self.app_log = CAMERAS, RESUME_LOG, APP_LINE
