@@ -16,6 +16,7 @@ blender_job() {
     blender -b --factory-startup --threads 2 --python-exit-code 1 -P "scripts/studio3d/$source.py" -- "$@"
 }
 blender_job test_contacts
+blender_job test_breakfast
 for source in drivers van pampy fir pond skates parcels plush nursery picnic pinecone sandbox garage bakery breakfast_details bedroom_details garage_details kitchen_furniture bicycle rails \
               kitchen_walls bedroom_walls workshop_walls park_edge forest_edge winter_edge \
               park_grove forest_grove winter_cottage; do

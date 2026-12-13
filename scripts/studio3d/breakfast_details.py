@@ -41,9 +41,9 @@ class Table(Set):
     def tile(self, mat, vertices):
         super().tile(mat, [self.origin+self.transform @ p for p in vertices])
 
-    def loft(self, mat, sections, closed=False):
+    def loft(self, mat, sections, closed=False, paint=()):
         super().loft(mat, [[self.origin+self.transform @ Vector(p) for p in row]
-                           for row in sections], closed)
+                           for row in sections], closed, paint)
 
 
 table = Table("breakfast-details")
@@ -56,7 +56,8 @@ def radial(t):
 def petal(mat, origin, tip, breadth, normal, thickness, curl=0):
     """Tapered brush strokes, also used to stitch the leaves on the napkin."""
     across = normal.cross(tip-origin).normalized()
-    table.loft(mat, [[origin]] + [
+    surface = table.canopy if mat == foam else table.loft
+    surface(mat, [[origin]] + [
         ring(origin.lerp(tip, t)+across*curl*q, across*breadth*q, normal*thickness*q, 6)
         for t, q in [(.13, .36), (.31, .72), (.49, .96), (.61, 1),
                      (.79, .84), (.91, .53)]]+[[tip]])
@@ -89,7 +90,7 @@ def coffee():
     p = drink+Y*123
     heart = [p+Vector((-83*sin(a)**3, 64*cos(a)-22*cos(2*a)-9*cos(3*a)-3*cos(4*a), 0))
              for a in angles(24)]
-    table.loft(foam, [[p-Z*3], [q-Z for q in heart], [q+Z*5 for q in heart], [p+Z*7]])
+    table.canopy(foam, [[p-Z*3], [q-Z for q in heart], [q+Z*5 for q in heart], [p+Z*7]])
     bubbles(53, 17)
 
 
@@ -103,7 +104,7 @@ def tea():
         outline = [(19, -.19), (119, -.365), (134, -.31), (137, 0), (133, .32),
                    (121, .36), (20, .17)]
         center = p+radial(a)*80
-        table.loft(lemon, [[center+Z*21]]+
+        table.canopy(lemon, [[center+Z*21]]+
                    [[p+radial(a+t)*r+Z*h for r, t in outline] for h in (22, 28)]+[[center+Z*33]])
         table.bead(rind, p+radial(a+.12)*103+Z*30, (6, 4, 3), 5, 3)
     bubbles(23, 12)
@@ -119,7 +120,8 @@ def tea():
     p = Vector((-136, -362, 332))
     shape = [(-97, -133), (97, -133), (97, 81), (48, 133), (-48, 133), (-97, 81)]
     for color, scale, h in [(crema, 1, 8), (pine, .915, 13)]:
-        table.loft(color, [[p]]+[[p+(u*x+v*z)*scale+n*d for x, z in shape]
+        surface = table.canopy if color == pine else table.loft
+        surface(color, [[p]]+[[p+(u*x+v*z)*scale+n*d for x, z in shape]
                                  for d in (h-6, h)]+[[p+n*h]])
     table.lathe(brass, p+v*88+n*13, [(8, 0), (17, 0), (16, 5), (9, 6)], 12, n, True)
     petal(leaf, p-v*45-u*29+n*14, p+v*48+u*58+n*14, 33, n, 4, 17)
@@ -143,7 +145,7 @@ def butter_curl():
         up = Vector((a[1]-b[1], 0, b[0]-a[0])).normalized()
         c = Vector((x, -41+19*sin(.27*i), z))
         sections.append([c+Y*w+up*h for w, h in soft_rectangle(168, 12, 9.5, 1)])
-    table.loft(yellow, [[Vector((-342, -41, 282))]]+sections+[[sum(sections[-1], Vector())/8]])
+    table.canopy(yellow, [[Vector((-342, -41, 282))]]+sections+[[sum(sections[-1], Vector())/8]])
     for offset in (-.72, -.32, .16, .64):
         table.cord(butter, [(x, -41+offset*168+19*sin(.27*i), z+10)
                             for i, (x, z) in enumerate(profile[:6])], 5, 5)
@@ -209,7 +211,7 @@ def napkin():
     # on the pastry. Its pointed body and three leaves use raised stitches.
     # Leave the tipped jar and its separate lid in KitchenScene unobstructed.
     p = Vector((34, -252, 18))
-    table.loft(silk, [[p-Y*94]] +
+    table.canopy(silk, [[p-Y*94]] +
                [ring(p+Y*y, X*w, -Z*h, 12) for y, w, h in
                 [(-71, 23, 4), (-24, 49, 5), (19, 57, 6), (52, 48, 5), (64, 34, 4)]]+
                [[p+Y*67]])
@@ -259,7 +261,7 @@ def jam_lid():
     # A tapered berry angled on its side, with raised seeds and a calyx.
     u, v = radial(-.39), radial(pi/2-.39)
     p = Z*56-v*16
-    table.loft(syrup, [[p-v*111]] + [
+    table.canopy(syrup, [[p-v*111]] + [
         ring(p+v*y, u*w, -Z*h, 20) for y, w, h in
         [(-103, 24, 8), (-60, 64, 20), (4, 92, 30), (46, 90, 27),
          (78, 65, 18), (86, 29, 9)]] + [[p+v*89]])
