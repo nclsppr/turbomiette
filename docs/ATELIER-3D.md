@@ -1,6 +1,6 @@
 # Turbo Miette · Les miniatures en course
 
-Le jeu utilise 34 ensembles Blender, dont huit équipages. Le catalogue comprend aussi treize textures de terrain et de glace, quatre repères de porte et deux anneaux de secours. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
+Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend aussi treize textures de terrain et de glace, quatre repères de porte et deux anneaux de secours. Chaque assemblage a deux sorties issues du même maillage. Le web charge un GLB compacté avec Meshopt. RealityKit charge un USDZ depuis le dossier Studio de l'application. Les bases existantes restent disponibles en cas d'échec. Les scripts et le [manifeste](../Resources/Art/Studio/manifest.json) permettent de régénérer et de vérifier les ressources.
 
 ## Ce qui change en piste
 
@@ -164,7 +164,24 @@ Le [cadrage partagé](../Sources/TurboMietteCore/RaceCameraFraming.swift) du Web
 
 En local, les deux versions WASM ont donné les mêmes 72 podiums et les mêmes états de course sur 20 286 pas, à l’exception de 186 cadrages. Ce contrôle utilise les six circuits, trois formats, deux graines et les deux réglages de mouvement. Les 5 cas de recouvrement ou de sortie constatés en mode calme sur la graine 27 ont disparu sur les six formats contrôlés. Les essais sur appareils Apple restent à faire.
 
-Pour la suite, les vues à hauteur de pilote montrent surtout le haut très droit des dossiers de chaise et la fenêtre pâle au-dessus du meuble de cuisine. Les flancs des pneus du vélo restent lisses malgré les rayons et les catadioptres. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
+### Autour de la table et dans le garage
+
+Les deux nouveaux ensembles restent visibles dans les deux caméras, indépendamment des accessoires muraux de la vue pilote. Les exports GLB et USDZ sont reproductibles avec les outils ci-dessous.
+
+- `kitchen-furniture` ajoute un verger en papier découpé derrière les rideaux, un pot de basilic, des casseroles en cuivre, une manique, le pain dans le four et les aimants du réfrigérateur. Les six dossiers cintrés portent des médaillons de fruits assortis aux assises. Le tout représente 23 380 triangles.
+- `bicycle` donne du relief aux deux pneus et aux jantes du vélo. Les valves, les rayons croisés, les leviers, les câbles et le pédalier suivent le cadre existant. Le lot représente 16 534 triangles.
+- Le [test des maillages livrés](../web/scripts/test-room-details.mjs) décode les GLB compressés. Il vérifie que le mobilier reste hors de la piste, que les dossiers proches laissent voir la table, que les pneus touchent le sol dans le volume prévu et que les deux bandes de roulement ont chacune 48 crampons. Pour inspecter les pièces, lancer `node scripts/studio3d/inspect.mjs jardin fenetre plan chaise dossier magnet four cuivre velo roue profil pneu`.
+- Sur les 23 vues Web légères comparées à `3138059`, les positions du premier pilote restent identiques. L’écart maximal est de deux appels de dessin. Les pics de 250 appels et 424 200 triangles restent sous les plafonds de 300 et 500 000. Les ressources de la cuisine occupent 3 957 994 octets et celles du garage 3 281 189 octets, sous les 4 Mio par décor.
+
+### Pendant le chargement sur le Web
+
+Le [dernier contrôle Safari avant cette passe](https://github.com/nclsppr/turbomiette/actions/runs/49047085185) a relevé 21,485 s entre le clic et la grille. Cette mesure isolée inclut le réseau et le premier rendu. Les décors complémentaires et l’éclairage démarrent désormais dès le premier fragment du modèle de la piste. Le [test du chargement](../web/scripts/test-track-loading.mjs) vérifie les six listes de ressources, les réponses en cache, les erreurs et la libération des ressources arrivées en retard.
+
+En local, sur trois chargements par variante avec les mêmes 64 URL et une latence simulée sur le bois, les murs et la lumière, la médiane du chargement de la scène de cuisine passe de 1 260 à 835 ms sous Chromium et de 1 055 à 894 ms sous WebKit Linux. Cette mesure s’arrête avant la première image. Pour suivre le délai complet en production, comparer plusieurs exécutions du contrôle Safari.
+
+La carte de départ reprend l’illustration du circuit ou de la spéciale et le ou les pilotes de la manche. Les chronos et les commandes attendent la grille. Pause reste disponible. Le [contrôle des interruptions](../web/scripts/qualify-resilience.mjs) ralentit la deuxième manche, vérifie la carte et demande une pause avant le décompte. Les essais locaux couvrent aussi six formats en français et en anglais sous Chromium et WebKit Linux.
+
+Pour la suite, examiner les détails du bord du bac à sable et les raccords des matériaux en vue pilote dans les trois spéciales. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
 ## Reproduire les exports
 

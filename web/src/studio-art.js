@@ -140,7 +140,8 @@ export async function installStudio(root, path, track, loader, textures, base = 
   };
   switch (id) {
     case 'breakfast': {
-      const pastries = await Promise.all([model('croissant'),model('tartine'),details('breakfast-details'),walls('kitchen-walls')]);
+      const pastries = await Promise.all([model('croissant'),model('tartine'),
+        details('breakfast-details'),walls('kitchen-walls'),details('kitchen-furniture')]);
       for (const [i,key] of ['big-plate','second-plate'].entries()) {
         const p = props?.find(prop=>prop.id===key);
         if (p) place(root,pastries[i],key+'-pastry',p.x/800,(.005+p.width*.00014)/units,p.y/800);
@@ -148,7 +149,7 @@ export async function installStudio(root, path, track, loader, textures, base = 
       break;
     }
     case 'garage-workshop': {
-      const [tools] = await Promise.all([model('garage'),details('garage-details'),walls('workshop-walls')]);
+      const [tools] = await Promise.all([model('garage'),details('garage-details'),walls('workshop-walls'),details('bicycle')]);
       place(root,tools,'Workshop tools',2.30,.90,3.97);
       break;
     }

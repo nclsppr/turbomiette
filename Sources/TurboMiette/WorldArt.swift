@@ -53,6 +53,7 @@ enum WorldArt {
         let width = Float(track.size.x) * 0.01
         let depth = Float(track.size.y) * 0.01
         StudioAsset.addDetails("breakfast-details", to: world)
+        StudioAsset.addDetails("kitchen-furniture", to: world)
         addKitchenFloor(to: world, tableWidth: width, tableDepth: depth)
         // Construct the actual tabletop around each void: the bridge is not
         // painted on a continuous surface, and a falling car can pass through.

@@ -18,6 +18,21 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  dos:{track:'breakfast',eye:[4.48,.29,-1.7],target:[4.48,.13,4.55],fov:42},
+  chaise:{track:'breakfast',eye:[.14,2.15,-7.65],target:[4.48,-1.49,-11.75],fov:47},
+  dossier:{track:'breakfast',eye:[4.3,.29,-7.5],target:[4.48,.13,-13.3],fov:44},
+  placard:{track:'breakfast',eye:[12.36,.27,-7.25],target:[9.8,3.2,-21],fov:45},
+  plan:{track:'breakfast',eye:[9.84,8.47,-6.25],target:[9.8,2.65,-22],fov:59},
+  frigo:{track:'breakfast',eye:[1.2,.26,-8.0],target:[-5.95,2.6,-21],fov:56},
+  roue:{track:'garage-workshop',eye:[24.0,.29,-21.85],target:[29.52,2.44,-24.8],fov:52},
+  pneu:{track:'garage-workshop',eye:[27.2,.28,-21.48],target:[29.52,1.33,-24.8],fov:53},
+
+  fenetre:{track:'breakfast',eye:[4.25,8.68,-13.9],target:[2,8.8,-24.3],fov:42},
+  jardin:{track:'breakfast',eye:[.6,2.9,-5.9],target:[1.8,7.38,-23.6],fov:45},
+  cuivre:{track:'breakfast',eye:[12.1,5.31,-15.22],target:[13.2,5.05,-24.45],fov:44},
+  magnet:{track:'breakfast',eye:[-2,3,-12.4],target:[-6.01,3.41,-20.36],fov:47},
+  four:{track:'breakfast',eye:[16.4,1.2,-13.75],target:[12.23,-.83,-20.65],fov:49},
+  profil:{track:'garage-workshop',eye:[22,3.67,-29.9],target:[29.52,3.15,-31.86],fov:46},
   lola: {driver:'lola', eye:[.92,.56,-1.15], target:[0,.168,0], fov:23.5},
   papi: {driver:'papi', eye:[1.15,.49,-.95], target:[0,.15,0], fov:22.3},
   virage: {track:garden, eye:[30,19,4.5], target:[18.9,4.7,-12.1], fov:31.7},
@@ -125,8 +140,8 @@ async function capture({driver,track='breakfast',eye,target,fov,span,width,heigh
     const required = driver ? ['Crew-'+driver] : {
       'christmas-garden':['christmas-fir','ribbon-parcel','square-parcel','Skating pond','Snow bank','Skates'],
       'unicorn-bedroom':['bed-unicorn','floor-unicorn','Toy train','rails','bedroom-details'],
-      'garage-workshop':['Workshop tools','garage-details'],
-      breakfast:['big-plate-pastry','second-plate-pastry','breakfast-details'],
+      'garage-workshop':['Workshop tools','garage-details','bicycle'],
+      breakfast:['big-plate-pastry','second-plate-pastry','breakfast-details','kitchen-furniture'],
       'sandbox-square':['sand-bucket','park-edge','park-grove'],
       'forest-picnic':['picnic-basket','pinecone-east','pinecone-west','forest-edge','forest-grove']
     }[track] ?? [];

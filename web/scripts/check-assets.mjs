@@ -1,3 +1,4 @@
+import { decor } from '../src/track-decor.js';
 import './check-track-art.mjs';
 import './check-model-uv.mjs';
 import {lightAtlas} from '../src/light-rig.js';
@@ -33,16 +34,6 @@ for (const {id,source,imageset,sha256} of crews) {
 const studio = new URL('studio/',local);
 const native = new URL('../../Resources/Studio/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('../../Resources/Art/Studio/manifest.json',import.meta.url)));
-const terrain = name => ['color','normal','roughness'].map(layer=>name+'-'+layer+'.jpg');
-const decor = {
-  breakfast:['croissant.glb','tartine.glb','breakfast-details.glb','kitchen-walls.glb'],
-  'garage-workshop':['garage.glb','garage-details.glb','workshop-walls.glb'],
-  'unicorn-bedroom':['plush.glb','nursery.glb','bedroom-details.glb','rails.glb','bedroom-walls.glb'],
-  'sandbox-square':['sandbox.glb','park-edge.glb','park-grove.glb', ...terrain('sand')],
-  'forest-picnic':['picnic.glb','pinecone.glb','forest-edge.glb','forest-grove.glb', ...terrain('forest')],
-  'christmas-garden':['fir.glb','ribbon.glb','square.glb','skates.glb','pond.glb','winter-edge.glb','winter-cottage.glb',
-    ...terrain('snow'),'ice-color.png','ice-normal.jpg','pond-color.png','pond-normal.jpg']
-};
 const fallbackNodes = {
   'unicorn-bedroom':['LegacyBedUnicorn','LegacyFloorUnicorn'],
   'sandbox-square':['LegacySandbox','LegacyGrove','StudioSandGround','StudioSandBase'],
