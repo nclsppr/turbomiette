@@ -353,10 +353,16 @@ function renderState(s) {
   const camera = byId('camera');
   if (s.cockpitUnavailable) {
     selectedCamera = 'overhead';
-    camera.textContent = 'Réessayer';
-    camera.title = 'Vue pilote indisponible. Réessayer.';
+    // Expose the visible retry action to voice control and screen readers.
+    // Leave its translated text intact while the fallback stays active.
+    if (!camera.title) {
+      camera.textContent = 'Réessayer';
+      camera.removeAttribute('aria-label');
+      camera.title = 'Vue pilote indisponible. Réessayer.';
+    }
   } else if (camera.title) {
     camera.textContent = 'Vue';
+    camera.setAttribute('aria-label', 'Changer de caméra');
     camera.removeAttribute('title');
   }
   renderHud(s,0);

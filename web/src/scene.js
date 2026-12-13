@@ -400,7 +400,7 @@ export async function makeRaceRenderer(canvas) {
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
     const livery = kitColors(state.racers[0].bodyKit);
-    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery),
+    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile),
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
@@ -433,7 +433,7 @@ export async function makeRaceRenderer(canvas) {
         await simplifyModel(gltf.scene,quality.light);
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
-        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene, race.livery); perspective.add(gltf.scene);
+        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene, race.livery, quality.light); perspective.add(gltf.scene);
       }).catch(() => {
         if (current !== race || mode !== 'cockpit') return;
         mode = 'overhead';

@@ -36,6 +36,11 @@ function checkClearance(scene,id) {
   });
 }
 
+export const paintChartCounts={
+  'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
+  fir:6,'winter-edge':9
+};
+
 // Apply the quantised GLB texture transform before checking every
 // triangle. Its three corners must sample a single paint swatch.
 function checkPaintUV(scene,b,id) {
@@ -45,10 +50,9 @@ function checkPaintUV(scene,b,id) {
   const image=doc.bufferViews[doc.images[source].bufferView];
   const width=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+16);
   const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
-  const canopies={
-    'park-edge.glb':5,'park-grove.glb':6,'forest-edge.glb':6,'forest-grove.glb':15
-  }[id];
-  const patterns=new Set();
+  const canopies=paintChartCounts[id.slice(0,-4)];
+  const patterns=new Set(), enamel=new Set(), foliage=new Set();
+  let enamelFaces=0;
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
@@ -62,12 +66,14 @@ function checkPaintUV(scene,b,id) {
       pos.x*=width;
       pos.y*=height;
       if (canopies && pos.y>=64) {
-        assert.equal(n.material.name,'Soft');
+        const ornament=id==='fir.glb' && n.material.name==='Metal';
+        if(!ornament) assert.equal(n.material.name,'Soft');
         const x=pos.x%128, y=pos.y%64;
         assert(pos.x<width && pos.y<height && x>=3.99 && x<=124.01 && y>=2.99 && y<=61.01,
           id+' canopy tile guard');
         const tile=(width/128)*(Math.floor(pos.y/64)-1)+Math.floor(pos.x/128);
         patterns.add(tile);
+        (ornament ? enamel : foliage).add(tile);
         cells[i]=0x8000+tile;
         azimuth[i]=x;
         continue;
@@ -81,16 +87,25 @@ function checkPaintUV(scene,b,id) {
     for(let i=0;i<index.count;i+=3) {
       const a=cells[index.getX(i)];
       if (a>=0x8000) {
-        // One face spans at most a fifth of a turn, including a pole.
+        // The smallest fir shoots are triangular in section, ornaments
+        // have nine facets. No face can cross the longitude cut.
+        const metal=n.material.name==='Metal';
+        const sides=metal?9:id==='fir.glb'?4:id==='winter-edge.glb'?3:5;
+        if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
-        assert(Math.max(...u)-Math.min(...u)<=24.02,id+' crossed canopy seam');
+        assert(Math.max(...u)-Math.min(...u)<=120/sides+.02,id+' crossed canopy seam');
       }
       assert.ok(a===cells[index.getX(i+1)] && a===cells[index.getX(i+2)],id+' mixed swatches');
     }
   });
   assert.ok(gradient,id+' missing contact shading');
+  if(id==='fir.glb') {
+    assert.equal(foliage.size,3,'three painted fir greens');
+    assert.equal(enamel.size,3,'three painted ornament colours');
+    assert.equal(enamelFaces,24*9*10,'24 complete ornaments');
+  }
   if (canopies) {
-    assert.deepEqual(patterns,new Set(Array.from({length:canopies},(_,i)=>i)),id+' missing foliage patterns');
+    assert.deepEqual(patterns,new Set(Array.from({length:canopies},(_,i)=>i)),id+' missing paint patterns');
   }
 }
 

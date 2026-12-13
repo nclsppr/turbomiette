@@ -1,7 +1,7 @@
 """Cockpit trim and enamel illustrations for the workshop. Absolute Core mm."""
 import sys
 from pathlib import Path
-from math import cos, sin, tau
+from math import cos, sin, tan, tau
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, soft_rectangle
@@ -56,7 +56,7 @@ class Wall:
         parts.lathe(mat, self.point(x,z,d), profile, n, self.normal)
 
     def screw(self, x, z, d):
-        self.knob(chrome, x, z, d, [(8,0),(8,3),(6,5),(0,5)], 8)
+        self.knob(chrome, x, z, d, [(8,0),(8,3),(6,5),(0,5)], 6)
         self.paint(navy, x, z, d+6, 8, 2)
 
     def tube(self, mat, path, depth, radius, steps=8):
@@ -131,6 +131,41 @@ flying_wheel(north,2300,416)
 grille(north,1540,400)
 grille(north,3060,400)
 
+# Screen print one diagonal sweep across all thirteen ribs. Keep the
+# gaps and bevels clear so that it still reads as a heater from the side.
+def racing_stripe(x):
+    for low, high, color in [(-71,-56,navy),(-49,-23,coral),(-23,6,amber),
+                             (6,24,lemon),(31,66,denim)]:
+        north.shape(color,100,[(u,520 + .23*(u-435) + v)
+                               for u,v in [(x-23,low),(x+23,low),(x+23,high),(x-23,high)]])
+
+
+def spanner_badge(w,x,z):
+    # Brass trim and four slotted rivets hold a pressed enamel roundel.
+    w.knob(navy,x,z,98,[(133,0),(133,9),(130,13),(0,13)],36)
+    w.knob(brass,x,z,110,[(126,0),(126,8),(122,11),(0,11)],36)
+    w.disk(cream,x,z,122,115,36)
+    w.disk(blue,x,z,123,109,36)
+    w.disk(navy,x,z,124,97,36)
+    for i in (-1,1):
+        for j in (-1,1):
+            w.screw(x+74*i,z+74*j,124)
+
+    # A combination spanner with a punched hex socket and an open jaw.
+    def at(u,v):
+        return x + .8*u - .6*v, z + .6*u + .8*v
+    outline = [(-65,-19),(-48,-13),(25,-13),(41,-26),(62,-30),(80,-18),
+               (54,-18),(44,-6),(48,11),(59,17),(79,17),(67,26),(46,29),
+               (26,13),(-48,13),(-65,19)]
+    w.shape(cream,126,[at(*p) for p in outline])
+    w.disk(cream,*at(-60,0),127,24,18)
+    w.disk(navy,*at(-60,0),128,14,6)
+    w.shape(sky,128,[at(-33,-5),at(26,-5),at(33,3),at(-29,3)])
+    for u,v,r in [(46,-48,14),(-43,49,11),(-61,31,6)]:
+        w.shape(lemon,126,[(x+u+rx*r,z+v+ry*r) for rx,ry in [
+            (0,-1.25),(.25,-.25),(1,0),(.25,.25),(0,1.25),(-.25,.25),(-1,0),(-.25,-.25)]])
+
+
 # Ribbed enamel heater below the high workshop window.
 for z in (286, 705):
     north.panel(pewter,610,z,0,54,834,71,22)
@@ -139,10 +174,17 @@ for i in range(13):
     north.panel(0xB1BFC3,x,500,18,85,59,509,27)
     north.panel(0xE6DFCE,x,500,83,98,53,492,23)
     north.paint(cream,x-12,500,99,9,440,4)
+    racing_stripe(x)
+spanner_badge(north,425,541)
 north.tube(pewter,[(1040,705),(1080,705),(1094,692),(1094,80),(1094,0)],36,12)
 north.knob(chrome,1094,705,10,[(34,0),(34,48),(26,60),(0,60)])
 north.knob(coral,1094,705,68,[(29,0),(29,10),(25,16),(0,16)])
 north.paint(cream,1094,720,86,5,12)
+north.knob(brass,1094,705,51,[(36,0),(36,10),(29,14),(0,14)],8)
+north.panel(chrome,1094,396,0,56,57,29,7)
+north.screw(1094,396,56)
+north.tube(pewter,[(993,286),(1058,286),(1084,270),(1094,244)],36,12)
+north.knob(brass,1094,247,16,[(22,0),(22,40),(15,44),(0,44)],8)
 
 # Embossed sections, paired hinges and pull handles on the existing door.
 for x in (670,1630):
@@ -170,12 +212,16 @@ cx, cz = 3330, 580
 west.knob(navy,cx,cz,0,[(302,0),(302,28),(290,36),(0,36)],40)
 west.knob(pewter,cx,cz,35,[(204,0),(204,35),(0,35)],32)
 for i in range(4):
-    path = [(cx+(201+i*23)*cos(a),cz+(201+i*23)*sin(a)) for a in angles(48)]
+    path = [(cx+(201+i*23)*cos(a),cz+(201+i*23)*sin(a)) for a in angles(40)]
     parts.cord(coral, [west.point(x,z,72) for x,z in path],13,8,west.normal,True)
 west.tube(coral,[(cx+268,cz+40),(cx+282,cz-79),(3655,366),
                  (3688,300),(3740,272),(3790,275),(3840,310),(3865,421)],72,13)
 parts.lathe(brass,west.point(3865,415,72),
             [(14,0),(20,13),(20,37),(12,37),(12,62),(0,62)],12)
+# Wall clip for the brass coupler at the free end.
+west.panel(navy,3865,443,0,16,74,108,10)
+west.screw(3865,478,16)
+west.panel(pewter,3865,439,16,56,51,22)
 west.knob(denim,cx,cz,70,[(191,0),(191,26),(185,31),(0,31)],36)
 west.disk(cream,cx,cz,103,166)
 west.disk(blue,cx,cz,105,147)
@@ -185,6 +231,64 @@ for a in angles(6):
     west.disk(navy,x,z,108,21,12)
 west.knob(chrome,cx,cz,106,[(58,0),(58,17),(54,22),(0,22)])
 west.knob(amber,cx,cz,128,[(35,0),(35,13),(29,17),(0,17)],8)
+
+# Narrow wall shelf beyond the hose reel. The lower brackets leave the
+# driving surface clear, and the tins are turned around vertical axes.
+def tin_label(w, center, r, icon):
+    # Match the tin's 14 facets exactly, including the two seams either
+    # side of the label. The decals bend around the wall of the cylinder.
+    def at(u, v, inset):
+        d = r - inset
+        return center + w.right*u + w.normal*(d - abs(u)*tan(tau/28)) + Z*v
+
+    for a,b,color in [(-16,0,amber),(0,15,lemon)]:
+        def band(v):
+            arc = [i*tau/14 for i in range(-3,4)]
+            return [center+(w.right*sin(t)+w.normal*cos(t))*(r-3)
+                    + Z*(v+14*sin(t)) for t in arc]
+        base,top = band(a),band(b)
+        for i in range(len(base)-1):
+            parts.tile(color,[base[i],base[i+1],top[i+1],top[i]])
+
+    # Cream border, dark blue field and a small identifying pictogram.
+    def rim(radius,inset):
+        return [at(radius*cos(t),radius*sin(t),inset) for t in angles(16)]
+    parts.loft(cream,[rim(24,1.5),rim(20,1.5)])
+    parts.loft(navy,[rim(20,1.5),[at(0,0,1.5)]])
+    # Split each pictogram at the front ridge. A single polygon can span
+    # the two flats and disappear under the blue field after triangulation.
+    for sign in (-1,1):
+        face = []
+        for i,(u,v) in enumerate(icon):
+            a,b = icon[i-1]
+            if a*u < 0:
+                face.append(at(0,b-a*(v-b)/(u-a),.3))
+            if sign*u >= 0:
+                face.append(at(u,v,.3))
+        parts.tile(lemon,face)
+
+
+def polish_shelf(w,x,z):
+    w.panel(navy,x,z,0,148,482,27,7)
+    w.paint(amber,x,z,149,463,8)
+    for dx in (-177,177):
+        w.panel(denim,x+dx,z-59,0,17,28,94)
+        w.screw(x+dx,z-91,17)
+        w.panel(pewter,x+dx,z-29,17,108,24,33)
+    drop = [(0,15),(-9,1),(-10,-5),(-7,-10),(0,-13),(7,-10),(10,-5),(9,1)]
+    flash = [(-13,-2),(-1,-2),(-5,-15),(13,3),(2,3),(7,15),(-4,15)]
+    spark = [(0,16),(-4,4),(-14,0),(-4,-4),(0,-16),(4,-4),(14,0),(4,4)]
+    for dx,r,h,ink,cap,icon in [(-143,53,160,blue,sky,drop),(0,60,221,cherry,coral,flash),
+                                (147,59,128,sea,mint,spark)]:
+        center = w.point(x+dx,z+13.5,74)
+        parts.lathe(chrome,center,[(r,0),(r,10),(r-4,12)],14)
+        parts.lathe(ink,center,[(r-4,12),(r-4,h-28)],14)
+        parts.lathe(cream,center,[(r-4,h-28),(r-4,h-18),(r-8,h-15)],14)
+        parts.lathe(cap,center,[(r-8,h-15),(r-8,h-3),(r-11,h),(0,h)],14)
+        tin_label(w,center+Z*(h*.46),r,icon)
+
+
+polish_shelf(west,4240,315)
 
 # Screen-printed Alpine rally souvenir. A switchback road and tiny pines
 # are cut out of stacked colour fields. Coordinates are local to the print.

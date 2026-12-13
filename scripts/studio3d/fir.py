@@ -40,9 +40,7 @@ bark = paint("Chestnut", 0x7E4225)
 wood = paint("Heartwood", 0x572C20)
 cedar = paint("Cedar", 0xA8512A)
 amber = paint("Cambium", 0xD27B40)
-tamarack = paint("Underside", 0x216347)
 tips = paint("Fresh tips", 0x55A974)
-spruce = paint("Spruce", 0x103739)
 pine = paint("Pine", 0x105D45)
 sage = paint("New growth", 0x308251)
 moss = paint("Sunlit tips", 0x77A94F)
@@ -62,6 +60,7 @@ class Part:
     def __init__(self, name):
         self.name = name
         self.points, self.faces, self.finish = [], [], []
+        self.patterns = {}
 
     def vertex(self, p):
         self.points.append(tuple(p))
@@ -81,13 +80,20 @@ class Part:
                 mesh.materials.append(m)
             face.material_index = materials[m]
             face.use_smooth = smooth
+        if self.patterns:
+            layer = mesh.uv_layers.new(name="Canopy", do_init=False)
+            for face, coords in self.patterns.items():
+                loops = mesh.polygons[face].loop_indices
+                assert len(loops) == len(coords)
+                for index, (u, v) in zip(loops, coords):
+                    layer.data[index].uv = (1 + u, v)
         mesh.update()
         assert not mesh.validate(), self.name
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         return len(mesh.loop_triangles)
 
-    def skin(self, rows, color, smooth=True):
+    def skin(self, rows, color, smooth=True, wrap=False):
         rings = [[self.vertex(p) for p in row] for row in rows]
         for j, (a, b) in enumerate(zip(rings, rings[1:])):
             n = max(len(a), len(b))
@@ -98,6 +104,14 @@ class Part:
                 if len(b) > 1:
                     ids.append(b[(i + 1) % n])
                 ids.append(b[i % len(b)])
+                if wrap:
+                    # Each segment owns its two sides of the longitude cut.
+                    # Keep the ends at the midpoint of the adjacent fan.
+                    left, right, mid = i/n, (i+1)/n, (i+.5)/n
+                    lo, hi = j/(len(rows)-1), (j+1)/(len(rows)-1)
+                    lower = [(mid, lo)] if len(a) == 1 else [(left, lo), (right, lo)]
+                    upper = [(mid, hi)] if len(b) == 1 else [(right, hi), (left, hi)]
+                    self.patterns[len(self.faces)] = lower + upper
                 self.face(ids, color(j, i) if callable(color) else color, smooth)
         for cap in (rings[0][::-1], rings[-1]):
             if len(cap) > 1:
@@ -106,8 +120,9 @@ class Part:
     def lathe(self, base, shape, n, color, smooth=True):
         self.skin([ring(base + UP*z, x*r, y*r, n) for z, r in shape], color, smooth)
 
-    def pearl(self, p, w, h, color, n, steps):
-        self.lathe(p, [(-h*cos(pi*j/steps), w*sin(pi*j/steps)) for j in range(steps+1)], n, color)
+    def pearl(self, p, w, h, color, n, steps, wrap=False):
+        self.skin([ring(p - UP*h*cos(pi*j/steps), x*w*sin(pi*j/steps),
+                        y*w*sin(pi*j/steps), n) for j in range(steps+1)], color, wrap=wrap)
 
 
 x = Vector((1, 0, 0))
@@ -186,7 +201,7 @@ def frond(o, start, end, cross, width, thickness, arc, color, powder=False, leaf
         profile = [(0, 0), (.38, 1), (.68, .84), (1, 0)]
     sides = 4 if leaflet else 6 if powder else 5
     o.skin([ring(start+delta*t+UP*(sin(t*pi)*arc), side*(width*r),
-                 normal*(thickness*r), sides) for t, r in profile], color)
+                 normal*(thickness*r), sides) for t, r in profile], color, wrap=not powder)
 
 
 def sprig(o, start, end, side, scale, color):
@@ -221,8 +236,7 @@ def foliage():
             stem = u*(.04*scale) + UP*(z+flex*r + .05)
             bow = curl*r
             rim = rand.choice([pine, sage, sage])
-            frond(green, stem, tip, v, breadth*.62, .042*scale, bow,
-                  lambda m, i: (spruce, pine)[m] if m < 2 else (tamarack if i > 2 else rim))
+            frond(green, stem, tip, v, breadth*.62, .042*scale, bow, rim)
             # Side shoots individually overlap the central spray and curl down.
             for s in (-1, 1):
                 for f in range(3):
@@ -233,9 +247,7 @@ def foliage():
                     end = stem.lerp(tip,b) + v*outer + UP*scale*rand.uniform(-.063,-.018)
                     hue = rand.choice([pine, pine, sage, moss])
                     arc = (.023 + .008*sin(7*j+2*f+s))*scale
-                    frond(green, start, end, v, breadth*(.46-.061*f), .033*scale, arc,
-                          lambda m, i: spruce if m == 0 else
-                          (tamarack if i > 1 and m == 1 else hue), leaflet=True)
+                    frond(green, start, end, v, breadth*(.46-.061*f), .033*scale, arc, hue, leaflet=True)
                     if k < 2 and f > 0:
                         joint = start.lerp(end,.45) + UP*arc
                         fork = start.lerp(end,.88) + v*s*.034*scale
@@ -327,7 +339,7 @@ def ornaments():
         color = [ruby, gold, ruby, teal, ruby][i % 5]
         center = p-UP*(r+.010)
         out.lathe(p, [(-.013,.009),(-.003,.009),(.001,.004)], 6, gold)
-        out.pearl(center, r, r*1.02, color, 9, 6)
+        out.pearl(center, r, r*1.02, color, 9, 6, wrap=True)
         out.pearl(center + (polar(a+.48)*.84+UP*.51)*r, r*.16, r*.16, white, 5, 3)
     bow(out,polar(-1.27)*.053+UP*1.167,-1.27,1)
     return out.close()

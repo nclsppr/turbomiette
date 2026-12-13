@@ -261,9 +261,11 @@ dialog:has(.race-podium) #panel-title {
   border-radius:8px; background:white; font-weight:800; }
 .key-grid [aria-pressed=true] { background:var(--yellow); }
 #race.training #grand-prix-hud { display:none; }
-#coach { position:absolute; pointer-events:none; top:max(75px,calc(env(safe-area-inset-top) + 70px)); left:12px; width:fit-content;
+/* Follow the whole timing row, including wrapped cues and the safe area. */
+#coach { position:absolute; pointer-events:none; top:calc(100% + 10px); left:2px; width:fit-content;
  max-width:min(400px,64vw); border-radius:9px; font:800 16px/1.3 Barlow,sans-serif; padding:9px 12px; background:#071540f2; color:white; border-left:6px solid #ff47ac; }
-#race[data-camera=cockpit] #coach { top:max(120px,calc(env(safe-area-inset-top) + 115px)); }
+/* Leave room for the turbo meter above and the mini-map on the right. */
+#race[data-camera=cockpit] #coach { top:calc(100% + 58px); max-width:min(400px,64vw,100% - 114px); }
 @media(prefers-reduced-motion:no-preference) {
   body:not(.calm) .tracks button,body:not(.calm) .drivers button { transition:transform .16s ease-out,border-color .16s; }
   body:not(.calm) dialog[open] { animation:paper-in .24s cubic-bezier(.15,.83,.3,1) both; }
@@ -295,8 +297,7 @@ dialog:has(.race-podium) #panel-title {
   #garage .mast button { padding:6px 10px; min-height:40px; }
   #garage .mast { gap:6px; padding-block:4px 8px; }
   .mast .brand { width:82px; margin:0; }
-  #coach { top:99px; font-size:13px; }
-  #race[data-camera=cockpit] #coach { top:148px; }
+  #coach { font-size:13px; }
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:539px) {
   #garage { max-width:min(100%,44svh + 30px); }
