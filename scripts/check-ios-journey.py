@@ -1,4 +1,5 @@
 """Run one complete XCUITest. Only a verified simulator Metal XPC loss permits a second attempt."""
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
+CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 
 
 def captured_app_pid(directory):
@@ -55,7 +57,41 @@ def waiting_for_first_podium(operations):
     return check in polling and all(op in allowed for op in polling)
 
 
-def matches_xctest_failure(test, log, pid, app_pid=None):
+def interrupted_resume(events, capture_time):
+    # XCTest can report an ordinary failed isHittable assertion after losing
+    # the app. Require its IPS timestamp *inside* the failed lookup. The
+    # xcresult stream identifies the launch only if there was just one.
+    ops = [op for _, op in events]
+    find = 'Find the "resumeButton" Button'
+    if ops.count(find) != 2 or ops[-1] != find:
+        return False
+    start = ops.index(find)
+    before = ops[:start]
+    if (before.count("Launch fr.pieper.turbomiette") != 1 or any(op.startswith("Terminate ") for op in before)
+            or 'Tap "pauseCameraButton" Button' not in before
+            or before[-1] != 'Checking existence of `"resumeButton" Button`'):
+        return False
+    # Accept only the system's own retries, including rotation when the
+    # home screen reappears. A swipe, tap or other action ends the window.
+    lookups = ops[start+1:-1]
+    scroll = "Checking existence of `ScrollView (First Match)`"
+    if find + " (retry 1)" not in lookups:
+        return False
+    for op in lookups:
+        if op.startswith("Interface orientation changed to "):
+            continue
+        if re.sub(r" \(retry \d+\)$", "", op) not in (find, scroll):
+            return False
+    try:
+        origin = datetime.strptime(ops[0], "Start Test at %Y-%m-%d %H:%M:%S.%f")
+        crash = datetime.strptime(capture_time, "%Y-%m-%d %H:%M:%S.%f %z")
+        elapsed = crash.timestamp() - origin.timestamp()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return False
+    return float(events[start][0]) <= elapsed < float(events[-1][0])
+
+
+def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     lines = log.splitlines()
     errors = [i for i, line in enumerate(lines) if "error:" in line.lower()]
     if len(errors) != 1:
@@ -73,8 +109,14 @@ def matches_xctest_failure(test, log, pid, app_pid=None):
     start = next((i for i in reversed(range(index)) if lines[i].startswith("Test Case ")), None)
     if start is None or lines[start] != f"Test Case '{case}' started.":
         return False
-    operations = [match[1] for line in lines[start+1:index]
-                  if (match := re.fullmatch(r"\s*t =\s*\d+\.\d+s\s+(.+)", line))]
+    events = [match.groups() for line in lines[start+1:index]
+              if (match := re.fullmatch(r"\s*t =\s*(\d+\.\d+)s\s+(.+)", line))]
+    if test == CAMERAS and message == "XCTAssertTrue failed - Button is not reachable: resumeButton":
+        same_app = app_pid is not None and pid == app_pid
+        during_query = interrupted_resume(events, capture_time)
+        print(f"Reprise caméra · même processus {same_app} · arrêt pendant la requête {during_query}")
+        return same_app and during_query
+    operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
         return app_pid is not None and pid == app_pid and waiting_for_first_podium(operations)
     if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
@@ -83,7 +125,7 @@ def matches_xctest_failure(test, log, pid, app_pid=None):
             operations.pop()
         return operations[-2:] == ["Added attachment named 'Coupe-deuxieme-circuit-duel'",
                                    f"Terminate fr.pieper.turbomiette:{pid}"]
-    if (test == "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
+    if (test == CAMERAS
             and message == 'Failed to determine hittability of "resumeButton" Button: '
                            'Activation point invalid and no suggested hit points based on element frame'):
         return operations[-2:] == ['Find the "resumeButton" Button',
@@ -95,9 +137,9 @@ def metal_disconnect(test, log, diagnostic, incidents, app_pid=None):
     # An unrelated crash on a shared host must never turn an assertion into a retry.
     if len(incidents) != 1 or None in incidents:
         return False
-    proc, pid, _ = next(iter(incidents))
+    proc, pid, capture_time = next(iter(incidents))
     return (proc == "TurboMiette" and type(pid) is int and pid > 0
-            and matches_xctest_failure(test, log, pid, app_pid) and verified_metal_xpc(diagnostic))
+            and verified_metal_xpc(diagnostic) and matches_xctest_failure(test, log, pid, app_pid, capture_time))
 
 
 def run_xcode(command, log):
@@ -150,7 +192,7 @@ def journey(udid, build, retry=False):
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
             and len(summary.get("testFailures", [])) <= 1
             and metal_disconnect(test, log.read_text(errors="replace"), report, incidents,
-                                 captured_app_pid(build / "ui-diagnostics") if test == PROMENADE else None)):
+                                 captured_app_pid(build / "ui-diagnostics") if test in (PROMENADE, CAMERAS) else None)):
         return False
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 

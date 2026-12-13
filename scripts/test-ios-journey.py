@@ -1,7 +1,7 @@
 """Exercise the XCUITest failure gate without starting Xcode or a simulator."""
 from contextlib import redirect_stdout
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import io
 import json
 import os
@@ -32,6 +32,32 @@ SNAPSHOT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]
     t =   142.62s Find the "resumeButton" Button
     t =   145.26s Requesting snapshot of accessibility hierarchy for app with pid 13637
 UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to determine hittability of "resumeButton" Button: Activation point invalid and no suggested hit points based on element frame"""
+TEST_START = datetime.now() - timedelta(minutes=2)
+RESUME_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
+    t =     0.04s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     1.86s     Launch fr.pieper.turbomiette
+    t =    59.69s Tap "pauseCameraButton" Button
+    t =    60.69s Find the "cameraModeButton" Button
+    t =    60.90s Waiting 10.0s for "resumeButton" Button to exist
+    t =    61.91s     Checking `Expect predicate `existsNoRetry == 1` for object "resumeButton" Button`
+    t =    61.91s         Checking existence of `"resumeButton" Button`
+    t =    62.37s Find the "resumeButton" Button
+    t =    63.63s     Interface orientation changed to Portrait
+    t =    64.25s     Find the "resumeButton" Button (retry 1)
+    t =    65.63s     Find the "resumeButton" Button (retry 2)
+    t =    65.63s Checking existence of `ScrollView (First Match)`
+    t =    66.68s Checking existence of `ScrollView (First Match)` (retry 1)
+    t =    67.70s Checking existence of `ScrollView (First Match)` (retry 2)
+    t =    67.70s Find the "resumeButton" Button
+UITests.swift:270: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : XCTAssertTrue failed - Button is not reachable: resumeButton"""
+
+
+def resume_capture(seconds):
+    # XCTest prints local time, crash reports may use a different offset.
+    start = TEST_START.astimezone(timezone.utc)
+    return (start + timedelta(seconds=seconds)).strftime("%Y-%m-%d %H:%M:%S.%f %z")
+
+
 PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
     t =   0.87s Launch fr.pieper.turbomiette
     t =  22.25s Checking existence of `"COUPE 1/3" StaticText`
@@ -140,6 +166,38 @@ class JourneyTests(unittest.TestCase):
         self.play()
         self.assertEqual(len(self.attempts), 2)
         self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_metal_loss_during_camera_hittability_lookup(self, _):
+        self.test, self.log, self.app_log = CAMERAS, RESUME_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(63)
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+
+    def test_resume_assertion_alone_is_fatal(self):
+        self.test, self.log, self.app_log = CAMERAS, RESUME_LOG, APP_LINE
+        self.crash["procName"] = "Unrelated"
+        self.reject()
+
+    def test_resume_requires_same_app_and_crash_during_lookup(self):
+        matches = check["matches_xctest_failure"]
+        for pid, stamp in [(None, resume_capture(63)), (13638, resume_capture(63)),
+                           (13637, None), (13637, "invalid"), (13637, resume_capture(62)),
+                           (13637, resume_capture(68))]:
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertFalse(matches(CAMERAS, RESUME_LOG, 13637, pid, stamp))
+            self.assertNotIn("13637", output.getvalue())
+
+    def test_resume_rejects_ambiguous_or_unrelated_actions(self):
+        for bad in (RESUME_LOG.replace("pauseCameraButton", "anotherButton"),
+                    RESUME_LOG.replace("Interface orientation changed to Portrait", "Launch fr.pieper.turbomiette"),
+                    RESUME_LOG.replace("Interface orientation changed to Portrait", "Swipe up"),
+                    RESUME_LOG.replace('Button (retry 1)', 'Button (not found)'),
+                    RESUME_LOG.replace("reachable: resumeButton", "reachable: anotherButton"),
+                    RESUME_LOG + "\nerror: XCTAssertTrue failed"):
+            with redirect_stdout(io.StringIO()):
+                self.assertFalse(check["matches_xctest_failure"](CAMERAS, bad, 13637, 13637, resume_capture(63)))
 
     def test_reject_earlier_launch_or_missing_operation(self):
         matches = check["matches_xctest_failure"]
