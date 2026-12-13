@@ -1,6 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue} from './gate-cue.js';
+import {makeRacePlace} from './race-place.js';
 import {makeTrialGap, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
@@ -51,6 +52,7 @@ byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
 byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
+const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix),byId('hud-place-description'+suffix)));
 const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
 const driftFeedback = [...document.querySelectorAll('.hud .boost-meter')].map(makeDriftFeedback);
 const boostLabels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
@@ -436,11 +438,7 @@ function renderState(s) {
 function renderHud(s,index) {
   const car = s.racers[index];
   const field = name => byId(name + (index ? '-2' : ''));
-  const trial = s.mode === 'timeTrial';
-  const rank=field('hud-rank');
-  const place=trial ? '' : String(car.rank ?? '');
-  if (rank.dataset.place!==place) rank.dataset.place=place;
-  showText(rank,tr(trial ? 'Chrono' : !place ? '—' : car.rank===1 ? '1ᵉʳ' : place+'ᵉ'));
+  racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
   showText(field('hud-lap'),tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3)));
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   gateCues[index](car,s.cameraMode,s.duel);

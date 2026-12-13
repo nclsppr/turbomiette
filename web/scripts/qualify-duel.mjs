@@ -114,6 +114,11 @@ try {
   assert.deepEqual(badges,[true,true],'reward must leave both states and reserves visible');
   const ranks=await page.locator('.timing strong').allTextContents();
   assert.equal(new Set(ranks).size,2,'identical drivers still have distinct places');
+  for (const [index,hud] of ['#first-hud','#second-hud'].entries()) {
+    const spoken = await page.locator(hud+' .timing').ariaSnapshot();
+    assert.match(spoken,new RegExp('Lola Pop, Joueur '+(index+1)+', position [1-4] sur 4'));
+    assert.doesNotMatch(spoken,/1ᵉʳ|[2-4]ᵉ/,'the visible ordinal must not be read twice');
+  }
   const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);
   await page.keyboard.down('KeyN');
   await page.waitForFunction(()=>document.querySelector('#meter-2').value < .92);
@@ -229,6 +234,9 @@ try {
   await page.locator('#mode').selectOption('timeTrial');
   await click('Prendre le départ');
   await running();
+  const trial = await page.locator('#first-hud .timing').ariaSnapshot();
+  assert.match(trial,/Lola Pop, Joueur 1, Chrono/);
+  assert.doesNotMatch(trial,/position|Joueur 2/,'a solo stopwatch must not retain a duel rank');
   const braking=on=>page.waitForFunction(expected=>!!document.querySelector('#first-hud .braking')===expected,on);
   await page.evaluate(()=>{window.pads[1].buttons[0].pressed=true;});
   await braking(true);

@@ -47,7 +47,6 @@ final class GameSession: ObservableObject {
         return brakeInputs[player]
     }
 
-    func position(_ racer: RacerState) -> Int { racer.place(in: engine) }
     @Published var showingSettings = false
 
     func applyPreferences(reduceMotion: Bool) {
@@ -699,6 +698,29 @@ struct RaceScreen: View {
             .accessibilityLabel(gap.spoken)
     }
 
+    private func racePlace(for racer: RacerState) -> RacePlace {
+        let engine = session.engine
+        let trial = engine.mode == .timeTrial
+        return RacePlace(name: racer.driver.name, playerIndex: racer.playerIndex,
+                         rank: trial || racer.isEliminated ? nil : racer.place(in: engine),
+                         count: engine.racers.count, trial: trial, eliminated: racer.isEliminated, translate: L)
+    }
+
+    private func placeBadge(_ place: RacePlace, size: CGFloat) -> some View {
+        let plate: Color = switch place.rank {
+        case 1: Palette.yellow
+        case 2: Palette.paper
+        case 3: Color(hex: 0xFFB981)
+        default: Color(hex: 0xD7E3F3)
+        }
+        return Text(place.badge)
+            .font(.system(size: size, weight: .black, design: .rounded))
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(Palette.ink)
+            .frame(width: size * 1.85, height: size * 1.35)
+            .background(plate, in: RoundedRectangle(cornerRadius: size * 0.3))
+    }
+
     #if os(tvOS)
     private var tvHUD: some View {
         HStack(alignment: .top, spacing: 24) {
@@ -730,10 +752,20 @@ struct RaceScreen: View {
     private func tvDriver(_ racer: RacerState) -> some View {
         let engine = session.engine
         let color = racer.isPlayer ? Palette.cyan : Palette.mint
+        let place = racePlace(for: racer)
         return VStack(alignment: .leading, spacing: 8) {
-            Text(L((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name)).foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            if engine.mode != .timeTrial { Text(L("Position \(session.position(racer))/\(engine.racers.count)")) }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name)).foregroundStyle(color)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if engine.mode != .timeTrial {
+                    HStack(spacing: 8) {
+                        placeBadge(place, size: session.preferences.largeText ? 34 : 28)
+                        if place.rank != nil { Text(L("sur \(engine.racers.count)")) }
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(place.spoken)
             if session.seasonCup {
                 Text(L("\(engine.scores[racer.id, default: 0]) pts")).font(.headline.monospacedDigit())
             }
@@ -789,6 +821,7 @@ struct RaceScreen: View {
             ForEach(session.engine.racers.filter { !session.preferences.largeText || $0.isHuman }) { racer in
                 let recovery = session.engine.recoveryTimeRemaining(for: racer.id)
                 let prompt = gatePrompt(for: racer)
+                let place = racePlace(for: racer)
                 VStack(spacing: 4) {
                     HStack(spacing: 5) {
                         Circle().fill(Color(hex: racer.driver.colorHex)).frame(width: 12, height: 12)
@@ -806,7 +839,9 @@ struct RaceScreen: View {
                     if racer.isHuman {
                         HStack(spacing: 4) {
                             Text(L(racer.isPlayer ? "J1" : "J2"))
-                            if session.engine.mode != .timeTrial { Text(L("#\(session.position(racer))")) }
+                            if session.engine.mode != .timeTrial {
+                                placeBadge(place, size: session.preferences.largeText ? 16 : 12)
+                            }
                             if session.brakingNow(racer) { Text(L("FREIN")).foregroundStyle(Palette.yellow) }
                         }.font(.system(size: session.preferences.largeText ? 16 : 11, weight: .black, design: .monospaced))
                     }
@@ -823,7 +858,7 @@ struct RaceScreen: View {
                 }.padding(compact ? 8 : 11).background(Palette.ink.opacity(racer.isEliminated ? 0.5 : 0.94), in: RoundedRectangle(cornerRadius: 13))
                     .opacity(racer.isEliminated ? 0.6 : 1)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(driverAnnouncement(for: racer, prompt: prompt, recovery: recovery))
+                    .accessibilityLabel(driverAnnouncement(for: racer, place: place, prompt: prompt, recovery: recovery))
                     .accessibilityIdentifier(racer.isHuman ? "racerHUD-player\(racer.playerIndex ?? 0)" : "racerHUD-\(racer.id)")
             }
             VStack(spacing: 8) {
@@ -842,15 +877,14 @@ struct RaceScreen: View {
         }.foregroundStyle(Palette.paper)
     }
 
-    private func driverAnnouncement(for racer: RacerState, prompt: GatePrompt?, recovery: Double) -> String {
+    private func driverAnnouncement(for racer: RacerState, place: RacePlace, prompt: GatePrompt?, recovery: Double) -> String {
         let engine = session.engine
-        let player = racer.playerIndex.map { "Joueur \($0 + 1), " } ?? ""
+        let score = engine.mode == .timeTrial ? "" : ", \(engine.scores[racer.id, default: 0]) points"
         let brake = session.brakingNow(racer) ? ", frein" : ""
         let progress = racer.isFinished ? "arrivé en \(RaceTimeText.format(racer.finishTime))"
             : racer.isEliminated ? "Abandon" : "tour \(min(engine.lapsToFinish, racer.completedLaps + 1)) sur \(engine.lapsToFinish)"
         let cue = prompt.map { ", " + $0.announcement } ?? (recovery > 0 ? ", retour en piste" : "")
-        let rank = "\(player)\(racer.driver.name), position \(session.position(racer))\(brake)"
-        return L("\(rank), \(engine.scores[racer.id, default: 0]) points, \(progress)\(cue)")
+        return place.spoken + L("\(brake)\(score), \(progress)\(cue)")
     }
 
     private func checkpointStatus(for racer: RacerState, prompt: GatePrompt, compact: Bool) -> some View {
