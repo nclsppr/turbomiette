@@ -55,6 +55,7 @@ final class CheckpointGateTests: XCTestCase {
 
                 let back = race.gateGuidance(for: car)
                 XCTAssertTrue(back.returning, context)
+                XCTAssertEqual(RaceGateStep(for: car, in: race), .missed, context)
                 let print = track.gateApproach(gate)
                 XCTAssertEqual(back.target, gate.center - gate.forward * (print.distance * HouseholdScale.coreUnitsPerWorldUnit), context)
                 XCTAssertEqual(race.guidanceTarget(for: car), back.target, context)
@@ -77,9 +78,11 @@ final class CheckpointGateTests: XCTestCase {
                 XCTAssertFalse(race.gateGuidance(for: car).returning, context)
                 XCTAssertEqual(race.guidanceTarget(for: car), gate.center, context)
                 XCTAssertTrue(car.missedCheckpoint, context)
+                XCTAssertEqual(RaceGateStep(for: car, in: race), .missed, context)
                 XCTAssertEqual(car.passedCheckpoints, index, context)
                 cross(gate, progress: &car.lapProgress, track: track)
                 XCTAssertFalse(car.missedCheckpoint, context)
+                XCTAssertEqual(RaceGateStep(for: car, in: race), .route, context)
                 XCTAssertEqual(car.passedCheckpoints, index + 1, context)
                 XCTAssertFalse(race.gateGuidance(for: car).returning, context)
                 tested += 1

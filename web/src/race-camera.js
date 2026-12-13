@@ -1,10 +1,18 @@
-import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, Sphere } from 'three/webgpu';
+import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Sphere } from 'three/webgpu';
 import { cacheRigidTransforms } from './vehicle-motion.js';
 
 const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
 
 export function projectedNorth(p,c,deck) {
   return (p.y/100 + c.z)*ground + (p.height + .025 - deck)*lift;
+}
+
+// The dashboard and gate sign follow this camera. In the overhead view
+// the entire cockpit can sleep, even after loading its GLB mid-race.
+export class CockpitCamera extends PerspectiveCamera {
+  updateMatrixWorld(force) {
+    if (this.visible || force) super.updateMatrixWorld(force);
+  }
 }
 
 export class OverviewCamera extends OrthographicCamera {

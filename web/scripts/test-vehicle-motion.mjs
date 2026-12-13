@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Group, Quaternion, Texture, Vector3 } from 'three/webgpu';
+import { Group, Matrix4, Quaternion, Scene, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { cacheRigidTransforms, updateVehicleMotion } from '../src/vehicle-motion.js';
+import { CockpitCamera, cockpitParts } from '../src/race-camera.js';
+import { makeGhost } from '../src/ghost-art.js';
+import { rescueTemplate } from '../src/rescue-art.js';
+import { VehicleGroup, cacheRigidTransforms, updateVehicleMotion } from '../src/vehicle-motion.js';
 
 // Never overwrite manually authored matrices or freeze an animation's targets.
 const manual = new Group(), animated = new Group(), target = new Group();
@@ -17,8 +20,11 @@ assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'skipImages', loadTexture: async () => new Texture() }));
-const bytes = await readFile(new URL('../public/models/cars/malia.glb', import.meta.url));
-const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
+async function model(folder) {
+  const bytes = await readFile(new URL('../public/models/' + folder + '/malia.glb', import.meta.url));
+  return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')).scene;
+}
+const scene = await model('cars');
 const heads = [], wheels = [];
 scene.traverse(node => {
   const rest = node.quaternion.clone();
@@ -74,3 +80,53 @@ scene.visible = true;
 frame(1.3, 200, 0, true, 0);
 assertNeutral();
 console.log('Malia and Pampy: steering, landing, zero-time comfort switch, reactivation OK');
+
+// Match the static scene root in scene.js. Hidden models stay attached so
+// their resources can still be found when leaving the race.
+const world = new Scene();
+world.matrixAutoUpdate = false;
+const pose = new VehicleGroup().add(scene);
+car.pose = pose;
+const dash = await model('cockpits');
+const gauges = cockpitParts(dash);
+const camera = new CockpitCamera(72, 1.6, .015, 90).add(dash);
+const ghost = makeGhost(scene);
+const marker = rescueTemplate([]).clone();
+world.add(pose, camera, ghost, marker);
+const branches = [pose, camera, ghost, marker];
+for (const branch of branches) {
+  let products = 0, nodes = 0;
+  branch.traverse(node => {
+    nodes++;
+    node.matrixWorld.multiplyMatrices = function(a,b) {
+      products++;
+      return Matrix4.prototype.multiplyMatrices.call(this,a,b);
+    };
+  });
+  branch.visible = false;
+  world.updateMatrixWorld();
+  assert.equal(products, 0);
+  // A forced rebuild must still work for inspection tools.
+  world.updateMatrixWorld(true);
+  assert.equal(products, nodes);
+  products = 0;
+  branch.position.set(4,2,7);
+  branch.rotation.set(.1,-.23,.5);
+  branch.scale.setScalar(.9);
+  if (branch === camera) gauges.wheel.rotation.z = .31;
+  if (branch === pose) frame(1.5, 220, .1);
+  world.updateMatrixWorld();
+  assert.equal(products, 0);
+  branch.visible = true;
+  if (branch === pose) frame(1.5, 220, .1, false, 0);
+  world.updateMatrixWorld();
+  assert.equal(products, nodes, 'must refresh every part on the first visible frame');
+  const restored = [];
+  branch.traverse(node => restored.push(node.matrixWorld.clone()));
+  const view = branch.matrixWorldInverse?.clone();
+  world.updateMatrixWorld(true);
+  let n = 0;
+  branch.traverse(node => assert(node.matrixWorld.equals(restored[n++]), node.name));
+  if (view) assert(view.equals(camera.matrixWorldInverse));
+}
+console.log('Hidden car, cockpit, ghost and recovery prints skip world products and restore immediately');

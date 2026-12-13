@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu';
+import { VehicleGroup } from './vehicle-motion.js';
 
 export const rescuePrints = ['Rescue-Fall.png', 'Rescue-Return.png'];
 
 // Instantiate once per room. Every car clones the nodes, not the GPU resources.
 // Keep both phases in the tree so disposeTree also releases an unused print.
 export function rescueTemplate(maps) {
-  const root = new T.Group();
+  const root = new VehicleGroup();
   root.visible = false;
   const plane = new T.PlaneGeometry(1.28,1.28).rotateX(-Math.PI/2);
   for (const [i,name] of rescuePrints.entries()) {

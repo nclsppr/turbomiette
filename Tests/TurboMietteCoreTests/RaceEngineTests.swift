@@ -238,12 +238,17 @@ final class RaceEngineTests: XCTestCase {
         func visual(_ reduced: Bool = false) throws -> RaceRecoveryVisual {
             try XCTUnwrap(race.player).recoveryVisual(at: race.roundTime, reduceMotion: reduced)
         }
+        func cue() throws -> RaceGateStep {
+            RaceGateStep(for: try XCTUnwrap(race.player), in: race)
+        }
         XCTAssertNil(try visual().markerCenter)
+        XCTAssertEqual(try cue(), .route)
         for _ in 0..<900 {
             race.update(dt: 1.0 / 120)
             if race.player!.isFalling && race.player!.fallTime > 0.20 { break }
         }
         XCTAssertTrue(race.player!.isFalling)
+        XCTAssertEqual(try cue(), .fall)
         XCTAssertLessThan(try visual().modelScale, 1)
         XCTAssertEqual(try visual().markerCenter, race.player!.position)
         XCTAssertEqual(try visual(true).roll, 0)
@@ -251,6 +256,7 @@ final class RaceEngineTests: XCTestCase {
             race.update(dt: 1.0 / 120)
             if !race.player!.isFalling { break }
         }
+        XCTAssertEqual(try cue(), .land)
         let landing = try XCTUnwrap(try visual().markerCenter)
         XCTAssertEqual(landing, race.player!.position)
         XCTAssertTrue(race.track.isSupported(landing))
@@ -261,12 +267,15 @@ final class RaceEngineTests: XCTestCase {
         let scale = try visual().modelScale
         race.update(dt: 0.25)
         XCTAssertEqual(try visual().modelScale, scale)
+        XCTAssertEqual(try cue(), .land)
         race.paused = false
         drive(race, seconds: 0.4)
         XCTAssertEqual(try visual().modelScale, 1)
         XCTAssertEqual(try visual().markerCenter, landing)
+        XCTAssertEqual(try cue(), .land)
         drive(race, seconds: 0.3)
         XCTAssertNil(try visual().markerCenter)
+        XCTAssertEqual(try cue(), .route)
     }
 
     func testEarlyFallReturnsToSupportedValidatedRouteAndPauseFreezesRecovery() {

@@ -1,3 +1,5 @@
+import {gateStep,gateMessage} from './gate-cue.js';
+
 // Match RaceMinimap.swift. Positions come from Core, markers use a 176-unit
 // canvas height so the active outline stays inside the 22-unit margin.
 const ink='#091443', paper='#f5f8ff', yellow='#ffe43b', mint='#b8ed27', cyan='#00dcec';
@@ -64,13 +66,41 @@ function placeMarker(ctx, point, player, width, height) {
   ctx.translate(cx+k*dx,cy+k*dy);
 }
 
+function playerMarker(ctx,heading,step) {
+  // A 16-unit radius fits at the pinned corners. Wait until touchdown
+  // to show the heading, then keep it inside the re-entry ring.
+  const falling=step==='fall', landing=step==='land';
+  if (falling || landing) {
+    ctx.beginPath();
+    ctx.arc(0,0,13,0,Math.PI*2);
+    ctx.strokeStyle=paper;ctx.lineWidth=6;ctx.stroke();
+    ctx.fillStyle=falling?cyan:ink;ctx.fill();
+    if (falling) {
+      ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+      ctx.fillStyle=ink;
+      ctx.fillRect(-2.5,-8,5,10);ctx.fillRect(-2.5,4,5,5);
+      return;
+    }
+  }
+  ctx.rotate(-heading);
+  const tail=landing?7:9;
+  ctx.beginPath();
+  ctx.moveTo(landing?10:13,0);ctx.lineTo(-tail,-tail);
+  ctx.lineTo(landing?-5:-6,0);ctx.lineTo(-tail,tail);ctx.closePath();
+  if (!landing) {
+    ctx.lineJoin='round';ctx.strokeStyle=paper;ctx.lineWidth=7;ctx.stroke();
+  }
+  ctx.fillStyle=cyan;ctx.fill();
+  if (!landing) { ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke(); }
+}
+
 export function makeMinimap(canvas, catalog) {
   const size=256, pad=22;
   const backdrop=document.createElement('canvas');
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedDirection, point;
+  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     canvas.hidden=!visible || !circuit?.route?.length;
@@ -80,13 +110,13 @@ export function makeMinimap(canvas, catalog) {
     // Core resets the checkpoint count on crossing the finish, including the
     // final lap. Don't send a finished driver back to the first gate.
     const next=player.finished ? count+1 : player.eliminated ? -1 : state.nextGate ? state.nextGate-1 : count;
-    const direction=!free && !player.missedCheckpoint && !player.falling && !(player.recovery>0);
+    const step=gateStep(player), direction=!free && !player.missedCheckpoint && step==='route';
     const changed=circuit!==cachedCourse || free!==cachedFree || next!==cachedTarget;
-    if (changed) {
+    if (changed || step!==cachedStep) {
       // The live gate cue owns announcements. Describe this image on focus
       // without notifying assistive technology on every animation frame.
-      const objective=player.finished?'Arrivé':player.eliminated?'Abandon':next===count?'Arrivée':'Porte '+(next+1);
-      canvas.setAttribute('aria-label','Mini-carte · '+objective);
+      cachedStep=step;
+      canvas.setAttribute('aria-label','Mini-carte · '+gateMessage(player,step));
     }
     if (changed || direction!==cachedDirection) {
       cachedCourse=circuit; cachedFree=free; cachedTarget=next; cachedDirection=direction;
@@ -126,14 +156,13 @@ export function makeMinimap(canvas, catalog) {
       // and pin only the marker, preserving the driver's actual heading.
       ctx.save();
       placeMarker(ctx,point(r),i===0,size,canvas.height);
-      ctx.beginPath();
-      if(i===0) {
-        ctx.rotate(-r.heading);
-        ctx.moveTo(13,0);ctx.lineTo(-9,-9);ctx.lineTo(-6,0);ctx.lineTo(-9,9);ctx.closePath();
-        ctx.lineJoin='round';ctx.strokeStyle=paper;ctx.lineWidth=7;ctx.stroke();
-      } else ctx.arc(0,0,5,0,Math.PI*2);
-      ctx.fillStyle=i===0?cyan:r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;
-      ctx.lineJoin='round';ctx.stroke();ctx.restore();
+      if(i===0) playerMarker(ctx,r.heading,step);
+      else {
+        ctx.beginPath();
+        ctx.arc(0,0,5,0,Math.PI*2);
+        ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+      }
+      ctx.restore();
     }
   };
 }

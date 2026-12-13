@@ -44,7 +44,7 @@ const helmetFinish={
 export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
-  fir:6,'winter-edge':9,plush:8,'bedroom-details':3,
+  fir:6,'winter-edge':9,plush:8,'bedroom-details':3,nursery:6,
   garage:6,'garage-details':6,bicycle:5,
   skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
 };
@@ -53,6 +53,7 @@ export const paintChartCounts={
 // This catches a missing glove or a single unpainted tower even if its twin
 // still references the right pattern.
 const surfacePaint={
+  'nursery.glb': {Soft:[168,448,448], Enamel:[44,132,448]}, // wood, plush faces / boiler, scarf, fourteen treads
   'garage.glb': {Soft:[32,180], Enamel:[44,168,168,320]}, // hammer, strap / tool cup, pliers, radio, shade
   'garage-details.glb': {Soft:[144,192,256,450,480,512], Enamel:[]}, // tins, tyre, shoes
   'bicycle.glb': {Soft:[36,40,260,288,840], Enamel:[]}, // crown, forks, saddle, wheels, grips
@@ -82,7 +83,8 @@ function checkPaintUV(scene,b,id) {
   let enamelFaces=0, skirtFaces=0;
   const pastry=id==='croissant.glb'||id==='tartine.glb';
   const rim=pastry ? new Uint8Array(96) : null;
-  if(pastry)scene.updateMatrixWorld(true);
+  const contacts=id==='nursery.glb' ? new Set() : null;
+  if(pastry || contacts)scene.updateMatrixWorld(true);
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
@@ -112,6 +114,13 @@ function checkPaintUV(scene,b,id) {
         cells[i]=0x8000+tile;
         azimuth[i]=x;
         if(helmet) arc[i]=y;
+        if(contacts && enamelPaint) {
+          // Fourteen bands should still touch the slats after compression.
+          const p=new T.Vector3().fromBufferAttribute(n.geometry.attributes.position,i)
+            .applyMatrix4(n.matrixWorld).multiplyScalar(1000);
+          assert(p.y>=-.05,'toy train tread below the chest');
+          if(p.y<.05) contacts.add(Math.round(p.x)+','+Math.round(p.z));
+        }
         continue;
       }
       const x=pos.x%8;
@@ -176,6 +185,11 @@ function checkPaintUV(scene,b,id) {
   });
   assert.ok(gradient,id+' missing contact shading');
   if(rim)assert(rim.every(count=>count===2),id+' continuous inlay');
+  if(contacts) {
+    const axles=[-201,-141,-69,-9,63,124,186];
+    assert.deepEqual(contacts,new Set(axles.flatMap(x=>[-49,-40,40,49].map(z=>x+','+z))),
+      'both edges of every train tyre must rest on the toy chest');
+  }
   if(helmet) assert(helmetPanels.every(count=>count===4),id+' two triangles per side of each panel');
   if(id==='fir.glb') {
     assert.equal(foliage.size,3,'three painted fir greens');

@@ -626,22 +626,23 @@ struct RaceScreen: View {
     }
 
     private func gatePrompt(for racer: RacerState) -> GatePrompt? {
-        guard racer.isHuman, !racer.isFinished, !racer.isEliminated else { return nil }
+        guard racer.isHuman else { return nil }
         let engine = session.engine
+        let phase = RaceGateStep(for: racer, in: engine)
+        guard phase != .done else { return nil }
         let count = engine.track.checkpoints.count
         let index = racer.passedCheckpoints
         let progress = "\(index) portes validées sur \(count), "
-        if racer.isFalling || engine.recoveryTimeRemaining(for: racer.id) > 0 {
+        if phase == .fall {
             return GatePrompt(title: "Chute !", announcement: progress + "Chute !", angle: nil, accent: Color(hex: 0xB61947))
         }
         let guide = engine.gateGuidance(for: racer)
         let angle = guidanceAngle(to: guide.target, for: racer)
-        // Sample the same 0.65 s window as the ring, even with motion reduced.
-        if racer.recoveryVisual(at: engine.roundTime, reduceMotion: true).markerCenter != nil {
+        if phase == .land {
             return GatePrompt(title: "Retour en piste", announcement: progress + "retour en piste",
                               angle: angle, accent: Color(hex: 0x66F5E9))
         }
-        if racer.missedCheckpoint {
+        if phase == .missed {
             let step = guide.returning ? "Reviens" : "Traverse"
             return GatePrompt(title: "Porte \(index + 1) · \(step)",
                               announcement: progress + "porte \(index + 1) oubliée. \(step).",

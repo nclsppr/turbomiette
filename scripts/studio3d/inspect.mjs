@@ -111,6 +111,22 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  veilleuse: {track:room, eye:[6.4,7.9,-19.4],target:[5.2,6.8,-29.2],fov:32},
+  lune: {track:room,eye:[3.42,7.52,-25.62],target:[5.16,7.45,-29.08],fov:31},
+  songes: {track:room,eye:[11.38,10.5,-16.93],target:[5.38,5.43,-26.51],fov:34},
+  etoiles: {track:room,eye:[6.47,5.85,-25.22],target:[6.83,6.16,-29.16],fov:29},
+  traversee: {track:room,eye:[10.36,2.61,-21.94],target:[8.81,2.58,-25.67],fov:42},
+  sommier: {track:room,eye:[10.6,2.8,-6.9],target:[5.4,2.13,-13.38],fov:40},
+  pieds: {track:room,eye:[11.2,1.26,-11.88],target:[8.52,1.09,-13.41],fov:42},
+  piliers: {track:room,eye:[10.5,.81,-9.91],target:[11.8,1.11,-14.5],fov:32},
+  viaduc: {track:room,eye:[18.97,2.27,-7.44],target:[14.12,1.8,-14.45],fov:42},
+  coffre: {track:room,eye:[16.12,4.2,-13.82],target:[12.96,2.13,-22],fov:35},
+  serrure: {track:room,eye:[12.43,1.54,-18.21],target:[12.84,1.64,-20.56],fov:36},
+  tresors: {track:room,eye:[9.42,1.86,-17.07],target:[11.82,1.22,-20.3],fov:39},
+  sifflet:{track:room,eye:[14.54,4.72,-20.44],target:[14.27,3.75,-22],fov:26},
+  lapine:{track:room,eye:[11.98,4.77,-20.85],target:[11.54,4.13,-22.08],fov:40},
+  roues:{track:room,eye:[12.11,3.46,-20.38],target:[12.03,3.14,-21.86],fov:31},
+  chef:{track:room,eye:[14.05,4.26,-20.4],target:[13.5,3.65,-21.86],fov:25},
   transistor: {track:'garage-workshop',eye:[21.41,8.96,-28.05],target:[22,8.18,-33],fov:29},
   email: {track:'garage-workshop',eye:[21.68,11.95,-28.78],target:[23,10.45,-31.31],fov:39},
   embouts: {track:'garage-workshop',eye:[17.76,8.91,-30.2],target:[18.77,8.22,-33.14],fov:40},

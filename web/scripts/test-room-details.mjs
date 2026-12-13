@@ -145,6 +145,52 @@ for(const prop of breakfast.props) {
   }
 }
 
+// Audit the real supports, including instances split between tiles in the
+// packed track. The new sleeves have to sit on the same 20 mm uprights.
+const bedroom=engine.catalog.tracks.find(t=>t.id==='unicorn-bedroom');
+const rails=await unpack('rails',1);
+const baseRoom=await asset('models/tracks/unicorn-bedroom.glb');
+const {scene:room}=await loader.parseAsync(baseRoom.buffer.slice(
+  baseRoom.byteOffset,baseRoom.byteOffset+baseRoom.byteLength),'');
+room.updateMatrixWorld(true);
+const posts=[];
+room.traverse(mesh=>{
+  if(!mesh.isMesh) return;
+  for(let i=0;i<(mesh.isInstancedMesh?mesh.count:1);i++) {
+    const matrix=new Matrix4();
+    if(mesh.isInstancedMesh) mesh.getMatrixAt(i,matrix);
+    const bounds=mesh.geometry.boundingBox.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+    const size=bounds.getSize(new Vector3()).multiplyScalar(125);
+    const pos=bounds.getCenter(new Vector3()).multiplyScalar(125);
+    if(Math.abs(bounds.min.y)>.001 || Math.abs(size.x-20)>.1 || Math.abs(size.z-20)>.1) continue;
+    posts.push([pos.x,-pos.z,size.y]);
+  }
+});
+assert.equal(posts.length,12,'six posts per rainbow ramp');
+for(const [x,y,h] of posts) {
+  const foot=rails.filter(p=>Math.abs(p.z)<.15 && Math.hypot(p.x-x,p.y-y)<25);
+  assert.equal(foot.length,10,'ten floor contacts around the post at '+x+', '+y);
+  for(const p of foot)assert(Math.abs(Math.hypot(p.x-x,p.y-y)-22)<.15,'off-centre ramp foot');
+  const top=rails.filter(p=>Math.hypot(p.x-x,p.y-y)<25 && p.z>h-3 && p.z<h);
+  assert(top.length>=10,'upright under the deck');
+  assert(rails.every(p=>Math.hypot(p.x-x,p.y-y)>25 || p.z<h+1 || p.z>h+20),
+    'keep the ramp surface clear');
+}
+// The large flat panel must not share a plane with the headboard. Its
+// lower edge clears the five original star tips at 747.5 + 23.75 mm.
+const head=bedroom.props.find(p=>p.id==='bed-head-rail');
+const back=(head.y+head.depth/2)*mm;
+const seam=rails.filter(p=>Math.abs(p.z-797)<.15 && Math.abs(p.x-head.x*mm)<=421 && p.y<=back+.1);
+assert(seam.length>=57 && seam.every(p=>back-p.y>3.5),'headboard front clearance');
+const chest=bedroom.props.find(p=>p.id==='rainbow-toy-chest');
+for(const p of rails) {
+  const dx=p.x-chest.x*mm, dy=p.y-chest.y*mm;
+  const x=Math.cos(chest.rotation)*dx+Math.sin(chest.rotation)*dy;
+  const y=Math.cos(chest.rotation)*dy-Math.sin(chest.rotation)*dx;
+  if(Math.abs(x)<315 && Math.abs(y)<215)
+    assert(p.z<.625*chest.width*mm,'chest hardware touches the painted slats');
+}
+
 const bike=await unpack('bicycle',2);
 const garage=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
 const wheels=garage.props.filter(p=>p.id.startsWith('bicycle-'));
@@ -196,4 +242,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, six chair backs, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, bedroom fittings, six chair backs, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');

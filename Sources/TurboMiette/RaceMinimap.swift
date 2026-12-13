@@ -43,22 +43,69 @@ struct RaceMinimap: View {
         }
     }
 
-    private var objective: String {
-        guard let player = engine.player else { return "" }
-        if player.isFinished { return L("Arrivé") }
-        if player.isEliminated { return L("Abandon") }
-        if player.passedCheckpoints == engine.track.checkpoints.count { return L("Arrivée") }
-        return L("Porte") + " " + String(player.passedCheckpoints + 1)
+    private static func playerMarker(_ context: inout GraphicsContext, at point: CGPoint, unit: CGFloat,
+                                     heading: Double, phase: RaceGateStep) {
+        let cyan = Color(hex: 0x00DCEC)
+        if phase == .fall || phase == .land {
+            func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect {
+                CGRect(x: point.x + x * unit, y: point.y + y * unit, width: width * unit, height: height * unit)
+            }
+            let disc = Path(ellipseIn: rect(-13, -13, 26, 26))
+            context.stroke(disc, with: .color(Palette.paper), lineWidth: 6 * unit)
+            context.fill(disc, with: .color(phase == .fall ? cyan : Palette.ink))
+            if phase == .fall {
+                context.stroke(disc, with: .color(Palette.ink), lineWidth: 3 * unit)
+                var warning = Path(rect(-2.5, -8, 5, 10))
+                warning.addRect(rect(-2.5, 4, 5, 5))
+                context.fill(warning, with: .color(Palette.ink))
+                return
+            }
+        }
+        let forward = CGPoint(x: cos(heading) * unit, y: -sin(heading) * unit)
+        func vertex(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: point.x + x * forward.x - y * forward.y, y: point.y + x * forward.y + y * forward.x)
+        }
+        let landing = phase == .land
+        let tail: CGFloat = landing ? 7 : 9
+        var arrow = Path()
+        arrow.move(to: vertex(landing ? 10 : 13, 0))
+        arrow.addLine(to: vertex(-tail, -tail))
+        arrow.addLine(to: vertex(landing ? -5 : -6, 0))
+        arrow.addLine(to: vertex(-tail, tail))
+        arrow.closeSubpath()
+        if landing {
+            context.fill(arrow, with: .color(cyan))
+            return
+        }
+        context.stroke(arrow, with: .color(Palette.paper), style: StrokeStyle(lineWidth: 7 * unit, lineJoin: .round))
+        context.fill(arrow, with: .color(cyan))
+        context.stroke(arrow, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 3 * unit, lineJoin: .round))
+    }
+
+    private func objective(for player: RacerState?, phase: RaceGateStep) -> String {
+        guard let player else { return "" }
+        switch phase {
+        case .done: return L(player.isFinished ? "Arrivé" : "Abandon")
+        case .fall: return L("Chute !")
+        case .land: return L("Retour en piste")
+        case .missed:
+            let action = engine.gateGuidance(for: player).returning ? "Reviens" : "Traverse"
+            return L("Porte \(player.passedCheckpoints + 1) · \(action)")
+        case .route:
+            if player.passedCheckpoints == engine.track.checkpoints.count { return L("Arrivée") }
+            return L("Porte") + " " + String(player.passedCheckpoints + 1)
+        }
     }
 
     var body: some View {
-        Canvas { context, size in
+        let player = engine.player
+        let phase = player.map { RaceGateStep(for: $0, in: engine) } ?? .done
+        return Canvas { context, size in
             let track = engine.track
             let projection = layout.projection(width: size.width, height: size.height)
             let unit = CGFloat(projection.unit)
             func screenPoint(_ v: TMVector) -> CGPoint { CGPoint(x: v.x, y: v.y) }
             func project(_ position: TMVector) -> CGPoint { screenPoint(projection.point(position)) }
-            let player = engine.player
             let count = track.checkpoints.count
             let next = player.map { $0.isFinished ? count + 1 : $0.isEliminated ? -1 : $0.passedCheckpoints } ?? -1
             if !layout.legs.isEmpty, let start = track.route.first {
@@ -74,9 +121,7 @@ struct RaceMinimap: View {
                                    style: StrokeStyle(lineWidth: 12 * unit, lineCap: .round, lineJoin: .round))
                     context.stroke(active, with: .color(Palette.yellow),
                                    style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
-                    if let player, !player.missedCheckpoint, !player.isFalling,
-                       engine.recoveryTimeRemaining(for: player.id) <= 0,
-                       let mark = layout.chevron(for: next, in: projection) {
+                    if phase == .route, let mark = layout.chevron(for: next, in: projection) {
                         var notch = Path()
                         notch.move(to: screenPoint(mark.left))
                         notch.addLine(to: screenPoint(mark.tip))
@@ -100,24 +145,12 @@ struct RaceMinimap: View {
             }
             if let player, !player.isEliminated {
                 let point = screenPoint(projection.marker(player.position, player: true))
-                let forward = CGPoint(x: cos(player.heading) * unit, y: -sin(player.heading) * unit)
-                func vertex(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                    CGPoint(x: point.x + x * forward.x - y * forward.y, y: point.y + x * forward.y + y * forward.x)
-                }
-                var arrow = Path()
-                arrow.move(to: vertex(13, 0))
-                arrow.addLine(to: vertex(-9, -9))
-                arrow.addLine(to: vertex(-6, 0))
-                arrow.addLine(to: vertex(-9, 9))
-                arrow.closeSubpath()
-                context.stroke(arrow, with: .color(Palette.paper), style: StrokeStyle(lineWidth: 7 * unit, lineJoin: .round))
-                context.fill(arrow, with: .color(Color(hex: 0x00DCEC)))
-                context.stroke(arrow, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 3 * unit, lineJoin: .round))
+                Self.playerMarker(&context, at: point, unit: unit, heading: player.heading, phase: phase)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("Mini-carte du circuit, ta voiture en cyan et les trois portes numérotées"))
-        .accessibilityValue(Text(objective))
+        .accessibilityValue(Text(objective(for: player, phase: phase)))
         .accessibilityIdentifier("raceMinimap")
         .allowsHitTesting(false)
     }

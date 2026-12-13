@@ -22,6 +22,19 @@ public extension BreakfastTrack {
     }
 }
 
+/// The map and the HUD must agree even if the next gate stays the same.
+/// Match the 3D marker's simulation window, including with Reduce Motion.
+public enum RaceGateStep: Sendable {
+    case route, missed, fall, land, done
+
+    public init(for racer: RacerState, in engine: RaceEngine) {
+        if racer.isFinished || racer.isEliminated { self = .done }
+        else if racer.isFalling || engine.recoveryTimeRemaining(for: racer.id) > 0 { self = .fall }
+        else if racer.recoveryVisual(at: engine.roundTime, reduceMotion: true).markerCenter != nil { self = .land }
+        else { self = racer.missedCheckpoint ? .missed : .route }
+    }
+}
+
 /// Fixed framing through a lap. Only vehicle icons can pin to the rim. Their
 /// heading remains independent of the direction toward the next gate.
 public struct MinimapFrame: Sendable {

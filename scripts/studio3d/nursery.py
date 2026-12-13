@@ -29,7 +29,8 @@ def board(mat, center, size, radius=6, bevel=1.6):
     def edge(z,b):
         return [p+Vector((x,y,z)) for x,y in soft_rectangle(w-b,d-b,radius-b,2)]
     toy.loft(mat, [[p-Z*h], edge(-h,bevel), edge(-h+bevel,0),
-                   edge(h-bevel,0), edge(h,bevel), [p+Z*h]])
+                   edge(h-bevel,0), edge(h,bevel), [p+Z*h]],
+             paint=((2,3,1),) if mat == maple else ())
 
 
 def star(p,u,v,size):
@@ -76,18 +77,26 @@ def truck(center,length,axles,color,driven=False):
         for side in (-1,1):
             p = Vector((x,0,21))
             rim = [(0,37),(18,37),(21,40),(21,49),(18,52)]
+            # Painted rubber turns between the original bevels. Use both
+            # end rings unchanged to keep the slat contacts at 40 and 49.
+            toy.lathe(color,p,rim[:3],16,side*Y)
+            toy.lathe(ink,p,rim[2:4],16,side*Y,paint=((0,1,2),))
             if driven:
-                toy.lathe(color,p,rim+[(16,52),(14,51)],16,side*Y)
+                toy.lathe(color,p,rim[3:]+[(16,52),(14,51)],16,side*Y)
                 toy.lathe(0x931F45,p,[(15,51),(0,51)],16,side*Y)
                 spokes(p,side)
                 pin = p - Z*6
                 toy.lathe(dark,pin,[(5,51),(5,55),(7,56.3),(6,57),(0,57)],12,side*Y)
                 toy.bead(cream,pin+side*Y*56,(4,4,3),8,4,side*Y)
             else:
-                toy.lathe(color,p,rim+[(0,52)],16,side*Y)
+                toy.lathe(color,p,rim[3:]+[(0,52)],16,side*Y)
                 toy.lathe(butter,p,[(16,51),(16,52.5),(14,52.5),(14,51)],16,side*Y)
                 toy.lathe(maple,p,[(10,51),(10,54),(8,56),(0,56)],12,side*Y)
-                toy.bead(cream,p+side*Y*56,(4,4,3),8,3,side*Y)
+                # Recessed blue screw with a cream slot on each wheel.
+                toy.lathe(blue,p,[(5,56),(5.75,57),(4.5,58),(0,58)],12,side*Y)
+                angle = (x/18)%pi
+                slot = X*cos(angle)+Z*sin(angle)
+                toy.cord(butter,[p+side*Y*58+slot*t for t in (-2.9,2.9)],.9,6,Y)
     if driven:
         for side in (-1,1):
             board(yellow,((axles[0]+axles[-1])/2,side*54.5,15),
@@ -109,6 +118,8 @@ def chick():
         toy.bead(white,eye+face*2+up*1.3-right*.6,(1,1,1),7,4)
         toy.bead(melon,head+right*(side*12)+face*12-up*4,(3.6,2,1.6),8,4,face)
         toy.bead(down,(75+side*12,-36,87),(6,5,9),10,5,-Y)
+        toy.bead(red,(75+side*4,-39,87),(2.6,3.5,4),9,4,X)
+    toy.bead(butter,(75,-41,87),(2.7,2.7,2.7),8,4)
     toy.bead(melon,head+face*17-up*5,(5,2,3),10,4,face)
     toy.bead(yellow,head+face*17-up*3,(6,2.6,5),12,5,face)
     toy.bead(down,head+up*16+face*3,(4,4,7),10,5,(up-right).normalized())
@@ -146,23 +157,39 @@ def engine():
             board(red,(x,side*37.5,69),(6,2.5,22),1,.65)
         board(yellow,(129,side*40,48),(168,1.8,3.2),.8,.55)
     # Cambered cab roof. Front and back overhang the turned beech posts.
+    def roof_top(x):
+        return 134+14*(1-((x-75)/44)**2)
+
     board(red,(75,0,130),(90,94,10))
     for side in (-1,1):
-        roof = [Vector((x,side*45,134+14*(1-((x-75)/44)**2))) for x in range(31,120,4)]
+        roof = [Vector((x,side*45,roof_top(x))) for x in range(31,120,4)]
         for a,b in zip(roof,roof[1:]):
             c,d = Vector((a.x,a.y,133)),Vector((b.x,b.y,133))
             toy.tile(melon,[c,d,b,a][:: -side])
             if side == 1:
                 toy.tile(red,[a-90*Y,b-90*Y,b,a])
+        # The piping follows the roof arc. Seat each rivet normal to it.
+        toy.cord(yellow,[p-Y*(side*6) for p in roof[1:-1]],1.55,6,Y)
+        for x in (42,108):
+            point = Vector((x,side*29,roof_top(x)))
+            normal = (Z+X*(28*(x-75)/44**2)).normalized()
+            toy.lathe(yellow,point,[(3.9,-2),(4,1),(3,1.8),(0,1.8)],10,normal)
+            toy.bead(butter,point+normal*1.8,(2.4,2.4,1.3),8,3,normal)
     # A matching badge on the crown for the overhead race camera.
     toy.lathe(butter,(75,0,148),[(22,-5),(22,0),(20,2),(0,2)],20)
     toy.lathe(blue,(75,0,150),[(18,-1),(18,1),(0,1)],20)
     star(Vector((75,0,151.3)),X,Y,15)
 
     boiler = Vector((110,0,81))
-    toy.lathe(mint,boiler,[(0,-5),(29,-5),(32,1),(32,85),(29,91),(0,91)],22,X)
+    toy.lathe(mint,boiler,[(0,-5),(29,-5),(32,1),(32,85),(29,91),(0,91)],22,X,paint=((2,3,1),))
     for side in (-1,1):
         crest(boiler,side)
+        # Matching grab irons stand clear of the chimney and cab.
+        toy.cord(yellow, [(x,24*side,h) for x,h in
+            ((127,100),(127,106),(129,108),(132,109),(172,109),
+             (175,108),(177,106),(177,100))],1.55,7,Y)
+        for x in (127,177):
+            toy.lathe(blue,(x,24*side,102),[(3,-4),(3,1),(2.5,2),(0,2)],10)
     for x in (9,74):
         toy.lathe(yellow,boiler,[(31,x-4),(34,x-3),(34,x+3),(31,x+4)],22,X)
     toy.lathe(blue,boiler,[(28,89),(28,94),(25,97),(0,97)],22,X)
@@ -174,11 +201,17 @@ def engine():
 
     # Flared chimney, painted collar and the smaller steam dome.
     stack = Vector((169,0,109))
-    toy.lathe(blue,stack,[(16,-7),(12,4),(12,21),(20,38)],16)
+    toy.lathe(blue,stack,[(16,-7),(12,4),(12,21),(18.5,35)],16)
     toy.lathe(yellow,stack,[(12,8),(14,9),(14,12),(12,13)],16)
-    toy.lathe(red,stack,[(19,36),(22,38),(22,44),(20,46),(16,46),(15,44)],16)
+    toy.lathe(butter,stack,[(18.5,35),(20,36),(21,38)],16)
+    toy.lathe(red,stack,[(21,38),(22,40),(22,44),(20,46),(16,46),(15,44)],16)
     toy.lathe(dark,stack,[(15,44),(11,33),(0,33)],16)
-    toy.lathe(yellow,(134,0,107),[(12,-2),(14,5),(12,16),(7,22),(0,23)],14)
+    dome = Vector((134,0,107))
+    toy.lathe(yellow,dome,[(12,-2),(14,4)],16)
+    toy.lathe(butter,dome,[(14,4),(15,5),(15,7),(13.5,8)],16)
+    toy.lathe(yellow,dome,[(13.5,8),(12,16),(9,20)],16)
+    toy.lathe(blue,dome,[(9,20),(7,23),(5,24),(0,24)],16)
+    toy.bead(yellow,dome+Z*26,(4.5,4.5,5),10,5)
     for y in (-23,23):
         toy.lathe(red,(221,y,41),[(8,-2),(9,2),(9,9),(7,11),(0,11)],12,X)
 
@@ -225,7 +258,7 @@ def passenger(x, rabbit):
     toy.bead(snout,Vector((x,0,94))+front*25,(19,18,8),12,5,front)
     for side in (-1,1):
         paw = Vector((x,0,88)) + right*side*20 + front*29
-        toy.bead(fur,paw,(14,14,17),10,6,front)
+        toy.bead(fur,paw,(14,14,17),12,6,front)
         toy.bead(blush,paw+front*15-Z*2,(7.2,5.5,3),9,4,front)
         for toe in (-1,0,1):
             at_toe = paw+right*(toe*5)+Z*(7.4-abs(toe)*1.6)+front*13.8
@@ -236,17 +269,19 @@ def passenger(x, rabbit):
     # Soft cheeks widen the lower half of the head.
     profile = [(-35,0),(-32,21),(-26,33),(-15,41),(-7,43),(5,42),
                (16,38),(25,31),(32,19),(35,0)]
-    toy.loft(fur,[ring(at(0,h,0),right*r, -face*(.88*r),20) if r else [at(0,h,0)]
-                  for h,r in profile])
+    # Hide the cut at the nape. Keep the two thread seams beside the eyes.
+    sides = 28
+    toy.canopy(fur,[ring(at(0,h,0),right*r, -face*(.88*r),sides) if r else [at(0,h,0)]
+                    for h,r in profile],turn=3*sides//4)
     for side in (-1,1):
         if rabbit:
             # One floppy ear leans toward the other passengers.
             direction = (up + right*(.26 if side>0 else -.42)).normalized()
             base = at(17*side,42,-5)
-            toy.bead(fur,base,(12,11,34),12,8,direction)
+            toy.bead(fur,base,(12,11,34),16,8,direction)
             toy.bead(blush,base+face*8,(7,6,26),10,6,direction)
         else:
-            oval(fur,at(31*side,25,-1),17,17,11,12,7)
+            oval(fur,at(31*side,25,-1),17,17,11,16,7)
             oval(snout,at(31*side,26,7),10,10,5,10,5)
 
         eye = at(side*16,2,34)
@@ -260,6 +295,18 @@ def passenger(x, rabbit):
                       at(side*6,-13,40.5),at(side*8,-11,40)],.95,6,face)
 
     if rabbit:
+        # A little enamel flower clips to the base of the floppy ear.
+        pin = at(-20,27,19.5)
+        n = (face+.67*up-.42*right).normalized()
+        u = up.cross(n).normalized()
+        v = n.cross(u)
+        toy.bead(melon,pin-n*3,(9,9,6),12,5,n)
+        for i in range(5):
+            a = i*2*pi/5
+            axis = v*cos(a)-u*sin(a)
+            toy.bead(berry,pin+axis*8,(4.8,4.8,7),10,5,axis)
+        toy.bead(butter,pin+n*3,(6,6,3.7),12,5,n)
+        heart(pin+n*6.65,u,v,4.35)
         for side in (-1,1):
             wing = (right + up*side*.17).normalized()
             toy.bead(red,at(side*10,-34,22),(6,7,9),9,5,wing)
@@ -268,7 +315,8 @@ def passenger(x, rabbit):
     else:
         # One loose end of the scarf lies on the bear's cream belly.
         toy.loft(red,[ring(Vector((x,0,z)),right*w, -front*d,22)
-                      for z,w,d in [(108,28,28),(110,32,31),(116,33,32),(121,30,27)]])
+                      for z,w,d in [(108,28,28),(110,32,31),(116,33,32),(121,30,27)]],
+                 paint=((0,3,1),))
         knot = Vector((x,0,113))+right*14+front*28
         toy.bead(melon,knot,(7,7,6),9,4,front)
         toy.cord(red,[knot,knot+right*4-Z*8,knot+right*9-Z*19+front*3],(5,2),8,right)
@@ -276,7 +324,15 @@ def passenger(x, rabbit):
         toy.lathe(blue,crown,[(22,-2),(24,9),(28,15),(26,18),(20,21),(0,22)],20,up)
         toy.lathe(yellow,crown,[(24,3),(25,4),(25,7),(24,8)],20,up)
         toy.bead(dark,crown+face*20+up*3,(24,14,3),14,4,up)
+        # The embroidered crown and the locomotive roof share a star.
+        toy.lathe(yellow,crown,[(15,20),(15,22),(14,23),(0,23)],16,up)
+        toy.lathe(dark,crown,[(12,22),(12,23.6),(0,23.6)],16,up)
+        star(crown+up*23.6,right,-face,10)
         star(crown+up*13+face*27,right,up,5)
+        for side in (-1,1):
+            toy.bead(butter,crown+up*5+right*(18*side)+face*17,(2.6,2.6,2.6),8,4)
+        toy.cord(yellow,[crown+face*(20+14*cos(i*pi/14))+right*(24*sin(i*pi/14))+up*3
+                         for i in range(-6,7)],1.05,6,up)
 
 
 engine()
