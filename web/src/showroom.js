@@ -68,11 +68,11 @@ export async function prepareShowroom(driver, kit, signal,
   const scene = new T.Scene();
   scene.add(car);
   const sun = new T.DirectionalLight(0xffecd2, 2.5);
-  let restore;
+  let restore, reflections;
   function release() {
     restore?.();
     sun.shadow.dispose();
-    scene.environment?.dispose();
+    reflections?.dispose();
     scene.background?.dispose();
     disposeTree(scene);
   }
@@ -94,7 +94,8 @@ export async function prepareShowroom(driver, kit, signal,
     car.add(contact);
     plinth(scene,kit);
     scene.background = backdrop();
-    scene.environment = environment();
+    reflections = environment();
+    scene.environment = reflections.texture;
     scene.environmentIntensity = .55;
     sun.position.set(1.6,2,-.55);
     sun.castShadow = !light;

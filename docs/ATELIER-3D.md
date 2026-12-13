@@ -254,6 +254,14 @@ node scripts/studio3d/inspect.mjs bob-tail baron-tail prune-tail lola-rear rita-
 
 Le [dernier passage Safari de la version précédente](https://github.com/nclsppr/turbomiette/actions/runs/49071884832) a terminé les trois tours et validé les deux caméras (20,21 s jusqu’à la grille et 57,03 images/s sur une course). Sur Apple, vérifier le focus entre les pilotes et les boutons à la Siri Remote et à la manette, le glissement dans la collection, VoiceOver et la netteté des feux en course. Le suivi des instruments et de l’erreur Metal sur simulateur iOS 27.0 reste distinct de ce contrôle.
 
+### Libération des reflets Web
+
+La [PR du garage](https://github.com/nclsppr/turbomiette/pull/35) a passé les [essais Web avant fusion](https://github.com/nclsppr/turbomiette/actions/runs/49074873627). Les [deux compilations tvOS et le simulateur Apple TV 4K](https://github.com/nclsppr/turbomiette/actions/runs/49074873616/job/150956446620) ont aussi réussi. Les captures montrent les deux vues de la cuisine sous tvOS 27.2. Le contrôle des commandes du garage sur matériel reste à faire.
+
+Sur `ed9c9fd`, après la fermeture du garage, chaque sélection laisse une cible de rendu, une géométrie, une texture et trois tampons d’uniformes supplémentaires dans les compteurs de Three.js. La conversion du panorama en reflets conserve son cube de travail. [La scène](../web/src/scene.js) produit désormais elle-même les reflets et libère le générateur et le panorama immédiatement. Seule la cible filtrée sert encore au rendu. Elle est libérée à l’annulation de l’aperçu ou à la fin de la course. Le profil diffus en course reste inchangé.
+
+Le [test de la galerie](../web/scripts/qualify-showroom-memory.mjs) compare les ressources après trois ouvertures et fermetures avec un même moteur WebGL 2. La CI Web le lance après les essais audio. En local, avec Chromium configuré dans `CHROME_BIN`, exécuter `node web/scripts/qualify-showroom-memory.mjs`. Sur les trois fermetures, le test est passé de 4, 5 puis 6 textures à 3, 3 puis 3. Ces compteurs mesurent les ressources suivies par Three.js. La consommation de mémoire physique et la fluidité doivent être mesurées sur appareil.
+
 ## Reproduire les exports
 
 L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.
