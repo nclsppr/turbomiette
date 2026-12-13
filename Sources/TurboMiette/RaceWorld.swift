@@ -237,7 +237,8 @@ final class RaceWorld {
             cameraSubjects.append(RaceCameraFraming.projectedPosition(racer.position, elevation: subjectElevation(racer), cameraElevation: cameraElevation))
         }
         let required = RaceCameraFraming.requiredHeight(subjects: cameraSubjects, center: engine.cameraCenter,
-            aspectRatio: Double(aspect), baseHeight: Double(baseViewportHeight) * 100)
+            aspectRatio: Double(aspect), baseHeight: Double(baseViewportHeight) * 100,
+            fitLastDriver: localPlayerCount > 1 && RaceCameraFraming.followingLastDriver(racers))
         let next = RaceCameraFraming.advance(current: Double(viewportHeight) * 100, target: required,
             dt: dt, reduceMotion: reduceMotion)
         viewportHeight = Float(next * 0.01)

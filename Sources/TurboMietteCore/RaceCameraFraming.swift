@@ -16,10 +16,18 @@ public enum RaceCameraFraming {
         TMVector(x: position.x, y: position.y + (elevation - cameraElevation) * tan(Double.pi / 12))
     }
 
+    /// After a duel finish the centre still tracks the old pair for a moment.
+    /// Spectator fallbacks (AI or an already finished human) are not drivers.
+    public static func followingLastDriver(_ subjects: [RacerState]) -> Bool {
+        guard subjects.count == 1, let driver = subjects.first else { return false }
+        return driver.isHuman && !driver.isFinished && !driver.isEliminated
+    }
+
     /// Solo stays close; local duel expands enough to keep both cars clear of the HUD.
     /// No rival AI can force the camera to pull away from a living human player.
-    public static func requiredHeight(subjects: [TMVector], center: TMVector, aspectRatio: Double, baseHeight: Double = 840) -> Double {
-        guard subjects.count > 1 else { return baseHeight }
+    public static func requiredHeight(subjects: [TMVector], center: TMVector, aspectRatio: Double,
+                                      baseHeight: Double = 840, fitLastDriver: Bool = false) -> Double {
+        guard subjects.count > 1 || fitLastDriver else { return baseHeight }
         let aspect = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 1.65
         var required = baseHeight
         for position in subjects where position.x.isFinite && position.y.isFinite {
