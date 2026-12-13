@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {makeTrialGap, trialGap} from '../src/trial-gap.js';
 import messages from '../../Sources/TurboMiette/Translations.json' with {type:'json'};
 
@@ -72,6 +73,40 @@ const examples = [
 for (const [source,english] of examples) assert.equal(tr(source,'en'),english,source);
 console.log(lines.length+' translations checked, '+required.size+' labels and '+examples.length+' dynamic examples');
 
+const places = [
+  ['Lola Pop',0,1,4,false,false,'fr','1ᵉʳ','Lola Pop, Joueur 1, position 1 sur 4'],
+  ['Bob Myrtille',1,2,4,false,false,'fr','2ᵉ','Bob Myrtille, Joueur 2, position 2 sur 4'],
+  ['Malia Doux',1,3,4,false,false,'en','3rd','Malia Doux, Player 2, position 3 of 4'],
+  ['Gigi Boulon',null,4,4,false,false,'en','4th','Gigi Boulon, position 4 of 4'],
+  ['Lola Pop',0,1,1,true,false,'fr','Chrono','Lola Pop, Joueur 1, Chrono'],
+  ['Bob Myrtille',0,1,1,true,false,'en','Time','Bob Myrtille, Player 1, Time'],
+  ['Malia Doux',1,4,4,false,true,'fr','—','Malia Doux, Joueur 2, non classé'],
+  ['Gigi Boulon',null,null,4,false,true,'en','—','Gigi Boulon, unranked']
+].map(([name,playerIndex,rank,count,trial,eliminated,language,badge,spoken]) => {
+  const car = {name,playerIndex,rank,eliminated};
+  const result = racePlace(car,count,trial,language);
+  assert.equal(result.rank,trial || eliminated ? null : rank);
+  assert.equal(result.badge,badge);
+  assert.equal(result.spoken,spoken);
+  return {...car,count,trial,language,badge,spoken};
+});
+const plate = {dataset:{}}, positionWrites = [];
+const showPlace = makeRacePlace(plate,{set textContent(value) { positionWrites.push(value); }});
+const car = places[0];
+for (let i=0; i<60; ++i) showPlace({...car,progress:i/60},4,false,'fr');
+assert.deepEqual(positionWrites,[car.spoken]);
+assert.equal(plate.dataset.place,'1');
+showPlace({...car,rank:2},4,false,'en');
+assert.equal(plate.textContent,'2nd');
+assert.equal(positionWrites.at(-1),'Lola Pop, Player 1, position 2 of 4');
+showPlace({...car,rank:2,eliminated:true},4,false,'en');
+assert.equal(plate.dataset.place,'');
+assert.equal(positionWrites.at(-1),'Lola Pop, Player 1, unranked');
+showPlace(car,1,true,'fr');
+assert.equal(plate.textContent,'Chrono');
+assert.equal(plate.dataset.place,'');
+assert.equal(positionWrites.at(-1),places[4].spoken);
+
 const gaps = [
   [0,false,'fr','Égalité','Égalité avec ton record.'],
   [-0.0004,true,'en','Tied','Tied with your friend’s ghost.'],
@@ -115,7 +150,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

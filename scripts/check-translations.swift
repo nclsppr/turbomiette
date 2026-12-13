@@ -9,6 +9,13 @@ struct CheckTranslations {
             let friend: Bool
             let language, step, badge, summary, spoken: String
         }
+        struct Place: Decodable {
+            let name, language, badge, spoken: String
+            let playerIndex, rank: Int?
+            let count: Int
+            let trial, eliminated: Bool
+        }
+        let places: [Place]
         let pairs: [[String]]
         let gaps: [Gap]
     }
@@ -21,6 +28,14 @@ struct CheckTranslations {
             let actual = translations.english(pair[0])
             precondition(actual == pair[1], "\(pair[0]) → \(actual) (expected \(pair[1]))")
         }
+        for item in fixtures.places {
+            let place = RacePlace(name: item.name, playerIndex: item.playerIndex, rank: item.rank,
+                                  count: item.count, trial: item.trial, eliminated: item.eliminated) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(place.rank == (item.trial || item.eliminated ? nil : item.rank))
+            precondition(place.badge == item.badge && place.spoken == item.spoken, place.spoken)
+        }
         for item in fixtures.gaps {
             let gap = TrialGap(item.delta, friend: item.friend, language: item.language) {
                 item.language == "en" ? translations.english($0) : $0
@@ -28,6 +43,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }

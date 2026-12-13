@@ -65,7 +65,10 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     car.previousHeading = racer.heading;
     car.airborne = airborne;
   }
-  car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / 7.8) % (2 * Math.PI);
+  // The hub scale is the tyre diameter in metres. Race speed uses cm/s.
+  // Sample once, even if the first frame is hidden in the cockpit.
+  car.radiusCm ??= car.wheels[0]?.node.scale.x * 50 || 7.4;
+  car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / car.radiusCm) % (2 * Math.PI);
   // Keep integrating travel in cockpit view. Compare against the last
   // visible pose so a zero-time camera switch still restores every wheel.
   if (car.pose?.visible === false) return;

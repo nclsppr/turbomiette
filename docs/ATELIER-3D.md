@@ -530,6 +530,28 @@ node web/scripts/test-translations.mjs --swift
 python3 scripts/test-ios-journey.py
 ```
 
+### Les roues des huit bolides et le classement en duel
+
+La [PR 53](https://github.com/nclsppr/turbomiette/pull/53) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49171558162), les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49172927314) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49172927339). Les contrôles de l’application Apple sont suivis [séparément](https://github.com/nclsppr/turbomiette/actions/runs/49171558188).
+
+- Les [roues natives](../Sources/TurboMiette/WheelArt.swift) et les [inserts Web](../web/src/wheel-art.js) reprennent les couleurs de chaque pilote. Sur les moyeux, chercher l’éclair de Rita, les bulles de Bob, la tartine de Papi, l’écrou de Gigi, les chevrons de Prune, la couronne du Baron, l’étoile de Lola et l’empreinte de Pampy autour du bouton de la Bricabrac.
+- Le flanc en caoutchouc atteint 0,565 dans le repère de la roue. L’ancien marquage à 0,505 disparaissait sous sa surface. Le [contrôle des 32 roues](../web/scripts/test-wheel-art.mjs) sonde les 2 824 triangles peints depuis l’extérieur, compare les sommets, les indices et les normales aux pièces Swift et vérifie les pivots. Les roues passent ensemble de 91 768 à 78 728 triangles dans les modèles Web équipés. Le garage et la course utilisent les mêmes pièces. Les anciens GLB restent utilisables si le pilote détaillé manque ou si les quatre roues ne sont pas reconnues ensemble.
+- Le [roulement Web](../web/src/vehicle-motion.js) lit le diamètre du modèle. Un quart de tour prend désormais la même distance que sur Apple, avec un rayon de 7,4 cm pour sept bolides et de 7,8 cm pour le buggy de Gigi. Ce test inclut le retour de la caméra embarquée. La simulation, les tracés et les coordonnées des portes restent inchangés.
+- La lame Sprint est reliée au châssis par un support central. Les marchepieds prennent moins de place entre les essieux. En vue de profil, le kit Sprint cachait 103 triangles de peinture sur les huit voitures à l’arrêt. Les sondes Web vérifient le dégagement avec les deux kits, roues droites et aux deux butées de direction.
+- Les [décors de course](../web/src/course-art.js) gardent leurs matrices locales entre deux images. Les plaques suivent la caméra et les repères suivent les deux joueurs. Sur les neuf tracés à raison de 360 images chacun, les produits de matrices monde de ces seuls décors passent de 43 200 à 144 par profil. Le contrôle isolé des portes à instant identique sous Chromium donne les mêmes pixels sur 108 paires de vues.
+- Dans les 18 vues fixes de Chromium sur SwiftShader, pour chacun des deux moteurs WebGL 2 et WebGPU, on passe de 6 663 à 6 462 appels de dessin et de 13 053 599 à 12 879 729 triangles. Les 23 vues légères conservent 2 073 appels et passent de 4 519 082 à 4 454 342 triangles. Les positions et les caméras concordent avec la PR 53. La fluidité sur appareil reste à mesurer.
+- Le [classement Web](../web/src/race-place.js) et les [libellés Apple](../Sources/TurboMiette/Localization.swift) annoncent le pilote, le joueur et la position sur le nombre de concurrents. En duel, deux Lola se distinguent à la lecture. Le contre-la-montre et l’abandon n’attribuent aucun rang. Les plaques Apple reprennent les couleurs du podium. Huit cas français et anglais sont vérifiés sur les deux versions.
+- À contrôler sur appareil avec VoiceOver, texte agrandi et Siri Remote, notamment le duel avec un pilote en double. Observer le passage de la vue pilote à la vue haute et le contraste des marquages à pleine vitesse. Pour le prochain export RealityKit, revérifier les petites surfaces après compression et retirer l’adaptation des anciens GLB une fois les huit modèles remplacés.
+
+```sh
+node scripts/studio3d/inspect.mjs malia-rim malia-wheels malia-alloy lola-rim rita-rim bob-rim papi-rim gigi-rim prune-rim baron-rim
+node web/scripts/test-wheel-art.mjs --swift
+node web/scripts/test-bake-paint.mjs
+node web/scripts/test-vehicle-motion.mjs
+node web/scripts/test-gate-art.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

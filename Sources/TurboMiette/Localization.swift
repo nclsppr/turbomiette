@@ -45,6 +45,27 @@ struct GameTranslations: Sendable {
     }
 }
 
+/// Name the driver first so a reader can identify either seat during a duel.
+/// Only a classified race has a position. A stopwatch is not a one-car podium.
+struct RacePlace {
+    let rank: Int?
+    let badge: String
+    let spoken: String
+
+    init(name: String, playerIndex: Int?, rank: Int?, count: Int, trial: Bool, eliminated: Bool,
+         translate: (String) -> String) {
+        self.rank = trial || eliminated ? nil : rank
+        let who = name + (playerIndex.map { ", " + translate("Joueur \($0 + 1)") } ?? "")
+        if let number = self.rank {
+            badge = translate(number == 1 ? "1ᵉʳ" : "\(number)ᵉ")
+            spoken = who + ", " + translate("position \(number) sur \(count)")
+        } else {
+            badge = trial ? translate("Chrono") : "—"
+            spoken = who + ", " + translate(trial ? "Chrono" : "non classé")
+        }
+    }
+}
+
 /// Keep a split readable on the small HUD, and name its reference for VoiceOver.
 /// Match the recorded millisecond precision instead of showing a signed zero.
 struct TrialGap {

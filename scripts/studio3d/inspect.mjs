@@ -237,6 +237,9 @@ for (const {driver} of Object.values(views)) {
   const eye=closed ? [x+.12,y+.046,z-.92] : driver==='gigi' ?
     [x+.82,y+.24,z-.42] : [x+.51,y+.123,z+(driver==='malia'?.79:-.79)];
   views[driver+'-helmet'] = {driver,eye,target:[x,y,z],fov:closed?9.5:11};
+  views[driver+'-rim'] = {driver, eye:[.329,.134,-.614], target:[.155,.083,-.163], fov:24};
+  views[driver+'-wheels'] = {driver, eye:[.485,.248,driver==='malia'?.849:-.849], target:[0,.203,0], fov:30.5};
+  views[driver+'-alloy'] = {driver, eye:[-.751,.337,.889], target:[-.004,.171,0], fov:26};
   views[driver+'-face'] = {driver, eye:[.94,.34,-.158], target:[0,.273,-.008], fov:17};
   views[driver+'-profile'] = {driver, eye:[.364,.328,-.912], target:[0,.26,0], fov:17};
   views[driver+'-rear'] = {driver, eye:[-1.08,.71,.88], target:[0,.168,0], fov:22.8};
