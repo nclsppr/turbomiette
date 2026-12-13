@@ -88,36 +88,28 @@ enum RacingCarPolish {
     /// The spokes share one mesh, as do all raised tyre blocks on one wheel.
     static func wheelDetails(on wheel: Entity, index: Int, side: Float) {
         let rimColor: UInt32 = [0xEEF8FF, 0xFFF3C8, 0xE9F9FF, 0xFF8A28, 0x57EBF7, 0xDBB650, 0xFFE43B, 0xFFAE37][index]
-        let spokeCount = [5, 6, 8, 5, 6, 8, 5, 6][index]
-        let spokes = cachedMesh("wheel spokes \(spokeCount) \(side)") {
-            var geometry = Geometry()
-            for spoke in 0..<spokeCount {
-                let angle = Float(spoke) * .pi * 2 / Float(spokeCount)
-                geometry.box(at: [sin(angle) * 0.133, side * 0.552, cos(angle) * 0.133],
-                             size: [0.044, 0.023, 0.279], orientation: simd_quatf(angle: angle, axis: [0, 1, 0]))
-            }
-            return geometry.resource("Batched die-cast alloy spokes")
-        }
-        let blades = ModelEntity(mesh: spokes, materials: [paint(rimColor, roughness: 0.22, metallic: index == 7 ? 0.10 : 0.70)])
-        blades.name = "Original alloy wheel spokes"
-        wheel.addChild(blades)
-        // Discontinuous sidewall printing remains legible while the tyre
-        // rotates. It follows the outer rubber face at the native wheel pivot.
-        let sidewall = cachedMesh("tyre face print \(side)") {
-            var geometry = Geometry()
-            for arc in 0..<2 {
-                for step in 0..<12 {
-                    let a = Float(arc) * .pi + 0.30 + Float(step) * 0.077
-                    let b = a + 0.077
-                    let y = side * 0.505
-                    geometry.polygon([[cos(a)*0.433,y,sin(a)*0.433],[cos(a)*0.449,y,sin(a)*0.449],
-                        [cos(b)*0.449,y,sin(b)*0.449],[cos(b)*0.433,y,sin(b)*0.433]], normal: [0,side,0])
+        // All four wheels share the same three inserts. The native export
+        // also gets the finished geometry without the legacy Web adapter.
+        lazy var art = WheelArt(index: index)
+        func insert(_ key: String, _ faces: @autoclosure () -> [WheelArt.Face],
+                    _ finish: PhysicallyBasedMaterial) {
+            let mesh = cachedMesh("\(key) \(index)") {
+                var geometry = Geometry()
+                for face in faces() {
+                    let normal = simd_normalize(simd_cross(face[1] - face[0], face[2] - face[0]))
+                    geometry.polygon(face, normal: normal)
                 }
+                return geometry.resource(key)
             }
-            return geometry.resource("Twin arcs of sidewall printing")
+            let part = ModelEntity(mesh: mesh, materials: [finish])
+            part.name = key
+            if side > 0 { part.orientation = simd_quatf(ix: 0, iy: 0, iz: 1, r: 0) }
+            wheel.addChild(part)
         }
-        let print = ModelEntity(mesh: sidewall, materials: [material(index == 6 ? 0xFFE9AC : 0x8B9BA4, roughness: 0.77)])
-        wheel.addChild(print)
+        insert("Turned bead", art.lip, material(rimColor, roughness: 0.21))
+        insert("Forged spokes", art.spokes, paint(rimColor, roughness: 0.22, metallic: index == 7 ? 0.10 : 0.70))
+        insert("Tyre ink", art.ink, material(WheelArt.color(index), roughness: 0.77))
+
         let blocks = cachedMesh(index == 3 ? "Buggy chunky tread" : "Road tyre siping") {
             var geometry = Geometry()
             let count = index == 3 ? 12 : 18

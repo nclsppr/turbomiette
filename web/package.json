@@ -6,7 +6,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/check-assets.mjs && vite build --base=./",
     "build:wasm": "bash scripts/build-wasm.sh",
-    "test": "node scripts/test-engine.mjs && node scripts/test-rank.mjs && node scripts/test-contact.mjs && node scripts/test-duel-markers.mjs && node scripts/test-stage-ribbon.mjs && node scripts/test-car-lights.mjs && node scripts/test-showroom.mjs && node scripts/test-race-camera.mjs && node scripts/test-render-quality.mjs && node scripts/test-vehicle-motion.mjs && node scripts/test-bake-paint.mjs && node scripts/test-gate-art.mjs && node scripts/test-minimap.mjs && node scripts/test-ghost-art.mjs && node scripts/test-rescue-art.mjs && node scripts/test-gate-cue.mjs && node scripts/test-track-loading.mjs && node scripts/test-room-details.mjs && node scripts/test-track-culling.mjs",
+    "test": "node scripts/test-engine.mjs && node scripts/test-rank.mjs && node scripts/test-contact.mjs && node scripts/test-duel-markers.mjs && node scripts/test-stage-ribbon.mjs && node scripts/test-car-lights.mjs && node scripts/test-showroom.mjs && node scripts/test-wheel-art.mjs && node scripts/test-race-camera.mjs && node scripts/test-render-quality.mjs && node scripts/test-vehicle-motion.mjs && node scripts/test-bake-paint.mjs && node scripts/test-gate-art.mjs && node scripts/test-minimap.mjs && node scripts/test-ghost-art.mjs && node scripts/test-rescue-art.mjs && node scripts/test-gate-cue.mjs && node scripts/test-track-loading.mjs && node scripts/test-room-details.mjs && node scripts/test-track-culling.mjs",
     "test:audio": "node scripts/qualify-audio.mjs"
   },
   "dependencies": {

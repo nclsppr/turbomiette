@@ -9,7 +9,7 @@ mkdir -p "$task_build"
 art_sources=(Sources/TurboMiette/WorldArt.swift Sources/TurboMiette/KitchenScene.swift
     Sources/TurboMiette/BedroomArt.swift Sources/TurboMiette/GarageArt.swift
     Sources/TurboMiette/StudioLighting.swift Sources/TurboMiette/MaliaCarArt.swift
-    Sources/TurboMiette/TrackArtPolish.swift Sources/TurboMiette/RacingCarPolish.swift
+    Sources/TurboMiette/TrackArtPolish.swift Sources/TurboMiette/RacingCarPolish.swift Sources/TurboMiette/WheelArt.swift
     Sources/TurboMiette/HouseholdMaterials.swift Sources/TurboMiette/LiquidSurfaces.swift)
 for name in StudioAsset.swift CrewArt.swift SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift FirstPersonTrackArt.swift CockpitArt.swift CockpitGeometry.swift; do
     if [[ -f "Sources/TurboMiette/$name" ]]; then art_sources+=("Sources/TurboMiette/$name"); fi

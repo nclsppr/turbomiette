@@ -1,3 +1,5 @@
+import { installWheelArt } from './wheel-art.js';
+
 // The same seat positions (+X forward, Y up), helmet scales and raised roof
 // offsets as CrewArt.swift. Each windshield shares the driver's local frame.
 const mounts = {
@@ -30,5 +32,6 @@ export function installCrew(car, id, model) {
   model.scale.setScalar(mount.scale);
   original.removeFromParent();
   body.add(model);
+  installWheelArt(car,id);
   return true;
 }

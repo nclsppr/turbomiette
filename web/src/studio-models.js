@@ -272,7 +272,11 @@ function paintGeometry(root,nodes,inverse,cache) {
   for(const node of nodes) {
     const {geometry:g,material:m}=node;
     const remap=new Int32Array(g.attributes.position.count).fill(-1);
-    transform.multiplyMatrices(inverse,node.matrixWorld);
+    // Direct children are already in paint space. A round trip through
+    // world space introduces axle-dependent rounding at zero, even for
+    // identical inserts, breaking byte-for-byte reuse of the wheel paint.
+    if (node.parent===root) transform.copy(node.matrix);
+    else transform.multiplyMatrices(inverse,node.matrixWorld);
     normal.getNormalMatrix(transform);
     const reverse=transform.determinant()<0;
     const count=g.index?.count??g.attributes.position.count;

@@ -1,0 +1,127 @@
+// Load the actual Meshopt cars. Check the tyre from outside the hub rather
+// than trusting a count of polygons that could be buried inside the rubber.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import * as T from 'three/webgpu';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {updateVehicleMotion} from '../src/vehicle-motion.js';
+import {installWheelArt} from '../src/wheel-art.js';
+import {installCrew} from '../src/crew-art.js';
+import {createEngine} from '../src/engine.js';
+
+const asset=path=>readFile(new URL('../public/'+path,import.meta.url));
+const {catalog}=await createEngine(await asset('runtime/race.wasm'));
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.register(()=>({name:'skipImages',loadTexture:async()=>new T.Texture()}));
+async function model(file) {
+  const b=await asset(file+'.glb');
+  return (await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')).scene;
+}
+
+async function nativeWheels() {
+  const temp=await mkdtemp(join(tmpdir(),'turbo-wheel-'));
+  try {
+    const bin=join(temp,'check');
+    execFileSync(process.env.SWIFTC || 'swiftc',[
+      '-parse-as-library','Sources/TurboMiette/WheelArt.swift','scripts/check-wheel-art.swift','-o',bin
+    ],{cwd:fileURLToPath(new URL('../../',import.meta.url)),stdio:'inherit'});
+    return JSON.parse(execFileSync(bin));
+  } finally {
+    await rm(temp,{recursive:true,force:true});
+  }
+}
+
+function compare(part,faces) {
+  const {position}=part.geometry.attributes;
+  let i=0;
+  for (const face of faces) for (const point of face) {
+    const distance=new T.Vector3().fromBufferAttribute(position,i++).distanceTo(new T.Vector3(...point));
+    assert.ok(distance<1e-6,part.name+' vertex '+i+' delta '+distance);
+  }
+  assert.equal(i,position.count);
+}
+
+const native=process.argv.includes('--swift') ? await nativeWheels() : null;
+const parts=['Turned bead','Forged spokes','Tyre ink'];
+let oldTriangles=0,newTriangles=0,prints=0;
+function triangles(wheel) {
+  let total=0;
+  wheel.traverse(n=>{if(n.isMesh) total+=n.geometry.index.count/3;});
+  return total;
+}
+assert.equal(catalog.drivers.length,8);
+for (const [index,{id}] of catalog.drivers.entries()) {
+  const car=await model('models/cars/'+id),wheels=[];
+  car.traverse(n=>{if (n.name.startsWith('wheel-')) wheels.push(n);});
+  assert.equal(wheels.length,4);
+  const old=wheels.map(triangles);
+  const transforms=wheels.map(w=>w.matrix.clone());
+  const partial=car.clone(true);
+  partial.getObjectByName(wheels.at(-1).name).clear();
+  assert.equal(installWheelArt(partial,id),false);
+  assert.equal(partial.getObjectByName(parts[0]),undefined);
+  assert.ok(installCrew(car,id,await model('studio/'+id)));
+  assert.equal(installWheelArt(car,id),false,'already fitted');
+  car.updateMatrixWorld(true);
+  // Advance a quarter circumference while hidden, then reveal the car
+  // without advancing time. Match the two radii in VehicleMotion.swift.
+  const radius=id==='gigi'?7.8:7.4;
+  const vehicle={pose:new T.Group(),wheels:wheels.map(node=>({node,rest:node.quaternion.clone()})),
+    heads:[],suspension:new T.Group(),wheelAngle:0};
+  const racer={speed:5*Math.PI*radius,jumpHeight:0};
+  vehicle.pose.visible=false;
+  updateVehicleMotion(vehicle,racer,.1,true);
+  assert.ok(Math.abs(vehicle.wheelAngle-Math.PI/2)<1e-6,id+' quarter turn');
+  vehicle.pose.visible=true;
+  updateVehicleMotion(vehicle,racer,0,true);
+  for (const {node,rest} of vehicle.wheels) {
+    const rolling=new T.Vector3(1,0,0).applyQuaternion(node.quaternion);
+    assert.ok(rolling.distanceTo(new T.Vector3(0,-1,0))<1e-6,id+' spin direction');
+    node.quaternion.copy(rest);
+  }
+  car.updateMatrixWorld(true);
+  const reference=parts.map(name=>wheels[0].getObjectByName(name));
+  if (native) {
+    assert.equal(reference[2].material.color.getHex(),native[index].color,id);
+    reference.forEach((part,i)=>compare(part,native[index].faces[i]));
+  }
+  for (const [i,wheel] of wheels.entries()) {
+    assert.ok(wheel.matrix.equals(transforms[i]),'wheel pivot '+id);
+    const cost=triangles(wheel);
+    oldTriangles+=old[i];
+    newTriangles+=cost;
+    assert.ok(cost<old[i]-200,'wheel budget '+id);
+    for (const part of reference) {
+      const mesh=wheel.getObjectByName(part.name);
+      assert.equal(mesh.geometry,part.geometry);
+      assert.equal(mesh.material,part.material);
+      assert.ok(mesh.matrix.determinant()>0);
+    }
+    const ink=wheel.getObjectByName('Tyre ink');
+    const {position,normal}=ink.geometry.attributes;
+    const ray=new T.Raycaster();
+    const side=Math.sign(wheel.position.z);
+    const outward=new T.Vector3(0,side,0).transformDirection(wheel.matrixWorld);
+    // Sample each printed triangle, including every toe and the small badges.
+    const indices=ink.geometry.index.array;
+    for (let t=0;t<indices.length;t+=3) {
+      const p=new T.Vector3();
+      for (const v of indices.subarray(t,t+3)) {
+        assert.ok(normal.getY(v)<-.99,'outward paint');
+        p.add(new T.Vector3().fromBufferAttribute(position,v));
+      }
+      p.divideScalar(3).applyMatrix4(ink.matrixWorld);
+      ray.ray.origin.copy(p).addScaledVector(outward,.1);
+      ray.ray.direction.copy(outward).negate();
+      assert.ok(ray.intersectObject(wheel,true)[0]?.object===ink,id+' obscured ink '+t);
+      prints++;
+    }
+  }
+}
+console.log('32 wheel pivots,',prints,'visible ink triangles,',oldTriangles,'->',newTriangles,'triangles',
+  native?'and eight matching Swift models':'');

@@ -531,8 +531,6 @@ enum WorldArt {
                 let side: Float = z > 0 ? 1 : -1
                 torus(wheel, radius: 0.392, tube: 0.105, at: [0, side * 0.46, 0], color: 0x172239, roughness: 0.87)
                 cylinder(wheel, radius: 0.291, height: 0.018, at: [0, side * 0.538, 0], color: 0x142744, roughness: 0.35, metallic: 0.6)
-                let rimColor: UInt32 = [0xEEF8FF, 0xFFF3C8, 0xE9F9FF, 0xFF8A28, 0x57EBF7, 0xDBB650, 0xFFE43B, 0xFFAE37][index]
-                torus(wheel, radius: 0.286, tube: 0.022, at: [0, side * 0.55, 0], color: rimColor, roughness: 0.21)
                 RacingCarPolish.wheelDetails(on: wheel, index: index, side: side)
                 cylinder(wheel, radius: 0.072, height: 0.033, at: [0, side * 0.558, 0], color: index == 6 ? 0xFF2FA8 : index == 3 ? 0xB8ED27 : 0xEFF8FF, roughness: 0.22, metallic: 0.6)
             }
