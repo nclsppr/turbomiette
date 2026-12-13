@@ -28,7 +28,9 @@ const rules = {
   freeLaps: 'Choisis ton chemin. Franchis les portes 1, 2 et 3 puis la ligne, pendant trois tours.',
   timeTrial: 'Trois tours en solitaire pour battre ton record personnel.'
 };
-const keys = new Set(), pointers = new Map();
+// A physical key and a touch can hold the same action independently.
+const heldInputs = new Map();
+const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
 let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
 let courses = [];
@@ -407,7 +409,7 @@ function renderHud(s,index) {
   panel.classList.toggle('earned', s.roundTime < boostPulseUntil[index]);
 }
 function clearInput() {
-  pressedCodes.clear(); keys.clear(); pointers.clear();
+  heldInputs.clear();
   document.querySelectorAll('.is-held').forEach(b=>b.classList.remove('is-held'));
   engine?.setInput({steering:0,brake:false,boost:false});
 }
@@ -437,7 +439,7 @@ function updateInput(pads = connectedPads()) {
     return;
   }
   if (seats.waiting >= 0 || menu) { pauseRace(); return; }
-  const input=readControls(seats.slots,assigned,new Set([...keys,...pointers.values()]),padSettings);
+  const input=readControls(seats.slots,assigned,new Set(heldInputs.values()),padSettings);
   school.drive(input,lastState);
   engine.setInput(input);
   const c = !!assigned[0]?.buttons[3]?.pressed;
@@ -616,30 +618,59 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     else if (racing) byId('screen').focus({preventScroll:true});
   }
 }
-// Keep the physical keys separate so releasing either shift does not cancel the other.
-const pressedCodes=new Set();
-function keyEvent(e,down) {
-  if (!racing || panel.open) return;
-  if (['Escape','KeyP','KeyC'].includes(e.code)) {
-    e.preventDefault(); if(down&&!e.repeat) { if(e.code==='KeyC') flipCamera(); else pauseRace(); } return;
-  }
-  const k=bindings[e.code]; if (!k) return; e.preventDefault();
-  if (down) pressedCodes.add(e.code); else pressedCodes.delete(e.code);
-  keys.clear(); for (const code of pressedCodes) keys.add(bindings[code]); updateInput();
+function holdInput(source,action) {
+  heldInputs.set(source,action);
+  driveButtons.get(action).classList.add('is-held');
+  updateInput();
 }
-window.addEventListener('keydown',e=>keyEvent(e,true));
-window.addEventListener('keyup',e=>{pressedCodes.delete(e.code);keyEvent(e,false);});
-function inactive() { pressedCodes.clear(); clearInput(); pauseRace(); }
+function releaseInput(source) {
+  const action=heldInputs.get(source);
+  if (!heldInputs.delete(source)) return;
+  if (![...heldInputs.values()].includes(action)) driveButtons.get(action).classList.remove('is-held');
+  updateInput();
+}
+function keyCode({code,key,location}) {
+  // Prefer the physical key on international layouts. Virtual keyboards
+  // can omit it on either edge, including after Shift changes the case.
+  if (code && code!=='Unidentified') return code;
+  if (/^[a-zA-Z]$/.test(key)) return 'Key'+key.toUpperCase();
+  if (/^[0-9]$/.test(key)) return 'Digit'+key;
+  if (key==='Shift') return location===KeyboardEvent.DOM_KEY_LOCATION_RIGHT ? 'ShiftRight' : 'ShiftLeft';
+  if (key===';') return 'Semicolon';
+  return key===' ' ? 'Space' : key;
+}
+window.addEventListener('keydown',e=>{
+  if (!racing || panel.open || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+  const code=keyCode(e);
+  // A held key keeps the action it started, even if Tab moves focus.
+  if (heldInputs.has(code)) { e.preventDefault(); return; }
+  if (['Escape','KeyP','KeyC'].includes(code)) {
+    e.preventDefault(); if(!e.repeat) { if(code==='KeyC') flipCamera(); else pauseRace(); } return;
+  }
+  const button=['Space','Enter','NumpadEnter'].includes(code) && e.target.closest?.('button');
+  // Let the browser activate Camera and Pause. A focused driving button
+  // instead acts like a sustained touch for its own seat.
+  const action=button ? button.dataset.input : bindings[code];
+  if (!driveButtons.has(action)) return;
+  e.preventDefault();
+  if (!e.repeat) holdInput(code,action);
+});
+window.addEventListener('keyup',e=>releaseInput(keyCode(e)));
+function inactive() { clearInput(); pauseRace(); }
 window.addEventListener('blur',inactive);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)inactive();});
-for (const b of document.querySelectorAll('[data-input]')) {
-  const key=b.dataset.input;
-  b.addEventListener('pointerdown', e=>{e.preventDefault(); b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,key);b.classList.add('is-held');updateInput();});
-  const up=e=>{pointers.delete(e.pointerId);if (![...pointers.values()].includes(key)) b.classList.remove('is-held');updateInput();};
+for (const [action,b] of driveButtons) {
+  b.addEventListener('pointerdown',e=>{e.preventDefault(); b.setPointerCapture(e.pointerId);holdInput(e.pointerId,action);});
+  const up=e=>releaseInput(e.pointerId);
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 }
 panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
-byId('pause').onclick=pauseRace;byId('camera').onclick=flipCamera;
+byId('pause').onclick=pauseRace;
+byId('camera').onclick=event=>{
+  flipCamera();
+  // After a pointer click Space must still boost. A keyboard user keeps focus.
+  if (event.detail>0) byId('screen').focus({preventScroll:true});
+};
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
   paragraph('Clavier · J1 · '+controlSummary(0)+' · C pour la caméra et P pour la pause.'),

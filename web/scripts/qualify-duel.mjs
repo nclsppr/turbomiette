@@ -33,7 +33,10 @@ async function menu(index,button=9) {
 }
 try {
   await page.addInitScript(()=>{
-    localStorage.setItem('turbo-ui-driving-v1',JSON.stringify({pads:[{swap:true,gain:.65},{swap:false,gain:1.5}]}));
+    localStorage.setItem('turbo-ui-driving-v1',JSON.stringify({
+      shortcuts:['ArrowLeft','ArrowRight','ShiftLeft','Space','Digit7','KeyL','KeyM','KeyN'],
+      pads:[{swap:true,gain:.65},{swap:false,gain:1.5}]
+    }));
     window.pads=[0,1,2].map(index=>({id:'DualSense',index,mapping:'standard',
       axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}));
     Object.defineProperty(navigator,'getGamepads',{value:()=>window.pads});
@@ -117,17 +120,50 @@ try {
   assert.equal(bars[0],bars[1],'identical scale when only one driver is boosting');
   assert.ok(bars[0]>=76);
   await snapshot('duel-input');
+  // A keyboard can hold a touch control even after its pointer or focus leaves.
+  await page.locator('[data-input="brake"]').focus();
+  await page.keyboard.down('Enter');
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.locator('[data-input="p2-brake"]').focus();
+  assert.deepEqual(await page.locator('.is-held').evaluateAll(bs=>bs.map(b=>b.dataset.input)),['brake']);
+  await page.keyboard.up('Enter');
+  // Space must brake P2 here, not spend P1's boost.
+  await page.keyboard.down('Space');
+  assert.deepEqual(await page.locator('.is-held').evaluateAll(bs=>bs.map(b=>b.dataset.input)),['p2-brake']);
+  await page.waitForFunction(()=>document.querySelector('#second-hud .braking') && !document.querySelector('#first-hud .braking'));
+  await page.keyboard.up('Space');
+  await page.waitForFunction(()=>!document.querySelector('.boost-meter.braking'));
   await page.keyboard.down('KeyM');
   await page.waitForFunction(()=>document.querySelector('#second-hud .braking') && !document.querySelector('#first-hud .braking'));
   await page.keyboard.up('KeyM');
   await page.waitForFunction(()=>!document.querySelector('.boost-meter.braking'));
+  // A virtual keyboard may omit the physical code on either edge. Changing
+  // case or releasing the other Shift must not leave a stuck driving action.
+  const virtual=await page.evaluate(()=>{
+    const held=()=>[...document.querySelectorAll('.is-held')].map(b=>b.dataset.input);
+    const send=(type,key,location=0,code='')=>document.activeElement.dispatchEvent(
+      new KeyboardEvent(type,{key,location,code,bubbles:true,cancelable:true}));
+    send('keydown','A',0,'Unidentified');
+    send('keydown','7');
+    send('keydown','Shift',1);
+    send('keydown','Shift',2,'Unidentified');
+    send('keydown',';');
+    const all=held();
+    send('keyup','a');
+    send('keyup','7',0,'Digit7');
+    send('keyup','Shift',1);
+    send('keyup',';',0,'Unidentified');
+    const rightShift=held();
+    send('keyup','Shift',2);
+    return [all,rightShift,held()];
+  });
+  assert.deepEqual(virtual,[['left','brake','p2-left','p2-brake'],['brake'],[]]);
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   assert.ok(await page.getByRole('button',{name:'Reprendre'}).isHidden());
   await page.setViewportSize({width:640,height:390});
   await click('Reprendre');
-  await click('Pause');
+  await page.locator('#pause').press('Space');
   await click('Retour au garage');
   console.log('Duel · two identical drivers, independent keyboards, four touches, resize and overhead lock passed');
 
@@ -199,6 +235,20 @@ try {
   await braking(true);
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await braking(false);
+  const camera=page.locator('#camera');
+  await camera.press('Space');
+  assert.equal(await page.locator('#view').inputValue(),'overhead');
+  await camera.click();
+  assert.equal(await page.locator('#view').inputValue(),'cockpit');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'screen');
+  await page.keyboard.down('Space');
+  assert.ok(await page.locator('[data-input="boost"].is-held').isVisible());
+  await page.keyboard.up('Space');
+  // Browser and assistive shortcuts must not steer, pause or change view.
+  assert.ok(await page.evaluate(()=>[
+    ['KeyL',{ctrlKey:true}], ['KeyP',{metaKey:true}], ['ArrowRight',{ctrlKey:true,altKey:true}]
+  ].every(([code,keys])=>document.activeElement.dispatchEvent(
+    new KeyboardEvent('keydown',{code,...keys,bubbles:true,cancelable:true})))));
   assert.deepEqual(errors,[]);
   console.log('Duel · pad ownership, pause, reassignment, keyboard fallback and solo modes passed');
 } catch (error) {
