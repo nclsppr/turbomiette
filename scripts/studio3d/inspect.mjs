@@ -18,6 +18,14 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  mousse:{track:'sandbox-square',eye:[5.25,.37,-10.37],target:[11.6,1.22,-10.4],fov:31},
+  crabe:{track:'sandbox-square',eye:[16.81,.4,-10],target:[11.6,1.18,-10.4],fov:32},
+  baleine:{track:'sandbox-square',eye:[6.2,1.02,-10.55],target:[11.6,1.24,-10.4],fov:32},
+  amer:{track:'sandbox-square',eye:[11.3,.38,-14.24],target:[11.6,.97,-10.4],fov:42},
+  voilier:{track:'sandbox-square',eye:[12.45,.37,-5.64],target:[11.6,1.02,-10.4],fov:39},
+  plage:{track:'sandbox-square',eye:[17.23,3.11,-4.95],target:[11.6,1.31,-10.4],fov:28},
+  chateau:{track:'sandbox-square',eye:[7.48,.52,-9.85],target:[7.04,.54,-11.92],fov:38},
+  cour:{track:'sandbox-square',eye:[8.18,1.32,-10.05],target:[7.04,.47,-11.92],fov:38},
   dos:{track:'breakfast',eye:[4.48,.29,-1.7],target:[4.48,.13,4.55],fov:42},
   chaise:{track:'breakfast',eye:[.14,2.15,-7.65],target:[4.48,-1.49,-11.75],fov:47},
   dossier:{track:'breakfast',eye:[4.3,.29,-7.5],target:[4.48,.13,-13.3],fov:44},
