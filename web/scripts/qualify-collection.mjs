@@ -148,6 +148,18 @@ try {
   await capture('etoile-polaire');
   for(const lang of ['fr','en']) {
     if(lang==='en')await page.locator('#language').click();
+    const hearts=page.getByRole('button',{name:lang==='fr'?'Un petit mot pour Malia et Pampy':'A little note for Malia and Pampy'});
+    const note=page.locator('#dedication');
+    assert.ok(await note.isHidden());
+    await page.setViewportSize({width:320,height:568});
+    await hearts.press('Enter');
+    assert.equal(await hearts.getAttribute('aria-expanded'),'true');
+    assert.ok((await note.innerText()).includes(lang==='fr'?'je vous aime d’amour':'I love you with all my heart'));
+    const bounds=await note.boundingBox();
+    assert.ok(bounds.y>=0 && bounds.y+bounds.height<=568);
+    await hearts.click();
+    assert.equal(await hearts.getAttribute('aria-expanded'),'false');
+    assert.ok(await note.isHidden());
     for(const width of [320,360,390,768,960,1100,1366]) {
       await page.setViewportSize({width,height:800});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);

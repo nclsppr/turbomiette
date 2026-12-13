@@ -98,6 +98,12 @@ function closePanel() {
   modalKind = null;
   if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
 }
+byId('hearts').addEventListener('click', event => {
+  const note = byId('dedication');
+  note.hidden = !note.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!note.hidden));
+  if (!note.hidden) note.scrollIntoView({block:'nearest'});
+});
 byId('enlarge-circuit').addEventListener('click', () => {
   const poster = byId('track-image');
   const map = new Image();

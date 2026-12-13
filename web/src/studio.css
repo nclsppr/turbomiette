@@ -149,7 +149,14 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage #go:active { transform:translateY(3px); }
 #garage #config #online-board { display:flex; align-items:center; justify-content:center; gap:7px; border:none; padding:6px; margin:8px auto 0; font-size:15px; font-weight:800; background:transparent; color:#173db2; }
 #garage #online-board:hover { text-decoration:underline; }
-#garage footer { text-align:center; color:#c7d7ff; margin-top:20px; font-size:14px; }
+#garage footer { text-align:center; text-wrap:balance; color:#c7d7ff; margin-top:12px; font-size:14px; }
+#garage .signature { display:inline-block; }
+#hearts { display:inline-grid; place-items:center; vertical-align:middle; width:44px; height:44px;
+  padding:0; border:0; border-radius:50%; background:transparent; outline-offset:-2px; }
+#garage #hearts svg { width:32px; height:auto; }
+#hearts:is(:hover,:focus-visible,[aria-expanded=true]) svg { transform:scale(1.12); }
+#dedication { margin-top:3px; color:var(--paper); line-height:1.55; scroll-margin-bottom:14px; }
+#dedication span { display:block; color:#ffb4d2; font-style:italic; }
 /* Garage panels and race result screens share the same ink, numerals and paper. */
 dialog { padding:clamp(16px,2.4vw,27px); border-radius:21px; }
 dialog::backdrop { background:#021139b8; }
