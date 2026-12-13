@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {Scene, Color, DynamicDrawUsage, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {createEngine} from '../src/engine.js';
@@ -116,10 +116,22 @@ draw();
 assert.equal(dust.count,4,'touchdown between two ordinary emission ticks');
 const first=tone(0);
 assert([0xf6faff,0xbedaff].includes(first));
+// Three uploads dynamic attributes on every draw regardless of version.
+// Keep a copy of what a backend consuming only the dirty range would see.
+const rgb=dust.instanceColor, uploaded=rgb.array.slice();
+assert.notEqual(rgb.usage,DynamicDrawUsage);
+rgb.clearUpdateRanges();
+const still=rgb.version, moving=dust.instanceMatrix.version;
+draw(.001);
+assert.equal(rgb.version,still);
+assert.equal(dust.instanceMatrix.version,moving+1);
+assert.equal(rgb.updateRanges.length,0);
 p.surface='ice';
 draw(.05);
 assert.equal(tone(0),first,'existing snow keeps its launch material');
 assert([0xb8edff,0xeaffff].includes(tone(4)));
+assert.deepEqual(rgb.updateRanges,[{start:12,count:3}],'only the fifth grain changed colour');
+assert.equal(rgb.version,still+1);
 const before=dust.instanceMatrix.array.slice();
 draw(0);
 assert.deepEqual(dust.instanceMatrix.array,before);
@@ -129,6 +141,16 @@ for(let i=0;i<120;i++) {
   draw(1/60,false,i>=60);
   assert(dust.count>0 && dust.count<=(i>=60?20:60));
   assert(dust.instanceMatrix.array.every(Number.isFinite));
+  // Defer some draws across pool wraparound, expiry and the switch to low.
+  assert(rgb.updateRanges.length<=1);
+  if(i%5===4) {
+    for(const {start,count} of rgb.updateRanges) {
+      assert(start>=0 && count>0 && start+count<=rgb.array.length);
+      uploaded.set(rgb.array.subarray(start,start+count),start);
+    }
+    rgb.clearUpdateRanges();
+    assert.deepEqual(uploaded,rgb.array,'repacked colours must reach the GPU together');
+  }
 }
 draw(0,true);
 assert(!dust.visible && !dust.count);

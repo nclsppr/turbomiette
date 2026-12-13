@@ -418,6 +418,24 @@ Reproduire les gros plans avec `node scripts/studio3d/inspect.mjs chateau crabe 
 
 Dans [le parcours iOS 27.0 de la PR 45](https://github.com/nclsppr/turbomiette/actions/runs/49120669062/job/151101021255), le diagnostic indique une rupture XPC du pilote Metal (code 102). XCTest signalait que le bouton Reprendre était inaccessible. Pour ce cas précis, le [contrôle](../scripts/check-ios-journey.py) exige aussi un processus concordant et un arrêt horodaté pendant les recherches du bouton. L’unique relance autorisée rejoue tout le parcours. Une assertion seule, deux incidents ou une chronologie incertaine restent des échecs. Les [essais locaux](../scripts/test-ios-journey.py) simulent les identifiants et horaires absents de l’archive publique. Vérifier la reprise sur Xcode lors du prochain incident de ce type.
 
+### Les casques et le cœur de Pampy
+
+La [PR 47](https://github.com/nclsppr/turbomiette/pull/47) a passé les [contrôles Web et la publication](https://github.com/nclsppr/turbomiette/actions/runs/49133449677) puis [les trois courses publiques](https://github.com/nclsppr/turbomiette/actions/runs/49134862131). Avant le chantier suivant, les tests [Apple](https://github.com/nclsppr/turbomiette/actions/runs/49133449718) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49134862103) attendaient encore des machines.
+
+Le [dessin des casques](../scripts/studio3d/helmet_paint.py) suit le bord du front, les joues et la nuque. Le casque de Malia porte une empreinte de la couleur du foulard de Pampy. Un cœur rose serti de jaune remplace le bouton du foulard. Les sept autres motifs reprennent les ailes de Papi, les bulles de Bob, l’écrou de Gigi, les éclairs de Prune, les flammes de Rita, les losanges du Baron et le sillage de l’étoile de Lola.
+
+Le [contrôle des UV](../web/scripts/check-model-uv.mjs) vérifie les 704 triangles peints de chaque coque après compression. Les huit textures de 256 × 256 conservent la palette dans les 64 premières lignes. Deux exports Blender indépendants ont produit les mêmes 16 fichiers GLB et USDZ. Les huit GLB passent ensemble de 756 604 à 873 976 octets. La Bricabrac avec Malia et Pampy reste l’ensemble le plus lourd, à 354 480 octets sur les 400 Kio autorisés. Le médaillon ajoute deux triangles, pour un total de 17 906 sur les 18 000 permis à cet équipage.
+
+```sh
+node scripts/studio3d/inspect.mjs duo malia-helmet lola-helmet rita-helmet gigi-helmet papi-helmet baron-helmet bob-helmet prune-helmet
+```
+
+### Comparer les pilotes et alléger les effets de piste
+
+- Les deux joueurs lisent les notes de vitesse et de tenue des véhicules de série sur une même échelle fixe. Les [tests Swift](../Tests/TurboMietteCoreTests/GarageRatingsTests.swift) et [Web](../web/scripts/test-showroom.mjs) contrôlent les seize notes. Les valeurs de conduite et les réglages des spéciales restent inchangés. Les deux sélecteurs ont été examinés en français et en anglais sur 21 formats avec Chromium et WebKit Linux. Vérifier sur appareil l’annonce VoiceOver et la navigation avec la Siri Remote.
+- Les [projections sous les roues](../web/src/race-effects.js) ne transmettent que la plage des couleurs modifiées. Sur un duel de contrôle avec douze matériaux, les mises à jour de couleurs passent de 87 à 53 et de 62 640 à 8 436 octets hors création. Les [flocons](../web/src/scenery-motion.js) ne réécrivent que les six coefficients variables sur seize. Les 90 images de projections et les 12 vues de neige comparées pour chaque moteur logiciel WebGL 2 et WebGPU sont identiques au pixel près.
+- Sur les neuf tracés, les mêmes 18 vues gardent 6 651 appels de dessin par moteur et passent de 12 873 001 à 12 873 055 triangles. Les 23 vues légères gardent 2 067 appels. Les 960 classements à 60 et 4 Hz coïncident avec la version précédente. La cadence et la mémoire sur matériel, ainsi que le rendu des casques dans RealityKit, restent à mesurer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

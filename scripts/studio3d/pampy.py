@@ -60,7 +60,19 @@ cord('mint',[(.41+.36*cos(a),1.15+.375*sin(a),.679-.096*cos(a),.073)
              for a in (i*tau/20 for i in range(20))],8,True)
 for x,z,r in [(.766,.542,.213),(.79,.481,.141),(.82,.419,.072)]:
     bead('mint',(x,1.15,z),(.054,r,.09),11,5)
-bead('yellow',(.855,1.15,.502),(.015,.05,.05),9,6)
+# A tiny enamel heart on the mint bandana. Two closed contours and a
+# convex bevel avoid a sticker floating in front of the knot.
+outline = [(0,.031),(.038,.069),(.075,.058),(.086,.025),(.073,-.012),
+           (0,-.084),(-.073,-.012),(-.086,.025),(-.075,.058),(-.038,.069)]
+
+
+def heart_rings(key, sections):
+    d.rings(key, [[(x, 1.15+s*y, .505+s*z) for y,z in reversed(outline)]
+                  for x,s in sections], len(outline))
+
+
+heart_rings('yellow', [(.821,.95),(.857,1.08),(.873,.99)])
+heart_rings('pink', [(.872,.78),(.880,.72)])
 for s in [-1,1]:
     y = 1.15+.251*s
     cord('amber',[(.332,y,.32,.141),(.647,y,.365,.129),(.97,y,.322,.111),(1.31,y,.298,.117)],10)

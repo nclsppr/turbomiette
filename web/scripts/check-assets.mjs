@@ -103,17 +103,24 @@ function checkPaint(doc,glb,usdz,id) {
   const stride=1+width*3;
   let shaded=false;
   const crowns=new Set();
+  const helmet=cars.includes(id);
   assert.equal(rows.length,height*stride);
   for(let y=0;y<height;y++) {
     assert.equal(rows[y*stride],0);
     if(charts && y>=64) {
       // A four-texel wrap keeps leaves and enamel continuous across
       // the azimuth cut without sampling a neighbouring pattern.
-      for(let x=0;x<width;x+=128) {
+      const tile=helmet?256:128;
+      for(let x=0;x<width;x+=tile) {
         const start=y*stride+1+3*x;
-        assert(rows.subarray(start,start+24).equals(rows.subarray(start+360,start+384)),id+' paint seam');
-        if(y%64===32 && rows[start+1]) {
-          const mid=rows.subarray(start,start+384);
+        assert(rows.subarray(start,start+24).equals(rows.subarray(start+3*(tile-8),start+3*tile)),id+' paint seam');
+        // Artwork sits at different heights around the goggles. Require
+        // high contrast in the body of the shell, away from the trim.
+        if(helmet && y>100 && y<218) {
+          const greens=rows.subarray(start,start+3*tile).filter((_,i)=>i%3===1);
+          if(Math.max(...greens)-Math.min(...greens)>=80) crowns.add('helmet');
+        } else if(!helmet && y%64===32 && rows[start+1]) {
+          const mid=rows.subarray(start,start+3*tile);
           const greens=mid.filter((_,i)=>i%3===1);
           assert(Math.max(...greens)-Math.min(...greens)>=20,id+' flat paint pattern');
           crowns.add(mid.toString('hex'));

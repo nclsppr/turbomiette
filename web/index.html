@@ -44,8 +44,8 @@
           </button>
           <div class="pilot-info">
             <h2 id="pilot-name">Lola Pop</h2><p id="vehicle-name">La Popcornette</p>
-            <div class="stat"><span>Vitesse</span><meter id="speed" min="0.82" max="1.11" value="1.04" aria-label="Vitesse"></meter></div>
-            <div class="stat"><span>Tenue</span><meter id="grip" min="0.67" max="1.18" value="1.0" aria-label="Tenue de route"></meter></div>
+            <div class="stat"><span>Vitesse</span><meter id="speed" max="100" value="76" aria-label="Vitesse"></meter><b aria-hidden="true">76</b></div>
+            <div class="stat"><span>Tenue</span><meter id="grip" max="100" value="65" aria-label="Tenue"></meter><b aria-hidden="true">65</b></div>
           </div>
           <button type="button" id="workshop" aria-label="Atelier des bolides"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5a5 5 0 0 0-1 6L4 18a2 2 0 0 0 3 3l7-9a5 5 0 0 0 7-6l-4 3-2-2 3-4a5 5 0 0 0-4 2Z"/></svg><span>Atelier</span></button>
         </div>
@@ -65,7 +65,7 @@
                 <img id="second-image" width="1024" height="768" alt="">
                 <span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><use href="#zoom-symbol"/></svg>3D</span>
               </button>
-              <label>Pilote J2<select id="second-driver"></select></label>
+              <label>Pilote J2<select id="second-driver"></select><span class="crew-ratings" id="second-ratings" aria-hidden="true"></span></label>
             </div>
             <div class="selects">
               <label>J1 · Cyan<select id="controls-1" aria-label="Commandes J1">

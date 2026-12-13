@@ -192,12 +192,14 @@ function wheelDust(scene,state,light) {
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   mesh.setColorAt(0,ground.tones[0]);
-  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  // DynamicDrawUsage would upload the colours even on frames where only
+  // positions change. These palette entries are shared and immutable.
+  const tones=new Array(capacity);
   scene.add(mesh);
   const pool = Array.from({length:capacity},()=>({age:1,life:0}));
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
-  const temp = new T.Object3D(), origin = new T.Vector3();
-  const launch = new T.Quaternion(), angles = new T.Euler();
+  const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
+  const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
   let next=0, clock=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
     if (hide) {
@@ -229,7 +231,7 @@ function wheelDust(scene,state,light) {
         const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
-        launch.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
+        rotation.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
         for(let n=0;n<grains;n++) {
           const wheel=n%2 ? -side : side;
           const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
@@ -241,7 +243,7 @@ function wheelDust(scene,state,light) {
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
           g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
           // Use the same local launch points as RacingVFX, including cross-slope.
-          origin.set(-.18,.026,wheel*.146).applyQuaternion(launch);
+          origin.set(-.18,.026,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=p.height+origin.y;
           g.vx=-back*c+spread*s*wheel; g.vz=back*s+spread*c*wheel;
@@ -259,29 +261,48 @@ function wheelDust(scene,state,light) {
         g.tone=plume[side<0?0:1];
       }
     }
-    let count=0;
-    for(const g of pool) {
+    let count=0, first=limit, last=-1;
+    for(let i=0;i<limit;i++) {
+      const g=pool[i];
       if(g.age>=g.life) continue;
       g.age+=dt;
       const t=g.age/g.life;
       if(t>=1)continue;
       const distance=g.age*(g.power?1:1-.32*t),arc=4*t*(1-t);
-      const flutter=g.power?0:g.surface.flutter*arc*Math.sin(g.spin+8*t);
-      temp.position.set(g.x+g.vx*distance+flutter,g.y+arc*g.h,g.z+g.vz*distance);
+      const flutter=g.power || !g.surface.flutter ? 0 : g.surface.flutter*arc*Math.sin(g.spin+8*t);
+      position.set(g.x+g.vx*distance+flutter,g.y+arc*g.h,g.z+g.vz*distance);
       if(g.power) {
-        temp.rotation.set(0,g.heading,0);
-        temp.scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
+        angles.set(0,g.heading,0,'XYZ');
+        scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
         const size=g.size*(1-t*t);
-        temp.rotation.set(g.spin+t*4,g.heading+g.spin,t*3+12*flutter);
-        temp.scale.set(size*g.surface.length,size*g.surface.thickness,size);
+        angles.set(g.spin+t*4,g.heading+g.spin,t*3+12*flutter,'XYZ');
+        scale.set(size*g.surface.length,size*g.surface.thickness,size);
       }
-      temp.updateMatrix();
-      mesh.setColorAt(count,g.tone);
-      mesh.setMatrixAt(count++,temp.matrix);
+      // Expired particles leave gaps in the pool. Compare colours at the
+      // packed draw index after skipping those gaps.
+      if(tones[count]!==g.tone) {
+        tones[count]=g.tone;
+        mesh.setColorAt(count,g.tone);
+        first=Math.min(first,count);
+        last=count;
+      }
+      rotation.setFromEuler(angles);
+      mesh.setMatrixAt(count++,matrix.compose(position,rotation,scale));
     }
     mesh.count=count; mesh.visible=count>0;
-    if(count)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
+    if(count)mesh.instanceMatrix.needsUpdate=true;
+    if(last>=0) {
+      // Use a single RGB range, also covering any writes not yet rendered.
+      const colors=mesh.instanceColor, pending=colors.updateRanges[0];
+      const start=first*3, end=(last+1)*3;
+      if(pending) {
+        const previousEnd=pending.start+pending.count;
+        pending.start=Math.min(start,pending.start);
+        pending.count=Math.max(end,previousEnd)-pending.start;
+      } else colors.addUpdateRange(start,end-start);
+      colors.needsUpdate=true;
+    }
   };
 }
 

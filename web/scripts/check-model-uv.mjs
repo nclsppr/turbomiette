@@ -36,7 +36,13 @@ function checkClearance(scene,id) {
   });
 }
 
+// The pigments use the existing finish of each die-cast shell.
+const helmetFinish={
+  lola:'Enamel',papi:'Enamel',baron:'Enamel',bob:'Metal',
+  gigi:'Enamel',malia:'Enamel',prune:'Metal',rita:'Enamel'
+};
 export const paintChartCounts={
+  ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
   fir:6,'winter-edge':9,plush:8,'bedroom-details':3,
   skates:6,picnic:6,sandbox:4
@@ -61,6 +67,9 @@ function checkPaintUV(scene,b,id) {
   const width=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+16);
   const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
   const canopies=paintChartCounts[id.slice(0,-4)];
+  const helmet=helmetFinish[id.slice(0,-4)];
+  const helmetPanels=helmet ? new Uint16Array(16*11) : null;
+  const tileWidth=helmet?256:128, tileHeight=helmet?192:64;
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
   const expected=outdoorPaint[id], painted={Soft:new Map(),Enamel:new Map()};
   let enamelFaces=0, skirtFaces=0;
@@ -72,6 +81,7 @@ function checkPaintUV(scene,b,id) {
     const map=n.material.map, pos=new T.Vector2();
     map.updateMatrix();
     const cells=new Uint16Array(uv.count), azimuth=new Float32Array(uv.count);
+    const arc=helmet ? new Float32Array(uv.count) : null;
     for(let i=0;i<uv.count;i++) {
       pos.fromBufferAttribute(uv,i).applyMatrix3(map.matrix);
       pos.x*=width;
@@ -79,15 +89,19 @@ function checkPaintUV(scene,b,id) {
       if (canopies && pos.y>=64) {
         const ornament=id==='fir.glb' && n.material.name==='Metal';
         const enamelPaint = expected && n.material.name==='Enamel';
-        if(!ornament && !enamelPaint) assert.equal(n.material.name,'Soft');
-        const x=pos.x%128, y=pos.y%64;
-        assert(pos.x<width && pos.y<height && x>=3.99 && x<=124.01 && y>=2.99 && y<=61.01,
+        if(helmet) {
+          assert.equal(n.material.name,helmet,id+' shell finish');
+          assert(scene.getObjectByName('Head').getObjectById(n.id),id+' mobile helmet');
+        } else if(!ornament && !enamelPaint) assert.equal(n.material.name,'Soft');
+        const x=pos.x%tileWidth, y=(pos.y-64)%tileHeight;
+        assert(pos.x<width && pos.y<height && x>=3.99 && x<=tileWidth-3.99 && y>=2.99 && y<=tileHeight-2.99,
           id+' canopy tile guard');
-        const tile=(width/128)*(Math.floor(pos.y/64)-1)+Math.floor(pos.x/128);
+        const tile=(width/tileWidth)*Math.floor((pos.y-64)/tileHeight)+Math.floor(pos.x/tileWidth);
         patterns.add(tile);
         (ornament ? enamel : foliage).add(tile);
         cells[i]=0x8000+tile;
         azimuth[i]=x;
+        if(helmet) arc[i]=y;
         continue;
       }
       const x=pos.x%8;
@@ -113,16 +127,26 @@ function checkPaintUV(scene,b,id) {
         if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
         const width=Math.max(...u)-Math.min(...u);
+        if(helmet) {
+          const v=[0,1,2].map(k=>arc[index.getX(i+k)]);
+          // Both cheeks mirror the same 16 by 11 panels from brow to nape.
+          const stepX=(tileWidth-8)*.9/16, stepY=(tileHeight-6)/11;
+          const col=(Math.min(...u)-4-(tileWidth-8)*.05)/stepX, row=(Math.min(...v)-3)/stepY;
+          assert(Math.abs(width-stepX)<.02 && Math.abs(Math.max(...v)-Math.min(...v)-stepY)<.02,id+' helmet panel');
+          assert(Math.abs(col-Math.round(col))<.01 && Math.abs(row-Math.round(row))<.01,id+' shifted livery');
+          helmetPanels[Math.round(row)*16+Math.round(col)]++;
+        }
         if(dress && width>20) {
           assert(Math.abs(width-30)<.02,'skirt pleat alignment');
           skirtFaces++;
         }
-        assert(width<=120/sides+.02,id+' crossed paint seam');
+        assert(width<=(tileWidth-8)/sides+.02,id+' crossed paint seam');
       }
       assert.ok(a===cells[index.getX(i+1)] && a===cells[index.getX(i+2)],id+' mixed swatches');
     }
   });
   assert.ok(gradient,id+' missing contact shading');
+  if(helmet) assert(helmetPanels.every(count=>count===4),id+' two triangles per side of each panel');
   if(id==='fir.glb') {
     assert.equal(foliage.size,3,'three painted fir greens');
     assert.equal(enamel.size,3,'three painted ornament colours');

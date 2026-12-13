@@ -413,7 +413,7 @@ struct MainMenu: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(driver.name), \(L(driver.title))")
-        .accessibilityValue(L(driver.vehicleName))
+        .accessibilityValue(driver.garageAnnouncement)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("driver-\(index)")
     }
@@ -430,10 +430,8 @@ struct MainMenu: View {
                 .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.paper.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 20) {
-                stat("VITESSE", currentDriver.speed / 1.15)
-                stat("ADHÉRENCE", currentDriver.grip / 1.25)
-            }.frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
+            GarageRatings(driver: currentDriver)
+                .frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -668,12 +666,6 @@ struct MainMenu: View {
     private func eyebrow(_ text: String) -> some View {
         Text(L(text)).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.4).foregroundStyle(Palette.cyan)
     }
-    private func stat(_ title: String, _ value: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L(title)).font(.system(size: 9, weight: .black, design: .rounded)).tracking(1)
-            ProgressView(value: value).tint(Palette.yellow)
-        }
-    }
     private func playerSelector(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(L(label), action: action).font(.system(.caption, design: .rounded).weight(.black))
             .lineLimit(1).minimumScaleFactor(0.75)
@@ -718,6 +710,37 @@ struct ArcadeBackdrop: View {
 
 extension Driver {
     var crewName: String { id == "malia" ? "Malia Doux et Pampy" : name }
+
+    @MainActor var garageAnnouncement: String {
+        L(vehicleName) + " · " + L("Vitesse \(speedRating) sur 100 · Tenue \(gripRating) sur 100")
+    }
+}
+
+struct GarageRatings: View {
+    let driver: Driver
+
+    var body: some View {
+        HStack(spacing: 20) {
+            stat("Vitesse", driver.speedRating)
+            stat("Tenue", driver.gripRating)
+        }
+        .font(.system(.caption, design: .rounded).weight(.bold))
+        .lineLimit(1).minimumScaleFactor(0.75)
+    }
+
+    private func stat(_ title: String, _ score: Int) -> some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 4) {
+                Text(L(title).uppercased())
+                Spacer(minLength: 0)
+                Text("\(score)/100").monospacedDigit().foregroundStyle(Palette.yellow)
+            }
+            ProgressView(value: Double(score), total: 100).tint(Palette.yellow)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L(title))
+        .accessibilityValue(L("\(score) sur 100"))
+    }
 }
 
 struct VehiclePortrait: View {
