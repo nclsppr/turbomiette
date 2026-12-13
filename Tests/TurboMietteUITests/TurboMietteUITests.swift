@@ -142,6 +142,29 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    private func podiumLabels(in app: XCUIApplication) throws -> [String] {
+        let prefix = "result-row-"
+        let first = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), app.debugDescription)
+
+        // Resolve the accessibility tree once. Re-reading a live XCUIElement
+        // for every medal and time repeatedly snapshots the animated podium.
+        var pending = [try app.snapshot()]
+        var identifiers = Set<String>()
+        var labels = [String]()
+        while let item = pending.popLast() {
+            if item.identifier.hasPrefix(prefix) {
+                identifiers.insert(item.identifier)
+                labels.append(item.label)
+            }
+            pending.append(contentsOf: item.children)
+        }
+        XCTAssertEqual(labels.count, 4, "Every character must appear in the result.")
+        XCTAssertEqual(identifiers.count, 4, "Each racer must have its own result row.")
+        return labels
+    }
+
     func testHouseCupRebuildsTheCourseForTheSecondRoom() throws {
         continueAfterFailure = false
         #if os(iOS)
@@ -153,14 +176,14 @@ final class TurboMietteUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["COUPE 1/3"].waitForExistence(timeout: 45))
         XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 210))
-        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "result-row-"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(rows.count, 4)
-        for row in rows.allElementsBoundByIndex {
-            if row.label.contains("position 1") { XCTAssertTrue(row.label.contains("Médaille d’or")) }
-            else if row.label.contains("position 2") { XCTAssertTrue(row.label.contains("Médaille d’argent")) }
-            else if row.label.contains("position 3") { XCTAssertTrue(row.label.contains("Médaille de bronze")) }
-            else { XCTAssertFalse(row.label.contains("Médaille")) }
+        for label in try podiumLabels(in: app) {
+            if label.contains("position 1") { XCTAssertTrue(label.contains("Médaille d’or"), label) }
+            else if label.contains("position 2") { XCTAssertTrue(label.contains("Médaille d’argent"), label) }
+            else if label.contains("position 3") { XCTAssertTrue(label.contains("Médaille de bronze"), label) }
+            else {
+                XCTAssertTrue(label.contains("position 4") || label.contains("non classé"), label)
+                XCTAssertFalse(label.contains("Médaille"), label)
+            }
         }
         capture("Coupe-classement-premiere-manche", app: app)
         tap("nextRoundButton", in: app)
@@ -608,18 +631,14 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertTrue(secondArrival.waitForExistence(timeout: 180))
         let bobTime = secondArrival.label.components(separatedBy: "arrivé en ").last!
         XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 20))
-        let rows = app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier BEGINSWITH %@", "result-row-"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(rows.count, 4, "Every character must appear in the result.")
+        let labels = try podiumLabels(in: app)
         for (name, time) in [("Lola Pop", lolaTime), ("Bob Myrtille", bobTime)] {
-            let row = rows.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch
-            XCTAssertTrue(row.exists)
-            XCTAssertTrue(row.label.contains("position "))
-            XCTAssertTrue(row.label.hasSuffix(time), "The podium must retain the finish-line time for \(name).")
+            let label = try XCTUnwrap(labels.first { $0.hasPrefix(name + ", ") }, name)
+            XCTAssertTrue(label.contains("position "), label)
+            XCTAssertTrue(label.hasSuffix(time), "The podium must retain the finish-line time for \(name).")
         }
-        for row in rows.allElementsBoundByIndex where row.label.contains("non classé") {
-            XCTAssertTrue(row.label.hasSuffix("—"), "A DNF must not invent a time.")
+        for label in labels where label.contains("non classé") {
+            XCTAssertTrue(label.hasSuffix("—"), "A DNF must not invent a time.")
         }
         capture("13-Chambre-duel-classement-chronometre", app: app)
         tap("nextRoundButton", in: app)
