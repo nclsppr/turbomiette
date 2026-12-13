@@ -12,6 +12,7 @@ import winter_paint
 import toy_paint
 import season_paint
 import helmet_paint
+import bakery_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -48,7 +49,7 @@ def uv(index, shade=0):
         assert 0 <= u <= 1 and 0 <= v <= 1
         # Slide occluded leaves a few texels toward the cooler underside.
         x = (slot % columns)*chart.WIDTH + 4 + u*chart.PERIOD
-        if helmet or name in ('plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
+        if helmet or name in ('croissant', 'tartine', 'breakfast-details', 'plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
             # Printed hems, seams and stitches must stay at the same height.
             offset = v*(chart.HEIGHT-6)
         elif name in ('fir', 'winter-edge'):
@@ -97,6 +98,8 @@ def atlas():
         x, y = (slot%columns)*chart.WIDTH, 64 + slot//columns*chart.HEIGHT
         if helmet:
             pattern = helmet_paint.pattern(name, palette[color])
+        elif name in ('croissant', 'tartine', 'breakfast-details'):
+            pattern = bakery_paint.pattern(name, palette[color])
         elif name in ('picnic', 'skates', 'sandbox'):
             pattern = season_paint.pattern(name, palette[color])
         elif name in ('plush', 'bedroom-details'):

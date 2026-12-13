@@ -458,6 +458,22 @@ node web/scripts/bake-light.mjs --check
 - Sur les neuf tracés, les mêmes 18 vues passent de 6 651 à 6 654 appels de dessin et de 12 873 055 à 12 908 629 triangles pour chacun des deux moteurs logiciels WebGL 2 et WebGPU. Les 23 vues légères passent de 2 067 à 2 069 appels, avec un pic à 404 119 triangles. Les 960 classements à 60 et 4 Hz restent identiques.
 - Les essais locaux Chromium et WebKit Linux couvrent 14 formats en français et en anglais, le tactile, le retour du focus à la loupe et une DualSense simulée. À contrôler sur appareil avec la Siri Remote et VoiceOver, en particulier le nom de la carte à chaque changement, puis la fluidité de la ronde en vue pilote.
 
+### Le petit-déjeuner, les projections des roues et le garage 3D
+
+- La [PR 49](https://github.com/nclsppr/turbomiette/pull/49) sert de référence. Le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49145684371), les [trois navigateurs](https://github.com/nclsppr/turbomiette/actions/runs/49147052060) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49147052078) sont passés. Les builds des applications Apple restent en attente au moment de cette comparaison.
+- Sur **Tartines en cavale**, deux frises de douze fleurs reprennent les couleurs des tasses. Les [motifs](../scripts/studio3d/bakery_paint.py) suivent les plis du croissant, les bords de la mie, la confiture et les fraises coupées. L’étiquette dorée, la pulpe du citron, le beurre, le cœur de mousse, la broderie et le couvercle émaillé se partagent le troisième atlas. Les 18 motifs utilisent les trois textures existantes. Chaque assiette gagne 192 triangles. Le circuit Web passe de 4 020 258 à 4 115 750 octets, pour 4 194 304 autorisés.
+- Sur la branche principale, le script Blender échouait à reconstruire la table. La méthode `Table.loft` transmet désormais les bandes peintes à la classe de base. Un [test Blender](../scripts/studio3d/test_breakfast.py) vérifie leur raccord, les faces unies et la transformation de la tasse. Une reconstruction locale isolée des 36 modèles et des 25 textures reproduit les empreintes du manifeste. OpenUSD et le décodeur GLB confirment la correspondance des trois paires de maillages.
+- Les [projections](../web/src/race-effects.js) transmettent uniquement les matrices des particules actives. Dans un duel local sur douze surfaces, les 87 mises à jour après création passent de 334 080 à 113 856 octets par moteur. Les 90 images de chaque série restent identiques au pixel près sous Chromium avec SwiftShader. Le [test de contact](../web/scripts/test-contact.mjs) couvre aussi le cas où le rendu saute une mise à jour.
+- Sur les neuf tracés, les 18 mêmes vues totalisent 6 655 appels de dessin et 12 910 529 triangles par moteur logiciel (WebGL 2 et WebGPU), contre 6 654 et 12 908 629. Les 23 vues légères restent à 2 069 appels avec un maximum de 404 119 triangles. Les 960 classements à 60 et 4 Hz restent identiques. Ces essais ne mesurent pas la fluidité sur appareil.
+- Le [garage](../web/scripts/qualify-showroom.mjs) conserve l’angle choisi à la main pendant le changement de pilote. Le viseur central rétablit la vue initiale. Les essais Chromium et WebKit Linux couvrent les huit équipages, les angles intermédiaires et le passage au second joueur. Sur Apple, le [scénario d’interface](../Tests/TurboMietteUITests/TurboMietteUITests.swift) reste à exécuter. Vérifier le focus avec la Siri Remote, l’annonce VoiceOver et le changement de carrosserie en mode confort.
+
+```sh
+node scripts/studio3d/inspect.mjs croissant amandes feuilletage porcelaine tartine fraises brioche gouter citron sachet rosette beurre couvercle
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-contact.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

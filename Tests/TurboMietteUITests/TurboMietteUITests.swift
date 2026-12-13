@@ -471,9 +471,18 @@ final class TurboMietteUITests: XCTestCase {
         #if targetEnvironment(simulator)
         XCTAssertEqual(app.buttons["rotateCarLeft"].value as? String, "Trois quarts avant droit · 0°")
         #endif
+        tap("rotateCarRight", in: app)
+        let pose = app.buttons["rotateCarRight"].value as? String
+        XCTAssertFalse((pose ?? "").isEmpty)
         tap("driver-3", in: app)
         XCTAssertTrue(app.buttons["driver-3"].isSelected)
         XCTAssertEqual(app.buttons["vehiclePreview"].label, "Voir l’illustration d’origine")
+        let reset = app.buttons["resetCarView"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertEqual(reset.label, "Revenir à l’angle initial")
+        XCTAssertEqual(reset.value as? String, pose)
+        tap("resetCarView", in: app)
+        XCTAssertEqual(app.buttons["rotateCarRight"].value as? String, "Trois quarts avant droit · 0°")
         tap("driver-7", in: app)
         XCTAssertTrue(app.buttons["driver-7"].isSelected)
         tap("vehiclePreview", in: app)

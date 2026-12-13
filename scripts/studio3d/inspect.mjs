@@ -111,6 +111,15 @@ const views = {
 const shots = positionals.length ? positionals : Object.keys(views);
 // Optional material and silhouette checks, independent of the driving cameras.
 Object.assign(views, {
+  citron: {track:'breakfast',eye:[8.68,1.72,-3.04],target:[8.32,.57,-3.54],fov:39},
+  sachet: {track:'breakfast',eye:[8.53,.57,-2.28],target:[8.34,.37,-3.22],fov:37},
+  rosette: {track:'breakfast',eye:[14.54,1.87,-4.54],target:[14.13,.62,-5.11],fov:33},
+  amandes: {track:'breakfast',eye:[5.72,1.13,-2.43],target:[5.11,.31,-3.89],fov:32},
+  feuilletage: {track:'breakfast',eye:[4.4,1.82,-2.38],target:[5.04,.208,-3.65],fov:44},
+  porcelaine: {track:'breakfast',eye:[3.5,.73,-3.32],target:[4.34,.12,-3.53],fov:36},
+  fraises: {track:'breakfast',eye:[16.65,1,-3.62],target:[15.84,.33,-4.24],fov:37},
+  brioche: {track:'breakfast',eye:[15.07,1.38,-3.42],target:[15.84,.23,-4.25],fov:49},
+  gouter: {track:'breakfast',eye:[16.12,2.91,-2.24],target:[15.84,.21,-4.24],fov:38},
   pot: {track:'breakfast',eye:[7.64,1.49,-7.08],target:[5.95,.28,-5.77],fov:28},
   couvercle: {track:'breakfast',eye:[7.13,1.02,-4.25],target:[6.55,.07,-5.22],fov:33},
   confiture: {track:'breakfast',eye:[7.2,2.32,-3.92],target:[6.11,.20,-5.46],fov:34},

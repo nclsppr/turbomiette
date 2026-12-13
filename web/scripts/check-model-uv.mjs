@@ -45,13 +45,16 @@ export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
   fir:6,'winter-edge':9,plush:8,'bedroom-details':3,
-  skates:6,picnic:6,sandbox:4
+  skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
 };
 
 // Painted triangle counts per swatch, independent of material/palette order.
 // This catches a missing glove or a single unpainted tower even if its twin
 // still references the right pattern.
-const outdoorPaint={
+const surfacePaint={
+  'breakfast-details.glb': {Soft:[24,120,624,672], Enamel:[224,240]}, // tea tag, napkin, butter, foam / citrus, lid
+  'croissant.glb': {Soft:[640,640,812,1600], Enamel:[192,256]}, // nine dough folds, porcelain and strawberry
+  'tartine.glb': {Soft:[288,396,396,504], Enamel:[192,672]}, // crumb, berry cuts, crust, porcelain and jam
   'skates.glb': {Soft:[432,448,2496], Enamel:[96,160,704]}, // scarf, hands, cuffs / heels, tongues, boots
   'picnic.glb': {Soft:[288,1440], Enamel:[56,320,320,320]}, // bow, bread / flask, three apples
   'sandbox.glb': {Soft:[128,160,440], Enamel:[80]} // towers, rake, walls and sand / pail
@@ -71,8 +74,11 @@ function checkPaintUV(scene,b,id) {
   const helmetPanels=helmet ? new Uint16Array(16*11) : null;
   const tileWidth=helmet?256:128, tileHeight=helmet?192:64;
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
-  const expected=outdoorPaint[id], painted={Soft:new Map(),Enamel:new Map()};
+  const expected=surfacePaint[id], painted={Soft:new Map(),Enamel:new Map()};
   let enamelFaces=0, skirtFaces=0;
+  const pastry=id==='croissant.glb'||id==='tartine.glb';
+  const rim=pastry ? new Uint8Array(96) : null;
+  if(pastry)scene.updateMatrixWorld(true);
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
@@ -127,6 +133,25 @@ function checkPaintUV(scene,b,id) {
         if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
         const width=Math.max(...u)-Math.min(...u);
+        if(pastry && n.material.name==='Enamel') {
+          // Every 30° repeat spans eight quads on the sloped rim of the
+          // existing plate. Test the decoded geometry after quantisation.
+          const p=new T.Vector3();
+          let x=0,z=0;
+          for(let j=0;j<3;j++) {
+            p.fromBufferAttribute(n.geometry.attributes.position,index.getX(i+j)).applyMatrix4(n.matrixWorld);
+            const r=Math.hypot(p.x,p.z)*1000;
+            if(r<90)break;
+            assert(Math.min(Math.abs(r-96),Math.abs(r-109))<.05,id+' inlay radius');
+            assert(Math.abs(1000*p.y-(3.64+.225*(r-93.6)+.78))<.05,id+' inlay height');
+            x+=p.x;
+            z-=p.z;
+            if(j===2) {
+              assert(Math.abs(width-15)<.02,id+' porcelain wrap');
+              rim[Math.floor((Math.atan2(z,x)/Math.PI+2)*48)%96]++;
+            }
+          }
+        }
         if(helmet) {
           const v=[0,1,2].map(k=>arc[index.getX(i+k)]);
           // Both cheeks mirror the same 16 by 11 panels from brow to nape.
@@ -146,6 +171,7 @@ function checkPaintUV(scene,b,id) {
     }
   });
   assert.ok(gradient,id+' missing contact shading');
+  if(rim)assert(rim.every(count=>count===2),id+' continuous inlay');
   if(helmet) assert(helmetPanels.every(count=>count===4),id+' two triangles per side of each panel');
   if(id==='fir.glb') {
     assert.equal(foliage.size,3,'three painted fir greens');

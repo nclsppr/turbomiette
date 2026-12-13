@@ -853,10 +853,16 @@ private final class DisplayTurntable {
     private weak var car: Entity?
     private(set) var rotation = ShowcaseRotation(automatic: false)
 
-    func install(car: Entity, automatic: Bool) {
+    func install(car: Entity, pose: ShowcaseRotation) {
         stop()
         self.car = car
-        rotation = ShowcaseRotation(automatic: automatic)
+        rotation = pose
+        apply()
+    }
+
+    func reset() {
+        rotation = ShowcaseRotation(automatic: false)
+        apply()
     }
 
     func advance(dt: Double) {
@@ -891,11 +897,19 @@ struct CarShowcase: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
 
+    // Keep only a manual pose for the lifetime of this 3D visit. Driver and
+    // kit changes replace the underlying scene without moving the camera.
+    @State private var manualPose: ShowcaseRotation?
+
     var body: some View {
         // Give each selection its own subscription. An outgoing preview
         // must never cancel the new one when the TV focus moves rapidly.
+        #if targetEnvironment(simulator)
+        let automatic = false
+        #else
         let automatic = !reduceMotion && !comfort
-        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic)
+        #endif
+        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic, manualPose: $manualPose)
             .id("\(index)-\(bodyKit)-\(automatic)")
     }
 }
@@ -904,12 +918,12 @@ private struct CarDisplayStage: View {
     let index: Int
     let bodyKit: String
     let automatic: Bool
+    @Binding var manualPose: ShowcaseRotation?
     @State private var turntable = DisplayTurntable()
-    @State private var manualAngle: Int?
 
     // Announce deliberate gestures only during the automatic tour.
     private var angleDescription: String {
-        guard let angle = manualAngle ?? (automatic ? nil : 0) else { return "" }
+        guard let angle = manualPose?.degrees ?? (automatic ? nil : 0) else { return "" }
         return "\(L(ShowcaseRotation.viewName(at: angle))) · \(angle)°"
     }
 
@@ -958,11 +972,9 @@ private struct CarDisplayStage: View {
             camera.look(at: [0, 0.130, 0], from: [0.96, 0.79, 1.08], relativeTo: nil)
             root.addChild(camera)
             content.add(root)
-            #if targetEnvironment(simulator)
-            turntable.install(car: car, automatic: false)
-            #else
-            turntable.install(car: car, automatic: automatic)
-            if automatic {
+            turntable.install(car: car, pose: manualPose ?? ShowcaseRotation(automatic: automatic))
+            #if !targetEnvironment(simulator)
+            if turntable.rotation.isPlaying {
                 let display = turntable
                 display.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak display] event in
                     MainActor.assumeIsolated {
@@ -996,7 +1008,7 @@ private struct CarDisplayStage: View {
                     .onChange(of: drag) { previous, next in
                         guard let next else { return }
                         turntable.drag(delta: next - (previous ?? 0), width: geometry.size.width)
-                        manualAngle = turntable.rotation.degrees
+                        if !turntable.rotation.isPlaying { manualPose = turntable.rotation }
                     }
                     .accessibilityHidden(true)
             }
@@ -1004,9 +1016,17 @@ private struct CarDisplayStage: View {
         #endif
         .overlay(alignment: .bottom) {
             HStack {
-                rotationButton(right: false)
+                control("arrow.counterclockwise", "rotateCarLeft", "Tourner le bolide à gauche") {
+                    turntable.step(right: false)
+                }
                 Spacer()
-                rotationButton(right: true)
+                control("viewfinder", "resetCarView", "Revenir à l’angle initial", caption: angleDescription) {
+                    turntable.reset()
+                }
+                Spacer()
+                control("arrow.clockwise", "rotateCarRight", "Tourner le bolide à droite") {
+                    turntable.step(right: true)
+                }
             }
             #if os(tvOS)
             .padding(24)
@@ -1015,31 +1035,40 @@ private struct CarDisplayStage: View {
     }
 
     // Ordinary buttons leave directional navigation to the TV focus engine.
-    private func rotationButton(right: Bool) -> some View {
+    private func control(_ symbol: String, _ identifier: String, _ label: String,
+                         caption: String = "", action: @escaping () -> Void) -> some View {
         Button {
-            turntable.step(right: right)
-            manualAngle = turntable.rotation.degrees
+            action()
+            manualPose = turntable.rotation
         } label: {
-            Image(systemName: right ? "arrow.clockwise" : "arrow.counterclockwise")
-                #if os(tvOS)
-                .font(.system(size: 34, weight: .bold))
-                .frame(width: 80, height: 80)
-                .foregroundStyle(Palette.paper).background(Palette.ink)
-                #else
-                .font(.system(size: 16, weight: .bold))
-                .frame(width: 32, height: 32)
-                .foregroundStyle(Palette.paper).background(Palette.ink, in: Circle())
-                .overlay(Circle().strokeBorder(Palette.cyan, lineWidth: 2))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-                #endif
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol)
+                    if !caption.isEmpty { Text(caption).monospacedDigit() }
+                }
+                .padding(.horizontal, caption.isEmpty ? 0 : 12)
+                .fixedSize()
+                Image(systemName: symbol)
+            }
+            #if os(tvOS)
+            .font(.system(size: caption.isEmpty ? 34 : 26, weight: .bold))
+            .frame(minWidth: 80, minHeight: 80)
+            .foregroundStyle(Palette.paper).background(Palette.ink)
+            #else
+            .font(.system(size: 15, weight: .bold))
+            .frame(minWidth: 32, minHeight: 32)
+            .foregroundStyle(Palette.paper).background(Palette.ink, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.cyan, lineWidth: 2))
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            #endif
         }
         #if os(tvOS)
         .buttonStyle(.card)
         #else
         .buttonStyle(.plain)
         #endif
-        .accessibilityIdentifier(right ? "rotateCarRight" : "rotateCarLeft")
-        .accessibilityLabel(L(right ? "Tourner le bolide à droite" : "Tourner le bolide à gauche"))
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(L(label))
         .accessibilityValue(Text(angleDescription))
     }
 }

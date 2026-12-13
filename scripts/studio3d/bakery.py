@@ -45,6 +45,16 @@ def plate(x, y):
     return max(0, (hypot(x, y)-72.8)*.175)
 
 
+def porcelain(dish):
+    # Hand-painted inlay inside the two existing cobalt rings. Follow the
+    # 26 cm dish in WorldArt and leave room for the low-poly lip below.
+    def circle(r):
+        height = 3.64+.225*(r-93.6)+.78
+        return ring(Z*height, X*r, Y*r, 96)
+
+    dish.loft((0xFAFAF7, .21, 0), [circle(109),circle(96)], paint=[(0,1,12)])
+
+
 def crumbs(dish, count):
     rng = Random(4759)
     for i in range(count):
@@ -90,7 +100,7 @@ def strawberry(dish, x, y):
 
     profile = [(-19, 0), (-17, 5), (-13, 8), (-7, 11), (0, 13.65),
                (5, 14), (9, 13), (12, 10), (13, 7), (11.9, 0)]
-    dish.loft(fruit, [[skin(a, z, r) for a in angles(16)] if r else [p+n*z]
+    dish.canopy(fruit, [[skin(a, z, r) for a in angles(16)] if r else [p+n*z]
                       for z, r in profile])
     for i, (z, r, count) in enumerate([(-13, 7.89, 7), (-7, 10.83, 10), (0, 13.39, 12),
                                         (5, 13.79, 14), (9, 12.77, 12)]):
@@ -126,7 +136,7 @@ def croissant():
     # Plump overlapping whorls, individually puffed out over the exposed
     # pale dough. Leave a narrow golden highlight on the folded edges.
     cuts = [-1, -.865, -.703, -.505, -.262, .235, .478, .692, .857, 1]
-    dish.loft(honey, [[layer(-1, 0, 0)]] +
+    dish.canopy(honey, [[layer(-1, 0, 0)]] +
               [[layer(-1+i/14, a, .884) for a in angles(14)] for i in range(29)] +
               [[layer(1, 0, 0)]])
     for k, (start, end) in enumerate(zip(cuts, cuts[1:])):
@@ -140,9 +150,9 @@ def croissant():
 
         profile = [(0, .72), (.089, .948), (.135, .995), (.17, .974), (.27, 1.031),
                    (.52, 1.065), (.74, 1.022), (.83, .985), (.881, 1), (.931, .955), (1, .76)]
-        dish.loft([caramel, gold, caramel, 0xE47814, caramel, 0xEC7614, caramel, gold, caramel][k],
+        dish.loft([caramel, gold, caramel, 0xE47814, caramel, 0xE47814, caramel, gold, caramel][k],
                   [[at(0, 0, 0)]] + [[at(t, a, r) for a in angles(16)] for t, r in profile]
-                  + [[at(1, 0, 0)]])
+                  + [[at(1, 0, 0)]], paint=[(1,len(profile),1)])
         for t, r, color in [(.104, .973, honey), (.846, .986, gold)]:
             dish.cord(color, [at(t, -.08+j*pi/10, r) for j in range(12)],
                       .32 if k in (0, 8) else .68, 4)
@@ -166,6 +176,7 @@ def croissant():
     blueberry(dish, 23.2, -54.71, 8.02, -1.6)
     mint(dish, (4, -20.6, 12), .49, 26, 7.62, 3)
     mint(dish, (4, -20, 12), 1.46, 22.5, 8.13, 4)
+    porcelain(dish)
     crumbs(dish, 18)
     save(dish)
 
@@ -181,7 +192,8 @@ def brioche(dish):
         for k, z in profile:
             sections.append([Vector((x*k, y*k, z+.53*sin(i*7.44)+.32*sin(i*2.24)))
                              for i, (x, y) in enumerate(perimeter)])
-        dish.loft(color, sections+[[Z*profile[-1][1]]])
+        surface = dish.loft if color == gold else dish.canopy
+        surface(color, sections+[[Z*profile[-1][1]]])
 
     # The shoulders overhang the slice very slightly. Three concentric
     # profiles distinguish the baked crust, toast and pale crumb.
@@ -204,7 +216,7 @@ def preserve(dish):
         return Vector((38*radius*shaped(cos(a), .69), 46*radius*shaped(sin(a), .7),
                        z+.49*sin(3*a)+.28*cos(7*a)))
 
-    dish.loft(jam, [[Z*18.6]] +
+    dish.canopy(jam, [[Z*18.6]] +
               [[outline(a, r, z) for a in angles(48)]
                for r, z in [(.93, 18.85), (1, 19.9), (1.014, 21.22), (.99, 22.56),
                             (.91, 23.61), (.78, 24.03), (.62, 24.21)]] + [[Z*24.71]])
@@ -235,7 +247,8 @@ def berry_slice(dish, center, angle):
     for color, profile in [(fruit, [(.81, -6.4), (.993, -3.49), (1, -.76), (.96, 0)]),
                            (flesh, [(.92, -.82), (.88, .43), (.75, .58)]),
                            (pith, [(.62, .28), (.52, .94), (.36, 1.18)])]:
-        dish.loft(color, [[mid+n*profile[0][1]]] +
+        surface = dish.loft if color == fruit else dish.canopy
+        surface(color, [[mid+n*profile[0][1]]] +
                   [[cut(t, k, z) for t in angles(22)] for k, z in profile] +
                   [[mid+n*profile[-1][1]]])
     for a in angles(15):
@@ -255,6 +268,7 @@ def tartine():
     mint(dish, (9, 21, 33), .71, 24, 7.85, 5)
     mint(dish, (9, 21, 33), .14, 23, 7.34, 3)
     mint(dish, (9, 21, 33), 1.38, 18, 7.21, 4)
+    porcelain(dish)
     crumbs(dish, 24)
     save(dish)
 

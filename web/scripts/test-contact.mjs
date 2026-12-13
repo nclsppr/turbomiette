@@ -118,6 +118,11 @@ const first=tone(0);
 assert([0xf6faff,0xbedaff].includes(first));
 // Three uploads dynamic attributes on every draw regardless of version.
 // Keep a copy of what a backend consuming only the dirty range would see.
+const matrices=dust.instanceMatrix;
+let poseVersion=matrices.version;
+assert.notEqual(matrices.usage,DynamicDrawUsage);
+assert.deepEqual(matrices.updateRanges,[{start:0,count:4*16}]);
+matrices.clearUpdateRanges();
 const rgb=dust.instanceColor, uploaded=rgb.array.slice();
 assert.notEqual(rgb.usage,DynamicDrawUsage);
 rgb.clearUpdateRanges();
@@ -132,9 +137,14 @@ assert.equal(tone(0),first,'existing snow keeps its launch material');
 assert([0xb8edff,0xeaffff].includes(tone(4)));
 assert.deepEqual(rgb.updateRanges,[{start:12,count:3}],'only the fifth grain changed colour');
 assert.equal(rgb.version,still+1);
-const before=dust.instanceMatrix.array.slice();
+const before=matrices.array.slice(), version=matrices.version;
 draw(0);
-assert.deepEqual(dust.instanceMatrix.array,before);
+state.paused=true;
+draw();
+state.paused=false;
+assert.deepEqual(matrices.array,before);
+assert.equal(matrices.version,version);
+assert.deepEqual(matrices.updateRanges,[{start:0,count:5*16}]);
 p.boosting=true;
 p.drift=.8;
 for(let i=0;i<120;i++) {
@@ -143,7 +153,11 @@ for(let i=0;i<120;i++) {
   assert(dust.instanceMatrix.array.every(Number.isFinite));
   // Defer some draws across pool wraparound, expiry and the switch to low.
   assert(rgb.updateRanges.length<=1);
+  assert.deepEqual(matrices.updateRanges,[{start:0,count:16*dust.count}]);
   if(i%5===4) {
+    assert(matrices.version>poseVersion);
+    poseVersion=matrices.version;
+    matrices.clearUpdateRanges();
     for(const {start,count} of rgb.updateRanges) {
       assert(start>=0 && count>0 && start+count<=rgb.array.length);
       uploaded.set(rgb.array.subarray(start,start+count),start);
@@ -154,6 +168,8 @@ for(let i=0;i<120;i++) {
 }
 draw(0,true);
 assert(!dust.visible && !dust.count);
+assert.equal(matrices.version,poseVersion);
+assert.equal(matrices.updateRanges.length,0);
 p.falling=true;
 draw();
 assert.equal(dust.count,0);

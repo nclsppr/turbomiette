@@ -188,7 +188,11 @@ function wheelDust(scene,state,light) {
   const mesh = new T.InstancedMesh(new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial({toneMapped:false}),capacity);
   mesh.name = 'Tire debris'; mesh.frustumCulled = false; mesh.visible = false;
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Positions are already in world space. Stream only the packed live
+  // particles, keeping the same range object after the backend clears it.
+  mesh.matrixAutoUpdate = false;
+  const matrices=mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
+  const live={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   mesh.setColorAt(0,ground.tones[0]);
@@ -291,7 +295,13 @@ function wheelDust(scene,state,light) {
       mesh.setMatrixAt(count++,matrix.compose(position,rotation,scale));
     }
     mesh.count=count; mesh.visible=count>0;
-    if(count)mesh.instanceMatrix.needsUpdate=true;
+    if(count) {
+      // Every live matrix was rewritten. Even if rendering skipped a frame,
+      // the current prefix supersedes the previous one, including on shrink.
+      live.count=count*matrices.itemSize;
+      matrices.updateRanges[0]=live;
+      matrices.needsUpdate=true;
+    }
     if(last>=0) {
       // Use a single RGB range, also covering any writes not yet rendered.
       const colors=mesh.instanceColor, pending=colors.updateRanges[0];

@@ -90,7 +90,7 @@ export function showroomSide(degrees) {
 
 // Only the stopped race can lend out this canvas. Return it synchronously on
 // every exit, even if a GLB is still loading when the player starts a race.
-function displayModel(stage, label, draw, signal, onError, status) {
+function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose}) {
   const canvas=byId('screen');
   const parent=canvas.parentElement, sibling=canvas.nextSibling;
   const original=canvas.getAttribute('aria-label');
@@ -101,11 +101,18 @@ function displayModel(stage, label, draw, signal, onError, status) {
   stage.prepend(canvas);
   const degrees=element('span',null,'crew-angle');
   const side=element('span',null,'crew-side');
-  status.append(' · ',side,degrees);
-  let angle=0, frame, drag;
+  const home=button('',()=>rotate(0),'crew-home');
+  home.title='Revenir à l’angle initial';
+  home.setAttribute('aria-label',home.title);
+  home.setAttribute('aria-keyshortcuts','Home');
+  home.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg>';
+  home.append(bodywork,' · ',side,degrees);
+  status.replaceChildren(home);
+  let frame, drag;
   function paint() {
     frame=0;
     try {
+      const {angle}=pose;
       draw(angle,stage.clientWidth);
       canvas.dataset.angle=String(angle);
       const value=Math.round(angle)%360+'°';
@@ -114,14 +121,15 @@ function displayModel(stage, label, draw, signal, onError, status) {
         const view=showroomSide(Math.round(angle));
         side.textContent=view+' · ';
         canvas.setAttribute('aria-description',view+' · '+value);
+        home.setAttribute('aria-description',home.textContent);
       }
     } catch { onError(); }
   }
   function rotate(value) {
-    angle=(value%360+360)%360;
+    pose.angle=(value%360+360)%360;
     if (!frame) frame=requestAnimationFrame(paint);
   }
-  const step=delta=>rotate(angle+delta);
+  const step=delta=>rotate(pose.angle+delta);
   // Keep the shortcuts available after activating the 3D toggle or choosing
   // a different driver. Never consume modified browser or VoiceOver commands.
   stage.closest('.crew-gallery').addEventListener('keydown',event=>{
@@ -134,7 +142,7 @@ function displayModel(stage, label, draw, signal, onError, status) {
   },{signal});
   canvas.addEventListener('pointerdown',event=>{
     if (!event.isPrimary || event.button!==0) return;
-    drag={id:event.pointerId,x:event.clientX,angle,width:canvas.clientWidth};
+    drag={id:event.pointerId,x:event.clientX,angle:pose.angle,width:canvas.clientWidth};
     status.setAttribute('aria-busy','true');
     canvas.setPointerCapture(event.pointerId);
   },{signal});
@@ -145,7 +153,7 @@ function displayModel(stage, label, draw, signal, onError, status) {
     drag=null;
     status.removeAttribute('aria-busy');
   },{signal});
-  const resize=new ResizeObserver(()=>rotate(angle));
+  const resize=new ResizeObserver(()=>rotate(pose.angle));
   resize.observe(stage);
   signal.addEventListener('abort',()=>{
     resize.disconnect();
@@ -176,6 +184,9 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
   status.setAttribute('role','status');
   status.setAttribute('aria-atomic','true');
   const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
+  // Carry only the exact turntable angle across swaps, never the renderer
+  // or an old request. A new 3D visit (including J2) starts from rest.
+  const pose={angle:0};
   let current, request, turn;
   const toggle=button('',()=>request ? stop() : preview(),'crew-toggle');
   const left=button('',()=>turn(-45),'crew-left');
@@ -195,6 +206,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
     status.textContent='';
   }
   async function preview() {
+    if (!request) pose.angle=0;
     stop();
     request=new AbortController();
     const {signal}=request;
@@ -212,8 +224,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
       const draw=await showroom(current.id,kit,signal);
       if (signal.aborted) return;
       clearTimeout(timeout);
-      status.replaceChildren(bodywork);
-      turn=displayModel(stage,crewDescription(current),draw,signal,failed,status);
+      turn=displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose});
       if (signal.aborted) return;
       Object.assign(byId('screen').dataset,{driver:current.id,kit});
       image.hidden=true;
@@ -235,7 +246,8 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
   }
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');
-  stage.append(image,left,right,status);
+  // The keyboard and gamepad follow DOM order across the three controls.
+  stage.append(image,left,status,right);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
   return {gallery,stop,toggle};
