@@ -488,6 +488,46 @@ function pauseRace() {
   if (starting) { pauseAfterLoad = true; return; }
   paused=true; showPause();
 }
+// State comes from the current grid, which can differ from the garage after
+// a resume, a cup transition or a special stage on an existing track.
+function showGrid(state) {
+  const course = state.seasonTrack ?? catalog.tracks.find(t=>t.id===state.track);
+  const card = Array.from(byId('tracks').children).find(b=>b.dataset.course===course.id);
+  const poster = card?.querySelector('img');
+  // Only reuse illustrations already requested by the garage. A missing
+  // poster must not slow down the start or leave the previous round on view.
+  if (poster && (!poster.complete || poster.naturalWidth)) {
+    const image = poster.cloneNode();
+    image.onerror = () => image.remove();
+    byId('intro-art').replaceChildren(image);
+  }
+  byId('intro-class').textContent = tr(state.seasonTrack ? 'Épreuve spéciale' : 'Circuit');
+  byId('intro-name').textContent = tr(course.title ?? course.name);
+  byId('intro-crew').replaceChildren(...state.racers.slice(0,state.duel ? 2 : 1).map((driver,i)=>{
+    const row = document.createElement('span');
+    const source = byId('drivers').querySelector('[data-id="'+driver.driverID+'"] img');
+    if (source && (!source.complete || source.naturalWidth)) {
+      const portrait = source.cloneNode();
+      portrait.alt = '';
+      portrait.onerror = () => portrait.remove();
+      row.append(portrait);
+    }
+    const seat = state.duel ? tr('J'+(i+1))+' · ' : '';
+    row.append(seat+driver.name);
+    return row;
+  }));
+  byId('grid-intro').hidden = false;
+  // Keep the live region mounted even when the garage or the race is hidden.
+  const lineup = Array.from(byId('intro-crew').children, row=>row.textContent);
+  byId('grid-status').textContent = [byId('intro-name').textContent,...lineup].join(', ');
+}
+function clearGrid() {
+  race.removeAttribute('data-loading');
+  byId('grid-intro').hidden = true;
+  byId('grid-status').textContent = '';
+  byId('intro-art').replaceChildren();
+  byId('intro-crew').replaceChildren();
+}
 function leave() {
   school.reset();
   racing=false; starting=false; paused=false;
@@ -540,19 +580,21 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
   secondHud.hidden = !duel.checked;
   syncTouch();
   closePanel(); say(''); garage.hidden=true; race.hidden=false;
-  byId('signal').textContent='Préparation du circuit…';
+  race.dataset.loading='';
+  byId('signal').textContent=tr('Préparation du circuit…');
   try {
     if (nextRound) await engine.nextRound();
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
       await engine.start({...options,camera:selectedCamera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,friendGhost:campaign.friendGhost(options)});
     }
-    byId('screen').focus({preventScroll:true});
     return true;
   } catch(e) { raceError(e); return false; }
   finally {
+    clearGrid();
     starting=false;
     if (racing && (pauseAfterLoad || document.hidden)) pauseRace();
+    else if (racing) byId('screen').focus({preventScroll:true});
   }
 }
 // Keep the physical keys separate so releasing either shift does not cancel the other.
@@ -615,7 +657,7 @@ byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
   try {
     const {initializeGame}=await import('./game.js');
-    engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError});
+    engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid});
     catalog=engine.catalog; drawMinimap=makeMinimap(byId('minimap'),catalog); populate(); pollPad();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
 }

@@ -37,7 +37,7 @@ async function fetchRaceEngine() {
   return fetch(gameAssetURL('race.wasm', root));
 }
 
-export async function initializeGame(canvas, { onState = () => {}, onError = () => {} } = {}) {
+export async function initializeGame(canvas, { onState = () => {}, onError = () => {}, onPreparing = () => {} } = {}) {
   const wasm = fetchRaceEngine().then(createEngine);
   const [engine, view] = await Promise.all([wasm, makeRaceRenderer(canvas)]);
   const demo = new URLSearchParams(location.search).get('demo') === '1';
@@ -98,6 +98,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   }
   async function loadRace(token) {
     state = engine.step(0, emptyInput(), aspect(), motion.matches || preferences.calm);
+    onPreparing(state);
     if (state.duel) view.setCamera('overhead');
     try { await view.load(state, engine.catalog); }
     catch (error) { if (token === generation) throw error; return; }

@@ -95,6 +95,7 @@
     </footer>
   </main>
 
+  <div id="grid-status" role="status" aria-atomic="true"></div>
   <section id="race" aria-label="Course" hidden>
     <canvas id="screen" aria-label="Circuit 3D" tabindex="0"></canvas>
     <div class="hud">
@@ -115,6 +116,14 @@
     </div>
     <canvas id="minimap" aria-label="Carte du circuit et prochaine porte" hidden></canvas>
     <div id="coach" hidden role="status"></div>
+    <div id="grid-intro" hidden>
+      <div id="intro-art" aria-hidden="true"></div>
+      <div class="intro-lineup">
+        <span id="intro-class"></span>
+        <h2 id="intro-name"></h2>
+        <div id="intro-crew"></div>
+      </div>
+    </div>
     <div id="signal" aria-live="polite"></div>
     <div class="touch">
       <div id="touch-1"><button data-input="left" aria-label="Gauche">◀︎</button><button data-input="right" aria-label="Droite">▶︎</button><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div>

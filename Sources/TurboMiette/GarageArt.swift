@@ -69,6 +69,7 @@ enum GarageArt {
             root.addChild(workshop)
         }
         StudioAsset.addDetails("garage-details", to: root)
+        StudioAsset.addDetails("bicycle", to: root)
         root.addChild(indicator)
         return root
     }

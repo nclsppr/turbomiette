@@ -11,6 +11,7 @@ import { preferences } from './race-settings.js';
 import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
+import { loadTrack } from './track-decor.js';
 import { lighting } from './light-rig.js';
 import { addFloorLight, duelSurround } from './floor-light.js';
 import * as T from 'three/webgpu';
@@ -177,10 +178,12 @@ async function raceAssets(state, cameraMode, light, track, loader) {
   const assets = new Map();
   const loaded = await Promise.allSettled(entries.map(async ([name,path])=>{
     if (assets.has(path)) return [name,(await assets.get(path)).clone(true)];
-    const asset=loader.loadAsync(files(path+'.glb')).then(async ({scene})=>{
+    const url=files(path+'.glb');
+    const model=name==='track' ? loadTrack(state.track,url,loader,textures,disposeTree) : loader.loadAsync(url);
+    const asset=model.then(async ({scene,models=loader,images=textures,baked})=>{
       const [, complete, map]=await Promise.all([
-        simplifyModel(scene,light), installStudio(scene,path,track,loader,textures),
-        name==='track' ? optional(textures.loadAsync(new URL('./lighting/'+state.track+'.png',document.baseURI).href)) : null
+        simplifyModel(scene,light), installStudio(scene,path,track,models,images),
+        baked ? optional(baked) : null
       ]);
       if(complete) addFloorLight(scene,state.track,map,light);
       else map?.dispose();

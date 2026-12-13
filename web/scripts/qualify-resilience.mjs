@@ -175,6 +175,18 @@ try {
   const next = await hold('**/models/tracks/unicorn-bedroom.glb*');
   await advance.click();
   await next.requested;
+  // The garage still has the first room selected. A slow second grid
+  // should show the actual next circuit and no clock from the last race.
+  const grid = page.locator('#grid-intro');
+  assert.ok(await grid.isVisible());
+  const announcement = page.locator('#grid-status');
+  assert.equal(await announcement.getAttribute('role'),'status');
+  assert.equal(await announcement.textContent(),'Dodo Rodéo, '+await page.locator('#intro-crew span').textContent());
+  assert.equal(await page.locator('#intro-name').textContent(),'Dodo Rodéo');
+  assert.match(await page.locator('#intro-art img').getAttribute('src'),/unicorn-bedroom\.webp/);
+  assert.equal(await page.locator('#intro-crew span').count(),1);
+  assert.ok(await page.locator('#hud-time').isHidden());
+  assert.ok(await page.locator('#pause').isVisible());
   if (!disconnectAtPodium) await page.evaluate(() => {
     for (const hidden of [true,false]) {
       Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
@@ -184,6 +196,9 @@ try {
   });
   next.release(true);
   await paused();
+  assert.ok(await grid.isHidden());
+  assert.equal(await announcement.textContent(),'');
+  assert.ok(await page.locator('#hud-time').isVisible());
   if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#signal').textContent(),'3');

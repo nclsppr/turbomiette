@@ -51,6 +51,14 @@
     ],
     "triangles": 23791
   },
+  "bicycle.glb": {
+    "web": "9a22670e0d0651975c9895b426a23f428188e34118418265a36faa2ad473222b",
+    "apple": "98fe60e3c69a941a01d3c8d2be9defd9f83dcb4173e594521fd9b80053090c83",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 16534
+  },
   "bob.glb": {
     "web": "c1abed1c38ef1b0d689b2caaf144d0d68f14ac430913e45676f20ac5f53a4816",
     "apple": "6b3fc11e970b6ccd6aaa4def77ca66c019501bf53093e60cd0c401f944969b2a",
@@ -147,6 +155,14 @@
   "ice-normal.jpg": {
     "web": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1",
     "apple": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1"
+  },
+  "kitchen-furniture.glb": {
+    "web": "b7eced37efbdb30f3dbfd881eda8d9a926b2744f78bfaa48e3e40c18aae5898a",
+    "apple": "452727bc07ec24f75f739be787f3913ed4c467c136563cd5caf069a2b5cd17b4",
+    "pivots": [
+      "Body"
+    ],
+    "triangles": 23380
   },
   "kitchen-walls.glb": {
     "web": "fe88645b3f84cc0edefbf08a2ec3288ddfab12feb102ea46c5bde471dae2d063",
