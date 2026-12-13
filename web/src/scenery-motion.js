@@ -41,17 +41,24 @@ function makeSnow(track) {
   snow.frustumCulled=false;
   snow.visible=false;
   track.add(snow);
-  const matrix=new T.Matrix4();
+  const matrices=snow.instanceMatrix.array;
   return (time,eye,visible)=>{
     snow.visible=visible;
     if(!visible)return;
+    const breeze=.25*sin(time*1.1);
     for(let i=0;i<flakes.length;i++) {
       const f=flakes[i],y=10-(f.y+time*f.speed)%10;
-      const x=f.x+.37*sin(time*.8+f.phase)+.25*sin(time*1.1);
+      const x=f.x+.37*sin(time*.8+f.phase)+breeze;
       const z=f.z+.22*cos(time*.73+f.phase);
       const near=eye ? T.MathUtils.smoothstep((x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2,1.5,8) : 1;
       const r=f.radius*near*Math.min(1,y*2,10-y);
-      snow.setMatrixAt(i,matrix.makeScale(r,r,r).setPosition(x,y,z));
+      // InstancedMesh starts at identity. Only scale and translation
+      // change, so leave the ten constant entries of each matrix alone.
+      const offset=i*16;
+      matrices[offset]=matrices[offset+5]=matrices[offset+10]=r;
+      matrices[offset+12]=x;
+      matrices[offset+13]=y;
+      matrices[offset+14]=z;
     }
     snow.instanceMatrix.needsUpdate=true;
   };

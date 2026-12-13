@@ -54,12 +54,27 @@ const motion=sceneryMotion(root,'christmas-garden',false);
 const snow=root.getObjectByName('Garden snowfall');
 motion(.1,false,false,[8,.34,-4]);
 assert.ok(snow.visible && snow.count===192 && snow.instanceMatrix.array.every(Number.isFinite));
+// Flakes only scale and translate. Check every column, including the
+// homogeneous row carried over from the identity at construction.
+const initial=snow.instanceMatrix.array.slice(), matrix=new T.Matrix4();
+for(let i=0;i<snow.count;i++) {
+  snow.getMatrixAt(i,matrix);
+  const r=matrix.elements[0], {x,y,z}=new T.Vector3().setFromMatrixPosition(matrix);
+  assert(r>=0 && r<=.031 && x>=-5 && x<=33 && y>=0 && y<=10 && z>=-27 && z<=5);
+  assert.deepEqual(matrix,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));
+}
 const version=snow.instanceMatrix.version;
 motion(.1,false,true,null);
 assert.ok(!snow.visible && version===snow.instanceMatrix.version);
 motion(.1,false,false,null);
 motion(.1,true,false,null);
 assert.ok(!snow.visible);
+motion(.1,false,false,initial.subarray(12,15));
+snow.getMatrixAt(0,matrix);
+assert.equal(matrix.elements[0],0,'a flake at the windshield fades away');
+motion(.1,true,false,null);
+motion(.1,false,false,[8,.34,-4]);
+assert.deepEqual(snow.instanceMatrix.array,initial,'all scales recover when motion resumes');
 const empty=new T.Group();
 sceneryMotion(empty,'christmas-garden',false)(.1,false,false,null);
 assert.equal(empty.children.length,0);
