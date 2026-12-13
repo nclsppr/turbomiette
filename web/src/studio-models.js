@@ -160,11 +160,38 @@ function groupParts(root,parts) {
   return mesh;
 }
 
+// In light mode each wheel is already reduced to matte and gloss. Its
+// partner on the same side often has exactly the same local paint. Match
+// the baked buffers, never just the shape or the name of the wheel.
+function bakedWheelParts(wheels) {
+  const groups=[];
+  for (const {node:pivot} of wheels) {
+    for (const node of bakePaint(pivot,true)) {
+      const {attributes,index}=node.geometry;
+      // bakePaint emits only two fixed Phong finishes, keyed by shininess.
+      const batch=groups.find(([first])=>{
+        const other=first.node.geometry;
+        return first.node.material.shininess===node.material.shininess &&
+          same(other.index.array,index.array) &&
+          same(other.attributes.position.array,attributes.position.array) &&
+          same(other.attributes.normal.array,attributes.normal.array) &&
+          same(other.attributes.color.array,attributes.color.array);
+      });
+      const part={node,pivot,local:new T.Matrix4()};
+      if (batch) batch.push(part);
+      else groups.push([part]);
+    }
+  }
+  return groups;
+}
+
 // Keep all four pivots independent. The bounding sphere covers the full
 // steering arc and spin around each fixed hub, including in the shadow pass.
-export function instanceWheels(root,wheels) {
+export function instanceWheels(root,wheels,light=false) {
+  // Even a non-standard assembly keeps the original individual paint.
+  const painted=light ? bakedWheelParts(wheels) : null;
   if (wheels.length!==4 || wheels.some(({node})=>node.parent!==root || node.isMesh)) return;
-  const batches=collectParts(wheels.map(w=>w.node),null,true);
+  const batches=painted ?? collectParts(wheels.map(w=>w.node),null,true);
   const moving=[], matrix=new T.Matrix4(), bound=new T.Sphere();
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
@@ -172,13 +199,23 @@ export function instanceWheels(root,wheels) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=new T.Sphere();
+    const hubs=light ? [] : null;
     for (const {pivot,local} of parts) {
       matrix.multiplyMatrices(pivot.matrix,local);
       bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix);
       bound.radius+=bound.center.distanceTo(pivot.position)+.001;
       bound.center.copy(pivot.position);
       mesh.boundingSphere.union(bound);
+      hubs?.push(bound.clone());
     }
+    // A narrow cockpit view can look between the two axles. Do not draw
+    // both wheels merely because the empty space between them is visible.
+    if (hubs) mesh.intersectsFrustum=frustum=>{
+      for (const hub of hubs) {
+        if (frustum.intersectsSphere(bound.copy(hub).applyMatrix4(mesh.matrixWorld))) return true;
+      }
+      return false;
+    };
     moving.push({mesh,parts:parts.map(({pivot,local})=>({pivot,local}))});
   }
   if (!moving.length) return;
@@ -222,6 +259,7 @@ export function bakePaint(root,low,exclude=new Set()) {
     for (const child of node.children) visit(child);
   }
   visit(root);
+  const painted=[];
   for(const [finish,nodes] of batches) {
     if (!nodes.length) continue;
     const positions=[], normals=[], colors=[], indices=[];
@@ -270,7 +308,9 @@ export function bakePaint(root,low,exclude=new Set()) {
     const mesh=new T.Mesh(geometry,material);
     mesh.castShadow=mesh.receiveShadow=true;
     root.add(mesh);
+    painted.push(mesh);
   }
+  return painted;
 }
 
 // Match RacingCarPolish.colors(for:) for both views of the same car.

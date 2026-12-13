@@ -385,9 +385,9 @@ export async function makeRaceRenderer(canvas) {
       const independent = new Set([...pivots,...brakes,...jets]);
       if (lightProfile) {
         bakePaint(suspension,true,independent);
-        for(const pivot of pivots)bakePaint(pivot,true);
+        for(const {node} of heads) bakePaint(node,true);
       } else instancePaint(suspension,independent);
-      const updateWheels = lightProfile ? null : instanceWheels(root,wheels);
+      const updateWheels = instanceWheels(root,wheels,lightProfile);
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';

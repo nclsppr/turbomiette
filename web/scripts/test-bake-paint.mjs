@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile, readdir} from 'node:fs/promises';
 import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint, instancePaint, instanceWheels} from '../src/studio-models.js';
+import {bakePaint, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -22,7 +23,13 @@ function physicalParts(car) {
     if (!node.isMesh) return;
     count++;
     const m=node.material, matrix=new T.Matrix4();
-    const finish=[node.geometry.id,m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,
+    // Independent light bakes have different IDs. Compare every painted
+    // attribute and triangle, including normals and RGB values, byte for byte.
+    const g=node.geometry;
+    const shape=m.isMeshPhongMaterial ? createHash('sha256').update(g.index.array)
+      .update(g.attributes.position.array).update(g.attributes.normal.array)
+      .update(g.attributes.color.array).digest('hex') : g.id;
+    const finish=[shape,m.shininess,m.specular?.getHex(),m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,
       m.opacity,m.transparent,m.roughness,m.metalness,m.map?.id,node.castShadow,node.receiveShadow].join('/');
     for (let i=0;i<node.count;i++) {
       if (node.isInstancedMesh) node.getMatrixAt(i,matrix);
@@ -100,11 +107,16 @@ for (const studio of [false,true]) {
       full.parts.splice(index,1);
     }
     assert.equal(full.parts.length,0,file+' missing parts');
+    const light=car.clone(true);
     const reference = bake(car.clone(true),true), result = bake(car,false);
     assert.deepEqual(result.parts,reference.parts,file);
     assert(result.count < reference.count,file);
     before += reference.count;
     after += result.count;
+    // Object3D clones share geometries. Simplify only after checking the
+    // unmodified reference hierarchy and its original full meshes.
+    await simplifyModel(light,true);
+    checkWheels(light,true);
   }
   console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after,'physical draws',draws,'->',batched);
 }
@@ -149,11 +161,12 @@ assert.equal(instances[0].geometry,bolt);
 
 // Compare the real wheel assemblies with and without instancing at several
 // phases of steering and roll. The static bounds must include every tire.
-function checkWheels(car) {
+function checkWheels(car,light=false) {
   const root=car.children[0], reference=root.clone(true);
   const wheels=model=>model.children.filter(n=>n.name.startsWith('wheel-')).map(node=>({node}));
   const original=wheels(reference), grouped=wheels(root);
-  const sync=instanceWheels(root,grouped);
+  if (light) for (const {node} of original) bakePaint(node,true);
+  const sync=instanceWheels(root,grouped,light);
   assert.equal(typeof sync,'function');
   for (const steer of [0,.48,-.48]) {
     for (const {node} of [...original,...grouped]) {
@@ -164,7 +177,8 @@ function checkWheels(car) {
     reference.updateMatrixWorld(true);
     root.updateMatrixWorld(true);
     const before=physicalParts(reference), after=physicalParts(root);
-    assert.ok(before.count-after.count>=22);
+    if (light) assert.equal(before.count-after.count,4);
+    else assert.ok(before.count-after.count>=22);
     for (const {finish,world} of after.parts) {
       const i=before.parts.findIndex(p=>p.finish===finish && p.world.every((n,k)=>Math.abs(n-world[k])<1e-6));
       assert(i>=0,'wheel changed finish or pose');
@@ -172,6 +186,19 @@ function checkWheels(car) {
     }
     assert.equal(before.parts.length,0);
     for (const mesh of root.children.filter(n=>n.isInstancedMesh)) {
+      if (light) {
+        assert.equal(mesh.count,2);
+        // A thin slice in the empty centre misses both wheels, while the
+        // same slice crossing either axle must still include the pair.
+        const camera=new T.OrthographicCamera(-.01,.01,.25,-.25,.01,2);
+        for (const x of [0,-.155,.155]) {
+          camera.position.set(x,0,1);
+          camera.updateMatrixWorld();
+          const view=new T.Frustum().setFromProjectionMatrix(
+            new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+          assert.equal(mesh.intersectsFrustum(view),x!==0);
+        }
+      }
       for (let i=0;i<mesh.count;i++) {
         const pose=new T.Matrix4();
         mesh.getMatrixAt(i,pose);
@@ -181,3 +208,24 @@ function checkWheels(car) {
     }
   }
 }
+
+// Identical selections may share the source GLB. The first driver can
+// disappear in cockpit view and must resync without moving the other car.
+const twin=(await model('models/cars/malia.glb')).children[0];
+await simplifyModel(twin,true);
+const [a,b]=[twin,twin.clone(true)].map(root=>{
+  const wheels=root.children.filter(n=>n.name.startsWith('wheel-')).map(node=>({node}));
+  const sync=instanceWheels(root,wheels,true);
+  sync();
+  const paint=root.children.filter(n=>n.isInstancedMesh);
+  return {root,wheels,sync,matrices:()=>paint.map(n=>n.instanceMatrix.array.slice())};
+});
+const rest=b.matrices();
+a.root.visible=false;
+for (const {node} of a.wheels) node.rotateZ(.4);
+assert.equal(physicalParts(a.root).count,0);
+a.root.visible=true;
+a.sync();
+assert.notDeepEqual(a.matrices(),rest);
+assert.deepEqual(b.matrices(),rest);
+console.log('Light wheels: 8 to 4 draws per car, paint, steering, side culling and twin drivers passed');
