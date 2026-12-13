@@ -225,12 +225,15 @@ function wheelDust(scene,state,light) {
       if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
       const c=Math.cos(p.heading),s=Math.sin(p.heading);
       if(!airborne) {
-        const surface=surfaces[p.surface]??ground;
         const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
         for(let n=0;n<grains;n++) {
-          const g=pool[next++ % limit],wheel=(n%2?-side:side);
+          const wheel=n%2 ? -side : side;
+          const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
+          if(material===null)continue;
+          const surface=surfaces[material??p.surface]??ground;
+          const g=pool[next++ % limit];
           const spin=next*2.399963, variance=Math.sin(spin);
           const spread=surface.spread*(1+force*.65+.16*variance);
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);

@@ -2,9 +2,11 @@
 // transforms. Millimetres in the layout, Z up, origin on the play surface.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Texture, Vector3} from 'three/webgpu';
+import {Box3, Matrix4, Raycaster, SRGBColorSpace, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {installStudio} from '../src/studio-art.js';
+import {simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path,import.meta.url));
@@ -31,8 +33,80 @@ async function unpack(name, maxBatches) {
   return points;
 }
 
+// Sample the actual exported floor, not an idealised plane. One room
+// is rotated through π and the other extends 2 cm beyond the play area.
+for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom','parquet',.16]]) {
+  const data=await asset('models/tracks/'+id+'.glb');
+  const track=engine.catalog.tracks.find(t=>t.id===id);
+  for (const light of [false,true]) {
+    const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
+    await simplifyModel(scene,light);
+    scene.updateMatrixWorld(true);
+    const original=new Map(), originalUV=new Map(), released=[];
+    scene.traverse(n=>{
+      if (!n.isMesh) return;
+      original.set(n,n.material);
+      originalUV.set(n,n.geometry.attributes.uv);
+    });
+    let missing=true;
+    const textures={loadAsync:async path=>{
+      if (missing && path.endsWith('-normal.jpg')) throw Error('404');
+      const t=new Texture();
+      t.name=path.split('/').pop();
+      t.addEventListener('dispose',()=>released.push(t.name));
+      return t;
+    }};
+    if (name==='parquet') {
+      // Keep the floor details within the plinth on the open right side.
+      // Check each copy, including those batched with shorter in-room rows.
+      const bounds=new Box3(), transform=new Matrix4();
+      for (const mesh of original.keys()) {
+        for(let i=0;i<mesh.count;i++) {
+          if (mesh.isInstancedMesh) {
+            mesh.getMatrixAt(i,transform);
+            transform.premultiply(mesh.matrixWorld);
+          } else transform.copy(mesh.matrixWorld);
+          bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform);
+          if (bounds.min.y<.2) assert(bounds.max.x<=track.size.x/100+border+.01,
+            mesh.name+' protrudes past the open side of the bedroom');
+        }
+      }
+    }
+    const install=()=>installStudio(scene,'tracks/'+id,track,{loadAsync:async()=>null},
+      textures,'https://example.invalid/game/');
+    await install();
+    assert.deepEqual(released.sort(),[name+'-color.jpg',name+'-roughness.jpg']);
+    for(const [n,m] of original) assert.equal(n.material,m,'partial set keeps the original floor');
+    missing=false;
+    await install();
+    const changed=[...original.keys()].filter(n=>original.get(n)!==n.material);
+    assert.equal(changed.length,1,id+' changes only the floor material');
+    // These GLBs share a single rounded box across many pieces of furniture.
+    for (const [mesh,uv] of originalUV) {
+      if (mesh!==changed[0]) assert(mesh.geometry.attributes.uv===uv,id+' changed UVs of '+mesh.name);
+    }
+    const [{material}]=changed;
+    const maps=[material.map,material.normalMap,material.roughnessMap];
+    assert.deepEqual(maps.map(t=>t.name),['color','normal','roughness'].map(s=>name+'-'+s+'.jpg'));
+    assert.equal(material.map.colorSpace,SRGBColorSpace);
+    for(const t of maps) t.updateMatrix();
+    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+    for (let i=0;i<17;i++) for (let j=0;j<17;j++) {
+      const u=.04+.92*i/16, v=.04+.92*j/16;
+      ray.ray.origin.set(u*(track.size.x/100+2*border)-border,1,border-(1-v)*(track.size.y/100+2*border));
+      const [hit]=ray.intersectObject(changed[0],false);
+      assert(hit?.uv,id+' continuous floor');
+      for (const t of maps) {
+        const q=t.transformUv(hit.uv.clone());
+        assert(Math.abs(q.x-u)<.00005 && Math.abs(q.y-v)<.00005,t.name+' registration');
+      }
+    }
+  }
+}
+
 const kitchen=await unpack('kitchen-furniture',3);
-const table=engine.catalog.tracks.find(t=>t.id==='breakfast').size;
+const breakfast=engine.catalog.tracks.find(t=>t.id==='breakfast');
+const table=breakfast.size;
 const mm=1000/800;
 assert(kitchen.every(p=>p.x<0 || p.y<0 || p.x>table.x*mm || p.y>table.y*mm),
   'furniture must stay outside the tabletop');
@@ -46,6 +120,30 @@ for(const [x,y] of [[560,-571],[1830,-571],[560,1671],[1830,1671],[-581,550],[29
 assert(kitchen.filter(p=>p.y<0).every(p=>p.y+p.z*Math.tan(Math.PI/12)<-100));
 assert(kitchen.some(p=>Math.abs(p.x-250)<525 && p.z>1300 && p.y>3068 && p.y<3085),
   'garden stays behind the crossbars and in front of the glass');
+
+// WorldArt places the oak at -0.5 mm. The feet extend 0.05 mm into it.
+const details=await unpack('breakfast-details',3);
+const oak=-.5, tolerance=.1;
+assert(details.every(p=>p.z>=oak-tolerance),'breakfast props must not sink through the oak');
+const contacts=details.filter(p=>p.z<=oak+tolerance);
+for(const prop of breakfast.props) {
+  if(prop.kind==='napkin') continue;
+  // Undo the prop rotation and measure in fractions of its width and depth.
+  const c=Math.cos(prop.rotation), s=Math.sin(prop.rotation);
+  const feet=contacts.map(p=>{
+    const dx=p.x/mm-prop.x, dy=p.y/mm-prop.y;
+    return {x:(c*dx+s*dy)/prop.width,y:(c*dy-s*dx)/prop.depth};
+  }).filter(p=>Math.abs(p.x)<.5 && Math.abs(p.y)<.5);
+  if(prop.kind==='spoon') {
+    assert(feet.some(p=>p.x<-.2) && feet.some(p=>p.x>.35),'spoon bowl and handle meet the oak');
+  } else {
+    const center=prop.kind==='cup' ? -.07 : 0;
+    for(const side of [-1,1]) {
+      assert(feet.some(p=>side*(p.x-center)>.2) && feet.some(p=>side*p.y>.2),
+        prop.id+' rests on the oak on all four sides');
+    }
+  }
+}
 
 const bike=await unpack('bicycle',2);
 const garage=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
@@ -68,4 +166,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Six chair backs, window, tabletop clearance and both bicycle contact patches passed.');
+console.log('Both room floors, six chair backs, window, tabletop clearance, breakfast supports and both bicycle contact patches passed.');

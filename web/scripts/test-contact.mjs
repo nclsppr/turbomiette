@@ -24,6 +24,7 @@ for(const [track,kinds] of Object.entries(required)) {
   engine.start({track,driver:'lola',secondDriver:'malia',seed:42});
   let distinct=false;
   const observed=new Set();
+  const straddledIce=new Set();
   for(let n=0;n<800;n++) {
     const {phase,racers}=engine.step(.25,{},1.6,false,true);
     if(phase==='roundOver'||phase==='finished')break;
@@ -31,10 +32,28 @@ for(const [track,kinds] of Object.entries(required)) {
     for(const p of racers.slice(0,2)) {
       assert(engine.catalog.surfaces.includes(p.surface));
       observed.add(p.surface);
+      for(const material of [p.rearLeftSurface,p.rearRightSurface])
+        assert(material===null || engine.catalog.surfaces.includes(material));
+      if(track==='christmas-garden') {
+        // Reconstruct the two wheel pivots against the tree-ice rectangle in core units.
+        const c=Math.cos(p.heading),s=Math.sin(p.heading);
+        const atTire=side=>{
+          const x=p.x-15.5*c+side*14.8*s, y=p.y-15.5*s-side*14.8*c;
+          return Math.abs(x-2312)<120 && Math.abs(y-1432)<80 ? 'ice' : 'snow';
+        };
+        assert.equal(p.rearLeftSurface,atTire(-1));
+        assert.equal(p.rearRightSurface,atTire(1));
+        if(p.rearLeftSurface!==p.rearRightSurface)straddledIce.add(p.playerIndex);
+      }
     }
     distinct ||= racers[0].surface!==racers[1].surface;
-    for(const p of racers.slice(2))assert.equal(p.surface,undefined);
+    for(const p of racers.slice(2)) {
+      assert.equal(p.surface,undefined);
+      assert.equal(p.rearLeftSurface,undefined);
+      assert.equal(p.rearRightSurface,undefined);
+    }
   }
+  if(track==='christmas-garden')assert.deepEqual(straddledIce,new Set([0,1]));
   assert(distinct,track+' should report each player independently');
   for(const kind of kinds)assert(observed.has(kind),track+' missing '+kind);
 }
@@ -46,7 +65,8 @@ const update=raceEffects(scene,null,state,null,false);
 const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduced,low);
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>{const c=new Color();dust.getColorAt(i,c);return c.getHex()};
-Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow'});
+// An older cached WASM module still supplies the car-centre surface.
+Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined});
 draw();
 assert.equal(dust.count,0);
 p.jumpHeight=0;
@@ -73,7 +93,31 @@ assert(!dust.visible && !dust.count);
 p.falling=true;
 draw();
 assert.equal(dust.count,0);
-console.log('Surface reports for both players, landing, mixed debris, pool limits and motion settings OK');
+Object.assign(p,{falling:false,boosting:false,rescueLift:.12});
+draw(.05);
+assert.equal(dust.count,0,'no tire contact while the car is lifted for re-entry');
+p.rescueLift=0;
+
+// Local +Z is the right wheel at zero heading. A tire over a gap emits nothing.
+for(const low of [false,true])for(const left of ['ice',null]) {
+  draw(0,true);
+  Object.assign(p,{x:0,y:0,heading:0,speed:0,drift:0,jumpHeight:.5,
+    rearLeftSurface:left,rearRightSurface:'snow'});
+  draw(1/60,false,low);
+  assert.equal(dust.count,0);
+  p.jumpHeight=0;
+  draw(1/60,false,low);
+  const perWheel=low ? 1 : 2;
+  assert.equal(dust.count,left ? 2*perWheel : perWheel);
+  let rights=0;
+  for(let i=0;i<dust.count;i++) {
+    const right=dust.instanceMatrix.array[16*i+14]>0;
+    if(right)rights++;
+    assert((right ? [0xf6faff,0xbedaff] : [0xb8edff,0xeaffff]).includes(tone(i)));
+  }
+  assert.equal(rights,perWheel);
+}
+console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
 
 // The floating cockpit badge must never lead in the opposite direction
 // from the HUD, even when the nearest gate itself lies to the right.

@@ -170,6 +170,35 @@ try {
     assert.ok(await page.locator('#duel').isDisabled());
     assert.equal(await page.locator('#view').inputValue(),'cockpit');
   }
+  // In solo the same seat accepts touch, keyboard and a controller. A
+  // replacement controller must not make the other two inputs inert.
+  await page.locator('#mode').selectOption('timeTrial');
+  await click('Prendre le départ');
+  await running();
+  const braking=on=>page.waitForFunction(expected=>!!document.querySelector('#first-hud .braking')===expected,on);
+  await page.evaluate(()=>{window.pads[1].buttons[0].pressed=true;});
+  await braking(true);
+  await page.evaluate(()=>{window.pads[1].connected=false;});
+  await page.getByText(/Manette déconnectée.*J1/).waitFor();
+  await page.evaluate(()=>{
+    const pad=window.pads[1];
+    pad.buttons[0].pressed=false;
+    window.pads[0]={...pad,index:0,connected:true};
+    window.pads[1]=null;
+  });
+  await menu(0);
+  await running();
+  await braking(false);
+  await page.keyboard.down('ShiftLeft');
+  await braking(true);
+  await page.keyboard.up('ShiftLeft');
+  await braking(false);
+  const brake=await page.locator('[data-input="brake"]').boundingBox();
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',
+    touchPoints:[{id:1,x:brake.x+brake.width/2,y:brake.y+brake.height/2}]});
+  await braking(true);
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await braking(false);
   assert.deepEqual(errors,[]);
   console.log('Duel · pad ownership, pause, reassignment, keyboard fallback and solo modes passed');
 } catch (error) {

@@ -23,9 +23,12 @@ enum GarageArt {
         world.position = [m(GarageLayout.roomWidth), 0, -m(GarageLayout.roomDepth)]
         world.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0])
         let width = GarageLayout.roomWidth, depth = GarageLayout.roomDepth
-        let floor = box(world, [width, 0.05, depth], [width / 2, -0.025, depth / 2], 0x137ED0,
+        // The new resin is painted in race coordinates. At the room centre
+        // both parents give the same footprint, but world turns the UVs by π.
+        let resin = StudioAsset.roomFloor("resin", clearcoat: 0.10)
+        let floor = box(resin == nil ? world : root, [width, 0.05, depth], [width / 2, -0.025, depth / 2], 0x137ED0,
             kind: .plastic, roughness: 0.58, repeatCount: [Float(width / 0.25), Float(depth / 0.25)], name: "Blue resin garage floor 3.8 by 4.6 metres")
-        floor.model?.materials = [ToySurfaceArt.blueWorkshopResin()]
+        floor.model?.materials = [resin ?? ToySurfaceArt.blueWorkshopResin()]
         box(world, [width + 0.12, 2.4, 0.10], [width / 2, 1.2, -0.055], 0xEAE4D5,
             kind: .concrete, roughness: 0.85, repeatCount: [15, 10], name: "Back wall 2.4 metres high", scan: .plaster)
         box(world, [0.10, 2.4, depth], [-0.055, 1.2, depth / 2], 0xD3DADD,

@@ -58,8 +58,8 @@ def petal(mat, origin, tip, breadth, normal, thickness, curl=0):
     across = normal.cross(tip-origin).normalized()
     table.loft(mat, [[origin]] + [
         ring(origin.lerp(tip, t)+across*curl*q, across*breadth*q, normal*thickness*q, 6)
-        for t, q in [(.105, .29), (.23, .58), (.36, .81), (.49, .96), (.61, 1),
-                     (.73, .94), (.84, .74), (.93, .46)]]+[[tip]])
+        for t, q in [(.13, .36), (.31, .72), (.49, .96), (.61, 1),
+                     (.79, .84), (.91, .53)]]+[[tip]])
 
 
 # Local liquid height follows LiquidSurfaces.drink(). Its raised meniscus
@@ -234,8 +234,8 @@ def jam_lid():
     for a in angles(40):
         p = radial(a)*322
         u, v = radial(a)*9, radial(a+pi/2)*11
-        table.loft(pink, [[p-Z*27], ring(p-Z*19, u, v, 6),
-                          ring(p+Z*18, u, v, 6), [p+Z*27]])
+        table.loft(pink, [[p-Z*27], ring(p-Z*19, u, v, 5),
+                          ring(p+Z*18, u, v, 5), [p+Z*27]])
     # Paint right up to the rolled lip. Clipping each coloured square
     # against the circle keeps the three colours in a single opaque layer.
     count, cell = 6, 46
@@ -349,7 +349,12 @@ def jam_jar(cloth):
     for a in angles(24):
         outward = X*cos(a)+Z*sin(a)
         for y in (89, 488):
-            table.bead(rose, outward*322+Y*y, (19, 51, 10), 8, 4, outward)
+            # Omit the buried hemisphere of the 48 small raised flutes.
+            tangent = Y.cross(outward)
+            p = outward*322+Y*y
+            table.loft(rose, [ring(p-outward*4, tangent*19, Y*51, 8),
+                              ring(p+outward*7, tangent*13.44, Y*36, 8),
+                              [p+outward*10]])
     # Fine foil lines on the white paper, with trailing leaves to either
     # side of the original raised fruit. Wrap the ornaments onto the jar.
     for y in (159, 417):
@@ -364,11 +369,75 @@ def jam_jar(cloth):
             tangent = X*cos(a)-Z*sin(a)
             root = outward*333+Y*y
             for side in (-1, 1):
-                petal(pine if side == 1 else mint, root, root+sign*tangent*63+
-                      Y*side*68-outward*6, 22, outward, 5, 9)
+                # Spot varnish over the raised leaves of the paper label.
+                varnish = (pine if side == 1 else mint, .32, 0)
+                petal(varnish, root, root+sign*tangent*63+Y*side*68-outward*6,
+                      22, outward, 5, 9)
     strawberry_blossom()
     jam_mouth()
     jam_lid()
+
+
+def supports():
+    # WorldArt sets the worktop at -.004 and the props at +.005 in world
+    # space. Sink the open lower edges 0.05 mm into the oak to absorb GLB
+    # quantisation. The top edges finish inside the original porcelain.
+    # Unglazed porcelain and a satin slip keep this broad set of bases
+    # in the matte batch. The glossy highlights stay local to the jar.
+    ceramic, stripe, aqua = 0xF8F6F0, denim, 0x77D7F1
+    oak = -.004*125
+    for prop in catalog:
+        kind = prop["kind"]
+        if kind == "napkin":
+            continue
+        table.place(prop)
+        start = {mat: len(verts) for mat, (verts, _) in table.parts.items()}
+        floor = (oak-.05-table.origin.z) / table.transform[2][2]
+        if kind in ("plate", "cup"):
+            if kind == "plate":
+                center, steps, r, lip = Vector(), 44, 321, 11
+            else:
+                # Both cups have an offset bowl, with the handle at +X.
+                center, steps, r, lip = -X*70, 32, 248, 14
+            table.lathe(ceramic, center, [(r-16, floor),(r, 0)], steps)
+            table.lathe(stripe, center, [(r, 0),(r+1, 4)], steps)
+            table.lathe(ceramic, center, [(r+1, 4),(r+9, lip)], steps)
+        elif kind == "butter":
+            # Keep the existing oval saucer and add a rolled, satin edge.
+            def saucer(mat, profile):
+                table.loft(mat, [ring(Z*z, X*r, Y*(r*600/560), 36) for r,z in profile])
+            saucer(ceramic, [(350,floor), (377,-3), (392,11)])
+            saucer(aqua, [(392,11), (530,16), (553,23)])
+            saucer(stripe, [(553,23), (559,25), (560,29)])
+            saucer(aqua, [(560,29), (560,44)])
+            saucer(ceramic, [(560,44), (556,53), (544,58), (524,52), (512,36)])
+        elif kind == "spoon":
+            # Join the silver bowl and the handle to the table at two
+            # independent contact patches. Do not thicken the narrow stem.
+            for x, rx, ry, z, steps in ((-306,138,328,36,22),(430,53,108,52,16)):
+                table.loft(chrome, [ring(X*x+Z*h,X*(rx*f),Y*(ry*f),steps)
+                                    for f,h in ((.34,floor),(.74,(z+floor)*.47),(1,z))])
+        elif kind == "sugar":
+            table.loft(sugar, [[Vector((x,y,z)) for x,y in soft_rectangle(r,r,58,2)]
+                               for r,z in ((337,floor),(401,-5),(413,87))])
+        elif kind == "cereal":
+            # Follow the torus. The hole is open all the way down to the oak.
+            table.lathe(caramel, Vector(), [(243,60),(269,floor)], 14)
+            table.lathe(0xD9A34F, Vector(), [(392,floor),(423,60)], 14)
+
+        # Check each support against the original footprint in its own
+        # frame. The existing oval butter saucer is wider than its block.
+        added = [p for mat, (verts, _) in table.parts.items() for p in verts[start.get(mat, 0):]]
+        assert abs(min(p.z for p in added) - (oak-.05)) < .001, prop["id"]
+        inverse = table.transform.inverted()
+        for p in added:
+            x, y, _ = inverse @ (p - table.origin)
+            if kind == "butter":
+                assert (x/560)**2 + (y/600)**2 <= 1.0001, prop["id"]
+            elif prop["ellipse"]:
+                assert x*x+y*y < 500**2, prop["id"]
+            else:
+                assert max(abs(x), abs(y)) < 500, prop["id"]
 
 
 def build():
@@ -387,6 +456,7 @@ def build():
     total = sum(len(f)-2 for _, faces in table.parts.values() for f in faces)
     assert 8_000 <= total <= 13_000, total
     jam_jar(next(prop for prop in catalog if prop["id"] == "napkin"))
+    supports()
     total = sum(len(f)-2 for _, faces in table.parts.values() for f in faces)
     assert total <= 24_000, total
     table.save()

@@ -25,9 +25,14 @@ enum BedroomArt {
     static func makeWorld(track: BreakfastTrack, showRoute: Bool = true) -> Entity {
         let world = Entity(); world.name = "Unicorn bedroom with raised bed"
         let w = Float(track.size.x) * 0.01, d = Float(track.size.y) * 0.01
+        // The parquet includes the 0.16-unit lip on all four sides.
+        let floor = box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2],
+                        0xD2A275, material: .wood, repeats: [8, 12])
+        if let parquet = StudioAsset.roomFloor("parquet", clearcoat: 0.24) {
+            floor.model?.materials = [parquet]
+        }
         // Full-height rear/left walls are the two retained faces of a cutaway
         // 3.4 × 3.8 m room. Their scale makes every die-cast car visibly tiny.
-        box(world, [w + 0.32, 0.18, d + 0.32], [w / 2, -0.10, -d / 2], 0xD2A275, material: .wood, repeats: [8, 12])
         let wallHeight = Float(UnicornBedroomLayout.wallHeight) * 0.01
         box(world, [w + 0.32, wallHeight, 0.16], [w / 2, wallHeight / 2, -d - 0.08], 0xEACFDF, material: .paper, repeats: [6, 4])
         box(world, [0.16, wallHeight, d + 0.32], [-0.08, wallHeight / 2, -d / 2], 0xE2D7EB, material: .paper, repeats: [6, 4])
@@ -37,6 +42,9 @@ enum BedroomArt {
         for strip in 0..<25 {
             let x = Float(strip) * 1.12 + 0.40
             box(world, [0.014, 0.003, d], [x, 0.003, -d / 2], 0xB89A86)
+            // The last longitudinal seam sits on the lip. No full board
+            // starts there, so its end joints would hang in open air.
+            guard x < w else { continue }
             for joint in 0..<4 {
                 let z = -(Float(joint) * 8.0 + Float(strip % 3) * 2.0 + 1.1)
                 if z > -d { box(world, [1.10, 0.003, 0.014], [x + 0.55, 0.003, z], 0xB89A86) }
