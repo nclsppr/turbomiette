@@ -292,6 +292,32 @@ Comparaison locale avec [2a8dd6b](https://github.com/nclsppr/turbomiette/commit/
 
 Le garage Web précise la carrosserie et l’angle dans la vue 3D. Les deux boutons de sélection annoncent J1 ou J2, même si les deux joueurs choisissent le même pilote. À la fermeture, le focus revient au joueur concerné. Les portraits de la galerie gardent des cibles de 44 pixels CSS au minimum. Sur une fenêtre très basse, les deux rangées peuvent défiler verticalement. La [qualification du garage](../web/scripts/qualify-showroom.mjs) couvre le clavier, les libellés, les formats compacts et les interruptions de chargement. Vérifier encore les annonces avec VoiceOver et la rotation avec une manette physique.
 
+### Relief des 36 ensembles et lisière du jardin
+
+La [livraison précédente](https://github.com/nclsppr/turbomiette/pull/38) est passée en [CI Web](https://github.com/nclsppr/turbomiette/actions/runs/49087561748), puis sur le site public sous [Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49088718645) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49088718607). Le [duel de la PR 37 sur iPhone simulé 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49085256107/job/150989101140) a réussi à la deuxième tentative après une interruption XPC du pilote Metal 102. Ces résultats concernent les versions précédentes.
+
+- Le [calcul des ombres de contact](../scripts/studio3d/occlusion.py) lance 32 rayons par sommet dans Blender. Les surfaces d’un même groupe mobile se font de l’ombre entre elles. Un regard du pilote, un balancement de Pampy ou une rafale ne laissent donc aucune silhouette fixe sur le décor voisin. Le verre et les lumières restent à part. Les grandes faces limitent la portée des coins sombres.
+- Le modèle conserve une seule palette par ensemble, les mêmes dimensions de texture et le même nombre de matériaux. Sept niveaux de lumière occupent la bande centrale de chaque case. Les deux moteurs reçoivent le même PNG. Le contrôle Web vérifie les marges de couleur et les trois coins de chaque triangle après décompression.
+- Dans le jardin, 22 sapins secondaires portent des branches fourchues, des pousses plus claires et des amas de neige décalés. Le tronc, la hauteur et les appuis de chacun sont conservés. Le sapin de course, les balises et la glace jouable restent en place. La lisière utilise 23 743 triangles sur 24 000 et sept groupes de rendu. Le calcul des ombres au sol modifie uniquement la carte du jardin.
+- Les exports finaux comptent 636 479 triangles indexés par plateforme. L’extraction retire 56 faces de surface nulle du fourgon de Papi, déjà écartées par le compresseur Web. Sur les GLB, 24 très petits triangles se confondent encore après quantification des positions à 16 bits, comme sur `28efa5c`. Les cinq vitrages conservent leurs coordonnées. Les deux versions partagent les mêmes pivots.
+- Les essais locaux de conduite mixte couvrent le clavier et le toucher après la prise en main d’une manette dans Chromium et WebKit. L’inversion frein et turbo ne concerne que les deux boutons de cette manette, le gain ne modifie que son stick. En duel, chaque profil suit sa place, même si J1 utilise la manette d’index 1 et J2 celle d’index 0.
+
+### Chargement et fluidité sur le Web
+
+Les modèles de la cuisine et de la chambre contenaient 23 primitives texturées sans coordonnées, soit 69 erreurs de validation glTF. [La projection à l’export](../web/scripts/repair-model-uv.mjs) réutilise la fonction de secours du jeu après la compression des positions. Pour les quatorze géométries concernées, les deux profils retrouvent les mêmes coordonnées par triangle et passent de 8 718 à 4 791 sommets. Les deux fichiers prennent 38 388 octets supplémentaires au total. Les autres circuits gardent leurs GLB. Le secours reste disponible pour un ancien cache. Installer les dépendances de développement avec `npm ci --prefix web` avant l’export macOS.
+
+Les pièces de roue identiques d’un même bolide partagent désormais leur rendu avec les matériaux physiques. Les quatre pivots gardent leur braquage et leur rotation. Les décors immobiles gardent leurs matrices. Les animations des pivots `Live`, les bolides et les effets restent mobiles.
+
+Mesures locales sur Chromium avec SwiftShader, comparées à `28efa5c` aux mêmes positions des voitures et des caméras. Les appels et triangles sont cumulés sur les poses, ombres comprises.
+
+| Profil | Poses | Appels avant | Appels après | Triangles avant | Triangles après |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Matériaux physiques, vue haute | 9 | 5 790 | 4 098 | 7 966 232 | 7 971 464 |
+| Matériaux physiques, vue pilote | 9 | 3 217 | 2 553 | 4 862 927 | 4 878 437 |
+| Léger, dont trois spéciales et deux kits | 23 | 2 264 | 2 264 | 4 404 149 | 4 410 689 |
+
+Le total des deux caméras baisse de 26,2 % en appels de dessin avec les matériaux physiques. Les rameaux et la marge de visibilité des roues au garage ajoutent 0,16 % de triangles. Le profil léger culmine à 199 appels et 400 164 triangles. La cuisine reste le décor le plus lourd avec 4 015 098 octets pour un plafond de 4 Mio. Le débit d’images, la teinte des ombres en RealityKit et les commandes sur appareils physiques, y compris Apple TV, restent à mesurer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

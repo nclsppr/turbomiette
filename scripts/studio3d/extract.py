@@ -6,6 +6,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from occlusion import bake_contacts
+
 directory, asset = sys.argv[sys.argv.index('--') + 1:]
 directory = Path(directory)
 folder = directory / ('drivers' if asset in ('lola','papi','baron','bob','gigi','malia','prune','rita') else asset)
@@ -69,13 +72,19 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
         kind, color = materials[tri.material_index]
         key = (part, kind)
         batch, cache = batches[key], lookup[key]
+        corners = []
         for corner in (reversed(tri.loops) if mirrored else tri.loops):
             pos = matrix @ mesh.vertices[mesh.loops[corner].vertex_index].co - centers[part]
             n = (normal @ mesh.corner_normals[corner].vector).normalized()
             # Solid paint uses a palette index. Preserve continuous glass UVs
             # through triangulation, including corners on the canopy seam.
             swatch = tuple(glazing.data[corner].uv) if kind == 'Glass' else color
-            vertex = (*y_up(pos), *y_up(n), swatch)
+            corners.append((*y_up(pos), *y_up(n), swatch))
+        # Tiny bevels can collapse after transforming to scene precision.
+        # Drop them before indexing so USDZ and Meshopt keep the same faces.
+        if len({p[:3] for p in corners}) < 3:
+            continue
+        for vertex in corners:
             if vertex not in cache:
                 cache[vertex] = len(batch['vertices'])
                 batch['vertices'].append(vertex)
@@ -84,5 +93,6 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
 
 output = dict(colors=colors, nodes={name: y_up(center) for name, center in centers.items()},
               groups=[dict(node=n, finish=k, **values) for (n, k), values in sorted(batches.items())])
+bake_contacts(output)
 (directory / (asset + '.json')).write_text(json.dumps(output, separators=(',', ':')))
 print(asset, len(colors), 'swatches,', sum(len(g['indices']) // 3 for g in batches.values()), 'triangles')

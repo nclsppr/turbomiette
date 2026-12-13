@@ -18,14 +18,22 @@ finishes = {'Soft': (.79, 0), 'Enamel': (.32, 0), 'Metal': (.26, .47),
             'Glow': (.34, 0), 'Glass': (.22, 0)}
 has_glass = any(g['finish'] == 'Glass' for g in data['groups'])
 
-# A tiny palette atlas keeps an arbitrary number of swatches in one draw per
-# finish. A face's three UVs hit the same texel centre, at constant LOD.
-def uv(index):
+# Slide U only within a colour's strip. The two outer texels on
+# both sides repeat the endpoints, even after Meshopt quantisation.
+def uv(index, shade=0):
     if isinstance(index, list):  # Blender has its origin at bottom left
         u, v = index
         assert 0 <= u <= 1 and 0 <= v <= 1
         return u, 1-v
-    return ((index % side + .5) / side, (index // side + .5) / side)
+    return ((index % side + (2.5 + .5 * shade) / 8) / side, (index // side + .5) / side)
+
+
+def coordinates(batch):
+    shades = batch.get('shade')
+    if batch['finish'] not in ('Glow', 'Glass'):
+        assert shades and len(shades) == len(batch['vertices'])
+        assert all(0 <= s <= 6 for s in shades)
+    return [uv(p[6], shades[i] if shades else 0) for i, p in enumerate(batch['vertices'])]
 
 
 def png(width, height, pixels, rgba=False):
@@ -37,8 +45,16 @@ def png(width, height, pixels, rgba=False):
 
 def atlas():
     width = side * 8
-    pixels = b''.join(b'\x00' + b''.join(bytes(palette[min(len(palette)-1, y//8*side+x//8)])
-                                        for x in range(width)) for y in range(width))
+
+    def pixel(x, y):
+        rgb = palette[min(len(palette)-1, y//8*side+x//8)]
+        # Preserve the original colour in the light. A soft cool falloff
+        # keeps dark ink readable and gives snow and enamel some depth.
+        t = min(1, max(0, (x % 8 - 2) / 3))
+        return bytes(round(c - max(0, c - 20) * t * scale)
+                     for c, scale in zip(rgb, (.38, .34, .28)))
+
+    pixels = b''.join(b'\x00' + b''.join(pixel(x, y) for x in range(width)) for y in range(width))
     return png(width, width, pixels)
 
 
@@ -71,7 +87,7 @@ def glb():
     doc = dict(asset=dict(version='2.0', generator='TurboMiette Studio'), scene=0,
                scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[],
                bufferViews=[], textures=[dict(source=0, sampler=0)],
-               samplers=[dict(magFilter=9728, minFilter=9728)])
+               samplers=[dict(magFilter=9729, minFilter=9729)])
 
     def view(blob):
         i = len(doc['bufferViews'])
@@ -113,7 +129,7 @@ def glb():
             v = batch['vertices']
             attrs = dict(POSITION=attribute([p[:3] for p in v], '3f', 'VEC3', bounds=True),
                          NORMAL=attribute([p[3:6] for p in v], '3f', 'VEC3'),
-                         TEXCOORD_0=attribute([uv(p[6]) for p in v], '2f', 'VEC2'))
+                         TEXCOORD_0=attribute(coordinates(batch), '2f', 'VEC2'))
             index = attribute([(n,) for n in batch['indices']], 'I','SCALAR',5125)
             prims.append(dict(attributes=attrs, indices=index, material=doc['materials'].index(info)))
         assert prims, part
@@ -196,7 +212,7 @@ def usdz():
         mesh.CreateFaceVertexIndicesAttr(idx)
         mesh.CreateFaceVertexCountsAttr([3]*(len(idx)//3))
         st = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('st', t.TexCoord2fArray, 'vertex')
-        st.Set([(u,1-y) for u,y in (uv(p[6]) for p in v)])
+        st.Set([(u,1-y) for u,y in coordinates(group)])
         UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(materials[group['finish']])
     stage.GetRootLayer().Save()
     # OpenUSD stores the input modification times in ZIP headers. Use a

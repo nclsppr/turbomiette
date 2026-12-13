@@ -36,6 +36,37 @@ function checkClearance(scene,id) {
   });
 }
 
+// Apply the quantised GLB texture transform before checking every
+// triangle. Its three corners must sample a single paint swatch.
+function checkPaintUV(scene,b,id) {
+  const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));
+  const {index}=doc.materials.find(m=>m.name!=='Glass').pbrMetallicRoughness.baseColorTexture;
+  const {source}=doc.textures[index];
+  const image=doc.bufferViews[doc.images[source].bufferView];
+  const width=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+16);
+  let gradient=false;
+  scene.traverse(n=>{
+    if(!n.isMesh || n.material.name==='Glass')return;
+    const {index,attributes:{uv}}=n.geometry;
+    const map=n.material.map, pos=new T.Vector2();
+    map.updateMatrix();
+    const cells=new Uint16Array(uv.count);
+    for(let i=0;i<uv.count;i++) {
+      pos.fromBufferAttribute(uv,i).applyMatrix3(map.matrix).multiplyScalar(width);
+      const x=pos.x%8;
+      assert.ok(x>=2.49 && x<=5.51 && Math.abs(pos.y%8-4)<.01,id+' atlas edge');
+      if(n.material.name==='Glow')assert.ok(x<2.51,id+' shaded lamp');
+      else gradient ||= x>3;
+      cells[i]=Math.floor(pos.y/8)*(width/8)+Math.floor(pos.x/8);
+    }
+    for(let i=0;i<index.count;i+=3) {
+      const a=cells[index.getX(i)];
+      assert.ok(a===cells[index.getX(i+1)] && a===cells[index.getX(i+2)],id+' mixed swatches');
+    }
+  });
+  assert.ok(gradient,id+' missing contact shading');
+}
+
 let repaired=0, authored=0, tris=0;
 for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
  const dir=new URL('../public/'+folder+'/',import.meta.url);
@@ -44,11 +75,15 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   const b=await readFile(new URL(id,dir));
   const {scene}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
   if(folder==='studio'){
+    checkPaintUV(scene,b,id);
     checkClearance(scene,id.slice(0,-4));
     checkMotion(scene,id.slice(0,-4),checkClearance);
   }
   const original=new Map(),fixed=new Set();
   scene.traverse(n=>{if(n.isMesh&&n.material.map)original.set(n,n.geometry.attributes.uv)});
+  if(folder==='models/tracks'){
+    for(const [mesh,uv] of original)assert.ok(uv,id+' '+mesh.name+' missing TEXCOORD_0');
+  }
   await simplifyModel(scene,false);
   for(const [mesh,uv] of original){
    const g=mesh.geometry;
@@ -69,6 +104,24 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   }
 
  }
+}
+// Old caches can still contain a textured primitive with no authored
+// coordinates. Keep exercising that recovery even when all releases pass.
+const cached=new T.BoxGeometry();
+cached.deleteAttribute('uv');
+const paint=new T.Texture();
+paint.repeat.set(0,0);
+const prop=new T.Mesh(cached,new T.MeshStandardMaterial({map:paint}));
+const room=new T.Group();
+room.add(prop);
+await simplifyModel(room,false);
+assert.deepEqual(prop.material.map.repeat.toArray(),[1,1]);
+assert.deepEqual(paint.repeat.toArray(),[0,0]);
+const uv=prop.geometry.attributes.uv;
+assert.equal(uv.count,36);
+for(let i=0;i<uv.count;i+=3) {
+  const [a,b,c]=[0,1,2].map(j=>new T.Vector2().fromBufferAttribute(uv,i+j));
+  assert.ok(Math.abs(b.sub(a).cross(c.sub(a)))>0,'degenerate fallback projection');
 }
 assert.ok(authored>0,'Expected authored texture coordinates');
 console.log('Mapped primitives', {repaired,authored,tris});

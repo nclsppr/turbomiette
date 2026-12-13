@@ -84,16 +84,30 @@ for bank in [
     drift(*bank)
 
 
+def snow_cap(start, end, side, span, far):
+    """Roll the outer lip over the branch, with the inner end buried in the needles."""
+    axis = end-start
+    up = axis.cross(side).normalized()
+    across = up.cross(axis).normalized()
+    sections = [[start]]
+    for t,r in ((.42,1),(.90,.72)):
+        middle = start.lerp(end,t) + up*(span*.39*sin(t*tau*.5))
+        sections.append(ring(middle, across*(r*span), up*(r*span*.77), 5))
+    parts.loft(powder if far else snow, [*sections,[end]])
+
+
 def conifer(x, y, height, radius, colors, far=False):
-    """Curl snow over alternating, uneven sprays with a continuous underside."""
+    """Stagger the shoots. Snow clings to individual sprays above the green tips."""
     base = ground(x,y)
     trunk = radius*.129
     parts.lathe(twig,base,[(trunk*1.35,0),(trunk,height*.39)],7)
     tilt = polar(rng.random()*tau)*rng.uniform(.05,.19)*radius
-    # Spend the detail on the accessible side of each grove. The far line
-    # keeps the same rolled hems with fewer lobes and no secondary shoots.
     counts = (10,8,8) if far else (16,14,12)
     spread = rng.uniform(.72,.89)
+    green = needles[colors]
+    # Keep the same outline, lean and random sequence across the garden.
+    # A separate wind pattern picks which tips catch the powder.
+    wind = Random(10000*x+y)
     for i,(z, width, rise) in enumerate(((.14,1,.43),(.36,spread,.416),(.576,spread*.71,.424))):
         root = base + Z*(height*z) + tilt*z
         phase = rng.random()*tau
@@ -106,30 +120,60 @@ def conifer(x, y, height, radius, colors, far=False):
             outline.append((u,length,dip))
 
         def tier(r,h,fold):
-            # The pleats fade into a single rounded crown. Tilt the whole
-            # profile together, including the tip, to avoid a pinched apex.
             return [root + tilt*(rise*h) + u*(span*r*(1+(length-1)*fold))
                     + Z*(height*(rise*h-dip*fold)) for u,length,dip in outline]
 
-        green = needles[colors]
-        edge, shoulder = tier(1,.09,1), tier(.86,.27,.89)
-        parts.loft(green[i], [[root+Z*(height*.087)],edge,shoulder])
-        # Share each boundary exactly. This prevents pinholes between the
-        # folded underside and the snow when viewed through the fence.
-        rim = tier(.97,.33,.88)
-        parts.loft(powder if far else snow, [shoulder,rim,tier(.82,.49,.55),tier(.26,.89,.2),
-                                             [root+tilt*rise+Z*(height*rise)]])
-        if far:
-            continue
+        edge, shoulder = tier(1,.09,1), tier(.63,.35,1.07)
+        apex = root + (tilt+Z*height)*rise*.86
+        parts.loft(green[0], [[root+Z*(height*.13)],edge])
+        parts.loft(green[1], [edge,[apex]])
+        # The far branches have a short fork that stays inside the rim.
+        loaded = wind.sample(range(0,counts[i],2), (counts[i]+2)//4 if far else counts[i]//4)
         for j in range(0,counts[i],2):
             u = outline[j][0]
             v = Z.cross(u)
-            start = root + u*(span*.46) + Z*(height*.124)
-            tip = edge[j] + v*span*(.23+.06*sin(phase+j)) + Z*height*rng.uniform(-.021,.012)
-            mid = start.lerp(tip,.54)
+            start = apex.lerp(root,.18)+u*span*.08
+            if far:
+                tip = root.lerp(edge[j],.81) + v*span*.39 + Z*height*wind.uniform(-.022,.029)
+            else:
+                tip = edge[j] + v*span*(.23+.06*sin(phase+j)) + Z*height*rng.uniform(-.021,.012)
             up = (tip-start).cross(v).normalized()
-            leaf = ring(mid,v*span*.18,up*span*.147,4 if i == 0 else 3)
-            parts.loft(green[min(2,i+1)], [[start],leaf,[tip]])
+            mid = start.lerp(tip,.56) + up*(span*(.059 if j in loaded else .145))
+            leaf = ring(mid,v*span*(.28 if far else .19),up*span*.12,3)
+            parts.loft(green[2] if (j+i)%4 else 0x48965D, [[start],leaf,[tip]])
+            if j in loaded:
+                crest = shoulder[j].lerp(apex,.55) - u*span*.1
+                end = shoulder[j].lerp(edge[j],wind.uniform(.62,.82)) + v*span*wind.uniform(-.08,.04)
+                snow_cap(crest,end,v,span*wind.uniform(.216,.267),far)
+            else:
+                # The upwind tips split apart around a smaller spray.
+                branch = edge[j] - v*span*(.32 if far else .18)
+                bud = root.lerp(branch,.9) + Z*(span*.056*sin(phase+2*j))
+                mid = start.lerp(bud,.63)+up*(span*.18)
+                leaf = ring(mid,up*span*.115,-v*span*(.22 if far else .15),3)
+                parts.loft(0x55A974 if (j+i)%3 else 0x77A94F, [[start],leaf,[bud]])
+
+    # Curve the crown towards the original tip, offset from the upper branches.
+    count = 4 if far else 5
+    crest = base + tilt + Z*height
+    root = base + (tilt+Z*height)*.756
+    edge, shoulder = [], []
+    for j,a in enumerate(angles(count*2)):
+        u = polar(a+phase+tau/count*.35)
+        r = radius*(.15 if j%2 else wind.uniform(.34,.42))
+        edge.append(root+u*r-Z*height*(.045 if not j%2 else 0))
+        shoulder.append(root+u*r*.58+Z*height*.108)
+    parts.loft(green[1], [[root+Z*height*.08],edge,[crest]])
+    for j in range(0,count*2,2):
+        u = (edge[j]-root).normalized()
+        v = Z.cross(u)
+        p = edge[j] + v*radius*.146+Z*height*.018
+        mid = p.lerp(crest,.45)+u*radius*.029
+        leaf = ring(mid,u*radius*.087,v*radius*.16,3)
+        parts.loft(green[2], [[p],leaf,[crest]])
+    for j in wind.sample(range(0,count*2,2),2):
+        v = Z.cross((edge[j]-root).normalized())
+        snow_cap(crest.lerp(shoulder[j],.1),shoulder[j].lerp(edge[j],.86),v,radius*.145,far)
 
 
 # Small sisters live on the near side of each grove. The tallest are in
