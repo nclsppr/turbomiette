@@ -10,7 +10,9 @@ export class ControllerSeats {
     this.menus = menusDown(pads);
   }
   get waiting() {
-    return this.slots.findIndex(slot => !slot.key && slot.source === 'pad');
+    // A lost solo pad also needs a deliberate rejoin, but its seat stays
+    // automatic so keyboard and touch work again after reconnection.
+    return this.slots.findIndex(slot => !slot.key && (slot.source === 'pad' || slot.lost));
   }
   owns(pad) {
     return this.slots.some(slot => slot.key === padKey(pad));
@@ -26,7 +28,6 @@ export class ControllerSeats {
   }
   lose(slot, pads) {
     slot.key = null;
-    slot.source = 'pad';
     slot.lost = true;
     this.menus = menusDown(pads);
   }

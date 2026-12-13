@@ -74,6 +74,33 @@ for (const controller of [pad,other]) controller.buttons=[{pressed:false},{press
 assert.deepEqual(duelInput(),{steering:0,brake:false,boost:true,padIndex:7,
   second:{steering:1,brake:true,boost:false,padIndex:2}});
 
+// Losing an automatic solo pad pauses the race. Rejoining still requires
+// a neutral Menu edge, then the player can mix touch, keyboard and pad.
+for (const viaEvent of [false,true]) {
+  const replacement={...pad,index:viaEvent?9:5,buttons:[],axes:[0]};
+  const current=solo.poll([pad]).assigned[0];
+  if (viaEvent) assert.ok(solo.disconnect(current,[]));
+  else assert.ok(solo.poll([]).lost);
+  assert.equal(solo.waiting,0);
+  replacement.buttons[0]={pressed:true};
+  replacement.buttons[9]={pressed:true};
+  assert.ok(!solo.poll([replacement]).joined,'must release brake first');
+  replacement.buttons[0].pressed=false;
+  assert.ok(!solo.poll([replacement]).joined,'held Menu cannot reconnect');
+  replacement.buttons[9].pressed=false;
+  solo.poll([replacement]);
+  replacement.buttons[9].pressed=true;
+  assert.ok(solo.poll([replacement]).joined);
+  assert.equal(solo.waiting,-1);
+  assert.ok(!solo.poll([replacement]).menu,'rejoin must not immediately pause');
+  replacement.buttons[9].pressed=false;
+  Object.assign(pad,replacement);
+  assert.deepEqual(soloInput(bindings.ShiftLeft,'left'),{...localBrake,padIndex:pad.index});
+  assert.deepEqual(soloInput('boost','right'),{steering:-1,brake:false,boost:true,padIndex:pad.index});
+  pad.buttons[0].pressed=true;
+  assert.ok(soloInput().brake,'reconnected pad still uses its seat profile');
+}
+
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const config={driver:'lola',secondDriver:'lola',seed:42};
 for (const mode of ['timeTrial','grandPrix']) assert.throws(()=>engine.start({...config,mode}));
