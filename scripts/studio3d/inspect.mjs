@@ -102,6 +102,12 @@ Object.assign(views, {
   confiture: {track:'breakfast',eye:[7.2,2.32,-3.92],target:[6.11,.20,-5.46],fov:34},
   sucre: {track:'breakfast',eye:[10.33,.62,-4.26],target:[8.88,.12,-4.98],fov:24},
   cereales: {track:'breakfast',eye:[7.62,.8,-1.28],target:[6.35,.10,-2.27],fov:23},
+  collectionGarage: {track:'garage-workshop',walls:true,eye:[9.6,5.8,-23.4],target:[4.1,4.11,-34.69],fov:41},
+  raccord: {track:'garage-workshop',walls:true,eye:[5.25,3.41,-29.13],target:[.58,3.52,-30.9],fov:32},
+  virageGarage: {track:'garage-workshop',walls:true,eye:[5.48,.34,-25.38],target:[5.48,.34,-36],fov:72},
+  radiateur: {track:'garage-workshop',walls:true,eye:[7.5,2.32,-26.4],target:[5.11,3.9,-36.02],fov:34},
+  ecusson: {track:'garage-workshop',walls:true,eye:[1.9,4.96,-31.7],target:[3.55,4.33,-35.72],fov:38},
+  lustreurs: {track:'garage-workshop',walls:true,eye:[5.5,4.86,-31.67],target:[.77,3.31,-33.81],fov:36},
   panneau: {track:'garage-workshop',eye:[18.2,12.1,-16.8],target:[18.2,10.76,-35.98],fov:36},
   ardoise: {track:'garage-workshop',eye:[13.45,12.24,-28],target:[11.84,11.24,-36.28],fov:31},
   cles: {track:'garage-workshop',eye:[22.15,12.1,-29.56],target:[23.63,11.32,-36.2],fov:32},
@@ -121,6 +127,10 @@ Object.assign(views, {
   taillis: {track:'forest-picnic', eye:[23.6,1.12,-10.3], target:[24,2.3,.2], fov:39},
   ecorce: {track:garden, eye:[24.8,.34,-9.6], target:[21.2,.85,-12.48], fov:36},
   bosquet: {track:garden, eye:[8,4,-17], target:[-5,3,-21], fov:35},
+  guirlande: {track:garden,eye:[25.4,4.1,-9.4],target:[22.5,3.32,-11.6],fov:36},
+  rameau: {track:garden,eye:[17.33,3.23,-9.15],target:[20.45,3.45,-11.8],fov:34},
+  etoile: {track:garden,eye:[22.6,14.5,-6.75],target:[21.2,9.88,-12.48],fov:37},
+  enBas: {track:garden,eye:[22.7,.28,-7.1],target:[21.8,2.06,-11.31],fov:44},
   sapin: {track:garden, eye:[32,15,8.2], target:[21.2,6.28,-12.48], fov:39},
   branches: {track:garden, eye:[27.6,7.5,-8.5], target:[21.2,6.5,-12.48], fov:35},
   lisiere: {track:garden, eye:[34,12.4,-18], target:[29.4,7.05,-34.2], fov:52},
@@ -154,7 +164,7 @@ function instrument(code,id) {
     .replace(draw,'return { T, renderer, ...current };');
 }
 
-async function capture({driver,track='breakfast',eye,target,fov,span,width,height,before}) {
+async function capture({driver,track='breakfast',eye,target,fov,span,width,height,before,walls}) {
   const {createEngine} = await import('/src/engine.js');
   const {makeRaceRenderer} = await import('/src/scene.js');
   const engine = await createEngine(await fetch('/runtime/race.wasm'));
@@ -162,7 +172,7 @@ async function capture({driver,track='breakfast',eye,target,fov,span,width,heigh
   const state = engine.step(0,{},width/height,true);
   const view = await makeRaceRenderer(document.querySelector('canvas'));
   await view.load(state,engine.catalog);
-  const {T,renderer,scene,keyLight,keyDirection=keyLight.position.clone().sub(keyLight.target.position),cars} = view.draw(state,0,true);
+  const {T,renderer,scene,enclosures,keyLight,keyDirection=keyLight.position.clone().sub(keyLight.target.position),cars} = view.draw(state,0,true);
   if (!before) {
     const required = driver ? ['Crew-'+driver] : {
       'christmas-garden':['christmas-fir','ribbon-parcel','square-parcel','Skating pond','Snow bank','Skates'],
@@ -173,6 +183,11 @@ async function capture({driver,track='breakfast',eye,target,fov,span,width,heigh
       'forest-picnic':['picnic-basket','pinecone-east','pinecone-west','forest-edge','forest-grove']
     }[track] ?? [];
     for (const name of required) if (!scene.getObjectByName(name)) throw new Error('Missing model '+name);
+  }
+  // Show wall details normally hidden by the overhead cutaway.
+  if (walls && !before) {
+    if (!scene.getObjectByName('CockpitEnclosure-workshop-walls')) throw new Error('Missing workshop walls');
+    for (const enclosure of enclosures) enclosure.visible=true;
   }
   const ratio = width/height;
   const camera = span ? new T.OrthographicCamera(-span/2,span/2,span/ratio/2,-span/ratio/2,.01,160)

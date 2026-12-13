@@ -1,6 +1,6 @@
 import { decor } from '../src/track-decor.js';
 import './check-track-art.mjs';
-import './check-model-uv.mjs';
+import {paintChartCounts} from './check-model-uv.mjs';
 import {lightAtlas} from '../src/light-rig.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -94,10 +94,10 @@ function checkPaint(doc,glb,usdz,id) {
   const png=texturePNG(doc,glb,source);
   assert.ok(usdz.includes(png),id+' paint differs on Apple');
   const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
-  const grove=/^(forest|park)-(edge|grove)$/.test(id);
+  const charts=paintChartCounts[id];
   assert.deepEqual([width%8,png[24],png[25]],[0,8,2],id);
   assert.equal(width,height,id);
-  if(grove) assert.equal(width,id==='forest-grove'?512:256,id+' foliage atlas');
+  if(charts) assert.equal(width,charts>6?512:256,id+' paint atlas');
   assert.equal(png.toString('ascii',37,41),'IDAT');
   const rows=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
   const stride=1+width*3;
@@ -106,16 +106,16 @@ function checkPaint(doc,glb,usdz,id) {
   assert.equal(rows.length,height*stride);
   for(let y=0;y<height;y++) {
     assert.equal(rows[y*stride],0);
-    if(grove && y>=64) {
-      // A four-texel horizontal wrap keeps the folded leaves continuous
-      // across the azimuth cut. No bleed from a neighbouring crown.
+    if(charts && y>=64) {
+      // A four-texel wrap keeps leaves and enamel continuous across
+      // the azimuth cut without sampling a neighbouring pattern.
       for(let x=0;x<width;x+=128) {
         const start=y*stride+1+3*x;
-        assert(rows.subarray(start,start+24).equals(rows.subarray(start+360,start+384)),id+' leaf seam');
+        assert(rows.subarray(start,start+24).equals(rows.subarray(start+360,start+384)),id+' paint seam');
         if(y%64===32 && rows[start+1]) {
           const mid=rows.subarray(start,start+384);
           const greens=mid.filter((_,i)=>i%3===1);
-          assert(Math.max(...greens)-Math.min(...greens)>=20,id+' flat canopy');
+          assert(Math.max(...greens)-Math.min(...greens)>=20,id+' flat paint pattern');
           crowns.add(mid.toString('hex'));
         }
       }
@@ -131,7 +131,7 @@ function checkPaint(doc,glb,usdz,id) {
       shaded ||= light>dark;
     }
   }
-  if(grove) assert.equal(crowns.size,id==='forest-grove'?15:id==='park-edge'?5:6,id+' distinct crowns');
+  if(charts) assert.equal(crowns.size,charts,id+' distinct paint patterns');
   assert.ok(shaded,id+' unshaded atlas');
 }
 

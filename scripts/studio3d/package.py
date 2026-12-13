@@ -8,6 +8,7 @@ import subprocess
 import sys
 import zlib
 import leaf_paint
+import winter_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -39,7 +40,13 @@ def uv(index, shade=0):
         assert 0 <= u <= 1 and 0 <= v <= 1
         # Slide occluded leaves a few texels toward the cooler underside.
         x = (slot % columns)*leaf_paint.WIDTH + 4 + u*leaf_paint.PERIOD
-        y = (1 + slot//columns)*leaf_paint.HEIGHT + 3 + v*52 + shade
+        if name in ('fir', 'winter-edge'):
+            # Keep the enamel band level across faces. Occluded needles
+            # sample a darker stretch nearer their stem.
+            offset = v*58 if winter_paint.is_ornament(palette[color]) else 6 + v*52 - shade
+        else:
+            offset = v*52 + shade
+        y = (1 + slot//columns)*leaf_paint.HEIGHT + 3 + offset
         return x/width, y/height
     if isinstance(index, list):  # Blender has its origin at bottom left
         u, v = index
@@ -77,7 +84,9 @@ def atlas():
         pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
     for slot, color in enumerate(foliage):
         x, y = (slot%columns)*leaf_paint.WIDTH, (1+slot//columns)*leaf_paint.HEIGHT
-        for j, row in enumerate(leaf_paint.leaves(palette[color], name.startswith('park-'))):
+        pattern = (winter_paint.pattern(palette[color]) if name in ('fir', 'winter-edge')
+                   else leaf_paint.leaves(palette[color], name.startswith('park-')))
+        for j, row in enumerate(pattern):
             pixels[y+j][1+3*x:1+3*x+len(row)] = row
     return png(width, height, b''.join(pixels))
 

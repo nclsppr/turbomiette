@@ -108,6 +108,7 @@ def conifer(x, y, height, radius, colors, far=False):
     # Keep the same outline, lean and random sequence across the garden.
     # A separate wind pattern picks which tips catch the powder.
     wind = Random(10000*x+y)
+
     for i,(z, width, rise) in enumerate(((.14,1,.43),(.36,spread,.416),(.576,spread*.71,.424))):
         root = base + Z*(height*z) + tilt*z
         phase = rng.random()*tau
@@ -126,7 +127,7 @@ def conifer(x, y, height, radius, colors, far=False):
         edge, shoulder = tier(1,.09,1), tier(.63,.35,1.07)
         apex = root + (tilt+Z*height)*rise*.86
         parts.loft(green[0], [[root+Z*(height*.13)],edge])
-        parts.loft(green[1], [edge,[apex]])
+        parts.spray(green[1], edge, apex)
         # The far branches have a short fork that stays inside the rim.
         loaded = wind.sample(range(0,counts[i],2), (counts[i]+2)//4 if far else counts[i]//4)
         for j in range(0,counts[i],2):
@@ -140,7 +141,7 @@ def conifer(x, y, height, radius, colors, far=False):
             up = (tip-start).cross(v).normalized()
             mid = start.lerp(tip,.56) + up*(span*(.059 if j in loaded else .145))
             leaf = ring(mid,v*span*(.28 if far else .19),up*span*.12,3)
-            parts.loft(green[2] if (j+i)%4 else 0x48965D, [[start],leaf,[tip]])
+            parts.canopy(green[2] if (j+i)%4 else 0x48965D, [[tip],list(reversed(leaf)),[start]], (i+j)%3)
             if j in loaded:
                 crest = shoulder[j].lerp(apex,.55) - u*span*.1
                 end = shoulder[j].lerp(edge[j],wind.uniform(.62,.82)) + v*span*wind.uniform(-.08,.04)
@@ -151,7 +152,7 @@ def conifer(x, y, height, radius, colors, far=False):
                 bud = root.lerp(branch,.9) + Z*(span*.056*sin(phase+2*j))
                 mid = start.lerp(bud,.63)+up*(span*.18)
                 leaf = ring(mid,up*span*.115,-v*span*(.22 if far else .15),3)
-                parts.loft(0x55A974 if (j+i)%3 else 0x77A94F, [[start],leaf,[bud]])
+                parts.canopy(0x55A974 if (j+i)%3 else 0x77A94F, [[bud],list(reversed(leaf)),[start]], (j+i)%3)
 
     # Curve the crown towards the original tip, offset from the upper branches.
     count = 4 if far else 5
@@ -170,7 +171,7 @@ def conifer(x, y, height, radius, colors, far=False):
         p = edge[j] + v*radius*.146+Z*height*.018
         mid = p.lerp(crest,.45)+u*radius*.029
         leaf = ring(mid,u*radius*.087,v*radius*.16,3)
-        parts.loft(green[2], [[p],leaf,[crest]])
+        parts.canopy(green[2], [[p],leaf,[crest]], j%3)
     for j in wind.sample(range(0,count*2,2),2):
         v = Z.cross((edge[j]-root).normalized())
         snow_cap(crest.lerp(shoulder[j],.1),shoulder[j].lerp(edge[j],.86),v,radius*.145,far)

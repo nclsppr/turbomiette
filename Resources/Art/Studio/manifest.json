@@ -85,8 +85,8 @@
     "triangles": 8764
   },
   "fir.glb": {
-    "web": "61d28bcbc61b46f0d03fa6275e05ff31d32992019d9ebe61a1d9fb73652d350b",
-    "apple": "b2730b87a4bcbeb192fea12ed7a373b24a8d0b8d2e5ddf6c1d40f3b5d207fe38",
+    "web": "d7dde8d7d0a4cc48d390645eb71653e3f38f2b75bf0ff3a5280a6d1d83d8c4d9",
+    "apple": "1fe4209c014e2fbbffbf31f8b47a9a26cd02fc9ececec437ff0d192a1446cfc3",
     "pivots": [
       "Body"
     ],
@@ -396,8 +396,8 @@
     "triangles": 19684
   },
   "winter-edge.glb": {
-    "web": "7c9599f24d879846f49d77a4b0a768d8e9e9022465a9be22fd006e444fc7222d",
-    "apple": "4e02514e0eeffe315867ca0fd479c27944271919507943030eb352daef6187d8",
+    "web": "2d98a0e385bda4028a062501d05d2471b29ad3e7cb29a19133f7e2b3c1909abd",
+    "apple": "c33a5662a1c3879acc3cab8a3fe78a5e353336d36776141fac03e2d187429a6e",
     "pivots": [
       "Body",
       "LiveLightsA",
@@ -408,12 +408,12 @@
     "triangles": 23743
   },
   "workshop-walls.glb": {
-    "web": "eee858859ba321d66674203d63810333ef12485837db5136da5f7e7dce21342b",
-    "apple": "2d466fe6672b7c4ec5003520b6d107cf494887ab343aefe50616d531fa521597",
+    "web": "5aed284f26c3ab7ee340690560ab03cb481fcfc552890d4d46ef05bc61441e88",
+    "apple": "f3e2f5205bc5bfceab60bab15fc2301e8469cc17d87e2912e8c039e3de5582b6",
     "pivots": [
       "Body",
       "LiveNeedle"
     ],
-    "triangles": 22901
+    "triangles": 23776
   }
 }

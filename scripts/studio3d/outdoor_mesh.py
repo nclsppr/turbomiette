@@ -57,6 +57,20 @@ class Set:
                 corners = (a[i%len(a)],a[(i+1)%len(a)],b[(i+1)%len(b)],b[i%len(b)])
                 faces.append(tuple(dict.fromkeys(corners)))
 
+    def spray(self, mat, rim, apex):
+        # Each pair of triangular panels frames one spray. Continue over
+        # the folds and cut the texture only between two neighbouring fans.
+        _, faces = self.parts[mat]
+        start = len(faces)
+        self.loft(mat, [rim, [apex]])
+        count = len(rim)
+        assert count % 2 == 0 and len(faces)-start == count
+        chart = self.canopies.setdefault(id(faces), {})
+        for k in range(count):
+            left = ((k+1) % 4)*.25
+            middle = .25 if left < .5 else .75
+            chart[start+k] = [(left,1), (left+.25,1), (middle,0)]
+
     def canopy(self, mat, sections, turn):
         # Unroll a crown like a paper lantern. Keep the cut between
         # adjacent faces, even at the top and bottom fans. Nearby leaves
