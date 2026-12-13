@@ -45,9 +45,13 @@ struct TrialBreakdown: View {
         if let run = session.engine.completedTrial {
             let index = run.bestLapIndex
             Text(L("Meilleur tour · T\(index + 1) en " + RaceTimeText.format(Double(run.lapsMs[index]) / 1000)))
-            if let s = run.sectorComparison {
-                Text(L("Tour \(s.lap) · secteur \(s.sector) · " + String(format: "%.2f s ", Double(abs(s.deltaMs))/1000)
-                     + (s.deltaMs < 0 ? "gagnées" : "perdues") + " sur ton fantôme.")).font(.caption)
+            let friend = session.challenge != nil
+            if let gap = TrialGap(session.engine.checkpointDelta, friend: friend) {
+                Text(gap.summary).monospacedDigit().accessibilityLabel(gap.spoken)
+            }
+            if let s = run.sectorComparison, let gap = TrialGap(Double(s.deltaMs) / 1000, friend: friend) {
+                let sector = L("Tour \(s.lap) · secteur \(s.sector) · ")
+                Text(sector + gap.summary).font(.caption).accessibilityLabel(sector + gap.spoken)
             }
             if let legacy = session.legacyTime { Text(L("Anciennes règles · record local " + RaceTimeText.format(legacy))).font(.caption) }
             if session.challenge != nil { Text(L("Défi hors classement · Aucun record enregistré.")).font(.caption) }

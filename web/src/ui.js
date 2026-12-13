@@ -1,6 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue} from './gate-cue.js';
+import {makeTrialGap, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
@@ -50,6 +51,7 @@ byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
 byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
+const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
 const driftFeedback = [...document.querySelectorAll('.hud .boost-meter')].map(makeDriftFeedback);
 const boostLabels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
 function showText(element,value) {
@@ -379,10 +381,9 @@ function finish(s) {
     };
     if (recordText[s.recordStatus]) content.push(paragraph(recordText[s.recordStatus]));
   }
-  if (trial && s.checkpointDelta != null) {
-    const delta = Number(s.checkpointDelta);
-    if(s.friendChallenge) content.push(paragraph(delta===0?'Égalité avec le fantôme ami.':(delta<0?'Avance sur le fantôme ami · ':'Retard sur le fantôme ami · ')+Math.abs(delta).toFixed(2)+' s'));
-    else content.push(paragraph(delta <= 0 ? 'Record devancé de ' + (-delta).toFixed(2) + ' s' : '+' + delta.toFixed(2) + ' s sur le fantôme'));
+  if (trial) {
+    const gap = trialGap(s.checkpointDelta,s.friendChallenge);
+    if (gap) content.push(paragraph(gap.summary));
   }
   if (!trial && !free && !chapter && s.mode!=='special' && s.standings.length) {
     const heading = document.createElement('h3');
@@ -420,6 +421,7 @@ function renderState(s) {
     camera.removeAttribute('title');
   }
   renderHud(s,0);
+  updateTrialGap(s);
   if (s.duel) renderHud(s,1);
   drawMinimap?.(s, s.cameraMode === 'cockpit');
   campaign.onState(s);
@@ -443,7 +445,6 @@ function renderHud(s,index) {
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   gateCues[index](car,s.cameraMode,s.duel);
   showText(field('hud-time'),timeText(finishResult?.finishTime ?? s.roundTime));
-  showText(field('hud-delta'), trial && s.checkpointDelta != null ? (s.checkpointDelta >= 0 ? '+' : '') + Number(s.checkpointDelta).toFixed(2) + ' s' : '');
   // Use the same mapped inputs as the rear lamps, including swapped gamepad buttons.
   const controls = index ? s.input?.second : s.input;
   const braking = !s.demo && s.phase==='racing' && !car.finished && !car.falling && !!controls?.brake;

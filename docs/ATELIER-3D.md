@@ -509,6 +509,26 @@ node web/scripts/test-minimap.mjs
 node web/scripts/test-vehicle-motion.mjs
 ```
 
+### Pause chocolat dans le jardin et écarts du contre-la-montre
+
+La [PR 52](https://github.com/nclsppr/turbomiette/pull/52) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49165294640) et les [courses publiques sur Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49166735239). Les vérifications Apple ont leur propre calendrier.
+
+- Sur **Mon beau dérapage** et **Étoile polaire**, [un ourson sur sa luge](../scripts/studio3d/sled.py) tient sa tasse à deux pattes. Son bonnet reprend le rouge du manchot et son écharpe le vert du renard. Le [chalet](../scripts/studio3d/winter_cottage.py) accueille deux chats en papier entre les rideaux et les vitres éclairées. Les silhouettes sont en hauteur pour rester visibles derrière la clôture. Cinq nœuds à liséré doré suivent les montants.
+- Les [sondes du modèle compressé](../web/scripts/check-scenery-motion.mjs) vérifient les appuis de la luge, le disque balayé par les patineurs, les plans des fenêtres et les cinq étoiles. L’étang compte 23 929 triangles et le chalet 23 893 sur 24 000 chacun. Leurs pivots restent les mêmes. Les 30 659 sommets des sources GLB concordent avec les USDZ, ainsi que les normales, indices et UV après inversion verticale. La reconstruction isolée des 61 ressources reproduit le manifeste. Seul l’éclairage du jardin change. Le circuit Web passe de 3 635 017 à 3 701 516 octets sur 4 194 304.
+- Le [rendu Web](../web/src/track-culling.js) met à jour les branches mobiles du décor une fois la scène assemblée. Une transformation du circuit ou de son parent rétablit le parcours complet. Sur six décors de 720 images, le [test](../web/scripts/test-track-culling.mjs) compte 42 428 visites au lieu de 1 708 560 et vérifie les 1 708 560 matrices, neige et réduction des animations comprises. Mesurer la cadence sur appareil séparément.
+- Sous Chromium avec SwiftShader, les 18 vues des neuf tracés passent de 6 655 à 6 663 appels de dessin et de 12 976 113 à 13 053 599 triangles pour chaque moteur (WebGL 2 et WebGPU). Les 23 vues légères passent de 2 069 à 2 073 appels et de 4 479 716 à 4 519 082 triangles, avec un maximum de 416 182. Les 1 800 états de course et les 960 classements à 60 et 4 Hz restent identiques à la référence.
+- Le [chrono Web](../web/src/trial-gap.js) et les [versions Apple](../Sources/TurboMiette/Localization.swift) distinguent avance, retard et égalité à la milliseconde. L’intitulé accessible indique le record personnel ou le fantôme ami. Huit cas concordent en Swift et JavaScript. Sous Chromium, 288 configurations du bandeau ont été contrôlées et une course locale avec un fantôme de test a confirmé la mise à jour de l’écart au passage de la première porte.
+- Le [parcours caméra iOS 27.2 de la PR 50](https://github.com/nclsppr/turbomiette/actions/runs/49150864803/job/151197193746) a perdu la connexion XPC du pilote Metal pendant la reprise dans la chambre. Sur le [parcours actuel](../Tests/TurboMietteUITests/TurboMietteUITests.swift), XCTest attend directement le retour de la caméra pendant cinq secondes. Le [contrôle de la CI](../scripts/check-ios-journey.py) distingue cette assertion et exige un seul incident Metal 102, le processus concordant, la perte de surveillance de la boucle et des animations, et un horodatage dans la fenêtre de reprise. Le seul nouvel essai autorisé rejoue les six circuits sur un simulateur neuf. Un bouton absent seul ou un second échec restent bloquants pour ce contrôle.
+- À vérifier sur matériel Apple avec VoiceOver, manette et Siri Remote, particulièrement la reprise après changement de caméra et les écarts en défi ami. Sur navigateur mobile, vérifier la lecture du chalet en vue pilote et la fluidité au passage de l’étang.
+
+```sh
+node scripts/studio3d/inspect.mjs refuge facade volets barriere bassin luge nounours cacao patinette pompon banquise chaton velours noeud epicea lucarne palissade echarpeBleue
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-translations.mjs --swift
+python3 scripts/test-ios-journey.py
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

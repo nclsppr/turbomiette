@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {makeTrialGap, trialGap} from '../src/trial-gap.js';
 import messages from '../../Sources/TurboMiette/Translations.json' with {type:'json'};
 
 const root = fileURLToPath(new URL('../../',import.meta.url));
@@ -71,6 +72,40 @@ const examples = [
 for (const [source,english] of examples) assert.equal(tr(source,'en'),english,source);
 console.log(lines.length+' translations checked, '+required.size+' labels and '+examples.length+' dynamic examples');
 
+const gaps = [
+  [0,false,'fr','Égalité','Égalité avec ton record.'],
+  [-0.0004,true,'en','Tied','Tied with your friend’s ghost.'],
+  [-0.001,true,'fr','Avance 1 ms','Avance sur le fantôme ami · 1 milliseconde'],
+  [0.016,false,'en','Behind 16 ms','Behind your personal best · 16 milliseconds'],
+  [-1,false,'en','Ahead 1.000 s','Ahead of your personal best · 1.000 second'],
+  [1.004,true,'fr','Retard 1,004 s','Retard sur le fantôme ami · 1,004 seconde'],
+  [1.004,true,'en','Behind 1.004 s','Behind your friend’s ghost · 1.004 seconds'],
+  [-2.1279,false,'fr','Avance 2,128 s','Avance sur ton record · 2,128 secondes']
+].map(([delta,friend,language,badge,spoken]) => {
+  const result = trialGap(delta,friend,language);
+  assert.equal(result.badge,badge);
+  assert.equal(result.spoken,spoken);
+  return {delta,friend,language,...result};
+});
+assert.equal(trialGap(null,false,'fr'),null);
+assert.equal(trialGap(NaN,false,'en'),null);
+const badge = {dataset:{}}, writes = [];
+const update = makeTrialGap(badge,{set textContent(value) { writes.push(value); }});
+const attempt = {mode:'timeTrial',checkpointDelta:0,friendChallenge:false};
+update(attempt,'fr');
+for (let i=0; i<60; ++i) update({...attempt,roundTime:i/60},'fr');
+assert.deepEqual(writes,['Égalité avec ton record.']);
+assert.equal(badge.dataset.step,'tie');
+update({...attempt,friendChallenge:true},'fr');
+assert.equal(writes.at(-1),'Égalité avec le fantôme ami.');
+update({...attempt,checkpointDelta:-0.001},'en');
+assert.equal(badge.dataset.step,'ahead');
+assert.equal(writes.at(-1),'Ahead of your personal best · 1 millisecond');
+update({...attempt,mode:'freeLaps'},'fr');
+assert.equal(writes.at(-1),'');
+assert.equal(badge.textContent,'');
+assert.equal(badge.dataset.step,undefined);
+
 if (process.argv.includes('--swift')) {
   const temp = await mkdtemp(join(tmpdir(),'turbo-catalog-'));
   const check = join(temp,'check');
@@ -80,7 +115,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify([...lines,...examples]));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

@@ -689,6 +689,16 @@ struct RaceScreen: View {
         .accessibilityLabel(L(prompt.announcement))
     }
 
+    private func gapBadge(_ gap: TrialGap) -> some View {
+        let accent = gap.step == .ahead ? Palette.mint : (gap.step == .behind ? Palette.yellow : Palette.paper)
+        return Text(gap.badge)
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            .foregroundStyle(Palette.ink)
+            .padding(.vertical, 2).padding(.horizontal, 8)
+            .background(accent, in: Capsule())
+            .accessibilityLabel(gap.spoken)
+    }
+
     #if os(tvOS)
     private var tvHUD: some View {
         HStack(alignment: .top, spacing: 24) {
@@ -697,9 +707,8 @@ struct RaceScreen: View {
                 Text(L(raceModeLabel)).foregroundStyle(Palette.yellow)
                 Text(L(RaceTimeText.format(session.engine.roundTime))).monospacedDigit()
                 if session.engine.mode == .timeTrial {
-                    if let delta = session.engine.checkpointDelta {
-                        Text(String(format: "%+.2f s", locale: Locale.current, delta)).monospacedDigit()
-                            .foregroundStyle(delta <= 0 ? Palette.mint : Palette.yellow)
+                    if let gap = TrialGap(session.engine.checkpointDelta, friend: session.challenge != nil) {
+                        gapBadge(gap)
                     } else if let record = session.engine.referenceTime {
                         Text(L(session.challenge == nil ? "Record" : "Fantôme partagé") + " " + RaceTimeText.format(record))
                     }
@@ -764,10 +773,8 @@ struct RaceScreen: View {
                     .foregroundStyle(Palette.cyan)
                     .monospacedDigit()
                 if session.engine.mode == .timeTrial {
-                    if let delta = session.engine.checkpointDelta {
-                        Text(String(format: "%+.2f s", locale: Locale.current, delta)).font(.caption.bold().monospacedDigit())
-                            .foregroundStyle(delta <= 0 ? Palette.mint : Palette.yellow)
-                            .accessibilityLabel(L("Écart au record, \(String(format: "%+.2f", locale: Locale.current, delta)) secondes"))
+                    if let gap = TrialGap(session.engine.checkpointDelta, friend: session.challenge != nil) {
+                        gapBadge(gap).font(.caption.bold())
                     } else if let record = session.engine.referenceTime {
                         Text(L(session.challenge == nil ? "Record" : "Fantôme partagé") + " " + RaceTimeText.format(record)).font(.caption.monospacedDigit())
                     }

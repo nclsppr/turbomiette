@@ -30,7 +30,14 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 #race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}
 .next-gate { display: inline-flex; gap: .3em; align-items: center; color: var(--yellow); }
 .next-gate svg { width:1.35em; height:1.35em; flex:none; }
-.gate-seat { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#hud-delta:empty { display:none; }
+#hud-delta:not(:empty) {
+  padding:.18em .55em; border-radius:1em; color:var(--ink); background:var(--paper);
+  font-weight:800; line-height:1.2; box-shadow:inset 0 -2px #07143025;
+}
+#hud-delta[data-step=ahead] { background:#b8ed27; }
+#hud-delta[data-step=behind] { background:var(--yellow); }
+.gate-seat,.gap-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .next-gate:is([data-step=fall],[data-step=land],[data-step=return],[data-step=cross]) {
   padding:.2em .55em .2em .28em; border-radius:.5em; font-weight:800;
   box-shadow:inset 0 -2px #07143025; line-height:1.1;

@@ -45,6 +45,46 @@ struct GameTranslations: Sendable {
     }
 }
 
+/// Keep a split readable on the small HUD, and name its reference for VoiceOver.
+/// Match the recorded millisecond precision instead of showing a signed zero.
+struct TrialGap {
+    enum Step: String { case ahead, behind, tie }
+    let step: Step
+    let badge: String
+    let summary: String
+    let spoken: String
+
+    init?(_ delta: Double?, friend: Bool, language: String, translate: (String) -> String) {
+        guard let delta, let ms = Int(exactly: (abs(delta) * 1000).rounded()) else { return nil }
+        guard ms > 0 else {
+            step = .tie
+            badge = translate("Égalité")
+            summary = translate(friend ? "Égalité avec le fantôme ami." : "Égalité avec ton record.")
+            spoken = summary
+            return
+        }
+        let ahead = delta < 0
+        step = ahead ? .ahead : .behind
+        let reference = friend
+            ? translate(ahead ? "Avance sur le fantôme ami ·" : "Retard sur le fantôme ami ·")
+            : translate(ahead ? "Avance sur ton record ·" : "Retard sur ton record ·")
+        let value: String
+        let unit: String
+        if ms < 1000 {
+            value = String(ms)
+            unit = ms == 1 ? "milliseconde" : "millisecondes"
+        } else {
+            let separator = language == "en" ? "." : ","
+            value = String(ms / 1000) + separator + String(format: "%03d", ms % 1000)
+            unit = ms == 1000 || (language == "fr" && ms < 2000) ? "seconde" : "secondes"
+        }
+        let amount = value + (ms < 1000 ? " ms" : " s")
+        badge = translate(ahead ? "Avance" : "Retard") + " " + amount
+        summary = reference + " " + amount
+        spoken = reference + " " + value + " " + translate(unit)
+    }
+}
+
 #if canImport(SwiftUI) && !CHECK_TRANSLATIONS
 import SwiftUI
 
@@ -73,6 +113,12 @@ private final class GameLanguage {
 @MainActor
 func L(_ source: String) -> String {
     GameLanguage.shared.text(source)
+}
+
+extension TrialGap {
+    @MainActor init?(_ delta: Double?, friend: Bool) {
+        self.init(delta, friend: friend, language: GameLanguage.shared.code, translate: L)
+    }
 }
 
 extension View {
