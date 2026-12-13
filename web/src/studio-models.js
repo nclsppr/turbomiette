@@ -178,7 +178,7 @@ function bakedWheelParts(wheels) {
           same(other.attributes.normal.array,attributes.normal.array) &&
           same(other.attributes.color.array,attributes.color.array);
       });
-      const part={node,pivot,local:new T.Matrix4()};
+      const part={node,pivot};
       if (batch) batch.push(part);
       else groups.push([part]);
     }
@@ -193,17 +193,29 @@ export function instanceWheels(root,wheels,light=false) {
   const painted=light ? bakedWheelParts(wheels) : null;
   if (wheels.length!==4 || wheels.some(({node})=>node.parent!==root || node.isMesh)) return;
   const batches=painted ?? collectParts(wheels.map(w=>w.node),null,true);
-  const moving=[], matrix=new T.Matrix4(), bound=new T.Sphere();
+  const moving=[], transforms=[], bound=new T.Sphere();
+  // Light paint is already in hub space. Physical finishes can also
+  // share a transform, but only on the same hub at exactly the same pose.
+  function partMatrix({pivot,local}) {
+    if (light) return pivot.matrix;
+    const match=transforms.find(t=>t.pivot===pivot && t.local.equals(local));
+    if (match) return match.matrix;
+    const matrix=new T.Matrix4().multiplyMatrices(pivot.matrix,local);
+    transforms.push({pivot,local,matrix});
+    return matrix;
+  }
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
     const mesh=groupParts(root,parts);
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
+    // Stream the matrices only when their version changes.
+    mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=new T.Sphere();
-    const hubs=light ? [] : null;
-    for (const {pivot,local} of parts) {
-      matrix.multiplyMatrices(pivot.matrix,local);
-      bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix);
+    const hubs=light ? [] : null, matrices=parts.map(partMatrix);
+    for (let i=0;i<parts.length;i++) {
+      const {pivot}=parts[i];
+      bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrices[i]);
       bound.radius+=bound.center.distanceTo(pivot.position)+.001;
       bound.center.copy(pivot.position);
       mesh.boundingSphere.union(bound);
@@ -217,16 +229,17 @@ export function instanceWheels(root,wheels,light=false) {
       }
       return false;
     };
-    moving.push({mesh,parts:parts.map(({pivot,local})=>({pivot,local}))});
+    moving.push({mesh,matrices});
   }
   if (!moving.length) return;
+  // Fully batched hubs no longer carry any visible children. Their local
+  // matrix is composed here, so don't compose it again in updateMatrixWorld.
+  for (const {node} of wheels) if (!node.children.length) node.matrixAutoUpdate=false;
   return ()=>{
     for (const {node} of wheels) node.updateMatrix();
-    for (const {mesh,parts} of moving) {
-      for (let i=0;i<parts.length;i++) {
-        const {pivot,local}=parts[i];
-        mesh.setMatrixAt(i,matrix.multiplyMatrices(pivot.matrix,local));
-      }
+    for (const {pivot,local,matrix} of transforms) matrix.multiplyMatrices(pivot.matrix,local);
+    for (const {mesh,matrices} of moving) {
+      for (let i=0;i<matrices.length;i++) mesh.setMatrixAt(i,matrices[i]);
       mesh.instanceMatrix.needsUpdate=true;
     }
   };

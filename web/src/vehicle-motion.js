@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three/webgpu';
 
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
-const turn = new Quaternion(), yaw = new Quaternion();
+const turn = new Quaternion(), yaw = new Quaternion(), spin = new Quaternion();
 
 // A bolt on the steering wheel moves with it, but never relative to it.
 // Cache just the local transforms after assembly. Keep world propagation
@@ -56,15 +56,25 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     car.airborne = airborne;
   }
   car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / 7.8) % (2 * Math.PI);
-  turn.setFromAxisAngle(zAxis, -car.wheelAngle);
-  yaw.setFromAxisAngle(yAxis, car.steering);
-  for (const wheel of car.wheels) {
-    wheel.node.quaternion.multiplyQuaternions(turn, wheel.rest);
-    if (wheel.front) wheel.node.quaternion.premultiply(yaw);
+  // Keep integrating travel in cockpit view. Compare against the last
+  // visible pose so a zero-time camera switch still restores every wheel.
+  if (car.pose?.visible === false) return;
+  if (car.wheelAngle !== car.drawnAngle || car.steering !== car.drawnSteering) {
+    turn.setFromAxisAngle(zAxis, -car.wheelAngle);
+    yaw.setFromAxisAngle(yAxis, car.steering);
+    for (const wheel of car.wheels) {
+      // Write only the final rotation. Each write to an Object3D quaternion
+      // also recomputes its Euler angles.
+      const q = wheel.node.quaternion;
+      if (wheel.front) q.multiplyQuaternions(yaw, spin.multiplyQuaternions(turn, wheel.rest));
+      else q.multiplyQuaternions(turn, wheel.rest);
+    }
+    car.updateWheels?.();
+    car.drawnAngle = car.wheelAngle;
+    car.drawnSteering = car.steering;
   }
   car.suspension.position.y = car.compression;
-  car.suspension.rotation.z = car.tilt;
-  car.suspension.rotation.x = car.roll;
+  car.suspension.rotation.set(car.roll, car.suspension.rotation.y, car.tilt);
   turn.setFromAxisAngle(zAxis, -car.tilt * .7);
   if (!reduced) turn.premultiply(yaw.setFromAxisAngle(yAxis, car.steering * .45));
   for (const head of car.heads) head.node.quaternion.multiplyQuaternions(turn, head.rest);
