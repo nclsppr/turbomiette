@@ -41,4 +41,49 @@ public enum RaceCameraFraming {
     public static func viewport(height: Double, aspectRatio: Double) -> TMVector {
         TMVector(x: height * aspectRatio, y: height / groundProjection)
     }
+
+    /// Badge dimensions are in screen points. The duel camera itself is unaffected.
+    public struct DuelBadge {
+        public let labelOffset: Double
+        public let screenAngle: Double
+        public let ringOpacity: Double
+
+        public static func isVisible(_ racer: RacerState, at time: Double) -> Bool {
+            racer.isHuman && !racer.isFalling && !racer.isFinished && !racer.isEliminated &&
+                racer.recoveryVisual(at: time, reduceMotion: true).markerCenter == nil
+        }
+
+        public init(racer: RacerState, pointsPerUnit: Double, fontSize: Double,
+                    toOpponent: TMVector?, toSafeCenterY: Double) {
+            func fade(_ fraction: Double) -> Double {
+                let t = clamped(fraction, 0, 1)
+                return t * t * (3 - 2 * t)
+            }
+            // Same 0.634 renderer-unit footprint as the Web locator.
+            let diameter = 63.4 * pointsPerUnit
+            var opacity = fade((30 - diameter) / 10)
+            let reach = max(23, diameter / 2)
+            let labelHalfHeight = fontSize * 0.7 + 2
+            let offset = max(2.3 * fontSize, reach + labelHalfHeight + 4)
+            // Use the inside of the frame, away from timing and controls, whenever
+            // the entire label fits between this car and the safe vertical centre.
+            let extent = offset + labelHalfHeight
+            var above = abs(toSafeCenterY) > extent ? toSafeCenterY < 0 : racer.isPlayer
+            if let delta = toOpponent {
+                // Fade away before two pointers could touch when the cars regroup.
+                opacity *= fade((delta.length - 46) / 12)
+                // Separate the names outwards on a vertical pass. Keep the usual
+                // J1/J2 order through small side-by-side changes in elevation.
+                let labelHalfWidth = fontSize * 0.85 + 8
+                if abs(delta.x) < labelHalfWidth + max(labelHalfWidth, reach) + 4,
+                   abs(delta.y) < 2 * extent + 4 {
+                    above = abs(delta.y) > 3 ? delta.y > 0 : racer.isPlayer
+                }
+            }
+            labelOffset = above ? -offset : offset
+            ringOpacity = opacity
+            // Project the car's actual nose under the camera's 15 degree tilt.
+            screenAngle = opacity > 0 ? atan2(-sin(racer.heading) * groundProjection, cos(racer.heading)) : 0
+        }
+    }
 }

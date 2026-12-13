@@ -122,6 +122,12 @@ Avec Lola, Bob, la graine 3 et la difficulté tranquille, les moteurs Swift et W
 
 La [course de contrôle](https://github.com/nclsppr/turbomiette/actions/runs/48994261396/job/150697827959) affiche Lola première en 36,27 s. Le chronomètre au dixième peut déjà indiquer 36,2 s juste avant l’arrivée. Depuis que le jeu évite de réécrire les textes inchangés, surveiller le seul chronomètre peut manquer le passage à « Arrivé ». Le [test de stabilité](../../web/scripts/qualify-resilience.mjs) observe les trois textes du rang, de la porte et du temps. Il reproduit séparément le cas du dixième inchangé et exige toujours que le rang et le temps officiels soient visibles avant la fin du délai des rivaux et restent identiques jusqu’au podium.
 
+### Fin du parcours des six caméras sur iPhone simulé
+
+Sur la [PR du garage, iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49037625790/job/150836160237), GitHub a classé le job comme annulé. Le journal commence à 23 h 30 min 24 s UTC le 12 décembre 2026. XCTest signale la réussite à 23 h 59 min 52 s, les six captures et le résumé sont envoyés à 0 h 00 min 04 s le 13 décembre, et le nettoyage se poursuit après la limite de 30 minutes. Le résumé indique un test réussi au premier essai. Le diagnostic ne relève ni crash ni arrêt par pression mémoire. Les avertissements de rendu du simulateur persistent.
+
+Le parcours des caméras dispose désormais de 32 minutes au total, avec une limite de 30 minutes sur l’étape de test. Les autres parcours restent à 30 minutes. Le script de qualification et les critères de reprise restent identiques. Confirmer la fin du job sur les deux versions d’iOS en CI.
+
 ### Caméras au quatrième lancement du jeu sur iPhone simulé
 
 Sur `11263c3`, les deux parcours ont terminé cuisine, chambre et garage. Au lancement du bac à sable, [iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/48994261356/job/150695637853) a dépassé le délai de consultation de `cameraModeButton`. Sous [iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/48994261356/job/150695637909), le chargement de l’accessibilité a échoué pendant `launch()`, avant toute recherche du bouton. Aucun rapport de crash ni d’arrêt pour pression mémoire dans les deux diagnostics. Ces journaux ne permettent pas d’attribuer la panne à un modèle précis.

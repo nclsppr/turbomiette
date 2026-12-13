@@ -737,6 +737,12 @@ struct RaceRealityView: View {
         #if !os(tvOS)
         .realityViewCameraControls(.none)
         #endif
+        .background {
+            if !session.supportsCockpit, OutdoorArt.Setting(rawValue: session.engine.track.id) == nil {
+                RadialGradient(colors: [Color(hex: 0x122961), Color(hex: 0x050D2B)],
+                               center: .center, startRadius: 0, endRadius: 640)
+            }
+        }
         .id(session.id)
     }
 }
@@ -933,23 +939,64 @@ struct CarShowcase: View {
 /// Screen-space labels keep a fixed size even when the shared camera zooms out.
 struct RaceDriverBadges: View {
     let session: GameSession
+
     var body: some View {
         GeometryReader { geometry in
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-                ForEach(session.engine.racers.filter { $0.isHuman && !$0.isFalling && !$0.isFinished }) { racer in
-                    let point = session.world.screenPoint(for: racer, engine: session.engine, size: geometry.size)
-                    let fontSize = max(11, min(30, geometry.size.height * 0.027)) * (session.preferences.largeText ? 1.2 : 1)
-                    Text(L(racer.isPlayer ? "J1" : "J2"))
-                        .font(.system(size: fontSize, weight: .black, design: .rounded))
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(racer.isPlayer ? Palette.cyan : Palette.mint, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 2))
-                        .position(x: point.x, y: point.y + (racer.isPlayer ? -1 : 1) * (fontSize * 2.3))
-                }
+                ZStack { badges(in: geometry.size, insets: geometry.safeAreaInsets) }
             }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+
+    private func badges(in size: CGSize, insets: EdgeInsets) -> some View {
+        // Project on the entire RealityView. Only the side of the label depends
+        // on the available area, including when the canvas reports zero insets.
+        let centerY = (size.height + insets.top - insets.bottom) / 2
+        let engine = session.engine
+        let racers = engine.racers.filter { RaceCameraFraming.DuelBadge.isVisible($0, at: engine.roundTime) }
+        let points = racers.map { session.world.screenPoint(for: $0, engine: engine, size: size) }
+        let fontSize = max(11, min(30, size.height * 0.027)) * (session.preferences.largeText ? 1.2 : 1)
+        let scale = size.width / engine.viewportSize.x
+        return ForEach(racers.indices, id: \.self) { i in
+            let racer = racers[i]
+            let point = points[i]
+            let delta = points.count == 2
+                ? TMVector(x: points[1 - i].x - point.x, y: points[1 - i].y - point.y) : nil
+            let badge = RaceCameraFraming.DuelBadge(racer: racer, pointsPerUnit: scale, fontSize: fontSize,
+                                                    toOpponent: delta, toSafeCenterY: centerY - point.y)
+            let color = racer.isPlayer ? Palette.cyan : Palette.mint
+            if badge.ringOpacity > 0 {
+                headingRing(color)
+                    .rotationEffect(.radians(badge.screenAngle))
+                    .opacity(badge.ringOpacity)
+                    .position(point)
+            }
+            Text(L(racer.isPlayer ? "J1" : "J2"))
+                .font(.system(size: fontSize, weight: .black, design: .rounded))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(color, in: Capsule())
+                .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 2))
+                .position(x: point.x, y: point.y + badge.labelOffset)
+        }
+    }
+
+    private func headingRing(_ color: Color) -> some View {
+        let ring = Path(ellipseIn: CGRect(x: 11, y: 11, width: 24, height: 24))
+        let nose = Path { path in
+            path.move(to: CGPoint(x: 33, y: 16))
+            path.addLine(to: CGPoint(x: 44, y: 23))
+            path.addLine(to: CGPoint(x: 33, y: 30))
+            path.closeSubpath()
+        }
+        return ZStack {
+            ring.stroke(Palette.ink, lineWidth: 5.75)
+            nose.stroke(Palette.ink, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+            nose.fill(color)
+            ring.stroke(color, lineWidth: 2.75)
+        }
+        .frame(width: 46, height: 46)
     }
 }

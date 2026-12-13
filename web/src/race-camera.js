@@ -1,13 +1,35 @@
 import { MathUtils, MeshBasicMaterial, OrthographicCamera } from 'three/webgpu';
 
+const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
+
+export function projectedNorth(p,c,deck) {
+  return (p.y/100 + c.z)*ground + (p.height + .025 - deck)*lift;
+}
+
 export class OverviewCamera extends OrthographicCamera {
   constructor() {
     super(-6, 6, 4.2, -4.2, .015, 100);
   }
 
-  resetHeight() { this.deck = undefined; }
+  resetHeight() {
+    this.deck = undefined;
+    this.duelSpan = this.freeHalf = 0;
+    this.duelShift = this.hudFraction = this.touchFraction = 0;
+  }
 
-  follow(c, aspect, dt, reduced, driverView) {
+  // Core keeps both drivers in the central 66% of a duel. On short
+  // screens this can put a car under Pause. Move that band only as far
+  // as needed, and expand the view only when the free area is narrower.
+  setDuelInsets(height, top, bottom) {
+    const free = Math.max(height / 3, height - top - bottom - 50);
+    this.freeHalf = free < .66 * height ? free / (2 * height) : 0;
+    const margin = (height - Math.min(.66 * height,free)) / 2;
+    this.duelShift = MathUtils.clamp(0, top + 25 - margin, margin - bottom - 25) / height;
+    this.hudFraction = top / height;
+    this.touchFraction = bottom / height;
+  }
+
+  follow(c, aspect, dt, reduced, driverView, drivers) {
     // Keep following the deck in cockpit view, without moving a second
     // camera or updating its projection until the player switches back.
     this.deck = this.deck === undefined || reduced ? c.y :
@@ -15,10 +37,26 @@ export class OverviewCamera extends OrthographicCamera {
     if (driverView) return;
     this.position.set(c.x, this.deck + 9, c.z + 9 * .26795);
     this.lookAt(c.x, this.deck, c.z);
-    const top = c.height / 2;
-    if (this.top !== top || this.right !== top * aspect) {
-      this.top = top; this.bottom = -top;
-      this.right = top * aspect; this.left = -this.right;
+    let span = c.height;
+    if (this.freeHalf && drivers) {
+      // Don't shrink a close duel or a horizontal split to make room for
+      // controls. Only the projected vertical positions of the two humans count.
+      for (let i=0; i<2; i++) {
+        const p = drivers[i];
+        if (!p.finished && !p.eliminated && !p.falling) {
+          span = Math.max(span, Math.abs(projectedNorth(p,c,this.deck)) / this.freeHalf);
+        }
+      }
+      if (!reduced && span < this.duelSpan) {
+        span = Math.max(span, this.duelSpan * Math.exp(-1.8*dt));
+      }
+    }
+    this.duelSpan = span;
+    const top = span * (.5 + (this.duelShift ?? 0));
+    const right = span * aspect / 2;
+    if (this.top !== top || this.right !== right) {
+      this.top = top; this.bottom = top - span;
+      this.right = right; this.left = -right;
       this.updateProjectionMatrix();
     }
   }
