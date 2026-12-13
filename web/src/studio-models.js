@@ -111,43 +111,94 @@ export async function simplifyModel(root,low) {
   });
 }
 
-// On the physical profile, reuse the exact paint and geometry of repeated
-// rigid details. Never flatten moving pivots or combine separate finishes.
-export function instancePaint(root,exclude) {
-  root.updateWorldMatrix(true,true);
-  const inverse=root.matrixWorld.clone().invert(), batches=new Map();
-  const x=new T.Vector3(), y=new T.Vector3(), z=new T.Vector3();
-  function visit(node) {
-    if (!node.visible || exclude.has(node) || node.renderOrder || node.layers.mask!==1) return;
-    const m=node.material;
-    if (node.isMesh && !node.isInstancedMesh && !node.isSkinnedMesh && !node.children.length &&
-        !node.morphTargetInfluences && node.frustumCulled && m?.isMeshStandardMaterial &&
-        !m.map && !m.transparent && m.opacity===1 && !m.alphaMap && !m.alphaTest &&
-        !m.alphaHash && !m.transmission) {
-      const matrix=new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld);
-      // Instanced normals support nonuniform scale, but not shear or reflection.
-      x.setFromMatrixColumn(matrix,0).normalize();
-      y.setFromMatrixColumn(matrix,1).normalize();
-      z.setFromMatrixColumn(matrix,2).normalize();
-      if (matrix.determinant()<=0 || Math.max(Math.abs(x.dot(y)),Math.abs(y.dot(z)),Math.abs(z.dot(x)))>1e-5) return;
-      const key=[node.geometry.id,m.id,node.castShadow,node.receiveShadow].join('/');
-      if (!batches.has(key)) batches.set(key,[]);
-      batches.get(key).push({node,matrix});
+// Only rigid, opaque parts with exactly the same geometry, finish and
+// shadow flags can share a draw. Unknown animated branches stay intact.
+function collectParts(roots, exclude, rotating) {
+  const batches=new Map(), x=new T.Vector3(), y=new T.Vector3(), z=new T.Vector3();
+  const matrix=new T.Matrix4();
+  for (const pivot of roots) {
+    pivot.updateWorldMatrix(true,true);
+    const inverse=pivot.matrixWorld.clone().invert();
+    function visit(node) {
+      if (!node.visible || exclude?.has(node) || node.renderOrder || node.layers.mask!==1 || node.animations.length) return;
+      const m=node.material;
+      if (node.isMesh && !node.isInstancedMesh && !node.isSkinnedMesh && !node.children.length &&
+          !node.morphTargetInfluences && node.frustumCulled && m?.isMeshStandardMaterial &&
+          !m.map && !m.transparent && m.opacity===1 && !m.alphaMap && !m.alphaTest &&
+          !m.alphaHash && !m.transmission) {
+        const local=new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld);
+        if (rotating) matrix.multiplyMatrices(pivot.matrix,local);
+        else matrix.copy(local);
+        // Instanced normals support nonuniform scale, but not shear or reflection.
+        x.setFromMatrixColumn(matrix,0).normalize();
+        y.setFromMatrixColumn(matrix,1).normalize();
+        z.setFromMatrixColumn(matrix,2).normalize();
+        if (matrix.determinant()<=0 || Math.max(Math.abs(x.dot(y)),Math.abs(y.dot(z)),Math.abs(z.dot(x)))>1e-5) return;
+        const key=[node.geometry.id,m.id,node.castShadow,node.receiveShadow].join('/');
+        if (!batches.has(key)) batches.set(key,[]);
+        batches.get(key).push({node,pivot,local});
+      }
+      for (const child of node.children) visit(child);
     }
-    for (const child of node.children) visit(child);
+    visit(pivot);
   }
-  visit(root);
+  return batches;
+}
+
+function groupParts(root,parts) {
+  const {node}=parts[0];
+  const mesh=new T.InstancedMesh(node.geometry,node.material,parts.length);
+  mesh.castShadow=node.castShadow;
+  mesh.receiveShadow=node.receiveShadow;
+  for (const part of parts) {
+    const parent=part.node.parent;
+    part.node.removeFromParent();
+    if (parent!==part.pivot && !parent.name && parent.constructor===T.Object3D &&
+        !parent.children.length && !Object.keys(parent.userData).length) parent.removeFromParent();
+  }
+  root.add(mesh);
+  return mesh;
+}
+
+// Keep all four pivots independent. The bounding sphere covers the full
+// steering arc and spin around each fixed hub, including in the shadow pass.
+export function instanceWheels(root,wheels) {
+  if (wheels.length!==4 || wheels.some(({node})=>node.parent!==root || node.isMesh)) return;
+  const batches=collectParts(wheels.map(w=>w.node),null,true);
+  const moving=[], matrix=new T.Matrix4(), bound=new T.Sphere();
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
-    const {node}=parts[0];
-    const mesh=new T.InstancedMesh(node.geometry,node.material,parts.length);
-    mesh.castShadow=node.castShadow;
-    mesh.receiveShadow=node.receiveShadow;
-    for (const [i,part] of parts.entries()) {
-      mesh.setMatrixAt(i,part.matrix);
-      part.node.removeFromParent();
+    const mesh=groupParts(root,parts);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    mesh.boundingSphere=new T.Sphere();
+    for (const {pivot,local} of parts) {
+      matrix.multiplyMatrices(pivot.matrix,local);
+      bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix);
+      bound.radius+=bound.center.distanceTo(pivot.position)+.001;
+      bound.center.copy(pivot.position);
+      mesh.boundingSphere.union(bound);
     }
-    root.add(mesh);
+    moving.push({mesh,parts:parts.map(({pivot,local})=>({pivot,local}))});
+  }
+  if (!moving.length) return;
+  return ()=>{
+    for (const {node} of wheels) node.updateMatrix();
+    for (const {mesh,parts} of moving) {
+      for (let i=0;i<parts.length;i++) {
+        const {pivot,local}=parts[i];
+        mesh.setMatrixAt(i,matrix.multiplyMatrices(pivot.matrix,local));
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+  };
+}
+
+export function instancePaint(root,exclude) {
+  for (const parts of collectParts([root],exclude,false).values()) {
+    if (parts.length<2) continue;
+    const mesh=groupParts(root,parts);
+    parts.forEach(({local},i)=>mesh.setMatrixAt(i,local));
   }
 }
 
