@@ -25,7 +25,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 | --- | --- | --- |
 | Tartines en cavale | `kitchen-walls` | Vaisselier, bocaux, basilic, ustensiles et affiche de la tartine |
 | Chambre | `bedroom-walls` | Frise de collines, affiche de baleine, sac lapin, toise girafe et mobile |
-| Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye et écusson sous l’établi |
+| Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et bidons sur tablette |
 | Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
 | Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
 | Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin à l’ouest, guirlande à l’est et chalet au nord |
@@ -349,6 +349,22 @@ Pendant [la première manche de la PR 41](https://github.com/nclsppr/turbomiette
 
 Le [contrôle iOS](../scripts/check-ios-journey.py) peut maintenant recouper le processus de l’unique rapport de plantage avec celui du flux de l’application dans le même résultat Xcode. Ce cas se limite au premier podium de la Coupe en promenade après un lancement unique. Une preuve manquante ou ambiguë, une autre action, une assertion, une pression mémoire ou un second échec restent bloquants. Seul un parcours complet réussi sur un simulateur neuf peut valider la reprise. Les [tests locaux](../scripts/test-ios-journey.py) simulent les deux essais. Le comportement sur Xcode reste à confirmer.
 
+### Le virage du garage et les sapins du jardin
+
+La [PR 42](https://github.com/nclsppr/turbomiette/pull/42) a passé les contrôles [Web](https://github.com/nclsppr/turbomiette/actions/runs/49104493553), [Chrome, Firefox et Edge en production](https://github.com/nclsppr/turbomiette/actions/runs/49105699774) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49105699747). La file des simulateurs Apple est distincte.
+
+- **Mon beau dérapage** et **Étoile polaire** partagent les [aiguilles et les décors peints](../scripts/studio3d/winter_paint.py). La nervure suit chaque rameau. La teinte refroidit près du tronc. Les 24 boules ont trois frises, étoiles sur le rouge, losanges sur le turquoise et perles sur l’or. Les tests décodent les GLB compressés, vérifient les raccords des quinze motifs et les 2 160 triangles des boules, puis comparent les textures embarquées avec les USDZ.
+- **Boucan au garage** reprend les couleurs des outils sur les treize ailettes du radiateur. Une clé entourée d’étoiles marque le virage avant la deuxième porte. Les trois bidons ont une étiquette en relief et le raccord en laiton est fixé au mur. La tablette laisse le sol libre. L’aiguille du manomètre garde son pivot.
+- Deux générations locales avec Blender, glTF et OpenUSD ont donné les six mêmes fichiers octet pour octet. Le sapin compte 23 706 triangles, la lisière 23 743 et les murs 23 776. Avec la lumière, le contrôle Web mesure 3 554 165 octets pour le jardin et 3 731 771 pour le garage, sous le plafond de 4 Mio par circuit.
+
+### Visibilité et coût des instruments
+
+- Dans la leçon Web, les conseils suivent la hauteur du chrono et laissent de la place au turbo. Le [test de la leçon](../web/scripts/qualify-collection.mjs) couvre les deux caméras avec une marge haute simulée de 59 px et les mouvements réduits. Si la vue pilote échoue, le bouton annonce « Réessayer » puis retrouve son nom initial après la [reprise](../web/scripts/qualify-resilience.mjs).
+- Les six voyants partagent un seul dessin en qualité légère. À pleine charge, sur les neuf vues pilote de référence, les appels de dessin passent de 871 à 826. Sur les 23 vues, le total passe de 2 112 à 2 067 appels et de 4 416 775 à 4 417 650 triangles. Avec les matériaux physiques en WebGL 2, les 18 vues gardent 6 651 appels et passent de 12 860 363 à 12 862 113 triangles. Les trajectoires et les 960 contrôles de classement à 4 et 60 Hz restent identiques. Ces mesures locales sur rendu logiciel ne donnent pas la cadence sur appareil.
+- Les [roues](../web/src/studio-models.js) ne réutilisent la géométrie peinte que si leurs pièces, leurs matériaux et leurs transformations locales sont identiques. Les [tests](../web/scripts/test-bake-paint.mjs) comparent les tampons finaux et les transformations des huit bolides, y compris avec les modèles de secours.
+
+Sur iPhone, vérifier les deux orientations et la leçon avec VoiceOver. Sur Mac et Apple TV, surveiller les motifs en mouvement près des guirlandes et la lisibilité de la porte devant le radiateur. Refaire le passage avec la manette PlayStation et la Siri Remote.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
@@ -379,6 +395,8 @@ Une fois le moteur web construit, les commandes ci-dessous vérifient les emprei
 npm --prefix web run build
 node web/scripts/qualify-studio.mjs .build/controle-course --race
 node web/scripts/qualify-studio.mjs .build/mesures
+node scripts/studio3d/inspect.mjs collectionGarage raccord virageGarage radiateur ecusson lustreurs
+node scripts/studio3d/inspect.mjs guirlande rameau etoile enBas
 node scripts/studio3d/inspect.mjs panneau ardoise cles pince empeigne cuir lacets caisse
 node scripts/studio3d/inspect.mjs malia train virage etang
 node scripts/studio3d/inspect.mjs locomotive poupee soeur sapin branches ecorce bosquet lisiere poudreuse
