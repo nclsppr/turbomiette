@@ -33,19 +33,26 @@ def capture(device, bundle, camera, output):
         process = subprocess.Popen([*SIMCTL, "launch", "--console", device, bundle,
                                     "--race", "--demo", "--endurance", f"--{camera}"],
                                    stdout=console, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + 240
+        launch = time.monotonic()
+        deadline = launch + 240
         timed_out = False
         while process.poll() is None and RACING not in log.read_text(errors="replace"):
             if time.monotonic() >= deadline:
                 timed_out = True
                 break
             time.sleep(1)
+        # A race sample can outlive its app. simctl io can successfully
+        # photograph the tvOS home screen after the game has exited.
+        before = process.poll()
+        capture_start = time.monotonic()
         subprocess.run([*SIMCTL, "io", device, "screenshot", output / f"{camera}.png"], check=True)
+        capture_end = time.monotonic()
+        after = process.poll()
         stopped = subprocess.run([*SIMCTL, "terminate", device, bundle], capture_output=True, text=True)
         process.wait(timeout=30)
     text = log.read_text(errors="replace")
     print(text, flush=True)
-    if not timed_out and stopped.returncode == 0 and RACING in text:
+    if not timed_out and before is None and after is None and stopped.returncode == 0 and RACING in text:
         return "passed"
     if stopped.stderr:
         print(stopped.stderr, file=sys.stderr)
@@ -53,11 +60,28 @@ def capture(device, bundle, camera, output):
     path = output / "diagnostic.json"
     if path.exists():
         path = output / f"{camera}-diagnostic.json"
-    path.write_text(json.dumps(report, indent=2) + "\n")
+    evidence = {
+        "camera": camera, "racing": RACING in text, "timedOut": timed_out,
+        "secondsToCapture": round(capture_start - launch, 3),
+        "captureSeconds": round(capture_end - capture_start, 3),
+        "consoleExitBeforeCapture": before, "consoleExitAfterCapture": after,
+        "terminateExit": stopped.returncode,
+    }
+    path.write_text(json.dumps({**report, "capture": evidence}, indent=2) + "\n")
     if (not timed_out and stopped.returncode != 0 and "found nothing to terminate" in stopped.stderr
             and metal_disconnect(bundle, text, report, incidents)):
         return "metal-xpc"
-    print(f"::error::La vue {camera} n’a pas atteint la course ou le jeu s’est arrêté pendant la capture.")
+    if timed_out:
+        reason = "délai de démarrage dépassé"
+    elif RACING not in text:
+        reason = "aucun relevé de course"
+    elif before is not None:
+        reason = "console du jeu déjà fermée avant la capture"
+    elif after is not None:
+        reason = "console du jeu fermée pendant la capture"
+    else:
+        reason = "arrêt du jeu non confirmé par simctl après la capture"
+    print(f"::error::Vue {camera} — {reason}.")
     return "failed"
 
 

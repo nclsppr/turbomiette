@@ -49,7 +49,10 @@ class TVTests(unittest.TestCase):
         def launch(args, stdout, **kwargs):
             self.cameras.append((args[4], args[-1]))
             self.outcome = next(outcomes)
-            text = LOG + (tv["RACING"] + "fps=45\n" if self.outcome == "pass" else "")
+            self.captured = False
+            text = LOG
+            if self.outcome not in ("missing", "xpc"):
+                text += tv["RACING"] + "fps=45\n"
             stdout.write(text.encode())
             stdout.flush()
             return self
@@ -58,20 +61,28 @@ class TVTests(unittest.TestCase):
             if args[2] == "delete":
                 self.deleted.append(args[3])
             if args[2] == "io":
+                self.captured = True
                 args[-1].write_text(args[3])
-            self.returncode = int(args[2] == "terminate" and self.outcome == "xpc")
+            self.returncode = int(args[2] == "terminate" and self.outcome in ("xpc", "absent", "exited"))
             self.stderr = "found nothing to terminate" if self.returncode else ""
             return self
 
+        def collect(*args):
+            if self.outcome == "xpc":
+                return REPORT, {INCIDENT}
+            return {**REPORT, "crashes": []}, set()
+
         with patch.dict(tv["main"].__globals__, PROOF=self.proof), \
-             patch.dict(tv["diagnostics"], collect=lambda *args: (REPORT, {INCIDENT})), \
+             patch.dict(tv["diagnostics"], collect=collect), \
              patch("subprocess.Popen", side_effect=launch), patch("subprocess.run", side_effect=simulate), \
              patch("subprocess.check_output", side_effect=DEVICES), redirect_stdout(io.StringIO()), \
              redirect_stderr(io.StringIO()):
             tv["main"]("tvOS", "AppleTV", "app", BUNDLE)
 
     def poll(self):
-        return 0
+        if self.outcome in ("missing", "xpc", "closed", "exited") or (self.captured and self.outcome == "lost"):
+            return 0
+        return None
 
     def wait(self, timeout):
         return 0
@@ -85,7 +96,9 @@ class TVTests(unittest.TestCase):
         self.exercise(["pass", "xpc", "pass", "pass"])
         self.assertEqual(self.cameras, [(d, c) for d in DEVICES for c in ("--overview", "--cockpit")])
         self.assertEqual(self.deleted, DEVICES)
-        self.assertEqual(json.loads((self.proof / "initial/diagnostic.json").read_text()), REPORT)
+        report = json.loads((self.proof / "initial/diagnostic.json").read_text())
+        self.assertEqual(report.pop("capture")["camera"], "cockpit")
+        self.assertEqual(report, REPORT)
         for camera in ["overview", "cockpit"]:
             self.assertEqual((self.proof / f"initial/{camera}.png").read_text(), DEVICES[0])
             self.assertEqual((self.proof / f"{camera}.png").read_text(), DEVICES[1])
@@ -100,6 +113,26 @@ class TVTests(unittest.TestCase):
             self.exercise(["missing", "pass"])
         self.assertEqual(self.deleted, DEVICES[:1])
         self.assertTrue((self.proof / "cockpit.png").is_file())
+
+    def test_race_sample_does_not_validate_an_interrupted_capture(self):
+        # simctl can return a PNG of the home screen. A closed console is
+        # a failure even if the later termination request reports success.
+        for outcome, before, after, stopped in [
+            ("closed", 0, 0, 0), ("lost", None, 0, 0),
+            ("absent", None, None, 1), ("exited", 0, 0, 1),
+        ]:
+            with self.subTest(outcome=outcome):
+                with self.assertRaises(SystemExit):
+                    self.exercise([outcome, "pass"])
+                self.assertEqual(self.deleted, DEVICES[:1])
+                self.assertTrue((self.proof / "cockpit.png").is_file())
+                proof = json.loads((self.proof / "diagnostic.json").read_text())["capture"]
+                self.assertEqual(proof["camera"], "overview")
+                self.assertTrue(proof["racing"])
+                self.assertFalse(proof["timedOut"])
+                self.assertEqual(proof["consoleExitBeforeCapture"], before)
+                self.assertEqual(proof["consoleExitAfterCapture"], after)
+                self.assertEqual(proof["terminateExit"], stopped)
 
     def test_mixed_or_multiple_failures_never_replay(self):
         for second in ["missing", "xpc"]:

@@ -99,8 +99,11 @@ final class TurboMietteUITests: XCTestCase {
         for (index, title) in ["SEAU EXPRESS", "LE GRAND DÉTOUR", "ÉTOILE POLAIRE"].enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45))
             XCTAssertTrue(app.staticTexts["SAISON \(index + 1)/3"].exists)
-            let result = app.descendants(matching: .any)["specialRaceResult"].firstMatch
-            XCTAssertTrue(result.waitForExistence(timeout: 240))
+            // Poll the actual action, as in the Promenade cup. Resolving the
+            // entire result hierarchy on a moving scene can stall XCTest.
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
             capture("Saison-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }
