@@ -29,6 +29,43 @@ final class MinimapTests: XCTestCase {
         }
     }
 
+    func testDirectionFollowsOneRealSegmentAndLeavesRoomForGateBadges() {
+        for (width, height) in [(100.0, 58.0), (136, 78), (210, 110), (256, 176)] {
+            var visible = 0
+            for track in courses {
+                let map = MinimapFrame(track: track, guided: true)
+                let view = map.projection(width: width, height: height)
+                let gates = (track.checkpoints + [track.finishLine]).map { view.point($0.center) }
+                let free = MinimapFrame(track: track, guided: false)
+                XCTAssertNil(free.chevron(for: 0, in: free.projection(width: width, height: height)))
+                XCTAssertNil(map.chevron(for: -1, in: view))
+                XCTAssertNil(map.chevron(for: map.legs.count, in: view))
+                var count = 0
+                for (index, leg) in map.legs.enumerated() {
+                    guard let mark = map.chevron(for: index, in: view) else { continue }
+                    count += 1
+                    let back = (mark.left + mark.right) * 0.5
+                    let center = (back + mark.tip) * 0.5
+                    let axis = mark.tip - back
+                    XCTAssertEqual(axis.length, 8 * view.unit, accuracy: 1e-7)
+                    XCTAssertEqual(mark.left.distance(to: mark.right), 16 * view.unit, accuracy: 1e-7)
+                    let path = leg.map(view.point)
+                    XCTAssertTrue(zip(path, path.dropFirst()).contains { a, b in
+                        ((a + b) * 0.5).distance(to: center) < 1e-7 &&
+                        (b - a).normalized.dot(axis.normalized) > 0.999999
+                    }, track.artworkID)
+                    for gate in gates {
+                        XCTAssertGreaterThanOrEqual(center.distance(to: gate), 35 * view.unit, track.artworkID)
+                    }
+                }
+                XCTAssertGreaterThanOrEqual(count, 2, track.artworkID)
+                visible += count
+            }
+            // Same layout as the Web canvas. Eight legs have too little room.
+            if width == 256 { XCTAssertEqual(visible, 28) }
+        }
+    }
+
     func testOnlyVehicleMarkersCanPinToTheRimOnPhonesAndTV() {
         for track in courses {
             for guided in [true, false] {

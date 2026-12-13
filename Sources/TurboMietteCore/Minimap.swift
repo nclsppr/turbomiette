@@ -27,10 +27,40 @@ public extension BreakfastTrack {
 public struct MinimapFrame: Sendable {
     private let center, extent: TMVector
     public let legs: [[TMVector]]
+    private let directions: [Direction?]
+
+    // A single notch in the highlighted line marks the legal direction. Place
+    // it on a real segment, away from the badges, once when the map is built.
+    private struct Direction: Sendable {
+        let center, forward: TMVector
+        let minimumScale: Double
+
+        init?(leg: [TMVector], gates: [TMVector]) {
+            var best = 0.0, middle = TMVector.zero, segment = TMVector.zero
+            for (a, b) in zip(leg, leg.dropFirst()) {
+                let point = (a + b) * 0.5
+                let gap = gates.reduce(Double.infinity) { min($0, point.distance(to: $1)) }
+                if gap > best {
+                    best = gap
+                    middle = point
+                    segment = b - a
+                }
+            }
+            let length = segment.length
+            guard best > 0, length > 0 else { return nil }
+            center = middle
+            forward = TMVector(x: segment.x, y: -segment.y) / length
+            // Keep 20 units for the finish halo, 14 for the outlined notch and
+            // one clear. On short segments also keep the notch off the bend.
+            minimumScale = max(35 / best, 12 / length)
+        }
+    }
 
     public init(track: BreakfastTrack, guided: Bool) {
         legs = guided ? track.minimapLegs : []
-        let points = guided ? track.route + track.checkpoints.map(\.center) + [track.finishLine.center] : [.zero, track.size]
+        let gates = track.checkpoints.map(\.center) + [track.finishLine.center]
+        directions = legs.map { Direction(leg: $0, gates: gates) }
+        let points = guided ? track.route + gates : [.zero, track.size]
         var lower = points[0], upper = lower
         for point in points {
             lower.x = min(lower.x, point.x)
@@ -58,6 +88,15 @@ public struct MinimapFrame: Sendable {
             return TMVector(x: clamped(value.x, inset, size.x - inset),
                             y: clamped(value.y, inset, size.y - inset))
         }
+    }
+
+    public func chevron(for leg: Int, in projection: Projection) -> (left: TMVector, tip: TMVector, right: TMVector)? {
+        guard directions.indices.contains(leg), let marker = directions[leg],
+              projection.scale >= marker.minimumScale * projection.unit else { return nil }
+        let center = projection.point(marker.center)
+        let forward = marker.forward * (4 * projection.unit)
+        let side = TMVector(x: forward.y, y: -forward.x) * 2
+        return (center - forward + side, center + forward, center - forward - side)
     }
 
     public func projection(width: Double, height: Double) -> Projection {

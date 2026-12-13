@@ -10,18 +10,19 @@ function surface() {
   return {
     paints:0, labels:0, getContext(){return this;},
     setAttribute(name,value){assert.equal(name,'aria-label');this.labels++;this.label=value;},
-    clearRect(){this.paints++; this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];},
+    clearRect(){this.paints++; this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
     closePath(){if (this.points.length>4) this.route=this.points;},
-    arc(x,y){this.shape=['gate',x,y];},
-    rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];},
+    arc(x,y){this.shape=['gate',x,y];this.badges.push([x,y]);},
+    rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];this.badges.push(this.shape.slice(1));},
     fillRect(){this.checks++;},
     fillText(text){this.numbers.push(text);},
     stroke(){
       if (this.strokeStyle!=='#ffe43b') return;
       if (this.shape) this.halos.push(this.shape);
+      else if (this.lineWidth===5) this.chevron=this.points;
       else { assert.equal(this.lineWidth,8); this.leg=this.points; }
     },
     fill(){this.lastFill=this.fillStyle;},
@@ -34,6 +35,22 @@ const canvas=surface(), bg=surface();
 globalThis.document={createElement:()=>bg};
 const draw=makeMinimap(canvas,engine.catalog);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
+
+const visible=new Set();
+function checkDirection(course,index) {
+  const [left,tip,right]=bg.chevron;
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const back=mid(left,right), center=mid(back,tip);
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  near(dist(left,right),16);
+  near(dist(back,tip),8);
+  const j=bg.leg.findIndex((b,i,leg)=>i && dist(mid(leg[i-1],b),center)<1e-6);
+  assert.ok(j>0,course+' notch must be on the highlighted route');
+  const a=bg.leg[j-1], b=bg.leg[j];
+  for(const axis of [0,1]) near(tip[axis]-back[axis],8*(b[axis]-a[axis])/dist(a,b));
+  for(const gate of bg.badges) assert.ok(dist(gate,center)>=35,course+' gate clearance');
+  visible.add(course+':'+index);
+}
 
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
   const config=course.trackID ? {mode:'special',specialStageID:course.id} : {track:course.id};
@@ -80,6 +97,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     if (player.finished) {
       assert.deepEqual(bg.halos,[],course.id+' must not point at gate one after finishing');
       assert.deepEqual(bg.leg,[]);
+      assert.equal(bg.chevron,null);
       assert.equal(canvas.label,'Mini-carte · Arrivé');
       seen.push('done'); break;
     }
@@ -99,6 +117,16 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     draw(state,true);
     assert.equal(canvas.labels,labels,'stable accessible label');
     assert.equal(bg.paints,paints,'cache while the same gate remains active');
+    if(bg.chevron) {
+      checkDirection(course.id,player.gates);
+      const original=bg.chevron;
+      for(const change of [{missedCheckpoint:true},{falling:true},{recovery:1},{eliminated:true}]) {
+        draw({...state,racers:[{...player,...change}]},true);
+        assert.equal(bg.chevron,null);
+        draw(state,true);
+        assert.deepEqual(bg.chevron,original);
+      }
+    }
   }
   assert.deepEqual(seen,[...Array(initial.laps).fill([1,2,3,0]).flat(),'done'],course.id);
   if (!course.trackID) {
@@ -107,6 +135,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     draw(free,false);
     assert.ok(canvas.hidden);
     draw(free,true);
+    assert.equal(bg.chevron,null);
     assert.deepEqual(bg.route,[],'no prescribed line in free laps');
     assert.deepEqual(bg.leg,[]);
     assert.deepEqual(bg.numbers,['1','2','3']);
@@ -114,6 +143,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.equal(bg.checks,6);
   }
 }
+assert.equal(visible.size,28,'28 of 36 legs can fit a full notch clear of the badges');
 // Reproduce a real shortcut beyond the old forest minimap crop.
 engine.start({track:'forest-picnic',mode:'championship',driver:'lola',seed:42});
 let shortcut;
@@ -127,5 +157,6 @@ assert(!canvas.hidden);
 const offline=makeMinimap(canvas,{tracks:engine.catalog.tracks});
 offline(shortcut,true);
 assert.deepEqual(bg.leg,[]);
+assert.equal(bg.chevron,null);
 assert(bg.route.length>0 && bg.halos.length===1);
-console.log('Minimap positions, gate sequence, finish and cache verified on six tracks and three specials');
+console.log('Minimap positions, direction, gate sequence, finish and cache verified on six tracks and three specials');
