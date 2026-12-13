@@ -118,4 +118,40 @@ const scene=new T.Scene();
 courseArt(scene,new T.Group(),legacy,legacy,{},true,[null]);
 assert.ok(scene.getObjectByName('Next crossing 1').material.map.isCanvasTexture);
 assert.deepEqual(await loadGateArt({},()=>assert.fail('No geometry')),[]);
-console.log(checked,'gate approaches, nine layouts, cockpit, duel, finish and cached engine OK');
+
+// Looking straight down, the arch hides the checkerboard. Sample the actual
+// top face in each section, so the finish also reads without its text plate.
+const yellow=0xfff035, charcoal=0x323441;
+assert.ok(contrast(new T.Color(yellow),new T.Color(charcoal))>=9);
+for (const stage of engine.catalog.season.stages) {
+  engine.start({mode:'special',specialStageID:stage.id,seed:42});
+  const circuit=engine.step(0).seasonTrack;
+  for (const light of [true,false]) {
+    const world=new T.Scene();
+    courseArt(world,new T.Group(),{},circuit,{},light);
+    world.updateMatrixWorld(true);
+    for (const [i,gate] of circuit.gateGeometry.entries()) {
+      const crossing=world.getObjectByName('Crossing '+(i+1));
+      const mark=crossing.getObjectByName('Next crossing '+(i+1)), meshes=[];
+      crossing.traverse(node=>{ if (node.isMesh && node!==mark) meshes.push(node); });
+      assert.equal(meshes.length,1,'one baked arch per gate');
+      const [mesh]=meshes;
+      assert.ok(light ? mesh.material.isMeshPhongMaterial : mesh.material.isMeshStandardMaterial);
+      assert.equal(mesh.geometry.index.count,1680*3,'original triangle budget');
+      if (i!==0 && i!==3) continue;
+      const radius=gate.width/200+.064;
+      for (let section=0;section<24;section++) {
+        const z=radius*((section+.5)/12-1);
+        const ray=new T.Raycaster(crossing.localToWorld(new T.Vector3(0,3,z)),new T.Vector3(0,-1,0));
+        const [hit]=ray.intersectObject(mesh);
+        assert.ok(hit?.point.y>1.2,'unbroken arch');
+        const dark=i===3 && [1,2].includes(section%4);
+        for (const vertex of [hit.face.a,hit.face.b,hit.face.c]) {
+          const color=new T.Color().fromBufferAttribute(mesh.geometry.attributes.color,vertex);
+          assert.equal(color.getHex(),dark?charcoal:yellow,stage.id+' section '+section);
+        }
+      }
+    }
+  }
+}
+console.log(checked,'gate approaches, nine layouts, cockpit, duel, striped finishes and cached engine OK');

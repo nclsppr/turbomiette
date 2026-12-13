@@ -4,6 +4,71 @@ import XCTest
 final class RouteTapeTests: XCTestCase {
     private let stages = SeasonChampionship.current.stages.map(\.track)
 
+    func testBothVergesShareEveryCutAndCloseTheLapWithoutFolding() {
+        for track in BreakfastTrack.allCircuits + stages {
+            // Remove intentional breaks at obstacles, hazards and steps.
+            let bare = BreakfastTrack(id: track.id, name: track.name, subtitle: "", size: track.size,
+                                      route: track.route, roadWidth: track.roadWidth, obstacles: [], hazards: [],
+                                      gaps: [], checkpoints: track.checkpoints, finishLine: track.finishLine)
+            var strips = [[TMVector]]()
+            let rhythm = track.id == "garage-workshop" ? 5 : 4
+            bare.forEachTapeMark { points, mark in
+                guard mark != .arrow else { return }
+                XCTAssertEqual(mark, (strips.count / 2 / rhythm).isMultiple(of: 2) ? .first : .second)
+                strips.append(points)
+            }
+            let length = HouseholdScale.core(meters: 0.035)
+            let count = track.route.indices.reduce(0) { total, i in
+                let distance = track.route[i].distance(to: track.route[(i + 1) % track.route.count])
+                return total + 2 * Int((distance / length).rounded(.up))
+            }
+            XCTAssertEqual(strips.count, count, track.name)
+            for (i, quad) in strips.enumerated() {
+                let next = strips[(i + 2) % strips.count]
+                XCTAssertEqual(quad[1], next[0], track.name)
+                XCTAssertEqual(quad[2], next[3], track.name)
+                let width = HouseholdScale.core(meters: 0.007)
+                XCTAssertTrue((width * 0.85...width * 1.5).contains(quad[0].distance(to: quad[3])))
+                // In the Square's short hairpin the unbounded inner cuts
+                // would actually pass each other. Check both triangulations.
+                for j in 0..<4 {
+                    let a = quad[(j + 1) % 4] - quad[j], b = quad[(j + 2) % 4] - quad[j]
+                    XCTAssertGreaterThan(a.x * b.y - a.y * b.x, 0, track.name)
+                }
+            }
+        }
+    }
+
+    func testJoinedTapeLeavesClearanceAlongBothEdgesAndDoesNotOverlap() {
+        // Separating axis test for convex, counterclockwise patches.
+        // A shared cut is fine, any positive area in common is not.
+        func separates(_ p: [TMVector], _ q: [TMVector]) -> Bool {
+            p.indices.contains { i in
+                let edge = p[(i + 1) % 4] - p[i]
+                return q.allSatisfy { point in
+                    let delta = point - p[i]
+                    return edge.x * delta.y - edge.y * delta.x <= 0.000001
+                }
+            }
+        }
+        for track in BreakfastTrack.allCircuits + stages {
+            var strips = [([TMVector], Double)]()
+            track.forEachTapeMark { p, mark in
+                guard mark != .arrow else { return }
+                let radius = p.map { $0.distance(to: p[0]) }.max()!
+                for (q, size) in strips where (p[0] - q[0]).lengthSquared <= (radius + size) * (radius + size) {
+                    XCTAssertTrue(separates(p, q) || separates(q, p), track.name)
+                }
+                strips.append((p, radius))
+                for step in 0...4 {
+                    let t = Double(step) / 4
+                    let a = p[0] * (1 - t) + p[1] * t, b = p[3] * (1 - t) + p[2] * t
+                    XCTAssertTrue(track.decorationFits([a, (a + b) / 2, b]), track.name)
+                }
+            }
+        }
+    }
+
     func testEveryApproachFitsOnItsOwnSideOfTheGate() {
         var tested = 0
         for track in BreakfastTrack.allCircuits + stages {

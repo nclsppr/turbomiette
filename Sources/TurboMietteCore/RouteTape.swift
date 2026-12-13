@@ -54,6 +54,33 @@ public extension BreakfastTrack {
         }
     }
 
+    /// One shared cut at each guide point, including the lap seam. The
+    /// bisector projected onto either normal gives the same tape offset.
+    private func tapeJoins(outerOffset: Double) -> [TMVector] {
+        let n = route.count
+        let edges = route.indices.map { route[($0 + 1) % n] - route[$0] }
+        let joins = route.indices.map { i -> TMVector in
+            let incoming = edges[(i + n - 1) % n].normalized
+            let outgoing = edges[i].normalized
+            let axis = (incoming + outgoing).normalized
+            let projection = axis.dot(outgoing)
+            guard projection > 0.0001 else { return .zero } // no join on a U-turn
+            return TMVector(x: -axis.y, y: axis.x) / projection
+        }
+        // Two consecutive turns can consume an entire inside edge (Square).
+        // Limit BOTH ends by their combined trim so the strip never folds
+        // back on itself, even when the other end also needs a shorter cut.
+        let limits = route.indices.map { i -> Double in
+            let trim = abs((joins[i] - joins[(i + 1) % n]).dot(edges[i].normalized)) * outerOffset
+            let available = edges[i].length * 0.9
+            return trim > available ? available / trim : 1
+        }
+        return route.indices.map { i in
+            let cap = 1.5 / max(1, joins[i].length)
+            return joins[i] * min(cap, limits[i], limits[(i + n - 1) % n])
+        }
+    }
+
     /// Deliver convex patches in driving order, including both halves of
     /// each arrow. Apple and the Web renderer share these exact cut lines.
     func forEachTapeMark(_ emit: ([TMVector], TapeMark) -> Void) {
@@ -64,28 +91,35 @@ public extension BreakfastTrack {
         // pieces follow ramps and turns; large altitude steps are omitted.
         let tapeWidth = HouseholdScale.core(meters: 0.007)
         let pieceLength = HouseholdScale.core(meters: 0.035)
+        let offset = roadWidth * 0.39
+        let joins = tapeJoins(outerOffset: offset + tapeWidth / 2)
         var piece = 0
         for index in route.indices {
-            let a = route[index], b = route[(index + 1) % route.count]
-            let delta = b - a, tangent = delta.normalized
-            let across = TMVector(x: -tangent.y, y: tangent.x)
+            let next = (index + 1) % route.count
+            let a = route[index], b = route[next], delta = b - a
             let count = max(1, Int((delta.length / pieceLength).rounded(.up)))
+            guard joins[index] != .zero, joins[next] != .zero else { piece += count; continue }
+            var start = a, across = joins[index]
             for segment in 0..<count {
-                let start = a + delta * (Double(segment) / Double(count))
-                let end = a + delta * (Double(segment + 1) / Double(count))
+                let t = Double(segment + 1) / Double(count)
+                let end = t == 1 ? b : a + delta * t
+                let endAcross = t == 1 ? joins[next] : joins[index] + (joins[next] - joins[index]) * t
                 for side in [-1.0, 1.0] {
-                    let centerOffset = across * (roadWidth * 0.39 * side)
-                    let half = across * (tapeWidth / 2)
-                    let points = [start + centerOffset - half, end + centerOffset - half,
-                                  end + centerOffset + half, start + centerOffset + half]
-                    let middle = (start + end) / 2 + centerOffset
-                    guard decorationFits(points + [middle]) else { continue }
+                    let low = side * offset - tapeWidth / 2, high = side * offset + tapeWidth / 2
+                    let points = [start + across * low, end + endAcross * low,
+                                  end + endAcross * high, start + across * high]
+                    // An oblique cut can clip the corner of a cereal's
+                    // clearance margin even if all four vertices fit.
+                    let entry = (points[0] + points[3]) / 2, exit = (points[1] + points[2]) / 2
+                    guard decorationFits(points + [entry, (entry + exit) / 2, exit]) else { continue }
                     let heights = points.map { elevation(at: $0) }
                     guard (heights.max()! - heights.min()!) < start.distance(to: end) * 0.85 + 2 else { continue }
                     // The smaller alternating sections read as cut tape,
                     // with one distinct colour rhythm for each room.
                     emit(points, (piece / (garage ? 5 : 4)).isMultiple(of: 2) ? .first : .second)
                 }
+                start = end
+                across = endAcross
                 piece += 1
             }
         }
