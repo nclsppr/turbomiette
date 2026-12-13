@@ -39,6 +39,34 @@ def star(p,u,v,size):
         toy.tile(butter if i%2 else yellow, [point,points[(i+1)%10],p+u.cross(v)*1.8])
 
 
+def heart(p,u,v,r):
+    """Two rounded lobes taper into the point of a domed enamel pin."""
+    n = u.cross(v)
+    rim = [(0,-1),(.74,-.29),(.95,.02),(1,.32),(.89,.59),
+           (.66,.78),(.39,.8),(.14,.69),(0,.51)]
+    rim += [(-x,z) for x,z in rim[-2:0:-1]]
+    toy.loft(red, [[p-n]] + [
+        [p+(u*x+v*z)*r*scale+n*rise for x,z in rim]
+        for scale,rise in ((1,0),(.91,.12*r))] + [[p+n*(.19*r)]])
+    toy.bead(white,p-u*(r*.55)+v*(r*.45)+n*(.135*r),
+             (.16*r,.11*r,.066*r),8,3,n)
+
+
+def spokes(p,side):
+    # Scalloped, tapered spokes in a recessed crimson centre. Leave a full
+    # millimetre clear between the raised ridge and the coupling rod.
+    normal = side*Y
+    toy.lathe(berry,p,[(16,50),(16,52.5),(14,52.5),(14,50)],16,normal)
+    toy.lathe(yellow,p,[(5,50),(5,51.6),(4,52),(0,52)],12,normal)
+    for i in range(8):
+        a = i*pi/4
+        ray = X*cos(a) + Z*sin(a)
+        tangent = normal.cross(ray)
+        rim = [(4,-1.6),(10,-1.15),(15,-2.1),(15,2.1),(10,1.15),(4,1.6)]
+        pts = [p+ray*r+tangent*t+normal*51.2 for r,t in rim]
+        toy.loft(melon,[pts,[p+ray*9+normal*52.1]])
+
+
 def truck(center,length,axles,color,driven=False):
     board(maple,(center,0,31),(length,78,17),7,3)
     board(honey,(center,0,20),(length-12,65,6))
@@ -47,14 +75,17 @@ def truck(center,length,axles,color,driven=False):
         assert any(abs(x - 550*(i*.147-.365)) < 550*.064-3 for i in range(6))
         for side in (-1,1):
             p = Vector((x,0,21))
-            toy.lathe(color,p,[(0,37),(18,37),(21,40),(21,49),(18,52),(0,52)],16,side*Y)
+            rim = [(0,37),(18,37),(21,40),(21,49),(18,52)]
             if driven:
-                # Recessed cranks leave room for the rod under the original 59 mm hubs.
-                toy.lathe(melon,p,[(16,51),(16,53),(14,53),(14,51)],16,side*Y)
+                toy.lathe(color,p,rim+[(16,52),(14,51)],16,side*Y)
+                toy.lathe(0x931F45,p,[(15,51),(0,51)],16,side*Y)
+                spokes(p,side)
                 pin = p - Z*6
                 toy.lathe(dark,pin,[(5,51),(5,55),(7,56.3),(6,57),(0,57)],12,side*Y)
                 toy.bead(cream,pin+side*Y*56,(4,4,3),8,4,side*Y)
             else:
+                toy.lathe(color,p,rim+[(0,52)],16,side*Y)
+                toy.lathe(butter,p,[(16,51),(16,52.5),(14,52.5),(14,51)],16,side*Y)
                 toy.lathe(maple,p,[(10,51),(10,54),(8,56),(0,56)],12,side*Y)
                 toy.bead(cream,p+side*Y*56,(4,4,3),8,3,side*Y)
     if driven:
@@ -83,6 +114,24 @@ def chick():
     toy.bead(down,head+up*16+face*3,(4,4,7),10,5,(up-right).normalized())
 
 
+def crest(boiler,side):
+    # Brass-edged locket on the boiler, flanked by two painted wings.
+    n, u = side*Y, -side*X
+    p = boiler+X*41.5+Z*3
+    for direction in (-1,1):
+        for i in range(3):
+            length = 24-i*3
+            # Follow the curvature of the boiler across the three feathers.
+            z = 4-4*i
+            def at(x,h):
+                return p+u*(direction*x)+Z*h+n*((32**2-(3+h)**2)**.5+.25)
+            toy.tile(butter if i==0 else yellow,[
+                at(9,z),at(length-2,z),at(length,z+2.5),at(9,z+2.5)][::direction])
+    toy.lathe(yellow,p,[(14,26),(14,32),(13,33.5),(0,33.5)],20,n)
+    toy.lathe(dark,p,[(12,33),(12,34),(0,34)],20,n)
+    heart(p+n*34.25,u,Z,9.5)
+
+
 def engine():
     truck(129,182,[63,124,186],red,driven=True)
     board(blue,(129,0,48),(185,80,19))
@@ -93,6 +142,9 @@ def engine():
             board(maple,(x,y,107),(13,14,47),4)
     for side in (-1,1):
         star(Vector((76,side*37.7,70)),-side*X,Z,13)
+        for x in (50,102):
+            board(red,(x,side*37.5,69),(6,2.5,22),1,.65)
+        board(yellow,(129,side*40,48),(168,1.8,3.2),.8,.55)
     # Cambered cab roof. Front and back overhang the turned beech posts.
     board(red,(75,0,130),(90,94,10))
     for side in (-1,1):
@@ -109,9 +161,14 @@ def engine():
 
     boiler = Vector((110,0,81))
     toy.lathe(mint,boiler,[(0,-5),(29,-5),(32,1),(32,85),(29,91),(0,91)],22,X)
+    for side in (-1,1):
+        crest(boiler,side)
     for x in (9,74):
         toy.lathe(yellow,boiler,[(31,x-4),(34,x-3),(34,x+3),(31,x+4)],22,X)
     toy.lathe(blue,boiler,[(28,89),(28,94),(25,97),(0,97)],22,X)
+    for i in range(8):
+        a = (i+.5)*pi/4
+        toy.bead(maple,boiler+X*97+(Y*cos(a)+Z*sin(a))*21,(2.2,2.2,1.7),8,3,X)
     toy.lathe(yellow,boiler,[(15,96),(17,99),(17,104),(14,106),(0,106)],16,X)
     toy.bead(butter,boiler+X*105,(14,14,7),16,5,X)
 
@@ -131,7 +188,14 @@ def carriage(x,color,trim):
     board(color,(x,0,52),(114,77,29),10,3)
     board(trim,(x,0,69),(120,80,9),9)
     for side in (-1,1):
-        star(Vector((x,side*38.7,52)),-side*X,Z,11)
+        # The trail streams backwards regardless of the viewing side.
+        p = Vector((x,side*38.8,52))
+        star(p+X*18,-side*X,Z,11)
+        for i in range(3):
+            trail = [p+X*t+Z*(i*4-4 + .006*(t+18)**2-1) for t in (-41+4*i,-32,-18,-4,5)]
+            toy.cord((trim,cream,yellow)[i],trail,.95,5,side*Y)
+        star(p+X*36+Z*4,-side*X,Z,4)
+        star(p+X*31-Z*5,-side*X,Z,3)
     toy.lathe(dark,(x+54,0,31),[(5,0),(5,30)],8,X)
     toy.bead(yellow,(x+66,0,31),(6,7,7),8,4)
 
@@ -162,7 +226,10 @@ def passenger(x, rabbit):
     for side in (-1,1):
         paw = Vector((x,0,88)) + right*side*20 + front*29
         toy.bead(fur,paw,(14,14,17),10,6,front)
-        toy.bead(blush,paw+front*15,(8,8,3),8,4,front)
+        toy.bead(blush,paw+front*15-Z*2,(7.2,5.5,3),9,4,front)
+        for toe in (-1,0,1):
+            at_toe = paw+right*(toe*5)+Z*(7.4-abs(toe)*1.6)+front*13.8
+            toy.bead(blush,at_toe,(2.1,2.5,2),7,3,front)
         arm = Vector((x,0,104)) + right*side*33 + front*10
         toy.bead(fur,arm,(11,12,21),10,6,(right*(side*.48)+front*.35-Z).normalized())
 
@@ -196,8 +263,15 @@ def passenger(x, rabbit):
         for side in (-1,1):
             wing = (right + up*side*.17).normalized()
             toy.bead(red,at(side*10,-34,22),(6,7,9),9,5,wing)
-        toy.bead(melon,at(0,-34,26),(5,5,5),10,5)
+        toy.bead(yellow,at(0,-34,26),(6,6,5),10,5,face)
+        heart(at(0,-34,31),right,up,4)
     else:
+        # One loose end of the scarf lies on the bear's cream belly.
+        toy.loft(red,[ring(Vector((x,0,z)),right*w, -front*d,22)
+                      for z,w,d in [(108,28,28),(110,32,31),(116,33,32),(121,30,27)]])
+        knot = Vector((x,0,113))+right*14+front*28
+        toy.bead(melon,knot,(7,7,6),9,4,front)
+        toy.cord(red,[knot,knot+right*4-Z*8,knot+right*9-Z*19+front*3],(5,2),8,right)
         crown = at(0,29,0)
         toy.lathe(blue,crown,[(22,-2),(24,9),(28,15),(26,18),(20,21),(0,22)],20,up)
         toy.lathe(yellow,crown,[(24,3),(25,4),(25,7),(24,8)],20,up)

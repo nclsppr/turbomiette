@@ -38,7 +38,7 @@ function checkClearance(scene,id) {
 
 export const paintChartCounts={
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
-  fir:6,'winter-edge':9
+  fir:6,'winter-edge':9,plush:8,'bedroom-details':3
 };
 
 // Apply the quantised GLB texture transform before checking every
@@ -52,7 +52,7 @@ function checkPaintUV(scene,b,id) {
   const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
   const canopies=paintChartCounts[id.slice(0,-4)];
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
-  let enamelFaces=0;
+  let enamelFaces=0, skirtFaces=0;
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
@@ -87,13 +87,19 @@ function checkPaintUV(scene,b,id) {
     for(let i=0;i<index.count;i+=3) {
       const a=cells[index.getX(i)];
       if (a>=0x8000) {
-        // The smallest fir shoots are triangular in section, ornaments
-        // have nine facets. No face can cross the longitude cut.
+        // Fir shoots are triangular, ornaments have nine facets. A printed
+        // skirt repeats its swatch every four panels, hair wraps only once.
         const metal=n.material.name==='Metal';
-        const sides=metal?9:id==='fir.glb'?4:id==='winter-edge.glb'?3:5;
+        const dress=id==='bedroom-details.glb';
+        const sides=metal?9:(id==='fir.glb'||dress)?4:id==='winter-edge.glb'?3:5;
         if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
-        assert(Math.max(...u)-Math.min(...u)<=120/sides+.02,id+' crossed canopy seam');
+        const width=Math.max(...u)-Math.min(...u);
+        if(dress && width>20) {
+          assert(Math.abs(width-30)<.02,'skirt pleat alignment');
+          skirtFaces++;
+        }
+        assert(width<=120/sides+.02,id+' crossed paint seam');
       }
       assert.ok(a===cells[index.getX(i+1)] && a===cells[index.getX(i+2)],id+' mixed swatches');
     }
@@ -104,6 +110,7 @@ function checkPaintUV(scene,b,id) {
     assert.equal(enamel.size,3,'three painted ornament colours');
     assert.equal(enamelFaces,24*9*10,'24 complete ornaments');
   }
+  if(id==='bedroom-details.glb')assert.equal(skirtFaces,2*20*2*2,'two complete printed skirts');
   if (canopies) {
     assert.deepEqual(patterns,new Set(Array.from({length:canopies},(_,i)=>i)),id+' missing paint patterns');
   }

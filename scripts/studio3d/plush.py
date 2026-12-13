@@ -4,6 +4,7 @@ blender -b --factory-startup --threads 2 --python scripts/studio3d/plush.py
 Mesh parts face +X with +Z up and units in metres. Rotate the Head pivot to pose.
 """
 import os
+import runpy
 from collections import defaultdict
 from math import cos, sin, pi, tau
 from pathlib import Path
@@ -12,6 +13,8 @@ import bpy
 from mathutils import Vector, Matrix
 
 
+kit = runpy.run_path(str(Path(__file__).with_name('outdoor_mesh.py')))
+patterns = defaultdict(dict)
 OUTPUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'plush'
 OUTPUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -30,6 +33,7 @@ def fabric(name, rgb, roughness=.87, metallic=0):
 
 milk = fabric('Vanilla fleece', 0xFFF6EB)
 shell = fabric('Rosewater', 0xFFC9D2)
+velvet = fabric('Velvet hoof', 0xEE5793)
 rose = fabric('Peony', 0xF8629C)
 raspberry = fabric('Raspberry', 0xCB307A)
 peach = fabric('Coral', 0xFF9372)
@@ -50,8 +54,10 @@ group = 'Body'
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 
 
-def loft(material, rings):
+def loft(material, rings, wrap=False):
     points, faces = parts[(group,material)]
+    if wrap:
+        kit['wrap_sections'](patterns[(group,material)], len(faces), rings)
     last = []
     for ring in rings:
         current = list(range(len(points), len(points) + len(ring)))
@@ -82,7 +88,7 @@ def button(mat, pos, size, normal=Z, steps=10, rows=6):
     loft(mat, rings)
 
 
-def tube(mat, sections, normal=Y, steps=9):
+def tube(mat, sections, normal=Y, steps=9, wrap=False):
     # The first radius is along the requested normal. Use parallel transport
     # to keep locks of hair from flipping at the ends of a curl.
     spine = [Vector(s[:3]) for s in sections]
@@ -94,7 +100,7 @@ def tube(mat, sections, normal=Y, steps=9):
         a, b = sections[j][3:]
         rings.append([p + u * (cos(t)*a) + n.cross(u) * (sin(t)*b)
                       for t in angles(steps)] if a else [p])
-    loft(mat, rings)
+    loft(mat, rings, wrap)
 
 
 def tuft(mat, controls, normal=Y):
@@ -104,7 +110,7 @@ def tuft(mat, controls, normal=Y):
     for j in range(len(controls)-1):
         a, b, c, d = knots[j:j+4]
         rows.extend((b, [(9*(q+r)-p-s)/16 for p, q, r, s in zip(a,b,c,d)]))
-    tube(mat, rows + [controls[-1]], normal, 10)
+    tube(mat, rows + [controls[-1]], normal, 10, wrap=True)
 
 
 # Rounded haunches, a sagging belly, and a raised chest under the jaw.
@@ -113,7 +119,7 @@ body = [(-109,91,0,0),(-107,90,19,17),(-100,88,41,33),(-88,85,58,47),
         (-17,81,79,67),(-3,83,76,67),(13,86,73,67),(28,91,68,66),
         (42,94,58,62),(54,98,46,54),(62,103,34,41),(67,106,20,24),(69,108,0,0)]
 loft(milk, [[Vector((x, w*cos(t), z+h*sin(t))) for t in angles(24)]
-            if w else [Vector((x,0,z))] for x,z,w,h in body])
+            if w else [Vector((x,0,z))] for x,z,w,h in body], wrap=True)
 
 # Short stuffed limbs with a tucked ankle seam and crushed velvet soles.
 for front in (False, True):
@@ -123,18 +129,18 @@ for front in (False, True):
         def paw(z, a, b, dx, dy):
             return [Vector((x+dx+a*cos(t),side*(y+dy)+b*sin(t),z))
                     for t in angles(15)] if a else [Vector((x+dx,side*(y+dy),z))]
-        loft(rose, [paw(*row) for row in [
+        loft(velvet, [paw(*row) for row in [
             (0,0,0,1,1),(0,21,19,1,1),(2,26,23,1,1),(7,30,27,1,0),
-            (14,31,28,1,0),(19,29,26,0,0),(22,26,24,0,0),(23,0,0,0,0)]])
+            (14,31,28,1,0),(19,29,26,0,0),(22,26,24,0,0),(23,0,0,0,0)]], wrap=True)
         loft(milk, [paw(*row) for row in [
             (16,0,0,0,0),(18,28,25,0,0),(22,32,28,0,0),(31,34,30,-1,0),
             (45,35,31,-3,-3),(58,34,30,-5,-9),(72,31,28,-7,-15),
-            (82,23,23,-9,-18),(88,0,0,-12,-22)]])
+            (82,23,23,-9,-18),(88,0,0,-12,-22)]], wrap=True)
 
 # Extra stuffing carries the mane all the way up to the head joint.
 tube(milk,[(-13,0,100,0,0),(-8,0,122,52,47),(1,0,143,50,45),
            (13,0,161,46,43),(26,0,176,42,37),(39,0,185,29,26),
-           (44,0,191,0,0)],Y,20)
+           (44,0,191,0,0)],Y,20,wrap=True)
 
 
 def flank(x, z, side, height=0):
@@ -168,6 +174,16 @@ for side in (-1,1):
         tube(shell,[(*flank(x+dx,z+dz,side,-.55),r,r) for dx,dz,r in [
             (-4,-1,0),(-3,-.9,1.3),(3,.9,1.3),(4,1,0)]],Z,5)
 
+# Folded satin loops rest between the front legs, just below the chin.
+# The fastening sits in the chest and stays with the Body pivot.
+for side in (-1, 1):
+    tube(aqua,[(67,side*2,81,0,0),(69,side*10,81,5,7),(65,side*24,82,6,13),
+               (61,side*30,83,5,15),(60,side*33,83,3,12),(59,side*35,83,0,0)], X,10,wrap=True)
+    tube(mint,[(65,side*5,80,0,0),(67,side*8,74,3,6),
+               (61,side*15,61,3,9),(59,side*18,57,0,0)], X,8)
+button(rose,(73,0,81),(9,10,7),X,10,6)
+button(honey,(79,0,81),(5,5,2.5),X,8,4)
+
 # The head is one continuous silhouette. The last panels turn pink to form
 # the stuffed muzzle. A tiny turn towards the outer side of the rug lets
 # riders see the smile on approach.
@@ -190,7 +206,7 @@ def seam(x):
     return [face(x,41.6*cos(t),-12+28.6*sin(t)) for t in angles(28)]
 
 
-loft(milk,rings[:14]+[seam(63),[face(64,0,-12)]])
+loft(milk,rings[:14]+[seam(63),[face(64,0,-12)]],wrap=True)
 loft(shell,[[face(60,0,-12)],seam(61)]+rings[13:])
 
 
@@ -302,6 +318,8 @@ for (name,material), (points,faces) in parts.items():
     mesh.from_pydata([(p-offset)*factor-origin for p in points], [], faces)
     assert not mesh.validate(), material.name
     mesh.materials.append(material)
+    if chart := patterns.get((name,material)):
+        kit['set_pattern_uv'](mesh, chart)
     mesh.polygons.foreach_set('use_smooth', [True]*len(mesh.polygons))
     mesh.update()
     total += len(mesh.loop_triangles)
