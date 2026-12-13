@@ -365,6 +365,14 @@ La [PR 42](https://github.com/nclsppr/turbomiette/pull/42) a passé les contrôl
 
 Sur iPhone, vérifier les deux orientations et la leçon avec VoiceOver. Sur Mac et Apple TV, surveiller les motifs en mouvement près des guirlandes et la lisibilité de la porte devant le radiateur. Refaire le passage avec la manette PlayStation et la Siri Remote.
 
+### Lecture du podium en duel sur iPhone simulé
+
+Les [contrôles Web](https://github.com/nclsppr/turbomiette/actions/runs/49114024628) et [les courses publiques sous Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49115027178) de la [PR 43](https://github.com/nclsppr/turbomiette/pull/43) ont réussi. La révision `c3be9cb` a servi les 95 ressources vérifiées. La course de trois tours dans le jardin a aussi abouti en WebGPU logiciel.
+
+Sur [le duel iOS 27.2 de la PR 41](https://github.com/nclsppr/turbomiette/actions/runs/49101941835/job/151041843915), XCTest a redémarré pendant les lectures répétées du classement. Le journal ne contient ni assertion en échec, ni rapport de plantage du jeu, ni arrêt pour pression mémoire. La cause du redémarrage reste indéterminée.
+
+Les [deux parcours de duel](../Tests/TurboMietteUITests/TurboMietteUITests.swift) attendent toujours le podium, puis lisent ses quatre lignes sur un seul instantané d’accessibilité. Ils vérifient quatre identifiants distincts et conservent les contrôles des médailles, des abandons et des chronos des deux joueurs. Les délais et la règle de reprise Metal restent inchangés. À confirmer sur simulateur avec la capture de la deuxième manche.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
