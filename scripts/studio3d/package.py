@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import zlib
+import leaf_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -18,14 +19,33 @@ finishes = {'Soft': (.79, 0), 'Enamel': (.32, 0), 'Metal': (.26, .47),
             'Glow': (.34, 0), 'Glass': (.22, 0)}
 has_glass = any(g['finish'] == 'Glass' for g in data['groups'])
 
+# Ordinary swatches keep their original texel size in the top left.
+# Extra rows hold the leaf patterns without introducing new draw calls.
+foliage = sorted({p[6][0] for g in data['groups'] for p in g['vertices']
+                  if isinstance(p[6], list) and len(p[6]) == 3})
+width = height = side*8
+if foliage:
+    assert height <= 64 and len(foliage) <= 28
+    width = height = 256 if len(foliage) <= 6 else 512
+    columns = width//leaf_paint.WIDTH
+
+
 # Slide U only within a colour's strip. The two outer texels on
 # both sides repeat the endpoints, even after Meshopt quantisation.
 def uv(index, shade=0):
+    if isinstance(index, list) and len(index) == 3:
+        color, u, v = index
+        slot = foliage.index(color)
+        assert 0 <= u <= 1 and 0 <= v <= 1
+        # Slide occluded leaves a few texels toward the cooler underside.
+        x = (slot % columns)*leaf_paint.WIDTH + 4 + u*leaf_paint.PERIOD
+        y = (1 + slot//columns)*leaf_paint.HEIGHT + 3 + v*52 + shade
+        return x/width, y/height
     if isinstance(index, list):  # Blender has its origin at bottom left
         u, v = index
         assert 0 <= u <= 1 and 0 <= v <= 1
         return u, 1-v
-    return ((index % side + (2.5 + .5 * shade) / 8) / side, (index // side + .5) / side)
+    return ((index % side * 8 + 2.5 + .5 * shade) / width, (index // side * 8 + 4) / height)
 
 
 def coordinates(batch):
@@ -44,8 +64,6 @@ def png(width, height, pixels, rgba=False):
 
 
 def atlas():
-    width = side * 8
-
     def pixel(x, y):
         rgb = palette[min(len(palette)-1, y//8*side+x//8)]
         # Preserve the original colour in the light. A soft cool falloff
@@ -54,8 +72,14 @@ def atlas():
         return bytes(round(c - max(0, c - 20) * t * scale)
                      for c, scale in zip(rgb, (.38, .34, .28)))
 
-    pixels = b''.join(b'\x00' + b''.join(pixel(x, y) for x in range(width)) for y in range(width))
-    return png(width, width, pixels)
+    pixels = [bytearray(1+width*3) for _ in range(height)]
+    for y in range(side*8):
+        pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
+    for slot, color in enumerate(foliage):
+        x, y = (slot%columns)*leaf_paint.WIDTH, (1+slot//columns)*leaf_paint.HEIGHT
+        for j, row in enumerate(leaf_paint.leaves(palette[color], name.startswith('park-'))):
+            pixels[y+j][1+3*x:1+3*x+len(row)] = row
+    return png(width, height, b''.join(pixels))
 
 
 def glazing():
@@ -151,7 +175,7 @@ def glb():
       });
     """, str(path)], check=True)
     subprocess.run(['gltfpack','-i',str(path),'-o',str(work/(name+'.glb')),
-                    '-cc','-ce','ext','-vp','16','-kn','-km'],check=True)
+                    '-cc','-ce','ext','-vp','16','-kn','-km'] + (['-vt','16'] if foliage else []),check=True)
 
 
 def usdz():

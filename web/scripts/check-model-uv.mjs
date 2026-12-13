@@ -44,15 +44,34 @@ function checkPaintUV(scene,b,id) {
   const {source}=doc.textures[index];
   const image=doc.bufferViews[doc.images[source].bufferView];
   const width=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+16);
+  const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
+  const canopies={
+    'park-edge.glb':5,'park-grove.glb':6,'forest-edge.glb':6,'forest-grove.glb':15
+  }[id];
+  const patterns=new Set();
+  if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
     if(!n.isMesh || n.material.name==='Glass')return;
     const {index,attributes:{uv}}=n.geometry;
     const map=n.material.map, pos=new T.Vector2();
     map.updateMatrix();
-    const cells=new Uint16Array(uv.count);
+    const cells=new Uint16Array(uv.count), azimuth=new Float32Array(uv.count);
     for(let i=0;i<uv.count;i++) {
-      pos.fromBufferAttribute(uv,i).applyMatrix3(map.matrix).multiplyScalar(width);
+      pos.fromBufferAttribute(uv,i).applyMatrix3(map.matrix);
+      pos.x*=width;
+      pos.y*=height;
+      if (canopies && pos.y>=64) {
+        assert.equal(n.material.name,'Soft');
+        const x=pos.x%128, y=pos.y%64;
+        assert(pos.x<width && pos.y<height && x>=3.99 && x<=124.01 && y>=2.99 && y<=61.01,
+          id+' canopy tile guard');
+        const tile=(width/128)*(Math.floor(pos.y/64)-1)+Math.floor(pos.x/128);
+        patterns.add(tile);
+        cells[i]=0x8000+tile;
+        azimuth[i]=x;
+        continue;
+      }
       const x=pos.x%8;
       assert.ok(x>=2.49 && x<=5.51 && Math.abs(pos.y%8-4)<.01,id+' atlas edge');
       if(n.material.name==='Glow')assert.ok(x<2.51,id+' shaded lamp');
@@ -61,10 +80,18 @@ function checkPaintUV(scene,b,id) {
     }
     for(let i=0;i<index.count;i+=3) {
       const a=cells[index.getX(i)];
+      if (a>=0x8000) {
+        // One face spans at most a fifth of a turn, including a pole.
+        const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
+        assert(Math.max(...u)-Math.min(...u)<=24.02,id+' crossed canopy seam');
+      }
       assert.ok(a===cells[index.getX(i+1)] && a===cells[index.getX(i+2)],id+' mixed swatches');
     }
   });
   assert.ok(gradient,id+' missing contact shading');
+  if (canopies) {
+    assert.deepEqual(patterns,new Set(Array.from({length:canopies},(_,i)=>i)),id+' missing foliage patterns');
+  }
 }
 
 let repaired=0, authored=0, tris=0;

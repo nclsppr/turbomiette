@@ -52,7 +52,7 @@ def cloud(center, size, colors, level, phase):
     if center.y < 4430:
         front = radial(-1.57 + .59*cos(phase))
         root = center + (front*.69 - Z*.24)*size
-        frond(scene, root, front, size*.75, -.84, colors[1:4])
+        frond(scene, root, front, size*.75, -.84, colors[1:4], spray=True)
         if center.y < 3760:
             side = Z.cross(front)
             bud = root - (Z*.4 + side*.39)*size
@@ -69,10 +69,10 @@ def canopy(p, height, palette, lean, timber, phase):
         foot = p+(Z+lean)*height*base
         bend = foot+(d*rand(.12,.19)+Z*.128)*height
         center = p+((Z+lean)*(.71+i*.046)+d*.229)*height
-        limb(timber, [foot,bend,center], [height*r for r in (.052,.041,.018)], 7)
+        limb(timber, [foot,bend,center], [height*r for r in (.052,.041,.018)], 6)
         fork = bend+(.061*d+.12*Z+side*.094)*height
         limb(timber,[bend,fork,center+side*.119*height],
-             [height*r for r in (.033,.026,.015)])
+             [height*r for r in (.033,.026,.015)], 5)
         cloud(center, rand(.149,.198)*height, colors, i//2, a+1.14)
     crown = p+(Z+lean)*height
     cloud(crown,height*.225,colors,3,phase)

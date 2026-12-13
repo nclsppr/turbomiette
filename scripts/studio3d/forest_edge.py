@@ -182,7 +182,7 @@ def birch(p, h, lean, pivot=None):
             low = center+(Z.cross(ray)*.113-Z*.064)*h
             angle = phase + j*tau/3
             tuft(scene, shade[j], low, (h*.17, h*.154, h*.148), angle, 6)
-            tuft(scene, sun[j], center, (h*.206, h*.194, h*.179), angle+1.4, 8, full=True)
+            tuft(scene, sun[j], center, (h*.206, h*.194, h*.179), angle+1.4, 7, full=True)
             # Let the ends droop below the skirt where a driver sees them.
             outward = unit(angle-.82)
             frond(scene, low + (outward*.081 - Z*.079)*h, outward, .16*h,
@@ -193,7 +193,7 @@ def birch(p, h, lean, pivot=None):
                 bud = low + (toward*.078 - Z*.092)*h
                 tuft(scene, shade[2], bud, (h*.111,h*.104,h*.093), angle+2.5, 6)
                 frond(scene, bud+(toward*.054-Z*.041)*h, toward, .128*h,
-                      -.93, (sun[0],sun[1],sun[0]))
+                      -.93, (sun[0],sun[1],sun[0]), spray=True)
         tuft(scene, sun[1], p+axis*h, (h*.229, h*.221, h*.197), phase, 7, full=True)
 
 

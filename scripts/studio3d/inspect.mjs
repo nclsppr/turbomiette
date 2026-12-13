@@ -18,6 +18,11 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  nappeSousBois: {track:'forest-picnic',eye:[17,.49,-8],target:[4,4,-28],fov:54},
+  bosquetSquare: {track:'sandbox-square',eye:[7,.44,-4],target:[4.2,5,-25],fov:49},
+  cerises: {track:'sandbox-square',eye:[13.5,3,-18.2],target:[19.2,7.5,-26.7],fov:44},
+  printemps: {track:'sandbox-square',eye:[6,.51,-13.1],target:[-10,4.8,-13],fov:53},
+  clairiere: {track:'forest-picnic',eye:[19,1.1,-7],target:[18,6,-31],fov:46},
   ruban: {track:'forest-picnic', eye:[14.3,.43,-5.66], target:[14.4,1.32,-10.8], fov:37},
   broderie: {track:'forest-picnic', eye:[14.38,.54,-15.9], target:[14.4,1.28,-10.8], fov:39},
   nomade: {track:'forest-picnic', eye:[18.43,4.62,-8.4], target:[15.69,2.38,-10.44], fov:29},

@@ -58,7 +58,7 @@ def crown(shade, p, r, h, low=False):
             tuft(parts, greens[shade if i < 0 else shade-1], p1,
                  (radius, radius, h*.55), phase+i, 6)
         frond(parts, p+inward*r*.54-Z*h*.59, inward, r*.82, -.79,
-              (greens[shade],greens[shade+1],greens[shade]))
+              (greens[shade],greens[shade+1],greens[shade]), spray=True)
 
 
 def tree(x, y, scale, phase, pivot=None):
@@ -222,7 +222,11 @@ def border(x, y, width, hue):
     for k in (-1, 1):
         q = p+along*(width*k)+back*vary(-40,80)
         r = vary(29,56)
-        parts.bead(pick(stones), q, (r, .77*r, .58*r), 7, 4)
+        # Spend the buried underside of each pebble on the canopy tips.
+        parts.loft(pick(stones), [ring(q-Z*r*.32, X*r*.85, Y*r*.65, 6),
+                                  ring(q, X*r, Y*r*.77, 6),
+                                  ring(q+Z*r*.41, X*r*.71, Y*r*.55, 6),
+                                  [q+Z*r*.58]])
 
 
 for place in ((-217,215,186,cream), (-203,853,240,pink), (-210,1330,159,0),

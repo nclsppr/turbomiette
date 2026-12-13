@@ -66,6 +66,7 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
     mirrored = matrix.to_3x3().determinant() < 0
     materials = [paint(m) for m in mesh.materials]
     glazing = mesh.uv_layers.get('Glazing')
+    canopy = mesh.uv_layers.get('Canopy')
     for tri in mesh.loop_triangles:
         if tri.area < 1e-14:
             continue
@@ -79,6 +80,11 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
             # Solid paint uses a palette index. Preserve continuous glass UVs
             # through triangulation, including corners on the canopy seam.
             swatch = tuple(glazing.data[corner].uv) if kind == 'Glass' else color
+            if canopy:
+                u,v = canopy.data[corner].uv
+                if u >= 1:
+                    assert kind == 'Soft'
+                    swatch = (color, u-1, v)
             corners.append((*y_up(pos), *y_up(n), swatch))
         # Tiny bevels can collapse after transforming to scene precision.
         # Drop them before indexing so USDZ and Meshopt keep the same faces.
