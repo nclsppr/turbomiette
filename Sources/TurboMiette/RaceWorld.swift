@@ -309,14 +309,11 @@ final class RaceWorld {
             // Closed car roofs, helmets and passengers would obscure the eye.
             // Rivals retain their complete models; the player's returns in overview.
             car.isEnabled = (!racer.isEliminated || racer.isFalling) && !(effectiveCameraMode == .cockpit && racer.isPlayer)
-            let elevation = Float(engine.track.elevation(at: racer.position)) * 0.01
-            let surfaceHeight: Float = racer.surface == .ruler
-                ? Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
-                : racer.surface == .toast ? Float(HouseholdScale.world(meters: KitchenLayout.toastContactHeight)) : 0
+            let wheelHeight = Float(engine.track.renderedFloorHeight(at: racer.position))
             let rescue = racer.recoveryVisual(at: engine.roundTime, reduceMotion: reduceMotion)
             let height = racer.isFalling
                 ? Float(racer.fallOriginElevation) * 0.01 - Float(racer.fallTime * racer.fallTime) * 5.5
-                : elevation + Float(racer.jumpHeight) * 0.65 + surfaceHeight
+                : wheelHeight + Float(racer.jumpHeight) * 0.65
             car.position = [Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01]
             car.scale = SIMD3(repeating: Float(rescue.modelScale))
             if let markers = rescueMarkers[racer.id] {
@@ -326,25 +323,24 @@ final class RaceWorld {
                 if markers.reentry.isEnabled != returning { markers.reentry.isEnabled = returning }
                 if let center = rescue.markerCenter {
                     let marker = racer.isFalling ? markers.fall : markers.reentry
-                    let floor = racer.isFalling ? racer.fallOriginElevation * 0.01 : floorHeight(at: center, on: engine.track)
+                    let floor = racer.isFalling ? racer.fallOriginElevation * 0.01 : engine.track.renderedFloorHeight(at: center)
                     // Match the bridge's 0.012 plus 0.05 above the quilt and rug.
                     marker.position = [Float(center.x) * 0.01, Float(floor) + 0.062, -Float(center.y) * 0.01]
                     marker.scale = SIMD3(repeating: Float(rescue.markerScale))
                 }
             }
-            let ahead = TMVector(x: cos(racer.heading), y: sin(racer.heading)) * 12
-            let heightChange = engine.track.elevation(at: racer.position + ahead) - engine.track.elevation(at: racer.position - ahead)
-            let pitch = abs(heightChange) < 60 && !racer.isFalling ? Float(atan2(heightChange, 24)) : 0
-            let bank = reduceMotion ? 0 : Float(racer.drift) * 0.055
+            let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+            let plane = engine.track.tirePlane(at: racer.position, forward: forward)
+            let pitch = engine.track.chassisPitch(at: racer.position, forward: forward)
             let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
-            car.orientation = yaw * simd_quatf(angle: pitch, axis: [0, 0, 1]) * simd_quatf(angle: bank, axis: [1, 0, 0])
+            car.orientation = racer.isFalling ? yaw : StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
             if rescue.roll != 0 { car.orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
             if let ring = shadows[racer.id] {
                 ring.isEnabled = !racer.isEliminated && !racer.isFalling && !(effectiveCameraMode == .cockpit && racer.isPlayer)
                 if ring.isEnabled {
-                    let clearance = StudioLighting.contactLift(at: racer.position, track: engine.track, surface: racer.surface)
-                    ring.position = [car.position.x, elevation + surfaceHeight + clearance, car.position.z]
-                    ring.orientation = StudioLighting.contactOrientation(yaw: yaw, at: racer.position, track: engine.track)
+                    let clearance = StudioLighting.contactLift(at: racer.position, track: engine.track)
+                    ring.position = [car.position.x, wheelHeight + clearance, car.position.z]
+                    ring.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: plane)
                     // Only write an opacity component in the air. During a
                     // jump or rescue the tires progressively leave the ground.
                     let lift = max(Float(racer.jumpHeight), Float(rescue.lift))
@@ -434,22 +430,20 @@ final class RaceWorld {
         ghostCar?.isEnabled = false
     }
 
-    private func floorHeight(at point: TMVector, on track: BreakfastTrack) -> Double {
-        let surface = track.surface(at: point)
-        let contact = surface == .ruler ? KitchenLayout.rulerContactHeight : surface == .toast ? KitchenLayout.toastContactHeight : 0
-        return track.elevation(at: point) * 0.01 + HouseholdScale.world(meters: contact)
-    }
-
     private func updateGhost(_ engine: RaceEngine) {
         guard showGhost, let pose = engine.ghostPose, let player = engine.player,
               pose.position.distance(to: player.position) > (effectiveCameraMode == .cockpit ? 53 : 12) else {
             ghostCar?.isEnabled = false
             return
         }
-        let height = floorHeight(at: pose.position, on: engine.track) + pose.jumpHeight * 0.65
+        let height = engine.track.renderedFloorHeight(at: pose.position) + pose.jumpHeight * 0.65
         ghostCar?.isEnabled = true
         ghostCar?.position = [Float(pose.position.x * 0.01), Float(height), Float(-pose.position.y * 0.01)]
-        ghostCar?.orientation = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
+        let yaw = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
+        let forward = TMVector(x: cos(pose.heading), y: sin(pose.heading))
+        let pitch = engine.track.chassisPitch(at: pose.position, forward: forward)
+        let plane = engine.track.tirePlane(at: pose.position, forward: forward)
+        ghostCar?.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
     }
 
     private func resetCelebrationLighting() {
@@ -791,12 +785,14 @@ struct TableShowcase: View {
                     let routeIndex = index * 2 % track.route.count
                     let point = track.route[routeIndex]
                     let next = track.route[(routeIndex + 1) % track.route.count]
-                    car.position = [Float(point.x) * 0.01, Float(track.elevation(at: point)) * 0.01, -Float(point.y) * 0.01]
-                    car.orientation = simd_quatf(angle: Float(atan2(next.y - point.y, next.x - point.x)), axis: [0, 1, 0])
+                    let yaw = simd_quatf(angle: Float(atan2(next.y - point.y, next.x - point.x)), axis: [0, 1, 0])
+                    let plane = track.tirePlane(at: point, forward: (next - point).normalized)
+                    car.position = [Float(point.x) * 0.01, Float(track.renderedFloorHeight(at: point)), -Float(point.y) * 0.01]
+                    car.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: plane)
                     root.addChild(car)
                     let contact = StudioLighting.makeCarContact()
                     contact.position = car.position + [0, StudioLighting.contactLift(at: point, track: track), 0]
-                    contact.orientation = StudioLighting.contactOrientation(yaw: car.orientation, at: point, track: track)
+                    contact.orientation = car.orientation
                     root.addChild(contact)
                 }
                 content.add(root)

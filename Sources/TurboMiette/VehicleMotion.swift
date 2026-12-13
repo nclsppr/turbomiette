@@ -81,7 +81,9 @@ final class VehicleMotion {
         }
         wasAirborne = airborne && !neutral
         sprungBody.position.y = compression
-        sprungBody.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
+        // Body roll is secondary motion. The wheels stay on the road plane.
+        let bank = neutral ? 0 : Float(racer.drift) * 0.055
+        sprungBody.orientation = simd_quatf(angle: bank, axis: [1, 0, 0]) * simd_quatf(angle: tilt, axis: [0, 0, 1])
         if racer.isFinished { salute = reduceMotion ? 1 : min(1, salute + Float(elapsed)) }
         // One damped double nod on crossing the line. A passenger looks out
         // of the turn while the driver looks ahead to the apex.

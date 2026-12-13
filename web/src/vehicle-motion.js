@@ -3,6 +3,14 @@ import { MathUtils, Quaternion, Vector3 } from 'three/webgpu';
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
 const turn = new Quaternion(), yaw = new Quaternion();
 
+// The shadow hugs the actual slope. The car smooths its pitch across
+// crests. Older WASM modules only supply the smoothed longitudinal pitch.
+export function alignVehicle(car, racer) {
+  const bank = racer.bank ?? 0;
+  car.contact.rotation.set(bank - Math.PI/2, racer.heading, racer.contactPitch ?? racer.pitch, 'YZX');
+  car.pose.rotation.set(bank, racer.heading, racer.pitch + racer.rescueRoll, 'YZX');
+}
+
 // Secondary motion only. Keep tire travel and the speed sample for the brake
 // lights, even when a zero-time redraw returns the passengers to their poses.
 export function updateVehicleMotion(car, racer, dt, reduced) {

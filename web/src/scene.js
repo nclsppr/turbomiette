@@ -3,7 +3,7 @@ import { gameAssetURL } from './asset-url.js';
 import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { updateVehicleMotion } from './vehicle-motion.js';
+import { alignVehicle, updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -466,11 +466,9 @@ export async function makeRaceRenderer(canvas) {
         clearance=.018;
       }
       car.contact.position.set(x,racer.height-racer.jumpHeight*.65+clearance,-north);
-      car.contact.rotation.set(-Math.PI/2,racer.heading,racer.pitch,'YZX');
+      alignVehicle(car, racer);
       car.contact.material.opacity = 1 - Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift)) * .83;
       car.contact.scale.setScalar(1+racer.jumpHeight*.38);
-      car.pose.rotation.set(0, racer.heading,
-        racer.pitch + racer.rescueRoll, 'YZX');
       updateVehicleMotion(car, racer, dt, reduced);
       if (car.pose.visible) car.updateWheels?.();
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;

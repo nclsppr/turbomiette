@@ -4,6 +4,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
+import {createEngine} from '../src/engine.js';
 import {makeGhost, updateGhost} from '../src/ghost-art.js';
 import {simplifyModel} from '../src/studio-models.js';
 
@@ -69,12 +70,44 @@ assert.deepEqual(Array.from(geometry.index.array),[2,1,0]);
 assert.equal(geometry.attributes.position.getX(1),-1);
 
 const player = Object.freeze({x:110,y:80});
+// The saved record has no pitch or bank. Reconstruct both slope
+// axes on playback, including where the driver crosses a ramp at an angle.
+const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+const trial = {track:'unicorn-bedroom',mode:'timeTrial',driver:'lola',difficulty:'picnic',seed:42};
+engine.start(trial);
+for (let i=0; i<1000; i++) if (engine.step(.25,{},1.65,true,true).phase === 'finished') break;
+const replay = engine.ghostJSON();
+assert(replay);
+engine.start({...trial,ghost:replay});
+const ramps = [
+  {x:1.75,y:1.9,dx:.6,dy:.06,up:new T.Vector3(.5,1.3,0).normalize(),seen:false},
+  {x:.4,y:1,dx:.06,dy:.6,up:new T.Vector3(0,1.3,.5).normalize(),seen:false},
+];
+let banked = false;
+for (let i=0; i<2000; i++) {
+  const {ghost:pose,phase} = engine.step(.1,{},1.65,true,true);
+  if (phase === 'finished') break;
+  if (!pose) continue;
+  assert(Number.isFinite(pose.pitch) && Number.isFinite(pose.bank));
+  const ramp = ramps.find(r=>Math.abs(pose.x/800-r.x)<r.dx && Math.abs(pose.y/800-r.y)<r.dy);
+  if (!ramp) continue;
+  updateGhost(ghost,pose,player,false,true);
+  assert(ghost.visible);
+  assert(new T.Vector3(0,1,0).applyQuaternion(ghost.quaternion).distanceTo(ramp.up) < 1e-8);
+  ramp.seen = true;
+  if (Math.abs(pose.bank)>.01) banked = true;
+}
+assert(ramps.every(r=>r.seen) && banked);
+
+// Cached engines that omit the trailing angles must reset the previous tilt.
 for (const [cockpit,limit] of [[false,12],[true,53]]) {
   const pose = Object.freeze({x:110,y:80+limit+1,height:.18,heading:-.4});
   updateGhost(ghost,pose,player,cockpit,true);
   assert(ghost.visible);
   assert.deepEqual(ghost.position.toArray(),[pose.x/100,pose.height,-pose.y/100]);
   assert.equal(ghost.rotation.y,pose.heading);
+  assert.equal(ghost.rotation.x,0);
+  assert.equal(ghost.rotation.z,0);
   for (const [sample,enabled] of [[null,true],[pose,false],[{...pose,y:80+limit},true]]) {
     updateGhost(ghost,sample,player,cockpit,enabled);
     assert(!ghost.visible);

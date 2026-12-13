@@ -74,5 +74,6 @@ export function updateGhost(ghost, pose, player, cockpit, enabled) {
   ghost.visible = enabled && !!pose && Math.hypot(pose.x-player.x, pose.y-player.y) > (cockpit ? 53 : 12);
   if (!ghost.visible) return;
   ghost.position.set(pose.x / 100, pose.height, -pose.y / 100);
-  ghost.rotation.y = pose.heading;
+  // A cached WASM without terrain angles still plays the original ghost.
+  ghost.rotation.set(pose.bank ?? 0, pose.heading, pose.pitch ?? 0, 'YZX');
 }

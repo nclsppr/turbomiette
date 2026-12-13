@@ -44,4 +44,43 @@ final class TireSurfacesTests: XCTestCase {
         XCTAssertEqual(track.rearTireSurfaces(at: lowerEdge - TMVector(x: 0, y: 14.9), forward: forward).left, .snow)
         XCTAssertEqual(track.rearTireSurfaces(at: lowerEdge - TMVector(x: 0, y: 14.7), forward: forward).left, .ice)
     }
+
+    func testEachWheelSitsOnTheRampEvenWhenCrossingItSideways() {
+        for track in BreakfastTrack.allCircuits + SeasonChampionship.current.stages.map(\.track) {
+            for zone in track.elevationZones {
+                for angle in [0, 0.48, .pi / 2, .pi, -2.1] {
+                    let forward = TMVector(x: 1, y: 0).rotated(by: zone.rotation + angle)
+                    let right = TMVector(x: forward.y, y: -forward.x)
+                    let plane = track.tirePlane(at: zone.center, forward: forward)
+                    XCTAssertEqual(track.chassisPitch(at: zone.center, forward: forward),
+                                   plane.pitch, accuracy: 1e-9, zone.id)
+                    // Rotate the actual four pivots from the car frame into
+                    // the track frame and compare with the authored heights.
+                    for x in [-15.5, 15.5] {
+                        for z in [-14.8, 14.8] {
+                            let y = -z * sin(plane.bank)
+                            let reach = x * cos(plane.pitch) - y * sin(plane.pitch)
+                            let rise = x * sin(plane.pitch) + y * cos(plane.pitch)
+                            let p = zone.center + forward * reach + right * (z * cos(plane.bank))
+                            XCTAssertEqual(zone.elevation(at: p) - zone.elevation(at: zone.center),
+                                           rise, accuracy: 1e-9, zone.id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testKitchenHeightFollowsCurrentPositionAtBothEdges() {
+        let kitchen = BreakfastTrack.standard
+        for patch in kitchen.hazards where patch.kind == .toast || patch.kind == .ruler {
+            let axis = TMVector(x: 1, y: 0).rotated(by: patch.rotation)
+            let height = patch.kind == .toast ? KitchenLayout.toastContactHeight : KitchenLayout.rulerContactHeight
+            for direction in [axis, -axis] {
+                let edge = patch.center + direction * (patch.size.x / 2)
+                XCTAssertEqual(kitchen.renderedFloorHeight(at: edge - direction * 0.1), HouseholdScale.world(meters: height))
+                XCTAssertEqual(kitchen.renderedFloorHeight(at: edge + direction * 0.1), 0)
+            }
+        }
+    }
 }

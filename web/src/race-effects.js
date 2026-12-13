@@ -196,7 +196,8 @@ function wheelDust(scene,state,light) {
   scene.add(mesh);
   const pool = Array.from({length:capacity},()=>({age:1,life:0}));
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
-  const temp = new T.Object3D();
+  const temp = new T.Object3D(), origin = new T.Vector3();
+  const launch = new T.Quaternion(), angles = new T.Euler();
   let next=0, clock=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
     if (hide) {
@@ -228,6 +229,7 @@ function wheelDust(scene,state,light) {
         const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
+        launch.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
         for(let n=0;n<grains;n++) {
           const wheel=n%2 ? -side : side;
           const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
@@ -238,8 +240,10 @@ function wheelDust(scene,state,light) {
           const spread=surface.spread*(1+force*.65+.16*variance);
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
           g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
-          g.x=p.x/100-.18*c+wheel*.146*s; g.z=-p.y/100+.18*s+wheel*.146*c;
-          g.y=p.height+.026-.18*Math.sin(p.pitch??0);
+          // Use the same local launch points as RacingVFX, including cross-slope.
+          origin.set(-.18,.026,wheel*.146).applyQuaternion(launch);
+          g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
+          g.y=p.height+origin.y;
           g.vx=-back*c+spread*s*wheel; g.vz=back*s+spread*c*wheel;
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
