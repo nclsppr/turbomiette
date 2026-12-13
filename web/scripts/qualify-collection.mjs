@@ -208,6 +208,25 @@ try {
   await page.waitForFunction(()=>document.querySelector('#coach').textContent.includes('Freine'));
   await page.keyboard.up('KeyZ');
   await capture('lecon');
+  // The lesson stays below the wrapped timing row and the turbo meter,
+  // even on a phone with a large top inset and reduced motion.
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:390,height:844});
+  const session=await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59}});
+  const box=selector=>page.locator(selector).boundingBox();
+  const timing=await box('#first-hud .timing');
+  assert.ok(timing.y>=59 && (await box('#coach')).y>=timing.y+timing.height,'lesson below timing');
+  await page.locator('#camera').click();
+  await page.locator('#minimap').waitFor();
+  for (const width of [390,320]) {
+    await page.setViewportSize({width,height:844});
+    const [coach,turbo,map]=await Promise.all(['#coach','#first-hud .boost-meter','#minimap'].map(box));
+    assert.ok(coach.y>=turbo.y+turbo.height && coach.x+coach.width<=map.x,'lesson clear of turbo and map at '+width);
+  }
+  await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{}});
+  await session.detach();
+  await page.setViewportSize({width:720,height:450});
   await page.locator('#pause').click();
   await page.getByRole('button',{name:'Retour au garage',exact:true}).click();
   assert.ok(await page.locator('#coach').isHidden());

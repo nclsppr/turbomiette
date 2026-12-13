@@ -109,8 +109,10 @@ try {
   assert.equal(await page.locator('#race').getAttribute('data-camera'), 'overhead');
   failed.release(false);
   await page.getByText('Réessayer', {exact:true}).waitFor();
-  await click('Changer de caméra');
+  await click('Réessayer');
   await waitCamera('cockpit');
+  assert.ok(await page.getByRole('button',{name:'Changer de caméra',exact:true}).isVisible());
+  assert.equal(await page.locator('#camera').getAttribute('title'),null);
   // The cockpit is now cached. The HUD must switch on the next race frame,
   // even when its normal update interval (75 ms) has not elapsed.
   const modes = await page.evaluate(async () => {
