@@ -491,6 +491,24 @@ node web/scripts/test-minimap.mjs
 python3 scripts/test-tv-simulator.py
 ```
 
+### Dodo Rodéo, retour en piste et bolides hors champ
+
+- Référence de comparaison [PR 51](https://github.com/nclsppr/turbomiette/pull/51). La [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49158825510), les [courses Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49160087692) et la [course Safari](https://github.com/nclsppr/turbomiette/actions/runs/49160087714) ont réussi. Les parcours Apple natifs continuent dans une file distincte.
+- Dans la [chambre](../scripts/studio3d/bedtime.py), la lune en relief, les nuages et les cinq pendentifs reprennent les couleurs de l’oreiller et de la licorne. Une frise descend jusqu’au pied du lit. Les douze supports de rampe et le coffre à fermoir cœur utilisent le même matériau que les attaches de rambarde. Le [contrôle du modèle compressé](../web/scripts/test-room-details.mjs) mesure les appuis sur les pieds d’origine et l’écart entre les deux panneaux de bois. Les deux faces sont espacées de 4 mm pour éviter le scintillement.
+- Le [train des doudous](../scripts/studio3d/nursery.py) reçoit une fleur sur l’oreille de la lapine, une casquette étoilée, une cheminée évasée et des vis sur les moyeux. Six [motifs](../scripts/studio3d/nursery_paint.py) partagent la texture du train. Les [tests UV](../web/scripts/check-model-uv.mjs) vérifient aussi les 28 points de contact des quatorze roues. Le train compte 22 734 triangles et le mobilier avec les attaches et le gilet en compte 23 542, sur 24 000 par modèle. La chambre Web passe de 2 789 764 à 2 916 753 octets sur 4 194 304. La reconstruction isolée des 61 ressources reproduit le manifeste. OpenUSD et la source GLB concordent sur les 36 106 sommets, les normales, les coordonnées de texture et les indices des deux modèles.
+- La [minicarte](../Sources/TurboMiette/RaceMinimap.swift) et le [guidage Web](../web/src/gate-cue.js) indiquent la chute même après la disparition du premier repère au sol. Un point d’exclamation remplace le cap, puis un anneau le rétablit pendant les 650 ms du retour. Une porte manquée précise « Reviens » ou « Traverse ». Les [tests](../web/scripts/test-minimap.mjs) reproduisent la chute de Malia entre les tables avec et sans réduction des animations. Dans le jeu local, le texte accessible et l’indication à l’écran passent ensemble de la porte à la chute puis au retour en piste, en français sous Chromium et en anglais sous WebKit Linux.
+- Les [bolides](../web/src/vehicle-motion.js), le fantôme, les marques de reprise et la caméra masqués suspendent la propagation des matrices dans leur partie de la scène. Le [test](../web/scripts/test-vehicle-motion.mjs) vérifie leur premier affichage après le changement de vue, même si le temps de course n’avance pas. Sur la cuisine en WebGL 2 logiciel, les multiplications de matrices de scène passent de 19 827 à 15 825 sur 120 images légères et de 9 064 à 7 563 sur 36 images complètes. Les 156 images restent identiques au pixel près dans ce test isolé. Mesurer la cadence sur appareil séparément.
+- Sous Chromium avec SwiftShader, les mêmes 18 vues aériennes et pilote des neuf tracés conservent 6 655 appels de dessin pour chaque moteur (WebGL 2 et WebGPU). Elles passent de 12 911 297 à 12 976 113 triangles. Les 23 vues légères restent à 2 069 appels, avec 4 479 716 triangles au total et un maximum de 404 119. Les 1 800 états de course et les 960 classements à 60 et 4 Hz restent identiques à la référence.
+- Vérifier sur appareil la lecture des consignes VoiceOver en vue pilote, le changement de caméra à la manette et le retour au jeu avec la Siri Remote. Contrôler la façade du coffre et les deux rampes en contre-la-montre avec Malia.
+
+```sh
+node scripts/studio3d/inspect.mjs veilleuse lune songes etoiles sommier pieds viaduc piliers traversee coffre serrure tresors train lapine chef ourson roues sifflet
+node web/scripts/test-room-details.mjs
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-minimap.mjs
+node web/scripts/test-vehicle-motion.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
