@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color, Group, Vector3} from 'three/webgpu';
+import {Scene, Color, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {createEngine} from '../src/engine.js';
 
@@ -172,6 +173,45 @@ for (const side of [-1,1]) {
   assert(grains.some(g=>g.distanceTo(wheel)<1e-5),'cross-slope launch at rear tire');
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
+
+// The eight original opaque sparks now share a draw per player. Verify the
+// whole trajectory including the outer tips against the culling hull.
+{
+  const world=new Scene(), burst=makeDriftSparks(world);
+  const [fan]=world.children;
+  assert.equal(world.children.length,1);
+  assert(fan.isInstancedMesh && !fan.visible && fan.count===8 && fan.frustumCulled);
+  assert(!fan.material.transparent && fan.material.depthWrite && !fan.material.toneMapped);
+  fan.geometry.computeBoundingSphere();
+  const matrix=new Matrix4(), bounds=new Sphere(), tint=new Color();
+  const launch={x:120,y:240,height:.65,heading:.71};
+  for(let n=0;n<30;n++) {
+    burst(launch,n===0?0:.01,n===0,false);
+    assert(fan.visible);
+    const t=n/30;
+    for(let j=0;j<8;j++){
+      const i=j%4, side=j<4?-1:1;
+      fan.getMatrixAt(j,matrix);
+      fan.getColorAt(j,tint);
+      assert.equal(tint.getHex(),i%2?0xffcb43:0xfff0a1);
+      const center=new Vector3(-.16-t*(.29+i*.072),.045+.15*Math.sin(t*Math.PI)*(1+i*.12),side*(.14+t*(.12+i*.045)));
+      bounds.copy(fan.geometry.boundingSphere).applyMatrix4(matrix);
+      assert(bounds.center.distanceTo(center)<1e-6);
+      assert(bounds.center.distanceTo(fan.boundingSphere.center)+bounds.radius<fan.boundingSphere.radius);
+    }
+  }
+  burst(launch,.02,false,false);
+  assert(!fan.visible);
+  const version=fan.instanceMatrix.version;
+  burst(launch,.02,true,true);
+  burst(launch,.02,false,false);
+  assert(!fan.visible && fan.instanceMatrix.version===version,'no uploads while resting');
+  // Scene teardown disposes every instanced mesh before releasing the geometry.
+  let released=0;
+  for(const buffer of [fan.instanceMatrix,fan.instanceColor])buffer.addEventListener('dispose',()=>released++);
+  fan.dispose();
+  assert.equal(released,2);
+}
 
 // The floating cockpit badge must never lead in the opposite direction
 // from the HUD, even when the nearest gate itself lies to the right.
