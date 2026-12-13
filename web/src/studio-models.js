@@ -384,8 +384,8 @@ export function bodyKit(kit,low) {
       block(.298,.143,side*.155,.018,.106,.017,steel);
       block(-.247,.064,side*.153,.018,.11,.094,paint,-.13);
       block(-.247,.028,side*.153,.019,.018,.095,trim,-.13);
-      block(0,.098,side*.152,.162,.066,.029,paint);
-      block(0,.115,side*.168,.149,.015,.006,trim);
+      block(0,.098,side*.152,.134,.066,.029,paint);
+      block(0,.115,side*.168,.124,.015,.006,trim);
       block(-.245,.19,side*.126,.025,.19,.026,steel,.14);
     }
     block(.297,.191,0,.018,.018,.33,steel);
@@ -398,7 +398,10 @@ export function bodyKit(kit,low) {
     for(const z of [-.12,-.06,0,.06,.12]) block(-.253,.287,z,.10,.009,.012,trim);
   } else {
     // Splitter and a double-element wing lie outside the helmet and wheels.
-    block(.262,.056,0,.128,.021,.43,carbon);
+    // Even the buggy needs a clear turning circle. Keep the leading edge
+    // and shorten the blade from behind, away from the exposed sidewalls.
+    block(.295,.056,0,.062,.021,.43,carbon);
+    piece(new T.BoxGeometry(.092,.032,.142),carbon,.232,.064,0);
     block(.323,.055,0,.015,.024,.432,trim);
     block(-.285,.084,0,.055,.072,.326,paint);
     block(-.29,.257,0,.118,.026,.441,paint,-.12);
@@ -406,9 +409,9 @@ export function bodyKit(kit,low) {
     for(const side of [-1,1]) {
       block(-.268,.185,side*.109,.029,.161,.018,steel,-.14);
       block(-.29,.259,side*.218,.132,.093,.017,trim,-.12);
-      block(0,.078,side*.158,.169,.069,.044,paint);
-      block(0,.047,side*.176,.185,.012,.033,trim);
-      block(.253,.088,side*.175,.096,.06,.037,paint,-.17);
+      block(0,.078,side*.158,.134,.069,.044,paint);
+      block(0,.047,side*.176,.135,.012,.033,trim);
+      block(.276,.088,side*.175,.050,.06,.037,paint,-.17);
       pipe(-.312,.091,side*.09,.03,.075,steel);
       pipe(-.35,.091,side*.09,.022,.005,carbon);
     }

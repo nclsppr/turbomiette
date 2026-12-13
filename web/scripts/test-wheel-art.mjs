@@ -10,6 +10,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {updateVehicleMotion} from '../src/vehicle-motion.js';
+import {bodyKit} from '../src/studio-models.js';
 import {installWheelArt} from '../src/wheel-art.js';
 import {installCrew} from '../src/crew-art.js';
 import {createEngine} from '../src/engine.js';
@@ -98,6 +99,9 @@ for (const [index,{id}] of catalog.drivers.entries()) {
     assert.equal(reference[2].material.color.getHex(),native[index].color,id);
     reference.forEach((part,i)=>compare(part,native[index].parts[i]));
   }
+  const kits=['raid','sprint'].map(key=>bodyKit(key,false));
+  car.add(...kits);
+  car.updateMatrixWorld(true);
   for (const [i,wheel] of wheels.entries()) {
     assert.ok(wheel.matrix.equals(transforms[i]),'wheel pivot '+id);
     const cost=triangles(wheel);
@@ -113,8 +117,16 @@ for (const [index,{id}] of catalog.drivers.entries()) {
     const ink=wheel.getObjectByName('Tyre ink');
     const {position,normal}=ink.geometry.attributes;
     const ray=new T.Raycaster();
-    const side=Math.sign(wheel.position.z);
-    const outward=new T.Vector3(0,side,0).transformDirection(wheel.matrixWorld);
+    // Check the straight view and both steering stops. Only yaw the
+    // front axle. A splitter can cover the rubber even with intact hubs.
+    const views=(wheel.position.x>0 ? [0,-.48,.48] : [0]).map(steer=>{
+      const pose=new T.Matrix4().makeRotationY(steer);
+      pose.setPosition(wheel.position);
+      pose.multiply(new T.Matrix4().makeRotationFromQuaternion(wheel.quaternion));
+      pose.scale(wheel.scale);
+      const world=wheel.parent.matrixWorld.clone().multiply(pose).multiply(ink.matrix);
+      return {world,outward:new T.Vector3(0,-1,0).transformDirection(world)};
+    });
     // Sample each printed triangle, including every toe and the small badges.
     const indices=ink.geometry.index.array;
     for (let t=0;t<indices.length;t+=3) {
@@ -123,9 +135,16 @@ for (const [index,{id}] of catalog.drivers.entries()) {
         assert.ok(normal.getY(v)<-.99,'outward paint');
         p.add(new T.Vector3().fromBufferAttribute(position,v));
       }
-      p.divideScalar(3).applyMatrix4(ink.matrixWorld);
-      ray.ray.origin.copy(p).addScaledVector(outward,.1);
-      ray.ray.direction.copy(outward).negate();
+      p.divideScalar(3);
+      for (const {world,outward} of views) {
+        ray.ray.origin.copy(p).applyMatrix4(world).addScaledVector(outward,.2);
+        ray.ray.direction.copy(outward).negate();
+        ray.far=.2;
+        assert.equal(ray.intersectObjects(kits,true).length,0,id+' kit covers tyre '+t);
+      }
+      ray.far=Infinity;
+      ray.ray.origin.copy(p).applyMatrix4(ink.matrixWorld).addScaledVector(views[0].outward,.2);
+      ray.ray.direction.copy(views[0].outward).negate();
       assert.ok(ray.intersectObject(wheel,true)[0]?.object===ink,id+' obscured ink '+t);
       prints++;
     }

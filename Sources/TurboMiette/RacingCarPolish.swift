@@ -230,18 +230,20 @@ enum RacingCarPolish {
             // Side steps meet the chassis between the axles.
             g.box(at: [0, 0.077, 0], size: [0.134, 0.042, 0.353])
             if raid {
-                g.box(at: [0.264, 0.105, 0], size: [0.088, 0.042, 0.315])
-                g.box(at: [-0.257, 0.070, 0], size: [0.077, 0.029, 0.330])
+                // Leave the front axle clear at full lock, including the buggy.
+                g.box(at: [0.278, 0.105, 0], size: [0.060, 0.042, 0.315])
+                g.box(at: [-0.269, 0.070, 0], size: [0.053, 0.029, 0.330])
                 for side in sides {
                     g.box(at: [-0.248, 0.068, side * 0.151], size: [0.018, 0.102, 0.079],
                           orientation: simd_quatf(angle: -0.16, axis: [0, 0, 1]))
                 }
             } else {
-                g.box(at: [0.264, 0.069, 0], size: [0.096, 0.019, 0.356])
+                g.box(at: [0.280, 0.069, 0], size: [0.064, 0.019, 0.356])
+                g.box(at: [0.232, 0.074, 0], size: [0.092, 0.022, 0.142])
                 g.box(at: [-0.272, 0.322, 0], size: [0.089, 0.018, 0.362], orientation: wing)
                 for side in sides {
                     g.box(at: [-0.272, 0.322, side * 0.178], size: [0.102, 0.059, 0.012], orientation: wing)
-                    g.box(at: [0.275, 0.088, side * 0.170], size: [0.073, 0.035, 0.014], orientation: wing)
+                    g.box(at: [0.282, 0.088, side * 0.170], size: [0.059, 0.035, 0.014], orientation: wing)
                 }
             }
         }
