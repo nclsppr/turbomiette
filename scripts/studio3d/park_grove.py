@@ -55,13 +55,31 @@ def lobe(p, r, h, shade, steps):
             lift = h*(z+tip*(-1 if level==0 else .72))
             row.append(p+drift*z+polar(a+phase+level*.135)*radius+Z*lift)
         rows.append(row)
-    parts.loft(greens[shade], [[p-Z*h-drift*.55]] + rows + [[p+Z*h+drift]])
+    parts.canopy(greens[shade], [[p-Z*h-drift*.55]] + rows + [[p+Z*h+drift]], round(phase*steps))
     return rows[0]
+
+
+def blossom(base, center, normal, size):
+    """A cup of five blush petals with a raised honey-coloured heart."""
+    u, v, n = axis_frame(normal)
+    parts.cord(hazel, (base,center), 2.7, 5, u)
+    for a in angles(5):
+        d = (u*cos(a)+v*sin(a))*size
+        rib = n.cross(d)
+        tip = center+d+n*size*.28
+        parts.loft(0xFFBCCB, [[center],
+                             ring(center+d*.61+n*size*.08,rib*.42,n*size*.129,5),
+                             [tip]])
+    parts.bead(yolk, center+n*size*.13, (size*.35,size*.35,size*.23), 7,3,n)
 
 
 def cherry_pair(stem, facing, tangent, scale):
     """A shallow dimple around each stalk and a small cream glint on the fruit."""
     base = stem-facing*81+Z*73
+    # Both stems attach to the same fork as the fruit, below the moving skirt.
+    for sign in (-1,1):
+        center = stem + (facing*.41+tangent*sign*.245+Z*(sign*.14-.08))*scale
+        blossom(base, center, facing + tangent*sign*.47 - Z*.54, 33+5*sign)
     for sign in (-1,1):
         drop = detail.uniform(.59,.87)
         q = stem + (tangent*sign*.135 + facing*.27 - Z*drop)*scale
@@ -90,7 +108,7 @@ def foliage(p, r, height, shade, fruit):
             low = max(rim, key=lambda point: (point-bud).dot(d))
             joint = low.lerp(bud,.14)
             frond(parts, joint, d, width*1.19, -.7,
-                  (greens[tone], greens[tone+1], greens[tone]))
+                  (greens[tone], greens[tone+1], greens[tone]), spray=True)
         else:
             tip = bud + (d*.59 + Z*.36)*width
             for sign in (-1, 1):

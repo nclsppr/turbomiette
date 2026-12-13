@@ -24,10 +24,10 @@ private enum Session {
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
     static let surfaces = SurfaceKind.allCases
-    // Append both rear tire surfaces per seat after the cockpit angles.
+    // Append a pair of angles per car, then the ghost, after both rear axles.
     // This keeps every prior offset readable by cached clients.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 + 2 * racers + 2 }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -52,9 +52,7 @@ private enum Session {
     }
 
     static func elevation(_ p: TMVector, track: BreakfastTrack) -> Double {
-        let surface = track.surface(at: p)
-        let contact = surface == .ruler ? KitchenLayout.rulerContactHeight : (surface == .toast ? KitchenLayout.toastContactHeight : 0)
-        return track.elevation(at: p) / 100 + HouseholdScale.world(meters: contact)
+        track.renderedFloorHeight(at: p)
     }
 }
 
@@ -410,6 +408,15 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[22] = Double(e.track.checkpoints.count)
     out[23] = Double(e.lapsToFinish)
     let soundIndex = 24 + 27 * e.racers.count
+    let ghostAngles = soundIndex + 17 + 2 * e.racers.count
+    if let ghost {
+        let forward = TMVector(x: cos(ghost.heading), y: sin(ghost.heading))
+        out[ghostAngles] = e.track.chassisPitch(at: ghost.position, forward: forward)
+        out[ghostAngles + 1] = e.track.tirePlane(at: ghost.position, forward: forward).bank
+    } else {
+        out[ghostAngles] = 0
+        out[ghostAngles + 1] = 0
+    }
     out[soundIndex + 15] = .nan
     out[soundIndex + 16] = .nan
     for (index, racer) in e.racers.enumerated() {
@@ -438,9 +445,11 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
             out[slot] = Double(rear.left.flatMap { Session.surfaces.firstIndex(of: $0) } ?? -1)
             out[slot + 1] = Double(rear.right.flatMap { Session.surfaces.firstIndex(of: $0) } ?? -1)
         }
-        let ahead = forward * 12
-        let slope = e.track.elevation(at: racer.position + ahead) - e.track.elevation(at: racer.position - ahead)
-        f[16] = abs(slope) < 60 && !racer.isFalling ? atan2(slope, 24) : 0
+        let plane = e.track.tirePlane(at: racer.position, forward: forward)
+        let planeIndex = soundIndex + 17 + 2 * index
+        out[planeIndex] = racer.isFalling ? 0 : plane.pitch
+        out[planeIndex + 1] = racer.isFalling ? 0 : plane.bank
+        f[16] = racer.isFalling ? 0 : e.track.chassisPitch(at: racer.position, forward: forward)
         f[17] = racer.progress
         f[18] = racer.jumpHeight
         let visual = racer.recoveryVisual(at: e.roundTime, reduceMotion: reduceMotion != 0)

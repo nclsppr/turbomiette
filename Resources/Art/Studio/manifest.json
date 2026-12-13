@@ -97,23 +97,23 @@
     "apple": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220"
   },
   "forest-edge.glb": {
-    "web": "45c2110d0079b2f134a80a44e980b22a81f683f8d08c8ed58a98f1e99c8d1933",
-    "apple": "cc7f36c2f81d858fdfc3760542ccb04eaff777fbbe805b5578584e08037bef01",
+    "web": "e814d838506e730383db7550425565f195b2f22076e33d63f904fac0552ef52a",
+    "apple": "2001f77127853a77a66dc2452539e6b611017f782fd6a0439f267a2c37c23b89",
     "pivots": [
       "Body",
       "LiveBreezeB"
     ],
-    "triangles": 23911
+    "triangles": 23893
   },
   "forest-grove.glb": {
-    "web": "f31246dace72640e700a0a76280363b92b7229aaf7db524f6be464e9e6f6fdda",
-    "apple": "690098d0941a11eec7bce82fed82db651eecc32d609b11f6f0c11aaf5c6c6d52",
+    "web": "dadce0c3ec33c255524061de801cc72be1528b5211e53d075fa713862222d9bd",
+    "apple": "e52b74593333f7d10b7869e0d9fac6603da36cbeb04c1cf13d23ab8e2710eeea",
     "pivots": [
       "Body",
       "LiveBreezeA",
       "LiveOwl"
     ],
-    "triangles": 23562
+    "triangles": 23978
   },
   "forest-normal.jpg": {
     "web": "4c000d9fde3e569ed04efa3d3c637b9ea4e6d5afdc3d1ef3e02b13ad39766950",
@@ -210,8 +210,8 @@
     "triangles": 17300
   },
   "park-edge.glb": {
-    "web": "31a2b5e9af644c405b2d38384ac0ae5973eb9b31d0f152db013633b907bd8a10",
-    "apple": "3bb903249b1b945b33b4735ac6feb6aca7c62867fe9258c555846686903e1648",
+    "web": "0342efc2e3b027fdd2305f75aaad6c0320316ff44b1b9f83d714563b92436ed8",
+    "apple": "ac41dac200cc5bf4a3f1104ed61a7c6ddfc5393cc6056b29468b58ad171c9129",
     "pivots": [
       "Body",
       "LiveBreezeB",
@@ -221,14 +221,14 @@
     "triangles": 23936
   },
   "park-grove.glb": {
-    "web": "b35d9877568279a66abf7da638c24e3795418fd49d51cfa227dadbf4357114a8",
-    "apple": "6ca46b2e779bdfad98a0f891a63e6d0544d03045b05e7a52ac323e8bd1f484d8",
+    "web": "9d684ab0c4cddfdd0d446c255b5eab928e7f3b07a3e5511202b4b776946f1976",
+    "apple": "1549f47bebaac45462cf3acdeab50fe93321ecea91beacae7785d4e5ec78f63c",
     "pivots": [
       "Body",
       "LiveBird",
       "LiveBreezeA"
     ],
-    "triangles": 20670
+    "triangles": 23298
   },
   "parquet-color.jpg": {
     "web": "0b6a91f25bbc0dbd9115aa72c654c94fdab0d0ba94cc7cb2fd326d42faa855a3",

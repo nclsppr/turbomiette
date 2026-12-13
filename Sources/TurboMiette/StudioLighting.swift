@@ -267,8 +267,10 @@ enum StudioLighting {
 
     /// The physical route is smooth. Lift only the decal over the real
     /// textile relief in BedroomArt / ToySurfaceArt and the outdoor patches.
-    static func contactLift(at point: TMVector, track: BreakfastTrack, surface: SurfaceKind? = nil) -> Float {
-        if surface == .cloth || surface == .ice { return 0.018 }
+    static func contactLift(at point: TMVector, track: BreakfastTrack) -> Float {
+        // A tire can cross onto the 0.0112-high patch before the centre.
+        // Keep the whole shadow above it, including in the showcase.
+        if track.id == "forest-picnic" || track.id == "christmas-garden" { return 0.018 }
         guard track.id == "unicorn-bedroom" else { return 0.009 }
         if UnicornBedroomLayout.bed.contains(point) {
             return point.y < HouseholdScale.core(meters: 3.05) ? 0.028 : 0.009
@@ -279,14 +281,11 @@ enum StudioLighting {
         return rug > 0 ? 0.025 + 0.029 * sqrt(rug) : 0.009
     }
 
-    /// Align all four tires even when drifting sideways across a ramp.
-    /// Use the same zone priority as BreakfastTrack.elevation.
-    static func contactOrientation(yaw: simd_quatf, at point: TMVector, track: BreakfastTrack) -> simd_quatf {
-        guard let ramp = track.elevationZones.reversed().first(where: { $0.contains(point) }),
-              ramp.startHeight != ramp.endHeight else { return yaw }
-        let axis = SIMD3<Float>(Float(sin(ramp.rotation)), 0, Float(cos(ramp.rotation)))
-        let angle = Float(atan2(ramp.endHeight - ramp.startHeight, ramp.size.x))
-        return simd_quatf(angle: angle, axis: axis) * yaw
+    /// The same yaw, pitch, bank order as the Web chassis and tire contact.
+    static func contactOrientation(yaw: simd_quatf, plane: (pitch: Double, bank: Double)) -> simd_quatf {
+        guard plane.pitch != 0 || plane.bank != 0 else { return yaw }
+        return yaw * simd_quatf(angle: Float(plane.pitch), axis: [0, 0, 1])
+            * simd_quatf(angle: Float(plane.bank), axis: [1, 0, 0])
     }
 
     /// Call after adding the full scene, including the cars. A failed ambient

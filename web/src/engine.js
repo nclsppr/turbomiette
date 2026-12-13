@@ -123,6 +123,7 @@ export async function createEngine(source) {
       nextStatusAt = data[2] + .15;
     }
     const soundIndex = 24 + 27 * meta.racerIDs.length;
+    const ghostAngles = soundIndex + 17 + 2 * meta.racerIDs.length;
     const racers = meta.racerIDs.map((id, i) => {
       const k = 24 + i * 19;
       const v = 24 + meta.racerIDs.length * 19 + i * 7;
@@ -139,6 +140,7 @@ export async function createEngine(source) {
       const guideHeading = playerIndex == null ? null : data[soundIndex + 5 + playerIndex];
       // Modules predating contact effects omit both the lookup and these trailing values.
       const surface = playerIndex == null ? undefined : catalog.surfaces?.[data[soundIndex + 7 + playerIndex]];
+      const plane = soundIndex + 17 + 2*i;
       const rear = soundIndex + 13 + 2*i;
       const rearLeftSurface = playerIndex == null ? undefined : tireSurface(catalog,data[rear]);
       const rearRightSurface = playerIndex == null ? undefined : tireSurface(catalog,data[rear+1]);
@@ -151,6 +153,7 @@ export async function createEngine(source) {
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],
         eliminated: !!data[k + 12], finished: !!data[k + 13], recovery: data[k + 14],
         driftChargeReady: !!data[k + 15], pitch: data[k + 16], progress: data[k + 17], jumpHeight: data[k + 18],
+        contactPitch: data[plane], bank: data[plane+1],
         rescueScale: data[v] ?? 1, rescueLift: data[v+1] ?? 0, rescueRoll: data[v+2] ?? 0, rescueMark };
     });
     const player = racers[0];
@@ -173,7 +176,8 @@ export async function createEngine(source) {
         forward: [data[11], data[12], data[13]], fov: data[14],
         steeringWheelAngle: data[soundIndex + 11], speedNeedleAngle: data[soundIndex + 12] },
       checkpointDelta: Number.isFinite(data[15]) ? data[15] : null,
-      ghost: Number.isFinite(data[16]) ? { x: data[16], y: data[17], heading: data[18], height: data[19] } : null,
+      ghost: Number.isFinite(data[16]) ? { x: data[16], y: data[17], heading: data[18], height: data[19],
+        pitch: data[ghostAngles], bank: data[ghostAngles+1] } : null,
       events: data[20], totalCheckpoints: data[22], lap: player.lap,
       checkpoints: player.gates, nextGate: player.nextGate, rank: player.rank,
       missedCheckpoint: player.missedCheckpoint, driftChargeReady: player.driftChargeReady, boost: player.boost };

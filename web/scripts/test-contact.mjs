@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color} from 'three/webgpu';
+import {Scene, Color, Group, Vector3} from 'three/webgpu';
+import {alignVehicle} from '../src/vehicle-motion.js';
 import {createEngine} from '../src/engine.js';
 
 // The only UI import from the renderer is the preferences stylesheet.
@@ -20,15 +21,40 @@ const required={
   'forest-picnic':['earth','cloth'],
   'christmas-garden':['snow','ice']
 };
+// Across a slope, the car's heading alone does not define the road normal.
+// Check both transforms against the real ramps, away from transitions.
+const car={pose:new Group(),contact:new Group()};
+const up=new Vector3(0,1,0);
+function checkPlanes(track,racers) {
+  let onSlope=false;
+  for(const p of racers) {
+    assert(Number.isFinite(p.bank) && Number.isFinite(p.contactPitch));
+    if (p.falling || p.rescueRoll || p.jumpHeight || Math.abs(p.bank)<.002)continue;
+    alignVehicle(car,p);
+    const normal=new Vector3(0,0,1).applyQuaternion(car.contact.quaternion);
+    assert(normal.distanceTo(up)>0);
+    if(Math.abs(p.pitch-p.contactPitch)>1e-8)continue; // body blends over a crest
+    assert(up.clone().applyQuaternion(car.pose.quaternion).distanceTo(normal)<1e-8);
+    if (track==='sandbox-square'||track==='forest-picnic') {
+      const height=track==='sandbox-square'?.045:.035;
+      const run=track==='sandbox-square'?.42:.22;
+      assert(Math.abs(normal.z)<1e-8);
+      assert(Math.abs(Math.abs(normal.x/normal.y)-height/run)<1e-8);
+    }
+    onSlope=true;
+  }
+  return onSlope;
+}
 for(const [track,kinds] of Object.entries(required)) {
   engine.start({track,driver:'lola',secondDriver:'malia',seed:42});
-  let distinct=false;
+  let distinct=false, tilted=false;
   const observed=new Set();
   const straddledIce=new Set();
   for(let n=0;n<800;n++) {
     const {phase,racers}=engine.step(.25,{},1.6,false,true);
     if(phase==='roundOver'||phase==='finished')break;
     if(phase!=='racing')continue;
+    if(checkPlanes(track,racers))tilted=true;
     for(const p of racers.slice(0,2)) {
       assert(engine.catalog.surfaces.includes(p.surface));
       observed.add(p.surface);
@@ -54,9 +80,24 @@ for(const [track,kinds] of Object.entries(required)) {
     }
   }
   if(track==='christmas-garden')assert.deepEqual(straddledIce,new Set([0,1]));
+  assert.equal(tilted,!['breakfast','christmas-garden'].includes(track),track);
   assert(distinct,track+' should report each player independently');
   for(const kind of kinds)assert(observed.has(kind),track+' missing '+kind);
 }
+
+for(const stage of engine.catalog.season.stages) {
+  engine.start({mode:'special',specialStageID:stage.id,driver:'lola',seed:42});
+  let tilted=false;
+  for(let n=0;n<800;n++) {
+    const {phase,racers}=engine.step(.25,{},1.6,true,true);
+    if(phase==='roundOver'||phase==='finished')break;
+    if(checkPlanes(stage.trackID,racers))tilted=true;
+  }
+  assert.equal(tilted,stage.trackID!=='christmas-garden',stage.id);
+}
+alignVehicle(car,{pitch:.12,heading:.27,rescueRoll:0});
+assert.equal(car.pose.rotation.x,0);
+assert.equal(car.contact.rotation.z,.12);
 
 engine.start({track:'christmas-garden',driver:'lola',seed:42});
 const state=engine.step(0), scene=new Scene(), p=state.racers[0];
@@ -116,6 +157,19 @@ for(const low of [false,true])for(const left of ['ice',null]) {
     assert((right ? [0xf6faff,0xbedaff] : [0xb8edff,0xeaffff]).includes(tone(i)));
   }
   assert.equal(rights,perWheel);
+}
+// A cross-slope separates the two launch heights. Sample the instant
+// before the grains' own velocity makes them leave their wheel pivots.
+draw(0,true);
+Object.assign(p,{x:0,y:0,height:0,heading:.48,pitch:.12,bank:.31,speed:220,drift:.8,
+  rearLeftSurface:'snow',rearRightSurface:'snow'});
+alignVehicle(car,p);
+draw(1e-7);
+assert.equal(dust.count,2);
+const grains=[0,1].map(i=>new Vector3().fromArray(dust.instanceMatrix.array,16*i+12));
+for (const side of [-1,1]) {
+  const wheel=new Vector3(-.18,.026,side*.146).applyQuaternion(car.pose.quaternion);
+  assert(grains.some(g=>g.distanceTo(wheel)<1e-5),'cross-slope launch at rear tire');
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
 
