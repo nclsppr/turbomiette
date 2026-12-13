@@ -84,7 +84,7 @@ def dress_doll(x, z, accent, side):
     hem = pleats(60,57,3)
     # Cover the pink body down to its lowest point at 34 mm, clear of the floor.
     scene.loft(cream,[[at(0,0,33)],pleats(16,34,0),pleats(36,43,1),pleats(58,50,3),hem])
-    scene.loft(accent,[hem,pleats(54,86,1),pleats(51,102,0)])
+    scene.canopy(accent,[hem,pleats(54,80,1),pleats(51,102,0)],turn=3,repeats=5)
     scene.loft(butter,[pleats(51,97,0),pleats(53,98,0),pleats(52,104,0),pleats(49,105,0)])
     scene.lathe(cream,origin,[(25,149),(34,150),(37,155),(24,162),(19,162)],16)
     star(gold,at(0,-36,154),X,Z,9)
@@ -100,8 +100,35 @@ def dress_doll(x, z, accent, side):
         scene.bead(blush,face(s*25,-9),(4.2,7,2.7),8,4,Vector((s*.6,-.8,-.2)))
     scene.cord(ink,[face(a,-14+.034*a*a)-Y*.7 for a in range(-12,13,4)],1.6,6)
 
+    # A swept fringe just above the eyes. Each lock sinks into the cap.
+    def lock(point, a, b, h, axis):
+        u,v,n = kit['axis_frame'](axis)
+        rows = [[point-n*h]]
+        for k in range(1,6):
+            t = pi*k/6
+            rows.append(ring(point-n*h*cos(t),u*(a*sin(t)),v*(b*sin(t)),10))
+        scene.canopy(plum,rows+[[point+n*h]])
+
+    lock(at(0,-27,228),10,9,25,Vector((side,.32,.57)))
+    lock(at(-side*21,-21,223),9,9,17,Vector((side,-.5,.94)))
+    lock(at(side*21,-23,226),9,9,14,Vector((-side,-.32,.67)))
+    for s in (-1,1):
+        if side > 0:
+            # Pigtails gathered at the ear and curling away from the collar.
+            locks = [(49,7,172,0),(53,8,174,8),(57,9,179,13),
+                     (58,10,187,16),(55,10,197,15),(49,10,207,13),
+                     (44,8,221,9),(40,9,227,0)]
+            scene.canopy(plum,[ring(at(a*s,b,c),X*r,Y*r,11) if r else [at(a*s,b,c)]
+                             for a,b,c,r in locks])
+            scene.bead(accent,at(44*s,8,217),(14,14,7),9,4,Vector((-s*.5,0,1)))
+        else:
+            # Double buns with a band of gold under each bun.
+            axis = Vector((s*.84,0,.54))
+            scene.bead(butter,at(37*s,11,238),(17,17,8),9,4,axis)
+            lock(at(48*s,12,246),21,21,19,axis)
+
     # Pin each daisy on a different side of the purple hair.
-    center = at(side*28,-19,234)
+    center = at(side*28,-24,234)
     normal = Vector((side*.6,-.7,.5)).normalized()
     u = Z.cross(normal).normalized()
     v = normal.cross(u)
@@ -130,7 +157,7 @@ for number,item in enumerate((p for p in props.values() if p['kind']=='toyBlock'
         dots += [(-1,1),(1,-1)]
     color = [plum,lagoon,pink,coral,mint][number-1]
     for i,j in dots:
-        scene.bead(color,side+u*1.1+(i*v+j*Z)*w*.15,(w*.069,w*.069,1.05),8,4,u)
+        scene.bead(color,side+u*1.1+(i*v+j*Z)*w*.15,(w*.069,w*.069,1.05),7,3,u)
 
 
 # Sew the face to the actual ellipsoid, keeping the original blue eyes inside
@@ -142,7 +169,7 @@ def cotton(x,y):
 
 for sign in (-1,1):
     eye = p+u*w*.17*sign-v*d*.06
-    scene.bead(ink,eye+Z*85,(20,21,9),16,8)
+    scene.bead(ink,eye+Z*85,(20,21,9),14,6)
     scene.bead(white,eye+Z*93-u*5+v*5,(5.6,5.6,2.2),9,4)
     scene.bead(sky,eye+Z*92+u*8-v*7,(3.2,3.2,1.8),8,4)
     cheek = cotton(132*sign,-61)
@@ -332,8 +359,8 @@ for s in (-1,1):
     balloon = q+u*x+Z*z
     for j in (-1,1):
         scene.cord(plum,[balloon+u*j*42-Z*45,balloon+u*j*21-Z*121],2.8,5,u)
-    scene.bead(pink if s<0 else lagoon,balloon,(78,89,13),16,7,n)
-    scene.bead(blush if s<0 else sky,balloon+n*4,(43,88,14),14,7,n)
+    scene.bead(pink if s<0 else lagoon,balloon,(78,89,13),14,6,n)
+    scene.bead(blush if s<0 else sky,balloon+n*4,(43,88,14),12,6,n)
     star(cream,balloon+n*19,u,Z,26)
     slab(0xB97146,balloon-Z*129,u,Z,54,39,7,7)
     scene.cord(gold,[balloon-u*30-Z*111+n*6,balloon+u*30-Z*111+n*6],5,6,n)
@@ -341,7 +368,7 @@ for s in (-1,1):
         for i in (-1,0,1):
             r = 43 if i==0 else 32
             scene.bead(white,q+u*(x+i*41*sc)*s+Z*(z+(17 if i==0 else 0)),
-                       (r*sc,r*sc,8),10,5,n)
+                       (r*sc,r*sc,8),8,4,n)
     for z in (957,1076):
         scene.lathe(gold,c+u*s*25+Z*z,[(0,245),(8,245),(7,259),(0,259)],10,n)
 

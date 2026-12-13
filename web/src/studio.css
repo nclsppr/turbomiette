@@ -366,7 +366,7 @@ dialog:has(.race-podium) #panel-title {
 
 /* Keep the HUD's measured space while the shared camera is being fitted.
    A pause requested here will be honoured at the start of the countdown. */
-#grid-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#grid-status,.crew-side { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #race[data-loading] {
   background:radial-gradient(ellipse at 72% 43%,#163dac 0%,#0a1e68 42%,#050e30 85%);
 }

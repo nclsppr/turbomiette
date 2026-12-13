@@ -9,6 +9,7 @@ import sys
 import zlib
 import leaf_paint
 import winter_paint
+import toy_paint
 from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdUtils, UsdValidation
 
 folder, name = sys.argv[1:]
@@ -40,7 +41,10 @@ def uv(index, shade=0):
         assert 0 <= u <= 1 and 0 <= v <= 1
         # Slide occluded leaves a few texels toward the cooler underside.
         x = (slot % columns)*leaf_paint.WIDTH + 4 + u*leaf_paint.PERIOD
-        if name in ('fir', 'winter-edge'):
+        if name in ('plush', 'bedroom-details'):
+            # Printed hems, seams and stitches must stay at the same height.
+            offset = v*58
+        elif name in ('fir', 'winter-edge'):
             # Keep the enamel band level across faces. Occluded needles
             # sample a darker stretch nearer their stem.
             offset = v*58 if winter_paint.is_ornament(palette[color]) else 6 + v*52 - shade
@@ -84,8 +88,12 @@ def atlas():
         pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
     for slot, color in enumerate(foliage):
         x, y = (slot%columns)*leaf_paint.WIDTH, (1+slot//columns)*leaf_paint.HEIGHT
-        pattern = (winter_paint.pattern(palette[color]) if name in ('fir', 'winter-edge')
-                   else leaf_paint.leaves(palette[color], name.startswith('park-')))
+        if name in ('plush', 'bedroom-details'):
+            pattern = toy_paint.pattern(palette[color])
+        elif name in ('fir', 'winter-edge'):
+            pattern = winter_paint.pattern(palette[color])
+        else:
+            pattern = leaf_paint.leaves(palette[color], name.startswith('park-'))
         for j, row in enumerate(pattern):
             pixels[y+j][1+3*x:1+3*x+len(row)] = row
     return png(width, height, b''.join(pixels))

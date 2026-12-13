@@ -33,6 +33,35 @@ def soft_rectangle(a, b, radius, steps):
             yield sx*(a-radius)+radius*cos(t), sy*(b-radius)+radius*sin(t)
 
 
+def wrap_sections(chart, first, sections, turn=0, repeats=1):
+    """Each corner gets its own longitude so a fold never crosses the UV seam."""
+    count = len(sections[1])
+    assert count % repeats == 0
+    span = count // repeats
+    last = len(sections)-1
+    assert all(len(section) == count for section in sections[1:-1])
+    assert len(sections[0]) in (1,count) and len(sections[-1]) in (1,count)
+    for row in range(last):
+        bottom, top = 1-row/last, 1-(row+1)/last
+        for i in range(count):
+            left = ((i+turn) % span)/span
+            right = left + 1/span
+            mid = (left+right)/2
+            lower = [(mid,bottom)] if len(sections[row]) == 1 else [(left,bottom),(right,bottom)]
+            upper = [(mid,top)] if len(sections[row+1]) == 1 else [(right,top),(left,top)]
+            chart[first + row*count+i] = lower + upper
+
+
+def set_pattern_uv(mesh, chart):
+    layer = mesh.uv_layers.new(name='Canopy', do_init=False)
+    for index, corners in chart.items():
+        loops = mesh.polygons[index].loop_indices
+        assert len(loops) == len(corners)
+        for loop, (u,v) in zip(loops, corners):
+            # Zero is reserved for untextured corners.
+            layer.data[loop].uv = (1+u, v)
+
+
 class Set:
     def __init__(self, name):
         self.name = name
@@ -71,26 +100,15 @@ class Set:
             middle = .25 if left < .5 else .75
             chart[start+k] = [(left,1), (left+.25,1), (middle,0)]
 
-    def canopy(self, mat, sections, turn):
+    def canopy(self, mat, sections, turn=0, repeats=1):
         # Unroll a crown like a paper lantern. Keep the cut between
         # adjacent faces, even at the top and bottom fans. Nearby leaves
         # sharing the same green stay on the ordinary paint swatch.
         _, faces = self.parts[mat]
         first = len(faces)
         self.loft(mat, sections)
-        chart = self.canopies.setdefault(id(faces), {})
-        count = len(sections[1])
-        last = len(sections)-1
-        assert len(faces)-first == count*last
-        for row in range(last):
-            bottom, top = 1-row/last, 1-(row+1)/last
-            for i in range(count):
-                left = ((i+turn) % count)/count
-                right = left + 1/count
-                mid = (left+right)/2
-                lower = [(mid,bottom)] if row == 0 else [(left,bottom),(right,bottom)]
-                upper = [(mid,top)] if row+1 == last else [(right,top),(left,top)]
-                chart[first + row*count+i] = lower + upper
+        assert len(faces)-first == len(sections[1])*(len(sections)-1)
+        wrap_sections(self.canopies.setdefault(id(faces), {}), first, sections, turn, repeats)
 
     def lathe(self, mat, origin, profile, steps=20, axis=Z, closed=False):
         u,v,n = axis_frame(axis)
@@ -165,13 +183,7 @@ class Set:
                 assert not mesh.validate(), mat.name
                 mesh.materials.append(mat)
                 if chart := self.canopies.get(id(faces)):
-                    layer = mesh.uv_layers.new(name='Canopy', do_init=False)
-                    for index, corners in chart.items():
-                        loops = mesh.polygons[index].loop_indices
-                        assert len(loops) == len(corners)
-                        for loop, (u,v) in zip(loops, corners):
-                            # Zero is reserved for untextured corners.
-                            layer.data[loop].uv = (1+u, v)
+                    set_pattern_uv(mesh, chart)
                 mesh.polygons.foreach_set('use_smooth', [True]*len(faces))
                 mesh.update()
                 total += len(mesh.loop_triangles)

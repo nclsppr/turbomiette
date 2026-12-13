@@ -902,6 +902,13 @@ private struct CarDisplayStage: View {
     let automatic: Bool
     @State private var turntable = DisplayTurntable()
     @State private var manualAngle: Int?
+
+    // Announce deliberate gestures only during the automatic tour.
+    private var angleDescription: String {
+        guard let angle = manualAngle ?? (automatic ? nil : 0) else { return "" }
+        return "\(L(ShowcaseRotation.viewName(at: angle))) · \(angle)°"
+    }
+
     #if !os(tvOS)
     @GestureState private var drag: CGFloat? = nil
     #endif
@@ -971,6 +978,7 @@ private struct CarDisplayStage: View {
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
         .accessibilityLabel(L("Le bolide de \(Driver.roster[index].name) en trois dimensions"))
+        .accessibilityValue(Text(angleDescription))
         #if !os(tvOS)
         .overlay {
             GeometryReader { geometry in
@@ -1028,7 +1036,7 @@ private struct CarDisplayStage: View {
         #endif
         .accessibilityIdentifier(right ? "rotateCarRight" : "rotateCarLeft")
         .accessibilityLabel(L(right ? "Tourner le bolide à droite" : "Tourner le bolide à gauche"))
-        .accessibilityValue(Text(manualAngle.map { "\($0)°" } ?? ""))
+        .accessibilityValue(Text(angleDescription))
     }
 }
 

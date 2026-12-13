@@ -41,7 +41,8 @@ async function ready(id,kit=firstKit) {
   assert.ok(await canvas.evaluate((model,screen)=>model===screen,screen),'The gallery must reuse the race canvas');
   assert.ok(await canvas.getAttribute('aria-label'));
   assert.ok(await photo.isHidden());
-  assert.equal(await status.textContent(),(kit==='raid'?'Raid':'Série')+' · 0°');
+  assert.equal(await status.textContent(),(kit==='raid'?'Raid':'Série')+' · Trois quarts avant droit · 0°');
+  assert.equal(await canvas.getAttribute('aria-description'),'Trois quarts avant droit · 0°');
 }
 
 // Sample the actual composited frame, including on WebGL implementations
@@ -103,6 +104,7 @@ try {
   screen=await page.locator('#race #screen').evaluateHandle(node=>node);
   await page.locator('#crew-1').press('Enter');
   assert.ok(await toggle.evaluate(node=>node===document.activeElement),'Start on the first control');
+  assert.match(await page.locator('#drivers [data-id=malia]').getAttribute('aria-description'),/Pampy/);
   await pick('malia').click();
   await photo.evaluate(image=>image.decode());
   assert.match(await photo.getAttribute('alt'),/Pampy/);
@@ -116,7 +118,8 @@ try {
   // No extra tab or pointer action should be needed after opening the car.
   await page.keyboard.press('ArrowRight');
   await gallery.locator('canvas[data-angle="45"]').waitFor();
-  assert.match(await status.textContent(),/45°$/);
+  assert.match(await status.textContent(),/Profil droit · 45°$/);
+  assert.equal(await canvas.getAttribute('aria-description'),'Profil droit · 45°');
   assert.ok(changed(original,await sample('turn'))>100,'The rendered car must rotate');
   await canvas.press('ArrowRight');
   await gallery.locator('canvas[data-angle="90"]').waitFor();

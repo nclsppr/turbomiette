@@ -7,6 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {bakePaint, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
+import {cacheRigidTransforms} from '../src/vehicle-motion.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture()}));
@@ -67,6 +68,13 @@ function bake(car, reference, physical=false) {
   }
 
   // Exercise the independent transforms and lenses after baking.
+  if (!reference) {
+    const moving=new Set([suspension,...pivots]);
+    cacheRigidTransforms(car,moving);
+    car.traverse(node=>assert.equal(node.matrixAutoUpdate,node===car || moving.has(node),node.name));
+  }
+  car.position.set(2,.45,-9);
+  car.rotation.y = .45;
   suspension.rotation.z = .06;
   for (const wheel of wheels) wheel.rotateZ(.9);
   for (const head of heads) head.rotateY(.18);

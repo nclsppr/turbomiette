@@ -33,12 +33,12 @@
     "triangles": 14208
   },
   "bedroom-details.glb": {
-    "web": "47c1be3281c0270ac20572149e0e25bc345d1c8bf1c904fa375ca7e3ec1fbf8e",
-    "apple": "8712ce83f4f7c9192190fe41f6b1364603cc3f9bb97f331ac763c58fc76f5907",
+    "web": "4f8dbe2078cfd6163df89d297966928b8e68d7d972d0fb2637e6c23f45710ee5",
+    "apple": "69e174218c5bc472826e76026c709925bfd6065fa2679f9dc2fe6a9e111e599f",
     "pivots": [
       "Body"
     ],
-    "triangles": 23778
+    "triangles": 23814
   },
   "bedroom-walls.glb": {
     "web": "be3cde3762307b3c2684f6a08f29382d621d8a4c437d2eb71206f613e9cd27e8",
@@ -193,12 +193,12 @@
     "triangles": 17904
   },
   "nursery.glb": {
-    "web": "abf78bb720dd1ce08f4f8c4ca4d0b002b7f35fa4ff30beb600656ef45ad4cdb4",
-    "apple": "b12b87bf5f03cafce5ceff94bc8e84f5fc2ef2c4a48c6239c2301d783f53ce8a",
+    "web": "968bc9ec1cd8e5f44faf4322cbfc4acad7d87354a260b865897614609dcc6cf0",
+    "apple": "c817b0d9f34d9ab002a290943e84c060844d7fb9858b4c61be4f66cb09add214",
     "pivots": [
       "Body"
     ],
-    "triangles": 14428
+    "triangles": 18966
   },
   "papi.glb": {
     "web": "aa53a9ff4e5d2da5c013da261ed6b360710985b172bd4a8ef707fcf9cb87f04f",
@@ -259,13 +259,13 @@
     "triangles": 5810
   },
   "plush.glb": {
-    "web": "ff468b844bbb98458b2944d6dd3013c94e6a416797b13cae39f5447d54588802",
-    "apple": "89678a0ff68575e5e3fabc9a7eae674141a68794c8bac28f5142203183a35f3d",
+    "web": "cfd805549b6e325885eb0069f501379ada990e0c1ea625ec19fe53296dbb20db",
+    "apple": "77e20f15c5e7edece1d663addb16347d1801f7307ee0379ae99ca87ff68ccd65",
     "pivots": [
       "Body",
       "Head"
     ],
-    "triangles": 11520
+    "triangles": 11892
   },
   "pond-color.png": {
     "web": "6bd9e97328cc431afc4e22461172d193a5e0e9ee61b6fcc910c1822f9b5e918b",

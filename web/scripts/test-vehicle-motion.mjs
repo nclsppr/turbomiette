@@ -3,7 +3,17 @@ import { readFile } from 'node:fs/promises';
 import { Group, Quaternion, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { updateVehicleMotion } from '../src/vehicle-motion.js';
+import { cacheRigidTransforms, updateVehicleMotion } from '../src/vehicle-motion.js';
+
+// Never overwrite manually authored matrices or freeze an animation's targets.
+const manual = new Group(), animated = new Group(), target = new Group();
+manual.matrixAutoUpdate = false;
+manual.matrix.makeTranslation(1,2,3);
+animated.animations.push({name:'turn'});
+animated.add(target);
+cacheRigidTransforms(new Group().add(manual, animated), new Set());
+assert.equal(target.matrixAutoUpdate, true);
+assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(1,2,3));
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'skipImages', loadTexture: async () => new Texture() }));

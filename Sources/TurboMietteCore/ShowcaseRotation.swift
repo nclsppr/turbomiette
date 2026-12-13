@@ -11,6 +11,20 @@ public struct ShowcaseRotation: Sendable {
     public var isPlaying: Bool { elapsed != nil }
     public var degrees: Int { Int((turns * 360).rounded()) % 360 }
 
+    // The camera looks from (0.96, 0.79, 1.08), 48° to the right of
+    // the nose (+X). Describe the visible side, not the turntable dial.
+    private static let views = [
+        "Vue de face", "Trois quarts avant droit",
+        "Profil droit", "Trois quarts arrière droit",
+        "Vue de dos", "Trois quarts arrière gauche",
+        "Profil gauche", "Trois quarts avant gauche"
+    ]
+
+    public static func viewName(at degrees: Int) -> String {
+        let bearing = (degrees % 360 + 360 + 48) % 360
+        return views[((bearing + 22) / 45) % 8]
+    }
+
     public mutating func advance(dt: Double) {
         guard let elapsed, dt.isFinite, dt > 0 else { return }
         let seconds = elapsed + min(dt, 0.1)

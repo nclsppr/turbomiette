@@ -22,11 +22,12 @@ export function showCrew(image,driver) {
   image.src=crewArtwork(driver.id);
 }
 
-export function driverPortrait(driver, select) {
+export function driverPortrait(driver, select, full=false) {
   const pick=button('',select,'crew-pick');
   pick.dataset.id=driver.id;
-  pick.setAttribute('aria-label',driver.name);
-  pick.title=driver.name;
+  pick.setAttribute('aria-label',full?crewDescription(driver):driver.name);
+  if (!full) pick.setAttribute('aria-description',driver.vehicleName+(driver.id==='malia'?' · Pampy':''));
+  pick.title=crewDescription(driver);
   const portrait=element('img');
   portrait.src='./art/'+driver.id+'.webp';
   portrait.alt='';
@@ -41,6 +42,18 @@ export function previewDriver(driver) {
   byId('garage').style.setProperty('--pilot-color',driver.color);
 }
 
+// As in ShowcaseRotation, the camera starts 48° to the right of +X.
+const views=[
+  "Vue de face", "Trois quarts avant droit",
+  "Profil droit", "Trois quarts arrière droit",
+  "Vue de dos", "Trois quarts arrière gauche",
+  "Profil gauche", "Trois quarts avant gauche"
+];
+export function showroomSide(degrees) {
+  const bearing=(degrees%360+360+48)%360;
+  return views[Math.round(bearing/45)%8];
+}
+
 // Only the stopped race can lend out this canvas. Return it synchronously on
 // every exit, even if a GLB is still loading when the player starts a race.
 function displayModel(stage, label, draw, signal, onError, status) {
@@ -53,7 +66,8 @@ function displayModel(stage, label, draw, signal, onError, status) {
   canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
   stage.prepend(canvas);
   const degrees=element('span',null,'crew-angle');
-  status.append(' · ',degrees);
+  const side=element('span',null,'crew-side');
+  status.append(' · ',side,degrees);
   let angle=0, frame, drag;
   function paint() {
     frame=0;
@@ -63,7 +77,9 @@ function displayModel(stage, label, draw, signal, onError, status) {
       const value=Math.round(angle)%360+'°';
       if (value!==degrees.textContent) {
         degrees.textContent=value;
-        canvas.setAttribute('aria-description',value);
+        const view=showroomSide(Math.round(angle));
+        side.textContent=view+' · ';
+        canvas.setAttribute('aria-description',view+' · '+value);
       }
     } catch { onError(); }
   }
@@ -179,9 +195,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
     else stop();
   }
   for (const driver of drivers) {
-    const pick=driverPortrait(driver,()=>{ choose(driver.id); render(driver); });
-    pick.setAttribute('aria-label',crewDescription(driver));
-    row.append(pick);
+    row.append(driverPortrait(driver,()=>{ choose(driver.id); render(driver); },true));
   }
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');

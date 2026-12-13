@@ -3,7 +3,7 @@ import { gameAssetURL } from './asset-url.js';
 import { OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { alignVehicle, updateVehicleMotion } from './vehicle-motion.js';
+import { alignVehicle, cacheRigidTransforms, updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -388,6 +388,7 @@ export async function makeRaceRenderer(canvas) {
         for(const {node} of heads) bakePaint(node,true);
       } else instancePaint(suspension,independent);
       const updateWheels = instanceWheels(root,wheels,lightProfile);
+      cacheRigidTransforms(object, new Set([suspension, ...pivots]));
       const pose = new T.Group(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
       const contact = new T.Mesh(patch, shade.clone());
       contact.rotation.order = 'YZX';

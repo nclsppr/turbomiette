@@ -373,6 +373,26 @@ Sur [le duel iOS 27.2 de la PR 41](https://github.com/nclsppr/turbomiette/action
 
 Les [deux parcours de duel](../Tests/TurboMietteUITests/TurboMietteUITests.swift) attendent toujours le podium, puis lisent ses quatre lignes sur un seul instantané d’accessibilité. Ils vérifient quatre identifiants distincts et conservent les contrôles des médailles, des abandons et des chronos des deux joueurs. Les délais et la règle de reprise Metal restent inchangés. À confirmer sur simulateur avec la capture de la deuxième manche.
 
+### Dodo Rodéo · le coffre à jouets
+
+La [PR 45](https://github.com/nclsppr/turbomiette/pull/45) a passé les contrôles [Web](https://github.com/nclsppr/turbomiette/actions/runs/49120720704), [Chrome, Firefox et Edge en production](https://github.com/nclsppr/turbomiette/actions/runs/49121846680) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49121846733).
+
+- Les deux [licornes](../scripts/studio3d/plush.py) gardent leurs appuis et reçoivent un nœud de satin, des sabots surpiqués et six couleurs de feutre peigné. Le [tissu](../scripts/studio3d/toy_paint.py) suit les mèches et le relief de la peluche.
+- Sur les [poupées](../scripts/studio3d/bedroom_details.py), deux couettes accompagnent les marguerites, deux chignons les étoiles. Chaque motif occupe quatre panneaux et se répète cinq fois. Le [contrôle UV](../web/scripts/check-model-uv.mjs) vérifie les 160 triangles des jupes, leurs raccords et la présence des onze motifs de la chambre.
+- Le [train](../scripts/studio3d/nursery.py) garde les quatorze points d’appui et le gabarit d’origine. Les roues motrices ont des rayons et des bielles. Le cœur ailé de la chaudière, les étoiles filantes des wagons et les coussinets des passagers restent dans les deux finitions existantes.
+
+Deux exports locaux avec Blender, glTF et OpenUSD ont donné les six mêmes fichiers octet pour octet. On compte 11 892 triangles pour la licorne, 23 814 pour les détails de la chambre et 18 966 pour le train. Avec la lumière recalculée, la chambre occupe 2 789 764 octets au contrôle Web. Pour reproduire les gros plans, lancer `node scripts/studio3d/inspect.mjs licorne lit criniere rubans boucles sabots poupee marguerite jupon soeur couettes tutu train locomotive wagons bielles autorail ourson`.
+
+### Fluidité et lecture du garage
+
+- Après assemblage, les pièces rigides gardent leur [matrice locale](../web/src/vehicle-motion.js). Les roues, les suspensions, les têtes, le volant et l’aiguille gardent leurs pivots. Sur les huit bolides de série Studio réunis, les recompositions locales par image passent de 545 à 146 en qualité complète et de 273 à 146 en qualité légère. Pour les huit tableaux de bord, elles passent de 224 à 24 et de 136 à 24. Les 310 320 matrices monde comparées localement sur les différentes combinaisons sont identiques.
+- Sur 18 vues des six circuits et trois spéciales avec matériaux physiques, WebGL 2 et WebGPU conservent chacun 6 651 appels de dessin. Le total des triangles passe de 12 862 113 à 12 872 449 (+0,08 %). Les 23 vues légères conservent 2 067 appels. Ces mesures locales ne mesurent pas la fréquence d’affichage sur appareil.
+- Dans le garage, les commandes de rotation indiquent aux lecteurs d’écran le côté visible et l’angle du socle en français et en anglais. La caméra commence à trois quarts avant droit. [Le test Web](../web/scripts/test-showroom.mjs) utilise la position réelle de la caméra pour contrôler chaque degré. [Le test Swift](../Tests/TurboMietteCoreTests/ShowcaseRotationTests.swift) couvre les huit positions et le passage par zéro. Vérifier VoiceOver avec rotation manuelle sur iPhone et télécommande sur Apple TV.
+
+### Diagnostic des simulateurs
+
+Le [test iOS de la saison](https://github.com/nclsppr/turbomiette/actions/runs/49103609021/job/151047090740) a expiré dans une recherche XCTest sur toute la hiérarchie. Il attend désormais le bouton de fin d’étape, puis vérifie toujours le classement. Sur [tvOS](https://github.com/nclsppr/turbomiette/actions/runs/49103609021/job/151047090532), la vue aérienne montrait l’accueil du simulateur après un relevé de course valide. La cause de l’arrêt reste inconnue. Le [contrôle](../scripts/check-tv-simulator.py) vérifie la console avant et après chaque capture et conserve les durées et codes de sortie en cas d’échec. Seule la déconnexion Metal déjà documentée autorise une relance. Les tests locaux du script ne remplacent pas une exécution Xcode.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

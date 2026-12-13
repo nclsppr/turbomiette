@@ -99,8 +99,11 @@ final class TurboMietteUITests: XCTestCase {
         for (index, title) in ["SEAU EXPRESS", "LE GRAND DÉTOUR", "ÉTOILE POLAIRE"].enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45))
             XCTAssertTrue(app.staticTexts["SAISON \(index + 1)/3"].exists)
-            let result = app.descendants(matching: .any)["specialRaceResult"].firstMatch
-            XCTAssertTrue(result.waitForExistence(timeout: 240))
+            // Poll the actual action, as in the Promenade cup. Resolving the
+            // entire result hierarchy on a moving scene can stall XCTest.
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
             capture("Saison-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }
@@ -460,13 +463,13 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertEqual(right.label, "Tourner le bolide à droite")
         #if targetEnvironment(simulator)
         // The simulator starts at rest. A real device can be mid-turn.
-        XCTAssertEqual(right.value as? String, "45°")
+        XCTAssertEqual(right.value as? String, "Profil droit · 45°")
         #endif
         capture("14b-Malia-Pampy-en-3D", app: app)
         tap("rotateCarLeft", in: app)
         XCTAssertEqual(app.buttons["rotateCarLeft"].label, "Tourner le bolide à gauche")
         #if targetEnvironment(simulator)
-        XCTAssertEqual(app.buttons["rotateCarLeft"].value as? String, "0°")
+        XCTAssertEqual(app.buttons["rotateCarLeft"].value as? String, "Trois quarts avant droit · 0°")
         #endif
         tap("driver-3", in: app)
         XCTAssertTrue(app.buttons["driver-3"].isSelected)
