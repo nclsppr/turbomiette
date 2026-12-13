@@ -24,6 +24,20 @@ function badge(ctx, x, y, number, active, passed) {
   } else ctx.fillText(String(number),x,y);
 }
 
+// The 11 CSS px inner corner radius spans at most 29 drawing units on
+// the smallest (98 px content) canvas. Keep the full outline inside the arc.
+function placeMarker(ctx, point, player, width, height) {
+  const inset=player?18:7, radius=29, limit=radius-(player?16.5:6.5);
+  const x=Math.max(inset,Math.min(width-inset,point[0]));
+  const y=Math.max(inset,Math.min(height-inset,point[1]));
+  const cx=Math.max(radius,Math.min(width-radius,x));
+  const cy=Math.max(radius,Math.min(height-radius,y));
+  const dx=x-cx, dy=y-cy;
+  if (dx*dx+dy*dy<=limit*limit) return ctx.translate(x,y);
+  const k=limit/Math.hypot(dx,dy);
+  ctx.translate(cx+k*dx,cy+k*dy);
+}
+
 export function makeMinimap(canvas, catalog) {
   const size=256, pad=22;
   const backdrop=document.createElement('canvas');
@@ -43,6 +57,10 @@ export function makeMinimap(canvas, catalog) {
     // Draw labels and the target ring once per gate, not once per HUD update.
     if (circuit!==cachedCourse || free!==cachedFree || next!==cachedTarget) {
       cachedCourse=circuit; cachedFree=free; cachedTarget=next;
+      // The live gate cue owns announcements. Describe this image on focus
+      // without notifying assistive technology on every animation frame.
+      const objective=player.finished?'Arrivé':player.eliminated?'Abandon':next===count?'Arrivée':'Porte '+(next+1);
+      canvas.setAttribute('aria-label','Mini-carte · '+objective);
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];
       const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
       const west=Math.min(...xs), east=Math.max(...xs), south=Math.min(...ys), north=Math.max(...ys);
@@ -54,6 +72,15 @@ export function makeMinimap(canvas, catalog) {
         bg.strokeStyle=paper;bg.lineWidth=4;bg.beginPath();
         circuit.route.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
         bg.closePath();bg.stroke();
+        // Core splits the exact route at each gate. Older offline engines
+        // still show the complete route and the active gate ring.
+        const leg=catalog.minimapLegs?.[circuit.id]?.[next];
+        if (leg) {
+          bg.beginPath();
+          leg.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
+          bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
+          bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
+        }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
       circuit.checkpoints.forEach((gate,i)=>badge(bg,...point(gate),i+1,next===i,i<next));
@@ -64,11 +91,15 @@ export function makeMinimap(canvas, catalog) {
     for (let i=state.racers.length-1;i>=0;i--) {
       const r=state.racers[i];
       if(r.eliminated)continue;
-      const [x,y]=point(r);ctx.save();ctx.translate(x,y);
+      // A shortcut can go beyond the route bounds. Keep the map fixed
+      // and pin only the marker, preserving the driver's actual heading.
+      ctx.save();
+      placeMarker(ctx,point(r),i===0,size,canvas.height);
       ctx.beginPath();
       if(i===0) {
         ctx.rotate(-r.heading);
         ctx.moveTo(13,0);ctx.lineTo(-9,-9);ctx.lineTo(-6,0);ctx.lineTo(-9,9);ctx.closePath();
+        ctx.lineJoin='round';ctx.strokeStyle=paper;ctx.lineWidth=7;ctx.stroke();
       } else ctx.arc(0,0,5,0,Math.PI*2);
       ctx.fillStyle=i===0?cyan:r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;
       ctx.lineJoin='round';ctx.stroke();ctx.restore();
