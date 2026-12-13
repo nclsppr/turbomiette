@@ -32,6 +32,7 @@ const pick=id=>gallery.locator('.crew-pick[data-id="'+id+'"]');
 const toggle=gallery.locator('.crew-toggle');
 const canvas=gallery.locator('canvas.crew-model');
 const photo=gallery.locator('.crew-photo');
+const status=gallery.getByRole('status');
 const firstKit=all?'raid':'classic';
 
 async function ready(id,kit=firstKit) {
@@ -40,6 +41,7 @@ async function ready(id,kit=firstKit) {
   assert.ok(await canvas.evaluate((model,screen)=>model===screen,screen),'The gallery must reuse the race canvas');
   assert.ok(await canvas.getAttribute('aria-label'));
   assert.ok(await photo.isHidden());
+  assert.equal(await status.textContent(),(kit==='raid'?'Raid':'Série')+' · 0°');
 }
 
 // Sample the actual composited frame, including on WebGL implementations
@@ -63,12 +65,14 @@ async function sample(name,element=canvas) {
   return pixels;
 }
 const changed=(a,b)=>a.filter((pixel,i)=>pixel!==b[i]).length;
-async function close() {
+async function close(seat=1) {
   await page.keyboard.press('Escape');
   await page.locator('#panel').waitFor({state:'hidden'});
   await canvas.waitFor({state:'detached'});
   assert.ok(await screen.evaluate(node=>node.matches('#race #screen') && node.getAttribute('aria-label')==='Circuit 3D'),
     'Missing canvas or stale driver label');
+  assert.ok(await screen.evaluate(node=>!node.hasAttribute('aria-keyshortcuts') && !node.hasAttribute('aria-description')));
+  assert.ok(await page.locator('#crew-'+seat).evaluate(node=>node===document.activeElement),'Restore the opener');
 }
 
 // Hold the crew file while a newer selection or the race takes ownership.
@@ -97,20 +101,29 @@ try {
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
   await page.locator('#go:enabled').waitFor();
   screen=await page.locator('#race #screen').evaluateHandle(node=>node);
-  await page.locator('#crew-1').click();
+  await page.locator('#crew-1').press('Enter');
+  assert.ok(await toggle.evaluate(node=>node===document.activeElement),'Start on the first control');
   await pick('malia').click();
   await photo.evaluate(image=>image.decode());
   assert.match(await photo.getAttribute('alt'),/Pampy/);
   assert.deepEqual(models,[],'The illustration must not request a 3D model');
-  await toggle.tap();
+  await toggle.press('Enter');
   await ready('malia');
   assert.match(await canvas.getAttribute('aria-label'),/Pampy/);
   const original=await sample('malia');
   await page.waitForTimeout(1000);
   assert.ok(changed(original,await sample())<15,'Unrequested motion');
-  await canvas.press('ArrowRight');
+  // No extra tab or pointer action should be needed after opening the car.
+  await page.keyboard.press('ArrowRight');
   await gallery.locator('canvas[data-angle="45"]').waitFor();
+  assert.match(await status.textContent(),/45°$/);
   assert.ok(changed(original,await sample('turn'))>100,'The rendered car must rotate');
+  await canvas.press('ArrowRight');
+  await gallery.locator('canvas[data-angle="90"]').waitFor();
+  await canvas.press('Home');
+  await gallery.locator('canvas[data-angle="0"]').waitFor();
+  await gallery.locator('.crew-right').tap();
+  await gallery.locator('canvas[data-angle="45"]').waitFor();
   await gallery.locator('.crew-left').tap();
   await gallery.locator('canvas[data-angle="0"]').waitFor();
   assert.ok(changed(original,await sample())<15,'Touch must restore the same pose');
@@ -133,15 +146,22 @@ try {
   if(all) {
     const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
     await page.locator('#duel').check();
+    await page.selectOption('#second-driver',primary);
+    for (const seat of [1,2]) {
+      const trigger=page.getByRole('button',{name:new RegExp('^Pilote J'+seat+' ')});
+      assert.equal(await trigger.getAttribute('id'),'crew-'+seat,'Same driver must have distinct buttons in duel');
+    }
     await page.selectOption('#second-driver','malia');
     await page.locator('#crew-2').click();
     await toggle.click();
     await ready('malia','classic');
     assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
-    for(const [width,height] of [[320,568],[640,390]]) {
+    for(const [width,height] of [[320,480],[320,568],[568,320],[640,390]]) {
       await page.setViewportSize({width,height});
       const box=await canvas.boundingBox();
       assert.ok(box.x>=0 && box.x+box.width<=width && Math.abs(box.width*.75-box.height)<2,'Clipped preview at '+width);
+      const targets=await gallery.locator('button').evaluateAll(list=>list.map(b=>b.getBoundingClientRect()));
+      assert.ok(targets.every(b=>b.width>=44 && b.height>=44 && b.top>=0 && b.bottom<=height),'Compact controls at '+width);
       await gallery.locator('.crew-right').tap();
     }
     await toggle.click();
@@ -158,7 +178,7 @@ try {
     await photo.waitFor();
     await photo.evaluate(image=>image.decode());
     assert.match(await photo.getAttribute('src'),/vehicles\/papi\.webp/);
-    await whileLoading('papi',close);
+    await whileLoading('papi',()=>close(2));
     assert.equal(await page.inputValue('#second-driver'),'papi');
     assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),primary);
     assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');

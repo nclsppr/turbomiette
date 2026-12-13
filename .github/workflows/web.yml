@@ -65,6 +65,10 @@ jobs:
           retention-days: 7
       - name: Test the racing rules
         run: swift test
+      - name: Check cockpit geometry and instrument visibility
+        run: |
+          swiftc -parse-as-library Sources/TurboMiette/CockpitGeometry.swift Tests/TurboMietteUITests/CockpitReadability.swift scripts/check-cockpit-geometry.swift -o .build/check-cockpit
+          .build/check-cockpit
       - name: Verify the native career store with temporary preferences
         run: |
           mkdir -p .build/career

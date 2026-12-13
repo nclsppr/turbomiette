@@ -64,22 +64,28 @@ export class OverviewCamera extends OrthographicCamera {
 
 const key = node => node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export function cockpitParts(model) {
+export function cockpitParts(model, livery) {
   let wheel, needle;
   const lamps = [];
   model.traverse(node => {
+    if (livery && node.isMesh) {
+      if (node.material.name === 'CockpitPaint') node.material.color.setHex(livery.paint);
+      if (node.material.name === 'CockpitTrim') node.material.color.setHex(livery.trim);
+    }
     const name = key(node);
     if (name.includes('movingcockpitsteeringwheel')) wheel = node;
     if (name === 'speedneedle') needle = node;
     if (name.startsWith('boostchargelamp')) lamps.push(node);
   });
-  // The shipped GLBs share trim with the bonnet. Give only the needle
-  // the unlit enamel and absolute width of the native gauge.
+  // Legacy files share the bonnet's trim. The new export already gives
+  // the needle its own unlit enamel, which stays owned by the scene.
   const pointer = needle?.children[0];
   if (pointer) {
     pointer.scale.x = .004;
     pointer.traverse(part => {
-      if (part.isMesh) part.material = new MeshBasicMaterial({ color: 0xffeb71, toneMapped: false });
+      if (!part.isMesh) return;
+      if (part.material.isMeshBasicMaterial) part.material.toneMapped = false;
+      else part.material = new MeshBasicMaterial({ color: 0xffeb71, toneMapped: false });
     });
   }
   lamps.sort((a,b) => key(a).localeCompare(key(b), 'en', {numeric:true}));

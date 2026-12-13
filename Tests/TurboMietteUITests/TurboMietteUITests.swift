@@ -767,7 +767,7 @@ final class TurboMietteUITests: XCTestCase {
                 context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
                 return try XCTUnwrap(CockpitReadability(rgba: UnsafeRawBufferPointer(pixels), width: width, height: height))
             }
-            print("TM_INSTRUMENTS track=\(track) sample=\(sample) dial=\(reading.dial) rim=\(reading.rim)")
+            print("TM_INSTRUMENTS track=\(track) sample=\(sample) dial=\(reading.dial) rim=\(reading.rim) bonnet=\(reading.bonnet)")
             if reading.complete {
                 if sample > 1 { print("TM_INSTRUMENTS track=\(track) recovered=\(sample)") }
                 return

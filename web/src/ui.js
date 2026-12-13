@@ -85,7 +85,8 @@ function showPanel(kind, title, content, actions) {
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
   byId('panel-body').scrollTop=0;panel.scrollTop=0;
-  byId('panel-actions').firstElementChild?.focus({preventScroll:true});
+  const first = kind==='crew' ? openGallery.toggle : byId('panel-actions').firstElementChild;
+  first?.focus({preventScroll:true});
 }
 panel.addEventListener('close',()=>{if (!panel.open) dismissGallery();});
 function closePanel() {
@@ -217,6 +218,14 @@ function populate() {
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
     const trigger=byId('crew-'+seat);
+    // Both seats can choose the very same driver. Include the seat in the
+    // accessible name, keeping the action and player label translatable.
+    const label=document.createElement('span');
+    label.id=trigger.id+'-seat';
+    label.hidden=true;
+    label.textContent=seat===1?'Pilote J1':'Pilote J2';
+    trigger.append(label);
+    trigger.setAttribute('aria-labelledby',label.id+' '+trigger.id);
     trigger.disabled=false;
     trigger.onclick=()=>{
       const selected=seat===1 ? driverID : secondDriver.value;
@@ -225,8 +234,9 @@ function populate() {
         secondDriver.dispatchEvent(new Event('change'));
       };
       openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic');
-      showPanel('crew',seat===1?'Pilote J1':'Pilote J2',
-        [openGallery.gallery],[['Fermer',closePanel]]);
+      showPanel('crew',label.textContent,[openGallery.gallery],[['Fermer',closePanel]]);
+      // Safari does not focus buttons on a tap.
+      focusTrigger=trigger;
     };
   }
   campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});

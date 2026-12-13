@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Texture } from 'three/webgpu';
+import { Raycaster, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { kitColors } from '../src/studio-models.js';
 import { createEngine } from '../src/engine.js';
 import { OverviewCamera, cockpitParts, updateCockpit } from '../src/race-camera.js';
 
@@ -36,16 +37,42 @@ const engine = await createEngine(await asset('runtime/race.wasm'));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name:'skipImages', loadTexture:async () => new Texture() }));
 
-for (const {id} of engine.catalog.drivers) {
+// Read the actual strokes in the packed model after gltfpack quantization.
+function readNumber(scene, number) {
+  scene.updateMatrixWorld(true);
+  const ray = new Raycaster();
+  const strokes = [[0,9],[5,4.5],[5,-4.5],[0,-9],[-5,-4.5],[-5,4.5],[0,0]];
+  return strokes.map(([x,y],index) => {
+    const u = x + .16*y - (number === 1 ? 5 : 0);
+    const point = new Vector3(.159 + u/1000, -.140 + y/1000, -.23);
+    ray.set(scene.children[0].localToWorld(point), new Vector3(0,0,-1));
+    const [hit] = ray.intersectObject(scene);
+    assert.ok(hit && Math.abs(hit.distance - .0054) < .0003, 'missing roundel');
+    return hit.object.material.color.getHex() === 0x18243d ? 'abcdefg'[index] : '';
+  }).join('');
+}
+
+const digits = ['bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg'];
+for (const [index, {id}] of engine.catalog.drivers.entries()) {
   const bytes = await asset('models/cockpits/' + id + '.glb');
   const {scene} = await loader.parseAsync(new Uint8Array(bytes).buffer, '');
   const paint = new Map();
   scene.traverse(node => { if (node.isMesh) paint.set(node, node.material); });
+  const triangles = [...paint.keys()].reduce((sum, mesh) => sum + mesh.geometry.index.count/3, 0);
+  assert.ok(paint.size <= 16 && triangles < 5600 && bytes.length < 45000, id + ' cockpit budget');
+  assert.equal(readNumber(scene, index+1), digits[index], id);
+  const top = new Raycaster(scene.children[0].localToWorld(new Vector3(.105, 0, -.28)), new Vector3(0,-1,0));
+  const [dash] = top.intersectObject(scene);
+  // A pink landmark in Safari's kitchen capture, above Lola's blue bonnet.
+  assert.equal(dash.object.material.name, id === 'lola' ? 'CockpitTrim' : 'CockpitPaint');
+  if (id === 'lola') assert.equal(dash.object.material.color.getHex(), 0xff2fa8);
   const gauges = cockpitParts(scene);
   const {wheel, needle, lamps, materials} = gauges;
   assert(wheel && needle && lamps.length === 6 && materials.size > 0, id);
   const pointer = needle.getObjectByProperty('isMesh', true);
-  assert.deepEqual([...paint.keys()].filter(node => node.material !== paint.get(node)), [pointer]);
+  for (const [mesh, original] of paint) assert.equal(mesh.material, original);
+  assert(pointer.material.isMeshBasicMaterial && !pointer.material.toneMapped);
+  assert(!materials.has(pointer.material));
   assert.equal(pointer.material.color.getHex(), 0xffeb71);
   assert.equal(needle.children[0].scale.x, .004);
 
@@ -73,5 +100,16 @@ for (const {id} of engine.catalog.drivers) {
   assert([...materials].every(m => m.color.getHex() === 0x54eaff));
   updateCockpit(gauges, {steeringWheelAngle:.3}, legacy, true, 1);
   assert.equal(wheel.rotation.z, 0);
+
+  for (const [kit, body, stripe] of [['raid', 0xff6533, 0xfff0cf], ['sprint', 0x235aca, 0x48eedc]]) {
+    cockpitParts(scene, kitColors(kit));
+    const colored = [...paint.values()].filter(m => m.name === 'CockpitPaint');
+    const accents = [...paint.values()].filter(m => m.name === 'CockpitTrim');
+    assert.equal(colored.length, 2);
+    assert.equal(accents.length, 2);
+    assert(colored.every(m => m.color.getHex() === body));
+    assert(accents.every(m => m.color.getHex() === stripe));
+    assert.equal(pointer.material.color.getHex(), 0xffeb71);
+  }
 }
 console.log(engine.catalog.drivers.length, 'cockpits: actual speed, demo steering, lamps and reduced motion OK');

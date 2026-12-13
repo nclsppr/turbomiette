@@ -4,11 +4,14 @@ import Foundation
 
 @main
 enum CheckInstruments {
-    private static func verify(_ mesh: CockpitGeometry, slots: Int, budget: Int) {
+    private static func verify(_ mesh: CockpitGeometry, slots: Int, budget: Int, pieceLimit: Int) {
         precondition(mesh.positions.count == mesh.normals.count && mesh.uv.count == mesh.positions.count)
         precondition(mesh.indices.count == 3 * mesh.finishes.count && mesh.finishes.count <= budget)
         precondition(Set(mesh.finishes) == Set(0..<UInt32(slots)))
+        precondition(Set(mesh.indices) == Set(0..<UInt32(mesh.positions.count)))
         for i in mesh.positions.indices {
+            let p = mesh.positions[i]
+            precondition(p.x.isFinite && p.y.isFinite && p.z.isFinite)
             let n = mesh.normals[i], uv = mesh.uv[i]
             precondition(abs(n.x*n.x + n.y*n.y + n.z*n.z - 1) < 0.0001)
             precondition((0...1).contains(uv.x) && (0...1).contains(uv.y))
@@ -23,15 +26,40 @@ enum CheckInstruments {
             let s = mesh.uv[b]-mesh.uv[a], t = mesh.uv[c]-mesh.uv[a]
             precondition(abs(s.x*t.y - s.y*t.x) > 1e-9, "Missing tangent at index \(i)")
         }
+        verifyBatches(mesh, slots: slots, limit: pieceLimit)
     }
 
-    // Render just the dark silhouettes for the simulator probe. Work in
+    // A source index identifies the complete position/normal/UV tuple, even
+    // across a seam with two coincident points. Reassemble the exact ordered
+    // index stream for each finish, preserving winding and repeated triangles.
+    private static func verifyBatches(_ mesh: CockpitGeometry, slots: Int, limit: Int) {
+        var original = Array(repeating: [UInt32](), count: slots)
+        for (face, finish) in mesh.finishes.enumerated() {
+            original[Int(finish)] += mesh.indices[(3 * face)..<(3 * face + 3)]
+        }
+        var rebuilt = Array(repeating: [UInt32](), count: slots)
+        let pieces = mesh.simulatorBatches()
+        precondition(pieces.count <= limit, "Too many simulator pieces: \(pieces.count)")
+        for piece in pieces {
+            precondition(rebuilt.indices.contains(piece.slot))
+            precondition((3...240).contains(piece.vertices.count))
+            precondition(Set(piece.vertices).count == piece.vertices.count)
+            precondition(piece.vertices.allSatisfy { mesh.positions.indices.contains($0) })
+            precondition(piece.indices.count.isMultiple(of: 3))
+            precondition(Set(piece.indices) == Set(0..<UInt32(piece.vertices.count)))
+            rebuilt[piece.slot] += piece.indices.map { UInt32(piece.vertices[Int($0)]) }
+        }
+        precondition(original == rebuilt, "Simulator piece changed an index or finish")
+    }
+
+    // Render the four finishes for the simulator probe. Work in
     // inverse depth so the rim correctly covers the panel behind it.
     private static let width = 656, height = 302
+    private static let focal = Float(height) / (2 * tan(.pi / Float(5))) // 72° vertical field of view
+    private static let palette: [SIMD3<UInt8>] = [[24,36,61], [210,224,234], [255,47,168], [25,217,244]]
+
     private static func draw(_ mesh: CockpitGeometry, at center: SIMD3<Float>, angle: Float,
                              depth: inout [Float], rgba: inout [UInt8]) {
-        let palette: [SIMD3<UInt8>] = [[24,36,61], [210,224,234], [255,47,168], [25,217,244]]
-        let focal = Float(height) / (2 * tan(.pi / Float(5))) // 72° vertical field of view
         let c = cos(angle), s = sin(angle)
         let points = mesh.positions.map { p -> SIMD3<Float> in
             let v = center + SIMD3<Float>(c*p.x - s*p.y, s*p.x + c*p.y, p.z)
@@ -64,28 +92,59 @@ enum CheckInstruments {
         }
     }
 
+    // Sample the seven stroke centres in the projected roundel. Read rows
+    // from the top down, with the lone vertical of number 1 centred.
+    private static func verifyNumber(_ number: Int, rgba: [UInt8]) {
+        let rows = ["0010010", "1011101", "1011011", "0111010",
+                    "1101011", "1101111", "1010010", "1111111"]
+        let right: Float = number == 1 ? 0 : 5
+        let probes: [(Float, Float)] = [(0,9), (-5,4.5), (right,4.5), (0,0),
+                                        (-5,-4.5), (right,-4.5), (0,-9)]
+        let ink = probes.map { x, y in
+            let scale = focal / 0.2433
+            let u = Int(Float(width)/2 + scale * (0.159 + (x + y*0.16)/1000))
+            let v = Int(Float(height)/2 - scale * (-0.140 + y/1000))
+            let i = 4 * (v * width + u)
+            let color = SIMD3(rgba[i], rgba[i+1], rgba[i+2])
+            precondition(color == palette[0] || color == palette[2], "Obscured enamel on panel \(number)")
+            return color == palette[0] ? "1" : "0"
+        }.joined()
+        precondition(ink == rows[number - 1], "Panel \(number) shows \(ink)")
+    }
+
     static func main() {
-        let panel = CockpitGeometry.dashboard(), wheel = CockpitGeometry.wheel()
-        verify(panel, slots: 3, budget: 2_600)
-        verify(wheel, slots: 4, budget: 1_700)
-        let empty = [UInt8](repeating: 255, count: width*height*4)
-        var pixels = empty, depth = [Float](repeating: 0, count: width*height)
-        func complete() -> Bool {
-            pixels.withUnsafeBytes { CockpitReadability(rgba: $0, width: width, height: height)!.complete }
+        let wheel = CockpitGeometry.wheel()
+        verify(wheel, slots: 4, budget: 1_700, pieceLimit: 6)
+        verify(CockpitGeometry.lens(), slots: 1, budget: 60, pieceLimit: 1)
+        func render(_ panel: CockpitGeometry?, _ bonnet: CockpitGeometry?, steering: Float?) -> [UInt8] {
+            var pixels = [UInt8](repeating: 255, count: width*height*4)
+            var depth = [Float](repeating: 0, count: width*height)
+            if let bonnet { draw(bonnet, at: .zero, angle: 0, depth: &depth, rgba: &pixels) }
+            if let panel { draw(panel, at: .zero, angle: 0, depth: &depth, rgba: &pixels) }
+            if let steering { draw(wheel, at: CockpitGeometry.axle, angle: steering, depth: &depth, rgba: &pixels) }
+            return pixels
         }
-        draw(wheel, at: CockpitGeometry.axle, angle: 0, depth: &depth, rgba: &pixels)
-        precondition(!complete(), "Missing dashboard not detected")
-        pixels = empty
-        depth = [Float](repeating: 0, count: depth.count)
-        draw(panel, at: .zero, angle: 0, depth: &depth, rgba: &pixels)
-        precondition(!complete(), "Missing wheel not detected")
-        let fixed = pixels, panelDepth = depth
+        func probe(_ pixels: [UInt8]) -> CockpitReadability {
+            pixels.withUnsafeBytes { CockpitReadability(rgba: $0, width: width, height: height)! }
+        }
+        let drivers = ["rita", "bob", "papi", "gigi", "prune", "baron", "lola", "malia"]
+        for (i, driver) in drivers.enumerated() {
+            let panel = CockpitGeometry.dashboard(driverID: driver, number: i + 1)
+            let bonnet = CockpitGeometry.bonnet(driverID: driver)
+            verify(panel, slots: 4, budget: 2_150, pieceLimit: 9)
+            verify(bonnet, slots: 4, budget: 1_350, pieceLimit: 6)
+            verifyNumber(i + 1, rgba: render(panel, bonnet, steering: 0))
+        }
+        let panel = CockpitGeometry.dashboard(driverID: "lola", number: 7), bonnet = CockpitGeometry.bonnet(driverID: "lola")
+        precondition(!probe(render(nil, bonnet, steering: 0)).complete, "Missing dashboard not detected")
+        precondition(!probe(render(panel, bonnet, steering: nil)).complete, "Missing wheel not detected")
+        let withoutBonnet = probe(render(panel, nil, steering: 0))
+        precondition(withoutBonnet.complete && withoutBonnet.bonnet == 0, "Bonnet must be diagnostic only")
         for step in -13...13 {
-            pixels = fixed
-            depth = panelDepth
-            draw(wheel, at: CockpitGeometry.axle, angle: Float(step)*0.05, depth: &depth, rgba: &pixels)
-            precondition(complete(), "Unrecognizable instrument at steering step \(step)")
+            let reading = probe(render(panel, bonnet, steering: Float(step)*0.05))
+            precondition(reading.complete, "Unrecognizable instrument at steering step \(step)")
+            precondition(reading.bonnet >= 80, "Lost bonnet at steering step \(step): \(reading.bonnet)%")
         }
-        print("Panel \(panel.finishes.count), steering wheel \(wheel.finishes.count) triangles. 27 angles and 2 missing-part controls passed.")
+        print("8 crews, 27 angles and 3 missing-part controls passed.")
     }
 }

@@ -43,21 +43,28 @@ export function previewDriver(driver) {
 
 // Only the stopped race can lend out this canvas. Return it synchronously on
 // every exit, even if a GLB is still loading when the player starts a race.
-function displayModel(stage, label, draw, signal, onError) {
+function displayModel(stage, label, draw, signal, onError, status) {
   const canvas=byId('screen');
   const parent=canvas.parentElement, sibling=canvas.nextSibling;
   const original=canvas.getAttribute('aria-label');
   canvas.classList.add('crew-model');
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',label);
+  canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
   stage.prepend(canvas);
+  const degrees=element('span',null,'crew-angle');
+  status.append(' · ',degrees);
   let angle=0, frame, drag;
   function paint() {
     frame=0;
     try {
       draw(angle,stage.clientWidth);
       canvas.dataset.angle=String(angle);
-      canvas.setAttribute('aria-description',Math.round(angle)%360+'°');
+      const value=Math.round(angle)%360+'°';
+      if (value!==degrees.textContent) {
+        degrees.textContent=value;
+        canvas.setAttribute('aria-description',value);
+      }
     } catch { onError(); }
   }
   function rotate(value) {
@@ -65,7 +72,10 @@ function displayModel(stage, label, draw, signal, onError) {
     if (!frame) frame=requestAnimationFrame(paint);
   }
   const step=delta=>rotate(angle+delta);
-  canvas.addEventListener('keydown',event=>{
+  // Keep the shortcuts available after activating the 3D toggle or choosing
+  // a different driver. Never consume modified browser or VoiceOver commands.
+  stage.closest('.crew-gallery').addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key==='ArrowLeft') step(-45);
     else if (event.key==='ArrowRight') step(45);
     else if (event.key==='Home') rotate(0);
@@ -75,12 +85,16 @@ function displayModel(stage, label, draw, signal, onError) {
   canvas.addEventListener('pointerdown',event=>{
     if (!event.isPrimary || event.button!==0) return;
     drag={id:event.pointerId,x:event.clientX,angle,width:canvas.clientWidth};
+    status.setAttribute('aria-busy','true');
     canvas.setPointerCapture(event.pointerId);
   },{signal});
   canvas.addEventListener('pointermove',event=>{
     if (event.pointerId===drag?.id) rotate(drag.angle+360*(event.clientX-drag.x)/drag.width);
   },{signal});
-  canvas.addEventListener('lostpointercapture',()=>{drag=null;},{signal});
+  canvas.addEventListener('lostpointercapture',()=>{
+    drag=null;
+    status.removeAttribute('aria-busy');
+  },{signal});
   const resize=new ResizeObserver(()=>rotate(angle));
   resize.observe(stage);
   signal.addEventListener('abort',()=>{
@@ -88,7 +102,9 @@ function displayModel(stage, label, draw, signal, onError) {
     cancelAnimationFrame(frame);
     canvas.classList.remove('crew-model');
     canvas.removeAttribute('role');
+    canvas.removeAttribute('aria-keyshortcuts');
     canvas.removeAttribute('aria-description');
+    status.removeAttribute('aria-busy');
     canvas.setAttribute('aria-label',original);
     for (const name of ['driver','kit','angle']) delete canvas.dataset[name];
     parent.insertBefore(canvas,sibling);
@@ -108,6 +124,8 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
   const row=element('div',null,'drivers');
   const status=element('span',null,'crew-status');
   status.setAttribute('role','status');
+  status.setAttribute('aria-atomic','true');
+  const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
   let current, request, turn;
   const toggle=button('',()=>request ? stop() : preview(),'crew-toggle');
   const left=button('',()=>turn(-45),'crew-left');
@@ -144,11 +162,11 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
       const draw=await showroom(current.id,kit,signal);
       if (signal.aborted) return;
       clearTimeout(timeout);
-      turn=displayModel(stage,crewDescription(current),draw,signal,failed);
+      status.replaceChildren(bodywork);
+      turn=displayModel(stage,crewDescription(current),draw,signal,failed,status);
       if (signal.aborted) return;
       Object.assign(byId('screen').dataset,{driver:current.id,kit});
       image.hidden=true;
-      status.textContent='';
       left.hidden=right.hidden=false;
     } catch { failed(); }
   }
@@ -170,7 +188,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
   stage.append(image,left,right,status);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
-  return {gallery,stop};
+  return {gallery,stop,toggle};
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
