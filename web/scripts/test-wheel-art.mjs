@@ -36,14 +36,16 @@ async function nativeWheels() {
   }
 }
 
-function compare(part,faces) {
-  const {position}=part.geometry.attributes;
-  let i=0;
-  for (const face of faces) for (const point of face) {
-    const distance=new T.Vector3().fromBufferAttribute(position,i++).distanceTo(new T.Vector3(...point));
-    assert.ok(distance<1e-6,part.name+' vertex '+i+' delta '+distance);
+function compare(part,mesh) {
+  const {position,normal}=part.geometry.attributes;
+  assert.deepEqual(Array.from(part.geometry.index.array),mesh.indices);
+  for (const [buffer,expected,tolerance] of [[position,mesh.positions,1e-6],[normal,mesh.normals,1e-4]]) {
+    assert.equal(buffer.count,expected.length);
+    for (const [i,point] of expected.entries()) {
+      const distance=new T.Vector3().fromBufferAttribute(buffer,i).distanceTo(new T.Vector3(...point));
+      assert.ok(distance<tolerance,part.name+' vertex '+i+' delta '+distance);
+    }
   }
-  assert.equal(i,position.count);
 }
 
 const native=process.argv.includes('--swift') ? await nativeWheels() : null;
@@ -63,8 +65,14 @@ for (const [index,{id}] of catalog.drivers.entries()) {
   const transforms=wheels.map(w=>w.matrix.clone());
   const partial=car.clone(true);
   partial.getObjectByName(wheels.at(-1).name).clear();
+  const rubber=partial.getObjectByName(wheels[0].name).getObjectsByProperty('isMesh',true)
+    .find(n=>n.material.color.getHex()===0x172239);
+  rubber.matrixAutoUpdate=false;
+  rubber.matrix.elements[12]+=.01;
+  const fixed=rubber.matrix.clone();
   assert.equal(installWheelArt(partial,id),false);
   assert.equal(partial.getObjectByName(parts[0]),undefined);
+  assert.ok(rubber.matrix.equals(fixed),'partial model must keep its manual matrix');
   assert.ok(installCrew(car,id,await model('studio/'+id)));
   assert.equal(installWheelArt(car,id),false,'already fitted');
   car.updateMatrixWorld(true);
@@ -88,7 +96,7 @@ for (const [index,{id}] of catalog.drivers.entries()) {
   const reference=parts.map(name=>wheels[0].getObjectByName(name));
   if (native) {
     assert.equal(reference[2].material.color.getHex(),native[index].color,id);
-    reference.forEach((part,i)=>compare(part,native[index].faces[i]));
+    reference.forEach((part,i)=>compare(part,native[index].parts[i]));
   }
   for (const [i,wheel] of wheels.entries()) {
     assert.ok(wheel.matrix.equals(transforms[i]),'wheel pivot '+id);

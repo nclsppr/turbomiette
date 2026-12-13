@@ -94,12 +94,8 @@ enum RacingCarPolish {
         func insert(_ key: String, _ faces: @autoclosure () -> [WheelArt.Face],
                     _ finish: PhysicallyBasedMaterial) {
             let mesh = cachedMesh("\(key) \(index)") {
-                var geometry = Geometry()
-                for face in faces() {
-                    let normal = simd_normalize(simd_cross(face[1] - face[0], face[2] - face[0]))
-                    geometry.polygon(face, normal: normal)
-                }
-                return geometry.resource(key)
+                let data = WheelArt.Mesh(faces())
+                return Geometry(positions: data.positions, normals: data.normals, indices: data.indices).resource(key)
             }
             let part = ModelEntity(mesh: mesh, materials: [finish])
             part.name = key

@@ -143,18 +143,20 @@ export function installWheelArt(car,id) {
   car.traverse(node=>{if (node.name.startsWith('wheel-')) wheels.push(node);});
   if (wheels.length!==4) return false;
   const [count,,,,,color]=styles[id];
-  const mounts=[];
+  const mounts=[], transform=new T.Matrix4();
   for (const wheel of wheels) {
     const parts=[[],[],[]],side=Math.sign(wheel.position.z);
     wheel.traverse(node=>{
-      if (!node.isMesh || node.children.length || !node.material?.isMeshStandardMaterial || node.material.transparent) return;
+      if (!node.isMesh || node.isSkinnedMesh || node.isInstancedMesh || node.children.length ||
+          node.animations.length || !node.material?.isMeshStandardMaterial || node.material.transparent) return;
       const triangles=node.geometry.index?.count/3;
       if (triangles===960 || triangles===count*12 || triangles===31) {
         const bounds=new T.Box3().setFromBufferAttribute(node.geometry.attributes.position);
         // gltfpack can put a quantization transform on the mesh or its wrapper.
         for (let n=node;n!==wheel;n=n.parent) {
-          n.updateMatrix();
-          bounds.applyMatrix4(n.matrix);
+          // Inspect without touching a single transform until the entire
+          // set is known, including when a parent owns a manual matrix.
+          bounds.applyMatrix4(n.matrixAutoUpdate ? transform.compose(n.position,n.quaternion,n.scale) : n.matrix);
         }
         const y=side*(bounds.min.y+bounds.max.y)/2;
         if (triangles===960 && Math.abs(y-.55)<.001 && Math.abs(bounds.max.x-.308)<.001) parts[0].push(node);
