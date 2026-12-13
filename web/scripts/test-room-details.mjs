@@ -149,6 +149,36 @@ const bike=await unpack('bicycle',2);
 const garage=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
 const wheels=garage.props.filter(p=>p.id.startsWith('bicycle-'));
 assert.equal(wheels.length,2);
+// Shoot through the assembled leather band on both sides of the shoe.
+// At the widest point of the Swift ellipsoid the leather used to flicker
+// through the upper. At the toe it must tuck *under* the rubber cap.
+const detailsData=await asset('studio/garage-details.glb');
+const {scene:workshop}=await loader.parseAsync(detailsData.buffer.slice(
+  detailsData.byteOffset,detailsData.byteOffset+detailsData.byteLength),'');
+workshop.updateMatrixWorld(true);
+const shoes=garage.props.filter(p=>p.kind==='shoe');
+assert.equal(shoes.length,2);
+for(const shoe of shoes) {
+  const c=Math.cos(shoe.rotation), s=Math.sin(shoe.rotation);
+  for(const sign of [-1,1]) {
+    function layers(x,z) {
+      const start=new Vector3(shoe.x*mm+c*x-s*sign*80,z,-shoe.y*mm-s*x-c*sign*80);
+      const ray=new Raycaster(start.multiplyScalar(.001),new Vector3(s*sign,0,c*sign),0,.08);
+      return ray.intersectObject(workshop,true).map(hit=>80-1000*hit.distance);
+    }
+    for(const x of [-17,3,33,60]) {
+      const halfWidth=shoe.depth*mm*.465*Math.sqrt(1-((x+2)/(shoe.width*mm*.47))**2);
+      // Ignore the heel cup inside the shoe and keep the panel and badge.
+      const hits=layers(x,58).filter(y=>y>halfWidth-3);
+      assert(hits.length && Math.min(...hits)>halfWidth+.25,shoe.id+' upper clearance '+x);
+    }
+    for(const x of [89,103,117]) {
+      const hits=layers(x,42);
+      assert(hits.length===2 && hits[0]-hits[1]>1,shoe.id+' rubber cap clearance '+x);
+    }
+  }
+}
+
 const tread=bike.filter(p=>p.z<105);
 assert(tread.length>0);
 assert(tread.every(p=>p.z>=-.1 && wheels.some(w=>
@@ -166,4 +196,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, six chair backs, window, tabletop clearance, breakfast supports and both bicycle contact patches passed.');
+console.log('Both room floors, six chair backs, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');

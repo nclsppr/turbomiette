@@ -74,6 +74,18 @@ struct RaceMinimap: View {
                                    style: StrokeStyle(lineWidth: 12 * unit, lineCap: .round, lineJoin: .round))
                     context.stroke(active, with: .color(Palette.yellow),
                                    style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
+                    if let player, !player.missedCheckpoint, !player.isFalling,
+                       engine.recoveryTimeRemaining(for: player.id) <= 0,
+                       let mark = layout.chevron(for: next, in: projection) {
+                        var notch = Path()
+                        notch.move(to: screenPoint(mark.left))
+                        notch.addLine(to: screenPoint(mark.tip))
+                        notch.addLine(to: screenPoint(mark.right))
+                        context.stroke(notch, with: .color(Palette.ink),
+                                       style: StrokeStyle(lineWidth: 10 * unit, lineCap: .round, lineJoin: .round))
+                        context.stroke(notch, with: .color(Palette.yellow),
+                                       style: StrokeStyle(lineWidth: 5 * unit, lineCap: .round, lineJoin: .round))
+                    }
                 }
             }
             for (i, gate) in track.checkpoints.enumerated() {

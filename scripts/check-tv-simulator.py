@@ -1,5 +1,6 @@
 """Capture both tvOS cameras. Only a proven simulator XPC loss warrants a fresh device."""
 import json
+import math
 from pathlib import Path
 import re
 import runpy
@@ -12,6 +13,42 @@ diagnostics = runpy.run_path(str(Path(__file__).with_name("summarize-ios-termina
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/tv-proof")
 RACING = "TM_PROFILE track=breakfast phase=racing "
+SAMPLE = re.compile(
+    r"TM_PROFILE track=breakfast phase=(countdown|racing) fps=(\d+\.\d+) "
+    r"p95_ms=(\d+\.\d+) footprint_mib=(-1|\d+) thermal=(\d+) p99_ms=(\d+\.\d+)"
+)
+WARM_WINDOWS = 2
+
+
+def scene_windows(text):
+    """EnduranceProfile emits a phase at the end of each ~10 s of scene updates."""
+    windows = []
+    ready = racing = False
+    # The last line may still be in flight when polling the console.
+    for line in text.split("\n")[:-1]:
+        if line == "TM_PROFILE_READY":
+            if ready:
+                raise ValueError("redémarrage pendant le relevé")
+            ready = True
+        if not line.startswith("TM_PROFILE "):
+            continue
+        record = SAMPLE.fullmatch(line)
+        if not ready or not record:
+            raise ValueError("relevé absent, incomplet ou hors de la course de référence")
+        phase, fps, p95, memory, thermal, p99 = record.groups()
+        fps, p95, p99 = map(float, (fps, p95, p99))
+        if not (0 < fps < math.inf and 0 < p95 <= p99 < math.inf):
+            raise ValueError("cadence ou intervalles invalides")
+        if racing and phase != "racing":
+            raise ValueError("nouveau départ pendant le relevé")
+        # The opening window includes the countdown. A slow simulator may
+        # still be counting down at its end. Only count windows bracketed
+        # by two racing samples as warm, without averaging percentiles.
+        period = "startup" if not windows else ("warm" if racing else "transition")
+        windows.append(dict(period=period, phaseAtEnd=phase, fps=fps, p95_ms=p95, p99_ms=p99,
+                            footprint_mib=None if memory == "-1" else int(memory), thermal=int(thermal)))
+        racing = phase == "racing"
+    return windows
 
 
 def metal_disconnect(bundle, log, report, incidents):
@@ -26,7 +63,7 @@ def metal_disconnect(bundle, log, report, incidents):
             and diagnostics["verified_metal_xpc"](report))
 
 
-def capture(device, bundle, camera, output):
+def capture(device, bundle, camera, output, runtime, model):
     log = output / f"{camera}.log"
     started = time.time()
     with log.open("wb") as console:
@@ -36,9 +73,22 @@ def capture(device, bundle, camera, output):
         launch = time.monotonic()
         deadline = launch + 240
         timed_out = False
-        while process.poll() is None and RACING not in log.read_text(errors="replace"):
+        windows = []
+        complete = False
+        problem = None
+        while process.poll() is None:
             if time.monotonic() >= deadline:
                 timed_out = True
+                break
+            try:
+                windows = scene_windows(log.read_text(errors="replace"))
+            except ValueError as exc:
+                problem = str(exc)
+                break
+            # Sample before simctl io can affect frame times. In the seeded
+            # kitchen demo this is around 30 s, before the first finish.
+            if sum(row["period"] == "warm" for row in windows) >= WARM_WINDOWS:
+                complete = True
                 break
             time.sleep(1)
         # A race sample can outlive its app. simctl io can successfully
@@ -52,7 +102,11 @@ def capture(device, bundle, camera, output):
         process.wait(timeout=30)
     text = log.read_text(errors="replace")
     print(text, flush=True)
-    if not timed_out and before is None and after is None and stopped.returncode == 0 and RACING in text:
+    if complete and before is None and after is None and stopped.returncode == 0 and RACING in text:
+        profile = dict(platform="tvOS Simulator", runtime=runtime, model=model,
+                       camera=camera, track="breakfast", metric="scene updates",
+                       targetWindowSeconds=10, windows=windows)
+        (output / f"{camera}-profile.json").write_text(json.dumps(profile, indent=2) + "\n")
         return "passed"
     if stopped.stderr:
         print(stopped.stderr, file=sys.stderr)
@@ -62,6 +116,7 @@ def capture(device, bundle, camera, output):
         path = output / f"{camera}-diagnostic.json"
     evidence = {
         "camera": camera, "racing": RACING in text, "timedOut": timed_out,
+        "windowsBeforeCapture": windows,
         "secondsToCapture": round(capture_start - launch, 3),
         "captureSeconds": round(capture_end - capture_start, 3),
         "consoleExitBeforeCapture": before, "consoleExitAfterCapture": after,
@@ -71,8 +126,10 @@ def capture(device, bundle, camera, output):
     if (not timed_out and stopped.returncode != 0 and "found nothing to terminate" in stopped.stderr
             and metal_disconnect(bundle, text, report, incidents)):
         return "metal-xpc"
-    if timed_out:
-        reason = "délai de démarrage dépassé"
+    if problem:
+        reason = problem
+    elif timed_out:
+        reason = "délai de relevé dépassé"
     elif RACING not in text:
         reason = "aucun relevé de course"
     elif before is not None:
@@ -98,7 +155,7 @@ def main(runtime, model, app, bundle):
             subprocess.run([*SIMCTL, "install", device, app], check=True)
             (PROOF / "model.txt").write_text(f"{runtime} {model}\n")
             # Preserve both camera checks even if the first process died.
-            results = {camera: capture(device, bundle, camera, PROOF)
+            results = {camera: capture(device, bundle, camera, PROOF, runtime, model)
                        for camera in ("overview", "cockpit")}
             if all(status == "passed" for status in results.values()):
                 return

@@ -52,12 +52,12 @@
     "triangles": 23791
   },
   "bicycle.glb": {
-    "web": "d4b9aec5ce2875c0710d1d5b721d26d34f7814ae4c49d4d556e71edda101f9a0",
-    "apple": "1e2bb95a04b39b478c07211ec1f821adb9ddbc57ea10debf2e5a149ae06ce7ee",
+    "web": "f2361086cfaf0224a0a244408e180410ba57cd4013891094e598941f6a240bc6",
+    "apple": "842763298bd3b290c6359836b4fc7716d20c9f79b312b556088f7e37439e1b89",
     "pivots": [
       "Body"
     ],
-    "triangles": 16534
+    "triangles": 16794
   },
   "bob.glb": {
     "web": "8511abeaf76127e91c7b7f445a62dd20cad5eff86cae78eaef0bf76b846ff0b2",
@@ -124,16 +124,16 @@
     "apple": "613284475666c62d03f77ddc41c7762e3a2e093d61ebfdab5e58d0444934760c"
   },
   "garage-details.glb": {
-    "web": "68d992495f060108966d5aa61bfd3ef1efe00d56fcfaa201f1a3a019836ec120",
-    "apple": "964f9f9ef99b00dc83b4ab8703eb84bfb56fa117565d24de420e753443b3fc05",
+    "web": "df5494205e5bebe29f6b8f036aa8d61dfe1c5d1b7ba543ae40bb3c1be682d694",
+    "apple": "6f243f6e9d8fabc44dbc8665da367edd82caef72ce6b78916c492f8bda3f5026",
     "pivots": [
       "Body"
     ],
-    "triangles": 23580
+    "triangles": 23772
   },
   "garage.glb": {
-    "web": "d5ed85060b172be36a76ac170217eafcc4e32f621d67b47ff2875bb814d6b411",
-    "apple": "9fd1d090c70dafbad99a1db8a94bb8dfc2a83400bdd357e3f3daed05dceb8072",
+    "web": "5bcc5e2413b081dda2c1439e1dc8ef534559f08a0dba684c397614a221712a61",
+    "apple": "c9b20675b44c0f81a190cb086f96ad7e567ee8fa7c575805022be3d2e8df2292",
     "pivots": [
       "Body"
     ],

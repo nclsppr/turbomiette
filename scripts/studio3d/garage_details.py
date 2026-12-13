@@ -73,6 +73,10 @@ def tyre(item):
             p = foot + u*r + v*(z-176)*(.17 if i%2 else -.17) + Z*z
             sections.append([p-v*16+u*2,p+v*16+u*2,p+v*16-u*3,p-v*16-u*3])
         parts.loft(rubber,sections)
+    # Printed sidewall, above the tyre body (190 mm), inside the two
+    # raised steel rings and below the existing direction marks (191 mm).
+    parts.lathe(0x242D3C,Vector(),[(225,190.55),(167,190.55)],96,
+                paint=[(0,1,8)])
     for a in (.27,.27+pi):
         for j in range(7):
             t = a+.081*j
@@ -100,7 +104,7 @@ def tin(item):
     grip = Z*(h*.55+r*1.38)
     parts.cord(graphite,[grip-X*(r*.39), grip+X*(r*.39)],6.5,9,Y)
 
-    parts.lathe(ivory,Vector(),[(r+.65,h*.35),(r+.65,h*.70)],36)
+    parts.lathe(ivory,Vector(),[(r+.65,h*.35),(r+.65,h*.70)],36,paint=[(0,1,3)])
     parts.lathe(yellow,Vector(),[(r+.9,h*.35),(r+.9,h*.39)],36)
     # Print the existing rectangular label, leaving its central paint swatch.
     label = Y*(r+2.35)+Z*(h*.395)
@@ -189,9 +193,23 @@ def shoe(item):
         return ring(X*cx+Z*z,X*(length*rx),Y*(width*ry),32)
     parts.loft(0xEAD9BA,[contour(.25,.455,.45),contour(4,.483,.48),
                          contour(14,.5,.5),contour(25,.499,.499),
-                         contour(31,.486,.487),contour(33,.467,.467),contour(33,.44,.44,-2)])
-    parts.loft(0xA65F3E,[contour(29,.467,.465,-2),contour(34,.47,.47,-2),
-                         contour(49,.468,.465,-2),contour(60,.463,.458,-2)])
+                         contour(31,.486,.487),contour(33,.467,.467),contour(33,.44,.44,-2)],paint=[(1,5,4)])
+    # The old side panels grazed the stock upper at the widest point.
+    # Account for the apothem of the 32-sided band, not just its vertices.
+    rx,ry = .477,.478
+    assert rx*cos(pi/32) > .47 and ry*cos(pi/32) > .465
+    def upper(z):
+        # Turn the leather inward under the moulded toe. With the full
+        # ellipse the two side seams would poke through at the bottom.
+        row = contour(z,rx,ry,-2)
+        for p in row:
+            tuck = max(0, min(1, (p.x-69)/16))
+            p.x -= 3.4*tuck
+            p.y *= 1-.032*tuck
+        return row
+
+    band = [contour(29,.467,.465,-2),upper(34),upper(52),upper(61)]
+    parts.loft(0xA65F3E,band,paint=[(1,3,2)])
     # Return laces across the existing five diagonals. Each row rises to
     # follow the ellipsoid tongue, leaving a little room for the crossing.
     for i in range(5):
@@ -216,7 +234,7 @@ def shoe(item):
     quarters = [ring(Vector((x,0,z)),X*a,Y*b,20) for x,z,a,b in
                 [(-63,31,69,42),(-65,39,69,46),(-64,58,72,49),(-65,78,67,48),
                  (-68,99,57,43),(-70,108,52,39)]]
-    parts.loft(leather,quarters+[rim])
+    parts.canopy(leather,quarters+[rim])
     parts.cord(leather,rim,5,6,closed=True)
     parts.cord(0xE79761,ring(heel+Z*3,X*(length*.16),Y*(width*.30),20),2.5,5,closed=True)
     parts.loft(0x302E2C,[rim,ring(heel-Z*12,X*38,Y*28,20),[heel-Z*12]])
@@ -247,7 +265,7 @@ def shoe(item):
                      for i in range(13)]
                    +[Vector((x,-depth*.97,31))])
     toe.append([Vector((132,0,54))])
-    parts.loft(0xF6DFAF,toe)
+    parts.canopy(0xF6DFAF,toe)
     parts.cord(0xCD8354,toe[0],1.5,5)
 
     # Sweep the lightning badge over the curved upper. Keep the mesh close
@@ -255,7 +273,7 @@ def shoe(item):
     def panel(side,x,z):
         rise = max(0,z-58)
         shoulder = width*.47*sqrt(1-((x+2)/(length*.47))**2-(rise/40)**2)
-        return Vector((x,side*(shoulder+1.3),z))
+        return Vector((x,side*(shoulder+2.2),z))
 
     for side in sides:
         # Split both halves at the same two corners on the middle seam.

@@ -46,7 +46,8 @@ def tyre(center):
         (grooves, [(318,20), (314,17), (312,13)]),
         (steel, [(312,13), (310,14.5), (305,13), (304,9), (304,-11), (309,-13)]),
     ]:
-        bike.lathe(material, center, profile, 72, out)
+        paint = [(0,1,6)] if material == honey else []
+        bike.lathe(material, center, profile, 72, out, paint=paint)
 
     # Sweep each lug around the shoulder: its two swept ends and central
     # crest form one rubber block, with a continuous channel to the next.
@@ -109,7 +110,7 @@ def fork():
         bike.lathe(gunmetal, foot, [(19,-7),(21,-4),(21,4),(18,8),(0,8)], 16, side)
         bike.lathe(brass, foot, [(10,7),(10,14),(8,16),(0,16)], 6, side)
         bike.cord(coral, [foot, foot+up*56, crown-up*56+side*40,
-                          crown-up*20+side*36, crown+side*22, crown], (11,15), 10, nose)
+                          crown-up*20+side*36, crown+side*22, crown], (11,15), 10, nose, paint=[(2,3,1)])
         for z in (72,91):
             bike.lathe(ivory, foot+up*z, [(16,0),(16,10)], 12, up)
 
@@ -121,7 +122,7 @@ def fork():
                           pivot+side*18, pivot], 7, 8, nose)
     bike.lathe(steel, crown, [(9,0),(9,58),(13,60),(0,60)], 12, nose)
     bike.lathe(brass, crown, [(8,59),(8,67),(0,67)], 6, nose)
-    bike.lathe(navy, crown, [(17,-7),(22,-5),(22,32),(18,36),(0,36)], 18, up)
+    bike.lathe(navy, crown, [(17,-7),(22,-5),(22,32),(18,36),(0,36)], 18, up,paint=[(1,2,2)])
     bike.lathe(yellow, crown, [(22.6,1),(22.6,8)], 18, up)
 
 
@@ -161,6 +162,11 @@ def saddle():
     # A piped lower cushion nests into the stock elliptical saddle.
     bike.loft(grooves, [[center-Z*28],hoop(51,86,26),hoop(73,114,13)])
     bike.loft(honey, [hoop(73,114,13),hoop(78,122,9),hoop(76,119,6)])
+    # A stitched, slightly crowned cover over the stock 160 × 250 mm
+    # saddle. The piping stays visible below the edge of the hide.
+    bike.canopy(0x512934, [hoop(77,120,7),hoop(82,127,2),hoop(82,127,-4),
+                            hoop(77,120,-10),hoop(66,98,-16),hoop(45,70,-20),
+                            hoop(24,38,-22),[center+Z*23]])
     bike.lathe(steel, center + forward*34, [(24,-48),(24,-33),(19,-30),(0,-30)], 12)
     for side in (-1,1):
         p = center + out*(side*21)
@@ -176,7 +182,7 @@ def cockpit():
     for axis, start, end in ((out,158,240), (-out,20,80)):
         for k in range(7):
             x = start + (end-start)*(k+.5)/7
-            bike.lathe(graphite, bar+axis*x, [(17,-4),(20,-2),(20,2),(17,4)], 10, axis)
+            bike.lathe(graphite, bar+axis*x, [(17,-4),(20,-2),(20,2),(17,4)], 10, axis,paint=[(0,3,1)])
         bike.lathe(brass, bar+axis*end, [(20,-2),(21,2),(18,6),(0,6)], 14, axis)
     hinge = bar+out*143
     bike.lathe(steel, hinge, [(15,-9),(19,-7),(19,7),(15,11)], 12, out)

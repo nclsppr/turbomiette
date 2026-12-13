@@ -34,8 +34,7 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 20))
         app.buttons["Gauche"].press(forDuration: 0.25)
         assertRaceCanvasIsVisible(in: capture("Tours-libres-garage", app: app))
-        tap("pauseButton", in: app)
-        tap("resumeButton", in: app)
+        assertPauseAndResume(in: app)
         app.terminate()
     }
 
@@ -55,8 +54,7 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertFalse(racers["racerHUD-player1"].exists)
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 20))
         steering.press(forDuration: 0.25)
-        tap("pauseButton", in: app)
-        tap("resumeButton", in: app)
+        assertPauseAndResume(in: app)
         app.terminate()
     }
 
@@ -269,8 +267,10 @@ final class TurboMietteUITests: XCTestCase {
             app.buttons["Droite"].press(forDuration: 0.25)
             tap("pauseButton", in: app)
             tap("pauseCameraButton", in: app)
-            XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
+            XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
             tap("resumeButton", in: app)
+            XCTAssertTrue(camera.waitForExistence(timeout: 5), track)
+            XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             XCTAssertFalse(map.exists, track)
             tap("cameraModeButton", in: app)
             XCTAssertEqual(camera.value as? String, "Vue pilote", track)
@@ -851,6 +851,21 @@ final class TurboMietteUITests: XCTestCase {
                 return brightest > 150 && brightest - min(red, green, blue) > 85
             }.count
         }
+    }
+
+    private func assertPauseAndResume(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // Fixed race buttons never need a scroll search. Wait for the actual
+        // hit target once, then check that the menu hands control back.
+        let pause = app.buttons["pauseButton"].firstMatch
+        let resume = app.buttons["resumeButton"].firstMatch
+        let steering = app.buttons["Gauche"].firstMatch
+        XCTAssertTrue(pause.wait(for: \.isHittable, toEqual: true, timeout: 10), "Pause unavailable", file: file, line: line)
+        pause.tap()
+        XCTAssertTrue(resume.wait(for: \.isHittable, toEqual: true, timeout: 10), "Resume unavailable", file: file, line: line)
+        XCTAssertFalse(steering.exists, "Steering exposed behind pause", file: file, line: line)
+        resume.tap()
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(steering.wait(for: \.isHittable, toEqual: true, timeout: 5), "Steering unavailable", file: file, line: line)
     }
 
     private func tap(_ identifier: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

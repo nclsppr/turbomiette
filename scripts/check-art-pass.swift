@@ -79,6 +79,15 @@ import simd
             guard let value = color.usingColorSpace(.sRGB) else { return nil }
             return [Double(value.redComponent), Double(value.greenComponent), Double(value.blueComponent)]
         }
+        func inspectTrails(_ label: String) throws {
+            let parts = Array(effects.root.children)
+            for i in stride(from: 0, to: parts.count, by: 2) where parts[i].isEnabled {
+                let head = parts[i], tail = parts[i + 1]
+                let tip = tail.position + tail.orientation.act([0, tail.scale.y / 2, 0])
+                try require(tail.isEnabled && simd_length(tip - head.position) < 0.00001,
+                            "\(context): \(label) detached the trail in slot \(i / 2)")
+            }
+        }
         func inspect(origin: SIMD3<Float>, tint: UInt32, count: Int, label: String) throws {
             let enabled = effects.root.children.filter(\.isEnabled)
             try require(effects.activeParticleCount == count, "\(context): \(label) did not expose its exact particle count immediately")
@@ -102,6 +111,7 @@ import simd
             }
             try require(effects.root.children.map { ObjectIdentifier($0) } == fixedIDs,
                         "\(context): \(label) allocated/replaced scene entities instead of reusing the pool")
+            try inspectTrails(label)
         }
         let firstOrigin = SIMD3<Float>(4.25, 0.65, -2.8)
         let firstTint: UInt32 = 0x36E8FF
@@ -117,6 +127,19 @@ import simd
         engine.paused = originalPause
         try require(poses(in: effects.root) == firstPose, "\(context): pause changed a fresh burst before its first tick")
         try inspect(origin: firstOrigin, tint: firstTint, count: 8, label: "fresh burst after pause")
+        let first = Array(effects.root.children.prefix(16))
+        let launch = first.map { $0.transform }
+        for _ in 0..<10 {
+            effects.update(engine: engine, cars: [:], dt: dt, reduceMotion: false, conserveEffects: false)
+            try inspectTrails("moving burst")
+        }
+        for i in stride(from: 0, to: first.count, by: 2) {
+            let head = first[i], tail = first[i + 1]
+            try require(head.isEnabled && head.position != firstOrigin && head.scale.x < launch[i].scale.x,
+                        "\(context): spark failed to advance and fade")
+            try require(tail.scale == launch[i + 1].scale && tail.orientation.vector == launch[i + 1].rotation.vector,
+                        "\(context): a live trail changed its emission axis or length")
+        }
         effects.reset()
         try require(effects.activeParticleCount == 0 && effects.root.children.allSatisfy { !$0.isEnabled },
                     "\(context): racing reset left a fresh mesh enabled")
@@ -299,6 +322,16 @@ import simd
                 minimumExposure = min(minimumExposure, value)
             }
             if frames.isMultiple(of: 120) {
+                for racer in engine.racers {
+                    guard let car = world.cars[racer.id] else { throw Failure(description: "\(context): missing car root") }
+                    let visible = (!racer.isEliminated || racer.isFalling) && !(racer.isPlayer && world.effectiveCameraMode == .cockpit)
+                    let recovery = racer.recoveryVisual(at: engine.roundTime, reduceMotion: false)
+                    try require(car.isEnabled == visible && abs(car.scale.x - Float(recovery.modelScale)) < 0.00001,
+                                "\(context): wrong visibility or recovery scale for \(racer.id)")
+                    try require(abs(car.position.x - Float(racer.position.x) * 0.01) < 0.00001
+                                && abs(car.position.z + Float(racer.position.y) * 0.01) < 0.00001,
+                                "\(context): car root left the simulated position for \(racer.id)")
+                }
                 try require(fireworkGroup.children.count == fixedFireworkEntities, "\(context): fireworks allocated extra scene entities")
                 try require(racingGroup.children.count == fixedRacingEntities, "\(context): racing effects allocated extra scene entities")
                 let enabledStars = fireworkGroup.children.filter { $0.name.hasPrefix("Firework star ") && $0.isEnabled }.count

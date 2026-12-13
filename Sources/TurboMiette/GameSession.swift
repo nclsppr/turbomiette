@@ -464,6 +464,7 @@ struct RaceScreen: View {
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 550
+            let covered = session.paused || session.showingSettings
             ZStack {
                 // Measure after expanding the canvas. Measuring the outer safe
                 // area first left black strips below and beside the 3D surface.
@@ -489,6 +490,7 @@ struct RaceScreen: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityLabel(L("Circuit \(session.engine.track.name) en trois dimensions"))
+                .accessibilityHidden(covered)
                 VStack(spacing: 0) {
                     #if os(tvOS)
                     if !session.paused && !session.showingResults { tvHUD }
@@ -512,13 +514,17 @@ struct RaceScreen: View {
                             .accessibilityIdentifier("grandPrixHint")
                     }
                     #if !os(tvOS)
-                    if session.engine.phase == .racing || session.engine.phase == .countdown {
+                    if !covered && (session.engine.phase == .racing || session.engine.phase == .countdown) {
                         controls(metrics: RaceControlMetrics(availableSize: CGSize(
                             width: geometry.size.width - (compact ? 32 : 52),
                             height: geometry.size.height), compact: compact))
                     }
                     #endif
                 }.padding(.horizontal, compact ? 16 : 26).padding(.top, compact ? 9 : 18).padding(.bottom, compact ? 12 : 24)
+                // Preserve the view under the dimmer without exposing its controls
+                // to touch or VoiceOver while the pause menu has focus.
+                .allowsHitTesting(!covered)
+                .accessibilityHidden(covered)
                 if session.engine.phase == .countdown && !session.paused {
                     VStack(spacing: 8) {
                         Text(L(session.lesson == nil ? "ON NE JOUE PAS AVEC LA NOURRITURE." : "CONDUITE GUIDÉE"))
@@ -1211,11 +1217,14 @@ struct KeyboardCapture: NSViewRepresentable {
                     session.keys.removeAll()
                     return event
                 }
+                // Leave navigation and activation keys to the frontmost menu.
+                guard !session.showingSettings else { return event }
+                if [53, 35].contains(event.keyCode) && !event.isARepeat { session.setPaused(!session.paused); return nil }
+                guard !session.paused else { return event }
                 if event.type == .flagsChanged {
                     if event.modifierFlags.contains(.shift) { session.keys.insert(56) } else { session.keys.remove(56) }
                     return event
                 }
-                if [53, 35].contains(event.keyCode) && !event.isARepeat { session.setPaused(!session.paused); return nil }
                 if event.keyCode == 8 && !event.isARepeat { session.toggleCamera(); return nil }
                 if [123,124,0,12,2,49,38,40,45,46].contains(event.keyCode) { session.keys.insert(event.keyCode); return nil }
                 return event

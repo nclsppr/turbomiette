@@ -24,6 +24,32 @@ function badge(ctx, x, y, number, active, passed) {
   } else ctx.fillText(String(number),x,y);
 }
 
+// A fixed notch in the active line shows the legal direction, even in a
+// monochrome view. Use a real segment tangent, never a chord across a bend.
+function chevron(ctx, leg, gates) {
+  let best=0, mark;
+  for (let i=1;i<leg.length;i++) {
+    const [x,y]=leg[i-1], [u,v]=leg[i], cx=(x+u)/2, cy=(y+v)/2;
+    let gap=Infinity;
+    for (const [gx,gy] of gates) gap=Math.min(gap,Math.hypot(cx-gx,cy-gy));
+    if (gap>best) {
+      best=gap;
+      mark={cx,cy,dx:u-x,dy:v-y};
+    }
+  }
+  // Allow 20 for the finish halo, 14 for the outlined notch and 1 clear.
+  if (best<35) return;
+  const {cx,cy,dx,dy}=mark, length=Math.hypot(dx,dy);
+  if (length<12) return;
+  const fx=4*dx/length, fy=4*dy/length;
+  ctx.beginPath();
+  ctx.moveTo(cx-fx+2*fy,cy-fy-2*fx);
+  ctx.lineTo(cx+fx,cy+fy);
+  ctx.lineTo(cx-fx-2*fy,cy-fy+2*fx);
+  ctx.strokeStyle=ink;ctx.lineWidth=10;ctx.stroke();
+  ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.stroke();
+}
+
 // The 11 CSS px inner corner radius spans at most 29 drawing units on
 // the smallest (98 px content) canvas. Keep the full outline inside the arc.
 function placeMarker(ctx, point, player, width, height) {
@@ -44,7 +70,7 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, point;
+  let cachedCourse, cachedFree, cachedTarget, cachedDirection, point;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     canvas.hidden=!visible || !circuit?.route?.length;
@@ -54,18 +80,22 @@ export function makeMinimap(canvas, catalog) {
     // Core resets the checkpoint count on crossing the finish, including the
     // final lap. Don't send a finished driver back to the first gate.
     const next=player.finished ? count+1 : player.eliminated ? -1 : state.nextGate ? state.nextGate-1 : count;
-    // Draw labels and the target ring once per gate, not once per HUD update.
-    if (circuit!==cachedCourse || free!==cachedFree || next!==cachedTarget) {
-      cachedCourse=circuit; cachedFree=free; cachedTarget=next;
+    const direction=!free && !player.missedCheckpoint && !player.falling && !(player.recovery>0);
+    const changed=circuit!==cachedCourse || free!==cachedFree || next!==cachedTarget;
+    if (changed) {
       // The live gate cue owns announcements. Describe this image on focus
       // without notifying assistive technology on every animation frame.
       const objective=player.finished?'Arrivé':player.eliminated?'Abandon':next===count?'Arrivée':'Porte '+(next+1);
       canvas.setAttribute('aria-label','Mini-carte · '+objective);
+    }
+    if (changed || direction!==cachedDirection) {
+      cachedCourse=circuit; cachedFree=free; cachedTarget=next; cachedDirection=direction;
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];
       const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
       const west=Math.min(...xs), east=Math.max(...xs), south=Math.min(...ys), north=Math.max(...ys);
       const scale=Math.min((size-2*pad)/Math.max(east-west,1),(canvas.height-2*pad)/Math.max(north-south,1));
       point=({x,y})=>[(x-(east+west)*.5)*scale+size*.5,((north+south)*.5-y)*scale+canvas.height*.5];
+      const gates=[...circuit.checkpoints,circuit.finish].map(point);
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
       if (!free) {
@@ -74,17 +104,18 @@ export function makeMinimap(canvas, catalog) {
         bg.closePath();bg.stroke();
         // Core splits the exact route at each gate. Older offline engines
         // still show the complete route and the active gate ring.
-        const leg=catalog.minimapLegs?.[circuit.id]?.[next];
+        const leg=catalog.minimapLegs?.[circuit.id]?.[next]?.map(point);
         if (leg) {
           bg.beginPath();
-          leg.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
+          leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
           bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
           bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
+          if (direction) chevron(bg,leg,gates);
         }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
-      circuit.checkpoints.forEach((gate,i)=>badge(bg,...point(gate),i+1,next===i,i<next));
-      badge(bg,...point(circuit.finish),0,next===count,false);
+      for (let i=0;i<count;i++) badge(bg,...gates[i],i+1,next===i,i<next);
+      badge(bg,...gates[count],0,next===count,false);
     }
     ctx.clearRect(0,0,size,canvas.height);ctx.drawImage(backdrop,0,0);
     // Draw the player's cyan arrow last even in a crowded start.

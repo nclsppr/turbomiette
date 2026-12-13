@@ -474,6 +474,23 @@ node web/scripts/bake-light.mjs --check
 node web/scripts/test-contact.mjs
 ```
 
+### Boucan au garage, sens de course et commandes de pause
+
+- La [PR 50](https://github.com/nclsppr/turbomiette/pull/50) sert de référence. Le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49152351241), les [trois navigateurs](https://github.com/nclsppr/turbomiette/actions/runs/49153693113) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49153693248) sont passés. Le [simulateur tvOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49150864803/job/151197193350) a enregistré 28,37 mises à jour par seconde en vue aérienne et 41,92 en vue pilote sur la première période.
+- Sur les baskets, une partie du cuir rentrait dans la semelle. Le [test de géométrie](../web/scripts/test-room-details.mjs) échoue sur le modèle précédent et vérifie désormais les deux chaussures en place. Les [17 motifs](../scripts/studio3d/garage_paint.py) se partagent les trois atlas existants. Regarder les surpiqûres et les perforations des baskets, le flanc du pneu, le damier des pots, la sangle du poste, les manches des outils, la fourche et la selle matelassée. Les trois paires GLB et USDZ concordent sur les positions, normales, coordonnées de texture et indices. La reconstruction isolée des 36 modèles et des 25 textures reproduit les empreintes du manifeste.
+- Le circuit Web passe de 3 731 771 à 3 800 332 octets sur 4 194 304. Les 18 vues fixes des neuf tracés conservent 6 655 appels de dessin par moteur logiciel (WebGL 2 et WebGPU). Elles passent de 12 910 529 à 12 911 297 triangles. Les 23 vues légères gardent 2 069 appels et un maximum de 404 119 triangles. Les 1 800 états de course comparés et les 960 classements à 60 et 4 Hz sont identiques à la référence.
+- Un chevron suit le sens du tronçon actif sur la [minicarte Web](../web/src/minimap.js) et sur [Apple](../Sources/TurboMietteCore/Minimap.swift). Il laisse la place aux numéros et au damier, disparaît en tours libres, en chute, au retour en piste et en cas de porte manquée. Il tient sur 28 des 36 tronçons au format Web et sur 26 au petit format Apple de 100 × 58 points. Les portes, le tracé et la physique restent inchangés.
+- Sur Apple, les bolides, ombres et effets regroupent les changements de position, d’échelle et d’orientation. Avec des doublures instrumentées sous Linux, 30 secondes de démo à 60 Hz en vue aérienne sur la cuisine passent de 179 728 à 70 359 écritures de transformation. Les 5 544 000 états d’entités comparés concordent. Mesurer le gain réel sous RealityKit. Le [contrôle tvOS](../scripts/check-tv-simulator.py) distingue désormais le démarrage de deux périodes en course d’environ dix secondes chacune, pour chaque caméra.
+- Le [chrono sur iOS 27.0 de la PR 49](https://github.com/nclsppr/turbomiette/actions/runs/49144515166/job/151176923235) échoue avant l’envoi du toucher sur « On reprend ». XCTest a trouvé le bouton puis lancé deux recherches successives. Le journal ne permet pas de conclure à un plantage. Le [parcours](../Tests/TurboMietteUITests/TurboMietteUITests.swift) attend directement les boutons interactifs et vérifie la disparition de la direction pendant la pause puis son retour après la reprise. Les commandes de course en arrière-plan quittent aussi le parcours VoiceOver. Vérifier sous Xcode, puis sur appareil avec VoiceOver, le clavier Mac, la Siri Remote et la manette.
+
+```sh
+node scripts/studio3d/inspect.mjs lacets cuir talon semelle languette damier peinture outillage garage transistor email embouts poignees guidon selle rayons fourche cyclisme
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-room-details.mjs
+node web/scripts/test-minimap.mjs
+python3 scripts/test-tv-simulator.py
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

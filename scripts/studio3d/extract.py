@@ -84,7 +84,7 @@ for obj in sorted(bpy.context.scene.objects, key=lambda ob: ob.name):
                 u,v = canopy.data[corner].uv
                 if u >= 1:
                     assert (kind == 'Soft' or (asset == 'fir' and kind == 'Metal')
-                            or (asset in ('sandbox','picnic','skates','croissant','tartine', 'breakfast-details') and kind == 'Enamel')
+                            or (asset in ('sandbox','picnic','skates','croissant','tartine','breakfast-details','garage') and kind == 'Enamel')
                             or (part == 'Head' and kind in ('Enamel','Metal')))
                     swatch = (color, u-1, v)
             corners.append((*y_up(pos), *y_up(n), swatch))
