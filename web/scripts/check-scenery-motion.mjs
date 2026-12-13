@@ -10,9 +10,43 @@ const pivots={
   'park-edge':['BreezeB','PinwheelA','PinwheelB'],
   'forest-grove':['BreezeA','Owl'],
   'forest-edge':['BreezeB'],
+  pond:['Skaters'],
   'winter-cottage':['LightsA','LightsB'],
   'winter-edge':['LightsA','LightsB','Rabbit','Mitten']
 };
+
+// The skaters make a full turn around the centre of the ice. Check the
+// swept disk, including the scarf and tail, on the decoded production GLB.
+function checkSkaters(root,joint,update) {
+  root.updateMatrixWorld(true);
+  const point=new T.Vector3(), contact=new Set();
+  let draws=0;
+  joint.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    draws++;
+    const positions=mesh.geometry.attributes.position;
+    for(let i=0;i<positions.count;i++) {
+      const {x,y,z}=point.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
+      const radius=Math.hypot(x,z);
+      assert.ok(radius<.33 && y>=.0013 && y<.33,'skater outside the pond');
+      if(y<=.0015) {
+        assert.ok(Math.abs(radius-.115)<.005,'blade misses the skate marks');
+        contact.add(Math.sign(x));
+      }
+    }
+  });
+  assert.equal(draws,1);
+  assert.deepEqual(contact,new Set([-1,1]),'one blade on the ice per toy');
+  let last=0;
+  for(let i=1;i<=100;i++) {
+    update(.1,false,false,null);
+    const arc=joint.rotation.y;
+    assert.ok(arc>last+.05 && arc<last+.075,'irregular push');
+    last=arc;
+  }
+  assert.ok(Math.abs(last-2*Math.PI)<1e-6,'one turn in ten seconds');
+  update(0,true,false,null);
+}
 
 // Test the same compressed GLBs that ship. A model can be structurally valid
 // and still have a hinge stripped by an optimiser or shared bulb materials.
@@ -29,6 +63,7 @@ export function checkMotion(root,id,checkClearance) {
     if(name.startsWith('Lights'))lamps.push(mesh.material);
     else joints.push(node);
   }
+  if(id==='pond')checkSkaters(root,joints[0],update);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
   for(let i=1;i<=38;i++){

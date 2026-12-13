@@ -52,6 +52,8 @@ function project(scene,tile,[dx,dy,dz]) {
   // Gates move between the main route and the three special stages.
   const gateColours=new Set([0xfff035,0x00dcec,0xff329b,0x323441,0xf4fbff]);
   function visit(n) {
+    // The skaters leave their initial positions. Only bake the fixed bank.
+    if(n.name==='LiveSkaters')return;
     if(/^(Zone_(Surroundings|FlatArt|RouteGuide)|CockpitEnclosure|FirstPersonRoomEnclosure|Studio.*(Base|Ground|Apron))/.test(n.name))return;
     if(n.isMesh && !n.material.transparent && (n.material.map||!gateColours.has(n.material.color.getHex()))){
       const {attributes:{position:p},index}=n.geometry;

@@ -504,6 +504,7 @@ private final class SceneryMotion {
         case breezeA = "LiveBreezeA", breezeB = "LiveBreezeB"
         case wheelA = "LivePinwheelA", wheelB = "LivePinwheelB"
         case owl = "LiveOwl", bird = "LiveBird", rabbit = "LiveRabbit", mitten = "LiveMitten"
+        case skaters = "LiveSkaters"
         case curtainA = "LiveCurtainA", curtainB = "LiveCurtainB"
         case mobile = "LiveMobile", towel = "LiveTowel", needle = "LiveNeedle"
     }
@@ -619,6 +620,9 @@ private final class SceneryMotion {
                 turn = simd_quatf(angle: 0.22 * sin(1.29 * t), axis: y)
             case .mitten:
                 turn = simd_quatf(angle: 0.16 * sin(2.27 * t), axis: arm)
+            case .skaters:
+                let arc = Float.pi * t / 5
+                turn = simd_quatf(angle: arc + 0.08 * sin(2 * arc), axis: y)
             case .curtainA, .curtainB:
                 guard cockpit else { continue }
                 let breeze = part.joint == .curtainA ? breezeA : breezeB

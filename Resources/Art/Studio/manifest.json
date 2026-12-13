@@ -268,20 +268,21 @@
     "triangles": 11892
   },
   "pond-color.png": {
-    "web": "6bd9e97328cc431afc4e22461172d193a5e0e9ee61b6fcc910c1822f9b5e918b",
-    "apple": "6bd9e97328cc431afc4e22461172d193a5e0e9ee61b6fcc910c1822f9b5e918b"
+    "web": "b9d8018446ef65cfc8fc72848a7ea55a8f406ee4aa842d56bbb1c09323ea6c81",
+    "apple": "b9d8018446ef65cfc8fc72848a7ea55a8f406ee4aa842d56bbb1c09323ea6c81"
   },
   "pond-normal.jpg": {
-    "web": "8458bdaba0b0086b39b609633a23ec6feab3824b31023135098640a178b14955",
-    "apple": "8458bdaba0b0086b39b609633a23ec6feab3824b31023135098640a178b14955"
+    "web": "84dfe72ae8f0c4cde2abf5a630af129259c1369cca3f36accb083b67a34b9fe4",
+    "apple": "84dfe72ae8f0c4cde2abf5a630af129259c1369cca3f36accb083b67a34b9fe4"
   },
   "pond.glb": {
-    "web": "7a4ffa6fb0f4de50dcb76b649e40bddab7984741f61c73e3d377ff7d547ed79c",
-    "apple": "2a1a67c10b067f609ab4bbdb9c1944147d873e78a31a77e57e4869b3ddca3091",
+    "web": "1875ad0638bc8907006095734eff09c0a4975dfc1a95abe344c2c52091a0afcc",
+    "apple": "287d03358f3a33ddd8c81c548865e6f86f8d56af1476c05779ff22669ba9cda3",
     "pivots": [
-      "Body"
+      "Body",
+      "LiveSkaters"
     ],
-    "triangles": 4451
+    "triangles": 16309
   },
   "prune.glb": {
     "web": "85d30667e7218b5978b75dbb2b885151e4eaad54f847c5b11ccf0a37f7fbbfed",

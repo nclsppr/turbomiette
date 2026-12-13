@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, ring
+from skaters import skaters
 
 pond = Set('pond')
 rng = Random(201224)
@@ -89,4 +90,5 @@ for stone in [(.20,52,61,68,slate), (.33,60,37,48,granite),
     boulder(*stone)
 for tuft in [(.41,2,.81), (.95,4,1.12), (1.47,2,.89), (3.24,2,.61), (5.33,3,.84)]:
     rushes(*tuft)
+skaters(pond)
 pond.save()
