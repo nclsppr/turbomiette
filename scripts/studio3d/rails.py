@@ -1,22 +1,23 @@
-"""Snap-on trim for ten yellow rails and a knitted cardigan for Dodo Rodéo.
+"""Dodo Rodéo rail fittings, knitted cardigan and bedroom furniture.
 Build with blender -b --factory-startup --threads 2 --python scripts/studio3d/rails.py
-One mesh, absolute Blender XY coordinates, one enamel batch in each export.
+Absolute Blender XY coordinates, one enamel batch in each export.
 """
 import json
 from math import cos, sin, tau, radians
-import os
+import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
 
-OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'rails'
-OUT.mkdir(exist_ok=True, parents=True)
+sys.path.insert(0, str(Path(__file__).parent))
+from outdoor_mesh import Set
+from bedtime import furnish
+
 room = json.loads(Path(__file__).with_name('placements.json').read_text())['unicorn-bedroom']
 rails = [item for item in room if item['kind'] == 'bedRail']
 assert len(rails) == 10
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.context.preferences.filepaths.save_version = 0
+furniture = Set('rails')
 
 CORE = 800
 # BedroomArt.makeRail uses 8 scene units per metre. The centre of each
@@ -300,4 +301,5 @@ assert 0 < len(mesh.loop_triangles)-rail_triangles <= 4000
 assert all(t.area>1e-14 for t in mesh.loop_triangles)
 print('rails:', len(rails), 'tubes,', rail_triangles, 'fitting triangles,',
       len(mesh.loop_triangles)-rail_triangles, 'cardigan triangles')
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'rails.blend'))
+furnish(furniture, room)
+furniture.save()
