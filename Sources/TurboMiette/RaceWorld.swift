@@ -737,6 +737,12 @@ struct RaceRealityView: View {
         #if !os(tvOS)
         .realityViewCameraControls(.none)
         #endif
+        .background {
+            if !session.supportsCockpit, OutdoorArt.Setting(rawValue: session.engine.track.id) == nil {
+                RadialGradient(colors: [Color(hex: 0x122961), Color(hex: 0x050D2B)],
+                               center: .center, startRadius: 0, endRadius: 640)
+            }
+        }
         .id(session.id)
     }
 }

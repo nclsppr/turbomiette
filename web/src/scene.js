@@ -12,7 +12,7 @@ import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { lighting } from './light-rig.js';
-import { addFloorLight } from './floor-light.js';
+import { addFloorLight, duelSurround } from './floor-light.js';
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -384,6 +384,7 @@ export async function makeRaceRenderer(canvas) {
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile),
       effects:raceEffects(scene,perspective,state,circuit,lightProfile),course,
+      surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     overview.resetHeight();
@@ -454,6 +455,7 @@ export async function makeRaceRenderer(canvas) {
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
     overview.follow(c, aspect, dt, reduced, driverView, state.duel ? state.racers : null);
+    current.surround?.(c,overview);
     if (driverView) {
       perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }

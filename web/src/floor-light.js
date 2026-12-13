@@ -33,3 +33,53 @@ export function addFloorLight(root,id,map,low) {
   surface.renderOrder=-2;
   root.add(surface);
 }
+
+// The kitchen floor extends past both tables. Use the slabs under the
+// actual rooms, not the playable rectangles or the cockpit enclosures.
+// [left, right, south, north, underside], in Three.js world units.
+const slabs = {
+  breakfast: [-9.6,28.8,-9.2,25.6,-6.07],
+  'unicorn-bedroom': [-.16,27.36,-.16,30.56,-.2],
+  'garage-workshop': [0,30.4,0,36.8,-.41]
+};
+
+// A hollow surround for the moment a shared camera sees outside the room.
+// Colour stops soften the contact shadow. No texture, light or shadow pass.
+export function duelSurround(scene,id) {
+  if (!slabs[id]) return;
+  const [left,right,south,north,y]=slabs[id];
+  const stops = [[.01,0x030922],[.55,0x040c29],[1,0x071033],[2.1,0x0e204e],
+    [4,0x122961],[9,0x0e204f],[20,0x081339],[36,0x050d2b]];
+  const steps=6, count=4*(steps+1), points=[], colors=[], indices=[];
+  for (const [radius,hex] of stops) {
+    const color=new T.Color(hex);
+    const base=points.length/3;
+    for(let corner=0;corner<4;corner++){
+      const x=corner===0 || corner===3 ? right-.45 : left+.45;
+      const z=corner<2 ? -north+.45 : -south-.45;
+      for(let n=0;n<=steps;n++){
+        const angle=(corner+n/steps)*Math.PI/2;
+        points.push(x+radius*Math.cos(angle),y,z-radius*Math.sin(angle));
+        colors.push(color.r,color.g,color.b);
+      }
+    }
+    if (base) for(let n=0;n<count;n++){
+      const a=base+n,b=base+(n+1)%count;
+      indices.push(a-count,a,b,a-count,b,b-count);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  const rim=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+  rim.name='Diorama surround';
+  scene.background.setHex(stops.at(-1)[1]);
+  scene.add(rim);
+  return (c,view)=>{
+    const center=-c.z+(view.deck-y)*Math.tan(Math.PI/12);
+    const tilt=Math.cos(Math.PI/12);
+    rim.visible=c.x+view.left<left+.5 || c.x+view.right>right-.5 ||
+      center+view.top/tilt>north-.5 || center+view.bottom/tilt<south+.5;
+  };
+}

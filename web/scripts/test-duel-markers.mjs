@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene} from 'three/webgpu';
+import {duelSurround} from '../src/floor-light.js';
+import {Scene,Color} from 'three/webgpu';
 import {createEngine} from '../src/engine.js';
 import {OverviewCamera} from '../src/race-camera.js';
 
@@ -92,3 +93,34 @@ for (const track of engine.catalog.tracks) {
   assert.equal(camera.duelSpan,state.camera.height);
 }
 console.log('Six duel cameras, labels, headings, touch controls and recovery passed.');
+
+// The floor slabs are larger than the routes. Check the underside and
+// contact contour against the actual authored boxes in the shipped GLBs.
+for(const {id} of engine.catalog.tracks) {
+  const scene=new Scene();
+  scene.background=new Color();
+  const show=duelSurround(scene,id);
+  if (!['breakfast','unicorn-bedroom','garage-workshop'].includes(id)) {
+    assert(!show && scene.children.length===0);
+    continue;
+  }
+  const path=new URL('../public/models/tracks/'+id+'.glb',import.meta.url);
+  const bytes=await readFile(path);
+  const doc=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+  const slab=doc.nodes.find(n=>n.scale?.[0]>20 && n.scale[2]>20 &&
+    n.scale[1]<1 && n.translation?.[1]<0);
+  const [x,y,z]=slab.translation, [w,h,d]=slab.scale;
+  const rim=scene.getObjectByName('Diorama surround');
+  const vertices=rim.geometry.getAttribute('position');
+  for(let i=0;i<vertices.count;i++){
+    assert(Math.abs(vertices.getY(i)-(y-h/2))<.02);
+    assert(Math.abs(vertices.getX(i)-x)>=w/2-.46 || Math.abs(vertices.getZ(i)-z)>=d/2-.46);
+  }
+  assert(!rim.material.map && rim.geometry.index.count/3<=400 && !rim.castShadow);
+  const view={deck:y,left:-6,right:6,top:4.2,bottom:-4.2};
+  show({x,z},view); assert(!rim.visible);
+  show({x:x+w/2,z},view); assert(rim.visible);
+  show({x,z:z-d/2},view); assert(rim.visible);
+  show({x,z},view); assert(!rim.visible);
+}
+console.log('Three diorama surrounds match the floors and stay out of close shots.');
