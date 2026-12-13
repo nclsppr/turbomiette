@@ -91,7 +91,20 @@ function arch(parent,index,span,color,light) {
   }
   const curve=new T.QuadraticBezierCurve3(
     new T.Vector3(0,1.2,-span-.064),new T.Vector3(0,1.81,0),new T.Vector3(0,1.2,span+.064));
-  add(new T.TubeGeometry(curve,24,.081,8,false),0,0,0,color);
+  const tube=new T.TubeGeometry(curve,24,.081,8,false);
+  if (index===3) {
+    // Six dark bands distinguish the finish from gate 1, even when the
+    // tube hides the floor checks. Split only the existing triangle indices.
+    // bakePaint reunites both finishes in a single draw with sharp edges.
+    const dark=[],yellow=[],row=tube.index.count/tube.parameters.tubularSegments;
+    for (let i=0;i<tube.parameters.tubularSegments;i++) {
+      const indices=i%4===1 || i%4===2 ? dark : yellow;
+      indices.push(...tube.index.array.subarray(i*row,(i+1)*row));
+    }
+    add(new T.BufferGeometry().copy(tube).setIndex(dark),0,0,0,ink);
+    tube.setIndex(yellow);
+  }
+  add(tube,0,0,0,color);
   for(let j=0;j<12;j++) for(let i=0;i<2;i++) {
     box((i-.5)*.084,.014,(j-5.5)*span/6,.084,.008,span/6,
       (i+j)%2?white:index===3?ink:color);

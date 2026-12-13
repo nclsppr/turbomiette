@@ -71,11 +71,21 @@ En mouvement réduit, les têtes, le volant et la suspension reviennent au repos
 
 Sur le Web, le regroupement des peintures détache les conteneurs anonymes qu’il a vidés. Le test applique le braquage, la suspension et les feux sur les huit voitures avec et sans équipage Studio. Il compare les maillages et les matrices avec ceux de la hiérarchie complète. Les huit assemblages Studio totalisent 273 nœuds contre 778 auparavant, et les huit versions de secours 212 contre 809. La fréquence d’affichage sur appareil reste à mesurer.
 
+## Raccords du ruban sur les neuf tracés
+
+À l’intérieur de certains virages, les bords des deux segments se croisaient en X. À l’extérieur, un espace de plusieurs voitures séparait les bandes. [Le découpage partagé](../Sources/TurboMietteCore/RouteTape.swift) joint maintenant les deux morceaux sur la bissectrice du virage. La coupe tient compte de la longueur disponible entre deux virages serrés, en particulier dans le bac à sable. Les interruptions devant les trous, les obstacles, les surfaces à risque et les fortes marches sont conservées. Le tracé de course et les portes ne changent pas.
+
+- Les [tests Swift](../Tests/TurboMietteCoreTests/RouteTapeTests.swift) vérifient la fermeture du tour sur sol nu, la largeur des coupes, le rythme des couleurs et la séparation des bandes sur les neuf décors. Sur les tracés du jeu, le nombre de paires de morceaux qui se chevauchent passe de 319 à zéro, hors flèches.
+- Pour les six classiques Web, le ruban est déjà inclus dans le GLB. Cette passe Linux remplace les deux maillages de couleur concernés par circuit à partir des sommets Swift, y compris la découpe sur les coutures du lit. Elle conserve les autres objets. Pour régénérer la salle complète sur macOS, utiliser `bash scripts/export-web-models.sh`. Le [test Web](../web/scripts/test-stage-ribbon.mjs) contrôle directement l’absence de croisements dans les triangles décodés. Une tolérance de 0,001 unité de scène absorbe la quantification.
+- En local sur Chromium logiciel, les 23 vues du profil léger conservent leurs 2 264 appels de dessin. La comparaison des états de course avant et après sur 1 800 images des neuf tracés et des six duels retrouve les mêmes positions, caméras, portes et résultats. Seule la géométrie décorative du ruban des spéciales est exclue de cette comparaison.
+
 ## Balisage des trois spéciales
 
 Les découpes du ruban jaune et cobalt et les cartes en papier viennent de `RouteTape.swift`. Apple les lit directement. Le navigateur demande les sommets à la première ouverture de chaque spéciale. Il remplace seulement les encres des cartes d’origine et assemble le tout en un maillage. Les obstacles et les zones à conserver visibles, dont la planche, la racine et la glace, interrompent le ruban. Un ancien moteur en cache garde le guidage simplifié. Les portes restent à leurs coordonnées de course.
 
 `npm --prefix web test` contrôle les trois tracés sur les vrais modèles, la direction des flèches, les portes et les feux des huit équipages. La qualification des deux vues vérifie également les performances des trois spéciales.
+
+L’arche d’arrivée des spéciales Web porte six bandes anthracite sur fond jaune. Elle se distingue de la porte 1 même quand le tube masque le damier au sol. Les deux couleurs partagent les 1 680 triangles du modèle et un seul appel de dessin par arche. Le [contrôle des portes](../web/scripts/test-gate-art.mjs) échantillonne les 24 sections depuis le dessus dans les deux profils de rendu.
 
 ## Se repérer en course
 
