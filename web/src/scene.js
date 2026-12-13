@@ -12,6 +12,7 @@ import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
+import { tightenTrackBounds } from './track-culling.js';
 import { lighting } from './light-rig.js';
 import { addFloorLight, duelSurround } from './floor-light.js';
 import * as T from 'three/webgpu';
@@ -337,6 +338,7 @@ export async function makeRaceRenderer(canvas) {
       if (/^zone(flatart|routeguide|surroundings)/.test(key(node))) node.traverse(child => { if (child.isMesh) child.castShadow = false; });
     });
     scene.add(track);
+    tightenTrackBounds(track);
     const cars = new Map();
     const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
     const markers = rescueTemplate(rescueMaps);

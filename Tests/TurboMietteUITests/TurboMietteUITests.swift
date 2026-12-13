@@ -234,7 +234,11 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertEqual(camera.value as? String, "Vue pilote", track)
             XCTAssertTrue(map.exists, track)
             XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 8))
-            assertRaceCanvasIsVisible(in: capture("Cockpit-\(track)", app: app))
+            let first = capture("Cockpit-\(track)", app: app)
+            assertRaceCanvasIsVisible(in: first)
+            #if os(iOS) && targetEnvironment(simulator)
+            try assertCockpitInstruments(in: first, track: track)
+            #endif
             print("TM_COCKPIT track=\(track) step=switch")
             app.buttons["Droite"].press(forDuration: 0.25)
             tap("pauseButton", in: app)
@@ -705,6 +709,48 @@ final class TurboMietteUITests: XCTestCase {
         if let otherBefore, let otherAfter { print("TM_TURBO_PEER player=1 before=\(otherBefore) afterPress=\(otherAfter)") }
     }
 
+    // A landscape iPhone screenshot can store its pixels rotated, with an EXIF orientation.
+    private func uprightThumbnail(_ screenshot: XCUIScreenshot, maxSize: Int) throws -> CGImage {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil))
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: maxSize]
+        return try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
+    }
+
+    #if os(iOS) && targetEnvironment(simulator)
+    private func assertCockpitInstruments(in first: XCUIScreenshot, track: String) throws {
+        // This journey starts with Lola. Other display layouts have different projections.
+        let raw = try XCTUnwrap(first.image.cgImage)
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              max(raw.width, raw.height) == 2622, min(raw.width, raw.height) == 1206 else {
+            print("TM_INSTRUMENTS track=\(track) unsupported=\(raw.width)x\(raw.height)")
+            return
+        }
+        // Always keep the original attachment. Recheck the same running scene
+        // only if it looked incomplete, without replacing or duplicating evidence.
+        for sample in 1...3 {
+            if sample > 1 { Thread.sleep(forTimeInterval: 0.25) }
+            let image = try uprightThumbnail(sample == 1 ? first : XCUIScreen.main.screenshot(), maxSize: 656)
+            let width = image.width, height = image.height
+            var rgba = [UInt8](repeating: 0, count: width * height * 4)
+            let reading = try rgba.withUnsafeMutableBytes { pixels in
+                let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return try XCTUnwrap(CockpitReadability(rgba: UnsafeRawBufferPointer(pixels), width: width, height: height))
+            }
+            print("TM_INSTRUMENTS track=\(track) sample=\(sample) dial=\(reading.dial) rim=\(reading.rim)")
+            if reading.complete {
+                if sample > 1 { print("TM_INSTRUMENTS track=\(track) recovered=\(sample)") }
+                return
+            }
+        }
+        XCTFail("\(track): cockpit dial or steering rim missing across three consecutive samples")
+    }
+    #endif
+
     /// Sample the gauge itself at a fixed width, independent of the screen's scale factor.
     private func renderedTurboWidth(_ gauge: XCUIElement, phase: String) throws -> Int {
         let screenshot = gauge.screenshot()
@@ -712,12 +758,7 @@ final class TurboMietteUITests: XCTestCase {
         attachment.name = "\(gauge.identifier)-\(phase)"
         attachment.lifetime = .keepAlways
         add(attachment)
-        // A landscape iPhone screenshot can store its pixels rotated, with an EXIF orientation.
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil))
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                        kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: 200]
-        let image = try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
+        let image = try uprightThumbnail(screenshot, maxSize: 200)
         // The colored fill is saturated. The empty track, percentage and 20% marker are neutral.
         let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 3 / 4, width: image.width, height: 1)))
         let width = 100

@@ -181,7 +181,33 @@ En local, sur trois chargements par variante avec les mêmes 64 URL et une laten
 
 La carte de départ reprend l’illustration du circuit ou de la spéciale et le ou les pilotes de la manche. Les chronos et les commandes attendent la grille. Pause reste disponible. Le [contrôle des interruptions](../web/scripts/qualify-resilience.mjs) ralentit la deuxième manche, vérifie la carte et demande une pause avant le décompte. Les essais locaux couvrent aussi six formats en français et en anglais sous Chromium et WebKit Linux.
 
-Pour la suite, examiner les détails du bord du bac à sable et les raccords des matériaux en vue pilote dans les trois spéciales. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
+### Les instruments au volant et les appuis brefs
+
+Sur quatre des 24 captures historiques du simulateur iPhone 18 Pro, le cadran ou la jante du volant était incomplet. Le contrôle du centre de l’écran ne couvrait pas les instruments. La cause exacte de ces disparitions reste à confirmer sur appareil.
+
+La planche de bord Apple regroupe le cadran, son cerclage, ses graduations et les logements des voyants dans un maillage de 2 528 triangles. Les 1 600 triangles du volant suivent un seul pivot. Le moyeu et les branches le suivent en virage. L’aiguille et les six voyants gardent leur mouvement indépendant. Les autres équipages conservent leur peinture et leurs accessoires. Les GLB actuels du Web conservent leurs pivots. Le script d’export Apple utilise la nouvelle géométrie lors de la prochaine génération des GLB.
+
+Le contrôle iOS des six circuits conserve la première capture. Sur le simulateur en 2 622 × 1 206, il normalise l’orientation et mesure le fond du cadran et le sommet de la jante. Si l’un manque, il examine deux autres images de la même course. Les lectures sont consignées sous `TM_INSTRUMENTS`. Trois lectures incomplètes font échouer le test. Le contrôle Swift ci-dessous vérifie les maillages, leurs normales, leurs UV et la projection des instruments à 27 angles de braquage, avec deux témoins auxquels il manque une pièce. Il fonctionne sans RealityKit.
+
+```bash
+mkdir -p .build
+swiftc -parse-as-library Sources/TurboMiette/CockpitGeometry.swift \
+  Tests/TurboMietteUITests/CockpitReadability.swift \
+  scripts/check-cockpit-geometry.swift -o .build/check-cockpit
+.build/check-cockpit
+```
+
+La [leçon en anglais sur iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49055459610/job/150894305359) est restée à la première consigne après un appui de 180 ms. L’ancien code ne lisait les touches qu’à la mise à jour de la scène. Le coach observe aussi le début d’un appui gauche, droite ou frein pendant la course. Un geste entre deux images peut ainsi valider la consigne sans conserver une commande après le relâchement. La consigne de direction reste visible pendant une chute. Comme sur le Web, un geste de direction reste reconnu pendant cet intervalle. Le frein attend le retour en piste. Le turbo, les portes et le tour exigent toujours leur effet dans le jeu. [Le contrôle de carrière](../scripts/check-local-career.swift) couvre les appuis brefs, le maintien du bouton et le refus d’un turbo non déclenché.
+
+### Les jouets du bac à sable et la visibilité des décors
+
+Dans **Pelle Position** et **Seau express**, un crabe et une baleine en relief se partagent les deux faces du seau. Une vague relie les voiliers. Des fenêtres cintrées, des briques et deux étoiles de mer complètent le château. Les grains de sable utilisent moins de facettes. Les deux exports du lot `sandbox` comptent chacun 23 664 triangles. Le script Blender contrôle les sommets par rapport aux trois obstacles du catalogue. Pour les gros plans, lancer `node scripts/studio3d/inspect.mjs crabe baleine plage amer voilier mousse chateau cour`.
+
+Sur le Web, la sphère qui entoure un groupe d’objets peut recouvrir la piste alors qu’aucun objet n’est visible. Le [contrôle de visibilité](../web/src/track-culling.js) examine alors les boîtes de chaque exemplaire, indépendamment pour chaque caméra et chaque ombre. Les éléments mobiles gardent le comportement de Three.js. Le [test](../web/scripts/test-track-culling.mjs) parcourt les six circuits compressés.
+
+Sur les 23 vues Web légères, l’optimisation seule a conservé les pixels et la pose du pilote par rapport à `f3326d4`. En incluant les nouveaux jouets, le total passe de 2 775 à 2 543 appels de dessin et de 4 900 910 à 4 450 393 triangles. Les maxima passent de 250 à 230 appels et de 424 200 à 399 017 triangles. Ces comptages sur images fixes ne mesurent ni les images par seconde ni le temps de chargement. Le [dernier test Safari avant cette passe](https://github.com/nclsppr/turbomiette/actions/runs/49056426396) a relevé 26 s du clic à la grille et 40,3 images/s. Répéter les mesures sur le même matériel avant de conclure.
+
+Pour la suite, comparer les relevés de `TM_INSTRUMENTS` aux captures des deux versions d’iOS et examiner les raccords des matériaux dans les trois spéciales. Vérifier le duel à fort écart sur iPhone avec les commandes tactiles et sur Apple TV à distance du canapé. Sur appareil Apple, vérifier le tableau de bord en virage, les repères à distance du téléviseur, les changements de pièce et le coût des reflets avec quatre véhicules. Conserver les tracés, les portes et la physique de Core.
 
 ## Reproduire les exports
 

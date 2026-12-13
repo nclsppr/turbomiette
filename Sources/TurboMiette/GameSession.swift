@@ -68,9 +68,15 @@ final class GameSession: ObservableObject {
     @Published private(set) var cameraMode: RaceCameraMode
     var supportsCockpit: Bool { engine.racers.filter(\.isHuman).count == 1 }
     @Published var message = ""
-    var steerLeft = false
-    var steerRight = false
-    var braking = false
+    var steerLeft = false {
+        didSet { if steerLeft && !oldValue && !steerRight { lessonPress(RaceInput(steering: 1)) } }
+    }
+    var steerRight = false {
+        didSet { if steerRight && !oldValue && !steerLeft { lessonPress(RaceInput(steering: -1)) } }
+    }
+    var braking = false {
+        didSet { if braking && !oldValue { lessonPress(RaceInput(brake: true)) } }
+    }
     var boosting = false
     var secondLeft = false
     var secondRight = false
@@ -256,6 +262,14 @@ final class GameSession: ObservableObject {
         revision += 1
     }
 
+    // Report a short tap to the coach without latching a steering or braking
+    // command into the next physics update. Held keys and pads use tick(dt:).
+    private func lessonPress(_ input: RaceInput) {
+        guard lesson != nil, !isStopped, sceneActive, !paused,
+              engine.phase == .racing, let player = engine.player else { return }
+        if lesson?.observeControl(input, player: player) == true { revision += 1 }
+    }
+
     func clearInput() {
         keys.removeAll()
         brakeInputs[0] = false
@@ -316,7 +330,7 @@ final class GameSession: ObservableObject {
         if EnduranceProfile.enabled { EnduranceProfile.shared.frame(dt: rawDT, engine: engine) }
         if demo { engine.updateDemo(dt: dt) }
         else { engine.update(dt: dt, input: input, secondInput: second) }
-        if lesson?.complete == false, engine.phase == .racing, let player = engine.player, !player.isFalling {
+        if lesson?.complete == false, engine.phase == .racing, let player = engine.player {
             lesson?.observe(input, player: player)
         }
         if showingResults && recordedRound != engine.roundNumber {
