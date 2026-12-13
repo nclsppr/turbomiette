@@ -1,6 +1,7 @@
 """Willow picnic hamper. Blender +Y points up the map, pivot at picnic-basket."""
 from math import cos, sin, tau, pi
 from pathlib import Path
+import json
 import runpy
 
 from mathutils import Vector
@@ -44,9 +45,10 @@ for i in range(10):
     inner = list(outline(z,-4))
     scene.cord(rush[i%5],[p+(p-inner[j])*(-1)**(j+i) for j,p in enumerate(strand)],
                (11.4,6),6,closed=True)
+# Each upright is straight. Two rings suffice between the rims.
 for j in range(0,56,2):
     scene.cord(willow if j%6 else rush[1],
-               [list(outline(z,4))[j] for z in (7,55,110,170,219)],
+               [list(outline(z,4))[j] for z in (7,219)],
                (7,10),6,normal=list(outline(0,1))[j]-list(outline(0))[j])
 for z,r,mat in [(9,9,mahogany),(17,5,willow),(209,7,mahogany),(220,11,rush[2])]:
     scene.cord(mat,list(outline(z,3)),r,7,closed=True)
@@ -97,6 +99,114 @@ for side in (-1,1):
     scene.cord(shadow,[(side*9,-187,150),(side*27,-190,138),
                        (side*47,-190,111),(side*67,-185,88)],(14,3.8),7,X)
 scene.bead(linen,(0,-197,155),(17,12,22),12,7)
+
+
+# Embroidered felt follows the basket's flare. Coordinates in the cutter's
+# plane run left to right and bottom to top when seen from the driving line.
+teal, leaf, honey = 0x07595C, 0x45AD76, 0xFFB21A
+cocoa, cream, berry = 0x391E2E, 0xFFF4CF, 0xEC1944
+
+
+def ellipse(x, y, a, b, angle=0, count=10):
+    u, v = cos(angle), sin(angle)
+    return [(x+a*u*cos(t)-b*v*sin(t), y+a*v*cos(t)+b*u*sin(t)) for t in angles(count)]
+
+
+def patch(point, mat, outline, depth, thickness=0):
+    # A narrow rolled edge for cut-out shapes and a flat embroidered face.
+    # Counter-clockwise when viewed from outside, including mirrored pieces.
+    assert sum(x*v-y*u for (x,y),(u,v) in zip(outline,outline[1:]+outline[:1])) > 0
+    front = [point(x,y,depth) for x,y in outline]
+    if thickness:
+        cx, cy = [sum(a)/len(a) for a in zip(*outline)]
+        scene.loft(mat, [[point(x,y,depth-thickness) for x,y in outline],
+                         [point(cx+1.04*(x-cx),cy+1.04*(y-cy),depth-1.3) for x,y in outline],
+                         front])
+    scene.tile(mat,front)
+
+
+def panel(normal, x, z):
+    right = Z.cross(normal)
+    radius, flare = (213,.16) if normal.x else (143,.115)
+
+    def point(a,b,d):
+        return right*(x+a)+Z*(z+b)+normal*(radius+flare*(z+b)+d)
+
+    return point
+
+
+# A cub with stitched triangular ears above a cream bib, just below the stud.
+def fox(p):
+    half = [(0,-45),(28,-42),(57,-32),(77,-17),(88,-1),(76,11),(69,22),
+            (77,48),(77,67),(73,74),(65,74),(46,65),(26,43),(18,37),(0,40)]
+    face = half + [(-x,y) for x,y in reversed(half[1:-1])]
+    patch(p, teal, face, 17, 12)
+    patch(p, 0xFD692C, [(x*.91,y*.9-1 if y>0 else y*.91) for x,y in face], 18)
+    for s in (-1,1):
+        def mirror(path):
+            return path if s>0 else [(-x,y) for x,y in reversed(path)]
+        patch(p, 0xB22039, mirror([(39,37),(60,26),(64,42),(65,60),(49,49)]), 19)
+        patch(p, cream, mirror([(0,-38),(24,-36),(51,-26),(71,-13),(80,0),
+                                (66,7),(56,9),(44,5),(27,-7),(0,-13)]), 19)
+        # Short stitches on the cream cheeks.
+        for x,y,t in [(17,-35,.13),(28,-33,.34),(39,-29,.4),(50,-24,.6),(60,-17,.68)]:
+            patch(p,0xCF7A42,ellipse(s*x,y,3.5,1.1,t*s,count=6),20)
+        patch(p, cocoa, ellipse(s*32,6,7.7,10.5), 21, 4)
+        patch(p, 0xFFFFFF, ellipse(s*32-2,10,2.6,3,count=7), 21.7)
+        patch(p, salmon, ellipse(s*52,-7,9.5,5), 20)
+    patch(p, cream, ellipse(0,-15,25,16,count=14), 20)
+    patch(p, cocoa, [(-9,-11),(-4,-16),(0,-18),(4,-16),(9,-11),(8,-7),(-8,-7)], 22, 4)
+    scene.cord(cocoa,[p(x,y,21) for x,y in [(-9,-19),(-6,-22),(0,-23),(6,-22),(9,-19)]],1.7,5,Y)
+
+
+def cherries(p):
+    centers = [(-18,-10),(20,-18)]
+    for x,y in centers:
+        scene.cord(teal,[p(x,y,14),p(x-2,15,16),p(-8,35,16),p(-1,48,16)],3.5,6,Y)
+    patch(p,leaf,ellipse(14,32,20,8,-.38),18,8)
+    for x,y in centers:
+        patch(p,0x952444,ellipse(x,y,19,19,count=14),18,11)
+        patch(p,berry,ellipse(x,y+2,17,16,count=13),19)
+        patch(p,linen,ellipse(x-7,y+8,6,3,.8,count=8),20)
+
+
+def bee(p):
+    for x,y,angle,d in [(16,27,.75,17),(-8,29,1.92,15)]:
+        patch(p,0xB0E9ED,ellipse(x,y,22,12,angle),d,9)
+        patch(p,cream,ellipse(x,y,16,6,angle),d+.5)
+    patch(p,cocoa,[(-40,1),(-50,-2),(-39,-6)],16)
+    patch(p,cocoa,ellipse(0,-3,41,29,count=20),18,11)
+    patch(p,honey,ellipse(18,-3,20,24,count=16),19)
+    for x,h in [(-23,17),(-7,24)]:
+        patch(p,honey,[(x-4,-h-3),(x+4,-h-3),(x+2,-3),
+                       (x+4,h-3),(x-4,h-3),(x-6,-3)],19)
+    patch(p,cocoa,ellipse(21,1,5.5,7),20)
+    patch(p,0xFFFFFF,ellipse(20,4,2.2,2.3,count=6),21)
+    patch(p,0xFA5947,ellipse(12,-10,6,4,count=8),20)
+    scene.cord(cocoa,[p(x,y,20) for x,y in [(25,-10),(28,-12),(32,-12),(36,-10)]],1.6,5,Y)
+    scene.cord(teal,[p(x,y,15) for x,y in [(29,14),(36,22),(46,23)]],2.1,5,X)
+    scene.bead(teal,p(46,23,15),(4,4,4),7,4)
+
+
+def flower(p, petals, pollen):
+    for x,t in [(-27,-.46),(26,.58)]:
+        patch(p,teal,ellipse(x,-32,28,11,t),14,8)
+        patch(p,leaf,ellipse(x,-32,22,6,t),15)
+    # Trace one scalloped piece to keep neighbouring petals from overlapping.
+    edge = []
+    for t in angles(7):
+        for a in [-1.2, -.75, -.35, 0, .35, .75, 1.2]:
+            x,y = 22+20*cos(a), 12*sin(a)
+            edge.append((x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)))
+    patch(p,petals,edge,17,10)
+    patch(p,pollen,ellipse(0,0,17,17,count=16),20,7)
+
+
+fox(panel(Y,0,76))
+cherries(panel(-Y,-129,91))
+bee(panel(-Y,132,108))
+flower(panel(-X,0,104),cream,honey)
+flower(panel(X,0,104),honey,0xDD542A)
 
 # Dimpled orchard fruit, each with a twig and folded leaf.
 def apple(pos, color, size, angle):
@@ -165,11 +275,48 @@ scene.lathe(enamel,base,[(0,0),(40,0),(45,6),(46,12),(46,166),(45,172),
                         (42,178),(36,181),(35,194),(0,194)],28)
 scene.lathe(wine,base,[(0,177),(39,178),(40,182),(40,187),(38,192),(0,193)],28)
 scene.lathe(silver,base,[(0,190),(39,190),(41,192),(41,232),(39,238),(35,241),
-                        (30,242),(0,242)],28)
+                        (30,242),(27,240),(0,240)],28)
 for r,z,mat in [(46,57,brass),(46,68,brass),(46,161,brass),(41,197,mahogany)]:
     scene.cord(mat,ring(Vector(base)+Z*z,X*r,Y*r,28),1.6,6,closed=True)
-# The handle, bow and all the food fit inside the original Core footprint.
-for points,_ in scene.parts.values():
+
+
+def daisy(point, length, width, petal_height, center_height):
+    for t in angles(7):
+        petal = ellipse(13*cos(t),13*sin(t),length,width,t)
+        patch(point,cream,petal,petal_height)
+    patch(point,honey,ellipse(0,0,8,8,count=12),center_height)
+
+
+def flask_print(angle):
+    # Wrap the narrow petals around the lacquered cylinder.
+    def point(x,y,h):
+        a = angle+x/46
+        return Vector(base)+(46+h)*(X*cos(a)+Y*sin(a))+(113+y)*Z
+
+    daisy(point,11,7,1.8,3.3)
+    for x,t in [(-12,-.41),(13,.42)]:
+        patch(point,leaf,ellipse(x,-24,10,4,t,count=8),1.6)
+
+
+def cap(x,y,h):
+    return Vector(base)+X*x+Y*y+Z*h
+
+
+for i in range(4):
+    flask_print(i*pi/2-.89)
+
+# The enamel cap sits inside the rolled steel lip.
+patch(cap,teal,ellipse(0,0,28,28,count=28),240.5)
+daisy(cap,10,6,241.1,242)
+
+# Keep the hamper, including the raised patches, inside the original Core box.
+# One game unit is 1.25 mm in this set.
+props = json.loads(Path(__file__).with_name('placements.json').read_text())['forest-picnic']
+basket = next(prop for prop in props if prop['id'] == 'picnic-basket')
+half_width, half_depth = basket['width']*.625, basket['depth']*.625
+for points,_ in scene.batches():
     for i,p in enumerate(points):
         points[i] = Vector((p[0]*1.011, p[1]*(.884 if p[1]<0 else .957), p[2]-.89))
+        x,y,z = points[i]
+        assert abs(x) <= half_width and abs(y) <= half_depth and z >= 0, (x,y,z)
 scene.save()

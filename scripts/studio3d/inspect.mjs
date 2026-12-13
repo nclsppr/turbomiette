@@ -18,6 +18,18 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  ruban: {track:'forest-picnic', eye:[14.3,.43,-5.66], target:[14.4,1.32,-10.8], fov:37},
+  broderie: {track:'forest-picnic', eye:[14.38,.54,-15.9], target:[14.4,1.28,-10.8], fov:39},
+  nomade: {track:'forest-picnic', eye:[18.43,4.62,-8.4], target:[15.69,2.38,-10.44], fov:29},
+  couronne: {track:'forest-picnic', eye:[8.48,.66,-10.55], target:[12.95,1.11,-10.8], fov:32},
+  souci: {track:'forest-picnic', eye:[20,.58,-10.26], target:[15.2,1.22,-10.8], fov:38},
+  vichy: {track:'forest-picnic', eye:[13,7.3,-9.7], target:[14.4,1.72,-10.8], fov:43},
+  renardeau:{track:'christmas-garden',eye:[11.68,.81,-8.2],target:[10.78,.8,-10.12],fov:36},
+  bonnet:{track:'christmas-garden',eye:[5.76,.65,-8.02],target:[5.46,.45,-9.2],fov:39},
+  lutin:{track:'christmas-garden',eye:[14.37,3.04,-7.5],target:[11.52,1.02,-11.12],fov:33},
+  floconBleu:{track:'christmas-garden',eye:[7.72,3.78,-8.38],target:[5.92,.63,-10.08],fov:35},
+  houx:{track:'christmas-garden',eye:[13.15,3.5,-9.51],target:[12.06,1.73,-10.68],fov:32},
+  frimas:{track:'christmas-garden',eye:[13.24,1.46,-6.65],target:[11.52,1.0,-11.12],fov:30},
   mousse:{track:'sandbox-square',eye:[5.25,.37,-10.37],target:[11.6,1.22,-10.4],fov:31},
   crabe:{track:'sandbox-square',eye:[16.81,.4,-10],target:[11.6,1.18,-10.4],fov:32},
   baleine:{track:'sandbox-square',eye:[6.2,1.02,-10.55],target:[11.6,1.24,-10.4],fov:32},
