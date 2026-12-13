@@ -262,6 +262,12 @@ Sur `ed9c9fd`, après la fermeture du garage, chaque sélection laisse une cible
 
 Le [test de la galerie](../web/scripts/qualify-showroom-memory.mjs) compare les ressources après trois ouvertures et fermetures avec un même moteur WebGL 2. La CI Web le lance après les essais audio. En local, avec Chromium configuré dans `CHROME_BIN`, exécuter `node web/scripts/qualify-showroom-memory.mjs`. Sur les trois fermetures, le test est passé de 4, 5 puis 6 textures à 3, 3 puis 3. Ces compteurs mesurent les ressources suivies par Three.js. La consommation de mémoire physique et la fluidité doivent être mesurées sur appareil.
 
+### Les cartes au sol en WebGPU
+
+Dans les cinq circuits qui déplacent des cartes, Three.js 0.187 peut réutiliser un programme attendant des positions entières pour le lot passé en virgule flottante. Le pilote WebGPU rejette alors la commande et l’image peut rester sur la vue précédente. La cuisine, où aucune carte ne bouge, permet de repérer le problème en enchaînant sur la chambre.
+
+Pour les seuls lots modifiés, [le balisage](../web/src/stage-ribbon.js) décode aussi les normales compactées. Le cache de Three.js reconnaît ainsi deux formats distincts. Les coordonnées, les dessins et les matériaux partagés sont conservés. [Le test de balisage](../web/scripts/test-stage-ribbon.mjs) exerce la clé réelle du moteur et compare les normales avant et après conversion. En complément, contrôler les deux caméras sur les neuf tracés avec WebGPU actif. Vérifier dans la console que chaque chargement se termine sans erreur de validation GPU et que l’image change bien avec le circuit.
+
 ## Reproduire les exports
 
 L'environnement de référence utilise Blender 4.3.2, Python 3.11 ou 3.12 avec OpenUSD 26.11 et Node 24. Les outils de génération restent hors des dépendances du jeu. Depuis la racine du dépôt, sur un système où Blender est dans le PATH, exécuter les commandes suivantes.
