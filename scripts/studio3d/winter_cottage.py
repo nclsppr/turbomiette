@@ -9,6 +9,7 @@ from random import Random
 import sys
 
 sys.path.insert(0,str(Path(__file__).parent))
+from winter_robin import roof_snow, robin
 from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
 
 parts = Set('winter-cottage')
@@ -47,7 +48,8 @@ def plank(mat,x,y,h,w,d,size,bevel=2):
 
 
 def nail(p,r=6,mat=brass):
-    parts.lathe(mat,p,[(r,-2),(r,2),(r*.7,4),(0,4)],7,front)
+    # The pin shank is inside the wood. A single bevel catches the light.
+    parts.lathe(mat,p,[(r,-2),(r*.87,2),(0,4)],5 if r<=6 else 6,front)
 
 
 def star(p,r,mat):
@@ -71,6 +73,10 @@ def cornice(a,b,width,height,count):
         rows.append([p+Y*(w*y)+up*(h*z) for y,z in
                      ((-.78,-lip),(-.21,-.37),(.77,-.16),(.93,.43),
                       (.52,.84),(-.08,1.03),(-.78,.76),(-1,.11))])
+    if a.y < 3000:
+        # Keep both ends of each lip. The snow on the fence needs fewer
+        # stations than the gable. Sample first so the seeded shapes stay put.
+        rows = rows[:count:2] + [rows[-1]]
     parts.loft(snow,rows)
     parts.tile(snow,rows[0][::-1])
     parts.tile(snow,rows[-1])
@@ -227,7 +233,7 @@ def festival():
                         point(x+s*40,2890,258)]
                 parts.tile(berry if j==1 else scarlet,edge if j*s<0 else edge[::-1])
             # Pinched at the knot, broad, hollow and rolled at the edges.
-            rows = [ring(point(x+s*d,2888,h),Z*r,front*(r*.66*s),10)
+            rows = [ring(point(x+s*d,2888,h),Z*r,front*(r*.66*s),8)
                     for d,h,r in ((5,365,15),(44,374,34),(75,378,46),
                                   (82,379,41),(62,376,27),(17,366,8))]
             parts.loft(scarlet,rows[:2])
@@ -302,13 +308,13 @@ def lights():
         parts.cord(spruce,points,4,6)
         for j in range(1,10,2):
             p = points[j]
-            parts.lathe(brass,p,[(9,-19),(11,-16),(11,-11),(7,-8),(7,1),(0,3)],7)
+            parts.lathe(brass,p,[(9,-19),(11,-13),(7,1),(0,3)],6)
             strands[(j//2+i)%2].append(p)
     # Leave the star and the door's fanlight lit continuously.
     for name,color,positions in zip(('LiveLightsA','LiveLightsB'),(honey,candle),strands):
         with parts.pivot(name,point(0,3020,830)):
             for p in positions:
-                parts.lathe(color,p,[(0,-55),(11,-50),(15,-40),(14,-29),(8,-17)],10)
+                parts.lathe(color,p,[(0,-55),(11,-50),(15,-40),(14,-29),(8,-17)],8)
 
 
 def chimney():
@@ -327,7 +333,20 @@ def chimney():
             x = 509+j*38+(8 if row%2 else -8)
             plank(boards[(row+j)%4],x,3538,1116+row*45,72+j*(14 if row%2 else -14),
                   10,39,3)
+    # Alternating courses on both exposed returns of the stack.
+    for s in sides:
+        for row in range(4):
+            for j in (-1,1):
+                split = (1 if row%2 else -1)*10
+                w = 33-j*split
+                p = base + X*(s*82) + Y*(j*35+split) + Z*(164+row*45)
+                parts.loft(boards[(row+j)%4], [
+                    [p+X*(s*t)+Y*(s*dy)+Z*dh for dy,dh in
+                     ((-r,-h),(r,-h),(r,h),(-r,h))]
+                    for t,r,h in ((-1,w,20),(5,w-3,17))] +
+                    [[p+X*(s*6)]])
     parts.bead(snow,base+Z*404,(117,108,38),14,6)
+    robin(parts,base+Z*442)
 
 
 def palisade():
@@ -353,6 +372,7 @@ door()
 wreath()
 lights()
 chimney()
+roof_snow(parts,point)
 palisade()
 christmas_window(-420)
 christmas_window(420)

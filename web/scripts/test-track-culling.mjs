@@ -291,6 +291,56 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
   assert(!prints.intersectsFrustum(volume(gap)));
 }
 
+// Only the centre card is in view. On the way in from either end the six
+// others miss the camera on six different planes. In particular, swapping
+// the previous rejecting plane to the front must not skip plane zero.
+{
+  const position=[],indices=[];
+  function card(x,y,z) {
+    const i=position.length/3;
+    position.push(x-.1,y-.1,z, x+.1,y-.1,z, x,y+.1,z);
+    for (let k=0;k<10;k++) indices.push(i,i+1,i+2);
+  }
+  for (const d of [6,3]) {
+    if (d===3) card(0,0,0);
+    card(-d,0,0); card(d,0,0);
+    card(0,-d,0); card(0,d,0);
+    card(0,0,-d); card(0,0,d);
+  }
+  const geometry=new T.BufferGeometry().setIndex(indices);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
+  geometry.computeBoundingBox();
+  const cards=new T.Mesh(geometry);
+  cards.position.z=-10;
+  tightenTrackBounds(cards,true);
+  for (const system of [T.WebGLCoordinateSystem,T.WebGPUCoordinateSystem]) {
+    const camera=new T.OrthographicCamera(-1,1,1,-1,8,12);
+    camera.coordinateSystem=system;
+    camera.updateProjectionMatrix();
+    const view=volume(camera), planes=view.clone().planes;
+    assert(cards.intersectsFrustum(view));
+    assert.deepEqual(view.planes,planes);
+    cards.onBeforeRender(null,room,camera);
+    assert.deepEqual(geometry.drawRange,{start:180,count:30});
+    cards.onAfterRender();
+    assert.deepEqual(geometry.drawRange,{start:0,count:Infinity});
+  }
+  // The slit above the centre row misses every card, most on the same
+  // side. Count plane evaluations against Three's own box test.
+  function checks(standard) {
+    const view=volume(new T.OrthographicCamera(-10,10,2,1,1,20));
+    let count=0;
+    for (const plane of view.planes) {
+      const value=plane.constant;
+      Object.defineProperty(plane,'constant',{get() { count++; return value; }});
+    }
+    if (standard) view.intersectsBox=view.intersectsBox.bind(view);
+    assert(!cards.intersectsFrustum(view));
+    return count;
+  }
+  assert(checks(false)<checks(true),'adjacent spans should need fewer plane checks');
+}
+
 // The packed position starts inside a strided record. Surrounding words
 // and the prefix of the underlying buffer must never enter the bounds.
 for (const normalized of [false,true]) {
@@ -407,7 +457,7 @@ function checkClusters(scene,id) {
       if (!cells.some(box=>box.containsPoint(a) && box.containsPoint(b) && box.containsPoint(c)))
         assert.fail(id+' uncovered triangle '+i/3+' on '+node.name);
     }
-    batches.push({node,sphere,coarse,triangles:index.count/3});
+    batches.push({node,sphere,coarse,cells,triangles:index.count/3});
   });
   return batches;
 }
@@ -474,8 +524,9 @@ function checkCameras(id,batches,rows,specialStageID) {
       const view=volume(camera);
       for (const batch of batches) {
         const before=view.intersectsSphere(batch.sphere) && view.intersectsBox(batch.coarse);
-        if (batch.node.intersectsFrustum(view)) {
-          assert(before);
+        const visible=batch.node.intersectsFrustum(view);
+        assert.equal(visible,before && batch.cells.some(box=>view.intersectsBox(box)));
+        if (visible) {
           checkRange(batch.node,camera,view);
         } else if (before) { draws++;triangles+=batch.triangles; }
       }

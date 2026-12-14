@@ -1,4 +1,4 @@
-"""Run one complete XCUITest. Only a verified simulator Metal XPC loss permits a second attempt."""
+"""Run one complete XCUITest. Replay once on a verified simulator or XCTest interruption."""
 from datetime import datetime, timezone
 import json
 import os
@@ -17,6 +17,7 @@ verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
+SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
@@ -244,6 +245,46 @@ def metal_disconnect(test, log, diagnostic, incidents, app_pid=None):
             and verified_metal_xpc(diagnostic) and matches_xctest_failure(test, log, pid, app_pid, capture_time))
 
 
+def stalled_season_runner(test, log, report, incidents, failures, images):
+    """Xcode 27.2 aborted its own runner before discovering a single test."""
+    if (test != SEASON or os.environ["IOS_RUNTIME"] != "27.2" or incidents or report["crashes"]
+            or report["jetsam"] or report["appRendering"]["logs"] or report["simulatorMetalDevice"]
+            or report["systemLog"] != {"available": True, "indicators": ["SIGABRT"]}
+            or any(images.rglob("*.png"))):
+        return False
+
+    # Neither a generic abort nor a timeout inside a running test qualifies.
+    # Bind the runner's launch to the exact terminal failure, with no XCTest
+    # operations, app process, extra errors or unrecognised lines in between.
+    targets = re.findall(r'-only-testing:([^\s"]+)', log)
+    if targets != [f"TurboMietteUITests/TurboMietteUITests/{test}"]:
+        return False
+    if re.search(r"Test (Case|Suite)|^\s*t =\s*\d|XCTAssert|XCTFail|error:|TM_SIMULATOR_METAL=|"
+                 r"TurboMiette\[|Launch fr\.pieper\.turbomiette", log, re.I | re.M):
+        return False
+    lines = [line.strip() for line in log.splitlines() if line.strip()]
+    if len(lines) < 10 or log.count("TurboMietteUITests-Runner[") != 1 or log.count("Testing failed:") != 1:
+        return False
+    launch, elapsed, start, end, results, bundle, *terminal = lines[-10:]
+    runner = re.fullmatch(r"[\d+: .-]+ TurboMietteUITests-Runner\[([1-9]\d*):\d+\] \[Default\] Running tests\.\.\.", launch)
+    if not runner:
+        return False
+    timing = r"[\d: .-]+ xcodebuild\[\d+:\d+\] \[MT\] IDETestOperationsObserverDebug: "
+    if (not re.fullmatch(timing + r"\d+\.\d+ elapsed -- Testing started completed\.", elapsed)
+            or not re.fullmatch(timing + r"0\.000 sec, \+0\.000 sec -- start", start)
+            or not re.fullmatch(timing + r"\d+\.\d+ sec, \+\d+\.\d+ sec -- end", end)
+            or results != "Test session results, code coverage, and logs:"
+            or not bundle.endswith("/.build/modes.xcresult")):
+        return False
+    title = f"TurboMietteUITests-Runner ({runner[1]}) encountered an error"
+    reason = ("The test runner crashed while preparing to run tests: "
+              "TurboMietteUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]")
+    if terminal != ["Testing failed:", f"{title} ({reason})", "** TEST FAILED **", "Testing started"]:
+        return False
+    return all(f.get("testName") in (None, "", title) and f.get("failureText") in
+               (reason, f"{title} ({reason})", f"{title}: {reason}") for f in failures)
+
+
 def run_xcode(command, log):
     # Keep the live CI console, including when a simulator hangs.
     with log.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
@@ -297,9 +338,13 @@ def journey(udid, build, retry=False):
         previous = transcript if test == CAMERAS and "Camera missing after resume" in transcript else ""
         app_pid = captured_app_pid(build / "ui-diagnostics", previous)
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
-            and len(summary.get("testFailures", [])) <= 1
-            and metal_disconnect(test, transcript, report, incidents, app_pid)):
-        return False
+            and len(summary.get("testFailures", [])) <= 1):
+        if stalled_season_runner(test, transcript, report, incidents, summary.get("testFailures", []), images):
+            print("::warning::XCTest interrompu avant le début de la Coupe des flocons.", flush=True)
+            return False
+        if metal_disconnect(test, transcript, report, incidents, app_pid):
+            print("::warning::Rupture XPC du pilote Metal 102 confirmée.", flush=True)
+            return False
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 
 
@@ -307,7 +352,7 @@ def main():
     udid = os.environ["IOS_UDID"]
     if journey(udid, Path(".build")):
         return
-    print("::warning::Rupture XPC du pilote Metal 102 confirmée. Un seul nouvel essai sur un iPhone vierge.", flush=True)
+    print("::notice::Un seul nouvel essai sur un iPhone vierge.", flush=True)
     # Retain both sets of filtered evidence. Never upload raw diagnostics or logs.
     first = PROOF / "initial"
     first.mkdir()

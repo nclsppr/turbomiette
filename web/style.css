@@ -320,7 +320,16 @@ dialog:has(.race-podium) #panel-actions {
   font-size:.9em; font-variant-numeric:tabular-nums;
   padding:1px 6px; border-radius:5px; background:#283e77; color:var(--paper);
 }
-#pause-guidance b { color:var(--cyan); }
+#pause-guidance .pause-gates { display:flex; gap:3px; }
+#pause-guidance .pause-gates span {
+  display:grid; place-items:center; border-radius:50%; width:1.5em; height:1.5em;
+  background:#39476c; font-size:.8em; line-height:1; font-weight:900;
+}
+#pause-guidance .pause-gates [data-step=next] { background:var(--yellow); color:var(--ink); }
+#pause-guidance .pause-gates [data-step=passed] { background:#a1ffe3; color:var(--ink); }
+/* Keep the two players' gate markers aligned as the positions change. */
+#pause-guidance b { color:var(--cyan); min-width:4em; }
+#pause-guidance .pause-progress:has(.pause-gates) b + small { min-width:6.8em; text-align:center; }
 #pause-guidance > div + div b { color:#a1ffe3; }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
 #pause-guidance .grip-detail { margin-left:auto; color:#ffbf68; font-size:.9em; }

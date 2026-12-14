@@ -73,14 +73,38 @@ function clusteredBounds(node, world, box) {
     }
   }
   if (spans.length<2) return;
-  const cells=spans.map(span=>span.box);
-  for (const cell of cells) cell.applyMatrix4(world).expandByScalar(.001);
+  for (const span of spans) span.box.applyMatrix4(world).expandByScalar(.001);
   // A changed buffer can put a new triangle across a previously empty gap.
   const data=position.data ?? position;
   const vertices=data.version, indices=index.version;
   const valid=()=>node.geometry.attributes.position===position && data.version===vertices &&
     node.geometry.index===index && index.version===indices && node.geometry.drawRange.start%3===0;
-  return {cells,valid,spans};
+  return {valid,spans};
+}
+
+// Meshopt usually puts neighbours together. Try the plane that excluded
+// the preceding box first. Swap its index with zero locally so every plane
+// still gets checked and each camera and shadow pass starts fresh.
+function firstVisible(view,spans) {
+  if (view.intersectsBox!==Frustum.prototype.intersectsBox) {
+    for (const span of spans) if (view.intersectsBox(span.box)) return span;
+    return;
+  }
+  let previous=0;
+  nextSpan: for (let i=0;i<spans.length;i++) {
+    const {min,max}=spans[i].box;
+    for (let j=0;j<6;j++) {
+      const index=j===0 ? previous : j===previous ? 0 : j;
+      const {normal,constant}=view.planes[index];
+      const {x,y,z}=normal;
+      // Same farthest corner and strict comparison as Frustum.intersectsBox.
+      if (x*(x>0 ? max.x : min.x)+y*(y>0 ? max.y : min.y)+z*(z>0 ? max.z : min.z)+constant<0) {
+        previous=index;
+        continue nextSpan;
+      }
+    }
+    return spans[i];
+  }
 }
 
 // Clip the two ends of one continuous index range. Meshopt groups nearby
@@ -100,11 +124,10 @@ function clipTriangles(node,clusters,current,viewFor) {
     if (saved[0]!==0 || saved[1]!==Infinity || geometry!==node.geometry ||
         !node.frustumCulled || camera.isArrayCamera || !current() || !clusters.valid()) return;
     const view=viewFor(camera);
-    let i=0,j=0;
-    while (i<first.length && !view.intersectsBox(first[i].box)) i++;
-    if (i===first.length) return;
-    while (!view.intersectsBox(last[j].box)) j++;
-    geometry.setDrawRange(first[i].start,last[j].end-first[i].start);
+    const head=firstVisible(view,first);
+    if (!head) return;
+    const tail=firstVisible(view,last);
+    geometry.setDrawRange(head.start,tail.end-head.start);
   };
   node.onAfterRender=()=>{
     const count=saved.pop();
@@ -172,7 +195,6 @@ export function tightenTrackBounds(track, fixed=false) {
       if (fixed && !source.boundingSphere) source.computeBoundingSphere();
       const sphere = fixed && source.boundingSphere.clone().applyMatrix4(world);
       const clusters=fixed && !node.isInstancedMesh && node.count===1 && clusteredBounds(node,world,boxes[0]);
-      const bounds=clusters ? clusters.cells : boxes;
       // Skip only the invisible tail. No instance changes its index or
       // buffer. A nested shadow draw must start with the full batch, then
       // restore the outer draw's count before it submits its vertices.
@@ -200,8 +222,8 @@ export function tightenTrackBounds(track, fixed=false) {
           return frustum.intersectsObject(node);
         }
         if (!(sphere ? frustum.intersectsSphere(sphere) : frustum.intersectsObject(node))) return false;
-        if (clusters && !frustum.intersectsBox(boxes[0])) return false;
-        for (const box of bounds) if (frustum.intersectsBox(box)) return true;
+        if (clusters) return frustum.intersectsBox(boxes[0]) && !!firstVisible(frustum,clusters.spans);
+        for (const box of boxes) if (frustum.intersectsBox(box)) return true;
         return false;
       };
     }

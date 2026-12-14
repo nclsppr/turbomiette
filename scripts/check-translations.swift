@@ -35,7 +35,7 @@ struct CheckTranslations {
             let finishReading: String?
             let title, language, player, goal, direction, warning, badge: String
             let name, mode, progress, standing: String
-            let rank, count, lap, total: Int
+            let rank, count, lap, total, passed, gateCount: Int
             let eliminated, done: Bool
             let surface: String?
             let jumpHeight: Double?
@@ -117,7 +117,10 @@ struct CheckTranslations {
             let finish = item.done ? RaceFinish(isDNF: item.eliminated, time: item.finishTime,
                                                  language: item.language, translate: translate) : nil
             let guide = PauseGuide(playerIndex: item.playerIndex, title: item.title, angle: item.angle,
-                                   warning: warning, place: place, lap: lap, finish: finish, translate: translate)
+                                   warning: warning, place: place, lap: lap, passed: item.passed,
+                                   gateCount: item.gateCount, finish: finish, translate: translate)
+            precondition(guide.gates?.passed == (item.done ? nil : item.passed))
+            precondition(guide.gates?.total == (item.done ? nil : item.gateCount))
             precondition(guide.finish?.time == item.finishTime)
             precondition(guide.progress == item.progress, guide.progress)
             precondition(guide.warning == item.warning)

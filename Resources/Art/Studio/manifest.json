@@ -387,14 +387,14 @@
     "triangles": 7782
   },
   "winter-cottage.glb": {
-    "web": "a1c34a17b78a6c6bc1d3f5f5ee1cb2f40917783d7980b41ba0a4b6b053d84d12",
-    "apple": "434ddab57955df5d36f5fad12a4cbc441de99e8a6b1361bccbcb991bc96d8a15",
+    "web": "37f45911fc39a5cbf58c95a558ccfa67d68124b4c07d68cfdfae1eba957c19b7",
+    "apple": "a0bb57620983e3ae1f0b53ace25938859812628ca5e23c7bf02f934f12d6d64d",
     "pivots": [
       "Body",
       "LiveLightsA",
       "LiveLightsB"
     ],
-    "triangles": 23893
+    "triangles": 22899
   },
   "winter-edge.glb": {
     "web": "093233f5313a007b2a3a4d801a9a1eb5c16b80799431a575f6b22f86a3508b3e",

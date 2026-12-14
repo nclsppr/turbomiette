@@ -45,6 +45,9 @@ for (const course of courses) {
     const progress=pauseProgress(state,car,'fr');
     assert.ok(progress.badge.endsWith(course.trackID?'Tour 1/2':'Tour libre 1/3'),course.id);
     assert.ok(progress.spoken.includes('position '+car.rank+' sur 4'),progress.spoken);
+    const total=course.gateGeometry.length-1;
+    assert.deepEqual(progress.gates,{passed:car.gates,total});
+    assert.ok(progress.spoken.endsWith('portes validées, '+car.gates+' sur '+total));
     const step=car.returningToGate?'return':car.missedCheckpoint?'cross':'done';
     if (step!==steps.at(-1)) steps.push(step);
     if (step==='done') {

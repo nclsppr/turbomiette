@@ -229,6 +229,11 @@ try {
   for (const [i,reading] of readings.entries()) {
     assert.ok(reading.includes('Joueur '+(i+1)+', position '),reading);
     assert.match(reading,/tour [1-3] sur 3/);
+    const dots=page.locator('#pause-guidance .pause-gates').nth(i);
+    assert.equal(await dots.getAttribute('aria-hidden'),'true');
+    const passed=await dots.locator('[data-step=passed]').count();
+    assert.ok(reading.endsWith('portes validées, '+passed+' sur 3'),reading);
+    assert.deepEqual(await dots.locator('span').allTextContents(),[1,2,3].map(n=>n<=passed?'✓':String(n)));
   }
   assert.equal(await page.locator('#panel-actions button:focus').textContent(),'Reprendre');
   await click('Reprendre');

@@ -64,6 +64,42 @@ function checkWinterSet(root,id) {
     });
     return;
   }
+  // Sample both roof slopes, the overlap and the lips in the shipped GLB.
+  // The upper corners of OutdoorArt's angled slabs cross the ridge by 45 mm.
+  let triangles=0;
+  root.traverse(n=>{if(n.isMesh)triangles+=n.geometry.index.count/3;});
+  assert(triangles<=23893,'cottage and robin exceed the former triangle budget');
+  for(const x of [-808,-307,-45,0,45,220,808]) {
+    const offset=Math.abs(x)<=45 ? -Math.abs(x) : Math.abs(x);
+    const top=1080+40/Math.cos(.36)+(390-offset)*Math.tan(.36);
+    for(const depth of [3065,3250,3440,3700,3815]) {
+      const skin=hits(980+x,1500,-depth,down)[0];
+      assert(skin && skin.point.y*1000>top+.5 && skin.point.y*1000<top+90,
+        'snow must cover roof at '+[x,depth]);
+    }
+  }
+  // A missing print exposes the underlying snow. Excess offset leaves the
+  // blue marks floating above the surface from the low camera.
+  for(const [x,y,a] of [[139,3153,.8],[228,3221,1.1],[326,3304,.68],[399,3417,.49]]) {
+    for(const side of [-1,1]) {
+      const [print,surface]=hits(980+x+side*34*Math.cos(a)+25*Math.sin(a),1500,
+        -y+side*34*Math.sin(a)-25*Math.cos(a),down);
+      assert(print && surface && surface.distance-print.distance>.0009 &&
+        surface.distance-print.distance<.0017,'detached robin trail at '+[x,y,side]);
+    }
+  }
+  const facing=new T.Vector3(.342,0,-.94);
+  for(const side of [-1,1]) {
+    const eye=hits(1489+side*49*.94-180*.342,1638,-3613+side*49*.342+180*.94,facing)[0];
+    assert.equal(eye?.object.material.name,'Enamel','missing robin eye');
+    // Look through the middle toe from both sides of its contact with
+    // the snow. The underside must dip below the cap, the top stay visible.
+    const x=1489+side*43*.94-68*.342, z=-3613+side*43*.342+68*.94;
+    const [toe,cap]=hits(x,1452,z,down);
+    const base=hits(x,1405,z,new T.Vector3(0,1,0))[0];
+    assert(toe && cap && base && toe.point.y>cap.point.y && cap.point.y>base.point.y,
+      'robin foot must touch the snowy chimney');
+  }
   for(const sign of [-1,1]) {
     // Stencils sit behind the folds and in front of the stock glass at
     // 3108. An unobstructed ray between them must reach the wood behind it.

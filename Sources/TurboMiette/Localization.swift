@@ -223,6 +223,7 @@ struct PauseGuide {
     let warning: String
 
     let progress: String
+    let gates: (passed: Int, total: Int)?
     let finish: RaceFinish?
     private let standing: String
 
@@ -232,12 +233,15 @@ struct PauseGuide {
                                 "Demi-tour", "À gauche toute", "À gauche", "Un peu à gauche"]
 
     init(playerIndex: Int?, title: String, angle: Double?, warning: GripWarning?,
-         place: RacePlace, lap: RaceLap, finish: RaceFinish?, translate: (String) -> String) {
+         place: RacePlace, lap: RaceLap, passed: Int, gateCount: Int,
+         finish: RaceFinish?, translate: (String) -> String) {
         // Use the frozen race state. A finished driver can be waiting for J2
         // and no longer has a lap to drive. Time trials have no race rank.
         progress = [place.rank == nil ? "" : place.badge, lap.spoken.isEmpty ? "" : lap.badge]
             .filter { !$0.isEmpty }.joined(separator: " · ")
-        standing = [place.spoken, lap.spoken].filter { !$0.isEmpty }.joined(separator: ", ")
+        gates = finish == nil && gateCount > 0 && passed >= 0 && passed <= gateCount ? (passed, gateCount) : nil
+        let cleared = gates == nil ? "" : translate("portes validées") + ", \(passed) " + translate("sur") + " \(gateCount)"
+        standing = [place.spoken, lap.spoken, cleared].filter { !$0.isEmpty }.joined(separator: ", ")
         self.playerIndex = playerIndex
         self.warning = warning?.detail ?? ""
         player = playerIndex.map { translate("Joueur \($0 + 1)") } ?? ""

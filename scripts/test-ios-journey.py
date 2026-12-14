@@ -13,6 +13,23 @@ import unittest
 from unittest.mock import Mock, patch
 
 check = runpy.run_path(str(Path(__file__).with_name("check-ios-journey.py")))
+STALL_REASON = ("The test runner crashed while preparing to run tests: "
+                "TurboMietteUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]")
+STALL_LOG = f"""xcodebuild "-only-testing:TurboMietteUITests/TurboMietteUITests/{check['SEASON']}" test
+2026-12-14 10:50:42.569857+0000 TurboMietteUITests-Runner[14956:46093] [Default] Running tests...
+2026-12-14 10:54:50.730 xcodebuild[2748:14829] [MT] IDETestOperationsObserverDebug: 287.692 elapsed -- Testing started completed.
+2026-12-14 10:54:50.730 xcodebuild[2748:14829] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-14 10:54:50.730 xcodebuild[2748:14829] [MT] IDETestOperationsObserverDebug: 287.694 sec, +287.694 sec -- end
+
+Test session results, code coverage, and logs:
+    /checkout/.build/modes.xcresult
+
+Testing failed:
+    TurboMietteUITests-Runner (14956) encountered an error ({STALL_REASON})
+
+** TEST FAILED **
+
+Testing started"""
 TEST = "testHouseCupRebuildsTheCourseForTheSecondRoom"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 UDID = "11111111-1111-1111-1111-111111111111"
@@ -135,6 +152,7 @@ class JourneyTests(unittest.TestCase):
         self.statuses = [65, 0]
         self.summary = None
         self.app_log = None
+        self.system_log, self.failures = "", []
 
     def xcode(self, args, log):
         self.attempts.append(args)
@@ -145,21 +163,21 @@ class JourneyTests(unittest.TestCase):
     def tool(self, args, **kwargs):
         self.commands.append(args)
         if args[1:3] == ["simctl", "spawn"]:
-            return subprocess.CompletedProcess(args, 0, stdout="")
+            return subprocess.CompletedProcess(args, 0, stdout=self.system_log if self.status else "")
         if args[1:3] == ["simctl", "create"]:
             return FRESH + "\n"
         if args[1:3] == ["xcresulttool", "get"]:
             values = self.summary or (("Failed", 0, 1, 0, 1) if self.status else ("Passed", 1, 0, 0, 1))
-            return json.dumps(dict(zip(check["COUNTS"], values)))
+            return json.dumps(dict(zip(check["COUNTS"], values), testFailures=self.failures if self.status else []))
         if args[1:3] == ["xcresulttool", "export"]:
             directory = args[-1]
             directory.mkdir()
-            if args[3] == "diagnostics" and self.status:
+            if args[3] == "diagnostics" and self.status and self.crash is not None:
                 self.crash.setdefault("captureTime", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f %z"))
                 if self.app_log is not None:
                     (directory / "StandardOutputAndStandardError-fr.pieper.turbomiette.txt").write_text(self.app_log)
                 (directory / "app.ips").write_text("{}\n" + json.dumps(self.crash))
-            if args[3] == "attachments":
+            if args[3] == "attachments" and (not self.status or self.crash is not None):
                 (directory / "scene.png").write_text(str(len(self.attempts)))
         return subprocess.CompletedProcess(args, 0)
 
@@ -246,6 +264,60 @@ class JourneyTests(unittest.TestCase):
             self.play()
         self.assertEqual(len(self.attempts), 2)
         self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
+
+    def runner_stall(self):
+        self.test, self.log = check["SEASON"], STALL_LOG
+        self.crash = None
+        self.system_log = "SIGABRT"
+        self.failures = [{"testName": "TurboMietteUITests-Runner (14956) encountered an error",
+                          "failureText": STALL_REASON}]
+
+    def test_stall_before_discovery_replays_the_whole_season(self):
+        self.runner_stall()
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        for command, device in zip(self.attempts, [UDID, FRESH]):
+            self.assertIn(f"platform=iOS Simulator,id={device}", command)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
+        root = check["PROOF"]
+        self.assertTrue((root / "initial" / "diagnostic.json").exists())
+        self.assertFalse((root / "initial" / "scene.png").exists())
+        self.assertEqual((root / "scene.png").read_text(), "2")
+
+    def test_stall_rejects_game_evidence_or_another_failure(self):
+        self.runner_stall()
+        check_stall = check["stalled_season_runner"]
+        report = {"crashes": [], "jetsam": [], "appRendering": {"logs": 0}, "simulatorMetalDevice": None,
+                  "systemLog": {"available": True, "indicators": ["SIGABRT"]}}
+        with patch.dict(os.environ, {"IOS_RUNTIME": "27.2"}):
+            def matches(test=self.test, log=self.log, incident=None, failures=self.failures, **kwargs):
+                return check_stall(test, log, {**report, **kwargs}, incident, failures, Path.cwd())
+            self.assertTrue(matches())
+            for prefix in ["Test Case 'Season' started.", "    t =  0.01s Start Test", "XCTAssertTrue failed",
+                           "TurboMiette[1234:89] Started", "error: Build failed", STALL_LOG]:
+                with self.subTest(prefix=prefix):
+                    self.assertFalse(matches(log=prefix + "\n" + STALL_LOG))
+            for token in ["(14956)", "StallHandling", "handleStalledWait", "Testing started", self.test]:
+                with self.subTest(token=token):
+                    self.assertFalse(matches(log=STALL_LOG.replace(token, "other")))
+            self.assertFalse(matches(test=TEST))
+            self.assertFalse(matches(incident={None}))
+            self.assertFalse(matches(failures=[{"failureText": "XCTAssertEqual failed"}]))
+            self.assertFalse(matches(failures=[{"testName": self.test, "failureText": STALL_REASON}]))
+            self.assertFalse(matches(crashes=[IPS]))
+            self.assertFalse(matches(jetsam=[{"reason": "highwater"}]))
+            self.assertFalse(matches(simulatorMetalDevice="Apple GPU"))
+            self.assertFalse(matches(appRendering={"logs": 1}))
+            self.assertFalse(matches(systemLog={"available": True, "indicators": ["SIGABRT","SIGSEGV"]}))
+            Path("podium.png").touch()
+            self.assertFalse(matches())
+
+    def test_repeated_runner_stall_is_fatal(self):
+        self.runner_stall()
+        self.statuses = [65, 65]
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assertEqual(len(self.attempts), 2)
 
     def test_single_camera_snapshot_with_pid_and_metal_loss(self):
         self.test = CAMERAS

@@ -97,6 +97,8 @@ final class TurboMietteUITests: XCTestCase {
         for (index, title) in ["SEAU EXPRESS", "LE GRAND DÉTOUR", "ÉTOILE POLAIRE"].enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45))
             XCTAssertTrue(app.staticTexts["SAISON \(index + 1)/3"].exists)
+            let hud = app.descendants(matching: .any)["racerHUD-player0"].firstMatch.label
+            XCTAssertNotNil(hud.range(of: "tour [12] sur 2", options: .regularExpression), hud)
             // Poll the actual action, as in the Promenade cup. Resolving the
             // entire result hierarchy on a moving scene can stall XCTest.
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
@@ -273,7 +275,7 @@ final class TurboMietteUITests: XCTestCase {
             let guide = app.descendants(matching: .any)["pauseGuide-0"].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 5), track)
             let direction = guide.label
-            XCTAssertFalse(direction.isEmpty, track)
+            XCTAssertNotNil(direction.range(of: "portes validées, [0-3] sur 3", options: .regularExpression), track)
             tap("pauseCameraButton", in: app)
             XCTAssertEqual(guide.label, direction, "The driver’s direction changed with the camera on " + track)
             XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
