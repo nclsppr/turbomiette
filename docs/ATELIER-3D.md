@@ -6,7 +6,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
-| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
+| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
@@ -772,6 +772,26 @@ node web/scripts/test-track-culling.mjs
 node web/scripts/test-gate-cue.mjs
 node web/scripts/test-translations.mjs --swift
 python3 scripts/test-ios-journey.py
+```
+
+### Les sablés de Tartines en cavale
+
+La [PR 66](https://github.com/nclsppr/turbomiette/pull/66) est déployée. Les courses publiques ont réussi sur [Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49275612553) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49275612584). Les [deux caméras sur simulateur tvOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49271589956/job/151590952629) et le classement partagé ont également passé les contrôles de cette PR.
+
+- **À la table du petit-déjeuner.** Deux [sablés](../scripts/studio3d/teatime.py) reprennent les motifs des jouets de Dodo Rodéo. Un lapin s’accroche à la tasse de thé avant la première traversée. Un ourson guette le retour depuis le café. Le glaçage au dos porte les initiales de Malia et Pampy. Deux cœurs assortis décorent les morceaux de sucre. Les douze petits cristaux reposent désormais sur le chêne. Le [contrôle du GLB](../web/scripts/test-room-details.mjs) vérifie le gabarit des tasses, les pattes, le regard, les oreilles, les initiales et les appuis. Le relief des coutures, des grains et du pot utilise moins de faces. À trois matériaux constants, l’ensemble passe de 23 890 à 23 700 triangles. Le GLB pèse 143 608 octets, l’USDZ 525 179. Les deux générations Blender concordent octet par octet. La cuisine complète occupe 4 124 685 octets pour une limite de 4 Mio.
+- **Après la première arrivée.** Le [bandeau de course](../web/src/race-finish.js) indique quel joueur poursuit le duel, puis le nombre de pilotes qui roulent encore. Une fois les temps des joueurs figés, la pause indique aussi qui reste en piste. Sur Apple, le chrono commun cède sa place au suivi quand il ne reste que les adversaires virtuels. La jauge des commandes tactiles disparaît pour le pilote arrivé sans déplacer les commandes de l’autre joueur. Les 22 scénarios bilingues concordent en Swift et JavaScript. Sous Chromium et WebKit Linux, 198 vérifications locales du tableau de bord ont utilisé 17 états de course du moteur Web. Le [test navigateur](../web/scripts/qualify-browser.mjs) compare le temps du bandeau à celui du podium.
+- **Neige du jardin.** Le [rendu Web](../web/src/scenery-motion.js) vérifie chaque flocon à sa position courante avec une marge de 1 mm et mutualise les calculs de balancement. Sur [2 880 poses](../web/scripts/test-track-culling.mjs) de Mon beau dérapage et d’Étoile polaire en portrait et paysage, 76 084 matrices envoyées contre 86 037. Les 120 comparaisons locales de la neige isolée sous WebGL 2 et autant sous WebGPU avec SwiftShader concordent au pixel près. La cadence sur appareil reste à mesurer.
+
+- **Clôture sous la neige.** Sur Étoile polaire, deux rendus de la même pose en vue pilote sur la PR 66 différaient de six pixels en WebGL 2 et d’un en WebGPU. La neige et le bois se rejoignaient à hauteur du regard. Un [bourrelet de neige](../scripts/studio3d/winter_cottage.py) recouvre la jonction de chaque poteau. Le [test du jardin](../web/scripts/check-scenery-motion.mjs) contrôle les 18 sommets et leurs bords par 360 rayons. Quatre captures successives donnent désormais la même image dans chaque moteur logiciel. Le chalet passe à 23 331 triangles et garde ses quatre matériaux. Le jardin complet pèse 3 712 273 octets.
+
+Sur les neuf circuits en vue haute et en vue pilote, les 18 prises de vue WebGL 2 totalisent toujours 6 425 appels de dessin, pour 12 278 966 triangles contre 12 280 150. Les 960 classements à 60 et 4 Hz concordent avec la PR 66. La relecture des simulations retrouve les mêmes 1 800 images. Les essais locaux sous Linux ne mesurent ni la fluidité sur matériel Apple ni les annonces VoiceOver.
+
+Pour revoir les deux faces des sablés et contrôler les appuis depuis la racine du dépôt, après la préparation de l’atelier, lancer les commandes suivantes.
+
+```sh
+node scripts/studio3d/inspect.mjs mielBrun parfums passerelle petitNoir anseMiel longuesOreilles theVert versLeThe goutteOr duoSucre biscuit pourPampy chamallow pourMalia cristaux
+node web/scripts/test-room-details.mjs
+node web/scripts/check-model-uv.mjs
 ```
 
 ## Reproduire les exports
