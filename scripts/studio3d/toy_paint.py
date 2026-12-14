@@ -71,11 +71,34 @@ def slipper(rgb, x, y):
     return mix(color, (255,222,213), 2.1-stitch)
 
 
+def roof(rgb, x, y):
+    """An overlapping scallop with a gold pin, lit edge and soft lower shadow."""
+    row, v = divmod(y-3, (HEIGHT-6)/3)
+    cell, local = divmod(x+20*(int(row)%2), 40)
+    u = (local-20)/20
+    hem = 17.3-4.6*u*u
+    # Peek through to the next course at either end of the curved lip.
+    tint = (int(cell)%3+int(row))%3
+    color = shade(rgb, (-14, 1, 17)[tint]+v*1.45-16*u*u)
+    color = mix(color, (94,47,129), 4*(abs(u)-.88))
+    color = mix(color, (243,194,244), .85-abs(v-hem+2))
+    color = mix(color, (78,42,116), v-hem+1)
+    if tint == 1:
+        diamond = abs(local-20)*.7 + abs(v-8)
+        color = mix(color, (255,205,109), 3.5-diamond)
+        color = mix(color, (255,249,218), 2-diamond)
+    else:
+        color = mix(color, (255,213,249), 1.6-hypot(local-20,v-7))
+    return color
+
+
 def pattern(rgb):
     key = int.from_bytes(rgb, 'big')
 
     def sample(x, y):
-        if key in (0x25CBC1, 0xAC80DD):
+        if key in (0x8D69D3, 0xB664BA):
+            color = roof(rgb, x, y)
+        elif key in (0x25CBC1, 0xAC80DD):
             color = skirt(rgb, x, y, key == 0x25CBC1)
         elif key == 0xFFF6EB:
             color = fleece(rgb, x, y)

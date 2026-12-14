@@ -2,14 +2,15 @@
 import json
 from math import cos, sin, sqrt, pi
 from pathlib import Path
-import runpy
+import sys
 
 from mathutils import Vector
 
-kit = runpy.run_path(str(Path(__file__).with_name('outdoor_mesh.py')))
-scene = kit['Set']('bedroom-details')
-X, Y, Z = kit['X'], kit['Y'], kit['Z']
-angles, ring, rect = kit['angles'], kit['ring'], kit['soft_rectangle']
+sys.path.insert(0, str(Path(__file__).parent))
+from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring, soft_rectangle as rect
+from dollhouse import Inlay, decorate
+
+scene = Set('bedroom-details')
 catalogue = json.loads(Path(__file__).with_name('placements.json').read_text())
 props = {p['id']: p for p in catalogue['unicorn-bedroom']}
 
@@ -29,14 +30,14 @@ def frame(item):
 def slab(mat, p, u, v, w, h, depth, r=2):
     n = u.cross(v).normalized()
     shape = [u*x+v*y for x,y in rect(w/2,h/2,r,1)]
-    scene.loft(mat,[[p-n],[p+q-n for q in shape],
+    scene.loft(mat,[[p+q-n for q in shape],
                     [p+q+n*depth*.7 for q in shape],
                     [p+.96*q+n*depth for q in shape],[p+n*depth]])
 
 
 def border(mat, p, u, v, w, h, curve, thickness):
     scene.cord(mat,[p+u*x+v*y for x,y in rect(w/2,h/2,curve,2 if curve>5 else 1)],
-               thickness,5,u.cross(v),True)
+               thickness,4,u.cross(v),True)
 
 
 def star(mat, p, u, v, r, points=5):
@@ -47,7 +48,7 @@ def star(mat, p, u, v, r, points=5):
 
 
 def circle(mat, p, r, h=2, n=Z, steps=12):
-    scene.lathe(mat,p,[(0,-1),(r,-1),(r,h*.7),(.87*r,h),(0,h)],steps,n)
+    scene.lathe(mat,p,[(r,-1),(r,h*.7),(.87*r,h),(0,h)],steps,n)
 
 
 def dress_doll(x, z, accent, side):
@@ -87,7 +88,33 @@ def dress_doll(x, z, accent, side):
     scene.canopy(accent,[hem,pleats(54,80,1),pleats(51,102,0)],turn=3,repeats=5)
     scene.loft(butter,[pleats(51,97,0),pleats(53,98,0),pleats(52,104,0),pleats(49,105,0)])
     scene.lathe(cream,origin,[(25,149),(34,150),(37,155),(24,162),(19,162)],16)
-    star(gold,at(0,-36,154),X,Z,9)
+    collar = Inlay(scene,at(0,-36,154),-Y)
+    for s in (-1,1):
+        collar.patch(accent,[(s*x,z) for x,z in [(2,3),(14,8),(16,5),(15,-5),(11,-7),(2,-3)]],2,7)
+        collar.patch(white,[(s*x,z) for x,z in [(5,0),(12,3),(12,1)]],3)
+    star(gold,at(0,-39,154),X,Z,9)
+
+    # Enamel brooches. The backing sinks into the rounded bodice and the
+    # contrasting inner ears echo the picture windows on the dollhouse.
+    pin = Inlay(scene,at(0,-41,123),-Y)
+    fur = butter if side > 0 else white
+    for s in (-1,1):
+        if side > 0:
+            pin.oval(fur,s*11,7,6,6,2,10,steps=10)
+            pin.oval(coral,s*11,7,3.5,3.5,3,steps=8)
+        else:
+            pin.oval(fur,s*6,10,4,10,2,12,4,10)
+            pin.oval(blush,s*6,12,2,6,3,tilt=2,steps=8)
+        pin.oval(ink,s*6,1,1.55,2.25,5,steps=8)
+        pin.oval(blush,s*9,-3,2.5,1.35,5,steps=8)
+        # Tilt the little stars along the bodice, with their backs embedded.
+        sparkle = at(22*s,-44*sqrt(1-(22/51)**2-((25+4*s)/64)**2),123+4*s)
+        normal = Vector((s*.46,-1,.37)).normalized()
+        tangent = Z.cross(normal).normalized()
+        star(butter,sparkle+normal*.9,tangent,normal.cross(tangent),5,4)
+    pin.oval(fur,0,0,14,11,4,7,steps=16)
+    pin.oval(cream,0,-4,5,3.5,5,steps=10)
+    pin.patch(ink if side > 0 else pink,[(-2,-2),(2,-2),(0,-5)],6)
 
     # Follow the ellipsoid so the smile reads at an angle. The original
     # eyes sit inside the dark buttons, which each catch a fleck of light.
@@ -97,12 +124,14 @@ def dress_doll(x, z, accent, side):
         eye = at(s*17,-37,200)
         scene.bead(ink,eye,(5,5,6.2),9,5)
         scene.bead(white,eye-Y*4+Z*2-X,(1.9,1.9,1.9),6,3)
+        scene.bead(lagoon,eye-Y*4+X*s+Z*-2,(2.2,1.3,1.75),7,4)
+        scene.cord(ink,[eye+X*s*3+Z,eye+X*s*6+Z*3,eye+X*s*7+Z*6],1.05,5)
         scene.bead(blush,face(s*25,-9),(4.2,7,2.7),8,4,Vector((s*.6,-.8,-.2)))
     scene.cord(ink,[face(a,-14+.034*a*a)-Y*.7 for a in range(-12,13,4)],1.6,6)
 
     # A swept fringe just above the eyes. Each lock sinks into the cap.
     def lock(point, a, b, h, axis):
-        u,v,n = kit['axis_frame'](axis)
+        u,v,n = axis_frame(axis)
         rows = [[point-n*h]]
         for k in range(1,6):
             t = pi*k/6
@@ -214,7 +243,8 @@ def books(item,first):
         p = c+right*(width*.05*(layer%2))+Z*width*.18*layer
         front = p-v*depth*.45
         for z in (.071,.092,.113):
-            scene.cord(cream,[front+u*(width*x)+Z*width*z for x in (-.41,.44)],1.04,4)
+            scene.tile(cream,[front+u*(width*x)+Z*(width*z+h)-v for x,h in
+                              [(-.41,-1),(.44,-1),(.44,1),(-.41,1)]])
         for x in (-.455,.46):
             scene.cord(butter,[front+u*(width*x)+Z*width*z for z in (.025,.159)],1.58,5,right)
         if layer==1:
@@ -228,16 +258,22 @@ def books(item,first):
     border(butter,p,u,v,width*.93,depth*.83,6,1.6)
     for x,y,r in [(-84,57,9),(-63,47,5),(85,56,8),(80,-27 if first else -55,8),(-86,-56,6)]:
         star(cream,p+u*x+v*y+Z,u,v,r,4)
+    def arc(color,r,start,end,steps):
+        # A domed centre catches the light on each foil inlay.
+        path = [u*cos(a)+v*sin(a) for a in
+                [start+(end-start)*i/steps for i in range(steps+1)]]
+        for a,b in zip(path,path[1:]):
+            for k,z,h in [(r-3,.5,2.6),(r,2.6,.5)]:
+                scene.tile(color,[p+t*d+Z*rise for t,d,rise in
+                                  [(a,k,z),(a,k+3,h),(b,k+3,h),(b,k,z)]])
     if first:
         train(p+u*52-v*51,u*.80,v*.80)
         for j,r in enumerate((49,57,65)):
-            path = [p+u*r*cos(a)+v*r*sin(a)+Z for a in (pi*(.36+i*.038) for i in range(16))]
-            scene.cord([mint,blush,butter][j],path,3.1,6)
+            arc([mint,blush,butter][j],r,pi*.36,pi*.93,15)
     else:
         for i,col in enumerate((sky,mint,butter,blush,coral)):
             r = 43+6*i
-            path = [p+u*r*cos(a)+v*r*sin(a)+Z for a in (pi*i/18 for i in range(19))]
-            scene.cord(col,path,3.5,6)
+            arc(col,r,0,pi,18)
         for side in (-1,1):
             for x,y,r in [(-14,0,11),(0,4,15),(14,0,10)]:
                 scene.bead(cream,p+u*(56*side+x)-v*(3-y)+Z,(r,r,4),9,5)
@@ -253,11 +289,16 @@ books(props['corner-books'],False)
 def kitten(p,u,n):
     fur, muzzle = 0xD57C3E, 0xFFF4D1
     scene.bead(fur,p,(18,15,9),12,6,n)
+    mask = Inlay(scene,p,n)
     for sign in (-1,1):
         a = p+u*sign*12+Z*8
         scene.loft(fur,[[a-4*Z],ring(a,u*6,n*-4,7),
                         ring(a+Z*5,u*4,n*-3,7),[a+Z*12+u*sign*4]])
         scene.bead(ink,p+u*6.7*sign+n*8+Z*2,(2,2.4,1.4),7,4,n)
+        mask.patch(blush,[(sign*x,z) for x,z in [(10,12),(15,17),(15,9)]],5)
+        mask.oval(white,sign*6.7-.6,2.8,.75,.75,9.55,steps=6)
+        for z in (-1,1):
+            mask.patch(muzzle,[(sign*x,-3+h*z) for x,h in [(8,0),(19,3),(20,4.6),(8,1.5)]],8.5)
         scene.bead(muzzle,p+u*sign*9-Z*12+n*6,(5,4,3.8),8,4,n)
     scene.bead(muzzle,p-Z*4+n*8,(6,4,1.4),8,5,n)
     scene.bead(coral,p-Z*2+n*9,(2,1.6,1.2),7,4,n)
@@ -281,7 +322,8 @@ def window(p,u,n,first,floor,front):
             slab(plum if first else lagoon,p+sign*u*69-n*10,u,Z,22,101,2,3)
             for i in (-2,-1,0,1,2):
                 q = p+sign*u*69-n*7+Z*i*16
-                scene.cord(mauve if first else sky,[q-7*u,q+7*u],1.45,4)
+                scene.tile(mauve if first else sky,[q+u*x+Z*z for x,z in
+                           [(-7,-1.5),(7,-1.5),(7,1.5),(-7,1.5)]])
     if floor==1 and front and first:
         kitten(p-u*14-Z*32+n*7,u,n)
     elif floor==1 and not first:
@@ -299,8 +341,8 @@ def window(p,u,n,first,floor,front):
             scene.bead(apple,f-u*6-Z*9,(5,3.5,2),6,3,n)
             for a in angles(5):
                 petal = f+(u*cos(a)+Z*sin(a))*5.2
-                scene.bead(col,petal,(4,4,2.3),5,3,n)
-            scene.bead(gold,f+n*2,(4,4,2.6),7,3,n)
+                scene.loft(col,[ring(petal,u*4,Z*4,6),[petal+n*2.3]])
+            scene.loft(gold,[ring(f+n*2,u*4,Z*4,8),[f+n*4.6]])
 
 
 left = props['dollhouse-left-rooms']
@@ -322,12 +364,15 @@ for front in (True,False):
     circle(gold,q+n*4,47,3,n,24)
     circle(cream,q+n*7,41,2,n,24)
     for a in angles(12):
-        scene.bead(plum,q+n*9+(u*cos(a)+Z*sin(a))*33,(2.5,2.5,1.8),6,3,n)
+        scene.tile(plum,ring(q+n*10+(u*cos(a)+Z*sin(a))*33,u*2.7,Z*2.7,8))
     scene.cord(ink,[q-Z*12-u*19+n*11,q+n*11,q+Z*26+n*11],2.65,7,n)
     scene.bead(coral,q+n*13,(5,5,3),8,4,n)
     for s in (-1,1):
         star(cream,base+u*s*110+Z*41+n,u,Z,19,4)
         star(butter,base+u*s*155+Z*28+n,u,Z,12,4)
+
+
+decorate(scene,c)
 
 
 # Low-relief celestial panels on the existing wardrobe doors. The lower

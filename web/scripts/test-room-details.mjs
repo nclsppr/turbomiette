@@ -2,7 +2,7 @@
 // transforms. Millimetres in the layout, Z up, origin on the play surface.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Box3, Matrix4, Raycaster, SRGBColorSpace, Texture, Vector3} from 'three/webgpu';
+import {Box3, Matrix4, Raycaster, SRGBColorSpace, Texture, Triangle, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installStudio} from '../src/studio-art.js';
@@ -14,7 +14,7 @@ const engine = await createEngine(await asset('runtime/race.wasm'));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
 
-async function unpack(name, maxBatches, maxTriangles=Infinity) {
+async function unpack(name, maxBatches, maxTriangles=Infinity, clearance) {
   const data = await asset('studio/'+name+'.glb');
   const {scene} = await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   scene.updateMatrixWorld();
@@ -25,6 +25,16 @@ async function unpack(name, maxBatches, maxTriangles=Infinity) {
     batches++;
     triangles+=mesh.geometry.index.count/3;
     const a=mesh.geometry.attributes.position;
+    if(clearance) {
+      const tri=new Triangle(), index=mesh.geometry.index;
+      for(let i=0;i<index.count;i+=3) {
+        tri.setFromAttributeAndIndices(a,index.getX(i),index.getX(i+1),index.getX(i+2));
+        tri.a.applyMatrix4(mesh.matrixWorld);
+        tri.b.applyMatrix4(mesh.matrixWorld);
+        tri.c.applyMatrix4(mesh.matrixWorld);
+        assert(!clearance.intersectsTriangle(tri),name+' blocks the tunnel');
+      }
+    }
     for(let i=0;i<a.count;i++) {
       const v=new Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
       points.push({x:v.x*1000,y:-v.z*1000,z:v.y*1000});
@@ -176,6 +186,24 @@ for(const prop of breakfast.props) {
 // Audit the real supports, including instances split between tiles in the
 // packed track. The new sleeves have to sit on the same 20 mm uprights.
 const bedroom=engine.catalog.tracks.find(t=>t.id==='unicorn-bedroom');
+// Check whole decoded triangles. A ribbon spanning the tunnel could pass
+// a vertex-only check with both endpoints on the walls. Use metres, Y up.
+const [left,right]=['left','right'].map(side=>bedroom.props.find(p=>p.id==='dollhouse-'+side+'-rooms'));
+const cx=(left.x+right.x)*mm/2, cy=left.y*mm;
+const clearance=new Box3(
+  new Vector3((left.x+left.width/2)*mm,0,-cy-205).multiplyScalar(.001),
+  new Vector3((right.x-right.width/2)*mm,180,-cy+205).multiplyScalar(.001)
+).expandByScalar(-.0001); // 0.1 mm tolerance for Meshopt
+const toys=await unpack('bedroom-details',1,23814,clearance);
+const house=toys.filter(p=>Math.abs(p.x-cx)<360 && Math.abs(p.y-cy)<240);
+assert(house.length>0 && house.every(p=>Math.abs(p.x-cx)<=325.1 && p.z<=606.35),
+  'roof stays within original overhang and ridge');
+for(const sign of [-1,1]) {
+  const wall=house.filter(p=>(p.x-cx)*sign>310 && p.z<400);
+  assert(wall.some(p=>p.z>330) && wall.some(p=>p.z<80),'arched night window and sill on each side');
+  const face=house.filter(p=>(p.y-cy)*sign>185 && Math.abs(p.x-cx)<60);
+  assert(face.some(p=>p.z>562 && p.z<564),'cat clock on each gable');
+}
 const rails=await unpack('rails',1);
 const baseRoom=await asset('models/tracks/unicorn-bedroom.glb');
 const {scene:room}=await loader.parseAsync(baseRoom.buffer.slice(
@@ -270,4 +298,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');

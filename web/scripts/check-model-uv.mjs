@@ -154,7 +154,7 @@ const helmetFinish={
 export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
-  fir:6,'winter-edge':9,plush:8,'bedroom-details':3,nursery:6,
+  fir:6,'winter-edge':9,plush:8,'bedroom-details':5,nursery:6,
   garage:6,'garage-details':6,bicycle:5,
   skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
 };
@@ -163,6 +163,7 @@ export const paintChartCounts={
 // This catches a missing glove or a single unpainted tower even if its twin
 // still references the right pattern.
 const surfacePaint={
+  'bedroom-details.glb': {Soft:[80,80,576,576,1064], Enamel:[]}, // skirts, two roof slopes, hair
   'nursery.glb': {Soft:[168,448,448], Enamel:[44,132,448]}, // wood, plush faces / boiler, scarf, fourteen treads
   'garage.glb': {Soft:[32,180], Enamel:[44,168,168,320]}, // hammer, strap / tool cup, pliers, radio, shade
   'garage-details.glb': {Soft:[144,192,256,450,480,512], Enamel:[]}, // tins, tyre, shoes
@@ -194,10 +195,11 @@ function checkPaintUV(scene,b,id) {
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
   const expected=surfacePaint[id], painted={Soft:new Map(),Enamel:new Map()};
   let enamelFaces=0, skirtFaces=0;
+  const roofTiles=id==='bedroom-details.glb' ? new Map() : null;
   const pastry=id==='croissant.glb'||id==='tartine.glb';
   const rim=pastry ? new Uint8Array(96) : null;
   const contacts=id==='nursery.glb' ? new Set() : null;
-  if(pastry || contacts)scene.updateMatrixWorld(true);
+  if(pastry || contacts || roofTiles)scene.updateMatrixWorld(true);
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{
@@ -287,6 +289,18 @@ function checkPaintUV(scene,b,id) {
           assert(Math.abs(col-Math.round(col))<.01 && Math.abs(row-Math.round(row))<.01,id+' shifted livery');
           helmetPanels[Math.round(row)*16+Math.round(col)]++;
         }
+        if(roofTiles) {
+          const p=new T.Vector3(), center=new T.Vector3();
+          for(let k=0;k<3;k++)center.add(p.fromBufferAttribute(n.geometry.attributes.position,index.getX(i+k)));
+          center.multiplyScalar(1/3).applyMatrix4(n.matrixWorld);
+          if(center.y>.44) {
+            assert(Math.abs(width-15)<.02,'roof strip alignment');
+            // Two halves of eight panels, each with a face and rolled lip.
+            const side=Math.sign(center.x-2.5);
+            if(!roofTiles.has(side)) roofTiles.set(side,a);
+            assert.equal(a,roofTiles.get(side),'mixed paint on one roof slope');
+          }
+        }
         if(dress && width>20) {
           assert(Math.abs(width-30)<.02,'skirt pleat alignment');
           skirtFaces++;
@@ -309,7 +323,11 @@ function checkPaintUV(scene,b,id) {
     assert.equal(enamel.size,3,'three painted ornament colours');
     assert.equal(enamelFaces,24*9*10,'24 complete ornaments');
   }
-  if(id==='bedroom-details.glb')assert.equal(skirtFaces,2*20*2*2,'two complete printed skirts');
+  if(roofTiles) {
+    assert.equal(skirtFaces,2*20*2*2,'two complete printed skirts');
+    assert.equal(new Set(roofTiles.values()).size,2,'distinct roof colours');
+    for(const swatch of roofTiles.values()) assert.equal(painted.Soft.get(swatch),9*2*8*2*2);
+  }
   if(expected) for(const [finish,counts] of Object.entries(painted)) {
     assert.deepEqual([...counts.values()].sort((a,b)=>a-b),expected[finish],id+' incomplete '+finish+' artwork');
   }
