@@ -1,11 +1,12 @@
-import { Color, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, OctahedronGeometry, Sphere, Vector3 } from 'three/webgpu';
+import { Color, StreamDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, OctahedronGeometry, Sphere, Vector3 } from 'three/webgpu';
 
 // A short fan of warm metal sparks on either side of the rear axle.
 // One opaque batch per player. Only the launch pose needs a world transform.
 export function makeDriftSparks(scene) {
   const fan=new InstancedMesh(new OctahedronGeometry(1),new MeshBasicMaterial({toneMapped:false}),8);
   fan.name='Drift sparks';
-  fan.instanceMatrix.setUsage(DynamicDrawUsage);
+  // Use explicit versions so paused redraws preserve the existing GPU buffer.
+  fan.instanceMatrix.setUsage(StreamDrawUsage);
   fan.matrixAutoUpdate=false;
   // The local centres stay within x=[-.666,-.16], y=[.045,.283],
   // z=[-.395,.395]. Include the longest tip (.069) even on the first frame.
@@ -29,9 +30,12 @@ export function makeDriftSparks(scene) {
       // Freeze the fan in the rear axle's frame, including the cross-slope.
       fan.rotation.set(player.bank??0,player.heading,player.pitch??0,'YZX');
       fan.updateMatrix();
-      age=0;
+      // The fan is born at the current pose, just like the tire debris.
+      age=Math.min(dt,.1);
+    } else {
+      if(!fan.visible || !(dt>0))return;
+      age+=dt;
     }
-    age+=dt;
     fan.visible=age<.30;
     if(!fan.visible)return;
     const t=age/.30, size=1-t, rise=.15*Math.sin(t*Math.PI);

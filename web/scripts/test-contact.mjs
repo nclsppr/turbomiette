@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 import {Scene, Color, DynamicDrawUsage, Euler, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {renderQuality} from '../src/render-quality.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {createEngine} from '../src/engine.js';
@@ -271,6 +272,70 @@ for(const heading of [-2.7,.4]) {
     assert(jet.distanceTo(new Vector3().fromArray(debris.instanceMatrix.array,i*16+12))<1e-6);
   }
 }
+
+// Drive the actual fallback at 25 Hz. At this point the newest snow is
+// outside the first 20 slots. While coasting, only the cadence of new
+// emissions should change, never the positions or colours already in flight.
+for(const drift of [0,.8]) {
+  const quality=renderQuality({deviceRatio:.8});
+  quality.startRace();
+  const racer={...p,drift,boosting:true,pitch:0,bank:0,heading:0,x:0};
+  const sample={...state,racers:[racer]};
+  function trail() {
+    const world=new Scene(), step=raceEffects(world,null,sample,null,false);
+    const debris=world.getObjectByName('Tire debris');
+    return low=>{
+      step(sample,{},.04,640,false,false,low);
+      const grains=[];
+      for(let i=0;i<debris.count;i++) {
+        const pose=debris.instanceMatrix.array.subarray(16*i,16*i+16);
+        const color=debris.instanceColor.array.subarray(3*i,3*i+3);
+        grains.push([...pose,...color]);
+      }
+      return grains.sort((a,b)=>b[12]-a[12]);
+    };
+  }
+  const full=trail(), economy=trail();
+  for(let frame=0;frame<60 && !quality.light;frame++) {
+    racer.x+=100;
+    full(false); economy(false);
+    quality.sample(.04,frame*40,true);
+  }
+  assert(quality.light);
+  racer.boosting=false;
+  racer.speed=0;
+  const expected=full(false);
+  assert.equal(expected.length>20,drift>0);
+  assert.deepEqual(economy(true),expected.slice(0,20),'keep the newest live particles across fallback');
+  for(let i=0;i<14;i++)economy(true);
+  assert.deepEqual(economy(false),[],'discarded particles never return');
+}
+
+// A long frame ends with a newly sampled car pose. The new puff should
+// still be visible even if the previous frame lasted longer than its life.
+{
+  const world=new Scene(), racer={...p,boosting:true,drift:0,heading:0,pitch:0,bank:0,
+    rearLeftSurface:'ruler',rearRightSurface:'ruler',events:16};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,true);
+  const trail=world.getObjectByName('Tire debris'), fan=world.getObjectByName('Drift sparks');
+  const frame=dt=>step(sample,{},dt,640,false,false,true);
+  frame(.25);
+  assert.equal(trail.count,2,'chips and turbo visible at 4 Hz');
+  assert(fan.visible && fan.instanceMatrix.array[0]>.02,'sparks still visible at launch');
+  assert.notEqual(fan.instanceMatrix.usage,DynamicDrawUsage);
+  const version=fan.instanceMatrix.version;
+  racer.events=0;
+  frame(0);
+  sample.paused=true;
+  frame(.25);
+  assert.equal(fan.instanceMatrix.version,version,'no spark uploads during pause or a zero-time redraw');
+  sample.paused=false;
+  racer.boosting=false;
+  racer.speed=0;
+  frame(.25);
+  assert(!trail.visible && !fan.visible,'existing particles age by the whole frame');
+}
+console.log('Live trails survive the light profile switch and long frames');
 
 // The eight original opaque sparks now share a draw per player. Verify the
 // whole trajectory including the outer tips against the culling hull.
