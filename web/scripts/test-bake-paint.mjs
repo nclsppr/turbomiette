@@ -192,6 +192,51 @@ for (const studio of [false,true]) {
   console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after,'physical draws',draws,'->',batched);
 }
 
+// A striped arch shares a source with sparse references. Check exact sizing,
+// mirrored winding and normals, and reuse of the scratch table for a second
+// colour and an unindexed insert with a different number of rows.
+{
+  const group=new T.Group(), panel=new T.BufferGeometry();
+  panel.setAttribute('position',new T.Float32BufferAttribute([9,9,9, 0,0,0, 1,0,0, 1,1,0, 0,1,0],3));
+  panel.setAttribute('normal',new T.Float32BufferAttribute(Array(5).fill([1,0,0]).flat(),3));
+  panel.setIndex([1,2,3,1,3,4]);
+  const red=new T.MeshStandardMaterial({color:0xff0000});
+  const blue=new T.MeshStandardMaterial({color:0x0000ff});
+  const mirror=new T.Mesh(panel,red);
+  mirror.scale.x=-1;
+  const inset=panel.clone().setIndex([1,2,3]).toNonIndexed();
+  group.add(mirror,new T.Mesh(inset,blue),new T.Mesh(panel,red));
+  const [{geometry}]=bakePaint(group,true);
+  const {position,normal,color}=geometry.attributes;
+  for (const attribute of [position,normal,color]) {
+    assert.equal(attribute.count,11);
+    assert.equal(attribute.array.buffer.byteLength,11*3*4);
+  }
+  assert.deepEqual([...geometry.index.array],[0,1,2, 3,0,2, 4,5,6, 7,8,9, 7,9,10]);
+  assert.deepEqual([...position.array.slice(0,6)],[-1,1,0,-1,0,0]);
+  assert.deepEqual([...position.array.slice(-3)],[0,1,0]);
+  for (let i=0;i<11;i++) {
+    assert.equal(normal.getX(i),i<4?-1:1);
+    assert.equal(color.getZ(i),i>=4 && i<7?1:0);
+  }
+}
+
+// Reserve 0xffff as Three does, even on the exact boundary. The threshold
+// applies to the whole batch, not each of its source meshes.
+for (const count of [65535,65536]) {
+  const group=new T.Group();
+  for (const n of [65532,count-65532]) {
+    const g=new T.BufferGeometry();
+    for (const name of ['position','normal']) g.setAttribute(name,new T.BufferAttribute(new Float32Array(n*3),3));
+    if (n===4) g.setIndex([0,1,2,2,1,3]);
+    group.add(new T.Mesh(g,new T.MeshStandardMaterial()));
+  }
+  const [{geometry}]=bakePaint(group,false);
+  assert.equal(geometry.attributes.position.count,count);
+  assert.equal(geometry.index.array.constructor,count===65535?Uint16Array:Uint32Array);
+  assert.equal(geometry.index.array.at(-1),count-1);
+}
+
 // Stop at anonymous assembly roots too. Leave unrelated empty siblings alone.
 const scene = new T.Group(), root = new T.Object3D(), wrapper = new T.Object3D(), empty = new T.Object3D();
 scene.add(root);
