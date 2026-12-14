@@ -3,7 +3,7 @@ import { Box3, Frustum, Matrix4, Object3D, StaticDrawUsage, Vector3 } from 'thre
 // Some room exports batch a whole wall of props (or the perimeter of the
 // garden) by material. Their shared bounds also enclose the empty track.
 // Group triangles by centre once, but always bound their three full vertices.
-// Record the outermost triangle indices per cell without changing their order.
+// Record the outermost triangle indices per span without changing their order.
 function clusteredBounds(node, world, box) {
   const {index,attributes:{position},boundingBox}=node.geometry;
   // Only large fixed batches of at least 120 complete triangles need this.
@@ -15,14 +15,19 @@ function clusteredBounds(node, world, box) {
 
   // At most six bins per axis, with at least two metres per bin. Work in
   // mesh space so even the quantised room meshes only need transforming
-  // once per occupied bin. The expansion below covers rounding at the edge.
+  // once per span. The expansion below covers rounding at the edge.
   boundingBox.getSize(size);
   const scale=new Vector3().setFromMatrixScale(world);
   const width=(extent,s)=>Math.max(extent/6,2/Math.abs(s));
   const bin=(sum,origin,step)=>Math.max(0,Math.min(5,Math.floor((sum/3-origin)/step)));
   const dx=width(size.x,scale.x), dy=width(size.y,scale.y), dz=width(size.z,scale.z);
   const min=boundingBox.min;
-  const bins=[];
+  // A packed mesh can visit the same cell at both ends of the index
+  // buffer, e.g. a frame and a sill on the same wall. Keep their bounds
+  // separate so an off-screen return doesn't pull in the entire wall.
+  // Bridge gaps of up to 512 triangles and cap each cell at 32 spans.
+  const gap=Math.max(512*3,index.count/32);
+  const bins=[], spans=[];
   // Extend each side once per triangle. Keep the same centroid arithmetic
   // for both the original GLB and converted (e.g. low quality) attributes.
   function include(i,ax,ay,az,bx,by,bz,cx,cy,cz) {
@@ -30,7 +35,11 @@ function clusteredBounds(node, world, box) {
     const y=bin(ay+by+cy,min.y,dy);
     const z=bin(az+bz+cz,min.z,dz);
     const key=x+6*y+36*z;
-    const span=bins[key]??={box:new Box3(),start:i,end:0};
+    let span=bins[key];
+    if (!span || i-span.end>gap) {
+      span=bins[key]={box:new Box3(),start:i,end:0};
+      spans.push(span);
+    }
     span.end=i+3;
     const lo=span.box.min, hi=span.box.max;
     lo.x=Math.min(lo.x,ax,bx,cx);
@@ -63,7 +72,6 @@ function clusteredBounds(node, world, box) {
                 position.getX(c),position.getY(c),position.getZ(c));
     }
   }
-  const spans=bins.filter(Boolean);
   if (spans.length<2) return;
   const cells=spans.map(span=>span.box);
   for (const cell of cells) cell.applyMatrix4(world).expandByScalar(.001);
@@ -80,7 +88,7 @@ function clusteredBounds(node, world, box) {
 // Keep any gaps inside the slice. Never split a draw or change the index.
 function clipTriangles(node,clusters,current,viewFor) {
   const {geometry}=node;
-  const first=clusters.spans.sort((a,b)=>a.start-b.start);
+  const first=clusters.spans; // Already in order of first triangle.
   const last=first.slice().sort((a,b)=>b.end-a.end);
   const saved=[];
   node.onBeforeRender=(_renderer,_scene,camera)=>{
