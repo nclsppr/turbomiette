@@ -81,6 +81,13 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage .track-caption { color:white; padding:2% 4% 0; background:linear-gradient(#020e30,#0a1a54); }
 #garage .track-caption h2 { font-size:clamp(24px,6.6cqw,46px); text-shadow:0 3px 1px #061240; }
 #garage .track-caption p { margin-top:1%; font-size:clamp(14px,3cqw,17px); }
+#garage .track-caption:has(.stage-laps) {
+  display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:6px;
+}
+#garage .stage-laps {
+  color:var(--cyan); font:italic 800 clamp(16px,4.5cqw,22px)/1 var(--display); text-transform:uppercase;
+}
+#garage .track-caption:has(.stage-laps) p { display:block; grid-column:1/-1; text-wrap:pretty; }
 #garage .tracks { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:1.4cqw; padding:3cqw; }
 #garage .tracks button { position:relative; display:flex; align-items:stretch; flex-direction:column; padding:0; min-width:0; font-weight:800;
   overflow:hidden; background:#1b3078; border:2px solid #526ab3; border-radius:11px; line-height:1; color:white; }
@@ -423,6 +430,28 @@ dialog:has(.race-podium) #panel-title {
   #garage .pilot-head { grid-template-columns:50% 50%; }
   #garage #vehicle-name { font-size:13px; }
   #garage .mast { padding:3px 0 5px; }
+}
+
+/* Leave the route instructions in reach on special stages, without
+   pushing the start button out of the compact garage. */
+@media (max-width:700px), (max-height:600px) {
+  #garage .track-caption:has(.stage-laps) p { line-height:1.16; }
+  #garage .track-box:has(.stage-laps) .tracks span { padding:4px 0; }
+}
+@media (max-width:700px) and (orientation:portrait) {
+  #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,32svh); }
+}
+@media (max-width:539px) and (max-height:630px) {
+  #garage:has(.stage-laps) { max-width:min(100%,320px); }
+  #garage:has(.stage-laps) #crew-1 { width:min(100%,18svh); }
+  #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,27svh); }
+  #garage .track-box:has(.stage-laps) .tracks img { display:none; }
+  #garage .track-box:has(.stage-laps) .tracks button { min-height:44px; justify-content:center; }
+  #garage .tracks .completed::after { position:static; align-self:center; padding:0 3px; }
+  #garage .tracks .completed span { padding-block:1px; }
+}
+@media (min-width:540px) and (max-height:460px) {
+  #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,clamp(152px,130svh - 244px,81svh)); }
 }
 
 /* Keep the HUD's measured space while the shared camera is being fitted.

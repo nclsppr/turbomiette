@@ -26,7 +26,8 @@ export function makeDriftSparks(scene) {
     if(reduced) {fan.visible=false;age=1;return;}
     if(rewarded) {
       fan.position.set(player.x/100,player.height,-player.y/100);
-      fan.rotation.y=player.heading;
+      // Freeze the fan in the rear axle's frame, including the cross-slope.
+      fan.rotation.set(player.bank??0,player.heading,player.pitch??0,'YZX');
       fan.updateMatrix();
       age=0;
     }

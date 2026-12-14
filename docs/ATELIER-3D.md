@@ -832,6 +832,24 @@ node web/scripts/test-room-details.mjs
 node web/scripts/test-vehicle-motion.mjs
 ```
 
+### La mare aux canards et les trois spéciales
+
+La [PR 69](https://github.com/nclsppr/turbomiette/pull/69) a passé le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49307296162), les [courses Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49310313056) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49310313118). Le parcours [Coupe en duel en simulateur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49304258532/job/151704373954) a aussi réussi. Les autres essais Apple restent à suivre.
+
+- **Pelle Position et Seau express.** La [mare](../scripts/studio3d/duck_pond.py) se trouve au sud du bac à sable. La cane au bonnet de marin, les canetons, leurs sillages, les nénuphars et les roseaux sont fixes. L’eau opaque repose 11 mm au-dessus de la pelouse, derrière la bordure. L’herbe est plus basse dans l’axe du virage. Le tracé, les surfaces de conduite et les portes restent inchangés.
+- **Modèles Web et Apple.** Les moyeux des deux moulins et la mare partagent le même émail. La [bordure](../scripts/studio3d/park_edge.py) passe de six à cinq lots et de 23 936 à 23 494 triangles. Les deux exports Blender successifs sont identiques dans chaque format. Le [contrôle du modèle décodé](../web/scripts/check-model-uv.mjs) vérifie les trois coques au niveau de l’eau, les fleurs, les roseaux et le dégagement de la piste. Un rayon vertical contrôle aussi le sommet de chacun des seize galets pour détecter les faces orientées vers l’intérieur. Seule la carte de lumière du square change. Le circuit pèse 3 335 270 octets sur le Web.
+- **Turbo et dérapage.** Les [jets](../web/src/race-effects.js) et les [étincelles](../web/src/drift-effect.js) Web suivent le tangage et le dévers au lancement. Ils conservent cette orientation quand le bolide change de pente. Sur 15 courses de démonstration locales à 60 Hz, 434 des 3 995 jets étaient inclinés. L’écart maximal mesuré entre le centre du jet et sa trajectoire attendue passe de 21,82 mm à moins de 0,001 mm. Les 425 055 matrices des débris de pneus restent identiques. Les [tests de contact](../web/scripts/test-contact.mjs) couvrent aussi les dérapages et la réduction des mouvements.
+- **Garage Web.** Les cartes des trois spéciales affichent le nombre de tours et la consigne du parcours en format compact. La description accessible réunit la progression du profil, la consigne et la position des portes en français et en anglais. Les [tests de sélection](../web/scripts/qualify-collection.mjs) contrôlent le changement de profil, la lecture et le retour aux circuits ordinaires. À 320 × 480, le départ reste accessible par défilement. Les essais Chromium et WebKit Linux sont à compléter sur écran tactile et avec VoiceOver.
+
+Sur les 18 vues de référence, WebGL 2 et WebGPU logiciels passent chacun de 6 412 à 6 411 appels de dessin et de 12 251 577 à 12 246 836 triangles soumis. Dans la vue pilote de Seau express, le nouveau décor ajoute 1 069 triangles. Les trois autres vues du square en envoient moins. La fluidité et la lisibilité depuis le canapé restent à mesurer sur appareil.
+
+```sh
+node scripts/studio3d/inspect.mjs lagune flottille amiral poussin moussaillon couvee
+node scripts/studio3d/inspect.mjs passageSud baignade escale joncs nenuphar becs
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-contact.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
 import {progressBook} from '../src/progress-book.js';
+import {tr} from '../src/i18n.js';
 
 const url=new URL(process.argv[2]),output=process.argv[3];
 url.searchParams.set('quality','low');
@@ -177,6 +178,11 @@ try {
   assert.equal(await page.locator('#tracks button:disabled').count(),3);
   await page.click('#profile-button');
   assert.match(await page.innerText('.gp-score'),/Coupe des flocons · 1 \/ 3/);
+  await page.locator('.gp-tabs button').nth(1).click();
+  assert.equal(await page.locator('#tracks .completed').count(),0);
+  assert.doesNotMatch(await page.textContent('#tracks .stage-brief'),/Terminé/);
+  await page.locator('.gp-tabs button').first().click();
+  assert.match(await page.textContent('#tracks .stage-brief'),/^Terminé/);
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('#duel').isDisabled());
   await checkStageThumbnails(true);
@@ -185,6 +191,7 @@ try {
   await page.selectOption('#mode','promenadeCup');
   await checkMaps(engine.catalog.cups.promenadeCup);
   await checkStageThumbnails(false);
+  assert.equal(await page.locator('.stage-laps,.stage-brief').count(),0);
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
   await page.selectOption('#mode','special');
   await checkStageThumbnails(true);
@@ -199,6 +206,24 @@ try {
   await capture('etoile-polaire');
   for(const lang of ['fr','en']) {
     if(lang==='en')await page.locator('#language').click();
+    for (const [width,height] of [[320,568],[560,320],[390,844]]) {
+      await page.setViewportSize({width,height});
+      for (const [index,stage] of stages.entries()) {
+        const button=trackButton(stage.trackID);
+        await button.evaluate(node=>node.click());
+        const brief=tr(stage.brief,lang), laps=stage.laps+' '+tr('tours',lang);
+        assert.equal(await page.textContent('.stage-laps'),laps);
+        assert.equal(await page.textContent('#track-place'),brief);
+        const reading=await button.evaluate(node=>document.getElementById(node.getAttribute('aria-describedby')).textContent);
+        assert.equal(reading,(index===0?tr('Terminé',lang)+' · ':'')+laps+'. '+brief+' '+tr(engine.catalog.artworkDescriptions[stage.id],lang));
+        assert.ok(await page.evaluate(()=>{
+          const box=selector=>document.querySelector(selector).getBoundingClientRect();
+          const hint=box('#track-place');
+          return hint.height>0 && hint.top>=box('#track-name').bottom-1 && hint.bottom<=box('#tracks').top+1 &&
+            box('#go').bottom+scrollY<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth;
+        }),stage.id+' at '+width+' × '+height+' '+lang);
+      }
+    }
     const hearts=page.getByRole('button',{name:lang==='fr'?'Un petit mot pour Malia et Pampy':'A little note for Malia and Pampy'});
     const note=page.locator('#dedication');
     assert.ok(await note.isHidden());

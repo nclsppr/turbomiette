@@ -213,10 +213,12 @@ for (const side of [-1,1]) {
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
 
 // Rotate the car away from a fresh launch. The snow keeps tumbling
-// around its original heading and the boost keeps its initial direction.
+// around its original heading and the jet follows the original chassis
+// axis, including its pitch and bank, even when the car leaves the ramp.
 for(const heading of [-2.7,.4]) {
   const world=new Scene();
-  const racer={...p,heading,drift:0,boosting:true};
+  const racer={...p,heading,drift:0,boosting:true,pitch:.12,bank:.31,contactPitch:-.25};
+  alignVehicle(car,racer);
   const sample={...state,racers:[racer]};
   const step=raceEffects(world,null,sample,null,false);
   const debris=world.getObjectByName('Tire debris');
@@ -232,6 +234,7 @@ for(const heading of [-2.7,.4]) {
   for(let frame=0;frame<30;frame++) {
     step(sample,{},1/60,640,false,false,false);
     racer.heading=heading+1.4;
+    racer.pitch=racer.bank=0;
     racer.boosting=false;
     racer.speed=0;
     age+=1/60;
@@ -239,7 +242,33 @@ for(const heading of [-2.7,.4]) {
     const flutter=.021*4*t*(1-t)*Math.sin(spin+8*t);
     assert.equal(debris.count,age<.22 ? 2 : 1);
     check(0,new Euler(spin+t*4,heading+spin,t*3+12*flutter));
-    if(age<.22) check(1,new Euler(0,heading,0));
+    if(age<.22) {
+      check(1,car.pose.rotation);
+      const ageRatio=age/.22;
+      const jet=new Vector3(-.32-.67*age,.09,-.08).applyQuaternion(car.pose.quaternion);
+      jet.y+=.022*4*ageRatio*(1-ageRatio);
+      assert(jet.distanceTo(new Vector3().setFromMatrixPosition(actual))<1e-6);
+    }
+  }
+}
+
+// No wheel contact in mid-air. Neither nozzle can inherit a stale pose
+// from the last grounded wheel or the previous turbo emission.
+{
+  const world=new Scene();
+  const racer={...p,x:130,y:75,jumpHeight:.35,boosting:true,height:.67};
+  const sample={...state,racers:[racer]};
+  const step=raceEffects(world,null,sample,null,true);
+  const debris=world.getObjectByName('Tire debris');
+  for(const [i,side] of [-1,1].entries()) {
+    Object.assign(racer,{heading:.73*side,pitch:.37*side,bank:-.2*side});
+    alignVehicle(car,racer);
+    step(sample,{},.08,640,false,false,true);
+    assert.equal(debris.count,i+1);
+    const jet=new Vector3(-.32-.67*.08,.09,side*.08).applyQuaternion(car.pose.quaternion);
+    jet.add(new Vector3(racer.x/100,racer.height,-racer.y/100));
+    jet.y+=.022*4*(.08/.22)*(1-.08/.22);
+    assert(jet.distanceTo(new Vector3().fromArray(debris.instanceMatrix.array,i*16+12))<1e-6);
   }
 }
 
@@ -253,10 +282,15 @@ for(const heading of [-2.7,.4]) {
   assert(!fan.material.transparent && fan.material.depthWrite && !fan.material.toneMapped);
   fan.geometry.computeBoundingSphere();
   const matrix=new Matrix4(), bounds=new Sphere(), tint=new Color();
-  const launch={x:120,y:240,height:.65,heading:.71};
+  const launch={x:120,y:240,height:.65,heading:.71,pitch:.09,bank:-.36,rescueRoll:0};
+  alignVehicle(car,launch);
+  car.pose.position.set(launch.x/100,launch.height,-launch.y/100);
+  car.pose.updateMatrix();
   for(let n=0;n<30;n++) {
     burst(launch,n===0?0:.01,n===0,false);
     assert(fan.visible);
+    assert(fan.matrix.equals(car.pose.matrix),'the spark fan must keep its original axle pose');
+    launch.bank=launch.pitch=0;
     const t=n/30;
     for(let j=0;j<8;j++){
       const i=j%4, side=j<4?-1:1;
@@ -275,12 +309,16 @@ for(const heading of [-2.7,.4]) {
   burst(launch,.02,true,true);
   burst(launch,.02,false,false);
   assert(!fan.visible && fan.instanceMatrix.version===version,'no uploads while resting');
+  burst({x:0,y:0,height:0,heading:.9},.02,true,false);
+  assert(fan.rotation.x===0 && fan.rotation.y===.9 && fan.rotation.z===0,
+    'the next launch resets both slopes for older frames');
   // Scene teardown disposes every instanced mesh before releasing the geometry.
   let released=0;
   for(const buffer of [fan.instanceMatrix,fan.instanceColor])buffer.addEventListener('dispose',()=>released++);
   fan.dispose();
   assert.equal(released,2);
 }
+console.log('Turbo jets and drift sparks follow the launch pose on ramps and banked turns');
 
 // The floating cockpit badge must never lead in the opposite direction
 // from the HUD, even when the nearest gate itself lies to the right.
