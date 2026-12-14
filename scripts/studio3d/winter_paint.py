@@ -67,7 +67,7 @@ def needles(rgb):
                 v = 3 + j*5.4 + rng.uniform(-1.6,1.6)
                 reach = rng.uniform(19,28)
                 rise = rng.uniform(8,16)
-                tone = rng.uniform(8,27) - face*7
+                tone = rng.uniform(9,35) - face*6
                 for dx in range(29):
                     f = dx/reach
                     if f >= 1:
@@ -80,7 +80,9 @@ def needles(rgb):
                         weight = clamp(radius+.6-abs(dist))
                         # Painted shadow on one edge and a narrow highlight
                         # on the opposite ridge, softened near the tip.
-                        value = tone + 9*f - 12*dist/radius - 15*abs(dist)/radius
+                        # A lighter waxy tip above a cool groove. The ridges
+                        # stay wide enough for the first two mip levels.
+                        value = tone + 19*f*f - 17*dist/radius - 19*abs(dist)/radius
                         light[y][x] += weight*(value-light[y][x])
 
     def paint(x, y):
@@ -88,10 +90,10 @@ def needles(rgb):
         d = abs(x%half+.5-half/2)
         detail = light[y][x] + 15*clamp(2-d)
         variation = round(detail*clamp(min(y-5,60-y)/7)/2)*2
-        shade = .55+.56*f
+        shade = .62+.53*f
         r, g, b = rgb
-        return ink((r*shade+variation*1.07, g*shade+variation,
-                    b*(.75+.27*f)+variation*.58+8*(1-f)))
+        return ink((r*shade+variation*.9, g*shade+variation*1.15,
+                    b*(.78+.32*f)+variation*.88+10*(1-f)))
 
     return paint
 

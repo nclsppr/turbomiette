@@ -4,12 +4,16 @@ blender --background --factory-startup --threads 2 --python-exit-code 1 \
     --python scripts/studio3d/fir.py
 """
 import os
+import sys
 from math import cos, sin, tau, pi, hypot
 from pathlib import Path
 from random import Random
 
 import bpy
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fir_sweets import decorate
 
 OUT = Path(os.environ.get("TM_STUDIO_BUILD", "/tmp/tm3d")) / "fir"
 UP = Vector((0, 0, 1))
@@ -93,7 +97,7 @@ class Part:
         bpy.context.scene.collection.objects.link(obj)
         return len(mesh.loop_triangles)
 
-    def skin(self, rows, color, smooth=True, wrap=False):
+    def skin(self, rows, color, smooth=True, wrap=False, lid=None):
         rings = [[self.vertex(p) for p in row] for row in rows]
         for j, (a, b) in enumerate(zip(rings, rings[1:])):
             n = max(len(a), len(b))
@@ -115,7 +119,7 @@ class Part:
                 self.face(ids, color(j, i) if callable(color) else color, smooth)
         for cap in (rings[0][::-1], rings[-1]):
             if len(cap) > 1:
-                self.face(cap, color(0, 0) if callable(color) else color, False)
+                self.face(cap, lid or (color(0, 0) if callable(color) else color), False)
 
     def lathe(self, base, shape, n, color, smooth=True):
         self.skin([ring(base + UP*z, x*r, y*r, n) for z, r in shape], color, smooth)
@@ -195,11 +199,14 @@ def frond(o, start, end, cross, width, thickness, arc, color, powder=False, leaf
     delta = end - start
     normal = delta.cross(cross).normalized()
     side = normal.cross(delta).normalized()
-    profile = ([(0, 0), (.24, .8), (.62, 1), (.90, .75), (1, 0)] if powder else
-               [(0, 0), (.34, .87), (.65, 1), (.84, .59), (1, 0)])
-    if leaflet:
-        profile = [(0, 0), (.38, 1), (.68, .84), (1, 0)]
-    sides = 4 if leaflet else 6 if powder else 5
+    # The six visible sprigs hide most of the central core. Use those
+    # triangles for the turned snow lip and the ornaments instead.
+    profile = [(0, 0), (.38, 1), (.68, .84), (1, 0)]
+    sides = 4
+    if powder:
+        profile = ([(0, 0), (.26, .89), (.74, 1), (.94, .66), (1, 0)] if not leaflet else
+                   [(0, 0), (.36, 1), (.81, .89), (1, 0)])
+        sides = 6 if not leaflet else 5
     o.skin([ring(start+delta*t+UP*(sin(t*pi)*arc), side*(width*r),
                  normal*(thickness*r), sides) for t, r in profile], color, wrap=not powder)
 
@@ -263,35 +270,15 @@ def foliage():
                 continue
             for s in (0,-1,1):
                 a, b = (.39, rand.uniform(.82,.93)) if s == 0 else (.51, rand.uniform(.75,.91))
-                start = stem.lerp(tip, a) + UP*(.025*scale + bow*sin(pi*a))
-                end = stem.lerp(tip, b) + v*(s*breadth*.64) + UP*scale*(.007 if not s else -.035)
-                frond(caps, start, end, v, (.54 if not s else .33)*breadth, .032*scale,
-                      (.048 if not s else .039)*scale, lambda m, i: snow if i < 3 else frost, True)
+                start = stem.lerp(tip, a) + UP*(.031*scale + bow*sin(pi*a))
+                # Twin drifts curl over the ridge, exposing a band of green.
+                end = stem.lerp(tip, b) + v*(s*breadth*.57) + UP*scale*(.017 if not s else -.014)
+                frond(caps, start, end, v, (.68 if not s else .46)*breadth, .036*scale,
+                      (.045 if not s else .036)*scale, lambda m, i: snow if i < 3 else frost,
+                      powder=True, leaflet=bool(s))
     # Keep the lowest needles above the driveable space around the trunk.
     assert min(p[2] for p in green.points) >= .105
     return green.close() + caps.close()
-
-
-def star():
-    jewel = Part("Star")
-    right = polar(.15)
-    face = right.cross(UP)*cos(.64) + UP*sin(.64)
-    high = face.cross(right)
-    size = .109
-    center = UP*(1.42 - size*high.z)
-    jewel.lathe(Vector(), [(1.15,.016),(1.246,.016),(1.29,.009)], 8, gold)
-    corners = [right*(-sin(k*pi/5)) + high*cos(k*pi/5) for k in range(10)]
-    outline = [jewel.vertex(center + corner*(size if i%2==0 else .44*size))
-               for i,corner in enumerate(corners)]
-    for side in (-1,1):
-        inset = [jewel.vertex(center + corner*(.83*size if i%2==0 else .355*size)+face*(side*.009))
-                 for i,corner in enumerate(corners)]
-        pole = jewel.vertex(center + face*(side*.038))
-        for i in range(10):
-            j = (i+side)%10
-            jewel.face([outline[i],outline[j],inset[j],inset[i]], gold, False)
-            jewel.face([inset[i],inset[j],pole], white if i%2 else bulb, False)
-    return jewel.close()
 
 
 def bow(o, p, a, scale):
@@ -328,7 +315,7 @@ def ornaments():
         p,a = cord((i+.45)/60)
         u = polar(a)
         r = .0125 - .004*i/60
-        out.pearl(p + u*.004, r, r*1.12, bulb if i%3==0 else white, 6, 3)
+        out.pearl(p + u*.004, r, r*1.12, bulb if i%3==0 else white, 5, 3)
     for i in range(28):
         t = (i+.27)/28
         p,a = cord(t)
@@ -340,13 +327,18 @@ def ornaments():
         center = p-UP*(r+.010)
         out.lathe(p, [(-.013,.009),(-.003,.009),(.001,.004)], 6, gold)
         out.pearl(center, r, r*1.02, color, 9, 6, wrap=True)
-        out.pearl(center + (polar(a+.48)*.84+UP*.51)*r, r*.16, r*.16, white, 5, 3)
+        # Embed a glint in the enamel instead of adding a full second sphere.
+        normal = (polar(a+.48)*.84+UP*.51).normalized()
+        tangent = UP.cross(normal).normalized()
+        outer = ring(center + normal*r*.93, tangent*r*.20, normal.cross(tangent)*r*.20, 6)
+        out.skin([outer, [center + normal*r*1.05]], white)
     bow(out,polar(-1.27)*.053+UP*1.167,-1.27,1)
+    decorate(out, cord, ring, UP, polar, paint, (gold, bulb, white, scarlet, teal))
     return out.close()
 
 
 def build():
-    counts = [trunk(), foliage(), star(), ornaments()]
+    counts = [trunk(), foliage(), ornaments()]
     points = [p.co for ob in bpy.context.scene.objects for p in ob.data.vertices]
     print(counts, sum(counts), "triangles", max(p.z for p in points), "m tall",
           max(hypot(p.x,p.y) for p in points), "m radial extent")

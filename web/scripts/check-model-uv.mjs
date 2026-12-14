@@ -66,10 +66,42 @@ function checkSandToys(points) {
   assert.ok(rake.some(p=>p.y>34 && Math.abs(p.x-796)<4 && p.z<430),'fish bubbles');
 }
 
+// Coordinates are relative to the fir, in millimetres. The six hangers
+// sit between existing bulbs. Only the trunk enters the driving space.
+function checkFir(points,enamel) {
+  assert.ok(points.every(p=>Math.hypot(p.x,p.z)<=380.05 && (p.y>=105 || Math.hypot(p.x,p.z)<=115.05)),
+            'fir must clear the road and stay within the former canopy');
+  assert.ok(Math.abs(Math.max(...points.map(p=>p.y))-1420)<.05,'star at 1.42 m');
+
+  // Separate by finish before measuring. Needles, snow and the wire can
+  // overlap a biscuit in projection but never use its enamel.
+  for(const [x,y,z] of [[142,513,324],[96,366,-346]]) {
+    const biscuit=enamel.filter(p=>Math.hypot(p.x-x,p.z-z)<67 && p.y>=y-148 && p.y<y+1);
+    const hands=biscuit.filter(p=>p.y<y-39 && p.y>y-94);
+    const boots=biscuit.filter(p=>p.y<y-106);
+    const eyes=biscuit.filter(p=>p.y>y-39);
+    for(const [part,width] of [[hands,98],[boots,56],[eyes,25]]) {
+      const span=new T.Box3().setFromPoints(part).getSize(new T.Vector3());
+      assert.ok(Math.hypot(span.x,span.z)>width,'missing gingerbread detail near '+[x,y,z]);
+    }
+  }
+  for(const [x,y,z] of [[312,523,142],[-281,684,81],[-27,859,-228],[-21,976,193]]) {
+    const candy=enamel.filter(p=>Math.hypot(p.x-x,p.z-z)<62 && p.y>y-130 && p.y<y+12);
+    const hook=candy.filter(p=>p.y>y-36);
+    const span=new T.Box3().setFromPoints(hook).getSize(new T.Vector3());
+    assert.ok(Math.hypot(span.x,span.z)>49 && candy.some(p=>p.y<y-98),'missing candy cane near '+[x,y,z]);
+  }
+  const face=enamel.filter(p=>p.y>1290);
+  for(const sign of [-1,1]) {
+    const side=face.filter(p=>sign*p.z>6);
+    assert.ok(side.some(p=>p.x< -16) && side.some(p=>p.x>16),'star faces both ways');
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
-  if (!['picnic.glb','pinecone.glb','sandbox.glb'].includes(id)) return;
+  if (!['fir.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
-  const points=[],p=new T.Vector3();
+  const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
   scene.updateMatrixWorld(true);
   scene.traverse(n=>{
@@ -80,10 +112,19 @@ function checkOutdoorMiniature(scene,id) {
     for (let i=0;i<position.count;i++) {
       p.fromBufferAttribute(position,i).applyMatrix4(n.matrixWorld).multiplyScalar(1000);
       points.push(p.clone());
+      if (id==='fir.glb' && n.material.name==='Enamel') enamel.push(points.at(-1));
     }
   });
+  if (id==='winter-edge.glb') {
+    assert.ok(faces<=23743 && draws===7,id+' previous mesh budget including moving parts');
+    return;
+  }
   const bounds=new T.Box3().setFromPoints(points);
   assert.ok(bounds.min.y>=-.05 && bounds.min.y<.25,id+' ground contact');
+  if (id==='fir.glb') {
+    assert.ok(faces<=23706 && draws===4,id+' previous mesh budget');
+    return checkFir(points,enamel);
+  }
   if (id==='sandbox.glb') {
     assert.ok(faces<=23664 && draws<=2,id+' previous mesh budget');
     return checkSandToys(points);

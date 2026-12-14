@@ -90,17 +90,23 @@ def snow_cap(start, end, side, span, far):
     up = axis.cross(side).normalized()
     across = up.cross(axis).normalized()
     sections = [[start]]
-    for t,r in ((.42,1),(.90,.72)):
-        middle = start.lerp(end,t) + up*(span*.39*sin(t*tau*.5))
-        sections.append(ring(middle, across*(r*span), up*(r*span*.77), 5))
-    parts.loft(powder if far else snow, [*sections,[end]])
+    # Wind gathers one side into a thicker roll. The outer two corners
+    # curl down almost to the end, leaving an irregular lip against the sky.
+    curl = sin(start.x*.027+start.y*.013)
+    for t,r in ((.38,1),(.91,.79)):
+        middle = start.lerp(end,t) + up*(span*.47*sin(t*tau*.5))
+        middle += across*(curl*t*span*.34)
+        sections.append([middle + across*(r*span*1.15*cos(a))
+                         + up*(span*r*(.84*sin(a)+.22*curl*cos(a)))
+                         + axis*(.055*cos(2*a)*t) for a in angles(5)])
+    parts.loft(powder if far else snow, [*sections,[end+across*(curl*span*.3)]])
 
 
 def conifer(x, y, height, radius, colors, far=False):
     """Stagger the shoots. Snow clings to individual sprays above the green tips."""
     base = ground(x,y)
     trunk = radius*.129
-    parts.lathe(twig,base,[(trunk*1.35,0),(trunk,height*.39)],7)
+    parts.lathe(twig,base,[(trunk*1.35,0),(trunk,height*.39)],5 if far else 7)
     tilt = polar(rng.random()*tau)*rng.uniform(.05,.19)*radius
     counts = (10,8,8) if far else (16,14,12)
     spread = rng.uniform(.72,.89)
@@ -139,13 +145,16 @@ def conifer(x, y, height, radius, colors, far=False):
             else:
                 tip = edge[j] + v*span*(.23+.06*sin(phase+j)) + Z*height*rng.uniform(-.021,.012)
             up = (tip-start).cross(v).normalized()
-            mid = start.lerp(tip,.56) + up*(span*(.059 if j in loaded else .145))
-            leaf = ring(mid,v*span*(.28 if far else .19),up*span*.12,3)
+            # Curl the outer fork away from the next one so its illuminated
+            # edge remains visible above the dark underskirt.
+            mid = start.lerp(tip,.61) + up*(span*(.074 if j in loaded else .178))
+            mid += v*span*.06*sin(phase+2*j)
+            leaf = ring(mid,v*span*(.295 if far else .215),up*span*.136,3)
             parts.canopy(green[2] if (j+i)%4 else 0x48965D, [[tip],list(reversed(leaf)),[start]], (i+j)%3)
             if j in loaded:
                 crest = shoulder[j].lerp(apex,.55) - u*span*.1
                 end = shoulder[j].lerp(edge[j],wind.uniform(.62,.82)) + v*span*wind.uniform(-.08,.04)
-                snow_cap(crest,end,v,span*wind.uniform(.216,.267),far)
+                snow_cap(crest,end,v,span*wind.uniform(.206,.307),far)
             else:
                 # The upwind tips split apart around a smaller spray.
                 branch = edge[j] - v*span*(.32 if far else .18)
