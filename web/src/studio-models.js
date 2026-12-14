@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import kitProfiles from '../../Sources/TurboMiette/KitProfiles.json' with {type:'json'};
 
 // Some of the original prop and dashboard primitives have a texture but
 // no TEXCOORD_0. Box-project each triangle along its strongest normal. Use
@@ -358,63 +358,53 @@ export function kitColors(kit) {
   if (kit==='sprint') return {paint:0x235aca,trim:0x48eedc};
 }
 
+// Match KitArt.swift. Sweep convex profiles in millimetres, in the original
+// chassis frame. Each crease keeps its own vertices. Nothing moves relative
+// to the suspension, so only two paint batches survive assembly.
+export function kitGeometry(kit,finish) {
+  const vertices=[], indices=[];
+  function face(points) {
+    const start=vertices.length/3;
+    for (const p of points) vertices.push(...p);
+    for (let i=1;i<points.length-1;i++) indices.push(start,start+i,start+i+1);
+  }
+  for (const part of kitProfiles[kit]) {
+    if (part.finish!==finish) continue;
+    const loop=part.outline ?? Array.from({length:part.sides},(_,i)=>{
+      const angle=i*2*Math.PI/part.sides;
+      return [Math.cos(angle),Math.sin(angle)];
+    });
+    for (const [x,y,z] of part.at) {
+      const rings=part.sections.map(([depth,scale])=>loop.map(([u,v])=>{
+        const a=u*scale, b=v*scale;
+        const [dx,dy,dz]=part.axis==='x' ? [depth,a,b] : part.axis==='y' ? [b,depth,a] : [a,b,depth];
+        return [(x+dx)*.001,(y+dy)*.001,(z+dz)*.001];
+      }));
+      if (!part.open) face([...rings[0]].reverse());
+      for (let j=1;j<rings.length;j++) {
+        const a=rings[j-1], b=rings[j];
+        for (let i=0;i<loop.length;i++) {
+          const next=(i+1)%loop.length;
+          face([a[i],a[next],b[next],b[i]]);
+        }
+      }
+      if (!part.open) face(rings.at(-1));
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function bodyKit(kit,low) {
   const carrier=new T.Group();
   carrier.name=kit;
-  const carbon=0x1e2040, steel=0x9ca8bf;
-  const {paint, trim}=kitColors(kit);
-  function piece(geometry,tint,x,y,z,angle=0) {
-    geometry.clearGroups();
-    const material=new T.MeshStandardMaterial({color:tint,roughness:tint===carbon?.68:.21});
-    const part=new T.Mesh(geometry,material);
-    part.position.set(x,y,z);part.rotation.z=angle;
-    carrier.add(part);
-  }
-  function block(x,y,z,w,h,d,tint,angle=0) {
-    piece(new RoundedBoxGeometry(w,h,d,1,Math.min(w,h,d)*.23),tint,x,y,z,angle);
-  }
-  function pipe(x,y,z,r,length,tint) {
-    piece(new T.CylinderGeometry(r,r,length,14),tint,x,y,z,Math.PI/2);
-  }
-  if(kit==='raid') {
-    // Orange protective bull bar with four recessed ivory driving lamps.
-    block(.291,.094,0,.068,.071,.38,paint);
-    block(.325,.083,0,.009,.025,.27,carbon);
-    for(const side of [-1,1]) {
-      block(.298,.143,side*.155,.018,.106,.017,steel);
-      block(-.247,.064,side*.153,.018,.11,.094,paint,-.13);
-      block(-.247,.028,side*.153,.019,.018,.095,trim,-.13);
-      block(0,.098,side*.152,.134,.066,.029,paint);
-      block(0,.115,side*.168,.124,.015,.006,trim);
-      block(-.245,.19,side*.126,.025,.19,.026,steel,.14);
-    }
-    block(.297,.191,0,.018,.018,.33,steel);
-    block(-.253,.272,0,.103,.025,.34,paint);
-    for(const z of [-.119,-.04,.04,.119]) {
-      pipe(.305,.17,z,.038,.05,carbon);
-      pipe(.331,.17,z,.032,.006,trim);
-      block(.302,.213,z,.061,.013,.067,paint);
-    }
-    for(const z of [-.12,-.06,0,.06,.12]) block(-.253,.287,z,.10,.009,.012,trim);
-  } else {
-    // Splitter and a double-element wing lie outside the helmet and wheels.
-    // Even the buggy needs a clear turning circle. Keep the leading edge
-    // and shorten the blade from behind, away from the exposed sidewalls.
-    block(.295,.056,0,.062,.021,.43,carbon);
-    piece(new T.BoxGeometry(.092,.032,.142),carbon,.232,.064,0);
-    block(.323,.055,0,.015,.024,.432,trim);
-    block(-.285,.084,0,.055,.072,.326,paint);
-    block(-.29,.257,0,.118,.026,.441,paint,-.12);
-    block(-.331,.285,0,.038,.019,.441,trim,-.21);
-    for(const side of [-1,1]) {
-      block(-.268,.185,side*.109,.029,.161,.018,steel,-.14);
-      block(-.29,.259,side*.218,.132,.093,.017,trim,-.12);
-      block(0,.078,side*.158,.134,.069,.044,paint);
-      block(0,.047,side*.176,.135,.012,.033,trim);
-      block(.276,.088,side*.175,.050,.06,.037,paint,-.17);
-      pipe(-.312,.091,side*.09,.03,.075,steel);
-      pipe(-.35,.091,side*.09,.022,.005,carbon);
-    }
+  const colors={...kitColors(kit),alloy:0xc0d6ee,graphite:0x1e2040};
+  for (const [finish,color] of Object.entries(colors)) {
+    const material=new T.MeshStandardMaterial({color,roughness:finish==='graphite'?.62:.21});
+    carrier.add(new T.Mesh(kitGeometry(kit,finish),material));
   }
   bakePaint(carrier,low);
   return carrier;

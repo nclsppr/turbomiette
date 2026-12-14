@@ -6,7 +6,7 @@ import {makeTrialGap, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import {makeDriftFeedback} from './drift-feedback.js';
+import {makeTurboGauge} from './turbo-gauge.js';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
@@ -50,12 +50,10 @@ for (const el of secondHud.querySelectorAll('[id]')) el.id += '-2';
 document.querySelector('.hud').append(secondHud);
 byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
-byId('meter-2').setAttribute('aria-label','Réserve de turbo J2');
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix),byId('hud-place-description'+suffix)));
 const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
-const driftFeedback = [...document.querySelectorAll('.hud .boost-meter')].map(makeDriftFeedback);
-const boostLabels = {ready:'Prêt',active:'Actif',charging:'Recharge',release:'Relâcher',unavailable:'En attente'};
+const turboGauges = [...document.querySelectorAll('.hud .boost-meter')].map(makeTurboGauge);
 function showText(element,value) {
   if (element.textContent!==value) element.textContent=value;
 }
@@ -443,27 +441,7 @@ function renderHud(s,index) {
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   gateCues[index](car,s.cameraMode,s.duel);
   showText(field('hud-time'),timeText(finishResult?.finishTime ?? s.roundTime));
-  // Use the same mapped inputs as the rear lamps, including swapped gamepad buttons.
-  const controls = index ? s.input?.second : s.input;
-  const braking = !s.demo && s.phase==='racing' && !car.finished && !car.falling && !!controls?.brake;
-  const charge = car.boost;
-  const status = tr(boostLabels[car.turboState]);
-  const percent = Math.round(charge * 100) + ' %';
-  const meter = field('meter');
-  const panel = meter.parentElement;
-  const description = percent + ', ' + status + (braking ? ', ' + tr('Frein') : '');
-  if (meter.getAttribute('aria-valuetext')!==description) meter.setAttribute('aria-valuetext',description);
-  if (panel.dataset.state!==car.turboState) panel.dataset.state=car.turboState;
-  const threshold = (car.boostStartCharge * 100) + '%';
-  if (panel.style.getPropertyValue('--boost-start')!==threshold) panel.style.setProperty('--boost-start',threshold);
-  panel.classList.toggle('braking',braking);
-  showText(field('boost-state'),status);
-  showText(field('boost-percent'),percent);
-  if (meter.value!==charge) {
-    meter.value = charge;
-    field('boost-fill').style.transform = 'scaleX(' + charge + ')';
-  }
-  driftFeedback[index](s,car);
+  turboGauges[index](s,car);
 }
 function clearInput() {
   heldInputs.clear();
@@ -654,7 +632,6 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
   race.dataset.duel = String(duel.checked);
   byId('camera').hidden = duel.checked;
   byId('hud-player').hidden = !duel.checked;
-  byId('meter').setAttribute('aria-label',(duel.checked ? tr('J1')+' · ' : '') + tr('Réserve de turbo'));
   secondHud.hidden = !duel.checked;
   syncTouch();
   closePanel(); say(''); garage.hidden=true; race.hidden=false;

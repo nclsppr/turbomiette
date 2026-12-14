@@ -42,9 +42,18 @@ final class GameSession: ObservableObject {
     var comfortable: Bool { preferences.comfort || systemReduceMotion }
     private var brakeInputs: [Bool] = [false, false]
 
+    private func drivingNow(_ racer: RacerState) -> Bool {
+        !demo && racer.isHuman && engine.phase == .racing && !racer.isFinished
+            && !racer.isEliminated && !racer.isFalling && engine.recoveryTimeRemaining(for: racer.id) <= 0
+    }
+
     func brakingNow(_ racer: RacerState) -> Bool {
-        guard let player = racer.playerIndex, engine.phase == .racing && !racer.isFinished else { return false }
-        return brakeInputs[player]
+        guard let player = racer.playerIndex else { return false }
+        return brakeInputs[player] && drivingNow(racer)
+    }
+
+    func driftReady(_ racer: RacerState) -> Bool {
+        racer.driftChargeReady && drivingNow(racer)
     }
 
     @Published var showingSettings = false
@@ -706,6 +715,12 @@ struct RaceScreen: View {
                          count: engine.racers.count, trial: trial, eliminated: racer.isEliminated, translate: L)
     }
 
+    private func gaugeText(for racer: RacerState?, player: Int, percent: Int, state: TurboState) -> TurboGaugeText {
+        TurboGaugeText(player: player, duel: session.engine.racers.contains { $0.playerIndex == 1 },
+                       percent: percent, state: state.label, braking: racer.map { session.brakingNow($0) } ?? false,
+                       driftReady: racer.map { session.driftReady($0) } ?? false, translate: L)
+    }
+
     private func placeBadge(_ place: RacePlace, size: CGFloat) -> some View {
         let plate: Color = switch place.rank {
         case 1: Palette.yellow
@@ -753,6 +768,10 @@ struct RaceScreen: View {
         let engine = session.engine
         let color = racer.isPlayer ? Palette.cyan : Palette.mint
         let place = racePlace(for: racer)
+        let state = racer.turboState(during: engine.phase)
+        let percent = Int((100 * racer.boostCharge).rounded())
+        let player = racer.playerIndex ?? 0
+        let gauge = gaugeText(for: racer, player: player, percent: percent, state: state)
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L((racer.isPlayer ? "J1 · " : "J2 · ") + racer.driver.name)).foregroundStyle(color)
@@ -769,7 +788,9 @@ struct RaceScreen: View {
             if session.seasonCup {
                 Text(L("\(engine.scores[racer.id, default: 0]) pts")).font(.headline.monospacedDigit())
             }
-            if session.brakingNow(racer) { Label(L("Frein"), systemImage: "brakesignal").foregroundStyle(Palette.yellow) }
+            if session.brakingNow(racer) {
+                Label(L("Frein"), systemImage: "brakesignal").foregroundStyle(Palette.yellow).accessibilityHidden(true)
+            }
             if racer.isFinished {
                 Text(L("Arrivé · " + RaceTimeText.format(racer.finishTime)))
             } else if racer.isEliminated {
@@ -779,12 +800,20 @@ struct RaceScreen: View {
                 if let prompt = gatePrompt(for: racer) {
                     gateLabel(prompt, compact: false)
                 }
-                HStack {
-                    Text(L("Turbo · " + racer.turboState(during: engine.phase).label))
-                    Text(L("\(Int((100 * racer.boostCharge).rounded())) %")).monospacedDigit()
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(L("Turbo · " + state.label))
+                        Text(verbatim: "\(percent) %").monospacedDigit()
+                    }
+                    ProgressView(value: racer.boostCharge).tint(color)
+                    if session.driftReady(racer) {
+                        Text(L(TurboGaugeText.driftCue(braking: session.brakingNow(racer)))).foregroundStyle(Palette.mint)
+                    }
                 }
-                ProgressView(value: racer.boostCharge).tint(color)
-                if racer.driftChargeReady { Text(L("Relâche le frein")).foregroundStyle(Palette.mint) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(gauge.label)
+                .accessibilityValue(gauge.value)
+                .accessibilityIdentifier("turboGauge-\(player)")
             }
         }
         .frame(width: session.preferences.largeText ? 430 : 370, alignment: .leading)
@@ -835,7 +864,10 @@ struct RaceScreen: View {
                             ForEach(0..<3) { n in Circle().fill(n < session.engine.scores[racer.id, default: 0] ? Palette.yellow : Palette.paper.opacity(0.2)).frame(width: 8, height: 8) }
                         }
                     }
-                    if racer.driftChargeReady { Text(L("RELÂCHE LE FREIN")).font(.caption2.bold()).foregroundStyle(Palette.mint) }
+                    if session.driftReady(racer) {
+                        Text(L(TurboGaugeText.driftCue(braking: session.brakingNow(racer))).uppercased())
+                            .font(.caption2.bold()).foregroundStyle(Palette.mint)
+                    }
                     if racer.isHuman {
                         HStack(spacing: 4) {
                             Text(L(racer.isPlayer ? "J1" : "J2"))
@@ -984,6 +1016,7 @@ struct RaceScreen: View {
         let charge = racer?.boostCharge ?? 0
         let state = racer?.turboState(during: session.engine.phase) ?? .unavailable
         let percent = Int((charge * 100).rounded())
+        let gauge = gaugeText(for: racer, player: player, percent: percent, state: state)
         let tint = state == .active ? Palette.cyan : state == .ready ? Palette.mint : Palette.yellow
         return VStack(spacing: 3) {
             HStack(spacing: 2) {
@@ -1003,8 +1036,8 @@ struct RaceScreen: View {
             .background(Palette.ink.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(!session.comfortable && session.showsBoostPulse(for: player) ? Palette.mint : .clear))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L(player == 0 ? "Réserve de turbo" : "Réserve de turbo J2"))
-            .accessibilityValue(L("\(percent) pour cent, \(state.label)"))
+            .accessibilityLabel(gauge.label)
+            .accessibilityValue(gauge.value)
             .accessibilityIdentifier("turboGauge-\(player)")
     }
 

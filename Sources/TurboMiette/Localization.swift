@@ -66,6 +66,26 @@ struct RacePlace {
     }
 }
 
+/// Keep one on-demand reading for the gauge. A charged drift may remain
+/// armed briefly after the driver releases the brake to straighten out.
+struct TurboGaugeText {
+    let label: String
+    let value: String
+
+    static func driftCue(braking: Bool) -> String {
+        braking ? "Relâche le frein" : "Redresse"
+    }
+
+    init(player: Int, duel: Bool, percent: Int, state: String, braking: Bool,
+         driftReady: Bool, translate: (String) -> String) {
+        label = translate(duel ? "Réserve de turbo J\(player + 1)" : "Réserve de turbo")
+        let action = driftReady ? Self.driftCue(braking: braking)
+            : state == "Relâcher" ? "Relâche le turbo" : state
+        let brake = braking && !driftReady ? ", " + translate("Frein") : ""
+        value = "\(percent) " + translate("pour cent") + ", " + translate(action) + brake
+    }
+}
+
 /// Keep a split readable on the small HUD, and name its reference for VoiceOver.
 /// Match the recorded millisecond precision instead of showing a signed zero.
 struct TrialGap {

@@ -54,7 +54,7 @@ function checkLight(id, crew, light, side) {
       const [panel] = ray.intersectObject(crew);
       const label = id+' '+light.name+' side '+side+' ring '+scale+' sample '+i;
       assert(lens,label+' missing');
-      assert(!panel || panel.distance>lens.distance,label+' hidden by Studio body');
+      assert(!panel || panel.distance>lens.distance,label+' hidden by '+(crew.name || 'Studio body'));
     }
   }
 }
@@ -95,7 +95,8 @@ function checkFraming(root) {
   assert(peak>0 && peak<=.95, root.name+' too close to the frame '+peak);
 }
 
-for (const kit of ['raid','sprint']) checkFraming(bodyKit(kit,false));
+const kits=['raid','sprint'].map(kit=>bodyKit(kit,false));
+for (const kit of kits) checkFraming(kit);
 for (const {id} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
@@ -104,7 +105,10 @@ for (const {id} of catalog.drivers) {
   const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
   const glow = car.getObjectByName('Car_turbo_glow') ?? car.getObjectByName('Carturboglow');
   assert(lamps && glow,id);
-  for (const side of [-1,1]) checkLight(id,crew,lamps,side);
-  checkLight(id,crew,glow,0);
+  // The original Sprint bumper hid the entire boost strip from behind.
+  for (const assembly of [crew,...kits]) {
+    for (const side of [-1,1]) checkLight(id,assembly,lamps,side);
+    checkLight(id,assembly,glow,0);
+  }
 }
-console.log(catalog.drivers.length,'cars and two kits framed at every angle. Studio keeps rear lamps and turbo clear.');
+console.log(catalog.drivers.length,'cars and two kits framed at every angle. Studio, Raid and Sprint keep rear lamps and turbo clear.');

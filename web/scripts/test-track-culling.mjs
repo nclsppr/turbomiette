@@ -5,6 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
 import {tightenTrackBounds} from '../src/track-culling.js';
+import {CockpitCamera,OverviewCamera} from '../src/race-camera.js';
 import {sceneryMotion} from '../src/scenery-motion.js';
 import {installStudio} from '../src/studio-art.js';
 import {lightAtlas} from '../src/light-rig.js';
@@ -13,7 +14,8 @@ import {addFloorLight} from '../src/floor-light.js';
 function volume(camera) {
   camera.updateMatrixWorld();
   return new T.Frustum().setFromProjectionMatrix(
-    new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    camera.coordinateSystem,camera.reversedDepth);
 }
 
 // Only empty space lies between the two props. A shadow camera looking at
@@ -213,3 +215,72 @@ for (const track of engine.catalog.tracks) {
 assert(walked<checked);
 console.log(checked,'world matrices matched with',walked,'scenery visits.');
 console.log('Six packed tracks, static traversal, instanced bounds, viewport edges, shadow cameras and moving props passed.');
+
+// Replay the real winter cameras against the complete 192-flake set. The
+// packed prefix may include off-screen neighbours but cannot lose a visible
+// flake, change its matrix or reorder it relative to the rest of the batch.
+function winter() {
+  const root=new T.Group();
+  root.name='winter-edge';
+  const step=sceneryMotion(root,'christmas-garden',false);
+  tightenTrackBounds(root,true);
+  return {root,step,snow:root.getObjectByName('Garden snowfall')};
+}
+const sphere=new T.Sphere(), fullFrame=new T.Matrix4(), packedFrame=new T.Matrix4();
+let candidates=0, submitted=0;
+for (const specialStageID of [undefined,'etoile-polaire']) {
+  const all=winter(), view=winter(), buffer=view.snow.instanceMatrix;
+  const pilot=new CockpitCamera(72,1.6,.015,90), overhead=new OverviewCamera();
+  if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
+  engine.start({track:'christmas-garden',driver:'baron',seed:42,
+    mode:specialStageID?'special':'championship',specialStageID});
+  for(let frame=0;frame<720;frame++) {
+    const inside=frame%240>=120, camera=inside?pilot:overhead;
+    const dt=frame && frame%120===0 ? 0 : 1/60;
+    const {camera:c}=engine.step(dt,{},1.6,false,true);
+    overhead.follow(c,1.6,dt,false,inside);
+    if(inside) {
+      pilot.position.fromArray(c.eye);
+      pilot.lookAt(new T.Vector3().fromArray(c.forward).add(pilot.position));
+      pilot.fov=c.fov;
+      pilot.updateProjectionMatrix();
+    }
+    const eye=inside?c.eye:null;
+    all.step(dt,false,false,eye);
+    view.step(dt,false,false,eye,camera);
+    const frustum=volume(camera);
+    let packed=0;
+    for(let i=0;i<all.snow.count;i++) {
+      all.snow.getMatrixAt(i,fullFrame);
+      if(packed<view.snow.count) {
+        view.snow.getMatrixAt(packed,packedFrame);
+        if(packedFrame.equals(fullFrame)) { packed++; continue; }
+      }
+      sphere.center.setFromMatrixPosition(fullFrame);
+      sphere.radius=fullFrame.elements[0];
+      assert(!frustum.intersectsSphere(sphere),'lost snow at '+frame+' flake '+i);
+    }
+    assert.equal(packed,view.snow.count);
+    assert.equal(view.snow.visible,packed>0);
+    if(packed)assert.deepEqual(buffer.updateRanges,[{start:0,count:packed*16}]);
+    if(frame%3)buffer.clearUpdateRanges(); // also simulate a skipped upload
+    candidates+=all.snow.count;
+    submitted+=packed;
+  }
+  // A cut to an empty view and back must work without advancing the clock.
+  const version=buffer.version;
+  view.step(0,false,false,null,pilot);
+  assert.equal(buffer.version,version,'an unchanged pause should not trigger a new upload');
+  overhead.position.set(200,200,200);
+  overhead.lookAt(200,200,201);
+  view.step(0,false,false,null,overhead);
+  assert(!view.snow.visible && !view.snow.count && buffer.version===version);
+  view.step(0,false,false,null,pilot);
+  assert(view.snow.visible && buffer.version===version+1);
+  view.step(0,true,false,null,pilot);
+  assert(!view.snow.visible && buffer.version===version+1);
+  view.step(1/60,false,true,null,pilot);
+  assert(!view.snow.visible && buffer.version===version+1);
+}
+assert(submitted>0 && submitted<candidates/2);
+console.log('Two winter tracks, complete and packed snow matched,',candidates,'->',submitted,'flakes');

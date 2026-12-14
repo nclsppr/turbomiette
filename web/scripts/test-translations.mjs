@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
+import {turboGaugeText} from '../src/turbo-gauge.js';
 import {makeTrialGap, trialGap} from '../src/trial-gap.js';
 import messages from '../../Sources/TurboMiette/Translations.json' with {type:'json'};
 
@@ -107,6 +108,25 @@ assert.equal(plate.textContent,'Chrono');
 assert.equal(plate.dataset.place,'');
 assert.equal(positionWrites.at(-1),places[4].spoken);
 
+const gauges = [
+  [0,false,100,'ready',false,false,'fr','Réserve de turbo','Prêt','Prêt'],
+  [0,true,35,'active',false,false,'en','P1 turbo gauge','Active','Active'],
+  [1,true,17,'charging',true,false,'fr','Réserve de turbo J2','Recharge','Recharge, Frein'],
+  [1,true,0,'release',false,false,'en','P2 turbo gauge','Release','Release turbo'],
+  [0,true,0,'release',false,false,'fr','Réserve de turbo J1','Relâcher','Relâche le turbo'],
+  [1,true,84,'unavailable',true,true,'en','P2 turbo gauge','Release brake','Release brake'],
+  [0,true,74,'unavailable',true,true,'fr','Réserve de turbo J1','Relâche le frein','Relâche le frein'],
+  [0,false,82,'ready',false,true,'fr','Réserve de turbo','Redresse','Redresse'],
+  [0,false,82,'ready',false,true,'en','Turbo gauge','Straighten up','Straighten up'],
+  [0,false,51,'unavailable',false,false,'fr','Réserve de turbo','En attente','En attente']
+].map(([player,duel,percent,state,braking,driftReady,language,label,status,reading])=>{
+  const text=turboGaugeText(player,duel,percent,state,braking,driftReady,language);
+  assert.deepEqual(text,{label,status,description:reading,value:percent+' %'});
+  const value=percent+(language==='fr'?' pour cent, ':' percent, ')+reading;
+  return {player,duel,percent,state:turboGaugeText(player,duel,percent,state,false,false,'fr').status,
+    braking,driftReady,language,label,value};
+});
+
 const gaps = [
   [0,false,'fr','Égalité','Égalité avec ton record.'],
   [-0.0004,true,'en','Tied','Tied with your friend’s ghost.'],
@@ -150,7 +170,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }
