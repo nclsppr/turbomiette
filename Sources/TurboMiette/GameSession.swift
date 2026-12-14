@@ -696,7 +696,7 @@ struct RaceScreen: View {
         let accent: Color?
     }
 
-    private func gatePrompt(for racer: RacerState) -> GatePrompt? {
+    private func gatePrompt(for racer: RacerState, camera: RaceCameraMode) -> GatePrompt? {
         guard racer.isHuman else { return nil }
         let engine = session.engine
         let phase = RaceGateStep(for: racer, in: engine)
@@ -708,7 +708,7 @@ struct RaceScreen: View {
             return GatePrompt(title: "Chute !", announcement: progress + "Chute !", angle: nil, accent: Color(hex: 0xB61947))
         }
         let guide = engine.gateGuidance(for: racer)
-        let angle = guidanceAngle(to: guide.target, for: racer)
+        let angle = guidanceAngle(to: guide.target, for: racer, camera: camera)
         if phase == .land {
             return GatePrompt(title: "Retour en piste", announcement: progress + "retour en piste",
                               angle: angle, accent: Color(hex: 0x66F5E9))
@@ -725,9 +725,9 @@ struct RaceScreen: View {
                           angle: angle, accent: nil)
     }
 
-    private func guidanceAngle(to target: TMVector, for racer: RacerState) -> Double {
+    private func guidanceAngle(to target: TMVector, for racer: RacerState, camera: RaceCameraMode) -> Double {
         let engine = session.engine
-        if session.cameraMode == .cockpit {
+        if camera == .cockpit {
             return -RaceCockpitCamera.bearing(to: target, from: racer.position, heading: racer.heading)
         }
         let delta = target - racer.position
@@ -901,7 +901,7 @@ struct RaceScreen: View {
                 finishBadge(finish, for: racer, compact: false)
             } else {
                 lapBadge(raceLap(for: racer), compact: false)
-                if let prompt = gatePrompt(for: racer) {
+                if let prompt = gatePrompt(for: racer, camera: session.cameraMode) {
                     gateLabel(prompt, compact: false)
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -953,7 +953,7 @@ struct RaceScreen: View {
             Spacer(minLength: 0)
             ForEach(session.engine.racers.filter { !session.preferences.largeText || $0.isHuman }) { racer in
                 let recovery = session.engine.recoveryTimeRemaining(for: racer.id)
-                let prompt = gatePrompt(for: racer)
+                let prompt = gatePrompt(for: racer, camera: session.cameraMode)
                 let place = racePlace(for: racer)
                 let lap = raceLap(for: racer)
                 let finish = finishText(for: racer)
@@ -1215,6 +1215,50 @@ struct RaceScreen: View {
         }
     }
 
+    private var pauseGuides: [PauseGuide] {
+        let drivers = session.engine.racers.filter(\.isHuman)
+        return drivers.map { driver in
+            // Ask for the driver's bearing even in the shared overhead view.
+            let prompt = gatePrompt(for: driver, camera: .cockpit)
+            let title = prompt?.title ?? (driver.isEliminated ? "Abandon" : "Arrivé")
+            return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
+                              title: title, angle: prompt?.angle, translate: L)
+        }
+    }
+
+    private func pauseGuidance(_ guides: [PauseGuide], compact: Bool) -> some View {
+        #if os(tvOS)
+        let size: CGFloat = session.preferences.largeText ? 34 : 28
+        #else
+        let size: CGFloat = session.preferences.largeText ? (compact ? 15 : 20) : (compact ? 13 : 17)
+        #endif
+        return VStack(spacing: compact ? 4 : 8) {
+            Text(L("Guidage au volant")).font(.system(size: size * 0.9, weight: .bold, design: .rounded))
+                .foregroundStyle(Palette.paper.opacity(0.85))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(guides, id: \.playerIndex) { guide in
+                HStack(spacing: compact ? 5 : 9) {
+                    if !guide.player.isEmpty {
+                        Text(guide.player).foregroundStyle(guide.playerIndex == 0 ? Palette.cyan : Palette.mint)
+                    }
+                    Text(guide.goal)
+                    if let sector = guide.sector {
+                        Image(systemName: "arrow.up").rotationEffect(.degrees(Double(sector) * 45))
+                            .foregroundStyle(Palette.yellow)
+                        Text(guide.direction).foregroundStyle(Palette.yellow)
+                    }
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(guide.spoken)
+                .accessibilityIdentifier("pauseGuide-\(guide.playerIndex ?? 0)")
+            }
+        }
+        .font(.system(size: size, weight: .bold, design: .rounded))
+        .padding(.vertical, compact ? 5 : 9).padding(.horizontal, compact ? 6 : 12)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     @ViewBuilder private var pauseCameraAndGhost: some View {
         if session.supportsCockpit {
             Button(L(session.cameraMode == .cockpit ? "Caméra : vue pilote · changer" : "Caméra : vue aérienne · changer")) { session.toggleCamera() }
@@ -1233,10 +1277,11 @@ struct RaceScreen: View {
         ZStack {
             Palette.ink.opacity(0.65).ignoresSafeArea()
             HStack(spacing: 18) {
-                VStack(spacing: 14) {
+                VStack(spacing: 9) {
                     Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café."))
                         .font(.system(.title2, design: .rounded).weight(.black))
                     if let reason = session.interruption { Text(L(reason)).font(.caption) }
+                    pauseGuidance(pauseGuides, compact: true)
                     Button(L("ON REPREND")) { session.setPaused(false) }
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
                     Button(L("Retour au garage")) { session.stop(); onExit() }.frame(minHeight: 44)
@@ -1267,13 +1312,19 @@ struct RaceScreen: View {
                 ForEach(Array(session.controllerLabels.enumerated()), id: \.offset) { index, label in
                     if let label { Text(L("J\(index + 1) · " + label)).foregroundStyle(Palette.mint) }
                 }
+                // VoiceOver follows the focused action on TV. Give the two
+                // directions once, without adding a remote navigation target.
+                let guides = atStart ? [] : pauseGuides
+                if !atStart { pauseGuidance(guides, compact: false).accessibilityHidden(true) }
                 Button(L(atStart ? "AU DÉPART" : "ON REPREND")) { session.setPaused(false) }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
+                    .accessibilityValue(atStart ? "" : ([L("Guidage au volant")] + guides.map(\.spoken)).joined(separator: ". "))
                     .focused($resumeFocused)
                     .onAppear { resumeFocused = true }
                 #else
                 Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café.")).font(.system(.largeTitle, design: .rounded).weight(.black))
-                Text(L(session.interruption ?? "La table peut bien attendre."))
+                if let reason = session.interruption { Text(L(reason)) }
+                pauseGuidance(pauseGuides, compact: false)
                 #endif
                 pauseCameraAndGhost
                 #if !os(tvOS)

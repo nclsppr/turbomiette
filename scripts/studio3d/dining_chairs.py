@@ -87,8 +87,8 @@ def backrest(scene, base, u, n, color):
         edge = rail + u*(side*211)
         scene.lathe(honey, edge, [(0,-62), (9,-62), (11,-57), (11,91), (0,91)], 8)
         pin = rail + u*(side*176) + Z*45
-        scene.lathe(toast, pin, [(12, 16), (13, 23), (0, 23)], 10, n)
-        scene.lathe(gold, pin, [(9, 23), (8, 28), (0, 30)], 10, n)
+        scene.lathe(toast, pin, [(12, 16), (13, 23), (0, 23)], 8, n)
+        scene.lathe(gold, pin, [(9, 23), (8, 28), (0, 30)], 8, n)
         # A wheat ear carved into the original panel on either side of the fruit.
         def stalk(t):
             return rail + n*18 + u*(side*(85+t*62)) + Z*(10+36*t+12*t*t)
@@ -100,8 +100,9 @@ def backrest(scene, base, u, n, color):
         leaf(scene, honey, stalk(.86), stalk(1.13), 6, n)
 
     pendant = rail + Z*49 + n*19
-    scene.lathe(toast, pendant, [(80,-5), (82,1), (79,5), (0,5)], 24, n)
-    scene.lathe(color, pendant, [(78,5), (76,8), (66,8)], 24, n)
+    # The enamel insert closes the front of the wood ring.
+    scene.lathe(toast, pendant, [(80,-5), (82,1), (79,5)], 24, n)
+    scene.lathe(color, pendant, [(79,5), (76,8), (66,8)], 24, n)
     scene.lathe(cream, pendant, [(68,8), (65,10), (0,10)], 24, n)
     fruit(scene, pendant + n*10, u, n, color)
 
@@ -110,12 +111,12 @@ def cushion(scene, base, u, n, color):
     c = base + n*5 - Z*290
     # Preserve the original woven fabric between the buttons and edge piping.
     loop = [c + u*x + n*y for x,y in soft_rectangle(197, 192, 19, 3)]
-    scene.cord(cream, loop, 4, 5, Z, closed=True)
+    scene.cord(cream, loop, 4, 4, Z, closed=True)
     for side in (-1, 1):
         for end in (-1, 1):
             button = c + u*(side*99) + n*(end*95)
-            scene.lathe(cream, button, [(11,-2), (10,3), (0,3)], 8)
-            scene.lathe(color, button, [(7,3), (0,5)], 8)
+            scene.lathe(cream, button, [(11,-2), (10,3), (0,3)], 6)
+            scene.lathe(color, button, [(7,3), (0,5)], 6)
         # Ferrules beside the crossbar, aligned to the original slanted uprights.
         post = base + u*(176*side) - n*199 - Z*125
         scene.lathe(oak, post, [(17,-12), (20,-9), (20,9), (17,12)], 8)

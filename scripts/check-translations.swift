@@ -22,6 +22,12 @@ struct CheckTranslations {
             let spoken: String?
         }
         let starts: [Start]
+        struct Guide: Decodable {
+            let playerIndex, sector: Int?
+            let angle: Double?
+            let title, language, player, goal, direction: String
+        }
+        let guides: [Guide]
         struct Finish: Decodable {
             let isDNF: Bool
             let seconds: Double?
@@ -61,6 +67,14 @@ struct CheckTranslations {
             precondition(place.rank == (item.trial || item.eliminated ? nil : item.rank))
             precondition(place.badge == item.badge && place.spoken == item.spoken, place.spoken)
         }
+        for item in fixtures.guides {
+            let guide = PauseGuide(playerIndex: item.playerIndex, title: item.title, angle: item.angle) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(guide.playerIndex == item.playerIndex && guide.player == item.player && guide.goal == item.goal)
+            precondition(guide.spoken == [item.player, item.goal, item.direction].filter { !$0.isEmpty }.joined(separator: ", "))
+            precondition(guide.sector == item.sector && guide.direction == item.direction)
+        }
         for item in fixtures.starts {
             let signal = RaceStartSignal(countdown: item.countdown, racingTime: item.racingTime) {
                 item.language == "en" ? translations.english($0) : $0
@@ -93,6 +107,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.guides.count) pause directions, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }

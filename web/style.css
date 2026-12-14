@@ -275,6 +275,21 @@ dialog:has(.race-podium) #panel-actions {
   #race[data-duel=true] .boost-meter b { grid-column: 4; }
   #race[data-duel=true] .boost-track { grid-column: 3; }
 }
+#pause-guidance {
+  background:var(--ink); color:var(--paper); border-radius:12px;
+  padding:3px 12px; font-weight:800;
+}
+#pause-guidance h3 { margin:5px 0 0; font-size:.875rem; color:#bdccef; }
+#pause-guidance div { display:flex; gap:8px; align-items:center; padding:8px 0; }
+#pause-guidance div + div { border-top:1px solid #8592b3; }
+#pause-guidance b { color:var(--cyan); }
+#pause-guidance div + div b { color:#a1ffe3; }
+#pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
+#pause-guidance i {
+  flex:none; width:1em; height:1em; background:currentColor;
+  clip-path:polygon(50% 5%,95% 90%,50% 70%,5% 90%);
+}
+#panel:has(.race-settings) button { min-height:44px; }
 #panel[open]:has(.race-settings) { display: flex; flex-direction: column; }
 #panel:has(.race-settings) #panel-body { min-height: 0; overflow-y: auto; }
 #panel:has(.race-settings) #panel-actions { flex-shrink: 0; }
@@ -282,5 +297,11 @@ dialog:has(.race-podium) #panel-actions {
   #panel:has(.race-settings) { max-height: 95svh; padding: 14px; }
   #panel:has(.race-settings) #panel-title { font-size: 26px; margin-bottom: 4px; }
   #panel:has(.race-settings) #panel-actions { margin-top: 8px; grid-template-columns: 1fr 1fr; }
+}
+/* Keep both the route and the three actions visible on short phones. */
+@media (min-width:500px) and (max-height:440px) {
+  #panel:has(.race-settings) { width:min(560px,calc(100vw - 24px)); }
+  #panel:has(.race-settings) #panel-actions { display:flex; }
+  #panel:has(.race-settings) #panel-actions button { flex:1 auto; width:auto; padding:8px; }
 }
 .pad-focus:focus { outline: 4px solid #009fff !important; outline-offset: 3px; }

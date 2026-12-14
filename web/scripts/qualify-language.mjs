@@ -78,6 +78,10 @@ try {
   ]);
   await page.click('#pause');
   await page.waitForSelector('#panel[open]');
+  assert.equal(await dialog.getAttribute('aria-describedby'),'pause-guidance');
+  assert.equal(await dialog.locator('#pause-guidance h3').textContent(),'From the driver’s seat');
+  assert.equal(await dialog.locator('#pause-guidance span').textContent(),'Gate 1');
+  assert.match(await dialog.locator('#pause-guidance strong').textContent(),/^(?:Straight ahead|Turn (?:left|right|around)|(?:Slight|Sharp) (?:left|right))$/);
   assert.match(await dialog.textContent(),/Resume/);
   assert.match(await dialog.textContent(),/Back to garage/);
   await page.close();

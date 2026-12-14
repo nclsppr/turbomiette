@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {gateMessage,gateStep,pauseGuide} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
 import {raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
@@ -205,6 +206,35 @@ const finishes=[
 });
 assert.equal(raceFinish(false,NaN,'en').time,'—');
 
+// Pausing in either camera must give directions relative to the driver.
+const guides=['fr','en'].flatMap(language=>{
+  const en=language==='en';
+  const turns=en
+    ? ['Straight ahead','Slight right','Turn right','Sharp right','Turn around','Sharp left','Turn left','Slight left']
+    : ['Tout droit','Un peu à droite','À droite','À droite toute','Demi-tour','À gauche toute','À gauche','Un peu à gauche'];
+  return [
+    ...[0,45,90,135,180,-135,-90,-45].map((degrees,i)=>[degrees,i,{},en?'Gate 1':'Porte 1']),
+    [22.5,1,{nextGate:0},en?'Finish':'Arrivée'],
+    [-22.5,7,{playerIndex:0,missedCheckpoint:true,returningToGate:true},en?'Gate 1 · Go back':'Porte 1 · Reviens'],
+    [315,7,{playerIndex:1,missedCheckpoint:true},en?'Gate 1 · Cross':'Porte 1 · Traverse'],
+    [-315,1,{rescueMark:{}},en?'Back on track':'Retour en piste'],
+    [90,null,{falling:true},en?'Falling!':'Chute !'],
+    [90,null,{recovery:.25},en?'Falling!':'Chute !'],
+    [90,null,{finished:true},en?'Finished':'Arrivé'],
+    [90,null,{eliminated:true},en?'DNF':'Abandon']
+  ].map(([degrees,sector,flags,goal])=>{
+    const angle=degrees*Math.PI/180;
+    const car={nextGate:1,heading:angle/2,guideHeading:-angle/2,...flags};
+    const playerIndex=car.playerIndex??null;
+    const player=playerIndex==null ? '' : (en?'Player ':'Joueur ')+(playerIndex+1);
+    const direction=turns[sector]??'';
+    assert.deepEqual(pauseGuide(car,playerIndex!=null,language),{player,goal,sector,direction});
+    return {playerIndex,title:gateMessage(car,gateStep(car)),angle:sector===null?null:angle,
+      language,player,goal,sector,direction};
+  });
+});
+assert.equal(pauseGuide({heading:0,guideHeading:null},false,'fr').sector,null);
+
 const gauges = [
   [0,false,100,'ready',false,false,'fr','Réserve de turbo','Prêt','Prêt'],
   [0,true,35,'active',false,false,'en','P1 turbo gauge','Active','Active'],
@@ -267,7 +297,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes,guides}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

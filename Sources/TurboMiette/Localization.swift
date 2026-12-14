@@ -125,6 +125,36 @@ struct RaceLap {
     }
 }
 
+/// The direction to steer when resuming, clockwise from the driver's seat.
+/// A missing angle means the car can't steer (fall, finish or retirement).
+struct PauseGuide {
+    let playerIndex: Int?
+    let player: String
+    let goal: String
+    let sector: Int?
+    let direction: String
+
+    var spoken: String { [player, goal, direction].filter { !$0.isEmpty }.joined(separator: ", ") }
+
+    private static let turns = ["Tout droit", "Un peu à droite", "À droite", "À droite toute",
+                                "Demi-tour", "À gauche toute", "À gauche", "Un peu à gauche"]
+
+    init(playerIndex: Int?, title: String, angle: Double?, translate: (String) -> String) {
+        self.playerIndex = playerIndex
+        player = playerIndex.map { translate("Joueur \($0 + 1)") } ?? ""
+        goal = translate(title)
+        guard let angle, angle.isFinite else {
+            sector = nil
+            direction = ""
+            return
+        }
+        let bearing = atan2(sin(angle), cos(angle))
+        let index = (8 + Int((bearing / (.pi / 4)).rounded())) % 8
+        sector = index
+        direction = translate(Self.turns[index])
+    }
+}
+
 /// Keep one on-demand reading for the gauge. A charged drift may remain
 /// armed briefly after the driver releases the brake to straighten out.
 struct TurboGaugeText {

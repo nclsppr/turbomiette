@@ -14,15 +14,16 @@ const engine = await createEngine(await asset('runtime/race.wasm'));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
 
-async function unpack(name, maxBatches) {
+async function unpack(name, maxBatches, maxTriangles=Infinity) {
   const data = await asset('studio/'+name+'.glb');
   const {scene} = await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   scene.updateMatrixWorld();
   const points=[];
-  let batches=0;
+  let batches=0,triangles=0;
   scene.traverse(mesh=>{
     if (!mesh.isMesh) return;
     batches++;
+    triangles+=mesh.geometry.index.count/3;
     const a=mesh.geometry.attributes.position;
     for(let i=0;i<a.count;i++) {
       const v=new Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
@@ -30,6 +31,7 @@ async function unpack(name, maxBatches) {
     }
   });
   assert(batches>0 && batches<=maxBatches,name+' material budget');
+  assert(triangles<=maxTriangles,name+' triangle budget');
   return points;
 }
 
@@ -104,7 +106,7 @@ for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom'
   }
 }
 
-const kitchen=await unpack('kitchen-furniture',3);
+const kitchen=await unpack('kitchen-furniture',3,23380);
 const breakfast=engine.catalog.tracks.find(t=>t.id==='breakfast');
 const table=breakfast.size;
 const mm=1000/800;
@@ -120,6 +122,32 @@ for(const [x,y] of [[560,-571],[1830,-571],[560,1671],[1830,1671],[-581,550],[29
 assert(kitchen.filter(p=>p.y<0).every(p=>p.y+p.z*Math.tan(Math.PI/12)<-100));
 assert(kitchen.some(p=>Math.abs(p.x-250)<525 && p.z>1300 && p.y>3068 && p.y<3085),
   'garden stays behind the crossbars and in front of the glass');
+
+// Authored geometry after Meshopt decoding, in KitchenLayout millimetres.
+// A detail is present only if its relief reaches the expected front plane.
+const portrait=kitchen.filter(p=>p.x<-700 && p.z>175 && p.z<500);
+assert(portrait.length>0 && portrait.every(p=>p.x>=-1036 && p.x<-710 &&
+  p.z>220 && p.z<510 && p.y>=2503.9 && p.y<=2553.1),'portrait must fit below the note on the door');
+assert(portrait.some(p=>p.y>=2550) && portrait.some(p=>p.y<2520 && p.x<-900) &&
+  portrait.some(p=>p.y<2505 && p.x>-820) && portrait.some(p=>p.y<2509 && p.z<300),
+  'magnet backing, glasses, muzzle and shared heart');
+const toaster=kitchen.filter(p=>p.x>1850 && p.x<2290 && p.y>2540 && p.y<2780 && p.z>148);
+assert(toaster.length>0 && toaster.every(p=>p.x>=1930 && p.x<2262 &&
+  p.y>2560 && p.y<2755 && p.z>=149.9 && p.z<425),'clearance at hob, recipe book and bread bin');
+for(const side of [-1,1]) {
+  assert(toaster.some(p=>Math.abs(p.x-2070-side*94)<16 && Math.abs(p.z-150)<.1),
+    'each rail must meet the counter');
+  assert(toaster.some(p=>Math.abs(p.y-2665-side*30)<12 && p.z>384+side*15),
+    'both slices must clear the lid');
+}
+const bird=kitchen.filter(p=>Math.abs(p.x)<145 && p.z>700 && p.z<900 && p.y<3067);
+assert(bird.length>0 && bird.every(p=>p.y>2910 && p.y<3055),'bird must stay in front of the window');
+assert(bird.some(p=>p.z>875) && bird.some(p=>p.y<2920) && bird.some(p=>p.x<-105),
+  'crest, beak and tail');
+for (const side of [-1,1]) {
+  assert(bird.some(p=>Math.abs(p.x-8-side*22)<13 && p.y>=2991 && p.y<=3020 && Math.abs(p.z-701.5)<.1),
+    'both feet must rest on the sill');
+}
 
 // WorldArt places the oak at -0.5 mm. The feet extend 0.05 mm into it.
 const details=await unpack('breakfast-details',3);
@@ -242,4 +270,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, bedroom fittings, six chair backs, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');

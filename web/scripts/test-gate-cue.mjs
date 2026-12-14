@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {raceFinish} from '../src/race-finish.js';
-import {makeGateCue} from '../src/gate-cue.js';
+import {makeGateCue,pauseGuide} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
 // the displayed bearing to drive back to it, including across both tables.
@@ -22,6 +22,15 @@ for (const course of courses) {
   const steps=[];
   for (let tick=0;tick<365;tick++) {
     const player=state.racers[0], angle=player.guideHeading-player.heading;
+    const guide=pauseGuide(player,false,'fr');
+    if (player.falling || player.recovery>0) {
+      assert.equal(guide.sector,null);
+    } else {
+      // The frozen cue can round by half a sector. Check the sign and wrap
+      // against the actual steering target, independent of camera framing.
+      assert.notEqual(guide.sector,null);
+      assert.ok(Math.cos(angle+guide.sector*Math.PI/4)>=Math.cos(Math.PI/8)-1e-10,course.id);
+    }
     const steering=missed ? Math.max(-1,Math.min(1,2.3*Math.atan2(Math.sin(angle),Math.cos(angle))))
       : state.roundTime<delay?0:steer;
     state=engine.step(.1,{steering});

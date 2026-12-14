@@ -21,6 +21,55 @@ export function gateMessage(car,step) {
   return gate;
 }
 
+// Read the route from the driver's seat, even in overhead view. Keep this
+// snapshot in the pause dialog so turning doesn't retrigger a live region.
+const turns=['Tout droit','Un peu à droite','À droite','À droite toute',
+  'Demi-tour','À gauche toute','À gauche','Un peu à gauche'];
+
+export function pauseGuide(car,duel,language) {
+  const step=gateStep(car);
+  const player=duel ? tr('Joueur '+(car.playerIndex+1),language) : '';
+  const goal=tr(gateMessage(car,step),language);
+  if (step==='done' || step==='fall' || !Number.isFinite(car.guideHeading) || !Number.isFinite(car.heading)) {
+    return {player,goal,sector:null,direction:''};
+  }
+  const delta=car.heading-car.guideHeading;
+  const bearing=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const sector=(8+Math.sign(bearing)*Math.round(Math.abs(bearing)/(Math.PI/4)))%8;
+  return {player,goal,sector,direction:tr(turns[sector],language)};
+}
+
+export function pauseGuidance(racers) {
+  const group=document.createElement('div');
+  group.id='pause-guidance';
+  const caption=document.createElement('h3');
+  caption.textContent=tr('Guidage au volant');
+  group.append(caption);
+  const drivers=racers.filter(car=>car.playerIndex!=null);
+  for (const car of drivers) {
+    const {player,goal,sector,direction}=pauseGuide(car,drivers.length>1);
+    const row=document.createElement('div');
+    if (player) {
+      const seat=document.createElement('b');
+      seat.textContent=player;
+      row.append(seat);
+    }
+    const target=document.createElement('span');
+    target.textContent=goal;
+    row.append(target);
+    if (direction) {
+      const turn=document.createElement('strong');
+      const arrow=document.createElement('i');
+      arrow.setAttribute('aria-hidden','true');
+      arrow.style.transform='rotate('+sector*45+'deg)';
+      turn.append(arrow,direction);
+      row.append(turn);
+    }
+    group.append(row);
+  }
+  return group;
+}
+
 const symbols={
   finished:'M1 10l3-3 4 4 8-9 3 3L8 17Z',
   dnf:'M2 5l3-3 5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5Z',
