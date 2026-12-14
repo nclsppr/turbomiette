@@ -165,7 +165,7 @@ async function startRaces(fallback) {
     'garage-workshop':{driver:'papi',ticks:780,props:['Workshop tools','garage-details','bicycle','CockpitEnclosure-workshop-walls']},
     'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','park-edge','park-grove','StudioSandGround']},
     'forest-picnic':{driver:'prune',ticks:925,props:['picnic-basket','forest-edge','forest-grove','pinecone-east','pinecone-west','StudioForestGround']},
-    'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','winter-edge','winter-cottage','ribbon-parcel','square-parcel',
+    'christmas-garden':{driver:'baron',ticks:240,props:['christmas-fir','winter-edge','LiveDrummer','winter-cottage','ribbon-parcel','square-parcel',
       'Skating pond','Snow bank','LiveSkaters','Skates','StudioSnowGround','StudioIce']}
   };
   const checked=new Set();

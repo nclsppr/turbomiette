@@ -55,9 +55,9 @@ def uv(index, shade=0):
             # Printed hems, seams and stitches must stay at the same height.
             offset = v*(chart.HEIGHT-6)
         elif name in ('fir', 'winter-edge'):
-            # Keep the enamel band level across faces. Occluded needles
+            # Keep enamel, jacquard and drum lacing level across faces. Occluded needles
             # sample a darker stretch nearer their stem.
-            offset = v*58 if winter_paint.is_ornament(palette[color]) else 6 + v*52 - shade
+            offset = v*58 if winter_paint.fixed_band(palette[color]) else 6 + v*52 - shade
         else:
             offset = v*52 + shade
         y = 64 + slot//columns*chart.HEIGHT + 3 + offset

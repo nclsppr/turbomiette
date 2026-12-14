@@ -509,7 +509,7 @@ private final class SceneryMotion {
         case breezeA = "LiveBreezeA", breezeB = "LiveBreezeB"
         case wheelA = "LivePinwheelA", wheelB = "LivePinwheelB"
         case owl = "LiveOwl", bird = "LiveBird", rabbit = "LiveRabbit", mitten = "LiveMitten"
-        case skaters = "LiveSkaters"
+        case skaters = "LiveSkaters", drummer = "LiveDrummer"
         case curtainA = "LiveCurtainA", curtainB = "LiveCurtainB"
         case mobile = "LiveMobile", towel = "LiveTowel", needle = "LiveNeedle"
     }
@@ -532,6 +532,7 @@ private final class SceneryMotion {
     private var lowPower = false
     private let wheelA = simd_normalize(SIMD3<Float>(0.767292, 0.264906, 0.584028))
     private let wheelB = simd_normalize(SIMD3<Float>(-0.763936, 0.265683, -0.588060))
+    private let drumAxis = SIMD3<Float>(cos(0.14), 0, -sin(0.14))
     private let arm = simd_normalize(SIMD3<Float>(0.8473, 0, 0.5312))
 
     init(table: Entity, enclosure: Entity?, track: BreakfastTrack) {
@@ -623,6 +624,8 @@ private final class SceneryMotion {
                     * simd_quatf(angle: 0.075 * sin(5.2 * t), axis: x)
             case .rabbit:
                 turn = simd_quatf(angle: 0.22 * sin(1.29 * t), axis: y)
+            case .drummer:
+                turn = simd_quatf(angle: 0.21 * sin(2 * Float.pi * t), axis: drumAxis)
             case .mitten:
                 turn = simd_quatf(angle: 0.16 * sin(2.27 * t), axis: arm)
             case .skaters:

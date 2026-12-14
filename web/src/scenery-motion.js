@@ -6,6 +6,7 @@ const pinA=new T.Vector3(.767292,.264906,.584028).normalize();
 const pinB=new T.Vector3(-.763936,.265683,-.588060).normalize();
 const arm=new T.Vector3(.8473,0,.5312).normalize();
 const {sin,cos,tanh}=Math;
+const drumAxis=new T.Vector3(cos(.14),0,-sin(.14));
 
 function animate(node, t, a, b) {
   switch(node.name) {
@@ -26,6 +27,7 @@ function animate(node, t, a, b) {
       break;
     }
     case 'LiveRabbit': node.rotation.y=.22*sin(1.29*t);break;
+    case 'LiveDrummer': node.quaternion.setFromAxisAngle(drumAxis,.21*sin(2*Math.PI*t));break;
     case 'LiveMitten': node.quaternion.setFromAxisAngle(arm,.16*sin(2.27*t));break;
   }
 }

@@ -28,7 +28,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 | Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et bidons sur tablette |
 | Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
 | Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
-| Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin à l’ouest, guirlande à l’est et rouge-gorge sur le chalet au nord |
+| Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin au tambour à l’ouest, guirlande à l’est et rouge-gorge sur le chalet au nord |
 
 Le square et la forêt gardent leurs arbres d’origine en réserve. Le remplacement de la rangée nord ne s’effectue qu’au chargement du bosquet correspondant. Les panoramas restent ceux du jeu. Un dôme plus large et plus bas décale les raccords en miroir par rapport aux axes de la piste. Lors d’un changement, reporter les mêmes dimensions et azimuts dans `OutdoorArt.horizon` et `prepare-tracks.mjs`.
 
@@ -846,6 +846,24 @@ Sur les 18 vues de référence, WebGL 2 et WebGPU logiciels passent chacun de 6 
 ```sh
 node scripts/studio3d/inspect.mjs lagune flottille amiral poussin moussaillon couvee
 node scripts/studio3d/inspect.mjs passageSud baignade escale joncs nenuphar becs
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-contact.mjs
+```
+
+### Le tambour des neiges
+
+Après la [PR 70](https://github.com/nclsppr/turbomiette/pull/70), le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49321775459) et les [courses publiques Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49324417493) ont réussi. Les vérifications Safari et Apple sont encore en attente à la rédaction de cette note.
+
+- **Mon beau dérapage et Étoile polaire.** Le [lapin de neige](../scripts/studio3d/winter_edge.py) joue du tambour sur une boîte à musique étoilée, à l’ouest du jardin. Les deux baguettes partagent un axe et frappent en alternance. Le bonnet et l’écharpe du bonhomme de neige portent deux motifs de tricot. Les trois nouveaux motifs utilisent l’atlas existant. La lumière au sol a été recalculée. Les tracés, les portes et les collisions restent inchangés.
+- **Web et Apple.** Les deux rendus utilisent le pivot `LiveDrummer` et la même oscillation. La pause fige la pose et la réduction des animations replace les deux baguettes au repos. Le [test sur le GLB décodé](../web/scripts/check-scenery-motion.mjs) échantillonne 40 poses, mesure les deux frappes sur la peau et vérifie que les manches passent au-dessus du cercle doré. Les deux générations Blender successives ont donné des fichiers identiques dans chaque format. Le décor passe de 23 703 à 23 553 triangles et conserve sept lots. Le GLB prend 4 712 octets de plus et l’USDZ 11 208.
+- **Turbo et dérapage sur le Web.** Lors d’une image longue, les particules naissaient déjà trop âgées. Seule leur première avancée est plafonnée à 100 ms. Le passage au profil léger conserve les particules les plus récentes. En pause, les étincelles gardent leurs matrices. Sur 15 courses locales à 4 Hz, les 804 émissions de turbo attendues restent visibles. À 60 Hz, les matrices et les couleurs des projections correspondent à celles de la version précédente sur 54 242 images de simulation.
+- **Garage sur petit écran.** En mode spécial et dans la Coupe des flocons, le badge 3D se place à côté du bolide. Sur les écrans les plus courts, la carte et la consigne partagent une ligne. Le [contrôle du départ](../web/scripts/qualify-collection.mjs) vérifie notamment que le bouton et son contour de focus tiennent sans défilement à 320 × 480, réglages fermés. Les avertissements de profil et les propositions de reprise gardent la priorité. Les essais locaux en français et en anglais utilisent Chromium et WebKit Linux.
+
+Les 18 vues de référence passent de 6 411 à 6 409 appels de dessin et de 12 246 836 à 12 245 516 triangles soumis en WebGL 2 et WebGPU logiciels. La vue de dessus d’Étoile polaire gagne 84 triangles. Dans les deux vues au volant, un appel disparaît. Les mesures de fluidité, le rendu RealityKit, la lecture avec VoiceOver et les commandes sur appareil, notamment sur Apple TV, restent à vérifier.
+
+```sh
+node scripts/studio3d/inspect.mjs fanfare concert pisteBlanche rassemblement poudre contrechamp
+node scripts/studio3d/inspect.mjs refrain tambourin petiteNote caisseClaire baguettes carotte jacquard
 node web/scripts/check-model-uv.mjs
 node web/scripts/test-contact.mjs
 ```

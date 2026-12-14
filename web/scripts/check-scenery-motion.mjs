@@ -12,7 +12,7 @@ const pivots={
   'forest-edge':['BreezeB'],
   pond:['Skaters'],
   'winter-cottage':['LightsA','LightsB'],
-  'winter-edge':['LightsA','LightsB','Rabbit','Mitten']
+  'winter-edge':['LightsA','LightsB','Rabbit','Drummer','Mitten']
 };
 
 // Probe the compressed static meshes, not the Blender source. Positions
@@ -227,6 +227,48 @@ function checkLibrary(root,owl,update) {
   assert(owl.quaternion.equals(rest),'return to the reading pose with reduced motion');
 }
 
+// Sample both felt tips in the decoded animation. At each strike the
+// corresponding stick must pass over the hoop, not through its gold edge.
+function checkDrummer(root,update) {
+  const sticks=root.getObjectByName('LiveDrummer'), body=root.getObjectByName('Body');
+  const feet=new T.Vector3(-498,46,-1010);
+  const front=new T.Vector3(Math.cos(.14),0,-Math.sin(.14));
+  const up=new T.Vector3(0,1,0), side=new T.Vector3().crossVectors(up,front);
+  const center=feet.clone().addScaledVector(front,167);
+  const p=new T.Vector3();
+  root.updateMatrixWorld(true);
+  const skin=new T.Raycaster(center.clone().addScaledVector(up,300).multiplyScalar(.001),up.clone().negate())
+    .intersectObject(body,true)[0].point.y*1000-feet.y;
+  assert(Math.abs(skin-70)<.1,'drum skin height');
+  let draws=0;
+  root.traverse(n=>{if(n.isMesh)draws++;});
+  assert.equal(draws,7,'winter-edge material budget');
+  for(let frame=1;frame<=40;frame++){
+    update(.025,false,false,null);
+    root.updateMatrixWorld(true);
+    const low=[Infinity,Infinity];
+    sticks.traverse(n=>{
+      if(!n.isMesh)return;
+      const attr=n.geometry.attributes.position;
+      for(let i=0;i<attr.count;i++) {
+        p.fromBufferAttribute(attr,i).applyMatrix4(n.matrixWorld).multiplyScalar(1000).sub(feet);
+        if(p.dot(front)<164)continue;
+        const hand=Number(p.dot(side)>0);
+        low[hand]=Math.min(low[hand],p.y-skin);
+      }
+    });
+    assert(low.every(gap=>gap>=-.1 && gap<15),'both felt tips above skin');
+    if(frame===10||frame===30) {
+      const hand=Number(frame===30);
+      const from=feet.clone().addScaledVector(front,128).addScaledVector(side,hand?56:-56);
+      const underside=new T.Raycaster(from.multiplyScalar(.001),up).intersectObject(sticks,true)[0];
+      assert(Math.abs(low[hand])<.1 && low[1-hand]>13,'alternate strikes');
+      assert(underside && underside.point.y*1000-feet.y>75,'stick above the 74 mm hoop');
+    }
+  }
+  update(.1,true,false,null);
+}
+
 // Test the same compressed GLBs that ship. A model can be structurally valid
 // and still have a hinge stripped by an optimiser or shared bulb materials.
 export function checkMotion(root,id,checkClearance) {
@@ -245,6 +287,7 @@ export function checkMotion(root,id,checkClearance) {
   if(id==='pond'||id==='winter-cottage')checkWinterSet(root,id);
   if(id==='forest-grove')checkLibrary(root,root.getObjectByName('LiveOwl'),update);
   if(id==='pond')checkSkaters(root,joints[0],update);
+  if(id==='winter-edge')checkDrummer(root,update);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
   for(let i=1;i<=38;i++){

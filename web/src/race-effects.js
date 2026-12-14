@@ -132,7 +132,7 @@ function humanMarker(scene,i,duel) {
   let rumbleAt = -1;
   return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
-    sparks(p,dt,!!(bits & 16),reduced);
+    if(!state.paused || reduced)sparks(p,dt,!!(bits & 16),reduced);
     ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated && !p.rescueMark;
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
     if (label) {
@@ -210,6 +210,7 @@ function wheelDust(scene,state,light) {
   const tones=new Array(capacity);
   scene.add(mesh);
   const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Quaternion()}));
+  const ordered=light ? null : new Array(capacity);
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
   const up = new T.Vector3(0,1,0);
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
@@ -225,7 +226,20 @@ function wheelDust(scene,state,light) {
     }
     if (!(dt>0) || !Number.isFinite(dt) || state.paused) return;
     const budget = low ? 20 : capacity;
-    for(let i=budget;i<limit;i++)pool[i].life=0;
+    if(budget<limit) {
+      // A quality change can happen anywhere around the ring. Keep the
+      // newest live trail, packing older or expired slots at the next write.
+      let kept=0, free=limit;
+      for(let i=1;i<=limit;i++) {
+        const g=pool[(next+limit-i)%limit];
+        if(kept<budget && g.age+dt<g.life) ordered[kept++]=g;
+        else { g.life=0; ordered[--free]=g; }
+      }
+      for(let i=0;i<limit;i++) {
+        const slot=i<budget ? (next+budget-1-i)%budget : i;
+        pool[slot]=ordered[i];
+      }
+    }
     limit=budget;
     clock-=dt;
     const rolling=clock<=0 && state.phase==='racing';
@@ -286,7 +300,9 @@ function wheelDust(scene,state,light) {
     for(let i=0;i<limit;i++) {
       const g=pool[i];
       if(g.age>=g.life) continue;
-      g.age+=dt;
+      // A fresh particle belongs to the current car pose, even after
+      // a stall. Bound its first step like RacingVFX, then age normally.
+      g.age+=g.age===0 ? Math.min(dt,.1) : dt;
       const t=g.age/g.life;
       if(t>=1)continue;
       const distance=g.age*(g.power?1:1-.32*t),arc=4*t*(1-t);

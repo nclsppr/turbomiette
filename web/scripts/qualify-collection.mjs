@@ -204,15 +204,34 @@ try {
   assert.equal(await page.textContent('#track-name'),'Étoile polaire');
   await page.waitForTimeout(420);
   await capture('etoile-polaire');
+  async function checkCompactStart() {
+    assert.ok(await page.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
+      // Include the focus outline, and measure from the top even if a
+      // preceding keyboard or pointer action has scrolled the page.
+      return start.height>=44 && start.bottom+scrollY+6<=innerHeight &&
+        sound.right<start.left && badge.left>=box('#vehicle-image').right-1 &&
+        Array.from(document.querySelectorAll('#tracks button')).every(b=>b.getBoundingClientRect().height>=44);
+    }),'Compact start, stage targets or 3D preview obscured');
+  }
   for(const lang of ['fr','en']) {
     if(lang==='en')await page.locator('#language').click();
-    for (const [width,height] of [[320,568],[560,320],[390,844]]) {
+    await page.setViewportSize({width:320,height:480});
+    await page.selectOption('#mode','season');
+    await checkCompactStart();
+    await page.locator('#race-options summary').focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('#go').evaluate(node=>node===document.activeElement));
+    await page.selectOption('#mode','special');
+    for (const [width,height] of [[320,480],[320,568],[540,601],[560,320],[390,761],[390,844]]) {
       await page.setViewportSize({width,height});
       for (const [index,stage] of stages.entries()) {
         const button=trackButton(stage.trackID);
         await button.evaluate(node=>node.click());
         const brief=tr(stage.brief,lang), laps=stage.laps+' '+tr('tours',lang);
         assert.equal(await page.textContent('.stage-laps'),laps);
+        if(width===320)await checkCompactStart();
         assert.equal(await page.textContent('#track-place'),brief);
         const reading=await button.evaluate(node=>document.getElementById(node.getAttribute('aria-describedby')).textContent);
         assert.equal(reading,(index===0?tr('Terminé',lang)+' · ':'')+laps+'. '+brief+' '+tr(engine.catalog.artworkDescriptions[stage.id],lang));
