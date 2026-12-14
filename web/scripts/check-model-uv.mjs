@@ -37,10 +37,37 @@ function checkClearance(scene,id) {
 }
 
 // Check the decoded models in millimetres, after meshopt quantisation.
-// The animal sits in the non-colliding top of the basket. Its tail must
-// stay inside the original footprint and lower than the bent willow handle.
-function checkForestMiniature(scene,id) {
-  if (id!=='picnic.glb' && id!=='pinecone.glb') return;
+// The WebGL convention is X east, Y up, Z south. Use the same footprints
+// as the source script, with 0.05 mm of tolerance for compression.
+function checkSandToys(points) {
+  const castle=[],pail=[],rake=[];
+  for (const p of points) {
+    if (p.x < -300) {
+      assert.ok(Math.abs(p.x+570)<=80.05 && Math.abs(p.z+190)<=90.05 && p.y<=175.45,'castle limits');
+      castle.push(p);
+    } else if (p.x > 300) {
+      assert.ok(Math.abs(p.x-670)<=200.05 && Math.abs(p.z-460)<=47.55 && p.y<=36.05,'rake limits');
+      rake.push(p);
+    } else {
+      // The original handle pivots extend 0.12 mm beyond the pail.
+      assert.ok(Math.hypot(p.x,p.z)<=150.17 && p.y<=363.5,'pail limits');
+      pail.push(p);
+    }
+  }
+  for (const prop of [castle,pail,rake]) assert.ok(prop.some(p=>p.y<=.05),'sand contact');
+  // Exclude the taller pennant at the back, the handle above the paper
+  // boat and the old stripe in the middle of the moulded grip.
+  assert.ok(castle.some(p=>p.y>137 && Math.abs(p.x+570)<16 && p.z> -202),'crown');
+  for (const side of [-1,1]) {
+    assert.ok(castle.some(p=>p.y>128.9+side*6 && Math.abs(p.x+570-side*48)<11 && Math.abs(p.z+160)<12),'claw');
+  }
+  assert.ok(pail.some(p=>p.y>340 && p.z>45 && p.x<0),'whale spout');
+  assert.ok(pail.some(p=>p.y>313 && p.x>87 && p.z>0),'tail fluke');
+  assert.ok(rake.some(p=>p.y>34 && Math.abs(p.x-796)<4 && p.z<430),'fish bubbles');
+}
+
+function checkOutdoorMiniature(scene,id) {
+  if (!['picnic.glb','pinecone.glb','sandbox.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -56,8 +83,12 @@ function checkForestMiniature(scene,id) {
     }
   });
   const bounds=new T.Box3().setFromPoints(points);
-  assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
   assert.ok(bounds.min.y>=-.05 && bounds.min.y<.25,id+' ground contact');
+  if (id==='sandbox.glb') {
+    assert.ok(faces<=23664 && draws<=2,id+' previous mesh budget');
+    return checkSandToys(points);
+  }
+  assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
   const extent=basket ? new T.Box3(new T.Vector3(-265,-.05,-185),new T.Vector3(265,451,185))
                       : new T.Box3(new T.Vector3(-92,-.05,-96),new T.Vector3(105,175,75));
   assert.ok(extent.containsBox(bounds),id+' scenery limits');
@@ -251,7 +282,7 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   const b=await readFile(new URL(id,dir));
   const {scene}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
   if(folder==='studio'){
-    checkForestMiniature(scene,id);
+    checkOutdoorMiniature(scene,id);
     checkPaintUV(scene,b,id);
     checkClearance(scene,id.slice(0,-4));
     checkMotion(scene,id.slice(0,-4),checkClearance);

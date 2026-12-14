@@ -33,23 +33,23 @@ scene.lathe(sky,O,[(134,249),(144,249),(148,252),(149,257),(148,261),(144,264),
                   (138,264),(134,261)],40,closed=True)
 for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
     # Only the exposed arc needs geometry, the back lies inside the pail.
-    scene.lathe(color,O,[(r-1,z-1.9),(r+1.7,z-1.3),(r+1.9,z+1.1),(r-1,z+1.9)],40)
-for t in angles(32):
+    scene.lathe(color,O,[(r-1.3,z-1.9),(r+2.25,z),(r-1.3,z+1.9)],40)
+for t in angles(24):
     axis = Vector((cos(t),sin(t),0))
-    scene.bead(sun,axis*133+Z*221,(5.1,4,2),7,3,axis)
+    scene.bead(sun,axis*133+Z*221,(5.1,4,2),6,3,axis)
 
 # Swinging handle with two snap pivots and a ribbed sleeve.
 for side in [-1,1]:
-    scene.lathe(navy,Z*222,[(0,129),(21,129),(21,136),(19,139),(0,139)],16,X*side)
-    scene.lathe(sun,Z*222,[(0,138),(17,138),(17,143),(15,145),(0,145)],16,X*side)
-    scene.lathe(yolk,Z*222,[(0,145),(8,145),(9,148),(6,150),(0,150)],12,X*side)
+    scene.lathe(navy,Z*222,[(21,128),(21,136),(19,139),(0,139)],16,X*side)
+    scene.lathe(sun,Z*222,[(17,138),(17,143),(15,145),(0,145)],16,X*side)
+    scene.lathe(yolk,Z*222,[(8,144),(9,148),(6,150),(0,150)],12,X*side)
 
 def handle(t):
     return Vector((144*cos(t),68*sin(t),222+131*sin(t)))
 
 
-scene.cord(sun,[handle(i*pi/40) for i in range(41)],(5.5,4.2),9,X)
-scene.cord(yolk,[handle(pi/2+i*.05) for i in range(-7,8)],10,12,Y)
+scene.cord(sun,[handle(i*pi/32) for i in range(33)],(5.5,4.2),8,X)
+scene.cord(yolk,[handle(pi/2+i*.05) for i in range(-7,8)],10,10,Y)
 for i in range(-5,6):
     t = pi/2+i*.059
     scene.cord(sun,[handle(t-.012),handle(t+.012)],11,10,Y)
@@ -86,7 +86,7 @@ def enamel(side, x, z, rise):
     return Vector((side*r*cos(a),side*r*sin(a),z))
 
 
-def badge(side, color, x, z, w, h, depth, angle=0, steps=12):
+def badge(side, color, x, z, w, h, depth, angle=0, steps=10):
     # The foot enters the wall. Two bevels catch the low sun in the cockpit.
     def point(a, scale, d):
         u, v = w*scale*cos(a), h*scale*sin(a)
@@ -124,13 +124,13 @@ def eye(side, x, z):
 
 def bubbles(side, locations):
     for x,z,r in locations:
-        badge(side,mint,x,z,r,r,2.4,steps=9)
-        badge(side,sky,x,z,r*.67,r*.67,3.45,steps=8)
-        badge(side,white,x-r*.47,z+r*.49,r*.25,r*.25,4.6,steps=6)
+        badge(side,mint,x,z,r,r,2.4,steps=7)
+        badge(side,sky,x,z,r*.67,r*.67,3.45,steps=6)
+        badge(side,white,x-r*.47,z+r*.49,r*.25,r*.25,4.6,steps=5)
 
 
 # One continuous wave under the four scenes, with rounded bevels.
-scene.loft(sky, [[enamel(1,t*121,58+offset-3.5*cos(16*t),rise) for t in angles(192)]
+scene.loft(sky, [[enamel(1,t*121,58+offset-3.5*cos(16*t),rise) for t in angles(128)]
                  for offset,rise in ((-2.8,-.9),(-2,2.25),(2,2.25),(2.8,-.9))])
 
 # A laughing crab, jointed legs, open pincers and cheeks.
@@ -172,7 +172,7 @@ for sign in (-1,1):
     stroke(-1,mint,3.4,[(-17,149,0),(-17+sign*3,158,3),(-17+sign*9,167,3.4),
                          (-17+sign*17,171,3),(-17+sign*25,169,0)])
     badge(-1,aqua,-17+sign*28,165,4,6,3.2,.58*sign,9)
-badge(-1,mint,-17,181,4.6,6.3,3,steps=9)
+badge(-1,mint,-17,181,4.6,6.3,3,steps=8)
 bubbles(-1,[(-91,117,6),(-88,138,4),(9,137,4.8),(27,153,7.4)])
 
 
@@ -180,14 +180,14 @@ bubbles(-1,[(-91,117,6),(-88,138,4),(9,137,4.8),(27,153,7.4)])
 scene.canopy(dune,[[Z*156]]+[
     [Vector((r*cos(t),r*sin(t),h+3.1*cos(t*4+.04*r)+2*sin(t*3))) for t in angles(32)]
     for r,h in [(121,157),(124,176),(96,184),(66,192),(36,195)]]+[[Z*196]])
-for i in range(58):
+for i in range(30):
     t,r = rand.random()*tau,rand.uniform(54,118)
     p = Vector((r*cos(t),r*sin(t),204-r*.217+3*cos(t*4+.04*r)+2*sin(t*3)))
     w = rand.uniform(1,3.2)
     scene.bead(rand.choice((sand,sugar,sandstone)),p,(w,w*.8,w*.67),4,2)
 
 def boat(x,y,z):
-    return Vector((x*.92-y*.37+7,x*.37+y*.92-4,188+z-.06*x))
+    return Vector((x*.98+y*.14-4,-x*.14+y*.98+46,190+z-.06*x))
 
 
 def folded(color, verts):
@@ -215,10 +215,10 @@ R = Vector((670,-460,0))
 grip = R+Z*18
 scene.lathe(wood,grip,[(0,-198),(10,-198),(14,-194),(15,-184),(15,-168),
                       (13,-138),(12,-114),(12,61),(14,87),(14,113),(0,113)],20,X,paint=[(4,8,2)])
-for i,t in enumerate(angles(11)):
+for i,t in enumerate(angles(7)):
     path = []
-    for j in range(11):
-        x = -155+j*22
+    for j in range(6):
+        x = -155+j*44
         a = t+.035*cos(i*4+j*.83)
         r = 12.02+max(0,-114-x)*.065
         path.append(grip+Vector((x,r*cos(a),r*sin(a))))
@@ -227,9 +227,9 @@ scene.lathe(red,grip,[(0,-200),(12,-200),(16,-196),(16,-177),(15,-173),(0,-173)]
 scene.lathe(red,grip,[(0,83),(15,83),(17,85),(17,92),(16,94),(16,111),
                      (18,119),(0,120)],18,X)
 for dx in (-181,-176,95,101,107):
-    scene.cord(sun if dx<0 else cherry,ring(grip+dx*X,Y*16,Z*16,18),.96,6,X,True)
+    scene.cord(sun if dx<0 else cherry,ring(grip+dx*X,Y*16,Z*16,16),.96,4,X,True)
 
-def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2):
+def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2, embedded=0):
     u = X*cos(angle)+Y*sin(angle)
     v = Z.cross(u)
     rings = [[center]]
@@ -248,17 +248,33 @@ def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2):
         for i in range(len(rim)):
             a,b = length[i]/length[-1],length[i+1]/length[-1]
             chart[len(faces)+2*len(rim)+i] = [(a,1),(b,1),(b,0),(a,0)]
+    # Merlons start inside the parapet, below the visible sand. Omit
+    # the buried end cap and lower bevel, keep the bevel on the crown.
+    if embedded:
+        rings=[[p-(edge+embedded)*Z for p in rings[2]],*rings[3:]]
     scene.loft(mat,rings+[[center+height*Z]])
 
 
 block(red,R+X*126,34,95,32,8,edge=3)
 block(cherry,R+X*126+Z*30,19,78,3,6,edge=1)
-block(sun,R+X*126+Z*32,7,48,3,3,edge=1)
+# A striped fish swims along the moulded grip. Slice the body across
+# the stripe boundaries so no painted band floats above the surface.
+fish = R+X*126+Z*32
+bands = [ring(fish+Y*y,X*width,-Z*depth,8) if width else [fish+Y*y]
+         for y,width,depth in [(-26,0,0),(-23,6,2.8),(-15,2,1.6),(-10,4,2.4),
+                               (-6,5.4,3),(-1,6,3.5),(5,5.8,3.3),(9,5,3),
+                               (15,3,2.1),(17,0,0)]]
+for i,(a,b) in enumerate(zip(bands,bands[1:])):
+    scene.loft(white if i in (3,6) else sun,[a,b])
+scene.bead(ink,fish-X*1.1+Y*12+Z*2.6,(1.75,1.75,.9),8,3)
+for x,y,r in ((-2,23,2.4),(2,29,1.9),(-2,34,1.45)):
+    scene.bead(mint,fish+X*x+Y*y+Z,(r,r,1.38),6,3)
+
 for i in range(6):
     y = (i-2.5)*15
     profile = [(134,17,0,0),(137,17,5,8),(147,18,5,7),(163,18,5,6),
                (179,15,5,6),(192,10,5,6),(197,6,5,5),(199,5,4,4),(200,5,0,0)]
-    scene.loft(red,[ring(R+X*x+Y*y+Z*z,Y*w,Z*h,10) if w else [R+X*x+Y*y+Z*z]
+    scene.loft(red,[ring(R+X*x+Y*y+Z*z,Y*w,Z*h,8) if w else [R+X*x+Y*y+Z*z]
                     for x,z,w,h in profile])
     scene.cord(cherry,[R+Vector((x,y,z)) for x,z in [(145,25),(162,24),(179,21),(189,17)]],
                1.15,5,Y)
@@ -287,23 +303,22 @@ for i,(sx,sy) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
     h = [113,111,109,112][i]
     scene.lathe(sand,c,[(0,0),(20,0),(22,2),(22,12),(21,16),(18,h-16),
                         (20,h-11),(20,h-6),(19,h),(16,h),(14,h-3),(0,h-4)],16,paint=[(4,5,1)])
-    scene.lathe(dune,c,[(17,h-17),(19,h-17),(21,h-14),(21,h-11),(20,h-9),(17,h-10)],
-                16,closed=True)
+    scene.lathe(dune,c,[(17.5,h-17),(21,h-14),(21,h-11),(18,h-9)],16)
     for j,t in enumerate(angles(6)):
         pos = c+Vector((14*cos(t),14*sin(t),h-2))
-        block(dune if j%2 else sand,pos,10,11,12 if j!=i else 10,2,t,1.3,1)
+        block(dune if j%2 else sand,pos,10,11,12 if j!=i else 10,2,t,1.3,1,embedded=2.2)
     for t in (sx*X,sy*Y):
         turret_window(c,h,t)
 
 for side in (-1,1):
     block(dune,C+X*(56*side),21,139,63,5)
     for i in range(-2,3):
-        block(sand,C+X*(56*side)+Y*(19*i)+Z*61,18,13,12,3,edge=1.5,steps=1)
+        block(sand,C+X*(56*side)+Y*(19*i)+Z*61,18,13,12,3,edge=1.5,steps=1,embedded=1)
     block(dune,C+X*(side*37)+Y*(-65),42,21,63,4)
 block(dune,C+Y*65,112,21,63,5)
 for side in (-1,1):
     for i in range(-2,3):
-        block(sand,C+Y*(65*side)+X*(17*i)+Z*61,12,18,12,3,edge=1.5,steps=1)
+        block(sand,C+Y*(65*side)+X*(17*i)+Z*61,12,18,12,3,edge=1.5,steps=1,embedded=1)
 
 # Arch stones run from one shoulder to the other, leaving the gate unobstructed.
 arch = C-Y*65
@@ -366,12 +381,16 @@ for j in range(8):
         corners.pop(1)
     color = sun if j==1 else red
     folded(color,corners)
-for i in range(120):
+for i in range(72):
     u,v = (X,Y) if i%2 else (Y,X)
     s = (-1 if i%4<2 else 1)
     p = C + u*rand.uniform(-53,53) + v*(s*rand.uniform(76 if i%2 else 67,85 if i%2 else 76))
     a = rand.uniform(.85,3.2)
     scene.bead(rand.choice([dune,sugar,sandstone]),p+Z*(a*.44),(a,a*.9,a*.44),4,2)
+
+# The ornaments and their supports use the same finish as the bucket.
+toys = runpy.run_path(str(Path(__file__).with_name('beach_toys.py')))
+toys['make'](scene,kit,C,(red,cherry,white,ink,blush,aqua,mint,sky,sun,yolk))
 
 # Check the source mesh against Core's three collision shapes in millimetres.
 # The rounded handle pivots have always overhung the pail by 0.12 mm.
