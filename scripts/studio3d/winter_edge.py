@@ -17,7 +17,8 @@ snow, powder, packed = 0xF5FAFF, 0xDAEAFC, 0xAECDED
 coal, twig, cedar = 0x21223B, 0x743D2A, 0x9C5036
 cranberry, ribbon, cherry = 0xB81438, 0xF93148, (0xEF1232,.29,0)
 peach, caramel, vanilla = 0xFF9199, 0xFF751D, 0xFFF2C6
-gold, brass = (0xFFB32A,.29,.45), (0xBD651F,.32,.5)
+# Brass paint and berries share an enamel batch, leaving a draw for the mallets.
+gold, brass = (0xFFB32A,.29,0), (0xBD651F,.32,0)
 pine, mint = 0x136651, 0x22BEB7
 needles = [(0x103739,0x10614F,0x308251), (0x143B49,0x136664,0x3A9585),
            (0x1C4145,0x266F5C,0x5FA671)]
@@ -98,7 +99,7 @@ def snow_cap(start, end, side, span, far):
         middle += across*(curl*t*span*.34)
         sections.append([middle + across*(r*span*1.15*cos(a))
                          + up*(span*r*(.84*sin(a)+.22*curl*cos(a)))
-                         + axis*(.055*cos(2*a)*t) for a in angles(5)])
+                         + axis*(.055*cos(2*a)*t) for a in angles(4 if far else 5)])
     parts.loft(powder if far else snow, [*sections,[end+across*(curl*span*.3)]])
 
 
@@ -218,6 +219,13 @@ def face(head, front, radius):
                    (radius*.175,radius*.10,radius*.044),8,4,normal)
 
 
+def star(p, front, radius):
+    right = Z.cross(front)
+    outline = [p + (Z*cos(t)-right*sin(t))*radius*(.47 if j%2 else 1)
+               for j,t in enumerate(angles(10))]
+    parts.loft(gold, [[p-front*(radius*.34)],outline,[p+front*(radius*.34)]])
+
+
 def snowman(base):
     front = polar(-.56)
     right = Z.cross(front)
@@ -238,17 +246,17 @@ def snowman(base):
     axis = (Z-right*.179).normalized()
     parts.lathe(cranberry,hat,[(101,10),(95,43),(83,68),(57,89),
                                 (32,96),(0,97)],17,axis)
-    parts.lathe(ribbon,hat,[(85,-8),(101,-8),(110,0),(110,21),
-                             (104,32),(89,32)],21,axis)
-    parts.lathe(vanilla,hat,[(111,7),(111,15)],21,axis)
+    parts.lathe(ribbon,hat,[(85,-8),(104,-8),(111,-3),(111,27),
+                             (104,32),(89,32)],24,axis,paint=[(2,3,8)])
     parts.bead(vanilla,hat+axis*111,(35,35,36),12,7)
+    pin = (front+right*.58+Z*.29).normalized()
+    star(hat+axis*45+pin*92,pin,20)
     # The long end of the scarf wraps around the belly. Continue the
     # knitted stripes around the back so they show up from the shortcut.
     neck = base+Z*348
     axis = (Z+right*.13).normalized()
-    parts.lathe(cranberry,neck,[(83,-25),(101,-27),(113,-17),(115,13),
-                                (108,25),(79,29)],21,axis)
-    parts.lathe(ribbon,neck,[(115,-12),(118,-6),(117,12),(115,14)],21,axis)
+    parts.lathe(cranberry,neck,[(83,-25),(101,-27),(116,-18),(118,17),
+                                (108,25),(79,29)],24,axis,paint=[(2,3,8)])
     fringe = (front+right*.577).normalized()
     across = Z.cross(fringe)
     folds = []
@@ -278,44 +286,84 @@ def snowman(base):
     arm(base+right*91+Z*277, 1)
 
 
+def drum(base, front):
+    """The shell rests on the snow. Both sticks ride one cross-shaft in the toy."""
+    side = Z.cross(front)
+    center = base+front*167
+    # A laced drum with rolled rims, the skin just below the upper hoop.
+    parts.lathe(0x095D87,center,[(69,9),(69,63)],24,paint=[(0,1,4)])
+    parts.lathe(gold,center,[(66,-4),(74,1),(74,8),(71,12),(68,12)],16)
+    parts.lathe(gold,center,[(68,60),(74,62),(74,71),(71,74),(65,74),(64,68)],16)
+    parts.lathe(vanilla,center,[(67,70),(0,70)],20)
+
+    axle = base+Z*76
+    with parts.pivot('LiveDrummer', axle):
+        for sign in (-1,1):
+            cross = side*sign
+            paw = base+cross*77+front*86+Z*96
+            shoulder = base+cross*53+front*24+Z*70
+            axis = (paw-shoulder).normalized()
+            parts.lathe(snow,shoulder,[(16,-9),(19,29),(15,54)],8,axis)
+            parts.lathe(mint,shoulder,[(16,45),(21,48),(20,57),(14,61)],8,axis)
+            parts.bead(ribbon,paw,(20,18,24),8,5,axis)
+            parts.bead(cranberry,paw-cross*12+Z*8,(10,10,14),6,3,axis)
+            # At maximum roll, one felt tip reaches the skin. The other
+            # clears it by twice the travel of the 34 mm lever.
+            tip = base+cross*34+front*181+Z*88
+            stick = tip-paw
+            parts.lathe(cedar,paw,[(0,-30),(5,-28),(4,stick.length)],7,stick)
+            parts.bead(vanilla,tip,(11,11,11),8,5)
+
+
 def bunny(base):
-    """The snowman's tiny snow-bunny friend looks up towards him."""
-    front = polar(.71)
+    """Snow drummer on the western apron, facing the two directions of travel."""
+    front = polar(.14)
     right = Z.cross(front)
-    body = base+Z*60
-    head = base+Z*125+front*13
-    parts.bead(powder,body,(70,70,69),13,8)
-    parts.bead(snow,body-front*64,(26,26,26),8,5)
-    parts.lathe(mint,base+Z*94,[(50,-11),(67,-8),(70,1),(66,12),(50,13)],15)
-    parts.bead(gold,base+Z*89+front*68,(12,12,12),9,5)
+    body = base+Z*75
+    head = base+Z*156+front*16
+    parts.bead(powder,body,(88,88,86),13,8)
+    parts.bead(snow,body-front*81,(32,32,32),8,5)
+    parts.lathe(mint,base+Z*117,[(62,-14),(84,-10),(89,1),(83,15),(62,16)],15)
+    parts.bead(gold,base+Z*111+front*85,(15,15,15),9,5)
     for sign in (-1,1):
-        parts.bead(snow,base+Z*17+front*35+right*(sign*45),(25,32,18),8,5)
+        parts.bead(snow,base+Z*21+front*44+right*(sign*56),(32,40,23),8,5)
+    drum(base,front)
     with parts.pivot('LiveRabbit', head):
-        parts.bead(snow,head,(66,66,63),16,9)
+        parts.bead(snow,head,(83,83,79),16,9)
         for sign in (-1,1):
             up = (Z+right*(sign*.46)-front*.23).normalized()
-            ear = head+right*(sign*18)+up*(91+sign*7)
-            parts.bead(snow,ear,(21,21,59),10,6,up)
-            parts.bead(peach,ear+front*17,(10,10,43),8,5,up)
-        face(head,front,66)
-        parts.bead(0x9E515D,head+front*66,(8,6,5),8,5,front)
+            ear = head+right*(sign*23)+up*(114+sign*9)
+            parts.bead(snow,ear,(26,26,74),10,6,up)
+            parts.bead(peach,ear+front*20,(13,13,54),8,5,up)
+        face(head,front,83)
+        parts.bead(0x9E515D,head+front*83,(10,8,6),8,5,front)
         for sign in (-1,1):
-            parts.cord(coal,[head+front*66-Z*4,head+front*65-Z*9+right*(sign*6),
-                             head+front*65-Z*7+right*(sign*12)],1.9,5,front)
+            parts.cord(coal,[head+front*83-Z*5,head+front*82-Z*11+right*(sign*8),
+                             head+front*81-Z*9+right*(sign*15)],2.4,5,front)
+
+
+def music_box(base):
+    # The west bank has 145 mm sprigs, reaching 224 mm from the rail.
+    # Keep the drum behind them and lift it above the lip of the snow.
+    def row(scale, h):
+        return ring(base+Z*h, X*(203*scale), Y*(146*scale), 24)
+
+    parts.loft(pine,[row(.95,-14),row(.97,13),row(.97,79)])
+    parts.loft(gold,[row(.97,79),row(1,83),row(1,93),row(.96,97)])
+    parts.loft(snow,[row(.96,97),row(.92,105),[base+Z*105]])
+    for i in (-1,0,1):
+        theta = i*tau/12
+        radial = X*(203*cos(theta))+Y*(146*sin(theta))
+        normal = (X*(146*cos(theta))+Y*(203*sin(theta))).normalized()
+        star(base+radial*.982+Z*48,normal,24 if i==0 else 17)
+    bunny(base-X*77-Y*10+Z*105)
 
 
 snowman(ground(-421,1436))
-bunny(ground(-287,1020))
+music_box(ground(-421,1020))
 for x,y,r in [(-207,1506,47),(-235,1589,55),(-300,1662,41),(-211,1644,23),
               (-285,720,32),(-373,832,54)]:
     parts.bead(snow,ground(x,y)+Z*(r*.54),(r,r,r),9,5)
-
-
-def star(p, front, radius):
-    right = Z.cross(front)
-    outline = [p + (Z*cos(t)-right*sin(t))*radius*(.47 if j%2 else 1)
-               for j,t in enumerate(angles(10))]
-    parts.loft(gold, [[p-front*(radius*.34)],outline,[p+front*(radius*.34)]])
 
 
 bulbs = (0xFFF2A5, 0xFF3B52, 0x28FFD1, 0xFFBD2F)
@@ -354,7 +402,10 @@ string_lights()
 def holly(x,y,size,angle):
     """Folded leaves poke through the near drifts in little trios."""
     foot = ground(x,y)
-    parts.bead(powder,foot,(size*.72,size*.61,size*.50),8,4)
+    # The lower half of each mound was entirely buried in the snow.
+    parts.loft(powder,[ring(foot-Z*2,X*(size*.72),Y*(size*.61),8),
+                       ring(foot+Z*(size*.35),X*(size*.51),Y*(size*.43),8),
+                       [foot+Z*(size*.50)]])
     crown = foot+Z*size
     parts.cord(twig,[foot,crown],size*.059,5,Y)
     for i,offset in enumerate((0,2.2,4.44)):
@@ -374,7 +425,7 @@ def holly(x,y,size,angle):
                 parts.tile((0x11816B,pine)[sign>0],[ridge,a,b])
     for i in range(3):
         p = crown + polar(angle+tau*i/3)*(size*.158) + Z*(size*(.132+.055*i))
-        parts.bead(cherry,p,(size*.148,)*3,7,4)
+        parts.bead(cherry,p,(size*.148,)*3,6,3)
 
 
 for stem in [

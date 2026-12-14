@@ -97,9 +97,70 @@ def needles(rgb):
 
     return paint
 
+# Jacquard hems and the little marching drum use the spare rows of the
+# surrounding fir atlas. Keep the pattern continuous round a complete turn.
+BONNET, SCARF, DRUM = 0xF93148, 0xB81438, 0x095D87
+
+
+def fixed_band(rgb):
+    return is_ornament(rgb) or int.from_bytes(rgb, 'big') in (BONNET, SCARF, DRUM)
+
+
+def jacquard(rgb):
+    kind = int.from_bytes(rgb, 'big')
+    ivory, amber, aqua = (255,249,211), (255,190,44), (43,211,185)
+
+    def paint(x, y):
+        v = y+.5-HEIGHT/2
+        u = x+.5-PERIOD/2
+        a, b = abs(u), abs(v)
+        if kind == DRUM:
+            # Alternating diagonal cords. Little gold fasteners sit under
+            # the rim and on either side of a four-point enamel star.
+            cord = abs(v-23*(1-a/30))
+            pin = hypot(min(a,60-a), b-22)
+            if b>24 or pin<5:
+                return ink(amber)
+            if cord<2.6 or a+.96*b+.29*a*b < 13:
+                return ink(ivory)
+            if b>20 or cord<5:
+                return ink((225,54,63))
+            return ink(rgb)
+
+        # One stitch every five texels. The y offset follows the two
+        # slanted arms of the stitch, so the stars look knitted close up.
+        i, j = int(a//5), int(b//5)
+        ground = rgb
+        if kind == BONNET:
+            # A snowflake framed by turquoise chevrons and gold dots.
+            if (i==0 and j<4) or (j==0 and i<4) or (i==j and j<3):
+                ground = ivory
+            elif i+j==8 and i>4 or i-j==8:
+                ground = aqua
+            elif i==5 and j==0 or i==11 and j==0:
+                ground = amber
+        else:
+            if abs(i+2*j-6)<=1:
+                ground = ivory
+            elif i+2*j<4:
+                ground = aqua
+            elif i==10 and j<2 or i==9 and j==0:
+                ground = amber
+        if j>=4:
+            ground = ivory if j==4 else (151,13,43)
+        stitch = abs((u%5)-2.5)
+        value = .95+.04*cos((v-stitch*.68)*2*pi/5) + .045*cos(stitch*pi/2.5)
+        return ink(c*value for c in ground)
+    return paint
+
 
 def pattern(rgb):
-    sample = enamel(rgb) if is_ornament(rgb) else needles(rgb)
+    if is_ornament(rgb):
+        sample = enamel(rgb)
+    elif fixed_band(rgb):
+        sample = jacquard(rgb)
+    else:
+        sample = needles(rgb)
     guard = (WIDTH-PERIOD)//2
     return [b''.join(sample((x-guard) % PERIOD, y) for x in range(WIDTH))
             for y in range(HEIGHT)]

@@ -261,7 +261,7 @@ const helmetFinish={
 export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':19,
-  fir:6,'winter-edge':9,plush:8,'bedroom-details':5,nursery:6,
+  fir:6,'winter-edge':12,plush:8,'bedroom-details':5,nursery:6,
   garage:6,'garage-details':6,bicycle:5,
   skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
 };
@@ -270,6 +270,7 @@ export const paintChartCounts={
 // This catches a missing glove or a single unpainted tower even if its twin
 // still references the right pattern.
 const surfacePaint={
+  'winter-edge.glb': {Soft:[48,48,48,136,272,356,372,390,744,762,804,972], Enamel:[]}, // drum, two knitted bands and fir tips
   'bedroom-details.glb': {Soft:[80,80,576,576,1064], Enamel:[]}, // skirts, two roof slopes, hair
   'nursery.glb': {Soft:[168,448,448], Enamel:[44,132,448]}, // wood, plush faces / boiler, scarf, fourteen treads
   'garage.glb': {Soft:[32,180], Enamel:[44,168,168,320]}, // hammer, strap / tool cup, pliers, radio, shade
