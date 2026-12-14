@@ -122,8 +122,42 @@ function checkParkBench(points) {
   }
 }
 
+// The cream wall must meet the underside of each cap with no daylight.
+// Cast from the clearing on all three sides after compression, in mm.
+function checkWoodlandPost(scene) {
+  const ray=new T.Raycaster();
+  function surface(x,y,z,dx,dz) {
+    ray.set(new T.Vector3(x,y,z).multiplyScalar(.001),new T.Vector3(dx,0,dz));
+    return ray.intersectObject(scene,true)[0]?.distance*1000;
+  }
+  for (const [x,z,dx,dz,h] of [[345,183,0,1,194],[3883,-860,1,0,241],[3390,-2883,0,-1,224]]) {
+    for (const side of [-.2,0,.2]) {
+      for(let height=49;height<=72;height++) {
+        const depth=surface(x-h*(.65*dx+side*dz),height*h/100,z-h*(.65*dz-side*dx),dx,dz);
+        const near=height<58 ? .28 : .09;
+        assert.ok(depth>near*h && depth<.47*h,'open roof on cabin '+[x,z,side,height]);
+      }
+    }
+  }
+  const east=(north,height)=>3700+surface(3700,height,-north,1,0);
+  // The folded letter protrudes below the slot. The second envelope
+  // travels above the shell, between the lip of the bag and the bank.
+  assert.ok(east(988,82)+2<east(988,92) && east(988,92)<3772,'letter in pillar box');
+  assert.ok(east(1261,205)<3842,'letter on shell');
+  for (const north of [1031,1148]) {
+    assert.ok(east(north,216)<3850,'courier antenna '+north);
+  }
+  // Sample both turns of the raised spiral against the shell ellipsoid.
+  for(const i of [3,10,18,24,33,39]) {
+    const a=.65+.294*i,r=.035+.0235*i;
+    const x=east(1209-91*r*Math.cos(a),105+92*r*Math.sin(a));
+    const relief=3862-69*Math.sqrt(1-r*r)-x;
+    assert.ok(relief>3 && relief<7,'spiral detached or buried at '+i);
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
-  if (!['fir.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-grove.glb'].includes(id)) return;
+  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-grove.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -139,6 +173,10 @@ function checkOutdoorMiniature(scene,id) {
       if (id==='fir.glb' && n.material.name==='Enamel') enamel.push(points.at(-1));
     }
   });
+  if (id==='forest-edge.glb') {
+    assert.ok(faces<=23893 && draws===2,id+' previous mesh budget including the moving birch');
+    return checkWoodlandPost(scene);
+  }
   if (id==='park-grove.glb') {
     assert.ok(faces<=23298 && draws===3,id+' previous mesh budget including bird and breeze');
     return checkParkBench(points);
