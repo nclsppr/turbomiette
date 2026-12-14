@@ -26,9 +26,9 @@ export function makeDriftSparks(scene) {
   return (player,dt,rewarded,reduced)=>{
     if(reduced) {fan.visible=false;age=1;return;}
     if(rewarded) {
-      fan.position.set(player.x/100,player.height,-player.y/100);
+      fan.position.set(player.x/100,player.height+(player.chassisLift??0),-player.y/100);
       // Freeze the fan in the rear axle's frame, including the cross-slope.
-      fan.rotation.set(player.bank??0,player.heading,player.pitch??0,'YZX');
+      fan.rotation.set(player.chassisBank??player.bank??0,player.heading,player.pitch??0,'YZX');
       fan.updateMatrix();
       // The fan is born at the current pose, just like the tire debris.
       age=Math.min(dt,.1);

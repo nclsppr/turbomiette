@@ -456,7 +456,7 @@ export async function makeRaceRenderer(canvas) {
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
-      car.pose.position.set(racer.x / 100, racer.height + racer.rescueLift, -racer.y / 100);
+      car.pose.position.set(racer.x / 100, racer.height + (racer.chassisLift ?? 0) + racer.rescueLift, -racer.y / 100);
       car.pose.scale.setScalar(racer.rescueScale);
       updateRescue(car.rescue, racer);
       car.contact.visible = car.pose.visible && !racer.falling;

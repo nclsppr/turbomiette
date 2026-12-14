@@ -35,6 +35,36 @@ extension BreakfastTrack {
         return abs(rise) < 60 ? atan2(rise, 24) : 0
     }
 
+    /// The square's plank has a vertical side. Ease the body across it over
+    /// roughly one wheelbase, leaving the floor, shadow and physics untouched.
+    /// Lift is relative to the centre sample and expressed in scene units.
+    public func chassisPose(at point: TMVector, forward: TMVector, plane: (pitch: Double, bank: Double))
+        -> (lift: Double, pitch: Double, bank: Double) {
+        let pitch = chassisPitch(at: point, forward: forward)
+        for zone in elevationZones where zone.id.hasPrefix("plank-") {
+            // The two plank halves run east-west, including on Seau express.
+            let local = point - zone.center
+            let inset = zone.size.y / 2 - abs(local.y)
+            guard abs(local.x) <= zone.size.x / 2, inset > -40, inset < 16 else { continue }
+            let t = (inset + 40) / 56
+            let weight = t * t * (3 - 2 * t)
+            let height = zone.elevation(at: point)
+            let lift = height * (weight - (inset >= 0 ? 1 : 0))
+            // Tilt towards the higher wheels. Bound the sideways grade by
+            // the space under the lower tyre and the remaining step.
+            let span = hypot(15.5, 14.8)
+            let slope = min(0.32, min(weight, 1 - weight) * height / span)
+            let inward = local.y < 0 ? slope : -slope
+            let onDeck = TMVector(x: point.x, y: zone.center.y)
+            let along = chassisPitch(at: onDeck, forward: forward)
+            let grade = (zone.endHeight - zone.startHeight) / zone.size.x
+            let body = atan(weight * tan(along) + inward * forward.y)
+            let bank = atan((inward * forward.x - weight * grade * forward.y) * cos(body))
+            return (lift / HouseholdScale.coreUnitsPerWorldUnit, body, bank)
+        }
+        return (0, pitch, plane.bank)
+    }
+
     /// Exact tangent for a contact patch. Forward is the unit heading in race
     /// coordinates. The model uses yaw, then pitch around +Z, then bank around
     /// +X. Project the gradient onto the left axis after correcting for pitch.

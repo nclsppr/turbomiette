@@ -35,7 +35,8 @@ function checkPlanes(track,racers) {
     alignVehicle(car,p);
     const normal=new Vector3(0,0,1).applyQuaternion(car.contact.quaternion);
     assert(normal.distanceTo(up)>0);
-    if(Math.abs(p.pitch-p.contactPitch)>1e-8)continue; // body blends over a crest
+    // The chassis blends both axes over a crest.
+    if(Math.abs(p.pitch-p.contactPitch)>1e-8 || Math.abs((p.chassisBank??p.bank)-p.bank)>1e-8)continue;
     assert(up.clone().applyQuaternion(car.pose.quaternion).distanceTo(normal)<1e-8);
     if (track==='sandbox-square'||track==='forest-picnic') {
       const height=track==='sandbox-square'?.045:.035;
@@ -101,6 +102,28 @@ alignVehicle(car,{pitch:.12,heading:.27,rescueRoll:0});
 assert.equal(car.pose.rotation.x,0);
 assert.equal(car.contact.rotation.z,.12);
 
+// Lola enters the plank across its vertical side. The centre leaves
+// the sand on frame 1134. Only the body should rise ahead of the step.
+{
+  engine.start({mode:'special',specialStageID:'seau-express',driver:'lola',seed:42});
+  const tick=dt=>engine.step(dt,{},1.6,false,true).racers[0];
+  let before=tick(0);
+  for(let i=0;i<1133;i++)before=tick(1/60);
+  const after=tick(1/60);
+  assert.equal(before.height,0);
+  assert(before.chassisLift>.11 && after.chassisLift<0 && after.height>.15);
+  assert(Math.abs(after.height+after.chassisLift-before.chassisLift)<.03);
+  for(const racer of [before,after]) {
+    assert(Math.abs(racer.pitch)<.3 && Math.abs(racer.chassisBank)<.3);
+    assert.notEqual(racer.chassisBank,racer.bank);
+    alignVehicle(car,racer);
+    assert.equal(car.pose.rotation.x,racer.chassisBank);
+    assert.equal(car.pose.rotation.z,racer.pitch);
+    assert.equal(car.contact.rotation.x,racer.bank-Math.PI/2);
+    assert.equal(car.contact.rotation.z,racer.contactPitch);
+  }
+}
+
 engine.start({track:'christmas-garden',driver:'lola',seed:42});
 const state=engine.step(0), scene=new Scene(), p=state.racers[0];
 state.phase='racing';
@@ -109,7 +132,8 @@ const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduc
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>{const c=new Color();dust.getColorAt(i,c);return c.getHex()};
 // An older cached WASM module still supplies the car-centre surface.
-Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined});
+Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
+  chassisBank:undefined,chassisLift:undefined});
 draw();
 assert.equal(dust.count,0);
 p.jumpHeight=0;
@@ -210,6 +234,26 @@ const grains=[0,1].map(i=>new Vector3().fromArray(dust.instanceMatrix.array,16*i
 for (const side of [-1,1]) {
   const wheel=new Vector3(-.18,.026,side*.146).applyQuaternion(car.pose.quaternion);
   assert(grains.some(g=>g.distanceTo(wheel)<1e-5),'cross-slope launch at rear tire');
+}
+// Debris, exhaust and drift sparks leave the raised chassis. The player
+// marker stays on the contact plane, including when the chassis is level.
+for(const chassisBank of [0,-.19]) {
+  const world=new Scene();
+  const racer={...p,height:.21,chassisLift:.027,chassisBank,drift:0,boosting:true,events:16};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,false);
+  step(sample,{},1e-7,640,false,false,false);
+  const debris=world.getObjectByName('Tire debris'), fan=world.getObjectByName('Drift sparks');
+  const ring=world.children.find(node=>node.geometry?.type==='RingGeometry');
+  assert.equal(ring.position.y,racer.height+.025);
+  assert(fan.visible && Math.abs(fan.position.y-.237)<1e-8);
+  assert.equal(fan.rotation.x,chassisBank);
+  const pose=new Euler(chassisBank,racer.heading,racer.pitch,'YZX');
+  const offsets=[new Vector3(-.18,.026,-.146),new Vector3(-.32,.09,-.08)];
+  assert.equal(debris.count,offsets.length);
+  for(const [i,point] of offsets.entries()) {
+    const actual=new Vector3().fromArray(debris.instanceMatrix.array,16*i+12);
+    assert(actual.distanceTo(point.applyEuler(pose).add(fan.position))<1e-5);
+  }
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
 
@@ -374,8 +418,7 @@ for(const light of [false,true]) {
   assert(sand.every(p=>p.y>0));
   for(let i=2;i<64;i++)assert(sand[i].x<sand[i-1].x);
   assert(sand[48].x-sand[49].x<sand[47].x-sand[48].x);
-  // Seau express at the edge of the plank. The car pitches up before
-  // either rear tire has left the sand.
+  // Legacy Seau express pose, before the plank-edge pitch correction.
   dryFlight('sand',.26,2.2,light,.596);
 }
 console.log('Sand skips once and slows, light debris flutters across the original wake');

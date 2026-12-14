@@ -286,7 +286,8 @@ function wheelDust(scene,state,light) {
       if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
       const jet=rolling && p.boosting;
       if(airborne && !jet)continue;
-      rotation.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
+      const chassisHeight=p.height+(p.chassisLift??0);
+      rotation.setFromEuler(angles.set(p.chassisBank??p.bank??0,p.heading,p.pitch??0,'YZX'));
       if(!airborne) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
         const acceleration=Math.min(1,Math.abs(p.speed-previousSpeed)/(dt*500));
@@ -306,7 +307,7 @@ function wheelDust(scene,state,light) {
           // Use the same local launch points as RacingVFX, including cross-slope.
           origin.set(-.18,.026,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
-          g.y=p.height+origin.y;
+          g.y=chassisHeight+origin.y;
           // The chassis can pitch up near the plank while the rear tires
           // are still on flat sand. Keep the full grain above that floor.
           if(surface===surfaces.sand)g.y=Math.max(.026,g.y);
@@ -327,7 +328,7 @@ function wheelDust(scene,state,light) {
         // crests. Keep that pose once the car has moved on.
         g.launch.copy(rotation);
         origin.set(-.32,.09,side*.08).applyQuaternion(rotation);
-        g.x=p.x/100+origin.x; g.y=p.height+origin.y; g.z=-p.y/100+origin.z;
+        g.x=p.x/100+origin.x; g.y=chassisHeight+origin.y; g.z=-p.y/100+origin.z;
         position.set(-.67,0,0).applyQuaternion(rotation);
         g.vx=position.x; g.vy=position.y; g.vz=position.z; g.h=.022;
         g.tone=plume[side<0?0:1];

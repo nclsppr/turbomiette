@@ -71,7 +71,7 @@ final class TireSurfacesTests: XCTestCase {
         }
     }
 
-    func testSeauExpressStaysLevelUntilTheCentreReachesThePlank() throws {
+    func testSeauExpressDoesNotReadTheSidewallAsALongitudinalSlope() throws {
         let stage = try XCTUnwrap(SeasonChampionship.current.stages.first { $0.id == "seau-express" })
         let track = stage.track
         // Demo seed 42, frame 1133 at 60 Hz, rounded to Core units.
@@ -100,6 +100,37 @@ final class TireSurfacesTests: XCTestCase {
                                        atan(grade * forward.dot(along)), accuracy: 1e-9, zone.id)
                     }
                 }
+            }
+        }
+    }
+
+    func testChassisRidesOverEitherPlankSideWithoutMovingTheFloor() throws {
+        let track = BreakfastTrack.sandboxSquare
+        let zone = try XCTUnwrap(track.elevationZones.last)
+        for side in [-1.0, 1.0] {
+            let heading = TMVector(x: -0.6, y: -0.8 * side)
+            var previous = 0.0
+            for inset in -41...17 {
+                let point = zone.center + TMVector(x: 0, y: side * (zone.size.y / 2 - Double(inset)))
+                let contact = track.tirePlane(at: point, forward: heading)
+                let pose = track.chassisPose(at: point, forward: heading, plane: contact)
+                let floor = track.renderedFloorHeight(at: point)
+                let body = floor + pose.lift
+                XCTAssertEqual(floor, inset < 0 ? 0 : 0.18, accuracy: 1e-9)
+                XCTAssertGreaterThanOrEqual(body, previous - 1e-9)
+                XCTAssertLessThan(body - previous, 0.005)
+                XCTAssertLessThan(abs(pose.pitch), 0.31)
+                XCTAssertLessThan(abs(pose.bank), 0.31)
+                if inset == -2 {
+                    XCTAssertGreaterThan(body, 0.13)
+                    XCTAssertGreaterThan(pose.pitch, 0.10)
+                    XCTAssertLessThan(pose.bank * heading.y, 0)
+                } else if inset <= -40 || inset >= 16 {
+                    XCTAssertEqual(pose.lift, 0)
+                    XCTAssertEqual(pose.bank, contact.bank)
+                    XCTAssertEqual(pose.pitch, contact.pitch, accuracy: 1e-9)
+                }
+                previous = body
             }
         }
     }
