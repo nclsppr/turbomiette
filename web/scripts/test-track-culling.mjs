@@ -189,6 +189,71 @@ signs.index.setX(1,3);
 signs.index.needsUpdate=true;
 assert(row.intersectsFrustum(driver),'a new face spans the old gap');
 
+// Contiguous faces on each side give a tighter single draw. A shadow
+// camera may need exactly the opposite half while that draw is pending.
+{
+  const signs=new T.BufferGeometry();
+  signs.setAttribute('position',row.geometry.attributes.position.clone());
+  signs.setIndex([...Array(64).fill([0,1,2]),...Array(64).fill([3,4,5])].flat());
+  signs.computeBoundingBox();
+  const props=new T.Mesh(signs);
+  tightenTrackBounds(props,true);
+  const left=light.clone(), right=light.clone();
+  left.position.x=-4;
+  right.position.x=4;
+  const before=signs.index.version;
+  function expect(start=0,count=Infinity) {
+    assert.deepEqual(signs.drawRange,{start,count});
+    assert.equal(signs.index.version,before,'leave the index buffer intact');
+  }
+  function render(camera) {
+    assert(props.intersectsFrustum(volume(camera)));
+    props.onBeforeRender(null,room,camera);
+  }
+  render(left);
+  expect(0,192);
+  render(right);
+  expect(192,192);
+  props.onAfterRender();
+  expect(0,192);
+  props.onAfterRender();
+  expect();
+  signs.setDrawRange(3,378);
+  render(left);
+  expect(3,378);
+  props.onAfterRender();
+  signs.setDrawRange(0,Infinity);
+  props.onBeforeRender(null,room,new T.ArrayCamera([left,right]));
+  expect();
+  props.onAfterRender();
+  props.frustumCulled=false;
+  props.onBeforeRender(null,room,left);
+  expect();
+  props.onAfterRender();
+  props.frustumCulled=true;
+  // Both signs have moved. The old right-hand range is no longer safe.
+  props.position.x=8;
+  props.updateMatrix();
+  props.updateMatrixWorld();
+  render(right);
+  expect();
+  props.onAfterRender();
+  props.position.x=0;
+  props.updateMatrix();
+  props.updateMatrixWorld();
+  signs.index.needsUpdate=true;
+  render(right);
+  assert.equal(signs.drawRange.count,Infinity);
+  props.onAfterRender();
+
+  const shared=new T.Group(), copy=new T.Mesh(signs), animated=copy.clone();
+  animated.name='LiveMobile';
+  animated.visible=false;
+  shared.add(copy,animated);
+  tightenTrackBounds(shared,true);
+  assert.equal(copy.onBeforeRender,T.Object3D.prototype.onBeforeRender);
+}
+
 // Check the actual packed GLBs. Quantized coordinates and the non-uniform
 // transforms of individual instances must remain inside the culling boxes.
 const base = new URL('../public/',import.meta.url);
@@ -287,12 +352,41 @@ function instanceRows(scene) {
   });
   return rows;
 }
+// Verify excluded triangles independently from the runtime's grouping.
+// The exact world box of every omitted face must miss this view.
+const omitted=new T.Box3(), vertex=new T.Vector3();
+let clipped=0, submittedIndices=0;
+function checkRange(node,camera,view) {
+  const {geometry,matrixWorld}=node;
+  const {index,attributes:{position}}=geometry;
+  node.onBeforeRender(null,null,camera);
+  const {start,count}=geometry.drawRange;
+  const end=Math.min(start+count,index.count);
+  assert(start>=0 && end>start && start%3===0 && end%3===0);
+  function checkOutside(from,to) {
+    for (let i=from;i<to;i+=3) {
+      omitted.makeEmpty();
+      for (let v=i;v<i+3;v++) {
+        omitted.expandByPoint(vertex.fromBufferAttribute(position,index.getX(v)).applyMatrix4(matrixWorld));
+      }
+      if (view.intersectsBox(omitted)) assert.fail(node.name+' clipped visible triangle '+i/3);
+    }
+  }
+  checkOutside(0,start);
+  checkOutside(end,index.count);
+  node.onAfterRender();
+  assert.equal(geometry.drawRange.start,0);
+  assert.equal(geometry.drawRange.count,Infinity);
+  submittedIndices+=end-start;
+  clipped+=index.count-(end-start);
+}
+
 let views=0, draws=0, triangles=0, totalCopies=0, drawnCopies=0;
 function checkCameras(id,batches,rows,specialStageID) {
   const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
-  const previous=draws, skipped=totalCopies-drawnCopies;
+  const lastClip=clipped, previous=draws, skipped=totalCopies-drawnCopies;
   for (let frame=0;frame<120;frame++) {
     const {camera:c}=engine.step(.2,{},1.6,false,true);
     overhead.follow(c,1.6,.2,false,false);
@@ -304,8 +398,10 @@ function checkCameras(id,batches,rows,specialStageID) {
       const view=volume(camera);
       for (const batch of batches) {
         const before=view.intersectsSphere(batch.sphere) && view.intersectsBox(batch.coarse);
-        if (batch.node.intersectsFrustum(view)) assert(before);
-        else if (before) { draws++;triangles+=batch.triangles; }
+        if (batch.node.intersectsFrustum(view)) {
+          assert(before);
+          checkRange(batch.node,camera,view);
+        } else if (before) { draws++;triangles+=batch.triangles; }
       }
       for (const {node,boxes,version} of rows) {
         if (!node.intersectsFrustum(view)) continue;
@@ -323,6 +419,7 @@ function checkCameras(id,batches,rows,specialStageID) {
       views++;
     }
   }
+  assert(clipped>lastClip,'no triangle ranges trimmed on '+(specialStageID ?? id));
   assert(totalCopies-drawnCopies>skipped,'no clipped instances on '+(specialStageID ?? id));
   assert(draws>previous,'no culling benefit on '+(specialStageID ?? id));
 }
@@ -379,6 +476,7 @@ for (const track of engine.catalog.tracks) {
   }
 }
 assert(draws>0 && triangles>0);
+console.log((submittedIndices+clipped)/3,'triangles in visible clusters,',submittedIndices/3,'submitted');
 console.log(totalCopies,'instances in visible batches,',drawnCopies,'submitted');
 console.log(views,'views of nine layouts,',draws,'empty decor draws skipped,',triangles,'triangles');
 assert(walked<checked);

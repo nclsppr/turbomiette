@@ -3,7 +3,7 @@ import { Box3, Frustum, Matrix4, Object3D, StaticDrawUsage, Vector3 } from 'thre
 // Some room exports batch a whole wall of props (or the perimeter of the
 // garden) by material. Their shared bounds also enclose the empty track.
 // Group triangles by centre once, but always bound their three full vertices.
-// Keep the original draw and index order when even one group is visible.
+// Record the outermost triangle indices per cell without changing their order.
 function clusteredBounds(node, world, box) {
   const {index,attributes:{position},boundingBox}=node.geometry;
   // Only large fixed batches of at least 120 complete triangles need this.
@@ -32,18 +32,49 @@ function clusteredBounds(node, world, box) {
     const y=bin(a.y+b.y+c.y,min.y,dy);
     const z=bin(a.z+b.z+c.z,min.z,dz);
     const key=x+6*y+36*z;
-    const bounds=bins[key]??=new Box3();
-    bounds.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+    const span=bins[key]??={box:new Box3(),start:i,end:0};
+    span.end=i+3;
+    span.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
   }
-  const cells=bins.filter(Boolean);
-  if (cells.length<2) return;
+  const spans=bins.filter(Boolean);
+  if (spans.length<2) return;
+  const cells=spans.map(span=>span.box);
   for (const cell of cells) cell.applyMatrix4(world).expandByScalar(.001);
   // A changed buffer can put a new triangle across a previously empty gap.
   const data=position.data ?? position;
   const vertices=data.version, indices=index.version;
   const valid=()=>node.geometry.attributes.position===position && data.version===vertices &&
     node.geometry.index===index && index.version===indices && node.geometry.drawRange.start%3===0;
-  return {cells,valid};
+  return {cells,valid,spans};
+}
+
+// Clip the two ends of one continuous index range. Meshopt groups nearby
+// triangles, so a visible slice often omits whole props on either side.
+// Keep any gaps inside the slice. Never split a draw or change the index.
+function clipTriangles(node,clusters,current,viewFor) {
+  const {geometry}=node;
+  const first=clusters.spans.sort((a,b)=>a.start-b.start);
+  const last=first.slice().sort((a,b)=>b.end-a.end);
+  const saved=[];
+  node.onBeforeRender=(_renderer,_scene,camera)=>{
+    const {start,count}=geometry.drawRange;
+    saved.push(start,count);
+    // Shadow rendering may be nested. Restart at the original range so
+    // a caster outside the driver's view can still cast a visible shadow.
+    if (saved.length>2) geometry.setDrawRange(saved[0],saved[1]);
+    if (saved[0]!==0 || saved[1]!==Infinity || geometry!==node.geometry ||
+        !node.frustumCulled || camera.isArrayCamera || !current() || !clusters.valid()) return;
+    const view=viewFor(camera);
+    let i=0,j=0;
+    while (i<first.length && !view.intersectsBox(first[i].box)) i++;
+    if (i===first.length) return;
+    while (!view.intersectsBox(last[j].box)) j++;
+    geometry.setDrawRange(first[i].start,last[j].end-first[i].start);
+  };
+  node.onAfterRender=()=>{
+    const count=saved.pop();
+    geometry.setDrawRange(saved.pop(),count);
+  };
 }
 
 // The renderer can start a shadow pass after testing visibility for the
@@ -71,6 +102,12 @@ function drawFrustum() {
 // including shadow maps. Never hide a mesh globally or reorder its instances.
 export function tightenTrackBounds(track, fixed=false) {
   const transform = new Matrix4(), moving = [], viewFor = drawFrustum();
+  // drawRange belongs to geometry, so never trim shared buffers, even
+  // when the other owner is hidden or part of a moving branch.
+  const owners=new Map();
+  if (fixed) track.traverse(({geometry})=>{
+    if (geometry) owners.set(geometry,(owners.get(geometry)??0)+1);
+  });
   track.updateWorldMatrix(true, true);
   function visit(node) {
     // Each moving root updates all its descendants, including nested pivots.
@@ -104,8 +141,9 @@ export function tightenTrackBounds(track, fixed=false) {
       // Skip only the invisible tail. No instance changes its index or
       // buffer. A nested shadow draw must start with the full batch, then
       // restore the outer draw's count before it submits its vertices.
-      const trim=fixed && node.isInstancedMesh && boxes.length>1 &&
-        node.onBeforeRender===Object3D.prototype.onBeforeRender && node.onAfterRender===Object3D.prototype.onAfterRender;
+      const free=node.onBeforeRender===Object3D.prototype.onBeforeRender &&
+        node.onAfterRender===Object3D.prototype.onAfterRender;
+      const trim=fixed && node.isInstancedMesh && boxes.length>1 && free;
       const counts=trim ? [] : null;
       const current=()=>world.equals(node.matrixWorld) && instances===node.instanceMatrix &&
         version===instances?.version && boxes.length===(counts?.[0] ?? node.count);
@@ -118,6 +156,8 @@ export function tightenTrackBounds(track, fixed=false) {
           while (node.count>1 && !view.intersectsBox(boxes[node.count-1])) node.count--;
         };
         node.onAfterRender=()=>{ node.count=counts.pop(); };
+      } else if (clusters && free && !node.geometry.groups.length && owners.get(node.geometry)===1) {
+        clipTriangles(node,clusters,current,viewFor);
       }
       node.intersectsFrustum = frustum => {
         // If a prop ever moves, retain Three's usual visibility decision.
