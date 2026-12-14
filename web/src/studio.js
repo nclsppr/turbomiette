@@ -285,6 +285,8 @@ export function previewCircuit(course,description) {
   byId('stage-number').textContent = course.title ? 'Épreuve spéciale' : 'Circuit';
   byId('track-name').textContent = course.name;
   byId('track-place').textContent = course.subtitle;
+  byId('track-name').parentElement.querySelector('.stage-laps')?.remove();
+  if (course.title) byId('track-name').after(element('span',course.laps+' tours','stage-laps'));
   const image = byId('track-image');
   image.alt = description;
   image.src = circuitArtwork(course.id);

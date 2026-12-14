@@ -98,7 +98,21 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       if (mode==='season') panel.append(text(catalog.season.brief),
         tag('small','Trois manches en une session. Les succès sont enregistrés à chaque arrivée.'));
       for (const button of byId('tracks').children) {
-        button.classList.toggle('completed',p.stages.includes(button.dataset.course));
+        const done=p.stages.includes(button.dataset.course);
+        let details=button.querySelector('.stage-brief');
+        if (details && button.classList.contains('completed')===done) continue;
+        const stage=catalog.season.stages.find(s=>s.id===button.dataset.course);
+        button.classList.toggle('completed',done);
+        // A check mark alone is silent. Keep each sentence separate so the
+        // language switch can translate it in place, even on disabled stages.
+        if (!details) {
+          details=tag('small',null,'stage-brief');
+          details.id='brief-'+stage.id;
+          details.hidden=true;
+          button.append(details);
+          button.setAttribute('aria-describedby',details.id);
+        }
+        details.replaceChildren(...(done ? ['Terminé',' · '] : []),stage.laps+' tours. ',stage.brief);
       }
     }
     const saved=p.series[mode];
