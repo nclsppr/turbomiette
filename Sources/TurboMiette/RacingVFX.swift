@@ -63,7 +63,7 @@ final class RacingVFX {
     private var jets: [String: [ModelEntity]] = [:]
     private var cached: [UInt32: [PhysicallyBasedMaterial]] = [:]
     private var elapsed: Double = 0
-    private var emission: Double = 0
+    private var emission = RacingEmissionClock()
     private var cursor = 0
     private var available = RacingVFX.capacity
     private var jetsShowing = false
@@ -109,10 +109,10 @@ final class RacingVFX {
         }
         guard !engine.paused, dt.isFinite, dt > 0 else { return }
         let step = min(dt, 0.1)
-        elapsed += step; emission += step
+        elapsed += step
         let limit = budget(conserveEffects)
-        let emitNow = emission >= (conserveEffects ? 0.16 : 0.065)
-        if emitNow { emission = 0; rightTrack.toggle() }
+        let emitNow = emission.advance(dt: dt, conserveEffects: conserveEffects)
+        if emitNow { rightTrack.toggle() }
         jetsShowing = false
         for racer in engine.racers {
             guard let car = cars[racer.id], let exhaust = jets[racer.id] else { continue }
@@ -196,7 +196,7 @@ final class RacingVFX {
         }
         for exhaust in jets.values { for jet in exhaust { jet.isEnabled = false } }
         axles.removeAll(keepingCapacity: true)
-        activeParticleCount = 0; emission = 0; jetsShowing = false; rightTrack = false
+        activeParticleCount = 0; emission = RacingEmissionClock(); jetsShowing = false; rightTrack = false
     }
 
     private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double, rolling: Bool, limit: Int) {
