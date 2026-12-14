@@ -91,6 +91,16 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   font-size: 16px;
   line-height: 1.25;
 }
+#duel-gap {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px;
+  background:var(--ink); color:var(--paper); border-radius:9px;
+  margin-bottom:6px; padding:6px 10px; font-weight:800; line-height:1.2;
+}
+#duel-gap b {
+  background:var(--yellow); color:var(--ink); border-radius:5px; padding:2px 6px;
+  text-transform:uppercase; font:italic 800 1rem/1.1 var(--display);
+}
+#duel-gap strong { margin-left:auto; color:var(--yellow); font-variant-numeric:tabular-nums; }
 #panel-body .race-podium {
   padding: 0;
   margin: 0 0 15px;

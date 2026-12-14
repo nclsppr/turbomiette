@@ -4,7 +4,9 @@ import TurboMietteCore
 /// The result owns its short animation clock. It never delays or animates the actions.
 struct ResultCelebration: View {
     let session: GameSession
-    let driver: Driver?
+    let winner: RacerState?
+    private var driver: Driver? { winner?.driver }
+    private var winnerName: String { L(winner?.podiumName(in: engine.racers) ?? "Toute la tablée") }
     let isChampion: Bool
     let points: Int
     let round: Int
@@ -28,7 +30,7 @@ struct ResultCelebration: View {
                         HStack(alignment: .top, spacing: 18) {
                             VStack(spacing: 3) {
                                 artwork.frame(height: 98)
-                                Text(L(driver?.name ?? "Toute la tablée"))
+                                Text(winnerName)
                                     .font(.system(size: 20, weight: .black, design: .rounded))
                                     .minimumScaleFactor(0.8)
                                 Text(L(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT"))
@@ -127,7 +129,7 @@ struct ResultCelebration: View {
 
     private var winnerCopy: some View {
         VStack(alignment: compact ? .leading : .center, spacing: 6) {
-            Text(L(driver?.name ?? "Toute la tablée"))
+            Text(winnerName)
                 .font(.system(size: compact ? 25 : 34, weight: .black, design: .rounded))
                 .minimumScaleFactor(0.8)
             Text(L(isChampion ? "3 POINTS. ZÉRO MODESTIE." : "MANCHE \(round) · +1 POINT"))

@@ -38,7 +38,7 @@ struct SpecialRaceResult: View {
                         Text(L(session.trophyName) + (engine.phase == .finished ? "" : " · \(engine.roundNumber)/3"))
                             .font(.system(.title2, design: .rounded).bold())
                         if engine.phase == .finished, let champion = engine.standings.first {
-                            Label(L(champion.driver.name + " remporte la coupe !"), systemImage: "trophy.fill")
+                            Label(L(champion.podiumName(in: engine.racers) + " remporte la coupe !"), systemImage: "trophy.fill")
                                 .foregroundStyle(Palette.yellow)
                         }
                         ViewThatFits(in: .horizontal) {
@@ -107,6 +107,7 @@ struct SpecialRaceResult: View {
                 HStack(spacing: 6) {
                     Text("\(index + 1)").bold()
                     Text(L(racer.driver.name + (playerTag ?? "")))
+                        .accessibilityLabel(L(racer.podiumName(in: engine.racers)))
                     Spacer(minLength: 3)
                     if session.seasonCup {
                         Text(L(engine.seasonResults.map { String($0.points[racer.id, default: 0]) }.joined(separator: " + ")))
