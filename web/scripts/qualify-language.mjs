@@ -87,7 +87,10 @@ try {
   assert.match(await dialog.locator('.pause-duration').textContent(),/^Elapsed time, \d+\.\d{2} seconds?$/);
   assert.equal(await dialog.locator('#pause-guidance > div > span').textContent(),'Gate 1');
   assert.match(await dialog.locator('.pause-progress small').textContent(),/^(1st|2nd|3rd|4th) · Lap 1\/3$/);
-  assert.match(await dialog.locator('.pause-reading').textContent(),/Player 1, position [1-4] of 4, lap 1 of 3$/);
+  assert.match(await dialog.locator('.pause-reading').textContent(),/Player 1, position [1-4] of 4, lap 1 of 3, gates cleared, 0 of 3$/);
+  assert.equal(await dialog.locator('.pause-gates').getAttribute('aria-hidden'),'true');
+  assert.deepEqual(await dialog.locator('.pause-gates span').allTextContents(),['1','2','3']);
+  assert.equal(await dialog.locator('.pause-gates [data-step=next]').textContent(),'1');
   assert.match(await dialog.locator('#pause-guidance strong').textContent(),/^(?:Straight ahead|Turn (?:left|right|around)|(?:Slight|Sharp) (?:left|right))$/);
   assert.match(await dialog.textContent(),/Resume/);
   assert.match(await dialog.textContent(),/Back to garage/);

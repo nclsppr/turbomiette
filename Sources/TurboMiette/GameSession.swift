@@ -797,8 +797,8 @@ struct RaceScreen: View {
 
     private func raceLap(for racer: RacerState) -> RaceLap {
         let engine = session.engine
-        let free = engine.mode == .freeLaps && engine.grandPrixStatus == nil
-            && !engine.racers.contains { $0.playerIndex == 1 }
+        // Specials and the Snowflake Cup also use .freeLaps internally.
+        let free = !engine.hasRouteGuidance && !engine.racers.contains { $0.playerIndex == 1 }
         return RaceLap(number: racer.completedLaps + 1, total: engine.lapsToFinish, free: free,
                        done: racer.isFinished || racer.isEliminated, translate: L)
     }
@@ -1050,20 +1050,7 @@ struct RaceScreen: View {
     private func checkpointStatus(for racer: RacerState, prompt: GatePrompt, compact: Bool) -> some View {
         let count = session.engine.track.checkpoints.count
         return VStack(spacing: 4) {
-            HStack(spacing: 4) {
-                ForEach(0..<count, id: \.self) { index in
-                    ZStack {
-                        Circle().fill(index <= racer.passedCheckpoints ? Palette.yellow : Palette.paper.opacity(0.18))
-                        if index < racer.passedCheckpoints {
-                            Image(systemName: "checkmark").font(.system(size: 8, weight: .black))
-                        } else {
-                            Text("\(index + 1)").font(.system(size: 9, weight: .black, design: .rounded))
-                        }
-                    }
-                    .foregroundStyle(index <= racer.passedCheckpoints ? Palette.ink : Palette.paper)
-                    .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
-                }
-            }
+            gateDots(passed: racer.passedCheckpoints, total: count, diameter: compact ? 16 : 18)
             // Reserve the exact footprint of the dots so neither the
             // driver column nor the steering arrow shifts on contact.
             .opacity(prompt.warning == nil ? 1 : 0)
@@ -1077,6 +1064,23 @@ struct RaceScreen: View {
     }
 
     #endif
+
+    private func gateDots(passed: Int, total: Int, diameter: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            ForEach(0..<total, id: \.self) { index in
+                ZStack {
+                    Circle().fill(index < passed ? Palette.mint : index == passed ? Palette.yellow : Palette.paper.opacity(0.18))
+                    if index < passed {
+                        Image(systemName: "checkmark").font(.system(size: max(8, diameter * 0.45), weight: .black))
+                    } else {
+                        Text("\(index + 1)").font(.system(size: max(9, diameter * 0.5), weight: .black, design: .rounded))
+                    }
+                }
+                .foregroundStyle(index <= passed ? Palette.ink : Palette.paper)
+                .frame(width: diameter, height: diameter)
+            }
+        }
+    }
 
     private var raceModeLabel: String {
         if session.lesson != nil { return "LEÇON" }
@@ -1249,6 +1253,7 @@ struct RaceScreen: View {
             return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
                               title: title, angle: prompt?.angle, warning: prompt?.warning,
                               place: racePlace(for: driver), lap: raceLap(for: driver),
+                              passed: driver.passedCheckpoints, gateCount: session.engine.track.checkpoints.count,
                               finish: finishText(for: driver), translate: L)
         }
     }
@@ -1284,6 +1289,9 @@ struct RaceScreen: View {
                             Text(guide.progress).monospacedDigit().foregroundStyle(Palette.paper)
                                 .padding(.horizontal, size * 0.35).padding(.vertical, 1)
                                 .background(Color(hex: 0x283E77), in: RoundedRectangle(cornerRadius: size * 0.3))
+                        }
+                        if let gates = guide.gates {
+                            gateDots(passed: gates.passed, total: gates.total, diameter: max(16, size * 1.2))
                         }
                         if !guide.warning.isEmpty {
                             Text(guide.warning).foregroundStyle(Color(hex: 0xFFBF68)).lineLimit(2)

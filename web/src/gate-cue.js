@@ -63,8 +63,14 @@ export function pauseProgress(state,car,language) {
   const place=racePlace(car,state.racers.length,state.mode==='timeTrial',language);
   const lap=raceLap(car.lap,state.laps,state.mode==='freeLaps' && !state.duel,car.finished || car.eliminated,language);
   const badge=[place.rank==null ? '' : place.badge,lap.spoken ? lap.badge : ''].filter(Boolean).join(' · ');
-  const spoken=[place.spoken,lap.spoken].filter(Boolean).join(', ');
-  return {badge,spoken};
+  // The finish line is separate. A missed gate, a fall or a rescue
+  // keeps the count actually earned on this lap by this driver.
+  const passed=car.gates, total=state.totalCheckpoints;
+  const gates=!car.finished && !car.eliminated && Number.isInteger(total) && total>0 &&
+    Number.isInteger(passed) && passed>=0 && passed<=total ? {passed,total} : null;
+  const cleared=gates ? tr('portes validées',language)+', '+passed+' '+tr('sur',language)+' '+total : '';
+  const spoken=[place.spoken,lap.spoken,cleared].filter(Boolean).join(', ');
+  return {badge,spoken,gates};
 }
 
 export function pauseGuidance(state) {
@@ -106,6 +112,19 @@ export function pauseGuidance(state) {
       badge.setAttribute('aria-hidden','true');
       badge.textContent=progress.badge;
       summary.append(badge);
+    }
+    if (progress.gates) {
+      const {passed,total}=progress.gates;
+      const strip=document.createElement('span');
+      strip.className='pause-gates';
+      strip.setAttribute('aria-hidden','true');
+      for (let i=0;i<total;i++) {
+        const dot=document.createElement('span');
+        dot.dataset.step=i<passed?'passed':i===passed?'next':'later';
+        dot.textContent=i<passed?'✓':String(i+1);
+        strip.append(dot);
+      }
+      summary.append(strip);
     }
     // The full reading names the driver and seat once, even for two
     // identical cars. Leave the arrows and the fraction out of speech.
