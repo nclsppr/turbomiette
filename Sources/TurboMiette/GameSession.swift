@@ -1248,20 +1248,31 @@ struct RaceScreen: View {
             let title = prompt?.title ?? (driver.isEliminated ? "Abandon" : "Arrivé")
             return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
                               title: title, angle: prompt?.angle, warning: prompt?.warning,
-                              place: racePlace(for: driver), lap: raceLap(for: driver), translate: L)
+                              place: racePlace(for: driver), lap: raceLap(for: driver),
+                              finish: finishText(for: driver), translate: L)
         }
     }
 
-    private func pauseGuidance(_ guides: [PauseGuide], compact: Bool) -> some View {
+    private func pauseGuidance(_ guides: [PauseGuide], clock: PauseClock?, compact: Bool) -> some View {
         #if os(tvOS)
         let size: CGFloat = session.preferences.largeText ? 34 : 28
         #else
         let size: CGFloat = session.preferences.largeText ? (compact ? 15 : 20) : (compact ? 13 : 17)
         #endif
         return VStack(spacing: compact ? 4 : 8) {
-            Text(L("Guidage au volant")).font(.system(size: size * 0.9, weight: .bold, design: .rounded))
-                .foregroundStyle(Palette.paper.opacity(0.85))
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: compact ? 6 : 12) {
+                Text(L("Guidage au volant"))
+                    .foregroundStyle(Palette.paper.opacity(0.85))
+                    .accessibilityAddTraits(.isHeader)
+                if let clock {
+                    Label(RaceTimeText.format(clock.seconds), systemImage: "clock")
+                        .monospacedDigit().foregroundStyle(Palette.cyan)
+                        .accessibilityLabel(clock.spoken)
+                        .accessibilityIdentifier("pauseClock")
+                }
+            }
+            .font(.system(size: size * 0.9, weight: .bold, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.8)
             ForEach(guides, id: \.playerIndex) { guide in
                 VStack(spacing: 1) {
                     HStack(spacing: compact ? 5 : 9) {
@@ -1281,6 +1292,9 @@ struct RaceScreen: View {
                     .font(.system(size: size * 0.9, weight: .bold, design: .rounded))
                     HStack(spacing: compact ? 5 : 9) {
                         Text(guide.goal)
+                        if let time = guide.finish?.time {
+                            Text(verbatim: RaceTimeText.format(time)).monospacedDigit().foregroundStyle(Palette.yellow)
+                        }
                         if let sector = guide.sector {
                             Image(systemName: "arrow.up").rotationEffect(.degrees(Double(sector) * 45))
                                 .foregroundStyle(Palette.yellow)
@@ -1322,7 +1336,7 @@ struct RaceScreen: View {
                     Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café."))
                         .font(.system(.title2, design: .rounded).weight(.black))
                     if let reason = session.interruption { Text(L(reason)).font(.caption) }
-                    pauseGuidance(guides, compact: true)
+                    pauseGuidance(guides, clock: PauseClock(engine: session.engine), compact: true)
                     Button(L("ON REPREND")) { session.setPaused(false) }
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
                     Button(L("Retour au garage")) { session.stop(); onExit() }.frame(minHeight: 44)
@@ -1356,16 +1370,18 @@ struct RaceScreen: View {
                 // VoiceOver follows the focused action on TV. Give the two
                 // directions once, without adding a remote navigation target.
                 let guides = atStart ? [] : pauseGuides
-                if !atStart { pauseGuidance(guides, compact: false).accessibilityHidden(true) }
+                let clock = PauseClock(engine: session.engine)
+                if !atStart { pauseGuidance(guides, clock: clock, compact: false).accessibilityHidden(true) }
                 Button(L(atStart ? "AU DÉPART" : "ON REPREND")) { session.setPaused(false) }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
-                    .accessibilityValue(atStart ? "" : ([L("Guidage au volant")] + guides.map(\.spoken)).joined(separator: ". "))
+                    .accessibilityValue(atStart ? "" : ([L("Guidage au volant"), clock?.spoken].compactMap { $0 }
+                        + guides.map(\.spoken)).joined(separator: ". "))
                     .focused($resumeFocused)
                     .onAppear { resumeFocused = true }
                 #else
                 Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café.")).font(.system(.largeTitle, design: .rounded).weight(.black))
                 if let reason = session.interruption { Text(L(reason)) }
-                pauseGuidance(pauseGuides, compact: false)
+                pauseGuidance(pauseGuides, clock: PauseClock(engine: session.engine), compact: false)
                 #endif
                 pauseCameraAndGhost
                 #if !os(tvOS)

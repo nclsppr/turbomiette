@@ -84,6 +84,7 @@ try {
   await page.waitForSelector('#panel[open]');
   assert.equal(await dialog.getAttribute('aria-describedby'),'pause-guidance');
   assert.equal(await dialog.locator('#pause-guidance h3').textContent(),'From the driver’s seat');
+  assert.match(await dialog.locator('.pause-duration').textContent(),/^Elapsed time, \d+\.\d{2} seconds?$/);
   assert.equal(await dialog.locator('#pause-guidance > div > span').textContent(),'Gate 1');
   assert.match(await dialog.locator('.pause-progress small').textContent(),/^(1st|2nd|3rd|4th) · Lap 1\/3$/);
   assert.match(await dialog.locator('.pause-reading').textContent(),/Player 1, position [1-4] of 4, lap 1 of 3$/);

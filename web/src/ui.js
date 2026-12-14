@@ -1,7 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue, pauseGuidance} from './gate-cue.js';
-import {duelGap, raceFinish, timeText} from './race-finish.js';
+import {driverFinish, duelGap, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -458,9 +458,7 @@ function renderHud(s,index) {
   const field = name => byId(name + (index ? '-2' : ''));
   racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
   raceLaps[index](s,car);
-  const finish = car.finished || car.eliminated
-    ? raceFinish(car.eliminated,s.results.find(result=>result.id===car.id)?.finishTime,document.documentElement.lang)
-    : null;
+  const finish = driverFinish(s,car,document.documentElement.lang);
   gateCues[index](car,s.cameraMode,s.duel,finish);
   const clock=field('hud-time');
   showText(clock,finish?.time ?? timeText(s.roundTime));

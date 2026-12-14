@@ -217,6 +217,13 @@ try {
   await page.locator('#pause-guidance').waitFor();
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
   assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  const clock=page.locator('#pause-guidance .pause-clock');
+  const frozen=await clock.textContent();
+  assert.match(frozen,/^\d+:\d{2}\.\d{2}$/);
+  assert.equal(await clock.getAttribute('aria-hidden'),'true');
+  assert.match(await page.locator('#pause-guidance .pause-duration').textContent(),/^Temps écoulé, /);
+  await poll();
+  assert.equal(await clock.textContent(),frozen);
   const readings=await page.locator('#pause-guidance .pause-reading').allTextContents();
   assert.equal(readings.length,2);
   for (const [i,reading] of readings.entries()) {

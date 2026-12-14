@@ -30,18 +30,35 @@ export function duelGap(state,language) {
   return {order,amount,spoken:'Duel. '+spokenOrder+'. '+gap+'.'};
 }
 
-// Keep the finish line and podium on the same hundredth. Read a duration
-// rather than a clock time, including in a duel while the other car races.
-export function raceFinish(isDNF,seconds,language) {
-  const title=tr(isDNF?'Abandon':'Arrivé',language);
-  if (isDNF || !Number.isFinite(seconds) || seconds<0) {
-    return {title,time:'—',spoken:isDNF?tr('Course non terminée',language):title};
-  }
+// Speak durations in minutes and seconds so a stopwatch is never read
+// as a time of day. Use the same hundredth as the finish line and podium.
+function raceDuration(seconds,language) {
+  if (!Number.isFinite(seconds) || seconds<0) return null;
   const ticks=Math.floor(seconds*100);
   const minutes=Math.floor(ticks/6000);
   const part=ticks%6000;
   const prefix=minutes ? minutes+(minutes===1?' minute':' minutes') : '';
   const tail=minutes && !part ? '' : secondsText(part,language).spoken;
-  const duration=[prefix,tail].filter(Boolean).join(' ');
-  return {title,time:timeText(seconds,2),spoken:tr('arrivé en',language)+' '+duration};
+  return {time:timeText(seconds,2),spoken:[prefix,tail].filter(Boolean).join(' ')};
+}
+
+// Read the shared clock once. It becomes misleading during the AI grace
+// period, when every human has a frozen result but the race is still running.
+export function pauseClock(state,language) {
+  if (state.phase!=='racing' || !state.racers.some(car=>car.playerIndex!=null && !car.finished && !car.eliminated)) return null;
+  const clock=raceDuration(state.roundTime,language);
+  return clock && {time:clock.time,spoken:tr('Temps écoulé',language)+', '+clock.spoken};
+}
+
+export function raceFinish(isDNF,seconds,language) {
+  const title=tr(isDNF?'Abandon':'Arrivé',language);
+  const duration=isDNF ? null : raceDuration(seconds,language);
+  if (!duration) return {title,time:'—',spoken:isDNF?tr('Course non terminée',language):title};
+  return {title,time:duration.time,spoken:tr('arrivé en',language)+' '+duration.spoken};
+}
+
+export function driverFinish(state,car,language) {
+  if (!car.finished && !car.eliminated) return null;
+  const result=state.results.find(item=>item.id===car.id);
+  return raceFinish(car.eliminated || result?.isDNF, result?.finishTime, language);
 }

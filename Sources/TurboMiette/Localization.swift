@@ -113,21 +113,41 @@ private func secondsText(_ ticks: Int, language: String, translate: (String) -> 
 
 /// Keep hundredths consistent with RaceTimeText and spell out the units
 /// so a screen reader never interprets a duration as a time of day.
+private func raceDuration(_ seconds: Double?, language: String, translate: (String) -> String) -> String? {
+    guard let seconds, seconds >= 0, let ticks = Int(exactly: (seconds * 100).rounded(.down)) else { return nil }
+    let minutes = ticks / 6000
+    let part = ticks % 6000
+    let prefix = minutes == 0 ? "" : String(minutes) + (minutes == 1 ? " minute" : " minutes")
+    let tail = minutes > 0 && part == 0 ? "" : secondsText(part, language: language, translate: translate).spoken
+    return [prefix, tail].filter { !$0.isEmpty }.joined(separator: " ")
+}
+
 struct RaceFinish {
     let title: String
+    let time: Double?
     let spoken: String
 
     init(isDNF: Bool, time: Double?, language: String, translate: (String) -> String) {
         title = translate(isDNF ? "Abandon" : "Arrivé")
-        guard !isDNF, let time, time >= 0, let ticks = Int(exactly: (time * 100).rounded(.down)) else {
+        guard !isDNF, let duration = raceDuration(time, language: language, translate: translate) else {
+            self.time = nil
             spoken = isDNF ? translate("Course non terminée") : title
             return
         }
-        let minutes = ticks / 6000
-        let part = ticks % 6000
-        let prefix = minutes == 0 ? "" : String(minutes) + (minutes == 1 ? " minute" : " minutes")
-        let tail = minutes > 0 && part == 0 ? "" : secondsText(part, language: language, translate: translate).spoken
-        spoken = [translate("arrivé en"), prefix, tail].filter { !$0.isEmpty }.joined(separator: " ")
+        self.time = time
+        spoken = translate("arrivé en") + " " + duration
+    }
+}
+
+/// The shared clock stops being useful when only the AI is still racing.
+struct PauseClock {
+    let seconds: Double
+    let spoken: String
+
+    init?(seconds: Double, racing: Bool, humanOnTrack: Bool, language: String, translate: (String) -> String) {
+        guard racing, humanOnTrack, let duration = raceDuration(seconds, language: language, translate: translate) else { return nil }
+        self.seconds = seconds
+        spoken = translate("Temps écoulé") + ", " + duration
     }
 }
 
@@ -203,15 +223,16 @@ struct PauseGuide {
     let warning: String
 
     let progress: String
+    let finish: RaceFinish?
     private let standing: String
 
-    var spoken: String { [standing, warning, goal, direction].filter { !$0.isEmpty }.joined(separator: ", ") }
+    var spoken: String { [standing, warning, finish?.spoken ?? goal, direction].filter { !$0.isEmpty }.joined(separator: ", ") }
 
     private static let turns = ["Tout droit", "Un peu à droite", "À droite", "À droite toute",
                                 "Demi-tour", "À gauche toute", "À gauche", "Un peu à gauche"]
 
     init(playerIndex: Int?, title: String, angle: Double?, warning: GripWarning?,
-         place: RacePlace, lap: RaceLap, translate: (String) -> String) {
+         place: RacePlace, lap: RaceLap, finish: RaceFinish?, translate: (String) -> String) {
         // Use the frozen race state. A finished driver can be waiting for J2
         // and no longer has a lap to drive. Time trials have no race rank.
         progress = [place.rank == nil ? "" : place.badge, lap.spoken.isEmpty ? "" : lap.badge]
@@ -220,8 +241,9 @@ struct PauseGuide {
         self.playerIndex = playerIndex
         self.warning = warning?.detail ?? ""
         player = playerIndex.map { translate("Joueur \($0 + 1)") } ?? ""
-        goal = translate(title)
-        guard let angle, angle.isFinite else {
+        self.finish = finish
+        goal = finish?.title ?? translate(title)
+        guard finish == nil, let angle, angle.isFinite else {
             sector = nil
             direction = ""
             return
@@ -327,6 +349,14 @@ func L(_ source: String) -> String {
 extension RaceFinish {
     @MainActor init(isDNF: Bool, time: Double?) {
         self.init(isDNF: isDNF, time: time, language: GameLanguage.shared.code, translate: L)
+    }
+}
+
+extension PauseClock {
+    @MainActor init?(engine: RaceEngine) {
+        let active = engine.racers.contains { $0.isHuman && !$0.isFinished && !$0.isEliminated }
+        self.init(seconds: engine.roundTime, racing: engine.phase == .racing, humanOnTrack: active,
+                  language: GameLanguage.shared.code, translate: L)
     }
 }
 
