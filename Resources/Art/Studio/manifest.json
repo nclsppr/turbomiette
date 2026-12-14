@@ -69,12 +69,12 @@
     "triangles": 14866
   },
   "breakfast-details.glb": {
-    "web": "53f74d0317efc96e42b90f4071dca260455b403a919abf878a578bcede2bb8c2",
-    "apple": "ca32d3a9ce8d3eab9d716a54d752f018533174a0ff39f8649184f236c540868d",
+    "web": "a8bead9c93b76e8d09631366d6cf90a2cae5809650c20c11122a093eecd5fe51",
+    "apple": "6331e97e797689376edda3e538485e649f1a4dd2b20c961a9e68d2c82734b59b",
     "pivots": [
       "Body"
     ],
-    "triangles": 23890
+    "triangles": 23700
   },
   "croissant.glb": {
     "web": "75ae50dba8dc2049b82d486339bd76d1c8aa727359a45caca7b6df5cc35d523c",
