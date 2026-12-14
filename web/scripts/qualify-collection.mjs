@@ -215,7 +215,7 @@ try {
         assert.equal(await page.textContent('.stage-laps'),laps);
         assert.equal(await page.textContent('#track-place'),brief);
         const reading=await button.evaluate(node=>document.getElementById(node.getAttribute('aria-describedby')).textContent);
-        assert.equal(reading,(index===0?tr('Terminé',lang)+' · ':'')+laps+'. '+brief);
+        assert.equal(reading,(index===0?tr('Terminé',lang)+' · ':'')+laps+'. '+brief+' '+tr(engine.catalog.artworkDescriptions[stage.id],lang));
         assert.ok(await page.evaluate(()=>{
           const box=selector=>document.querySelector(selector).getBoundingClientRect();
           const hint=box('#track-place');

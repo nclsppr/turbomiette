@@ -112,7 +112,10 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
           button.append(details);
           button.setAttribute('aria-describedby',details.id);
         }
-        details.replaceChildren(...(done ? ['Terminé',' · '] : []),stage.laps+' tours. ',stage.brief);
+        // aria-describedby takes precedence over aria-description. Preserve
+        // the gate directions when adding the shorter driving hint.
+        details.replaceChildren(...(done ? ['Terminé',' · '] : []),stage.laps+' tours. ',
+          stage.brief,' ',catalog.artworkDescriptions[stage.id]);
       }
     }
     const saved=p.series[mode];
