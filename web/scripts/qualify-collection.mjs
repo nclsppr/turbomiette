@@ -51,7 +51,11 @@ try {
       const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
       // Include the focus outline, and measure from the top even if a
       // preceding keyboard or pointer action has scrolled the page.
-      return start.height>=44 && start.bottom+scrollY+6<=innerHeight &&
+      const shortcut=box('#switch-tracks'), map=box('.map-preview');
+      return shortcut.width>=44 && shortcut.height>=44 && shortcut.left>=0 &&
+        shortcut.right<=innerWidth && shortcut.bottom<=box('#tracks').top+1 &&
+        (shortcut.right<=map.left+map.width/2 || shortcut.left>=map.right || shortcut.bottom<=map.top+1) &&
+        start.height>=44 && start.bottom+scrollY+6<=innerHeight &&
         (sound.bottom<=start.top || sound.right<start.left) &&
         badge.left>=box('#vehicle-image').right-1 && badge.right<=box('.pilot-head').right &&
         document.documentElement.scrollWidth<=innerWidth &&
@@ -303,7 +307,24 @@ try {
   await page.keyboard.press('ArrowLeft');
   assert.equal(await focusedCourse(),'garage-workshop');
   await trackButton(original).click();
-  await page.selectOption('#mode','special');
+  const shortcut=page.locator('#switch-tracks');
+  await page.selectOption('#mode','freeLaps');
+  await page.check('#duel');
+  const partner=await page.inputValue('#second-driver');
+  await shortcut.focus();
+  await pressPad(0);
+  assert.equal(await page.inputValue('#mode'),'special');
+  assert.ok(await page.locator('#duel').isDisabled());
+  assert.equal(await tracks.locator('button:enabled').count(),3);
+  await trackButton(stages[1].trackID).click();
+  await shortcut.press('Enter');
+  assert.equal(await page.inputValue('#mode'),'freeLaps');
+  assert.ok(await page.isChecked('#duel'));
+  assert.equal(await page.inputValue('#second-driver'),partner);
+  assert.equal(await decodedSource(poster),artwork(original));
+  await page.uncheck('#duel');
+  await shortcut.click();
+  assert.equal(await decodedSource(poster),artwork(stages[1].id));
   await tracks.locator('button').last().click();
   await page.locator('#enlarge-circuit').focus();
   await page.keyboard.press('Tab');
@@ -553,6 +574,33 @@ try {
   await page.locator('.bindings summary').click();
   await page.locator('.bindings > button').click();
   assert.equal(await left.textContent(),'←');
+
+  // Shared links preselect a variant without changing saved settings or starting the engine's race.
+  const linked=await browser.newPage({viewport:{width:320,height:480}});
+  linked.on('pageerror',e=>errors.push(e.message));
+  await linked.addInitScript(()=>{
+    localStorage.setItem('turbo-ui-mode','timeTrial');
+    localStorage.setItem('turbo-ui-track','garage-workshop');
+  });
+  const link=new URL(url);
+  link.hash='garage';
+  for (const stage of [...stages,null]) {
+    link.searchParams.set('special',stage?.id ?? 'invalid');
+    await linked.goto(link.href);
+    await linked.locator('#go:enabled').waitFor();
+    assert.equal(await linked.inputValue('#mode'),stage?'special':'timeTrial');
+    assert.equal(await linked.getAttribute('#tracks [aria-pressed=true]','data-course'),stage?.id ?? 'garage-workshop');
+    assert.deepEqual(await linked.evaluate(()=>[localStorage.getItem('turbo-ui-mode'),localStorage.getItem('turbo-ui-special-track')]),['timeTrial',null]);
+    if (!stage) continue;
+    await linked.click('#switch-tracks');
+    assert.equal(await linked.inputValue('#mode'),'timeTrial');
+    assert.equal(await linked.getAttribute('#tracks [aria-pressed=true]','data-course'),'garage-workshop');
+    const returned=new URL(linked.url());
+    assert.equal(returned.searchParams.has('special'),false);
+    assert.equal(returned.searchParams.get('quality'),'low');
+    assert.equal(returned.hash,'#garage');
+  }
+  await linked.close();
   assert.deepEqual(errors,[]);
-  console.log('Eight driver and car pairs, J1/J2 galleries, circuit artwork and map browsing, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
+  console.log('Eight driver and car pairs, J1/J2 galleries, circuit artwork and map browsing, specials shortcut and deep links, season stage picker, 320–1366 px, kit unlock, storage, key reassignment and live lesson passed.');
 } finally { await browser.close(); }

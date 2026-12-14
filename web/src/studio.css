@@ -75,13 +75,26 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   outline:3px solid var(--cyan); outline-offset:1px;
 }
 .map-zoom img { display:block; width:100%; height:auto; }
-.stage-label {
-  pointer-events:none; position:absolute; z-index:1; top:2cqw; left:3cqw; background:var(--yellow);
-  color:var(--ink); font:italic 800 clamp(13px,3.2cqw,20px)/1 var(--display); text-transform:uppercase;
-  padding:.4em 1em .45em .7em; clip-path:polygon(0 0,100% 0,92% 100%,0 100%);
+/* A raised shortcut on the poster leaves the zoom control and the course strip free. */
+#garage .stage-label {
+  position:absolute; z-index:1; top:2cqw; left:2cqw; display:flex; gap:5px; align-items:center;
+  justify-content:center; min-height:44px; padding:5px 8px; border:2px solid var(--ink); border-radius:13px;
+  background:linear-gradient(#a0fbff,var(--cyan)); color:var(--ink);
+  box-shadow:inset 0 2px #fff9,inset 0 -3px #04317a38,0 2px 4px #020d36aa;
+  font:italic 800 clamp(15px,3.5cqw,20px)/1 var(--display); text-transform:uppercase;
 }
-.stage-label::before { content:''; display:inline-block; width:1.2em; height:.8em; margin-right:.45em;
-  background:conic-gradient(var(--ink) 25%,transparent 0 50%,var(--ink) 0 75%,transparent 0) 0 0/.4em .4em; transform:skew(-10deg); }
+#garage .stage-label .arrows { width:16px; }
+#garage .stage-label[data-back=true] { background:linear-gradient(#fff289,var(--yellow)); }
+#garage .stage-label[data-back=true] .flake { display:none; }
+#garage .stage-label[data-back=true] .arrows { order:-1; transform:rotate(180deg); }
+#garage .stage-label:is(:focus-visible,.pad-focus:focus) { outline:3px solid white; outline-offset:0; }
+@media (hover:hover) {
+  #garage .stage-label:hover { background:white; }
+}
+@container (max-width:390px) {
+  #garage .stage-label { font-size:14px; padding:4px; gap:2px; }
+  #garage .stage-label .flake { display:none; }
+}
 #garage .track-caption { color:white; padding:2% 4% 0; background:linear-gradient(#020e30,#0a1a54); }
 #garage .track-caption h2 { font-size:clamp(24px,6.6cqw,46px); text-shadow:0 3px 1px #061240; }
 #garage .track-caption p { margin-top:1%; font-size:clamp(14px,3cqw,17px); }
@@ -508,8 +521,9 @@ dialog:has(.race-podium) #panel-title {
   #garage .poster {
     display:grid; grid-template-columns:42% 1fr; align-items:center;
   }
+  #garage .poster:has(.stage-laps) { grid-template-columns:35% 1fr; }
   #garage .poster .stage-label {
-    position:static; grid-area:1/1; padding:4px 10px 4px 6px;
+    position:static; grid-area:1/1; justify-self:center;
   }
   #garage .poster .track-caption {
     grid-area:1/2/3; display:block; padding:5px 6px; background:none;

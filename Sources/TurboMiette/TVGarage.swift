@@ -109,7 +109,8 @@ struct TVGarage: View {
                 HStack(spacing: 24) {
                     option(.chapters, "Grand Prix", "\(record.objectives.count)/18") { careerPage = .chapters }
                         .accessibilityIdentifier("grandPrix")
-                    option(.collection, "Saison et collection", "›") { careerPage = .collection }
+                    option(.collection, "3 spéciales", "Saison") { careerPage = .collection }
+                        .accessibilityHint(L("Voir les trois épreuves spéciales"))
                         .accessibilityIdentifier("seasonMenu")
                 }
                 HStack(spacing: 24) {

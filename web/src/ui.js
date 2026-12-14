@@ -313,15 +313,50 @@ function chooseDriver(id) {
   store('driver', id);
   campaign?.garage(config());
 }
-function changeMode() {
+const switchTracks = byId('switch-tracks');
+const isSeasonal = mode => mode === 'season' || mode === 'special';
+let previousRace;
+let requestedStage = new URL(location.href).searchParams.get('special');
+
+function clearStageLink() {
+  if (!requestedStage) return;
+  requestedStage = null;
+  const url = new URL(location.href);
+  url.searchParams.delete('special');
+  try { history.replaceState(history.state, '', url); } catch { /* History can be blocked in an embedded garage. */ }
+}
+
+function visitSpecials() {
   const mode = byId('mode').value;
+  if (!isSeasonal(mode)) previousRace = {mode, duel:duel.checked, track:courses.length ? trackID : undefined};
+  byId('mode').value = 'special';
+}
+
+switchTracks.addEventListener('click', () => {
+  if (isSeasonal(byId('mode').value)) {
+    byId('mode').value = previousRace?.mode ?? 'championship';
+    duel.checked = previousRace?.duel ?? false;
+  } else {
+    visitSpecials();
+  }
+  byId('mode').dispatchEvent(new Event('change', {bubbles:true}));
+});
+
+function changeMode(preferredTrack) {
+  const mode = byId('mode').value;
+  const seasonal = isSeasonal(mode);
+  if (mode !== 'special') previousRace = undefined;
+  const backToCup = previousRace?.mode === 'houseCup' || previousRace?.mode === 'promenadeCup';
+  switchTracks.dataset.back = String(seasonal);
+  byId('stage-number').textContent = seasonal ? (backToCup ? 'Ma coupe' : '6 circuits') : '3 spéciales';
+  if (seasonal && !previousRace) switchTracks.removeAttribute('aria-description');
+  else switchTracks.setAttribute('aria-description', seasonal ? 'Revenir à la sélection précédente' : 'Voir les trois épreuves spéciales');
   byId('mode-rule').textContent = rules[mode];
   byId('ghost-option').hidden = mode !== 'timeTrial';
   // The garage is interactive while the engine and its catalog are downloading.
   // populate() reapplies the latest selection when the track buttons exist.
   if (!catalog) return;
   const itinerary = catalog.cups[mode];
-  const seasonal = mode === 'season' || mode === 'special';
   const fixed = !!itinerary || mode === 'season';
   const key = mode === 'special' ? 'special-track' : 'track';
   const tracks = itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
@@ -331,6 +366,7 @@ function changeMode() {
   byId('online-board').hidden = seasonal;
   byId('tracks').replaceChildren(...courses.map(course => {
     const b = makeButton('', () => {
+      clearStageLink();
       store(key, course.trackID);
       chooseTrack(course.trackID);
     });
@@ -347,7 +383,7 @@ function changeMode() {
     b.append(image, label);
     return b;
   }));
-  const remembered = pref(key, pref('track','breakfast'));
+  const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
   const selected = !fixed && courses.find(c => c.trackID === remembered);
   syncPlayers();
   chooseTrack((selected || courses[0]).trackID);
@@ -385,7 +421,11 @@ function populate() {
   }
   campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
-  changeMode(); byId('go').textContent = 'Prendre le départ';
+  // A shared link previews a catalog entry without starting a race or saving a choice.
+  const stage = catalog.season.stages.find(s => s.id === requestedStage);
+  if (stage) visitSpecials();
+  changeMode(stage?.trackID);
+  byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
 function entrantName(s, id, compact=false) {
@@ -832,8 +872,13 @@ byId('help').onclick=()=>showPanel('help','Les commandes',[
   byId('difficulty').value='picnic';
   start(false,null,false,true);
 }],['Retour au garage',closePanel]]);
-byId('mode').addEventListener('change',changeMode);
+byId('mode').addEventListener('change', () => {
+  clearStageLink();
+  const returning = byId('mode').value === previousRace?.mode;
+  changeMode(returning ? previousRace.track : undefined);
+});
 for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
+changeMode();
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
 duel.addEventListener('change',updateDuel);
 secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});

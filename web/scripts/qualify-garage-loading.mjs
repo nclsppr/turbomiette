@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-// Keep the real Wasm request pending while the user changes race modes twice.
+// Keep the real Wasm request pending while the user switches modes and visits the special stages.
 const [site] = process.argv.slice(2);
 if (!site) throw new Error('Expected the garage URL');
-const browser = await chromium.launch({channel:'chrome', args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+});
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -18,6 +21,10 @@ try {
     await requested;
     await page.locator('#mode').selectOption('timeTrial');
     assert.ok(await page.locator('#ghost-option').isVisible());
+    await page.click('#switch-tracks');
+    assert.equal(await page.inputValue('#mode'), 'special');
+    await page.click('#switch-tracks');
+    assert.equal(await page.inputValue('#mode'), 'timeTrial');
     await page.locator('#mode').selectOption('promenadeCup');
     assert.ok(await page.locator('#ghost-option').isHidden());
     assert.ok(await page.locator('#go').isDisabled());
@@ -28,5 +35,5 @@ try {
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
   assert.ok(await page.getByRole('button',{name:'Pelle Position',exact:true}).isDisabled());
   assert.deepEqual(errors, []);
-  console.log('Delayed catalog: two early mode changes, selected cup and first course retained.');
+  console.log('Delayed catalog: specials shortcut, selected cup and first course retained.');
 } finally { await browser.close(); }

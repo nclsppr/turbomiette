@@ -36,9 +36,12 @@ struct SeasonCollection: View {
             if profile == .guest {
                 Text(L("Invité · Les succès et les voitures ne sont pas enregistrés."))
             }
-            seasonCard
-            Text(L("Épreuves spéciales")).font(.headline)
+            Label(L("Épreuves spéciales"), systemImage: "snowflake")
+                .font(.system(.title2, design: .rounded).weight(.black))
+                .foregroundStyle(Palette.cyan).accessibilityAddTraits(.isHeader)
             ForEach(season.stages) { stage in
+                let completed = stats.stageIDs?.contains(stage.id) == true
+                let progress = completed ? L("Terminé") + " · " : ""
                 HStack(spacing: 12) {
                     Button { onStart(.stage(stage.id)) } label: {
                         HStack(spacing: 14) {
@@ -50,17 +53,19 @@ struct SeasonCollection: View {
                                 Text(L(stage.brief)).font(.caption).multilineTextAlignment(.leading)
                             }
                             Spacer()
-                            Image(systemName: stats.stageIDs?.contains(stage.id) == true ? "checkmark.seal.fill" : "flag.checkered")
+                            Image(systemName: completed ? "checkmark.seal.fill" : "flag.checkered")
                                 .foregroundStyle(Palette.yellow)
                         }
                         .padding(8)
                     }
                     .buttonStyle(.bordered)
-                    .accessibilityValue(L(stage.track.artworkDescription))
+                    .accessibilityLabel(L(stage.title))
+                    .accessibilityValue(progress + L(stage.brief) + " · " + L(stage.track.artworkDescription))
                     .accessibilityIdentifier("stage-" + stage.id)
                     TrackArtworkZoomButton(track: stage.track, route: season.stages.map(\.track))
                 }
             }
+            seasonCard
             showroom
             achievementShelf
         }
@@ -71,6 +76,7 @@ struct SeasonCollection: View {
         VStack(alignment: .leading, spacing: 12) {
             Label(L(season.title), systemImage: "snowflake")
                 .font(.system(.title, design: .rounded).weight(.black).italic()).foregroundStyle(Palette.yellow)
+                .accessibilityAddTraits(.isHeader)
             Text(L(season.brief))
             Text(L("Solo · Les trois épreuves se courent d’une traite.")).font(.caption)
             Button(L("Lancer la saison")) { onStart(.season) }
