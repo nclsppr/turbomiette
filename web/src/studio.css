@@ -375,10 +375,9 @@ dialog:has(.race-podium) #panel-title {
   #coach { font-size:13px; }
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:539px) {
-  #garage { max-width:min(100%,44svh + 30px); }
-  #garage .grid { grid-template-columns:100%; gap:14px; }
+  #garage { max-width:min(100%,max(320px,44svh + 30px)); padding-inline:8px; }
+  #garage .grid { grid-template-columns:100%; gap:10px; }
   #garage .map-preview { width:min(100%,39svh); margin:auto; }
-  #garage #crew-1 { width:min(100%,23svh); margin:auto; }
   #garage .mast h1 { font-size:clamp(20px,5.8vw,26px); white-space:nowrap; }
   .mast .brand { width:68px; }
   #garage .mast button { font-size:14px; padding:6px; }
@@ -386,7 +385,28 @@ dialog:has(.race-podium) #panel-title {
   .key-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:700px), (max-height:600px) {
-  #garage .drivers { gap:4px; margin:11px 0; }
+  /* The floating badge would cover the driver at this scale. */
+  #garage #crew-1 {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+    width:min(100%,31svh + 40px); margin:auto; padding-right:7px;
+  }
+  #garage #crew-1 span { position:static; }
+  #garage #crew-1 svg { display:none; }
+  /* Six 44px targets, five 4px gaps and two 7px margins need 298px.
+     Below this width, keep the circuit order in two rows. */
+  #garage .tracks { padding:7px; gap:4px; }
+  #garage .tracks button { min-height:44px; justify-content:center; }
+  @container (width < 298px) {
+    #garage .tracks:has(> :nth-child(6)) {
+      grid-auto-flow:row; grid-template-columns:repeat(3,1fr);
+    }
+    #garage .tracks:has(> :nth-child(6)) img { max-height:40px; }
+    /* Make room for the second row (48px) on the 8:5 poster. */
+    #garage .poster:has(+ .tracks > :nth-child(6)) .map-preview {
+      width:min(100%, max(150px, 81svh - 77px));
+    }
+  }
+  #garage .drivers { gap:4px; margin:8px 0; }
   #garage .pilot-head { padding:5px 0; gap:3px; }
   #garage .crew-preview svg { width:24px; height:24px; padding:4px; top:5px; }
   #garage .track-caption p { display:none; }
@@ -401,20 +421,10 @@ dialog:has(.race-podium) #panel-title {
   #garage .mast h1 { font-size:20px; white-space:nowrap; }
   #garage .track-box, #garage .setup { border-radius:15px; }
   #garage .map-preview { width:min(100%,37svh); margin:auto; }
-  #garage .tracks { padding:7px; }
   #garage .pilot-head { grid-template-columns:47% 53%; }
-  #garage .tracks button { min-height:44px; justify-content:center; }
-  /* The floating badge would cover the driver at this scale. */
-  #garage #crew-1 {
-    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
-    width:min(100%,31svh + 40px); margin:auto; padding-right:7px;
-  }
-  #garage #crew-1 span { position:static; }
-  #garage #crew-1 svg { display:none; }
   #garage .stat, #mode-rule { display:none; }
   #garage .track-caption h2 { font-size:21px; }
   #garage #vehicle-name { margin:2px 0; }
-  #garage .drivers { margin:8px 0; }
   .event label { display:none; }
   #config { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px; }
   #config>* { grid-column:1/-1; }

@@ -55,13 +55,15 @@ try {
         (sound.bottom<=start.top || sound.right<start.left) &&
         badge.left>=box('#vehicle-image').right-1 && badge.right<=box('.pilot-head').right &&
         document.documentElement.scrollWidth<=innerWidth &&
-        Array.from(document.querySelectorAll('#tracks button')).every(b=>
-          b.getBoundingClientRect().height>=44 && (b.querySelector('img').offsetWidth || b.querySelector('span').offsetWidth));
+        Array.from(document.querySelectorAll('#tracks button')).every(b=>{
+          const {width,height}=b.getBoundingClientRect();
+          return width>=44 && height>=44 && (b.querySelector('img').offsetWidth || b.querySelector('span').offsetWidth);
+        });
     }),'Compact start, track buttons or 3D preview obscured at '+JSON.stringify(page.viewportSize()));
   }
-  for (const [width,height] of [[320,480],[320,568],[390,844],[560,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
+  for (const [width,height] of [[320,480],[320,568],[320,761],[390,844],[540,320],[560,320],[633,320],[634,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
     await page.setViewportSize({width,height});
-    if(width===320 || height<=390)await checkCompactStart();
+    if(width<=700 || height<=390)await checkCompactStart();
     const go=await page.locator('#go').boundingBox();
     assert.ok(go.y>=0 && go.y+go.height<=height,'Start off screen at '+width+'×'+height);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
