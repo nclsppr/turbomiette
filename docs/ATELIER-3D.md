@@ -6,7 +6,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
-| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. |
+| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
@@ -642,6 +642,26 @@ node scripts/studio3d/inspect.mjs frimousse polaris nordique etoile sapin biscui
 node web/scripts/check-model-uv.mjs
 node web/scripts/bake-light.mjs --check
 node web/scripts/test-bake-paint.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
+### Les secrets de la cuisine et le guidage au volant
+
+La [PR 59](https://github.com/nclsppr/turbomiette/pull/59) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49210533855) et les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49212126338). Pour cette version, les [essais Apple](https://github.com/nclsppr/turbomiette/actions/runs/49209337275) ont déjà validé le passage de la cuisine en vue aérienne et pilote sur simulateur tvOS 27.2 et les trois étapes de la coupe Flocons sur simulateur iOS 27.2.
+
+- **Tartines en cavale.** Sur le réfrigérateur, Malia et Pampy tiennent un cœur sous la liste de courses. L’écusson du grille-pain reprend la patte de Pampy et l’une des deux tartines est dorée en forme de cœur. Un oiseau bleu sculpté se pose en face du basilic. Les [trois objets](../scripts/studio3d/kitchen_furniture.py) sont intégrés au mobilier, hors de la table. Les [contrôles du GLB](../web/scripts/test-room-details.mjs) vérifient le relief du portrait, le dégagement autour du carnet, les deux tranches de pain et les appuis de l’oiseau et du grille-pain.
+- **Budget de la cuisine.** La simplification de petites garnitures et la suppression des faces cachées ramènent le mobilier de 23 380 à 23 321 triangles en trois lots. Deux exports Blender indépendants donnent les mêmes octets pour chaque format. Le GLB augmente de 704 octets et l’USDZ de 4 263 octets. Les 61 teintes tiennent dans la texture de 64 × 64 pixels. Les six cartes de lumière restent identiques.
+- **Décors Web.** Quand les dernières copies d’un même objet fixe se trouvent hors champ, le [moteur](../web/src/track-culling.js) raccourcit le lot pour ce seul dessin. Les matrices et l’ordre restent intacts. Le [test des neuf parcours](../web/scripts/test-track-culling.mjs) compte 249 832 copies envoyées sur 274 762 dans les lots visibles de 2 160 vues simulées. En local, sur 24 poses solo et duel à 480 × 300 sous Chromium, le gain isolé atteint 149 520 triangles en WebGL 2 et autant en WebGPU, à nombre de dessins égal. La cadence sur appareil reste à mesurer.
+- **Pause.** En solo et en duel, chaque pilote retrouve sa porte et l’un des huit caps dans le [menu Web](../web/src/gate-cue.js) et sur [Apple](../Sources/TurboMiette/GameSession.swift). La direction reste relative au volant quand on change de caméra. En chute ou en fin de course, seul l’état du pilote s’affiche. Sur tvOS, la valeur accessible du bouton de reprise porte les deux indications en duel. Contrôles locaux sur 32 cas bilingues et 128 configurations d’affichage sous Chromium et WebKit Linux.
+
+Sur appareil, vérifier la lisibilité des nouveaux détails depuis la table et la reprise d’une porte oubliée avec VoiceOver, en particulier au téléviseur avec une manette PlayStation et la Siri Remote. Vérifier également le changement de caméra pendant la pause sur iPhone et la visibilité des deux lignes de guidage en grands caractères.
+
+```sh
+node scripts/studio3d/inspect.mjs retrouvailles aimants complices magnet frigo biscuitin mie levier grille tartinette merle reveil compagnon baie aube
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-room-details.mjs
+node web/scripts/test-track-culling.mjs
 node web/scripts/test-gate-cue.mjs
 node web/scripts/test-translations.mjs --swift
 ```
