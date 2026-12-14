@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {raceFinish} from '../src/race-finish.js';
-import {makeGateCue,pauseGuide} from '../src/gate-cue.js';
+import {gateStep,gripWarning,makeGateCue,pauseGuide} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
 // the displayed bearing to drive back to it, including across both tables.
@@ -51,11 +51,28 @@ for (const course of courses) {
   assert.deepEqual(steps,['return','cross','done'],course.id);
 }
 
+// Follow real tyre contacts on every layout, including the winter special.
+// The seat's centre surface controls handling, not the visible spray.
+const hazards={
+  breakfast:['coffee','jam'], 'garage-workshop':['oil'],
+  'christmas-garden':['ice'], 'etoile-polaire':['ice']
+};
+for(const course of courses) {
+  engine.start({track:course.trackID??course.id,mode:course.trackID?'special':'championship',
+    specialStageID:course.trackID?course.id:undefined,driver:'lola',seed:42});
+  const seen=new Set();
+  for(let i=0;i<200;i++) {
+    const {racers:[driver]}=engine.step(.1,{},1.6,true,true);
+    if(gripWarning(driver,gateStep(driver))) seen.add(driver.surface);
+  }
+  assert.deepEqual([...seen],hazards[course.id]??[],course.id);
+}
+
 // A live region must not repeat the same instruction every time the car turns.
 function seat(index) {
   const path={getAttribute:()=>'needle', setAttribute(name,value){this[name]=value;}};
   const arrow={style:{},querySelector:()=>path};
-  const label={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
+  const label={dataset:{},writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
   const reading={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
   const nodes={svg:arrow,'.gate-text':label,'.gate-reading':reading};
   const root={dataset:{},querySelector:selector=>nodes[selector]};
@@ -101,4 +118,29 @@ one.draw(car,'overhead',false);
 assert.equal(one.path.d,'needle');
 assert.equal(one.reading.textContent,'Porte 2 · Reviens');
 assert.equal(two.reading.writes,1);
-console.log('Missed lap recovery via the displayed bearing on all nine layouts, two HUD seats and rescue states OK');
+// Two drivers can lose grip independently. Rotating the pointer, switching
+// cameras or changing the rear spray must not retrigger either announcement.
+const first=seat(0), second=seat(1);
+const patch={surface:'ice',jumpHeight:0,nextGate:3,heading:0,guideHeading:.75};
+for(let tick=0;tick<90;tick++) {
+  first.draw({...patch,heading:tick/90},tick%2?'cockpit':'overhead',true);
+  second.draw({...patch,surface:'jam'},'overhead',true);
+}
+assert.equal(first.label.dataset.grip,'Ça glisse');
+assert.equal(first.label.value,'Porte 3');
+assert.equal(first.reading.value,'Joueur 1 · Glace, ça glisse · Porte 3');
+assert.equal(first.reading.writes,1);
+assert.equal(second.label.dataset.grip,'Ça colle');
+assert.equal(second.reading.value,'Joueur 2 · La confiture te ralentit · Porte 3');
+assert.equal(second.reading.writes,1);
+for(const flags of [{surface:undefined},{jumpHeight:.15},{jumpHeight:1},
+    {surface:'snow',rearLeftSurface:'ice'},{missedCheckpoint:true},{rescueMark:{}},
+    {recovery:.5},{falling:true},{finished:true},{eliminated:true}]) {
+  first.draw(patch,'overhead',true);
+  first.draw({...patch,...flags},'overhead',true);
+  assert.equal(first.label.dataset.grip,undefined);
+  assert.doesNotMatch(first.reading.value,/glisse/);
+  assert.equal(pauseGuide({...patch,...flags},true,'fr').warning,'');
+  assert.equal(second.label.dataset.grip,'Ça colle');
+}
+console.log('Grip and missed gate cues on all nine layouts, two HUD seats and rescue states OK');

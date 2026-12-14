@@ -10,6 +10,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 from foliage import tuft, frond
+from woodland import library, spectacles, storybook, twins
 
 scene = Set('forest-grove')
 rng = Random(9022)
@@ -35,21 +36,23 @@ def limb(color, path, radii, steps=6):
                        for p,r in zip(path,radii)])
 
 
-def cloud(center, size, colors, level, phase):
+def cloud(center, size, colors, level, phase, far=False):
     # A fluted central cushion and two offset tufts per branch. Recess the
     # lower spray into the shade and expose the brighter, smaller tips.
-    tuft(scene, colors[level], center, (size, size*.94, size*.88), phase, 10, full=True)
+    tuft(scene, colors[level], center, (size, size*.94, size*.88), phase, 8 if far else 10, full=True)
     for k, turn in enumerate((0, 2.4)):
         ray = radial(phase + turn)
         pos = center + (ray*.67 + Z*(k*.58-.26))*size
         r = size*(.61 if k else .71)
-        tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 8)
+        tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 6 if far else 8)
+        if far and ray.y > -.35:
+            continue
         d = radial(phase + turn + .32*sin(phase))
         root = pos + (d*.44 - Z*.52)*r
         frond(scene, root, d, r*.96, -.53 if k else -.91,
               (colors[level+1], colors[min(level+2,4)], colors[level+1]))
     # Oak leaves hang over the seams on the side facing the clearing.
-    if center.y < 4430:
+    if center.y < (4030 if far else 4430):
         front = radial(-1.57 + .59*cos(phase))
         root = center + (front*.69 - Z*.24)*size
         frond(scene, root, front, size*.75, -.84, colors[1:4], spray=True)
@@ -61,6 +64,9 @@ def cloud(center, size, colors, level, phase):
 
 def canopy(p, height, palette, lean, timber, phase):
     colors = green[palette]
+    # Keep the front silhouettes and both moving parts at full resolution.
+    # Spend fewer triangles on forks and tufts behind the first row.
+    far = p.y >= 4100
     for i in range(5):
         a = phase+tau*i/5
         d = radial(a)
@@ -69,30 +75,31 @@ def canopy(p, height, palette, lean, timber, phase):
         foot = p+(Z+lean)*height*base
         bend = foot+(d*rand(.12,.19)+Z*.128)*height
         center = p+((Z+lean)*(.71+i*.046)+d*.229)*height
-        limb(timber, [foot,bend,center], [height*r for r in (.052,.041,.018)], 6)
+        limb(timber, [foot,bend,center], [height*r for r in (.052,.041,.018)], 4 if far else 6)
         fork = bend+(.061*d+.12*Z+side*.094)*height
         limb(timber,[bend,fork,center+side*.119*height],
-             [height*r for r in (.033,.026,.015)], 5)
-        cloud(center, rand(.149,.198)*height, colors, i//2, a+1.14)
+             [height*r for r in (.033,.026,.015)], 4 if far else 5)
+        cloud(center, rand(.149,.198)*height, colors, i//2, a+1.14, far)
     crown = p+(Z+lean)*height
-    cloud(crown,height*.225,colors,3,phase)
+    cloud(crown,height*.225,colors,3,phase,far)
     tuft(scene, colors[4], crown + Z*height*.117,
-         (height*.15, height*.158, height*.145), phase+.9, 8, full=True)
+         (height*.15, height*.158, height*.145), phase+.9, 6 if far else 8, full=True)
 
 
 def trunk(p, h, color, lean, phase):
     """Buttressed roots, sinuous raised ribs of bark and a sawn-off branch."""
     n = Z+lean
     sections = [(0,.143),(.145,.097),(.285,.069),(.54,.057),(.81,.039)]
-    scene.loft(color,[ring(p+n*t*h,X*r*h,Y*r*h,12) for t,r in sections])
+    far = p.y >= 4100
+    scene.loft(color,[ring(p+n*t*h,X*r*h,Y*r*h,12) for t,r in sections],paint=[(0,4,1)])
     for i,a in enumerate(angles(6)):
         d = radial(a+phase)
         side = Z.cross(d)
         tip = p+(d*rand(.182,.247)+side*.069)*h
         scene.loft(choose(wood),[
             [p+n*h*.268+d*h*.055],
-            ring(p+n*h*.11+d*h*.108, side*h*.043,Z*h*.077,6),
-            ring(p+n*h*.06+d*h*.168+side*h*.019, side*h*.03,Z*h*.032,6),
+            ring(p+n*h*.11+d*h*.108, side*h*.043,Z*h*.077,4 if far else 6),
+            ring(p+n*h*.06+d*h*.168+side*h*.019, side*h*.03,Z*h*.032,4 if far else 6),
             [tip]
         ])
     for i,a in enumerate(angles(10)):
@@ -102,7 +109,9 @@ def trunk(p, h, color, lean, phase):
         mid = p+(n*.277+d*.065)*h
         bend = p+(n*.344+radial(a+phase+.105)*.061)*h
         end = p+(n*rand(.37,.59)+radial(a+phase+.14)*.05)*h
-        limb(choose(bark),[start,mid,bend,end],[radius*.47,radius,radius*.67,0],4)
+        stripe = choose(bark)
+        if not far or d.y < -.35:
+            limb(stripe,[start,mid,bend,end],[radius*.47,radius,radius*.67,0],4)
     d = radial(rand(-2.95,-.2))
     if p.x not in (150,1770,3320,3760):
         return
@@ -179,6 +188,7 @@ def owl(perch):
             scene.bead(cream,eye-Y*42+X*11-Z*12,(5,4,5),6,3)
         beak = head-Y*104-Z*29
         scene.loft(orange,[[beak-Z*29],ring(beak,X*18,Y*19,7),[beak+Z*16]])
+        spectacles(scene,head)
         apply_tilt(start)
 
 
@@ -206,8 +216,10 @@ def perch_branch(origin, side, color):
     sprig(tip,direction,130)
     if side>0:
         owl(perch+Z*31)
+        storybook(scene,perch+Z*31)
     else:
         acorns(perch)
+        twins(scene,perch)
 
 
 # Leave two sightlines into the distant woods, between small groups of oaks.
@@ -238,7 +250,8 @@ for x,y,h,palette,animal in trees:
         elbow = base+(ray*.104+Z*.064)*h
         tip = elbow+(ray*.083+Z*.026)*h
         limb(timber,[base,elbow,tip],[h*.027,h*.019,h*.009],6)
-        cloud(tip, .077*h, green[palette], 1, phase+.32)
+        cloud(tip, .077*h, green[palette], 1, phase+.32, y>=4100)
 
+library(scene)
 assert min(p.y for vertices,_ in scene.batches() for p in vertices) > 2700
 scene.save()

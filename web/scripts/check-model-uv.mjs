@@ -153,7 +153,7 @@ const helmetFinish={
 };
 export const paintChartCounts={
   ...Object.fromEntries(Object.keys(helmetFinish).map(id=>[id,1])),
-  'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':15,
+  'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':19,
   fir:6,'winter-edge':9,plush:8,'bedroom-details':5,nursery:6,
   garage:6,'garage-details':6,bicycle:5,
   skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6

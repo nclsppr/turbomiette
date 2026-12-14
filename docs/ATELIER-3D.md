@@ -10,7 +10,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
-| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. |
+| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -683,6 +683,24 @@ node web/scripts/test-room-details.mjs
 node web/scripts/test-bake-paint.mjs
 node web/scripts/test-duel.mjs
 node web/scripts/test-translations.mjs --swift
+```
+
+### L’heure du conte et les alertes d’adhérence
+
+- **Point de départ.** La [PR 61](https://github.com/nclsppr/turbomiette/pull/61) est passée sur le [Web](https://github.com/nclsppr/turbomiette/actions/runs/49225923915), [Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49227445856) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49227445765). Sur le [simulateur tvOS](https://github.com/nclsppr/turbomiette/actions/runs/49224246803/job/151432729909), la vue aérienne a quitté la course après le premier signal, avant la première mesure. La capture montre l’accueil système. Les deux compilations et les trois relevés en vue pilote ont abouti. Aucun rapport ne donne la cause de l’arrêt.
+- **Démarrage tvOS.** Le lancement direct attend désormais une scène active avant de construire la course et ne rejoue pas les arguments au retour du garage. Deux repères du simulateur à 5 et 10 secondes précisent où s’arrête la première fenêtre. Une capture de l’accueil, même avec un code de sortie nul, reste un échec. Refaire le départ à froid dans les deux vues. L’effet de ce changement reste à confirmer.
+- **Miettes en sous-bois et Le grand détour.** La chouette porte ses lunettes sur la tête animée et tient un livre ouvert sous le bec. À l’abri du champignon, trois petits livres et deux glands écoutent. Le [décor](../scripts/studio3d/woodland.py) réutilise les trois lots et le nuancier de 512 pixels. Les quatre teintes du tronc reçoivent des veines d’écorce. La ramure éloignée est simplifiée. Les trois lots passent de 23 978 à 23 809 triangles. Le GLB gagne 20 860 octets et le USDZ 43 524. Deux exports locaux identiques, vérification des pages et du dégagement du bec sur 65 positions.
+- **Visibilité Web.** Seules les extrémités hors champ des lots statiques admissibles sont raccourcies. L’animation et les passes d’ombre gardent leurs indices. Pour isoler cette optimisation sur les modèles précédents, les 18 cadrages en WebGL et les 18 en WebGPU ont été comparés avant et après. Les 36 paires d’images sont identiques. Par moteur, les triangles soumis passent de 12 519 637 à 12 359 836 pour les mêmes 6 424 appels. Ce comptage ne mesure pas les images par seconde sur appareil.
+- **Adhérence.** Chaque pilote voit « Ça glisse » sur la glace, l’huile et le café ou « Ça colle » sur la confiture. La surface est précisée dans le guidage accessible et en pause. Les indications de retour en piste et de porte manquée restent prioritaires. L’alerte disparaît pendant le saut au seuil utilisé par la simulation. Les 44 cas de guidage en pause concordent en français et en anglais sur Web et Apple.
+- **Contrôles locaux.** Les 960 classements à 60 et 4 Hz sont identiques à la PR 61. Les 168 tests Swift et les 69 scénarios Python passent. Les sources des cinq cibles Apple ont été analysées syntaxiquement sous Linux. Il reste à écouter les indications avec VoiceOver sur appareil et à essayer le retour de pause avec la Siri Remote et une manette PlayStation.
+
+```sh
+node scripts/studio3d/inspect.mjs hulotte spectacles lecture lectrice veillee foyer enluminure grimoires mycologie fable somnolence clochette glands legende bois
+node web/scripts/check-scenery-motion.mjs
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
+python3 scripts/test-tv-simulator.py
 ```
 
 ## Reproduire les exports

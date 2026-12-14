@@ -337,7 +337,25 @@ const dollhouseViews = {
   pavillon: {track:room,eye:[26.35,5.18,-17.35],target:[20.5,2.32,-21.47],fov:46},
   minuit: {track:room,eye:[16.78,5.76,-16.03],target:[20.01,4.02,-20.25],fov:23},
 };
-for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews), ...Object.entries(dollhouseViews)]) {
+const woodlandViews = {
+  hulotte: {track:"forest-picnic",eye:[4.77,5.22,-22.96],target:[4.53,4.95,-27.6],fov:39},
+  spectacles: {track:"forest-picnic",eye:[3.93,5.9,-24.94],target:[4.6,5.23,-27.46],fov:41},
+  lecture: {track:"forest-picnic",eye:[5.17,4.46,-24.19],target:[4.6,4.27,-26.92],fov:32},
+  lectrice: {track:"forest-picnic",eye:[6.61,6.42,-24.26],target:[4.63,4.81,-27.56],fov:44},
+  veillee: {track:"forest-picnic",eye:[8.47,3.47,-20],target:[3.3,4.66,-28.34],fov:40},
+  foyer: {track:"forest-picnic",eye:[11.43,2.56,-21.56],target:[10.95,3.04,-27.27],fov:51},
+  enluminure: {track:"forest-picnic",eye:[10.99,1.61,-24.41],target:[10.58,2.45,-26.96],fov:39},
+  grimoires: {track:"forest-picnic",eye:[14.33,1.72,-22.56],target:[13.15,1.32,-25.17],fov:38},
+  mycologie: {track:"forest-picnic",eye:[12.53,6.4,-22.06],target:[10.54,4.01,-27.72],fov:39},
+  fable: {track:"forest-picnic",eye:[7.01,2.95,-15.34],target:[9.37,3.53,-27.21],fov:36},
+  somnolence: {track:"forest-picnic",eye:[18.44,2.7,-24.89],target:[18.91,2.55,-27.54],fov:35},
+  clochette: {track:"forest-picnic",eye:[20.22,2.74,-25.98],target:[18.9,2.5,-27.56],fov:34},
+  glands: {track:"forest-picnic",eye:[18.33,3.21,-22.34],target:[19.22,3.38,-27.73],fov:37},
+  legende: {track:"forest-picnic",eye:[5.91,2.12,-17.12],target:[8.57,3.24,-27.26],fov:37},
+  bois: {track:"forest-picnic",eye:[13.07,2.21,-13.83],target:[13.52,5.44,-30.92],fov:55},
+};
+for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews),
+                            ...Object.entries(dollhouseViews), ...Object.entries(woodlandViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
 }

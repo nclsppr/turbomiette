@@ -21,6 +21,20 @@ export function gateMessage(car,step) {
   return gate;
 }
 
+// The handling model samples the centre, not the rear tyre effects. At a
+// jump height of .15 both the speed penalty and reduced traction stop.
+const grip = {
+  ice:    {badge:'Ça glisse', detail:'Glace, ça glisse'},
+  oil:    {badge:'Ça glisse', detail:'Huile, ça glisse'},
+  coffee: {badge:'Ça glisse', detail:'Café, ça glisse'},
+  jam:    {badge:'Ça colle', detail:'La confiture te ralentit'}
+};
+
+export function gripWarning(car,step) {
+  if (step!=='route' || !Number.isFinite(car.jumpHeight) || car.jumpHeight>=.15) return null;
+  return Object.hasOwn(grip,car.surface) ? grip[car.surface] : null;
+}
+
 // Read the route from the driver's seat, even in overhead view. Keep this
 // snapshot in the pause dialog so turning doesn't retrigger a live region.
 const turns=['Tout droit','Un peu à droite','À droite','À droite toute',
@@ -30,13 +44,14 @@ export function pauseGuide(car,duel,language) {
   const step=gateStep(car);
   const player=duel ? tr('Joueur '+(car.playerIndex+1),language) : '';
   const goal=tr(gateMessage(car,step),language);
+  const warning=tr(gripWarning(car,step)?.detail ?? '',language);
   if (step==='done' || step==='fall' || !Number.isFinite(car.guideHeading) || !Number.isFinite(car.heading)) {
-    return {player,goal,sector:null,direction:''};
+    return {player,goal,sector:null,direction:'',warning};
   }
   const delta=car.heading-car.guideHeading;
   const bearing=Math.atan2(Math.sin(delta),Math.cos(delta));
   const sector=(8+Math.sign(bearing)*Math.round(Math.abs(bearing)/(Math.PI/4)))%8;
-  return {player,goal,sector,direction:tr(turns[sector],language)};
+  return {player,goal,sector,direction:tr(turns[sector],language),warning};
 }
 
 export function pauseGuidance(racers) {
@@ -47,7 +62,7 @@ export function pauseGuidance(racers) {
   group.append(caption);
   const drivers=racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
-    const {player,goal,sector,direction}=pauseGuide(car,drivers.length>1);
+    const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1);
     const row=document.createElement('div');
     if (player) {
       const seat=document.createElement('b');
@@ -64,6 +79,12 @@ export function pauseGuidance(racers) {
       arrow.style.transform='rotate('+sector*45+'deg)';
       turn.append(arrow,direction);
       row.append(turn);
+    }
+    if (warning) {
+      const detail=document.createElement('span');
+      detail.className='grip-detail';
+      detail.textContent=warning;
+      row.append(detail);
     }
     group.append(row);
   }
@@ -86,7 +107,13 @@ export function makeGateCue(root, seat) {
     const text=finish?.title ?? tr(gateMessage(car,step));
     // Update the whole announcement once, including a simultaneous seat
     // and time change. Only the arrow turns between two instructions.
-    const spoken=who+(finish?.spoken ?? text);
+    const warning=gripWarning(car,step);
+    const badge=warning ? tr(warning.badge) : undefined;
+    if (label.dataset.grip!==badge) {
+      if (warning) label.dataset.grip=badge;
+      else delete label.dataset.grip;
+    }
+    const spoken=who+(warning ? tr(warning.detail)+' · ' : '')+(finish?.spoken ?? text);
     if (reading.textContent!==spoken) reading.textContent=spoken;
     if (label.textContent!==text) label.textContent=text;
     const marker=step==='done' ? (car.eliminated?'dnf':'finished') : step;

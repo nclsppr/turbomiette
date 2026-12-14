@@ -60,3 +60,24 @@ def leaves(rgb, orchard):
                      for c,d in zip(rgb,(1.46,1,.2 if t>0 else -.14)))
 
     return [b''.join(colour(x,y) for x in range(WIDTH)) for y in range(HEIGHT)]
+
+
+def oak(rgb):
+    """Continuous fluted bark. Bend the grain around a different knot per ink."""
+    phase = (rgb[0]+rgb[1]*2)*.31
+    knot = 21+10*sin(phase)
+    def grain(x, y):
+        u = 2*pi*((x-4) % PERIOD)/PERIOD
+        a = u+.05*sin(.16*y+4*u)+.03*cos(.23*y+phase+u)
+        b = 9*a+.073*y+phase
+        seam = cos(b+.8*sin(3*a+phase+.09*y))
+        light = 9*seam - 21*max(0, -seam)**10
+        light += 5*sin(26*a+phase)+3*cos(42*a-.1*y)
+        # The knot is periodic too, including where it crosses the wrap.
+        radius = ((sin((u-phase)*.5)*8)**2 + ((y-knot)/9)**2)**.5
+        if radius < 1:
+            light = light*radius + (1-radius)*(28*sin(15*radius)-13)
+        light += 10-.42*y
+        return bytes(max(0,min(255,round(c+2*round(light/2)*scale)))
+                     for c,scale in zip(rgb,(1.22,1,.76)))
+    return [b''.join(grain(x,y) for x in range(WIDTH)) for y in range(HEIGHT)]

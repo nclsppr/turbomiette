@@ -86,6 +86,9 @@ struct MainMenu: View {
     @State private var showBoard = false
     @State private var showHelp = false
     @State private var session: GameSession?
+    #if os(tvOS)
+    @State private var appliedLaunchArguments = false
+    #endif
     @AppStorage("soundEnabled") private var soundEnabled = true
     @State private var primary = LocalPlayer.one
     @State private var secondary = LocalPlayer.two
@@ -169,29 +172,43 @@ struct MainMenu: View {
         .onChange(of: scenePhase) { _, newPhase in
             session?.setSceneActive(newPhase == .active)
         }
-        .onAppear {
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--bedroom") { selectedTrack = 1 }
-            if args.contains("--workshop") { selectedTrack = 2 }
-            if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
-            if let index = tracks.firstIndex(where: { args.contains("--" + $0.id) }) { selectedTrack = index }
-            if args.contains("--promenade-cup") { raceMode = .promenadeCup; selectedTrack = tracks.firstIndex { $0.id == BreakfastTrack.sandboxSquare.id }! }
-            if args.contains("--free-laps") { raceMode = .freeLaps }
-            if args.contains("--time-trial") { raceMode = .timeTrial }
-            if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
-            if args.contains("--race") && session == nil {
-                var event: CareerStart?
-                if args.contains("--grand-prix") { event = .chapter(chosenTrack.id) }
-                if args.contains("--season") { event = .season }
-                if args.contains("--tutorial") { event = .tutorial }
-                if let stage = SeasonChampionship.current.stages.first(where: { args.contains("--" + $0.id) }) {
-                    event = .stage(stage.id)
-                }
-                startRace(demo: args.contains("--demo"), event: event)
-            }
-            if args.contains("--garage") { page = 1 }
-            if args.contains("--track") { page = 2 }
+        #if os(tvOS)
+        .task(id: scenePhase) {
+            // A direct simulator launch used to construct the entire RealityKit
+            // scene synchronously inside the garage's first appearance.
+            guard scenePhase == .active, !appliedLaunchArguments else { return }
+            await Task.yield()
+            guard !Task.isCancelled, scenePhase == .active, !appliedLaunchArguments else { return }
+            appliedLaunchArguments = true
+            applyLaunchArguments()
         }
+        #else
+        .onAppear { applyLaunchArguments() }
+        #endif
+    }
+
+    private func applyLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--bedroom") { selectedTrack = 1 }
+        if args.contains("--workshop") { selectedTrack = 2 }
+        if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
+        if let index = tracks.firstIndex(where: { args.contains("--" + $0.id) }) { selectedTrack = index }
+        if args.contains("--promenade-cup") { raceMode = .promenadeCup; selectedTrack = tracks.firstIndex { $0.id == BreakfastTrack.sandboxSquare.id }! }
+        if args.contains("--free-laps") { raceMode = .freeLaps }
+        if args.contains("--time-trial") { raceMode = .timeTrial }
+        if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
+        if args.contains("--race") && session == nil {
+            var event: CareerStart?
+            if args.contains("--grand-prix") { event = .chapter(chosenTrack.id) }
+            if args.contains("--season") { event = .season }
+            if args.contains("--tutorial") { event = .tutorial }
+            if let stage = SeasonChampionship.current.stages.first(where: { args.contains("--" + $0.id) }) {
+                event = .stage(stage.id)
+            }
+            startRace(demo: args.contains("--demo"), event: event)
+        }
+        if args.contains("--garage") { page = 1 }
+        if args.contains("--track") { page = 2 }
     }
 
     #if !os(tvOS)

@@ -10,6 +10,9 @@ final class EnduranceProfile {
     private var intervals: [Double] = []
     private var elapsed = 0.0
     private var reportedFirstFrame = false
+    #if os(tvOS) && targetEnvironment(simulator)
+    private var firstWindow = true
+    #endif
 
     func frame(dt: Double, engine: RaceEngine) {
         guard dt.isFinite, dt > 0 else { return }
@@ -19,6 +22,19 @@ final class EnduranceProfile {
         }
         intervals.append(dt * 1000)
         elapsed += dt
+        #if os(tvOS) && targetEnvironment(simulator)
+        // Distinguish a stopped scene from a failure in the first sample.
+        // Milestones never substitute for a completed measurement window.
+        if firstWindow {
+            if elapsed >= 5 && elapsed - dt < 5 {
+                FileHandle.standardOutput.write(Data("TM_STAGE half-window\n".utf8))
+            }
+            if elapsed >= 10 {
+                firstWindow = false
+                FileHandle.standardOutput.write(Data("TM_STAGE sample-start\n".utf8))
+            }
+        }
+        #endif
         guard elapsed >= 10 else { return }
         let sorted = intervals.sorted()
         var vm = task_vm_info_data_t()
