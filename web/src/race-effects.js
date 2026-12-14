@@ -191,7 +191,7 @@ function tumble(out, yaw, x, z) {
 }
 
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
-// while a boost plume trails along the car's previous heading.
+// while a boost plume trails along the chassis axis at launch.
 function wheelDust(scene,state,light) {
   const capacity = light ? 20 : 60;
   const mesh = new T.InstancedMesh(new T.OctahedronGeometry(1),
@@ -209,7 +209,7 @@ function wheelDust(scene,state,light) {
   // positions change. These palette entries are shared and immutable.
   const tones=new Array(capacity);
   scene.add(mesh);
-  const pool = Array.from({length:capacity},()=>({age:1,life:0,yaw:new T.Quaternion()}));
+  const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Quaternion()}));
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
   const up = new T.Vector3(0,1,0);
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
@@ -240,12 +240,14 @@ function wheelDust(scene,state,light) {
       axle.airborne=airborne;
       axle.speed=p.speed;
       if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
-      const c=Math.cos(p.heading),s=Math.sin(p.heading);
+      const jet=rolling && p.boosting;
+      if(airborne && !jet)continue;
+      rotation.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
       if(!airborne) {
+        const c=Math.cos(p.heading),s=Math.sin(p.heading);
         const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
-        rotation.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
         for(let n=0;n<grains;n++) {
           const wheel=n%2 ? -side : side;
           const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
@@ -260,19 +262,23 @@ function wheelDust(scene,state,light) {
           origin.set(-.18,.026,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=p.height+origin.y;
-          g.vx=-back*c+spread*s*wheel; g.vz=back*s+spread*c*wheel;
+          g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
-          g.spin=spin; g.yaw.setFromAxisAngle(up,p.heading+spin);
+          g.spin=spin; g.launch.setFromAxisAngle(up,p.heading+spin);
         }
       }
-      if(rolling && p.boosting) {
+      if(jet) {
         const g=pool[next++ % limit];
         g.age=0;g.life=.22;g.power=true;
-        g.yaw.setFromEuler(angles.set(0,p.heading,0,'XYZ'));
-        g.x=p.x/100-.32*c+side*.08*s;g.z=-p.y/100+.32*s+side*.08*c;
-        g.y=p.height+.09;g.vx=-.67*c;g.vz=.67*s;g.h=.022;
+        // The nozzle and thrust follow the smoothed chassis pose across
+        // crests. Keep that pose once the car has moved on.
+        g.launch.copy(rotation);
+        origin.set(-.32,.09,side*.08).applyQuaternion(rotation);
+        g.x=p.x/100+origin.x; g.y=p.height+origin.y; g.z=-p.y/100+origin.z;
+        position.set(-.67,0,0).applyQuaternion(rotation);
+        g.vx=position.x; g.vy=position.y; g.vz=position.z; g.h=.022;
         g.tone=plume[side<0?0:1];
       }
     }
@@ -285,12 +291,12 @@ function wheelDust(scene,state,light) {
       if(t>=1)continue;
       const distance=g.age*(g.power?1:1-.32*t),arc=4*t*(1-t);
       const flutter=g.power || !g.surface.flutter ? 0 : g.surface.flutter*arc*Math.sin(g.spin+8*t);
-      position.set(g.x+g.vx*distance+flutter,g.y+arc*g.h,g.z+g.vz*distance);
+      position.set(g.x+g.vx*distance+flutter,g.y+g.vy*distance+arc*g.h,g.z+g.vz*distance);
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
         const size=g.size*(1-t*t);
-        tumble(rotation,g.yaw,g.spin+t*4,t*3+12*flutter);
+        tumble(rotation,g.launch,g.spin+t*4,t*3+12*flutter);
         scale.set(size*g.surface.length,size*g.surface.thickness,size);
       }
       // Expired particles leave gaps in the pool. Compare colours at the
@@ -301,7 +307,7 @@ function wheelDust(scene,state,light) {
         first=Math.min(first,count);
         last=count;
       }
-      mesh.setMatrixAt(count++,matrix.compose(position,g.power ? g.yaw : rotation,scale));
+      mesh.setMatrixAt(count++,matrix.compose(position,g.power ? g.launch : rotation,scale));
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {
