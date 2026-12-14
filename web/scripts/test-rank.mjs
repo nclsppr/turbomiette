@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
-import {finishWatch} from '../src/race-finish.js';
+import {duelGap,finishWatch} from '../src/race-finish.js';
 
 const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 function checkRanks(state) {
@@ -18,6 +18,12 @@ function checkRanks(state) {
   const first=state.results.find(r=>!r.isDNF && state.racers.some(c=>c.id===r.id && c.playerIndex!=null));
   if (!first || !['racing','finishing'].includes(state.phase)) return assert.equal(watch,null);
   assert.equal(state.racers[watch.seat].id,first.id,'first human keeps the banner');
+  if (state.phase==='finishing' && state.duel) {
+    const gap=duelGap(state,'fr');
+    assert.equal(watch.badge,gap.order+' · '+gap.amount);
+    assert.equal(watch.spoken,gap.spoken);
+    return;
+  }
   const human=active.find(r=>r.playerIndex!=null);
   const subject=human ? 'J'+(human.playerIndex+1) : active.length+(active.length===1?' pilote':' pilotes');
   assert.equal(watch.badge,active.length ? subject+' en piste' : 'Course terminée');
@@ -48,6 +54,7 @@ checkRanks(duel);
 // Prune's garage race also exercises the AI grace period and an unranked DNF.
 const seen=new Set();
 for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola',secondDriver:'lola',seed:1},
+                      {track:'forest-picnic',driver:'papi',secondDriver:'bob',difficulty:'espresso',seed:42},
                       {track:'garage-workshop',driver:'prune',seed:1}]) {
   engine.start(config);
   let state = engine.step(0);
@@ -55,10 +62,13 @@ for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola'
     state = engine.step(.25,{},1.65,true,true);
     checkRanks(state);
     const watch=finishWatch(state,'fr');
-    if (watch) seen.add(watch.badge);
+    if (watch) seen.add(state.phase==='finishing' && state.duel ? 'duel gap' : watch.badge);
   }
   assert.equal(state.phase,'roundOver');
+  if (config.track==='forest-picnic') {
+    assert.deepEqual(state.racers.slice(0,2).map(car=>car.rank),[3,2],'AI won, banner compares the two humans');
+  }
   if (config.driver==='prune') assert.ok(state.results.some(r => r.isDNF));
 }
-assert.deepEqual(seen,new Set(['J1 en piste','J2 en piste','3 pilotes en piste','2 pilotes en piste','1 pilote en piste','Course terminée']));
+assert.deepEqual(seen,new Set(['J1 en piste','J2 en piste','3 pilotes en piste','2 pilotes en piste','1 pilote en piste','Course terminée','duel gap']));
 console.log('Duel grid and rolling ties, both finish orders, remaining racers, podium and unranked DNF OK');

@@ -70,6 +70,7 @@ struct CheckTranslations {
             let time1, time2: Double?
             let language: String
             let order, amount, spoken: String?
+            let banner: String
         }
         let duels: [Duel]
         struct Lap: Decodable {
@@ -158,6 +159,11 @@ struct CheckTranslations {
                 item.language == "en" ? translations.english($0) : $0
             }
             precondition(gap?.order == item.order && gap?.amount == item.amount && gap?.spoken == item.spoken)
+            let watch = FinishWatch(racers: [0, 1], racing: false, finishing: true, gap: gap,
+                                    status: { ($0, true, false) }) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(watch?.badge == item.banner && watch?.spoken == (item.spoken ?? item.banner))
         }
         for item in fixtures.finishes {
             let finish = RaceFinish(isDNF: item.isDNF, time: item.seconds, language: item.language) {

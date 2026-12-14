@@ -112,6 +112,22 @@ try {
   });
   assert.equal(contrasts.length,16);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
+  // A 560px phone with camera insets can leave only 190px per seat.
+  // Include the long tie wording without touching either player's clock.
+  const ties=await page.locator('.player-hud .timing').evaluateAll(rows=>rows.map(row=>{
+    const test=row.cloneNode(false);
+    const banner=row.querySelector('.finish-watch').cloneNode(false);
+    banner.removeAttribute('id');
+    banner.textContent='P2 ahead of P1 · Same hundredth';
+    test.style.cssText='position:absolute;visibility:hidden;width:190px';
+    test.append(banner);
+    row.after(test);
+    try {
+      return banner.clientWidth>0 && banner.scrollWidth<=banner.clientWidth &&
+        banner.getBoundingClientRect().right<=test.getBoundingClientRect().right;
+    } finally {test.remove();}
+  }));
+  assert.deepEqual(ties,[true,true],'both finish badges fit the compact timing strip');
   // On a compact screen a static reward shares the label column with
   // the state. Keep the bar at the same scale for both drivers.
   const badges=await page.locator('.boost-meter').evaluateAll(meters=>meters.map(panel=>{

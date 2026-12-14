@@ -1103,8 +1103,9 @@ struct RaceScreen: View {
         if let watch = FinishWatch(engine: session.engine) {
             HStack(spacing: 4) {
                 watchBadge(watch)
-                if watch.keepClock {
-                    Text(verbatim: RaceTimeText.format(session.engine.roundTime))
+                if watch.keepClock, let clock = PauseClock(engine: session.engine) {
+                    Text(verbatim: RaceTimeText.format(clock.seconds))
+                        .accessibilityLabel(clock.spoken)
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
@@ -1119,6 +1120,7 @@ struct RaceScreen: View {
 
     private func watchBadge(_ watch: FinishWatch) -> some View {
         Label(watch.badge, systemImage: "flag.checkered")
+            .lineLimit(2)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Palette.cyan, in: RoundedRectangle(cornerRadius: 4))

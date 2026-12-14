@@ -1,7 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue, pauseGuidance} from './gate-cue.js';
-import {driverFinish, duelGap, finishWatch, raceFinish, timeText} from './race-finish.js';
+import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -59,9 +59,9 @@ const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix
 const raceLaps = ['', '-2'].map(suffix => makeRaceLap(byId('hud-lap'+suffix),byId('hud-lap-description'+suffix)));
 const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
 const turboGauges = [...document.querySelectorAll('.hud .boost-meter')].map(makeTurboGauge);
-function showText(element,value) {
-  if (element.textContent!==value) element.textContent=value;
-}
+const raceClocks = ['', '-2'].map(suffix => makeRaceClock(
+  byId('hud-time'+suffix),byId('hud-watch'+suffix),byId('hud-watch-reading'+suffix)
+));
 let pauseAfterLoad = false, lostPadOnPodium = false;
 function pref(name, fallback) {
   try { return localStorage.getItem('turbo-ui-' + name) ?? fallback; } catch { return fallback; }
@@ -441,7 +441,7 @@ function renderState(s) {
     camera.setAttribute('aria-label', 'Changer de caméra');
     camera.removeAttribute('title');
   }
-  const watch = s.results.length ? finishWatch(s) : null;
+  const watch = s.results.length ? finishWatch(s,document.documentElement.lang) : null;
   renderHud(s,0,watch);
   updateTrialGap(s);
   if (s.duel) renderHud(s,1,watch);
@@ -456,23 +456,12 @@ function renderState(s) {
 }
 function renderHud(s,index,watch) {
   const car = s.racers[index];
-  const field = name => byId(name + (index ? '-2' : ''));
   racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
   raceLaps[index](s,car);
-  const finish = driverFinish(s,car,document.documentElement.lang);
+  const language=document.documentElement.lang;
+  const finish = driverFinish(s,car,language);
   gateCues[index](car,s.cameraMode,s.duel,finish);
-  const clock=field('hud-time');
-  const wasFinished=clock.hasAttribute('aria-hidden');
-  if (finish || wasFinished) {
-    showText(field('hud-watch'),watch?.seat===index ? watch.badge : '');
-    showText(field('hud-watch-reading'),watch?.seat===index ? watch.spoken : '');
-  }
-  showText(clock,finish?.time ?? timeText(s.roundTime));
-  // At the finish the status already reads the frozen time with its units.
-  if (wasFinished !== !!finish) {
-    if (finish) clock.setAttribute('aria-hidden','true');
-    else clock.removeAttribute('aria-hidden');
-  }
+  raceClocks[index](s,index,finish,watch,language);
   turboGauges[index](s,car);
 }
 function clearInput() {

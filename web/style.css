@@ -100,7 +100,11 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   background-image:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%);
   background-repeat:repeat-y; background-size:.64em .64em;
 }
-#race[data-duel=true] .finish-watch { flex-basis:100%; text-align:center; }
+/* A tie can spell out “Same hundredth” beside the two seats, even
+   on a landscape phone with space reserved for the camera cutout. */
+#race[data-duel=true] .finish-watch {
+  flex-basis:100%; text-align:center; white-space:normal; text-wrap:balance;
+}
 #race .next-gate[data-step=return] { color:#091443; background:#ffe43b; }
 #race .next-gate:is([data-step=land],[data-step=cross]) { color:#071430; background:#66f5e9; }
 .next-gate:is([data-step=return],[data-step=cross],[data-step=land]) svg {

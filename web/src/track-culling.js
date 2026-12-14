@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, Object3D, StaticDrawUsage, Vector3 } from 'three/webgpu';
+import { Box3, Frustum, Matrix4, Mesh, Object3D, StaticDrawUsage, Vector3 } from 'three/webgpu';
 
 // Some room exports batch a whole wall of props (or the perimeter of the
 // garden) by material. Their shared bounds also enclose the empty track.
@@ -154,6 +154,25 @@ function drawFrustum() {
   };
 }
 
+// A curtain, a swaying branch or a string of lights can be much wider
+// than it is tall. After Three's sphere test, check the rigid mesh at
+// its current pose, independently for the race camera and the shadow map.
+function tightenMovingBounds(node) {
+  if (!node.isMesh || node.isInstancedMesh || node.isSkinnedMesh || node.morphTargetInfluences ||
+      node.intersectsFrustum!==Mesh.prototype.intersectsFrustum) return;
+  const {geometry}=node, local=geometry.boundingBox, position=geometry.attributes.position;
+  if (!local || !position) return;
+  const data=position.data ?? position, version=data.version;
+  if (data.usage!==StaticDrawUsage) return;
+  const box=new Box3();
+  node.intersectsFrustum=view=>{
+    if (!view.intersectsObject(node)) return false;
+    if (node.geometry!==geometry || geometry.attributes.position!==position ||
+        geometry.boundingBox!==local || data.version!==version) return true;
+    return view.intersectsBox(box.copy(local).applyMatrix4(node.matrixWorld).expandByScalar(.001));
+  };
+}
+
 // A row of chairs or a line of crumbs can share one very wide bounding sphere.
 // Retain the fast sphere test and reject the batch only if ALL of its copies
 // are outside the view. Three invokes this hook independently for each camera,
@@ -169,7 +188,9 @@ export function tightenTrackBounds(track, fixed=false) {
   track.updateWorldMatrix(true, true);
   function visit(node) {
     // Each moving root updates all its descendants, including nested pivots.
-    if (node.name.startsWith('Live') || (fixed && (node.isSkinnedMesh || node.isBone || node.animations.length))) {
+    const live=node.name.startsWith('Live');
+    if (live || (fixed && (node.isSkinnedMesh || node.isBone || node.animations.length))) {
+      if (fixed && live) node.traverse(tightenMovingBounds);
       moving.push(node);
       return;
     }

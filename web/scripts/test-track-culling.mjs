@@ -101,6 +101,36 @@ track.position.y=0;
 track.updateMatrix();
 room.updateMatrixWorld();
 
+// A narrow rotating beam is initially above the view, still visible in a
+// shadow pass. A quarter turn brings its end down into the original view.
+{
+  const group=new T.Group(), pivot=new T.Group(), beam=new T.Mesh(new T.BoxGeometry(6,.1,.2));
+  beam.geometry.computeBoundingBox();
+  pivot.name='LiveMobile';
+  pivot.position.set(0,2,-5);
+  group.add(pivot);
+  pivot.add(beam);
+  const custom=beam.clone(), own=()=>true;
+  custom.intersectsFrustum=own;
+  pivot.add(custom);
+  tightenTrackBounds(group,true);
+  assert.equal(custom.intersectsFrustum,own);
+  const shadow=light.clone();
+  shadow.position.set(0,2,0);
+  const view=volume(new T.OrthographicCamera(-1,1,1,-1,.01,20));
+  assert(view.intersectsObject(beam));
+  assert(!beam.intersectsFrustum(view));
+  assert(beam.intersectsFrustum(volume(shadow)));
+  assert(!beam.intersectsFrustum(view));
+  pivot.rotation.z=Math.PI/2;
+  group.updateMatrixWorld();
+  assert(beam.intersectsFrustum(view));
+  pivot.rotation.z=0;
+  group.updateMatrixWorld();
+  beam.geometry.attributes.position.needsUpdate=true;
+  assert(beam.intersectsFrustum(view),'changed vertices fall back to the sphere');
+}
+
 // The same static hull can be queried by both cameras. If the parent moves,
 // or the instance buffer is rewritten, let Three re-evaluate the object.
 const fallbacks={intersectsObject:node=>node===pair,intersectsSphere:()=>false};
@@ -437,7 +467,7 @@ function checkClusters(scene,id) {
   const batches=[];
   const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
   scene.traverseVisible(node=>{
-    if (!node.isMesh || node.isInstancedMesh || !Object.hasOwn(node,'intersectsFrustum')) return;
+    if (node.matrixAutoUpdate || !node.isMesh || node.isInstancedMesh || !Object.hasOwn(node,'intersectsFrustum')) return;
     const cells=[];
     let coarse,sphere;
     node.intersectsFrustum({
@@ -508,7 +538,19 @@ function checkRange(node,camera,view) {
 }
 
 let views=0, draws=0, triangles=0, totalCopies=0, drawnCopies=0;
-function checkCameras(id,batches,rows,specialStageID) {
+let movingDraws=0, movingSkipped=0, movingFaces=0, savedFaces=0;
+function checkCameras(id,batches,rows,scene,animate,specialStageID) {
+  const props=[];
+  scene.traverseVisible(node=>{
+    if (!node.isMesh) return;
+    let live=false, indoor=false;
+    node.traverseAncestors(parent=>{
+      live ||= parent.name.startsWith('Live');
+      indoor ||= parent.name.startsWith('CockpitEnclosure');
+    });
+    if (live) props.push({node,indoor});
+  });
+  assert(props.length>0,id);
   const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
@@ -520,8 +562,27 @@ function checkCameras(id,batches,rows,specialStageID) {
     pilot.lookAt(new T.Vector3().fromArray(c.forward).add(pilot.position));
     pilot.fov=c.fov;
     pilot.updateProjectionMatrix();
+    animate(.1,false,false);
+    scene.updateMatrixWorld();
     for (const camera of [overhead,pilot]) {
       const view=volume(camera);
+      for (const {node,indoor} of props) {
+        if (indoor && camera===overhead) continue;
+        if (!view.intersectsObject(node)) continue;
+        const {index,attributes:{position}}=node.geometry;
+        movingDraws++;
+        movingFaces+=index.count/3;
+        if (node.intersectsFrustum(view)) continue;
+        // Rebuild from the decoded vertices at the current pose, without
+        // relying on the cached local bounding box or its transform.
+        omitted.makeEmpty();
+        for (let i=0;i<position.count;i++) {
+          omitted.expandByPoint(vertex.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld));
+        }
+        assert(!view.intersectsBox(omitted),id+' lost moving '+node.name);
+        movingSkipped++;
+        savedFaces+=index.count/3;
+      }
       for (const batch of batches) {
         const before=view.intersectsSphere(batch.sphere) && view.intersectsBox(batch.coarse);
         const visible=batch.node.intersectsFrustum(view);
@@ -546,6 +607,9 @@ function checkCameras(id,batches,rows,specialStageID) {
       views++;
     }
   }
+  // Don't carry this animation clock into a special stage or the traversal test.
+  animate(0,true,false);
+  scene.updateMatrixWorld();
   assert(clipped>lastClip,'no triangle ranges trimmed on '+(specialStageID ?? id));
   assert(totalCopies-drawnCopies>skipped,'no clipped instances on '+(specialStageID ?? id));
   assert(draws>previous,'no culling benefit on '+(specialStageID ?? id));
@@ -567,9 +631,9 @@ for (const track of engine.catalog.tracks) {
   const animate=sceneryMotion(scene,id,false), full=scene.updateMatrixWorld;
   tightenTrackBounds(scene,true);
   const clusters=checkClusters(scene,id), rows=instanceRows(scene);
-  checkCameras(id,clusters,rows);
+  checkCameras(id,clusters,rows,scene,animate);
   for (const stage of engine.catalog.season.stages) {
-    if (stage.trackID===id) checkCameras(id,clusters,rows,stage.id);
+    if (stage.trackID===id) checkCameras(id,clusters,rows,scene,animate,stage.id);
   }
   const nodes=[];
   let count=0;
@@ -602,6 +666,8 @@ for (const track of engine.catalog.tracks) {
     checked+=count;
   }
 }
+assert(movingSkipped>0 && savedFaces>0);
+console.log(movingDraws,'animated draws,',movingSkipped,'skipped,',savedFaces,'of',movingFaces,'triangles');
 assert(draws>0 && triangles>0);
 console.log((submittedIndices+clipped)/3,'triangles in visible clusters,',submittedIndices/3,'submitted');
 console.log(totalCopies,'instances in visible batches,',drawnCopies,'submitted');

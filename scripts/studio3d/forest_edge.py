@@ -1,6 +1,6 @@
 """Lisière du pique-nique. The logs enclose a 3700 × 2700 mm clearing."""
 from contextlib import nullcontext
-from math import cos, sin, tau
+from math import cos, sin, tau, sqrt
 from pathlib import Path
 from random import Random
 import sys
@@ -10,6 +10,8 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 from foliage import tuft, frond
+from snail_post import courier, cottage, pillar_box
+from woodland import plum, teal, red
 
 scene = Set('forest-edge')
 rng = Random(50126)
@@ -63,13 +65,16 @@ def bank():
 
 def grasses(p, height):
     # Curved blades with a folded midrib visible from either side.
-    for a in angles(6):
+    for i,a in enumerate(angles(6)):
         d = unit(a+uniform(-.27,.27))
         h = height*uniform(.55,1.15)
         u = Z.cross(d)*(.095*h)
         mid = p + (d*.2+Z*.56)*h
-        scene.loft(pick(grass), [[p], [mid+u, mid-d*.066*h, mid-u],
-                                 [p+(Z+d*uniform(.35,.8))*h]])
+        pigment, tip = pick(grass), p+(Z+d*uniform(.35,.8))*h
+        # Leave one wedge open in each tuft, without advancing the next
+        # plant differently or changing any of the shared scenery pivots.
+        if i != int(height)%6:
+            scene.loft(pigment, [[p], [mid+u, mid-d*.066*h, mid-u], [tip]])
 
 
 def fern(p, h):
@@ -82,8 +87,8 @@ def fern(p, h):
         def stem(t):
             return p + (d*t*t*.87+Z*t*(1.9-t))*scale
         stalk(0x9BBB53,[stem(t) for t in (0,.25,.5,.75,1)],scale*.019,3)
-        for j in range(5):
-            t = .26+.151*j
+        for j in range(4):
+            t = .26+.2*j
             root = stem(t)
             forward = (stem(t+.1)-root).normalized()
             for sign in (-1,1):
@@ -95,23 +100,52 @@ def fern(p, h):
         scene.bead(0x86B744,stem(1),(.065*scale,.04*scale,.14*scale),4,2,d)
 
 
-def toadstool(p, h, color, tilt):
+def toadstool(p, h, color, tilt, house=False):
     u,v,n = axis_frame(Z+tilt)
-    a = 12 if h>160 else 9
+    large = h>160
+    count = 14 if house else 12 if large else 9
+    def layer(r,z):
+        return ring(p+n*(h*z),u*(r*h),v*(r*h),count)
     def profile(mat, points):
-        scene.lathe(mat,p,[(r*h,z*h) for r,z in points],a,n)
-    profile(cream,[(.19,0),(.16,.27),(.105,.5),(.145,.71)])
-    profile(honey,[(.105,.57),(.215,.63),(.45,.658),(.49,.693)])
-    profile(color,[(.445,.671),(.49,.69),(.46,.79),(.34,.955),(.17,1.037),(0,1.06)])
-    # Raised sugar spots follow the cap, including the ones on its shoulder.
-    for j,t in enumerate(angles(7 if a==12 else 4)):
-        ray = u*cos(t)+v*sin(t)
-        r,z,slope = (.216,1.015,.48) if j%2 else (.391,.882,1.36)
-        center = p+(n*z+ray*r)*h
-        size = h*uniform(.047,.079)
-        scene.lathe(cream,center,[(size,-.009*h),(size*.89,.014*h),(0,.022*h)],
-                    6, n+ray*slope)
-    scene.bead(cream,p+n*1.058*h,(.079*h,.079*h,.022*h),7,2,n)
+        scene.lathe(mat,p,[(r*h,z*h) for r,z in points],count,n)
+    if not house:
+        profile(cream,[(.19,0),(.108,.5),(.145,.64)])
+    # Share the rings of the cream rim, the alternating gills and the cap.
+    edge = .534 if house else .49
+    neck = layer(.245 if house else .106,.58)
+    rim = layer(edge,.674)
+    for i in range(count):
+        j = (i+1)%count
+        scene.tile(honey if i%2 else cream, [neck[i],neck[j],rim[j],rim[i]])
+    scene.loft(cream,[rim,layer(edge,.71)])
+    shoulder = .492 if house else .46
+    profile(color,[(edge,.71),(shoulder,.819),(.344,.959),(.17,1.043),(0,1.068)])
+    # Keep the pearl's skirt against the faceted roof. At the same radius
+    # a vertex above the middle of a panel sits lower than one on a ridge.
+    band = tau/count
+    normals = [(i+.5)*band for i in range(count)]
+    def pearl(a,r,size,slope):
+        ray = u*cos(a)+v*sin(a)
+        tangent = n.cross(ray)
+        def shell(x,y):
+            distance = max(x*cos(t)+y*sin(t) for t in normals)/cos(.5*band)
+            for r0,z0,r1,z1 in [(0,1.068,.17,1.043),(.17,1.043,.344,.959),
+                                (.344,.959,shoulder,.819),(shoulder,.819,edge,.71)]:
+                if distance <= r1:
+                    return z0+(z1-z0)*(distance-r0)/(r1-r0)
+            raise ValueError('Spot outside cap')
+        def point(radius, side, lift):
+            x = cos(a)*radius-sin(a)*side
+            y = sin(a)*radius+cos(a)*side
+            return p+h*(ray*radius+tangent*side+n*(shell(x,y)+lift))
+        skirt = [point(r+size*cos(b)/sqrt(1+slope*slope), size*sin(b), -.004)
+                 for b in angles(8)]
+        scene.loft(cream,[skirt,[point(r,0,.024)]])
+    for j,t in enumerate(angles(7 if large else 4)):
+        high = j%2
+        pearl(t+.19*sin(p.x+p.y),.225 if high else .386,
+              uniform(.055,.089),.48 if high else 1.1)
+    pearl(0,0,.09,0)
 
 
 def flower(p, h, face, color):
@@ -132,11 +166,11 @@ def flower(p, h, face, color):
         mid = top+ray*h*.176+n*h*.017
         # A rounded lip catches light as the driver passes.
         scene.loft(color, [[top],
-                           [mid+width,mid+width*.7+ray*h*.055+n*h*.04,
-                            mid+n*h*.053,mid-width*.7+ray*h*.055+n*h*.04,
+                           [mid+width,mid+width*.66+ray*h*.055+n*h*.04,
+                            mid-width*.66+ray*h*.055+n*h*.04,
                             mid-width,mid-n*h*.037],
                            [top+(ray*.256+n*.045)*h]])
-    scene.bead(0xFFC038, top+n*h*.034, (.104*h,.104*h,.068*h),7,3,n)
+    scene.bead(0xFFC038, top+n*h*.034, (.104*h,.104*h,.068*h),6,3,n)
 
 
 def birch(p, h, lean, pivot=None):
@@ -232,28 +266,42 @@ def border():
         [(310,224), (1810,181), (3260,229)],
         [(560,205), (2070,187)]
     )
+    cabins = {(0,345):plum, (1,860):teal, (2,310):red}
     for k,(origin, along, out, length) in enumerate(sides):
         def place(s, d, z=-42):
             return origin + along*s + out*d + Z*z
         for s,h in clusters[k]:
-            red, orange = [0xDC4330,0xB92938,0xDF5235], [0xF47D23,0xFFAB32]
+            scarlet, orange = [0xDC4330,0xB92938,0xDF5235], [0xF47D23,0xFFAB32]
             sign = 1 if s < 1200 else -1
-            toadstool(place(s,165),h,red[s%3],along*(sign*.11)-out*.09)
+            door = cabins.get((k,s))
+            if door:
+                center = place(s,183,0)
+                cottage(scene,center,-along,-out,h,door)
+                toadstool(center,h,scarlet[s%3],X*0,house=True)
+            else:
+                toadstool(place(s,165),h,scarlet[s%3],along*(sign*.11)-out*.09)
             toadstool(place(s-h*.63*sign,112),h*.61,orange[s%2],-along*(sign*.19))
             for j in range(3):
                 size = h*(.75-.11*j)
                 scene.bead(sun[j],place(s+(j-1)*143,378-32*j,39),
-                           (size,size*.85,size*.79),6,4)
+                           (size,size*.85,size*.79),6,3)
         for i in range(18):
             s = (i+uniform(.1,.87))*length/18
-            grasses(place(s,uniform(139,255)),uniform(90,170))
+            # Keep the doors clear of the long blades.
+            for doorSide, doorX in cabins:
+                if k == doorSide and abs(s-doorX)<86:
+                    s = doorX + (96 if s>doorX else -96)
+            depth = uniform(139,255)
+            if k==1 and 966<s<1340:
+                depth += 160
+            grasses(place(s,depth),uniform(90,170))
         for fraction in ((.24,.46,.91),(.089,.49,.93),(.27,.62,.75),(.055,.37,.58))[k]:
             s = fraction*length
             fern(place(s,226),uniform(142,191))
             for j in range(2):
                 size = uniform(46,102)
                 scene.bead(pick([0x847563,0xA29B81,0xA08A6F]),place(s+165+j*72,202-j*72,-12),
-                           (size,size*.83,size*.67),7,3)
+                           (size,size*.83,size*.67),6,3)
         for fraction in ((.34,.83),(.2,.62),(.16,.79),(.481,.887))[k]:
             s = fraction*length
             color = pick([0xF494C1,0xF7BE52,0x909AFA])
@@ -265,6 +313,8 @@ def border():
 bank()
 grove()
 border()
+courier(scene,Vector((3862,1172,0)),-Y,-X)
+pillar_box(scene,Vector((3803,988,0)),-Y,-X)
 # Leave a margin for the projection of the south edge at race camera pitch.
 for vertices, _ in scene.batches():
     for v in vertices:
