@@ -254,6 +254,45 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
   assert.equal(copy.onBeforeRender,T.Object3D.prototype.onBeforeRender);
 }
 
+// The packed position starts inside a strided record. Surrounding words
+// and the prefix of the underlying buffer must never enter the bounds.
+for (const normalized of [false,true]) {
+  const unit=65535/15;
+  const data=new Uint16Array(3+6*5).fill(65535).subarray(3);
+  const points=[[0,0,1],[0,2,1],[2,1,0],[10,0,1],[10,2,1],[8,1,2]];
+  points.forEach((xyz,i)=>data.set(xyz.map(v=>v*unit),5*i+1));
+  const positions=new T.InterleavedBufferAttribute(new T.InterleavedBuffer(data,5),3,1,normalized);
+  const geometry=new T.BufferGeometry().setAttribute('position',positions);
+  geometry.setIndex([...Array(64).fill([0,1,2]),...Array(64).fill([3,4,5])].flat());
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const mesh=new T.Mesh(geometry);
+  mesh.position.set(-5,-1,-6);
+  mesh.scale.setScalar(normalized ? 15 : 1/unit);
+  let reads=0;
+  const getX=positions.getX.bind(positions);
+  positions.getX=i=>{ reads++;return getX(i); };
+  tightenTrackBounds(mesh,true);
+  assert.equal(reads,normalized ? geometry.index.count : 0,'only normalised coordinates need conversion');
+  const boxes=[];
+  mesh.intersectsFrustum({intersectsSphere:()=>true,intersectsBox:box=>{
+    boxes.push(box);
+    return boxes.length===1;
+  }});
+  assert.equal(boxes.length,3);
+  for (const [side,x] of [-4,4].entries()) {
+    const box=boxes[side+1];
+    const expected=new T.Box3(new T.Vector3(x-1,-1,-6+side),new T.Vector3(x+1,1,-5+side)).expandByScalar(.001);
+    assert(box.min.distanceTo(expected.min)<1e-10 && box.max.distanceTo(expected.max)<1e-10);
+    const camera=light.clone();
+    camera.position.x=x;
+    assert(mesh.intersectsFrustum(volume(camera)));
+    mesh.onBeforeRender(null,room,camera);
+    assert.deepEqual(geometry.drawRange,{start:side*192,count:192});
+    mesh.onAfterRender();
+  }
+}
+
 // Check the actual packed GLBs. Quantized coordinates and the non-uniform
 // transforms of individual instances must remain inside the culling boxes.
 const base = new URL('../public/',import.meta.url);

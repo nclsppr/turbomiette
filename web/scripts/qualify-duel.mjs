@@ -217,6 +217,12 @@ try {
   await page.locator('#pause-guidance').waitFor();
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
   assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  const readings=await page.locator('#pause-guidance .pause-reading').allTextContents();
+  assert.equal(readings.length,2);
+  for (const [i,reading] of readings.entries()) {
+    assert.ok(reading.includes('Joueur '+(i+1)+', position '),reading);
+    assert.match(reading,/tour [1-3] sur 3/);
+  }
   assert.equal(await page.locator('#panel-actions button:focus').textContent(),'Reprendre');
   await click('Reprendre');
   await page.locator('#pause').press('Space');

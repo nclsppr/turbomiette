@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
-import {gateMessage,gateStep,gripWarning,pauseGuide} from '../src/gate-cue.js';
+import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
 import {duelGap,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
@@ -240,6 +240,26 @@ assert.equal(duelGap({...noComparison,results:noComparison.results.slice(0,2)},'
 noComparison.results[1].isDNF=true;
 assert.equal(duelGap(noComparison,'fr'),null);
 
+// Match the driver's frozen progress, including time trials with no rank,
+// the second player's own lap and the time after one car has finished.
+const grid={mode:'freeLaps',duel:true,laps:3,racers:Array(4)};
+const lola={name:'Lola Pop',rank:2,lap:2,playerIndex:1};
+assert.deepEqual(pauseProgress(grid,lola,'fr'),{
+  badge:'2ᵉ · Tour 2/3',spoken:'Lola Pop, Joueur 2, position 2 sur 4, tour 2 sur 3'
+});
+assert.deepEqual(pauseProgress(grid,{...lola,finished:true},'en'),{
+  badge:'2nd',spoken:'Lola Pop, Player 2, position 2 of 4'
+});
+assert.deepEqual(pauseProgress(grid,{...lola,eliminated:true},'fr'),{
+  badge:'',spoken:'Lola Pop, Joueur 2, non classé'
+});
+assert.deepEqual(pauseProgress({mode:'special',laps:2,racers:grid.racers},{...lola,playerIndex:0},'en'),{
+  badge:'2nd · Lap 2/2',spoken:'Lola Pop, Player 1, position 2 of 4, lap 2 of 2, final lap'
+});
+assert.deepEqual(pauseProgress({mode:'timeTrial',laps:3,racers:[lola]},{...lola,playerIndex:0},'en'),{
+  badge:'Lap 2/3',spoken:'Lola Pop, Player 1, Time, lap 2 of 3'
+});
+
 // Pausing in either camera must give directions relative to the driver.
 const guides=['fr','en'].flatMap(language=>{
   const en=language==='en';
@@ -254,14 +274,14 @@ const guides=['fr','en'].flatMap(language=>{
     [-315,1,{rescueMark:{}},en?'Back on track':'Retour en piste'],
     [90,null,{falling:true},en?'Falling!':'Chute !'],
     [90,null,{recovery:.25},en?'Falling!':'Chute !'],
-    [90,null,{finished:true},en?'Finished':'Arrivé'],
-    [90,null,{eliminated:true},en?'DNF':'Abandon'],
-    [0,0,{surface:'ice',jumpHeight:0},en?'Gate 1':'Porte 1',en?'Slippery ice':'Glace, ça glisse'],
+    [90,null,{finished:true,playerIndex:1},en?'Finished':'Arrivé'],
+    [90,null,{eliminated:true,playerIndex:0},en?'DNF':'Abandon'],
+    [0,0,{surface:'ice',jumpHeight:0,mode:'special'},en?'Gate 1':'Porte 1',en?'Slippery ice':'Glace, ça glisse'],
     [45,1,{playerIndex:1,surface:'coffee',jumpHeight:.149},en?'Gate 1':'Porte 1',en?'Slippery coffee':'Café, ça glisse'],
-    [-90,6,{surface:'oil',jumpHeight:0,nextGate:0},en?'Finish':'Arrivée',en?'Slippery oil':'Huile, ça glisse'],
-    [180,4,{playerIndex:0,surface:'jam',jumpHeight:0},en?'Gate 1':'Porte 1',en?'Jam slows you down':'La confiture te ralentit'],
+    [-90,6,{surface:'oil',jumpHeight:0,nextGate:0,mode:'timeTrial'},en?'Finish':'Arrivée',en?'Slippery oil':'Huile, ça glisse'],
+    [180,4,{playerIndex:0,surface:'jam',jumpHeight:0,mode:'freeLaps'},en?'Gate 1':'Porte 1',en?'Jam slows you down':'La confiture te ralentit'],
     [90,2,{surface:'jam',jumpHeight:.15},en?'Gate 1':'Porte 1'],
-    [90,2,{surface:'snow',jumpHeight:0},en?'Gate 1':'Porte 1']
+    [90,2,{surface:'snow',jumpHeight:0,mode:'freeLaps'},en?'Gate 1':'Porte 1']
   ].map(([degrees,sector,flags,goal,warning=''])=>{
     const angle=degrees*Math.PI/180;
     const car={nextGate:1,heading:angle/2,guideHeading:-angle/2,...flags};
@@ -271,7 +291,13 @@ const guides=['fr','en'].flatMap(language=>{
     const badge=warning ? (car.surface==='jam' ? (en?'Sticky':'Ça colle') : (en?'Slippery':'Ça glisse')) : '';
     assert.equal(tr(gripWarning(car,gateStep(car))?.badge ?? '',language),badge);
     assert.deepEqual(pauseGuide(car,playerIndex!=null,language),{player,goal,sector,direction,warning});
+    const mode=car.mode ?? 'championship';
+    const state={mode,duel:playerIndex!=null,laps:mode==='special'?2:3,racers:mode==='timeTrial'?[car]:grid.racers};
+    const driver={...car,name:lola.name,playerIndex:playerIndex??0,rank:mode==='timeTrial'?1:2,lap:2};
+    const progress=pauseProgress(state,driver,language);
     return {playerIndex,title:gateMessage(car,gateStep(car)),angle:sector===null?null:angle,
+      name:driver.name,rank:driver.rank,count:state.racers.length,lap:driver.lap,total:state.laps,mode,
+      eliminated:!!car.eliminated,done:!!(car.finished || car.eliminated),progress:progress.badge,standing:progress.spoken,
       language,player,goal,sector,direction,warning,badge,surface:car.surface,jumpHeight:car.jumpHeight};
   });
 });

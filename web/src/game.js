@@ -159,7 +159,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   document.addEventListener('visibilitychange', visibility);
   return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, showroom: view.showroom, start, nextRound, stop, setPaused,
     // The regular HUD can trail the frozen frame by up to one 75 ms update.
-    get pausedRacers() { return paused && running ? state.racers : []; },
+    get pausedRace() { return paused && running ? state : null; },
     setCamera(value) { if (!state?.duel) view.setCamera(value); },
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },

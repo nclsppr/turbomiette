@@ -329,7 +329,8 @@ enum GarageArt {
             let angle = Double(index) * .pi / 20
             let tread = box(item, [0.035, 0.16, 0.005], [cos(angle) * (outer + 0.0005), 0.09, sin(angle) * (outer + 0.0005)],
                 0x151E29, kind: .rubber, roughness: 0.94)
-            tread.orientation = simd_quatf(angle: Float(-angle + .pi / 2), axis: [0, 1, 0]) * simd_quatf(angle: index.isMultiple(of: 2) ? 0.17 : -0.17, axis: [0, 0, 1])
+            // p mirrors the depth axis. Positive yaw keeps each block tangent to the sidewall.
+            tread.orientation = simd_quatf(angle: Float(angle + .pi / 2), axis: [0, 1, 0]) * simd_quatf(angle: index.isMultiple(of: 2) ? 0.17 : -0.17, axis: [0, 0, 1])
         }
     }
 

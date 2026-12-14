@@ -8,7 +8,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
-| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
+| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
@@ -701,6 +701,24 @@ node web/scripts/test-track-culling.mjs
 node web/scripts/test-gate-cue.mjs
 node web/scripts/test-translations.mjs --swift
 python3 scripts/test-tv-simulator.py
+```
+
+### Pause au stand dans Boucan au garage
+
+- **Suivi.** La [PR 62](https://github.com/nclsppr/turbomiette/pull/62) a passé les [quatre contrôles Web](https://github.com/nclsppr/turbomiette/actions/runs/49234230159) et les [courses publiques Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49235770612). Au début de ce chantier, la [relance sur Apple TV](https://github.com/nclsppr/turbomiette/actions/runs/49232772787) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49235770526) attendaient encore un exécuteur. Le démarrage à froid en vue aérienne reste à vérifier.
+- **Roue de secours.** La conversion de la profondeur dans [GarageArt](../Sources/TurboMiette/GarageArt.swift) inversait déjà l’axe. Une seconde inversion dans l’angle des crampons faisait dépasser certaines extrémités du pneu de 31 mm. Les quarante blocs suivent maintenant la tangente. Sur le GLB de piste, seules les transformations de ces instances changent. Le [test des pièces](../web/scripts/test-room-details.mjs) échoue sur le bloc 1 de l’ancien fichier et vérifie un débord de 5 mm au maximum dans les deux qualités du nouveau. Aucun changement des collisions, portes ni surfaces.
+- **La mécanicienne.** La [souris](../scripts/studio3d/pit_crew.py) porte des lunettes en laiton, un foulard à pois et une salopette à éclair. Les tests du GLB contrôlent le contact au sol, les manches sous la lèvre du pneu et l’ouverture de la clé. Les deux pinceaux plongent dans les couleurs et passent devant les anses. La surface bombée recouvre l’ancien fil métallique au centre de chaque pot.
+- **Budget du garage.** Les [accessoires du vélo](../scripts/studio3d/bicycle_fittings.py) rejoignent le cadre, hormis deux inserts conservés dans le lot émaillé du garage. Leurs 2 475 sommets, 2 338 faces et 10 matériaux source restent identiques. Les deux maillages conservent respectivement trois et deux lots. Le décor au sol passe de 23 772 à 23 768 triangles, le vélo de 16 794 à 20 643. Les deux exports Blender reproduisent les mêmes fichiers GLB et USDZ. Seule la lumière du garage change. Le chargement du circuit passe de 3 800 332 à 3 824 154 octets pour une enveloppe de 4 Mio. Sur les cadrages WebGL de référence du garage, la vue aérienne reste à 433 appels et la vue pilote passe de 311 à 312.
+- **Préparation des décors.** La [visibilité](../web/src/track-culling.js) lit directement les coordonnées entières entrelacées des lots compatibles. Les autres formats passent par les conversions de Three.js. À modèles constants de la PR 62, les 3 223 volumes et les 36 paires d’images WebGL et WebGPU concordent. Sur 17 passages locaux, la médiane du calcul cumulé des 141 lots des six circuits passe de 86 à 48,4 ms dans Chromium et de 109 à 56 ms dans WebKit Linux. Ces chiffres concernent cette seule étape du chargement.
+- **Lecture à l’arrêt.** La pause reprend la place et le tour de chaque pilote au moment précis de l’arrêt, même avec deux Lola. Le contre-la-montre omet la place et les pilotes arrivés ou retirés n’ont plus de tour à parcourir. Les 44 scénarios bilingues concordent entre Swift et Web. Essais locaux de 320 à 1 280 pixels sur le café en duel et la glace en solo. Les 168 tests Swift et 69 scénarios Python passent sous Linux. Le rendu Apple, la lecture VoiceOver et les commandes sur appareil restent à contrôler.
+
+```sh
+node scripts/studio3d/inspect.mjs mecano bandana petiteCle piloteGarage salopette relais derapage toupie spirale service gouache abricot cobalt pinceaux nuancier
+node web/scripts/test-room-details.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
 ```
 
 ## Reproduire les exports

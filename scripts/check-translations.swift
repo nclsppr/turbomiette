@@ -26,6 +26,9 @@ struct CheckTranslations {
             let playerIndex, sector: Int?
             let angle: Double?
             let title, language, player, goal, direction, warning, badge: String
+            let name, mode, progress, standing: String
+            let rank, count, lap, total: Int
+            let eliminated, done: Bool
             let surface: String?
             let jumpHeight: Double?
         }
@@ -80,11 +83,16 @@ struct CheckTranslations {
             let translate: (String) -> String = { item.language == "en" ? translations.english($0) : $0 }
             let warning = GripWarning(surface: item.surface ?? "", jumpHeight: item.jumpHeight ?? 0, translate: translate)
             precondition((warning?.badge ?? "") == item.badge)
+            let place = RacePlace(name: item.name, playerIndex: item.playerIndex ?? 0, rank: item.rank, count: item.count,
+                                  trial: item.mode == "timeTrial", eliminated: item.eliminated, translate: translate)
+            let lap = RaceLap(number: item.lap, total: item.total, free: item.mode == "freeLaps" && item.playerIndex == nil,
+                              done: item.done, translate: translate)
             let guide = PauseGuide(playerIndex: item.playerIndex, title: item.title, angle: item.angle,
-                                   warning: warning, translate: translate)
+                                   warning: warning, place: place, lap: lap, translate: translate)
+            precondition(guide.progress == item.progress, guide.progress)
             precondition(guide.warning == item.warning)
             precondition(guide.playerIndex == item.playerIndex && guide.player == item.player && guide.goal == item.goal)
-            precondition(guide.spoken == [item.player, item.goal, item.direction, item.warning].filter { !$0.isEmpty }.joined(separator: ", "))
+            precondition(guide.spoken == [item.standing, item.warning, item.goal, item.direction].filter { !$0.isEmpty }.joined(separator: ", "))
             precondition(guide.sector == item.sector && guide.direction == item.direction)
         }
         for item in fixtures.starts {

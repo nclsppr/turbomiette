@@ -1,4 +1,6 @@
 import {tr} from './i18n.js';
+import {raceLap} from './race-lap.js';
+import {racePlace} from './race-place.js';
 
 // A missed gate is still owed until Core registers a forward crossing.
 // The return flag changes the instruction, never the lap or checkpoint count.
@@ -54,21 +56,54 @@ export function pauseGuide(car,duel,language) {
   return {player,goal,sector,direction:tr(turns[sector],language),warning};
 }
 
-export function pauseGuidance(racers) {
+// Read the exact paused frame, not the last (throttled) HUD update.
+// A driver who has finished can still be waiting for the other player.
+export function pauseProgress(state,car,language) {
+  const place=racePlace(car,state.racers.length,state.mode==='timeTrial',language);
+  const lap=raceLap(car.lap,state.laps,state.mode==='freeLaps' && !state.duel,car.finished || car.eliminated,language);
+  const badge=[place.rank==null ? '' : place.badge,lap.spoken ? lap.badge : ''].filter(Boolean).join(' · ');
+  const spoken=[place.spoken,lap.spoken].filter(Boolean).join(', ');
+  return {badge,spoken};
+}
+
+export function pauseGuidance(state) {
   const group=document.createElement('div');
   group.id='pause-guidance';
   const caption=document.createElement('h3');
   caption.textContent=tr('Guidage au volant');
   group.append(caption);
-  const drivers=racers.filter(car=>car.playerIndex!=null);
+  const drivers=state.racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
     const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1);
+    const progress=pauseProgress(state,car);
     const row=document.createElement('div');
+    const summary=document.createElement('div');
+    summary.className='pause-progress';
     if (player) {
       const seat=document.createElement('b');
+      seat.setAttribute('aria-hidden','true');
       seat.textContent=player;
-      row.append(seat);
+      summary.append(seat);
     }
+    if (progress.badge) {
+      const badge=document.createElement('small');
+      badge.setAttribute('aria-hidden','true');
+      badge.textContent=progress.badge;
+      summary.append(badge);
+    }
+    // The full reading names the driver and seat once, even for two
+    // identical cars. Leave the arrows and the fraction out of speech.
+    const reading=document.createElement('span');
+    reading.className='pause-reading';
+    reading.textContent=progress.spoken;
+    summary.append(reading);
+    if (warning) {
+      const detail=document.createElement('span');
+      detail.className='grip-detail';
+      detail.textContent=warning;
+      summary.append(detail);
+    }
+    row.append(summary);
     const target=document.createElement('span');
     target.textContent=goal;
     row.append(target);
@@ -79,12 +114,6 @@ export function pauseGuidance(racers) {
       arrow.style.transform='rotate('+sector*45+'deg)';
       turn.append(arrow,direction);
       row.append(turn);
-    }
-    if (warning) {
-      const detail=document.createElement('span');
-      detail.className='grip-detail';
-      detail.textContent=warning;
-      row.append(detail);
     }
     group.append(row);
   }

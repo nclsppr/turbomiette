@@ -560,7 +560,7 @@ function showPause() {
   } else {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
-    if (engine.pausedRacers.length) content.push(pauseGuidance(engine.pausedRacers));
+    if (engine.pausedRace) content.push(pauseGuidance(engine.pausedRace));
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);

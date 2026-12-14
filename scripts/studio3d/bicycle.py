@@ -1,7 +1,7 @@
 """Finishes for the two fixed garage wheels. Dimensions in millimetres.
 
-GarageArt owns the tyre cores, radial spokes and frame. garage-details adds
-the reflectors, bottle and chain. Use the same two axle centres for this pass.
+GarageArt owns the tyre cores, radial spokes and frame. Only the two enamel
+inserts remain in garage-details to avoid opening a third material batch.
 """
 import json
 from math import cos, sin, pi
@@ -12,6 +12,7 @@ from mathutils import Vector
 here = Path(__file__).parent
 sys.path.insert(0, str(here))
 from outdoor_mesh import Set, Z, angles, ring
+from bicycle_fittings import add_fittings
 
 bike = Set('bicycle')
 layout = {p['id']: p for p in json.loads((here/'placements.json').read_text())['garage-workshop']}
@@ -127,7 +128,7 @@ def fork():
 
 
 def drivetrain():
-    # Finish both sprockets within the chain loops from garage-details.
+    # Finish both sprockets within the chain loops.
     hub = rear + out*40
     bike.lathe(steel, hub, [(34,5),(33,8),(28,9),(26,7),(12,7),(12,12)], 20, out)
     bike.lathe(brass, hub, [(14,9),(14,17),(11,20),(0,20)], 6, out)
@@ -175,8 +176,7 @@ def saddle():
 
 
 def cockpit():
-    # The bell and cable are part of garage-details. Join a bent lever to the
-    # cable and wrap the grips without extending the handlebar into the wall.
+    # Join the lever to the cable and wrap the grips clear of the wall.
     bar = rear + forward*860 + Z*640
     bike.lathe(rubber, bar, [(0,22),(19,26),(19,74),(16,84),(0,84)], 14, -out)
     for axis, start, end in ((out,158,240), (-out,20,80)):
@@ -203,4 +203,5 @@ cockpit()
 for vertices, _ in bike.batches():
     for p in vertices:
         p.z = max(0, p.z)
+add_fittings(bike, layout)
 bike.save()

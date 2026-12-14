@@ -1247,7 +1247,8 @@ struct RaceScreen: View {
             let prompt = gatePrompt(for: driver, camera: .cockpit)
             let title = prompt?.title ?? (driver.isEliminated ? "Abandon" : "Arrivé")
             return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
-                              title: title, angle: prompt?.angle, warning: prompt?.warning, translate: L)
+                              title: title, angle: prompt?.angle, warning: prompt?.warning,
+                              place: racePlace(for: driver), lap: raceLap(for: driver), translate: L)
         }
     }
 
@@ -1265,17 +1266,26 @@ struct RaceScreen: View {
                 VStack(spacing: 1) {
                     HStack(spacing: compact ? 5 : 9) {
                         if !guide.player.isEmpty {
-                            Text(guide.player).foregroundStyle(guide.playerIndex == 0 ? Palette.cyan : Palette.mint)
+                            Text(compact ? L(guide.playerIndex == 0 ? "J1" : "J2") : guide.player)
+                                .foregroundStyle(guide.playerIndex == 0 ? Palette.cyan : Palette.mint)
                         }
+                        if !guide.progress.isEmpty {
+                            Text(guide.progress).monospacedDigit().foregroundStyle(Palette.paper)
+                                .padding(.horizontal, size * 0.35).padding(.vertical, 1)
+                                .background(Color(hex: 0x283E77), in: RoundedRectangle(cornerRadius: size * 0.3))
+                        }
+                        if !guide.warning.isEmpty {
+                            Text(guide.warning).foregroundStyle(Color(hex: 0xFFBF68)).lineLimit(2)
+                        }
+                    }
+                    .font(.system(size: size * 0.9, weight: .bold, design: .rounded))
+                    HStack(spacing: compact ? 5 : 9) {
                         Text(guide.goal)
                         if let sector = guide.sector {
                             Image(systemName: "arrow.up").rotationEffect(.degrees(Double(sector) * 45))
                                 .foregroundStyle(Palette.yellow)
                             Text(guide.direction).foregroundStyle(Palette.yellow)
                         }
-                    }
-                    if !guide.warning.isEmpty {
-                        Text(guide.warning).foregroundStyle(Color(hex: 0xFFBF68))
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.8)
@@ -1305,11 +1315,10 @@ struct RaceScreen: View {
     /// Keep resume and exit reachable on a 320-point-tall landscape display.
     private var compactPause: some View {
         let guides = pauseGuides
-        let hasWarning = guides.contains { !$0.warning.isEmpty }
         return ZStack {
             Palette.ink.opacity(0.65).ignoresSafeArea()
             HStack(spacing: 18) {
-                VStack(spacing: hasWarning ? 5 : 9) {
+                VStack(spacing: 5) {
                     Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café."))
                         .font(.system(.title2, design: .rounded).weight(.black))
                     if let reason = session.interruption { Text(L(reason)).font(.caption) }
