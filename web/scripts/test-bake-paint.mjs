@@ -4,6 +4,7 @@ import {readFile, readdir} from 'node:fs/promises';
 import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {bakePaint, compactPrimitives, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
@@ -131,6 +132,54 @@ function checkPacked(parts) {
     }
   }
 }
+// More than a full cache of distinct rounded blocks. The scratch arrays
+// can be recycled, but previously returned faces must never be overwritten.
+{
+  const root=await model('models/tracks/breakfast.glb');
+  const original=new Map(), positions=new Set(), wide=new Set();
+  root.traverse(({geometry:g})=>{ if (g?.index) original.set(g,g.index.array); });
+  const simplify=MeshoptSimplifier.simplify;
+  let parts;
+  try {
+    MeshoptSimplifier.simplify=(indices,coords,...options)=>{
+      assert(indices instanceof Uint32Array,'avoid implicit widening for every part');
+      positions.add(coords.buffer);
+      wide.add(indices.buffer);
+      return simplify(indices,coords,...options);
+    };
+    parts=await simplifyModel(root,false);
+  } finally {
+    MeshoptSimplifier.simplify=simplify;
+  }
+  assert(parts.length>24 && positions.size<parts.length/2 && wide.size<=2,
+    'reuse buffers for mixed sphere and block sizes');
+  for (const g of parts) {
+    const p=g.attributes.position, src=original.get(g);
+    const coords=new Float32Array(p.count*3);
+    for (let j=0;j<p.count;j++) {
+      coords[3*j]=p.getX(j);
+      coords[3*j+1]=p.getY(j);
+      coords[3*j+2]=p.getZ(j);
+    }
+    const [expected]=simplify(src,coords,3,3*(src.length===5240*3?1152:512),.002);
+    assert.deepEqual(g.index.array,expected,'faces changed after recycling a buffer');
+  }
+
+  // Reusing a template must preserve the index width of the source.
+  const last=parts.at(-1), group=new T.Group();
+  for (const Index of [Uint16Array,Uint32Array,Uint16Array]) {
+    const copy=new T.BufferGeometry();
+    copy.setAttribute('position',last.attributes.position);
+    copy.setIndex(new T.BufferAttribute(new Index(original.get(last)),1));
+    group.add(new T.Mesh(copy));
+  }
+  const [first,middle,third]=await simplifyModel(group,false);
+  assert.equal(first.index.array,last.index.array,'warm cache miss');
+  assert.equal(third.index.array,first.index.array,'cache entry replaced by a different index width');
+  assert.deepEqual(middle.index.array,new Uint32Array(first.index.array));
+  console.log('Simplifier inputs',{parts:parts.length,positionBuffers:positions.size,indexBuffers:wide.size});
+}
+
 const tracks=(await readdir(new URL('../public/models/tracks/',import.meta.url))).filter(f=>f.endsWith('.glb'));
 assert(tracks.length>=6);
 for(const light of [false,true]) {
