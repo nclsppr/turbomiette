@@ -44,14 +44,14 @@ for i in range(10):
     strand = list(outline(z))
     inner = list(outline(z,-4))
     scene.cord(rush[i%5],[p+(p-inner[j])*(-1)**(j+i) for j,p in enumerate(strand)],
-               (11.4,6),6,closed=True)
+               (11.4,6),5,closed=True)
 # Each upright is straight. Two rings suffice between the rims.
 for j in range(0,56,2):
     scene.cord(willow if j%6 else rush[1],
                [list(outline(z,4))[j] for z in (7,219)],
-               (7,10),6,normal=list(outline(0,1))[j]-list(outline(0))[j])
+               (7,10),5,normal=list(outline(0,1))[j]-list(outline(0))[j])
 for z,r,mat in [(9,9,mahogany),(17,5,willow),(209,7,mahogany),(220,11,rush[2])]:
-    scene.cord(mat,list(outline(z,3)),r,7,closed=True)
+    scene.cord(mat,list(outline(z,3)),r,4 if r<8 else 5,closed=True)
 
 # Gingham follows the folds of a tucked cloth, including its hanging edge.
 def cloth(i,j):
@@ -76,8 +76,8 @@ scene.cord(linen,[cloth(i,-13) for i in range(-9,-1)],2.3,5,normal=Y)
 
 # Triple bent canes, with rolled leather anchor straps on the two faces.
 for dx,r,color in [(-9,6.8,rush[1]),(9,6.8,rush[1]),(0,8.5,willow)]:
-    path = [(dx,174*cos(i*pi/32),212+232*sin(i*pi/32)) for i in range(33)]
-    scene.cord(color,path,r,7,X)
+    path = [(dx,174*cos(i*pi/24),212+232*sin(i*pi/24)) for i in range(25)]
+    scene.cord(color,path,r,6,X)
 for side in (-1,1):
     scene.cord(mahogany,[(0,side*(175+z*.048),z) for z in (114,158,203,220,239)],
                (17,5),8,X)
@@ -234,13 +234,13 @@ apple((103,74,210),0x95BE32,1,1.7)
 for i, (x,y,z) in enumerate([(-91,86,191),(-59,87,192),(-33,100,191),(-59,118,191),
                             (-90,118,194),(-79,57,195),(-48,56,195),(-100,55,195),
                             (-87,104,219),(-55,103,218),(-71,74,220),(-40,77,217)]):
-    scene.bead(([0x563365,0x713567,0x453055][i%3],.38,0),(x,y,z),(17,17,18),9,6)
+    scene.bead(([0x563365,0x713567,0x453055][i%3],.38,0),(x,y,z),(17,17,18),7,5)
 scene.cord(0x60832A,[(-72,85,220),(-80,91,251),(-101,82,261)],2.5,6,X)
 
 # Two ripe cherries still joined at the stalk.
-for x,y in [(-150,-65),(-183,-78)]:
-    scene.bead((0xB42847,.32,0),(x,y,196),(19,19,19),12,7)
-    scene.cord(0x60832A,[(x,y,207),(x+3,y+1,229),(-167,-67,253)],1.9,6,X)
+for x,y in [(156,62),(189,81)]:
+    scene.bead((0xB42847,.32,0),(x,y,196),(19,19,19),10,6)
+    scene.cord(0x60832A,[(x,y,207),(x+3,y+1,229),(167,71,253)],1.9,6,X)
 
 # A diagonally packed baguette with actual relief under the floury slashes.
 origin = Vector((43,2,222))
@@ -277,7 +277,7 @@ scene.lathe(wine,base,[(0,177),(39,178),(40,182),(40,187),(38,192),(0,193)],28)
 scene.lathe(silver,base,[(0,190),(39,190),(41,192),(41,232),(39,238),(35,241),
                         (30,242),(27,240),(0,240)],28)
 for r,z,mat in [(46,57,brass),(46,68,brass),(46,161,brass),(41,197,mahogany)]:
-    scene.cord(mat,ring(Vector(base)+Z*z,X*r,Y*r,28),1.6,6,closed=True)
+    scene.cord(mat,ring(Vector(base)+Z*z,X*r,Y*r,24),1.6,5,closed=True)
 
 
 def daisy(point, length, width, petal_height, center_height):
@@ -308,6 +308,8 @@ for i in range(4):
 # The enamel cap sits inside the rolled steel lip.
 patch(cap,teal,ellipse(0,0,28,28,count=28),240.5)
 daisy(cap,10,6,241.1,242)
+
+runpy.run_path(str(Path(__file__).with_name("squirrel.py")))["stitch"](scene, kit)
 
 # Keep the hamper, including the raised patches, inside the original Core box.
 # One game unit is 1.25 mm in this set.
