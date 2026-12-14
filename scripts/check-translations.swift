@@ -22,6 +22,12 @@ struct CheckTranslations {
             let spoken: String?
         }
         let starts: [Start]
+        struct Finish: Decodable {
+            let isDNF: Bool
+            let seconds: Double?
+            let language, title, spoken: String
+        }
+        let finishes: [Finish]
         struct Lap: Decodable {
             let number, total: Int
             let free, done, final: Bool
@@ -61,6 +67,12 @@ struct CheckTranslations {
             }
             precondition(signal?.lights == item.lights && signal?.spoken == item.spoken)
         }
+        for item in fixtures.finishes {
+            let finish = RaceFinish(isDNF: item.isDNF, time: item.seconds, language: item.language) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(finish.title == item.title && finish.spoken == item.spoken, finish.spoken)
+        }
         for item in fixtures.laps {
             let lap = RaceLap(number: item.number, total: item.total, free: item.free, done: item.done) {
                 item.language == "en" ? translations.english($0) : $0
@@ -81,6 +93,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }

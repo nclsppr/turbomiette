@@ -85,12 +85,12 @@
     "triangles": 8956
   },
   "fir.glb": {
-    "web": "d7dde8d7d0a4cc48d390645eb71653e3f38f2b75bf0ff3a5280a6d1d83d8c4d9",
-    "apple": "1fe4209c014e2fbbffbf31f8b47a9a26cd02fc9ececec437ff0d192a1446cfc3",
+    "web": "2b5efa25c378aea1fbbf87721019142b1cc65227833c9c24660e22501dd5f587",
+    "apple": "2ee6d6ae9bbd3d8cfa7aaadb93f086dc8631224a8e703e730f15804a262fe1d5",
     "pivots": [
       "Body"
     ],
-    "triangles": 23706
+    "triangles": 23460
   },
   "forest-color.jpg": {
     "web": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220",
@@ -397,8 +397,8 @@
     "triangles": 23893
   },
   "winter-edge.glb": {
-    "web": "2d98a0e385bda4028a062501d05d2471b29ad3e7cb29a19133f7e2b3c1909abd",
-    "apple": "c33a5662a1c3879acc3cab8a3fe78a5e353336d36776141fac03e2d187429a6e",
+    "web": "093233f5313a007b2a3a4d801a9a1eb5c16b80799431a575f6b22f86a3508b3e",
+    "apple": "72fcecef6efb77c866e6b752cc8c0fd193462626f0137af63bcf5b1ad204f4db",
     "pivots": [
       "Body",
       "LiveLightsA",
@@ -406,7 +406,7 @@
       "LiveMitten",
       "LiveRabbit"
     ],
-    "triangles": 23743
+    "triangles": 23703
   },
   "workshop-walls.glb": {
     "web": "5aed284f26c3ab7ee340690560ab03cb481fcfc552890d4d46ef05bc61441e88",

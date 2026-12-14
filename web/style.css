@@ -68,14 +68,18 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   background-image:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%);
   background-repeat:repeat-y; background-size:.58em .58em;
 }
-#signal-reading:not(.launch),.gate-seat,.gap-description,.place-description,.lap-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.next-gate:is([data-step=fall],[data-step=land],[data-step=return],[data-step=cross]) {
+#signal-reading:not(.launch),.gate-reading,.gap-description,.place-description,.lap-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.next-gate:is([data-step=fall],[data-step=land],[data-step=return],[data-step=cross],[data-step=finished],[data-step=dnf]) {
   padding:.2em .55em .2em .28em; border-radius:.5em; font-weight:800;
   box-shadow:inset 0 -2px #07143025; line-height:1.1;
 }
 /* Match the red and turquoise rescue rings. Text and arrow shape carry
    the same information without colour, fading or flashing. */
 #race .next-gate[data-step=fall] { color:#fff8e2; background:#b61947; }
+#race .next-gate[data-step=finished] { color:#071430; background:#b8ed27; }
+#race .next-gate[data-step=dnf] { color:#071430; background:#ffb981; }
+#race .next-gate:is([data-step=finished],[data-step=dnf]) svg { width:1em; height:1em; }
+#race .timing:has(.next-gate:is([data-step=finished],[data-step=dnf])) + .boost-meter { display:none; }
 #race .next-gate[data-step=return] { color:#091443; background:#ffe43b; }
 #race .next-gate:is([data-step=land],[data-step=cross]) { color:#071430; background:#66f5e9; }
 .next-gate:is([data-step=return],[data-step=cross],[data-step=land]) svg {
@@ -258,6 +262,8 @@ dialog:has(.race-podium) #panel-actions {
 @media (max-width: 700px) {
   #race[data-duel=true] .timing { padding: 4px 6px; gap: 3px 5px; }
   #race[data-duel=true] .timing .next-gate { gap: 2px; }
+  /* On a shared phone keep the official time on the same line as its badge. */
+  #race[data-duel=true] .timing:has(.next-gate:is([data-step=finished],[data-step=dnf])) .lap-badge { display:none; }
   #race[data-duel=true] .race-actions button { padding: 5px; }
   #race[data-duel=true] .boost-meter { grid-template-columns: 22px 74px 1fr 37px; }
   #race[data-duel=true] .boost-title { display: none; }

@@ -37,6 +37,7 @@ struct RacePodium: View {
                 let name = result.driver.name + (player.map { " · J\($0 + 1)" } ?? "")
                 let place = result.rank.map { "position \($0)" } ?? "non classé"
                 let time = RaceTimeText.format(result.finishTime)
+                let finish = RaceFinish(isDNF: result.isDNF, time: result.finishTime)
                 let gold = result.rank == 1 && medal != nil
                 HStack(spacing: compact ? 5 : 8) {
                     Text(L(result.rank.map(String.init) ?? "—"))
@@ -58,7 +59,7 @@ struct RacePodium: View {
                     Text(L(name)).lineLimit(1).minimumScaleFactor(0.7)
                         .font(.system(compact ? .caption : .body, design: .rounded).bold())
                     Spacer(minLength: 3)
-                    Text(L(result.isDNF ? "Abandon" : time))
+                    Text(verbatim: result.isDNF ? finish.title : time)
                         .font(.system(compact ? .caption : .subheadline, design: .rounded).monospacedDigit())
                 }
                 .foregroundStyle(gold ? Palette.yellow : Palette.paper)
@@ -66,7 +67,8 @@ struct RacePodium: View {
                 .background(gold ? Palette.electric : Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(gold ? Palette.yellow : Palette.paper.opacity(0.14)))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L([result.driver.name, player.map { "joueur \($0 + 1)" }, place, medal?.name, time]
+                .accessibilityLabel(L([result.driver.name, player.map { "joueur \($0 + 1)" }, place, medal?.name,
+                                      finish.spoken, result.isDNF ? "—" : nil]
                     .compactMap { $0 }.joined(separator: ", ")))
                 .accessibilityIdentifier("result-row-\(result.racerID)")
             }

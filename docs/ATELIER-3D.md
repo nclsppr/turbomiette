@@ -11,7 +11,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -625,6 +625,26 @@ Sur la version de la PR 55, le [test de la leçon sous iOS 27.2](https://github.
 Le [script de contrôle](../scripts/check-ios-journey.py) peut rejouer la leçon entière une seule fois sur un simulateur neuf. Il exige une seule erreur, un rapport Metal 102 du même processus identifié dans le résultat Xcode local et la disparition du libellé de l’étape 2 au retour en portrait. L’arrêt doit survenir entre l’envoi du geste inclus et la première recherche après rotation exclue. Le calcul soustrait les dates avant la conversion en secondes pour respecter cette limite à la microseconde près. Un blocage sans ces preuves ou un nouvel échec reste bloquant. Les deux diagnostics filtrés sont conservés.
 
 Les [38 tests du script iOS](../scripts/test-ios-journey.py) passent en UTC, à Paris et à Los Angeles avec une horloge simulée pour les scénarios chronométrés. La reprise reste à vérifier sous Xcode.
+
+### Un sapin gourmand et le chrono à l’arrivée
+
+La [PR 58](https://github.com/nclsppr/turbomiette/pull/58) a passé la [publication](https://github.com/nclsppr/turbomiette/actions/runs/49200412243) et les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49201884000). Les [deux vues de la cuisine](https://github.com/nclsppr/turbomiette/actions/runs/49199152173/job/151352307527) ont été capturées sur le simulateur tvOS 27.2. La compilation pour la cible Apple TV a également réussi. La [course Safari de la PR 57](https://github.com/nclsppr/turbomiette/actions/runs/49198883462) couvre les changements de jeu précédents.
+
+- **Mon beau dérapage et Étoile polaire.** Une [étoile à deux visages](../scripts/studio3d/fir_sweets.py) coiffe le sapin à 1,42 m. Deux bonshommes de pain d’épices et quatre sucres d’orge sont suspendus entre les lampes existantes. Les pointes des aiguilles sont plus claires, la neige épouse le bord des branches et le vent décale les bourrelets de neige sur les [22 sapins alentour](../scripts/studio3d/winter_edge.py). Seul l’atlas de lumière du jardin change.
+- **Modèles.** Les [contrôles après décodage](../web/scripts/check-model-uv.mjs) mesurent la hauteur, le dégagement sous les branches, les deux faces de l’étoile et les six friandises. Deux exports indépendants donnent des GLB et USDZ identiques à l’octet près pour chaque format. Le grand sapin passe de 23 706 à 23 460 triangles et la lisière de 23 743 à 23 703, avec respectivement quatre et sept lots de dessin. Les 24 boules gardent leur peinture. Les deux GLB réunis augmentent de 10 636 octets.
+- **Arrivée.** Sur le [Web](../web/src/race-finish.js), le pilote qui passe la ligne voit immédiatement le temps du podium, au centième. Le chrono du second joueur continue. Une coche ou une croix différencie arrivée et abandon. Les [annonces Apple](../Sources/TurboMiette/GameSession.swift) regroupent deux arrivées simultanées. Les tests de lecture comparent neuf cas en français et en anglais et les mesures de mise en page couvrent 444 configurations sous Chromium et WebKit Linux.
+- **Mémoire Web.** La [préparation des peintures](../web/src/studio-models.js) écrit directement dans les tableaux typés. Sur les huit équipages Studio sans kit, le cumul des tables temporaires de réindexation passe de 720 020 à 229 108 octets au départ en qualité légère et de 2 506 776 à 176 244 octets au garage. Les positions, normales, teintes et indices concordent octet par octet. Ces chiffres excluent les textures et les autres allocations du jeu.
+- **Roues.** Deux finitions peuvent partager une suite de matrices uniquement si elles utilisent les mêmes pivots et transformations dans le même ordre, sur un seul bolide. Sur 240 pas pour chacun des neuf tracés et des six duels, les 14 400 poses par qualité conservent les mêmes matrices. Les écritures passent de 364 000 à 229 900 en qualité haute et de 89 400 à 44 700 en légère. Ces mesures portent sur le travail du processeur.
+- **Sur appareil.** Vérifier au prochain essai le contraste de l’arrivée en duel à distance sur Apple TV, la lecture des durées avec VoiceOver et la fluidité dans le jardin en vue pilote avec une manette et la Siri Remote.
+
+```sh
+node scripts/studio3d/inspect.mjs frimousse polaris nordique etoile sapin biscuitMenthe papillon rouge doubleSucre givre menthe canne orge bosquet branches
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-bake-paint.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
+```
 
 ## Reproduire les exports
 

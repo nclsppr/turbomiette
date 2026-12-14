@@ -86,6 +86,28 @@ struct RacePlace {
     }
 }
 
+/// Keep hundredths consistent with RaceTimeText and spell out the units
+/// so a screen reader never interprets a duration as a time of day.
+struct RaceFinish {
+    let title: String
+    let spoken: String
+
+    init(isDNF: Bool, time: Double?, language: String, translate: (String) -> String) {
+        title = translate(isDNF ? "Abandon" : "Arrivé")
+        guard !isDNF, let time, time >= 0, let ticks = Int(exactly: (time * 100).rounded(.down)) else {
+            spoken = isDNF ? translate("Course non terminée") : title
+            return
+        }
+        let minutes = ticks / 6000
+        let part = ticks % 6000
+        let singular = language == "en" ? part == 100 : part < 200
+        let number = String(part / 100) + (language == "en" ? "." : ",") + String(format: "%02d", part % 100)
+        let prefix = minutes == 0 ? "" : String(minutes) + (minutes == 1 ? " minute" : " minutes")
+        let tail = minutes > 0 && part == 0 ? "" : number + " " + translate(singular ? "seconde" : "secondes")
+        spoken = [translate("arrivé en"), prefix, tail].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
 /// A two-lap special reaches the flag one lap earlier than an ordinary race.
 /// Once the result is in, the driver's finish or DNF replaces the lap reading.
 struct RaceLap {
@@ -191,6 +213,12 @@ private final class GameLanguage {
 @MainActor
 func L(_ source: String) -> String {
     GameLanguage.shared.text(source)
+}
+
+extension RaceFinish {
+    @MainActor init(isDNF: Bool, time: Double?) {
+        self.init(isDNF: isDNF, time: time, language: GameLanguage.shared.code, translate: L)
+    }
 }
 
 extension TrialGap {

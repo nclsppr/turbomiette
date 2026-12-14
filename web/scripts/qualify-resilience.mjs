@@ -30,8 +30,8 @@ async function hold(pattern) {
   }, {times:1});
   return {requested:page.waitForRequest(pattern), release:response.resolve};
 }
-// The clock is rounded down to tenths. The finish can change only the
-// gate label, then the official time stays frozen during the AI grace period.
+// The live clock uses tenths. The crossing switches to the same hundredths
+// as the podium, frozen while the other cars finish.
 function watchFinish() {
   const gate = document.querySelector('#hud-gate');
   const rank = document.querySelector('#hud-rank');
@@ -134,7 +134,11 @@ try {
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
   const places = await page.evaluate(() => [...window.afterFinish]);
   assert.equal(places.length, 1, JSON.stringify(places));
-  assert.match(places[0], /^1ᵉʳ 0:36\.2$/);
+  assert.equal(places[0], '1ᵉʳ 0:36.27');
+  assert.equal(await page.locator('.race-podium li:first-child .podium-time').textContent(),'0:36.27');
+  assert.equal(await page.locator('#first-hud .gate-reading').textContent(),'arrivé en 36,27 secondes');
+  assert.equal(await page.locator('#hud-time').getAttribute('aria-hidden'),'true');
+  assert.ok(await page.locator('#first-hud .boost-meter').isHidden());
   console.log('Official rank and clock unchanged until the podium', places[0]);
   const summary = page.getByText('Revoir mon arrivée',{exact:true});
   await summary.click();
@@ -201,6 +205,8 @@ try {
   assert.ok(await grid.isHidden());
   assert.equal(await announcement.textContent(),'');
   assert.ok(await page.locator('#hud-time').isVisible());
+  assert.equal(await page.locator('#hud-time').getAttribute('aria-hidden'),null);
+  assert.ok(await page.locator('#first-hud .boost-meter').isVisible());
   if (disconnectAtPodium) await page.getByText(/Manette déconnectée/).waitFor();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#signal').textContent(),'3');

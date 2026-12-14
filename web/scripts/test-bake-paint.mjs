@@ -164,10 +164,11 @@ for (const kind of ['dynamic','morph','custom']) {
 
 for (const studio of [false,true]) {
   let before = 0, after = 0, draws = 0, batched = 0;
+  const fullWheels=[], lightWheels=[];
   for (const file of files) {
     const car = await model('models/cars/'+file);
     if (studio) assert(installCrew(car,file.slice(0,-4),await model('studio/'+file)));
-    checkWheels(car.clone(true));
+    fullWheels.push(checkWheels(car.clone(true)));
     const full=bake(car.clone(true),true,true), grouped=bake(car.clone(true),false,true);
     assert(grouped.count < full.count,file);
     draws+=full.count;
@@ -187,9 +188,61 @@ for (const studio of [false,true]) {
     // Object3D clones share geometries. Simplify only after checking the
     // unmodified reference hierarchy and its original full meshes.
     compactPrimitives(await simplifyModel(light,true));
-    checkWheels(light,true);
+    lightWheels.push(checkWheels(light,true));
+  }
+  for (const results of [fullWheels,lightWheels]) {
+    const count=results.reduce((n,x)=>n+x.total,0);
+    const writes=results.reduce((n,x)=>n+x.unique,0);
+    if (studio) assert(writes<count);
+    console.log('Wheel matrix writes for',files.length,studio?'Studio':'fallback','cars',
+      results===fullWheels?'full':'light',count,'->',writes);
   }
   console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after,'physical draws',draws,'->',batched);
+}
+
+// A striped arch shares a source with sparse references. Check exact sizing,
+// mirrored winding and normals, and reuse of the scratch table for a second
+// colour and an unindexed insert with a different number of rows.
+{
+  const group=new T.Group(), panel=new T.BufferGeometry();
+  panel.setAttribute('position',new T.Float32BufferAttribute([9,9,9, 0,0,0, 1,0,0, 1,1,0, 0,1,0],3));
+  panel.setAttribute('normal',new T.Float32BufferAttribute(Array(5).fill([1,0,0]).flat(),3));
+  panel.setIndex([1,2,3,1,3,4]);
+  const red=new T.MeshStandardMaterial({color:0xff0000});
+  const blue=new T.MeshStandardMaterial({color:0x0000ff});
+  const mirror=new T.Mesh(panel,red);
+  mirror.scale.x=-1;
+  const inset=panel.clone().setIndex([1,2,3]).toNonIndexed();
+  group.add(mirror,new T.Mesh(inset,blue),new T.Mesh(panel,red));
+  const [{geometry}]=bakePaint(group,true);
+  const {position,normal,color}=geometry.attributes;
+  for (const attribute of [position,normal,color]) {
+    assert.equal(attribute.count,11);
+    assert.equal(attribute.array.buffer.byteLength,11*3*4);
+  }
+  assert.deepEqual([...geometry.index.array],[0,1,2, 3,0,2, 4,5,6, 7,8,9, 7,9,10]);
+  assert.deepEqual([...position.array.slice(0,6)],[-1,1,0,-1,0,0]);
+  assert.deepEqual([...position.array.slice(-3)],[0,1,0]);
+  for (let i=0;i<11;i++) {
+    assert.equal(normal.getX(i),i<4?-1:1);
+    assert.equal(color.getZ(i),i>=4 && i<7?1:0);
+  }
+}
+
+// Reserve 0xffff as Three does, even on the exact boundary. The threshold
+// applies to the whole batch, not each of its source meshes.
+for (const count of [65535,65536]) {
+  const group=new T.Group();
+  for (const n of [65532,count-65532]) {
+    const g=new T.BufferGeometry();
+    for (const name of ['position','normal']) g.setAttribute(name,new T.BufferAttribute(new Float32Array(n*3),3));
+    if (n===4) g.setIndex([0,1,2,2,1,3]);
+    group.add(new T.Mesh(g,new T.MeshStandardMaterial()));
+  }
+  const [{geometry}]=bakePaint(group,false);
+  assert.equal(geometry.attributes.position.count,count);
+  assert.equal(geometry.index.array.constructor,count===65535?Uint16Array:Uint32Array);
+  assert.equal(geometry.index.array.at(-1),count-1);
 }
 
 // Stop at anonymous assembly roots too. Leave unrelated empty siblings alone.
@@ -264,6 +317,10 @@ function checkWheels(car,light=false) {
   // Even a motionless grid needs one initial write. Later redraws should
   // leave the instance buffers untouched until travel or steering changes.
   const paint=root.children.filter(n=>n.isInstancedMesh);
+  const streams=paint.map(n=>n.instanceMatrix);
+  const total=streams.reduce((count,s)=>count+s.count,0);
+  const unique=[...new Set(streams)].reduce((count,s)=>count+s.count,0);
+  if (light) assert.equal(unique,4,'two pairs of mirrored hubs');
   for (const mesh of paint) assert.notEqual(mesh.instanceMatrix.usage,T.DynamicDrawUsage);
   const vehicle={wheels:grouped.map(({node})=>({node,rest:node.quaternion.clone(),front:node.position.x>0})),
     updateWheels:sync, heads:[], suspension:new T.Group(), pose:root,
@@ -325,6 +382,7 @@ function checkWheels(car,light=false) {
       }
     }
   }
+  return {total,unique};
 }
 
 // Sharing a shape does not imply sharing all its paint or its offset.
@@ -348,6 +406,30 @@ for (const change of ['colour','offset']) {
   assert(wheels[3].node.getObjectByProperty('isMesh',true));
 }
 
+// A matching pose at rest says nothing about which axle will turn. Share
+// two front finishes, but never alias a stationary pair at the same origin.
+{
+  const root=new T.Group(), tire=new T.BoxGeometry(), rim=new T.PlaneGeometry();
+  const rubber=new T.MeshStandardMaterial(), alloy=new T.MeshStandardMaterial();
+  const rear=new T.MeshStandardMaterial();
+  const wheels=Array.from({length:4},(_,i)=>{
+    const node=new T.Group();
+    if (i<2) node.add(new T.Mesh(tire,rubber),new T.Mesh(rim,alloy));
+    else node.add(new T.Mesh(tire,rear));
+    root.add(node);
+    return {node};
+  });
+  const sync=instanceWheels(root,wheels);
+  const stream=material=>root.children.find(n=>n.material===material).instanceMatrix;
+  sync();
+  assert.equal(stream(rubber),stream(alloy));
+  assert.notEqual(stream(rubber),stream(rear));
+  assert.deepEqual(stream(rubber).array,stream(rear).array);
+  wheels[0].node.rotateY(.27);
+  sync();
+  assert.notDeepEqual(stream(rubber).array,stream(rear).array);
+}
+
 // Identical selections may share the source GLB. The first driver can
 // disappear in cockpit view and must resync without moving the other car.
 const twin=(await model('models/cars/malia.glb')).children[0];
@@ -357,8 +439,9 @@ const [a,b]=[twin,twin.clone(true)].map(root=>{
   const sync=instanceWheels(root,wheels,true);
   sync();
   const paint=root.children.filter(n=>n.isInstancedMesh);
-  return {root,wheels,sync,matrices:()=>paint.map(n=>n.instanceMatrix.array.slice())};
+  return {root,wheels,sync,paint,matrices:()=>paint.map(n=>n.instanceMatrix.array.slice())};
 });
+assert(a.paint.every(p=>b.paint.every(q=>p.instanceMatrix!==q.instanceMatrix)));
 const rest=b.matrices();
 a.root.visible=false;
 for (const {node} of a.wheels) node.rotateZ(.4);

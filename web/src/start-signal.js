@@ -29,6 +29,7 @@ export function makeStartSignal(signal,reading) {
     if (start?.lights) signal.dataset.lights=String(start.lights);
     else delete signal.dataset.lights;
     reading.classList.toggle('launch',start?.lights===0);
-    reading.textContent=start?.spoken ?? message;
+    // Each driver's live gate cue already announced the official result.
+    reading.textContent=phase==='finishing' ? '' : start?.spoken ?? message;
   };
 }

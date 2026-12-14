@@ -83,7 +83,7 @@ try {
       sample.className='next-gate';
       node.parentElement.append(sample);
       try {
-        return ['fall','land','return','cross'].map(step=>{
+        return ['fall','land','return','cross','finished','dnf'].map(step=>{
           sample.dataset.step=step;
           const style=getComputedStyle(sample);
           const a=luminance(style.color),b=luminance(style.backgroundColor);
@@ -92,7 +92,7 @@ try {
       } finally {sample.remove();}
     });
   });
-  assert.equal(contrasts.length,8);
+  assert.equal(contrasts.length,12);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
   // On a compact screen a static reward shares the label column with
   // the state. Keep the bar at the same scale for both drivers.

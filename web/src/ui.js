@@ -1,6 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue} from './gate-cue.js';
+import {raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -305,11 +306,6 @@ function populate() {
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   changeMode(); byId('go').textContent = 'Prendre le départ';
 }
-function timeText(seconds, precision = 1) {
-  if (seconds == null || !Number.isFinite(seconds)) return '—';
-  const scale = 10 ** precision, ticks = Math.floor(Math.max(0, seconds) * scale);
-  return Math.floor(ticks / (60 * scale)) + ':' + ((ticks % (60 * scale)) / scale).toFixed(precision).padStart(3 + precision, '0');
-}
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
 function entrantName(s, id) {
   const index = s.racerIDs.indexOf(id);
@@ -328,9 +324,10 @@ function racePodium(state, circuit) {
   for (const result of state.results) {
     const item = document.createElement('li');
     const name = entrantName(state,result.id);
-    const time = result.isDNF ? 'Abandon' : timeText(result.finishTime,2);
+    const finish = raceFinish(result.isDNF,result.finishTime,document.documentElement.lang);
+    const time = result.isDNF ? finish.title : finish.time;
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
-    item.setAttribute('aria-label', [name, place, result.medalName, time].filter(Boolean).join(', '));
+    item.setAttribute('aria-label', [name, place, result.medalName, finish.spoken].filter(Boolean).join(', '));
 
     const prize = document.createElement('span');
     prize.className = 'podium-prize';
@@ -441,9 +438,17 @@ function renderHud(s,index) {
   const field = name => byId(name + (index ? '-2' : ''));
   racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
   raceLaps[index](s,car);
-  const finishResult = car.finished && s.results.find(result => result.id === car.id);
-  gateCues[index](car,s.cameraMode,s.duel);
-  showText(field('hud-time'),timeText(finishResult?.finishTime ?? s.roundTime));
+  const finish = car.finished || car.eliminated
+    ? raceFinish(car.eliminated,s.results.find(result=>result.id===car.id)?.finishTime,document.documentElement.lang)
+    : null;
+  gateCues[index](car,s.cameraMode,s.duel,finish);
+  const clock=field('hud-time');
+  showText(clock,finish?.time ?? timeText(s.roundTime));
+  // At the finish the status already reads the frozen time with its units.
+  if (clock.hasAttribute('aria-hidden') !== !!finish) {
+    if (finish) clock.setAttribute('aria-hidden','true');
+    else clock.removeAttribute('aria-hidden');
+  }
   turboGauges[index](s,car);
 }
 function clearInput() {

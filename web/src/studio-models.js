@@ -264,9 +264,6 @@ export function instanceWheels(root,wheels,light=false) {
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
     const mesh=groupParts(root,parts);
-    // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
-    // Stream the matrices only when their version changes.
-    mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=new T.Sphere();
     const hubs=light ? [] : null, matrices=parts.map(partMatrix);
@@ -286,7 +283,17 @@ export function instanceWheels(root,wheels,light=false) {
       }
       return false;
     };
-    moving.push({mesh,matrices});
+    // Different finishes can move as one without sharing their bounds or
+    // materials. Compare the ordered matrix references from partMatrix,
+    // never the values at rest. Only this car owns these streams.
+    const shared=moving.find(batch=>batch.matrices.length===matrices.length &&
+      matrices.every((matrix,i)=>matrix===batch.matrices[i]));
+    if (shared) mesh.instanceMatrix=shared.mesh.instanceMatrix;
+    else {
+      // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
+      mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
+      moving.push({mesh,matrices});
+    }
   }
   if (!moving.length) return;
   // Fully batched hubs no longer carry any visible children. Their local
@@ -310,6 +317,38 @@ export function instancePaint(root,exclude) {
   }
 }
 
+// A finish can cover only some triangles of a mesh, e.g. alternating
+// stripes on the finish arch. Count each used vertex once per part so the
+// final typed arrays need no extra capacity or intermediate JS arrays.
+function paintBuffers(nodes) {
+  let indexCount=0, capacity=0, vertices=0;
+  for (const {geometry:g} of nodes) {
+    indexCount+=g.index?.count ?? g.attributes.position.count;
+    capacity=Math.max(capacity,g.attributes.position.count);
+  }
+  // Reuse the same table for every part, then again for reindexing.
+  const remap=new Int32Array(capacity);
+  for (const {geometry:g} of nodes) {
+    if (!g.index) {
+      vertices+=g.attributes.position.count;
+      continue;
+    }
+    remap.fill(0,0,g.attributes.position.count);
+    for (let j=0;j<g.index.count;j++) {
+      const i=g.index.getX(j);
+      if (!remap[i]) { remap[i]=1; vertices++; }
+    }
+  }
+  // As in Three's setIndex, 0xffff is reserved for primitive restart.
+  const Index=vertices<=65535 ? Uint16Array : Uint32Array;
+  const geometry=new T.BufferGeometry();
+  geometry.setIndex(new T.BufferAttribute(new Index(indexCount),1));
+  for (const name of ['position','normal','color']) {
+    geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(vertices*3),3));
+  }
+  return {geometry,remap};
+}
+
 // Front and rear wheels often share all the source pieces on a given
 // side. Match the actual GLB resources and their exact pivot-local poses
 // before expanding any indexed geometry. Never retain a car between loads.
@@ -324,38 +363,36 @@ function paintGeometry(root,nodes,inverse,cache) {
       p.geometry===parts[i].geometry && p.material===parts[i].material && p.local.equals(parts[i].local)));
     if (hit) return hit.geometry;
   }
-  const positions=[], normals=[], colors=[], indices=[];
-  const v=new T.Vector3(), transform=new T.Matrix4(), normal=new T.Matrix3();
+  const {geometry,remap}=paintBuffers(nodes);
+  const {position,normal,color}=geometry.attributes;
+  let vertex=0, cursor=0;
+  const v=new T.Vector3(), transform=new T.Matrix4(), normalMatrix=new T.Matrix3();
   for(const node of nodes) {
     const {geometry:g,material:m}=node;
-    const remap=new Int32Array(g.attributes.position.count).fill(-1);
+    remap.fill(-1,0,g.attributes.position.count);
     // Direct children are already in paint space. A round trip through
     // world space introduces axle-dependent rounding at zero, even for
     // identical inserts, breaking byte-for-byte reuse of the wheel paint.
     if (node.parent===root) transform.copy(node.matrix);
     else transform.multiplyMatrices(inverse,node.matrixWorld);
-    normal.getNormalMatrix(transform);
+    normalMatrix.getNormalMatrix(transform);
     const reverse=transform.determinant()<0;
     const count=g.index?.count??g.attributes.position.count;
     for(let j=0;j<count;j++) {
       const k=reverse ? Math.floor(j/3)*3+2-(j%3) : j;
       const i=g.index?g.index.getX(k):k;
       if(remap[i]===-1) {
-        remap[i]=positions.length/3;
+        remap[i]=vertex;
         v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(transform);
-        positions.push(v.x,v.y,v.z);
-        v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normal);
-        normals.push(v.x,v.y,v.z);
-        colors.push(m.color.r,m.color.g,m.color.b);
+        position.setXYZ(vertex,v.x,v.y,v.z);
+        v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normalMatrix);
+        normal.setXYZ(vertex,v.x,v.y,v.z);
+        color.setXYZ(vertex,m.color.r,m.color.g,m.color.b);
+        vertex++;
       }
-      indices.push(remap[i]);
+      geometry.index.setX(cursor++,remap[i]);
     }
   }
-  const geometry=new T.BufferGeometry();
-  for(const [key,values] of [['position',positions],['normal',normals],['color',colors]]) {
-    geometry.setAttribute(key,new T.Float32BufferAttribute(values,3));
-  }
-  geometry.setIndex(indices);
   if (parts) cache.push({parts,geometry});
   return geometry;
 }

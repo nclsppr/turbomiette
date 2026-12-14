@@ -289,7 +289,20 @@ const beachViews = {
   flots:{track:'sandbox-square',eye:[14.24,4.8,-9.52],target:[11.6,1.87,-10.4],fov:43},
   capitaine:{track:'sandbox-square',eye:[13.54,2.01,-6.55],target:[11.6,1.48,-10.4],fov:42},
 };
-for (const [name,view] of Object.entries(beachViews)) {
+const firViews = {
+  frimousse: {track:garden,eye:[21.648,12.64,-9.514],target:[21.2,10.66,-12.48],fov:38},
+  rouge: {track:garden,eye:[22.961,2.902,-17.913],target:[22.014,2.351,-15.405],fov:37},
+  menthe: {track:garden,eye:[25.806,3.998,-10.384],target:[23.667,3.833,-11.358],fov:37},
+  canne: {track:garden,eye:[16.613,5.217,-11.158],target:[18.919,5.121,-11.822],fov:38},
+  givre: {track:garden,eye:[20.78,7.548,-8.703],target:[21.028,7.458,-10.93],fov:38},
+  nordique: {track:garden,eye:[21.119,9.418,-15.179],target:[21.2,10.66,-12.48],fov:43},
+  biscuitMenthe: {track:garden,eye:[23.464,4.198,-7.459],target:[22.312,3.561,-9.945],fov:37},
+  orge: {track:garden,eye:[20.932,7.067,-16.969],target:[20.977,6.521,-14.37],fov:38},
+  papillon: {track:garden,eye:[22.35,3.571,-8.356],target:[22.312,3.797,-9.945],fov:36},
+  doubleSucre: {track:garden,eye:[25.68,3.96,-7.108],target:[22.99,3.388,-10.399],fov:34},
+  polaris: {track:garden,eye:[23.4,11.77,-8.98],target:[21.2,10.24,-12.48],fov:33},
+};
+for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
 }
