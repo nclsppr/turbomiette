@@ -156,8 +156,37 @@ function checkWoodlandPost(scene) {
   }
 }
 
+// The ducks are all part of the fixed shore mesh. Cast down through its
+// decoded triangles, including the material split between water and grass.
+function checkPond(scene,points) {
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+  function height(x,z) {
+    ray.ray.origin.set(x/1000,1,z/1000);
+    const [hit]=ray.intersectObject(scene);
+    assert.ok(hit,'Missing pond at '+[x,z]);
+    return hit.point.y*1000;
+  }
+  for(const [x,z] of [[1660,837],[1510,662],[1680,1010],[2000,660]]) {
+    assert.ok(Math.abs(height(x,z)+48)<.1,'Water at '+[x,z]);
+  }
+  for(const [x,z,r,top] of [[1415,788,1,245],[1753,932,.79,155],[2040,785,.74,140]]) {
+    const hull=points.filter(p=>Math.hypot(p.x-x,p.z-z)<126*r && p.y< -49);
+    assert.ok(hull.length>=10 && hull.every(p=>Math.abs(p.y+48+4*r)<.1),
+      'Moulded hull must meet the waterline at '+[x,z]);
+    const high=Math.max(...points.filter(p=>Math.hypot(p.x-x,p.z-z)<103*r).map(p=>p.y));
+    assert.ok(high>top && high<top+12,'Missing bonnet or tuft at '+[x,z]);
+  }
+  for(const [x,z] of [[1275,586],[2096,610]]) {
+    assert.ok(Math.abs(height(x,z)+20)<.1,'Lily at '+[x,z]);
+  }
+  for(const [x,z] of [[1180,1048],[1227,1041],[2205,981]]) {
+    assert.ok(points.some(p=>Math.hypot(p.x-x,p.z-z)<5 && Math.abs(p.y+48)<.1),
+      'Bulrush stem at '+[x,z]);
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
-  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-grove.glb'].includes(id)) return;
+  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -176,6 +205,10 @@ function checkOutdoorMiniature(scene,id) {
   if (id==='forest-edge.glb') {
     assert.ok(faces<=23893 && draws===2,id+' previous mesh budget including the moving birch');
     return checkWoodlandPost(scene);
+  }
+  if (id==='park-edge.glb') {
+    assert.ok(faces<=23936 && draws===5,id+' existing mesh budget including tree and pinwheels');
+    return checkPond(scene,points);
   }
   if (id==='park-grove.glb') {
     assert.ok(faces<=23298 && draws===3,id+' previous mesh budget including bird and breeze');

@@ -433,6 +433,23 @@ const dollhouseViews = {
   pavillon: {track:room,eye:[26.35,5.18,-17.35],target:[20.5,2.32,-21.47],fov:46},
   minuit: {track:room,eye:[16.78,5.76,-16.03],target:[20.01,4.02,-20.25],fov:23},
 };
+const lagoonViews = {
+  lagune: {track:'sandbox-square',eye:[13.7,5.83,-2.64],target:[13.22,0.19,6.69],fov:43},
+  flottille: {track:'sandbox-square',eye:[12.49,3.09,-1.84],target:[13.29,0.78,6.58],fov:38},
+  amiral: {track:'sandbox-square',eye:[8.42,2.03,1.74],target:[11.14,0.92,6.2],fov:35},
+  poussin: {track:'sandbox-square',eye:[12.3,1.78,3.92],target:[13.84,0.47,7.24],fov:35},
+  moussaillon: {track:'sandbox-square',eye:[15.55,1.34,3.34],target:[16.25,0.46,6.23],fov:37},
+  chenal: {track:'sandbox-square',eye:[8.12,2.48,2.56],target:[13.27,0.65,6.84],fov:39},
+  nenuphar: {track:'sandbox-square',eye:[11.51,1.05,2.83],target:[10.28,-0.08,4.75],fov:30},
+  joncs: {track:'sandbox-square',eye:[7.03,1.97,6.13],target:[9.68,0.45,8.43],fov:38},
+  baignade: {track:'sandbox-square',eye:[9.13,5.62,0.76],target:[13.16,-0.18,6.51],fov:39},
+  passageSud: {track:'sandbox-square',eye:[9.28,0.51,-5.67],target:[13.19,0.35,6.59],fov:38},
+  escale: {track:'sandbox-square',eye:[11.59,9.37,3.59],target:[13.2,0.24,6.33],fov:42},
+  bastingage: {track:'sandbox-square',eye:[17,3.85,-6.18],target:[13.64,0.52,6.15],fov:40},
+  vaguelette: {track:'sandbox-square',eye:[8.92,1.51,4.39],target:[11.12,0.63,6.38],fov:36},
+  becs: {track:'sandbox-square',eye:[11.16,1.96,2.52],target:[10.92,1.25,6.01],fov:34},
+  couvee: {track:'sandbox-square',eye:[9.86,2.1,1.64],target:[15.27,0.52,6.94],fov:34},
+};
 const woodlandViews = {
   hulotte: {track:"forest-picnic",eye:[4.77,5.22,-22.96],target:[4.53,4.95,-27.6],fov:39},
   spectacles: {track:"forest-picnic",eye:[3.93,5.9,-24.94],target:[4.6,5.23,-27.46],fov:41},
@@ -451,7 +468,7 @@ const woodlandViews = {
   bois: {track:"forest-picnic",eye:[13.07,2.21,-13.83],target:[13.52,5.44,-30.92],fov:55},
 };
 for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews),
-                            ...Object.entries(dollhouseViews), ...Object.entries(woodlandViews)]) {
+                            ...Object.entries(dollhouseViews), ...Object.entries(woodlandViews), ...Object.entries(lagoonViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
 }

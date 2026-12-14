@@ -7,6 +7,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+from duck_pond import duck_pond
 from foliage import frond, tuft
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 
@@ -22,7 +23,9 @@ moss = (0x699947, 0x92AC4B, 0x889E42)
 stones = (0xC3936D, 0xCBA886, 0xE2C49A, 0xAC8972)
 wood = (0x744237, 0x91543D, 0xAA6944)
 cream, saffron, apricot, pink = 0xFFF9DC, 0xFFCA32, 0xFF813B, 0xF34869
-brass = (0xFFBB42, .34, .42)
+# Match the yellow enamel of the other toys. Both fixed axles and
+# retaining buttons share the existing enamel batch with the pond.
+yellow_hub = (0xFFBB42, .32, 0)
 
 
 def base(x, y):
@@ -46,7 +49,7 @@ def hummock(mat, p, a, b, h):
 def crown(shade, p, r, h, low=False):
     """Round tops above smaller, darker hanging tufts along the lower forks."""
     phase = vary(0, tau)
-    tuft(parts, greens[shade], p, (r,r*.95,h), phase, 8 if low else 7)
+    tuft(parts, greens[shade], p, (r,r*.95,h), phase, 8 if low else 6)
     if low:
         # Bring both low tufts around to the playing side of the tree.
         inward = (centre-Vector((p.x,p.y,0))).normalized()
@@ -112,7 +115,7 @@ def copse(x, y, radius):
         size = radius*vary(.57, .83)
         bud = p + heading(a+phase)*radius + Z*size*.48
         tuft(parts, greens[pick((1,2,3))], bud, (size, size, size*(1.3 if i == 0 else .84)),
-             vary(0,tau), 6)
+             vary(0,tau), 5)
     shade = pick((2,3,4))
     core = p + Z*radius*.79
     tuft(parts, greens[shade], core, (1.1*radius,radius,radius*vary(.85,1.23)),
@@ -124,7 +127,7 @@ def copse(x, y, radius):
 
 
 for place in ((-889,2379,275), (-1220,1932,320), (-730,514,209), (-701,-600,225),
-              (-407,-893,316), (733,-991,173), (1933,-1510,420), (2701,-778,248),
+              (-407,-893,316), (475,-1019,159), (2019,-1810,235), (2900,-788,199),
               (3845,-429,199), (4244,539,269), (4613,882,314), (3934,2278,226),
               (3607,2910,231), (2750,3302,206), (1680,3580,251), (-186,3266,207)):
     copse(*place)
@@ -144,7 +147,7 @@ def pinwheel(x, y, height, radius, rotation, rotor):
     parts.lathe(0xE4AA67, p, [(11,-5), (11,height+11), (8,height+15), (0,height+15)], 9)
     for z in (height*.43, height-39):
         parts.lathe(0xE44041, p+Z*z, [(12,0),(12,17)], 9)
-    parts.lathe(brass, pivot, [(9,-17),(9,84),(0,84)], 10, n)
+    parts.lathe(yellow_hub, pivot, [(9,-17),(9,84),(0,84)], 10, n)
     hub = pivot + n*50
     # Blades rotate around n. The spindle and both retaining caps are fixed.
     with parts.pivot(rotor, hub):
@@ -161,7 +164,7 @@ def pinwheel(x, y, height, radius, rotation, rotor):
                                              (.22,-.48),(-.62,-.13),(-.79,.65))])
             parts.loft((tint,.48,0), sections+[[hub+r+t*.47]])
     parts.lathe(cream, hub, [(0,3),(19,3),(23,7),(23,15),(19,20),(0,20)],14,n)
-    parts.bead(brass, hub+n*19, (13,13,9),10,4,n)
+    parts.bead(yellow_hub, hub+n*19, (13,13,9),10,4,n)
 
 
 pinwheel(-305, 2650, 411, 147, .39, 'LivePinwheelA')
@@ -178,12 +181,15 @@ def rosette(p, height, count):
         upright = i%2 == 0
         reach = h*(.39 if upright else .76)
         top = h*(1 if upright else .53)
+        # Preserve the tall blades' arch. Low leaves need one ridge only,
+        # with a flat underside instead of a second buried crease.
         sections = [[p]]
-        for k, rise, width in ((.21,.56,.14), (.59,.91,.16)):
+        bends = ((.21,.56,.14), (.59,.91,.16)) if upright else ((.45,.91,.18),)
+        for k, rise, width in bends:
             c = p + radial*(reach*k) + Z*(rise*top)
             # side x (-radial) points up along the growing leaf.
             vein = (Z*reach-radial*top)*.061
-            sections.append([c+side*h*width,c+vein,c-side*h*width,c-vein*.38])
+            sections.append([c+side*h*width,c+vein,c-side*h*width])
         parts.loft(greens[pick((2,3,4)) if upright else pick((0,1,2))],
                    sections+[[p+Z*top+radial*reach]])
 
@@ -193,15 +199,15 @@ def bloom(p, height, radius, petal):
     lean = heading(vary(0,tau))
     top = p + Z*height + lean*height*.22
     u, v, n = axis_frame(inward*vary(.54,1.8) + Z + lean*.42)
-    parts.loft(greens[1], [ring(q, X*3, Y*3, 5)
+    parts.loft(greens[1], [ring(q, X*3, Y*3, 4)
                            for q in (p, p.lerp(top,.61)-lean*11, top)])
     for a in angles(7 if petal == cream else 5):
         d = u*cos(a) + v*sin(a)
         side = n.cross(d)*radius
-        parts.loft(petal, [[top], ring(top+d*radius*.68+n*radius*.10, side*.32, n*radius*.14, 5),
+        parts.loft(petal, [[top], ring(top+d*radius*.68+n*radius*.10, side*.32, n*radius*.14, 4),
                            [top+d*radius+n*radius*.29]])
     parts.bead(saffron if petal != saffron else 0xB34D28, top + n*radius*.105,
-               (radius*.41,radius*.41,radius*.29), 7, 3, n)
+               (radius*.41,radius*.41,radius*.29), 6, 3, n)
 
 
 def border(x, y, width, hue):
@@ -216,15 +222,15 @@ def border(x, y, width, hue):
     for k in (-.68, -.23, .27, .73):
         root = p + along*width*k + back*vary(-34,66)
         h = vary(105,174)
-        rosette(root, h, pick((5,6,7)))
+        # Keep the low foreground clear on the approach from Seau express.
+        rosette(root, h*(.46 if y < 0 and 1100 < x < 1450 else 1), pick((5,6,7)))
         if hue and rng.random() < .72:
             bloom(root, h+vary(21,62), vary(25,41), hue)
     for k in (-1, 1):
         q = p+along*(width*k)+back*vary(-40,80)
         r = vary(29,56)
-        # Spend the buried underside of each pebble on the canopy tips.
-        parts.loft(pick(stones), [ring(q-Z*r*.32, X*r*.85, Y*r*.65, 6),
-                                  ring(q, X*r, Y*r*.77, 6),
+        # Only the exposed bevel and top of each pebble are visible.
+        parts.loft(pick(stones), [ring(q-Z*3, X*r, Y*r*.77, 6),
                                   ring(q+Z*r*.41, X*r*.71, Y*r*.55, 6),
                                   [q+Z*r*.58]])
 
@@ -234,7 +240,7 @@ for place in ((-217,215,186,cream), (-203,853,240,pink), (-210,1330,159,0),
               (1610,2590,214,0), (2267,2606,288,cream), (2868,2630,174,pink),
               (3410,2337,246,pink), (3392,1712,164,0), (3443,1090,254,cream),
               (3418,420,181,saffron), (3041,-247,242,apricot), (2454,-205,184,cream),
-              (1615,-205,196,0), (816,-229,265,saffron), (263,-246,166,cream)):
+              (1224,-215,142,0), (816,-229,265,saffron), (263,-246,166,cream)):
     border(*place)
 
 
@@ -304,4 +310,5 @@ def footpath():
 sod()
 beach_ball()
 footpath()
+duck_pond(parts)
 parts.save()
