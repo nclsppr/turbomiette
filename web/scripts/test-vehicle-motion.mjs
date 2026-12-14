@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Scene, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CockpitCamera, cockpitParts } from '../src/race-camera.js';
+import { installCrew } from '../src/crew-art.js';
 import { instanceWheels } from '../src/studio-models.js';
 import { makeGhost } from '../src/ghost-art.js';
 import { rescueTemplate } from '../src/rescue-art.js';
-import { VehicleGroup, cacheRigidTransforms, updateVehicleMotion } from '../src/vehicle-motion.js';
+import { VehicleGroup, cacheRigidTransforms, crewPivot, updateVehicleMotion } from '../src/vehicle-motion.js';
 
 // Never overwrite manually authored matrices or freeze an animation's targets.
 const manual = new Group(), animated = new Group(), target = new Group();
@@ -99,18 +100,20 @@ assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'skipImages', loadTexture: async () => new Texture() }));
-async function model(folder) {
-  const bytes = await readFile(new URL('../public/models/' + folder + '/malia.glb', import.meta.url));
+async function model(folder, file = 'malia.glb') {
+  const bytes = await readFile(new URL('../public/' + folder + '/' + file, import.meta.url));
   return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')).scene;
 }
-const scene = await model('cars');
+const headFor = node => crewPivot(node,node.name.toLowerCase().replace(/[^a-z0-9]/g,''));
+const scene = await model('models/cars');
 const heads = [], wheels = [];
 scene.traverse(node => {
-  const rest = node.quaternion.clone();
-  if (/^(Pampy|Malia)_/.test(node.name)) heads.push({ node, rest });
-  if (node.name.startsWith('wheel-')) wheels.push({ node, rest, front: node.position.x > 0 });
+  const head = headFor(node);
+  if (head) heads.push(head);
+  if (node.name.startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone(), front: node.position.x > 0 });
 });
 assert.equal(heads.length, 2);
+assert.equal(heads.filter(h=>h.dog).length, 1);
 assert.equal(wheels.filter(w => w.front).length, 2);
 const car = { heads, wheels, suspension: new Group(), wheelAngle: 0, steering: 0, roll: 0, tilt: 0, compression: 0 };
 function frame(heading, speed, jumpHeight, reduced = false, dt = 1 / 60) {
@@ -160,13 +163,88 @@ frame(1.3, 200, 0, true, 0);
 assertNeutral();
 console.log('Malia and Pampy: steering, landing, zero-time comfort switch, reactivation OK');
 
+// Match the native crew's local rotations relative to the authored poses.
+// Measure the motion without folding in the bank of the chassis.
+{
+  const yaw=new Vector3(0,1,0), pitch=new Vector3(0,0,1);
+  function checkHeads(nod=0) {
+    for(const {node,rest,dog} of heads) {
+      const look=Math.max(-.31,Math.min(.31,car.steering)) * (dog ? -.43 : .72);
+      const reaction=-car.tilt*.7 + car.compression*4.1 + nod*(dog ? 1.4 : 1);
+      const expected=new Quaternion().setFromAxisAngle(yaw,look)
+        .multiply(new Quaternion().setFromAxisAngle(pitch,reaction)).multiply(rest);
+      assert(Math.abs(expected.dot(node.quaternion))>1-1e-12,node.name);
+    }
+  }
+  frame(0,150,0);
+  frame(.03,150,0);
+  assert(car.steering>0 && car.steering<.31);
+  checkHeads();
+  frame(.03,150,.3);
+  frame(.03,150,0);
+  assert(car.compression<0);
+  checkHeads();
+  const finish=(dt,reduced=false)=>updateVehicleMotion(car,
+    {heading:.03,speed:150,jumpHeight:0,finished:true},dt,reduced);
+  finish(.1); finish(.025);
+  checkHeads(.16*.875);
+  finish(0);
+  checkHeads(.16*.875);
+  finish(.1); finish(.1); finish(.05);
+  checkHeads(-.16*.625);
+  // A hidden finish must not delay the salute until the view reopens.
+  scene.visible=false;
+  for(let i=0;i<7;i++)finish(.1);
+  scene.visible=true;
+  finish(0);
+  checkHeads();
+
+  frame(.05,150,0,true);
+  assertNeutral();
+  finish(.1,true);
+  finish(0);
+  assertNeutral();
+  frame(1,150,0,false,.1);
+  assert(car.steering>.31);
+  checkHeads();
+  updateVehicleMotion(car,{heading:1,speed:150,falling:true,jumpHeight:0},.05,false);
+  for(const head of heads)assert(head.node.quaternion.equals(head.rest));
+}
+
+// Check every replacement crew as well as the fallback above. Once motion
+// is reduced, freeze the neutral values so any repeated write fails.
+for (const file of await readdir(new URL('../public/models/cars/',import.meta.url))) {
+  if (!file.endsWith('.glb')) continue;
+  const body=await model('models/cars',file);
+  const id=file.slice(0,-4);
+  assert(installCrew(body,id,await model('studio',file)));
+  const heads=[];
+  body.traverse(node=>{ const head=headFor(node); if(head)heads.push(head); });
+  assert.equal(heads.filter(h=>!h.dog).length,1,id);
+  assert.equal(heads.filter(h=>h.dog).length,id==='malia'?1:0,id);
+  const vehicle={heads,wheels:[],suspension:new Group(),wheelAngle:0,tilt:0,roll:0,steering:0,compression:0};
+  const racer={speed:150,heading:0,jumpHeight:0,finished:true};
+  updateVehicleMotion(vehicle,racer,.1,false);
+  for(const head of heads)assert(!head.node.quaternion.equals(head.rest));
+  updateVehicleMotion(vehicle,racer,0,true);
+  for(const head of heads) {
+    assert(head.node.quaternion.equals(head.rest));
+    Object.freeze(head.node.quaternion);
+  }
+  Object.freeze(vehicle.suspension.rotation);
+  const rolling=vehicle.wheelAngle;
+  for(let i=0;i<60;i++)updateVehicleMotion(vehicle,racer,1/60,true);
+  assert.notEqual(vehicle.wheelAngle,rolling);
+}
+console.log('Independent crew reactions, landing, finish and comfort mode verified');
+
 // Match the static scene root in scene.js. Hidden models stay attached so
 // their resources can still be found when leaving the race.
 const world = new Scene();
 world.matrixAutoUpdate = false;
 const pose = new VehicleGroup().add(scene);
 car.pose = pose;
-const dash = await model('cockpits');
+const dash = await model('models/cockpits');
 const gauges = cockpitParts(dash);
 const camera = new CockpitCamera(72, 1.6, .015, 90).add(dash);
 const ghost = makeGhost(scene);
