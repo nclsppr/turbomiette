@@ -30,6 +30,21 @@ function checkWinterSet(root,id) {
     return ray.intersectObject(body,true);
   }
   if(id==='pond') {
+    // Six raised stars sit on the panes, below the snow-covered crown.
+    // The arched wire and grip must leave room above the holly.
+    for(let i=0;i<6;i++){
+      const angle=Math.PI*(1+i)/3;
+      const inward=new T.Vector3(-Math.cos(angle),0,Math.sin(angle));
+      function depth(y){
+        const hit=hits(-607-110*inward.x,y,237-110*inward.z,inward)[0];
+        return 110-1000*hit.distance;
+      }
+      assert(Math.abs(depth(143)-75)<.2,'missing lantern star '+i);
+      assert(Math.abs(depth(188)-63)<.2,'missing amber pane '+i);
+    }
+    const loop=hits(-607,420,237,down).map(h=>h.point.y*1000);
+    assert(loop[0]>378 && loop[0]<382 && loop.some(h=>h>=279 && h<315),
+      'lantern handle or lid missing');
     // Across the front and rear runners the deck must sit above the bank.
     // The higher snow on the ice side buries the top edge of that runner.
     for(const x of [-165,-60])for(const z of [530,626]) {

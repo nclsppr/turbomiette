@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { underIce } from './pond_paint.mjs';
 
 const sharp = createRequire(import.meta.url)('sharp');
 const output = join(process.env.TM_STUDIO_BUILD || '/tmp/tm3d', 'snow');
@@ -279,8 +280,26 @@ function blade(x,y,drift) {
   return circle+turn(x+.27,y+.28*x-.065)+turn(.95*(.26-x),.82*y-.15*x+.02);
 }
 
+async function verifyPond(color) {
+  const {data,info:{width,height}}=await sharp(color).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  assert.deepEqual([width,height],[572,396]);
+  // Count warm pigments on the compressed sheet. Leave the 115 mm
+  // skate circle free of both fish, including their tails.
+  function warm(cx,cy){
+    let count=0;
+    for(let y=cy-48;y<=cy+48;y++) for(let x=cx-48;x<=cx+48;x++){
+      const i=(y*width+x)*4;
+      if(data[i]>data[i+2]+24 && data[i+3]>200) count++;
+    }
+    return count;
+  }
+  assert(warm(146,183)>2000 && warm(433,164)>2000,'Both koi must show through the ice');
+  assert.equal(warm(286,198),0,'Colour spilled across the skate marks');
+}
+
 async function pond() {
   const w=572, h=396;
+  const fish=await underIce(sharp,w,h);
   const albedo = new Uint8ClampedArray(w*h*4);
   const relief = new Float32Array(w*h);
   for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
@@ -299,15 +318,25 @@ async function pond() {
     const bubble=smooth(.73,.98,flakes)*smooth(.13,.5,edge);
     const frost=clamp(rim*.83+.16*rim*flakes+.93*seam+.5*scratch+.68*bubble);
     const shallow=smooth(.40,.02,edge+.12*current);
-    albedo[4*k]   = mix(44+56*depth+13*shallow,237,frost);
-    albedo[4*k+1] = mix(130+43*depth+60*shallow,255,frost);
-    albedo[4*k+2] = mix(195+44*depth+27*shallow,255,frost);
+    // Refraction below the sheet. The amber tint fades from the lantern
+    // at (-607,-237) mm and stops well short of the skating circle.
+    const light=.48*smooth(295,47,Math.hypot(780*x+607,540*y+237));
+    const wave=veins+.23*flakes;
+    const px=Math.max(0,Math.min(w-1,Math.round(i+wave*1.2)));
+    const offset=4*(j*w+px);
+    const visibility=(.85+.10*wave)*fish[offset+3]/255;
+    const water=[44+56*depth+13*shallow,130+43*depth+60*shallow,195+44*depth+27*shallow];
+    for(let ch=0;ch<3;ch++){
+      const glaze=mix(water[ch], [255,183,64][ch],light);
+      albedo[4*k+ch]=mix(mix(glaze,fish[offset+ch],visibility),ch===0?237:255,frost);
+    }
     albedo[4*k+3] = opacity*(231+22*frost);
     relief[k] = opacity*(.00088*current+.00021*veins+.0017*rim-.00058*seam-.00025*scratch+.00025*flakes*rim);
   }
   const color=await sharp(albedo,{raw:{width:w,height:h,channels:4}})
     .png({palette:true,colours:128,dither:0,compressionLevel:9}).toBuffer();
   const normals=await normalMap(relief,w,h,1.56/w,1.08/h);
+  await verifyPond(color);
   await save('pond-color.png',color);
   await save('pond-normal.jpg',normals);
 }
@@ -320,9 +349,14 @@ if (process.argv.includes('--check')) {
     return web;
   }));
   await verifySnow(...layers);
+  const pondMap=await readFile(new URL('../../web/public/studio/pond-color.png',import.meta.url));
+  assert(pondMap.equals(await readFile(new URL('../../Resources/Studio/pond-color.png',import.meta.url))));
+  await verifyPond(pondMap);
 } else {
   await mkdir(output, { recursive: true });
-  await snow();
-  await ice();
+  if (!process.argv.includes('--pond')) {
+    await snow();
+    await ice();
+  }
   await pond();
 }

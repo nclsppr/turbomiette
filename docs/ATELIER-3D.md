@@ -11,7 +11,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -929,6 +929,23 @@ node web/scripts/test-contact.mjs
 node web/scripts/qualify-collection.mjs
 # Après une première mesure conservée dans .build/reference
 node web/scripts/qualify-studio.mjs .build/mesures .build/reference
+```
+
+### La lanterne de la patinoire
+
+Le [déploiement de Volt](https://github.com/nclsppr/turbomiette/actions/runs/49384069460) et les courses publiques sur [Chrome, Firefox, Edge](https://github.com/nclsppr/turbomiette/actions/runs/49387112150) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49387112378) ont réussi. Dans le garage, sur deux rangées, la flèche bas à la manette menait de la chambre au garage au lieu de la forêt. Au retour de l’affiche, le focus repartait de la cuisine, même avec le jardin sélectionné.
+
+- **Choix du circuit.** Le [clavier et la manette](../web/src/pad-menu.js) suivent les lignes et colonnes visibles. Droite depuis Étoile polaire revient au début de la rangée. Le pointillé bleu indique où l’on va, le cadre jaune garde le choix confirmé. Le [test de navigation](../web/scripts/qualify-collection.mjs) couvre le retour à ce choix. En local, Chromium et WebKit Linux passent 864 parcours sur huit formats et deux langues au clavier, à la croix et au stick simulés, ainsi que 96 contrôles de coupes verrouillées et 384 parcours entre portraits.
+- **Projections.** Sur le [Web](../web/src/race-effects.js) et dans [RealityKit](../Sources/TurboMiette/RacingVFX.swift), les gouttes de café, d’huile et de confiture suivent la tangente de leur trajectoire. Elles s’arrondissent au sommet et s’allongent en retombant. Le moteur Apple corrige aussi la durée des particules après une image lente et la dernière case du tampon circulaire. Sur 33 733 images simulées de six duels et trois spéciales Web, les positions, couleurs et nombres de particules sont inchangés. Les pics atteignent 27 sur 60 et 14 sur 20 selon le profil.
+- **Mon beau dérapage et Étoile polaire.** Une [lanterne en métal émaillé](../scripts/studio3d/pond_lantern.py) éclaire ses six vitres étoilées avec un masque de 32 × 32 pixels, sans lumière dynamique supplémentaire. Deux [carpes dessinées sous la glace](../scripts/studio3d/pond_paint.mjs) se devinent sous les fissures et les marques des lames. Les ombres du jardin sont recalculées. La simplification des détails peu visibles ramène l’étang de 23 929 à 23 833 triangles, toujours en deux maillages. Deux exports Blender donnent des GLB et USDZ identiques à l’octet près entre les deux essais. Le décor Web du jardin passe de 3 716 905 à 3 715 133 octets. Les tracés, portes et règles de conduite restent inchangés.
+
+Les 18 vues locales des neuf parcours conservent 6 407 appels de dessin sur chacun des moteurs logiciels WebGL 2 et WebGPU. Le total de triangles soumis passe de 12 246 739 à 12 249 812 (+0,025 %). Les 23 poses d’éclairage gardent 2 042 appels et passent de 4 096 527 à 4 100 529 triangles au même instant d’animation. Les 960 classements à 4 et 60 Hz correspondent à la PR 75. Les 170 tests Swift sous Linux ne mesurent ni le rendu RealityKit ni la fluidité sur appareils Apple, y compris Apple TV.
+
+```sh
+node web/scripts/test-contact.mjs
+node web/scripts/check-assets.mjs
+node scripts/studio3d/snow.mjs --check
+node scripts/studio3d/inspect.mjs lanterne etoileAmbre houx carpes ballet miroirGivre
 ```
 
 ## Reproduire les exports

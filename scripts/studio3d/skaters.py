@@ -22,11 +22,11 @@ def skate(p, side, lifted):
            (2,3), steps=8, normal=right)
     for y in (-16,16):
         p.cord(white, [at(y,4),at(y,17)], 4, normal=right)
-    p.bead(cocoa, at(3,17), (19,32,6), axis=up)
+    p.bead(cocoa, at(3,17), (19,32,6), rows=4, axis=up)
     p.bead(russet if side>0 else gold, at(3,25), (19,31,13), steps=12, axis=up)
-    p.bead(ginger if side>0 else gold, at(-8,37), (18,19,20), axis=up)
+    p.bead(ginger if side>0 else gold, at(-8,37), (18,19,20), steps=8, rows=5, axis=up)
     for y in (7,14):
-        p.cord(cream, [at(y,34)+right*x+up*z for x,z in [(-12,0),(0,4),(12,0)]], 2)
+        p.cord(cream, [at(y,34)+right*x+up*z for x,z in [(-12,0),(0,4),(12,0)]], 2, steps=4)
     p.cord(cocoa if side>0 else navy, [at(-8,40),X*(side*133)-Y*5+Z*84], 15, normal=X)
 
 
@@ -117,13 +117,14 @@ def skaters(p):
             skate(p,side,False)
             skate(p,side,True)
             body = X*(side*124)+Z*103
-            p.bead(coat,body,(57,53,64),steps=18,rows=12)
-            p.bead(cream if side>0 else white,body+Y*32,(43,26,49),steps=16,rows=8)
+            p.bead(coat,body,(57,53,64),steps=16,rows=10)
+            p.bead(cream if side>0 else white,body+Y*32,(43,26,49),steps=14,rows=7)
             for z in (-10,11):
                 button = body+Y*58+Z*z
-                p.bead(gold,button,(6,3,6),steps=10,rows=6)
+                # Stamp the two eyelets into a flat button face.
+                p.lathe(gold,button,[(5,-3),(6,1),(5,3),(0,3)],10,Y)
                 for x in (-2,2):
-                    p.bead(cocoa,button+Y*2.7+X*x,(1,1,1),steps=6,rows=3)
+                    p.tile(cocoa,ring(button+Y*3.3+X*x,X,-Z,6))
             for reach in (-1,1):
                 shoulder = body+X*(side*reach*39)+Z*13
                 hand = X*(side*(10 if reach<0 else 224))+Y*(19 if reach<0 else 2)+Z*(138 if reach<0 else 160)
