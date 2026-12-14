@@ -1,6 +1,6 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
-import {makeGateCue} from './gate-cue.js';
+import {makeGateCue, pauseGuidance} from './gate-cue.js';
 import {raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
@@ -92,6 +92,8 @@ function showPanel(kind, title, content, actions) {
   panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').textContent = title;
   byId('panel-body').replaceChildren(...content);
+  if (byId('pause-guidance')) panel.setAttribute('aria-describedby','pause-guidance');
+  else panel.removeAttribute('aria-describedby');
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
   byId('panel-body').scrollTop=0;panel.scrollTop=0;
@@ -541,6 +543,7 @@ function showPause() {
   } else {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
+    if (engine.pausedRacers.length) content.push(pauseGuidance(engine.pausedRacers));
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);

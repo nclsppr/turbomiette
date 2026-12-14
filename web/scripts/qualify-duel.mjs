@@ -194,7 +194,12 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   assert.ok(await page.getByRole('button',{name:'Reprendre'}).isHidden());
+  assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),null);
   await page.setViewportSize({width:640,height:390});
+  await page.locator('#pause-guidance').waitFor();
+  assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
+  assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  assert.equal(await page.locator('#panel-actions button:focus').textContent(),'Reprendre');
   await click('Reprendre');
   await page.locator('#pause').press('Space');
   await click('Retour au garage');

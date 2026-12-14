@@ -266,7 +266,12 @@ final class TurboMietteUITests: XCTestCase {
             print("TM_COCKPIT track=\(track) step=switch")
             app.buttons["Droite"].press(forDuration: 0.25)
             tap("pauseButton", in: app)
+            let guide = app.descendants(matching: .any)["pauseGuide-0"].firstMatch
+            XCTAssertTrue(guide.waitForExistence(timeout: 5), track)
+            let direction = guide.label
+            XCTAssertFalse(direction.isEmpty, track)
             tap("pauseCameraButton", in: app)
+            XCTAssertEqual(guide.label, direction, "The driver’s direction changed with the camera on " + track)
             XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
             tap("resumeButton", in: app)
             XCTAssertTrue(camera.waitForExistence(timeout: 5), "Camera missing after resume")
