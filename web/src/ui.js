@@ -10,7 +10,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -200,6 +200,7 @@ function syncPlayers() {
     const driver=catalog.drivers.find(d=>d.id===secondDriver.value);
     previewDriver(driver,2);
   }
+  markDrivers(byId('drivers'),driverID,config());
   const keyboard = [controlSummary(0),controlSummary(1)];
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
     (byId('controls-'+(i+1)).value === 'pad' ? 'Options ou Menu pour rejoindre au départ' : keys));
@@ -233,7 +234,7 @@ function chooseDriver(id) {
   previewDriver(d);
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
-  for (const b of byId('drivers').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  markDrivers(byId('drivers'),id,config());
   store('driver', id);
   campaign?.garage(config());
 }
@@ -299,7 +300,7 @@ function populate() {
         secondDriver.value=id;
         secondDriver.dispatchEvent(new Event('change'));
       };
-      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic');
+      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic',config);
       showPanel('crew',label.textContent,[openGallery.gallery],[['Fermer',closePanel]]);
       // Safari does not focus buttons on a tap.
       focusTrigger=trigger;

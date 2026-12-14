@@ -396,6 +396,7 @@ struct MainMenu: View {
 
     private func driverCard(index: Int, driver: Driver, width: CGFloat, height: CGFloat) -> some View {
         let chosen = currentIndex == index
+        let seats = GarageSeats(driver: index, first: selected, second: duo ? secondSelected : nil)
         let horizontal = height < 76
         let portraitOnly = horizontal && width < 82
         let portrait = horizontal ? min(height, portraitOnly ? width : width * 0.46) : min(width, height - 23)
@@ -406,6 +407,9 @@ struct MainMenu: View {
         } label: {
             layout {
                 DriverAvatar(index: index).frame(width: portrait, height: portrait)
+                    .overlay(alignment: .bottom) {
+                        GarageSeatBadges(seats: seats, size: horizontal ? 11 : 14)
+                    }
                 if !portraitOnly {
                     Text(L(driver.name))
                         .font(.system(size: horizontal ? 11 : 13, weight: .black, design: .rounded))
@@ -430,7 +434,7 @@ struct MainMenu: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(driver.name), \(L(driver.title))")
-        .accessibilityValue(driver.garageAnnouncement)
+        .accessibilityValue(seats.announcing(driver.garageAnnouncement, translate: L))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("driver-\(index)")
     }
@@ -732,6 +736,32 @@ extension Driver {
 
     @MainActor var garageAnnouncement: String {
         L(vehicleName) + " · " + L("Vitesse \(speedRating) sur 100 · Tenue \(gripRating) sur 100")
+    }
+}
+
+struct GarageSeatBadges: View {
+    let seats: GarageSeats
+    let size: CGFloat
+
+    var body: some View {
+        if !seats.numbers.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(seats.numbers, id: \.self) { number in
+                    Text(L("J\(number)"))
+                        .font(.system(size: size, weight: .black, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal, size * 0.23)
+                        .padding(.vertical, 1)
+                        .background(number == 1 ? Palette.cyan : Palette.mint)
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.38))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.38).stroke(Palette.ink, lineWidth: 1.5))
+            .padding(2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 

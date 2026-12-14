@@ -49,13 +49,39 @@ export function driverPortrait(driver, select, full=false) {
   pick.dataset.id=driver.id;
   pick.setAttribute('aria-label',full?crewDescription(driver):driver.name);
   const detail=full?'':driver.vehicleName+(driver.id==='malia'?' · Pampy':'')+' · ';
-  pick.setAttribute('aria-description',detail+describeRatings(driver));
+  pick.dataset.details=detail+describeRatings(driver);
+  pick.setAttribute('aria-description',pick.dataset.details);
   pick.title=crewDescription(driver);
   const portrait=element('img');
   portrait.src='./art/'+driver.id+'.webp';
   portrait.alt='';
   pick.append(portrait);
   return pick;
+}
+
+// A portrait can belong to both players. Only the seat being edited
+// controls aria-pressed, just as in the single-player gallery.
+export function garageSeats(id,first,second,details) {
+  const numbers=second==null?[]:[1,2].filter(seat=>id===(seat===1?first:second));
+  const players=numbers.map(seat=>'Joueur '+seat);
+  return {numbers,description:[...players,details].join(' · ')};
+}
+
+export function markDrivers(row,selected,{driver,secondDriver}) {
+  for (const pick of row.children) {
+    const id=pick.dataset.id;
+    pick.setAttribute('aria-pressed',String(id===selected));
+    const {numbers,description}=garageSeats(id,driver,secondDriver,pick.dataset.details);
+    const previous=pick.querySelector('.crew-seats');
+    if (!numbers.length && !previous) continue;
+    previous?.remove();
+    pick.setAttribute('aria-description',description);
+    if (!numbers.length) continue;
+    const badges=element('span',null,'crew-seats');
+    badges.setAttribute('aria-hidden','true');
+    for (const seat of numbers) badges.append(element('span','J'+seat,'seat-'+seat));
+    pick.append(badges);
+  }
 }
 
 export function previewDriver(driver,seat=1) {
@@ -172,7 +198,7 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
 }
 
 // Keep the same selection and saved preference in the garage and in the gallery.
-export function crewGallery(drivers,selected,choose,showroom,kit) {
+export function crewGallery(drivers,selected,choose,showroom,kit,lineup) {
   const gallery=element('div',null,'crew-gallery');
   const stage=element('div',null,'crew-stage');
   const image=element('img',null,'crew-photo');
@@ -237,7 +263,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit) {
     const ratings=element('div',null,'crew-ratings');
     renderRatings(ratings,driver);
     caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName),ratings);
-    for (const item of row.children) item.setAttribute('aria-pressed',String(item.dataset.id===driver.id));
+    markDrivers(row,driver.id,lineup());
     if (request) void preview();
     else stop();
   }

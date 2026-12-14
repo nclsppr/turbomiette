@@ -54,6 +54,10 @@ try {
   assert.equal(await page.inputValue('#mode'),'special');
   assert.match(await page.textContent('#track-name'),/Seau express/);
   await page.click('#language');
+  // Exercise the original nodes before a reload can hide a stale translation.
+  assert.equal(await page.textContent('#go'),'Start race');
+  assert.equal(await page.textContent('#track-name'),'Bucket Express');
+  assert.equal(await page.getAttribute('#tracks button','aria-label'),'Bucket Express');
   await page.reload();
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');

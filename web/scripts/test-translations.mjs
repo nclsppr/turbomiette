@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {garageSeats} from '../src/studio.js';
 import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
 import {duelGap,raceFinish} from '../src/race-finish.js';
@@ -80,6 +81,18 @@ const examples = [
 ];
 for (const [source,english] of examples) assert.equal(tr(source,'en'),english,source);
 console.log(lines.length+' translations checked, '+required.size+' labels and '+examples.length+' dynamic examples');
+
+const seats = ['fr','en'].flatMap(language=>[
+  [0,0,null,[]], [3,1,0,[]], [1,1,0,[1]], [0,1,0,[2]], [7,7,7,[1,2]]
+].map(([driver,first,second,expected])=>{
+  const {numbers,description}=garageSeats(driver,first,second,'Vitesse 52 sur 100');
+  const spoken=tr(description,language);
+  const details=language==='en'?'Speed 52 out of 100':'Vitesse 52 sur 100';
+  const labels=expected.map(seat=>(language==='en'?'Player ':'Joueur ')+seat);
+  assert.deepEqual(numbers,expected);
+  assert.equal(spoken,[...labels,details].join(' · '));
+  return {driver,first,second,numbers,language,spoken,details};
+}));
 
 const places = [
   ['Lola Pop',0,1,4,false,false,'fr','1ᵉʳ','Lola Pop, Joueur 1, position 1 sur 4'],
@@ -365,7 +378,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes,guides,duels}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,seats,places,gauges,laps,starts,finishes,guides,duels}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

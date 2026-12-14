@@ -46,8 +46,13 @@ function install() {
     const text = tr(core);
     const translation = core === text ? source : source.replace(core, ()=>text);
     if (translation === value) return;
-    if (!values) originals.set(node,values=new Map());
-    values.set(attr,{source,translation});
+    // French restores the source. Caching it as a translation would make
+    // the next switch to English skip this node until the page reloads.
+    if (language === 'fr') values?.delete(attr);
+    else {
+      if (!values) originals.set(node,values=new Map());
+      values.set(attr,{source,translation});
+    }
     if (attr) node.setAttribute(attr,translation);
     else node.data = translation;
   }
