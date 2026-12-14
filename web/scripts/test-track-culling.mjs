@@ -105,16 +105,63 @@ room.updateMatrixWorld();
 // or the instance buffer is rewritten, let Three re-evaluate the object.
 const fallbacks={intersectsObject:node=>node===pair,intersectsSphere:()=>false};
 assert(!pair.intersectsFrustum(fallbacks));
+
+// The race camera sees the first copy. A nested shadow draw sees the
+// second. Each must get its own range even if the queries overlap.
+const narrow=new T.PerspectiveCamera(40,1,.01,20);
+light.position.x=8;
+assert(pair.intersectsFrustum(volume(narrow)));
+pair.onBeforeRender(null,room,narrow);
+assert.equal(pair.count,1);
+assert(pair.intersectsFrustum(volume(light)));
+pair.onBeforeRender(null,room,light);
+assert.equal(pair.count,2);
+pair.onAfterRender();
+assert.equal(pair.count,1);
+pair.onAfterRender();
+assert.equal(pair.count,2);
+function drawPair(camera,expected) {
+  pair.onBeforeRender(null,room,camera);
+  assert.equal(pair.count,expected);
+  pair.onAfterRender();
+  assert.equal(pair.count,2);
+}
+narrow.aspect=5;
+narrow.updateProjectionMatrix();
+drawPair(narrow,2);
+narrow.aspect=1;
+narrow.updateProjectionMatrix();
+drawPair(narrow,1);
+drawPair(new T.ArrayCamera([narrow,light]),2);
+pair.frustumCulled=false;
+drawPair(narrow,2);
+pair.frustumCulled=true;
 room.position.z=1;
 room.updateMatrix();
 room.updateMatrixWorld();
 assert(pair.intersectsFrustum(fallbacks));
+drawPair(narrow,2);
 room.position.z=0;
 room.updateMatrix();
 room.updateMatrixWorld();
 assert(!pair.intersectsFrustum(fallbacks));
-pair.instanceMatrix.needsUpdate=true;
+drawPair(narrow,1);
+const initial=pair.instanceMatrix;
+pair.instanceMatrix=initial.clone();
+drawPair(narrow,2);
 assert(pair.intersectsFrustum(fallbacks));
+pair.instanceMatrix=initial;
+pair.instanceMatrix.needsUpdate=true;
+drawPair(narrow,2);
+assert(pair.intersectsFrustum(fallbacks));
+
+// Leave specialised draw callbacks in control of their own buffers.
+const custom=pair.clone();
+const hook=()=>{};
+custom.onBeforeRender=hook;
+tightenTrackBounds(custom,true);
+assert.equal(custom.onBeforeRender,hook);
+assert.equal(custom.onAfterRender,T.Object3D.prototype.onAfterRender);
 
 // A single indexed draw can leave a gap as wide as a road. Neither a
 // driver's view of the gap nor a shadow view at the edge may change the draw.
@@ -224,12 +271,28 @@ function checkClusters(scene,id) {
   return batches;
 }
 
-let views=0, draws=0, triangles=0;
-function checkCameras(id,batches,specialStageID) {
+// Use the packed vertices and each original instance transform to check
+// every copy omitted by a draw. Include the first and last bounds.
+function instanceRows(scene) {
+  const rows=[], matrix=new T.Matrix4();
+  scene.traverseVisible(node=>{
+    if (!node.isInstancedMesh || node.count<2 || !Object.hasOwn(node,'intersectsFrustum')) return;
+    const local=new T.Box3().setFromBufferAttribute(node.geometry.attributes.position);
+    const boxes=[];
+    for (let i=0;i<node.count;i++) {
+      node.getMatrixAt(i,matrix);
+      boxes.push(local.clone().applyMatrix4(matrix.premultiply(node.matrixWorld)));
+    }
+    rows.push({node,boxes,version:node.instanceMatrix.version});
+  });
+  return rows;
+}
+let views=0, draws=0, triangles=0, totalCopies=0, drawnCopies=0;
+function checkCameras(id,batches,rows,specialStageID) {
   const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
-  const previous=draws;
+  const previous=draws, skipped=totalCopies-drawnCopies;
   for (let frame=0;frame<120;frame++) {
     const {camera:c}=engine.step(.2,{},1.6,false,true);
     overhead.follow(c,1.6,.2,false,false);
@@ -244,9 +307,23 @@ function checkCameras(id,batches,specialStageID) {
         if (batch.node.intersectsFrustum(view)) assert(before);
         else if (before) { draws++;triangles+=batch.triangles; }
       }
+      for (const {node,boxes,version} of rows) {
+        if (!node.intersectsFrustum(view)) continue;
+        node.onBeforeRender(null,null,camera);
+        assert(node.count>0 && node.count<=boxes.length);
+        for (let i=node.count;i<boxes.length;i++) {
+          if (view.intersectsBox(boxes[i])) assert.fail(id+' lost '+node.name+' instance '+i);
+        }
+        totalCopies+=boxes.length;
+        drawnCopies+=node.count;
+        node.onAfterRender();
+        assert.equal(node.count,boxes.length);
+        assert.equal(node.instanceMatrix.version,version);
+      }
       views++;
     }
   }
+  assert(totalCopies-drawnCopies>skipped,'no clipped instances on '+(specialStageID ?? id));
   assert(draws>previous,'no culling benefit on '+(specialStageID ?? id));
 }
 
@@ -265,10 +342,10 @@ for (const track of engine.catalog.tracks) {
   parent.add(scene);
   const animate=sceneryMotion(scene,id,false), full=scene.updateMatrixWorld;
   tightenTrackBounds(scene,true);
-  const clusters=checkClusters(scene,id);
-  checkCameras(id,clusters);
+  const clusters=checkClusters(scene,id), rows=instanceRows(scene);
+  checkCameras(id,clusters,rows);
   for (const stage of engine.catalog.season.stages) {
-    if (stage.trackID===id) checkCameras(id,clusters,stage.id);
+    if (stage.trackID===id) checkCameras(id,clusters,rows,stage.id);
   }
   const nodes=[];
   let count=0;
@@ -302,6 +379,7 @@ for (const track of engine.catalog.tracks) {
   }
 }
 assert(draws>0 && triangles>0);
+console.log(totalCopies,'instances in visible batches,',drawnCopies,'submitted');
 console.log(views,'views of nine layouts,',draws,'empty decor draws skipped,',triangles,'triangles');
 assert(walked<checked);
 console.log(checked,'world matrices matched with',walked,'scenery visits.');

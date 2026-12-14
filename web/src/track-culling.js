@@ -1,4 +1,4 @@
-import { Box3, Matrix4, StaticDrawUsage, Vector3 } from 'three/webgpu';
+import { Box3, Frustum, Matrix4, Object3D, StaticDrawUsage, Vector3 } from 'three/webgpu';
 
 // Some room exports batch a whole wall of props (or the perimeter of the
 // garden) by material. Their shared bounds also enclose the empty track.
@@ -46,12 +46,31 @@ function clusteredBounds(node, world, box) {
   return {cells,valid};
 }
 
+// The renderer can start a shadow pass after testing visibility for the
+// race camera. Share the six clip planes of the actual draw across its
+// batches, including paused resizes and WebGPU's different near plane.
+function drawFrustum() {
+  const projection=new Matrix4(), inverse=new Matrix4(), clip=new Matrix4(), view=new Frustum();
+  let system, reversed;
+  return camera=>{
+    if (system!==camera.coordinateSystem || reversed!==camera.reversedDepth ||
+        !projection.equals(camera.projectionMatrix) || !inverse.equals(camera.matrixWorldInverse)) {
+      system=camera.coordinateSystem;
+      reversed=camera.reversedDepth;
+      projection.copy(camera.projectionMatrix);
+      inverse.copy(camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(clip.multiplyMatrices(projection,inverse),system,reversed);
+    }
+    return view;
+  };
+}
+
 // A row of chairs or a line of crumbs can share one very wide bounding sphere.
 // Retain the fast sphere test and reject the batch only if ALL of its copies
 // are outside the view. Three invokes this hook independently for each camera,
 // including shadow maps. Never hide a mesh globally or reorder its instances.
 export function tightenTrackBounds(track, fixed=false) {
-  const transform = new Matrix4(), moving = [];
+  const transform = new Matrix4(), moving = [], viewFor = drawFrustum();
   track.updateWorldMatrix(true, true);
   function visit(node) {
     // Each moving root updates all its descendants, including nested pivots.
@@ -66,7 +85,7 @@ export function tightenTrackBounds(track, fixed=false) {
     if (node.isMesh && local && node.frustumCulled && !node.isSkinnedMesh &&
         !node.morphTargetInfluences && (!node.isInstancedMesh || node.instanceMatrix.usage === StaticDrawUsage)) {
       const boxes = [];
-      const world = node.matrixWorld.clone(), version = node.instanceMatrix?.version;
+      const world = node.matrixWorld.clone(), instances = node.instanceMatrix, version = instances?.version;
       for (let i = 0; i < node.count; i++) {
         if (node.isInstancedMesh) {
           node.getMatrixAt(i, transform);
@@ -82,10 +101,27 @@ export function tightenTrackBounds(track, fixed=false) {
       const sphere = fixed && source.boundingSphere.clone().applyMatrix4(world);
       const clusters=fixed && !node.isInstancedMesh && node.count===1 && clusteredBounds(node,world,boxes[0]);
       const bounds=clusters ? clusters.cells : boxes;
+      // Skip only the invisible tail. No instance changes its index or
+      // buffer. A nested shadow draw must start with the full batch, then
+      // restore the outer draw's count before it submits its vertices.
+      const trim=fixed && node.isInstancedMesh && boxes.length>1 &&
+        node.onBeforeRender===Object3D.prototype.onBeforeRender && node.onAfterRender===Object3D.prototype.onAfterRender;
+      const counts=trim ? [] : null;
+      const current=()=>world.equals(node.matrixWorld) && instances===node.instanceMatrix &&
+        version===instances?.version && boxes.length===(counts?.[0] ?? node.count);
+      if (trim) {
+        node.onBeforeRender=(_renderer,_scene,camera)=>{
+          counts.push(node.count);
+          node.count=counts[0];
+          if (!node.frustumCulled || camera.isArrayCamera || !current()) return;
+          const view=viewFor(camera);
+          while (node.count>1 && !view.intersectsBox(boxes[node.count-1])) node.count--;
+        };
+        node.onAfterRender=()=>{ node.count=counts.pop(); };
+      }
       node.intersectsFrustum = frustum => {
         // If a prop ever moves, retain Three's usual visibility decision.
-        if (!world.equals(node.matrixWorld) || version !== node.instanceMatrix?.version || boxes.length !== node.count ||
-            (clusters && !clusters.valid())) {
+        if (!current() || (clusters && !clusters.valid())) {
           return frustum.intersectsObject(node);
         }
         if (!(sphere ? frustum.intersectsSphere(sphere) : frustum.intersectsObject(node))) return false;
