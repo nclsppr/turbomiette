@@ -868,6 +868,24 @@ node web/scripts/check-model-uv.mjs
 node web/scripts/test-contact.mjs
 ```
 
+### La pendule du petit déjeuner
+
+Après la [PR 71](https://github.com/nclsppr/turbomiette/pull/71), le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49333278264) et les [courses publiques](https://github.com/nclsppr/turbomiette/actions/runs/49335693688) ont réussi sur Chrome, Firefox et Edge.
+
+- **Cuisine en vue pilote.** La [pendule pomme](../scripts/studio3d/kitchen_walls.py) porte une feuille pliée, une lunette dorée et un cœur suspendu. Deux petits chevalets soutiennent les assiettes cerise et agrume. Deux cœurs de crème flottent sur le chocolat, à côté du pot de miel. Les filets peints et les faces cachées simplifiées laissent la place au balancier dans les trois lots existants. Le modèle passe de 23 509 à 23 437 triangles.
+- **Web et Apple.** Le pivot `LivePendulum` oscille de ±0,22 radian en 1,1 seconde. La pause fige le mouvement et le réglage de confort le recentre. Le contrôle du GLB échantillonne 44 positions entre les crochets et vérifie les appuis des assiettes ainsi que la hauteur de la crème. Deux exports Blender ont produit des fichiers GLB et USDZ identiques d’un export à l’autre.
+- **Équipages Web.** Comme sur Apple, les pilotes accompagnent le virage et l’atterrissage, puis saluent à l’arrivée. Pampy regarde vers l’extérieur. En mouvement réduit, les poses restent au repos. Sur neuf courses à 60 Hz (graine 42, 31 641 images), le nombre d’écritures de rotation des têtes dans ce mode passe de 158 205 à 45. Les 506 256 orientations de roues comparées restent identiques.
+- **Garage compact.** Le badge 3D dégage le pilote dans les modes classiques. En championnat à 320 × 480, le bas du bouton de départ remonte de 542 à 468 px et les six choix de circuit gardent une cible de 44 × 44 px au minimum. Les 896 configurations testées sous Chromium et WebKit Linux, en français et en anglais, tiennent en largeur. Les coupes avec progression peuvent encore nécessiter un défilement vertical.
+
+Les 18 vues de référence passent de 6 409 à 6 408 appels de dessin et de 12 245 516 à 12 246 212 triangles soumis, sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Seule la vue pilote du petit déjeuner change. Les 23 poses de lumière restent à 2 042 appels et passent de 4 091 446 à 4 091 430 triangles. L’éclairage précalculé reste valide. La fluidité et le rendu sur appareils Apple, dont Apple TV, restent à contrôler.
+
+```sh
+node scripts/studio3d/inspect.mjs cuisineReveilBois cuisinePommeRouge cuisineBalancier cuisineVaisselle
+node scripts/studio3d/inspect.mjs cuisineCerisesDuo cuisineCitronne cuisineMielFleur cuisineChocolat
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-vehicle-motion.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

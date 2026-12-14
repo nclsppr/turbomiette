@@ -20,6 +20,7 @@ function animate(node, t, a, b) {
     case 'LiveCurtainB': node.rotation.x=T.MathUtils.clamp(-.023*(1+b),-.06,0);break;
     case 'LiveMobile': node.rotation.z=.12*sin(2.42*t);break;
     case 'LiveTowel': node.rotation.z=.066*a;break;
+    case 'LivePendulum': node.rotation.x=.22*sin(2*Math.PI*t/1.1);break;
     case 'LiveNeedle': node.rotation.x=.155*sin(3.2*t)+.047*sin(8.42*t);break;
     case 'LiveSkaters': {
       const arc=Math.PI*t/5;

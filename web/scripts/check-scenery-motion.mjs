@@ -5,7 +5,7 @@ import {sceneryMotion} from '../src/scenery-motion.js';
 const pivots={
   'bedroom-walls':['CurtainA','CurtainB','Mobile'],
   'workshop-walls':['Needle'],
-  'kitchen-walls':['Towel'],
+  'kitchen-walls':['Towel','Pendulum'],
   'park-grove':['Bird','BreezeA'],
   'park-edge':['BreezeB','PinwheelA','PinwheelB'],
   'forest-grove':['BreezeA','Owl'],
@@ -269,6 +269,53 @@ function checkDrummer(root,update) {
   update(.1,true,false,null);
 }
 
+// KitchenLayout coordinates in millimetres, facing the east wall. Read the
+// shipped GLB, including quantisation and the rest transform of the clock.
+function checkKitchen(root,update) {
+  const body=root.getObjectByName('Body'),bob=root.getObjectByName('LivePendulum');
+  const east=new T.Vector3(1,0,0),down=new T.Vector3(0,-1,0);
+  const ray=new T.Raycaster();
+  function front(part,y,z) {
+    ray.set(new T.Vector3(3100,y,z).multiplyScalar(.001),east);
+    const hit=ray.intersectObject(part,true)[0];
+    return hit ? 3600-hit.point.x*1000 : 0;
+  }
+  let draws=0;
+  root.traverse(n=>{if(n.isMesh)draws++;});
+  assert.equal(draws,3,'wall material budget');
+  root.updateMatrixWorld(true);
+  // Keep the original 185 mm markers and both hands clear of the apple.
+  for(let i=0;i<12;i++) {
+    const t=i*Math.PI/6;
+    assert.equal(front(body,1000+154*Math.cos(t),760+154*Math.sin(t)),0,'blocked dial');
+    assert(front(body,1000+207*Math.cos(t),760+207*Math.sin(t))>96,'open bezel');
+  }
+  // The two stands meet the shelf and both pairs of cream hearts face up.
+  for(const x of [-620,10])for(const side of [-1,1]) {
+    for(const y of [829,920])assert(front(body,y,x+55*side)>80,'missing plate cradle');
+  }
+  for(const z of [-650,10])for(const side of [-1,1]) {
+    ray.set(new T.Vector3(3509,710,z+23*side).multiplyScalar(.001),down);
+    const hits=ray.intersectObject(body,true);
+    assert(Math.abs(hits[0].point.y*1000-596)<.12,'cream heart');
+    assert(hits.some(hit=>Math.abs(hit.point.y*1000-595)<.12),'cocoa below heart');
+  }
+  for(let i=1;i<=44;i++){
+    update(.025,false,false,null);
+    root.updateMatrixWorld(true);
+    const angle=.22*Math.sin(i*Math.PI/22);
+    const y=780-157*Math.cos(angle),z=760-157*Math.sin(angle);
+    assert(Math.abs(front(bob,y,z)-125)<.12,'pendulum path at '+i);
+    // Check the back of the moving weight against the two utensil pegs.
+    for(const dy of [-26,0,26])for(const dz of [-32,0,32]) {
+      assert(front(body,y+dy,z+dz)<92,'pendulum hits peg');
+    }
+  }
+  update(.1,true,false,null);
+  root.updateMatrixWorld(true);
+  assert(Math.abs(front(bob,623,760)-125)<.12,'clock at rest');
+}
+
 // Test the same compressed GLBs that ship. A model can be structurally valid
 // and still have a hinge stripped by an optimiser or shared bulb materials.
 export function checkMotion(root,id,checkClearance) {
@@ -288,6 +335,7 @@ export function checkMotion(root,id,checkClearance) {
   if(id==='forest-grove')checkLibrary(root,root.getObjectByName('LiveOwl'),update);
   if(id==='pond')checkSkaters(root,joints[0],update);
   if(id==='winter-edge')checkDrummer(root,update);
+  if(id==='kitchen-walls')checkKitchen(root,update);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
   for(let i=1;i<=38;i++){

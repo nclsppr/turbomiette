@@ -13,7 +13,8 @@ shell, cream, white, lemon, amber = 0xF5DDAE, 0xFFF2CF, 0xFFFEF0, 0xFFDF42, 0xFF
 rose, red, berry, blush = 0xFF4F75, 0xDD2752, 0x942243, 0xFFA38A
 bark, wood, honey, oat = 0x843D2F, 0xBA602E, 0xF59237, 0xFFC665
 leaf, lime = 0x167663, 0x94CC50
-brass, silver = (0xDA9A50, .32, .48), (0xC6D9E7, .3, .46)
+# Painted brass shares the wall palette so the swinging bob gets its own draw.
+brass, silver = 0xE4A446, 0xC6D9E7
 
 
 class Wall:
@@ -35,9 +36,9 @@ class Wall:
     def disk(self, color, x, z, d, a, b, steps=24):
         scene.tile(color, ring(self.p(x, z, d), self.right*a, Z*b, steps))
 
-    def panel(self, color, x, z, d, width, height, radius=0, thickness=0):
+    def panel(self, color, x, z, d, width, height, radius=0, thickness=0, steps=4):
         a, b = width/2, height/2
-        pts = list(soft_rectangle(a, b, radius, 4)) if radius else [
+        pts = list(soft_rectangle(a, b, radius, steps)) if radius else [
             (-a,-b), (a,-b), (a,b), (-a,b)]
         front = [self.p(x+i,z+j,d) for i,j in pts]
         scene.tile(color, front)
@@ -71,8 +72,8 @@ def joinery(wall, start, end, count):
     for i in range(count):
         x = start+step*(i+.5)
         wall.panel(mint,x,-252,11,step-7,689,thickness=4)
-        wall.panel(mist,x,-252,14,step-30,660,12)
-        wall.panel(cream,x,-252,16,step-42,648,10)
+        wall.panel(mist,x,-252,14,step-30,660,10,steps=1)
+        wall.panel(cream,x,-252,16,step-42,648,8,steps=1)
         wall.panel(shell,x,-50,17,step-42,9)
         wall.panel(shell,x,-366,17,step-42,9)
         color = (teal, amber, blue, rose)[i%4]
@@ -219,8 +220,11 @@ def awning(w):
         w.polygon(shade,380,[(x-66,1280)]+[
             (x-66*cos(j*pi/10),1234-66*sin(j*pi/10)) for j in range(11)
         ]+[(x+66,1280)])
-        w.tube(shell,386,[(x-64*cos(j*pi/10),1241-60*sin(j*pi/10))
-                          for j in range(11)],5,5)
+        # This seam lies flat against the scallop. One facing strip
+        # replaces a round cord with five sides along each of the 15 hems.
+        for j in range(10):
+            w.polygon(shell,382,[(x-(64+r)*cos(k*pi/10),1241-(60+r)*sin(k*pi/10))
+                                  for k,r in [(j,-4),(j+1,-4),(j+1,4),(j,4)]])
     for x in (-687,687):
         # Curled metal brackets below the bottom plank.
         w.panel(navy,x,160,63,38,200,thickness=58)
@@ -231,11 +235,11 @@ def awning(w):
 def tin(w,x,z,height,r,color,berry_color):
     p = w.p(x,z,191)
     scene.lathe(color,p,[(r-12,0),(r,12),(r,height-47),
-                         (r-8,height-34),(0,height-34)],24)
-    scene.lathe(brass,p,[(r+2,14),(r+2,24)],24)
-    scene.lathe(brass,p,[(r+2,height-72),(r+2,height-61)],24)
+                         (r-8,height-34),(0,height-34)],20)
+    scene.lathe(brass,p,[(r+2,14),(r+2,24)],20)
+    scene.lathe(brass,p,[(r+2,height-72),(r+2,height-61)],20)
     scene.lathe(cream,p,[(r-8,height-42),(r+6,height-41),(r+6,height-26),
-                         (r-10,height-13),(37,height),(0,height)],24)
+                         (r-10,height-13),(37,height),(0,height)],20)
     scene.lathe(brass,p,[(15,height-3),(17,height+11),(30,height+20),
                          (25,height+31),(0,height+38)],12)
     z += height*.46
@@ -251,13 +255,14 @@ def tin(w,x,z,height,r,color,berry_color):
     w.disk(white,x-19,z-4,212+r,6,9,10)
 
 
-def bowl(w,x,z,r,color):
+def bowl(w,x,z,r,color,stacked=False):
+    steps = 16 if stacked else 20
     p = w.p(x,z,195)
     scene.lathe(color,p,[(0,0),(.49*r,0),(.52*r,10),(.82*r,r*.37),
                          (.96*r,r*.65),(r,.85*r),(.94*r,.88*r),
-                         (.86*r,.65*r),(0,.2*r)],24)
-    scene.lathe(cream,p,[(.887*r,.49*r),(.955*r,.62*r)],24)
-    scene.lathe(brass,p,[(.97*r,.68*r),(1.016*r,.85*r)],24)
+                         (.86*r,.65*r),(0,.2*r)],steps)
+    scene.lathe(cream,p,[(.887*r,.49*r),(.955*r,.62*r)],steps)
+    scene.lathe(brass,p,[(.97*r,.68*r),(1.016*r,.85*r)],steps)
 
 
 def sugared_rolls(w):
@@ -278,7 +283,7 @@ for x,h,r,c,f in [(-170,304,113,blue,rose),(125,376,129,red,amber),
 sugared_rolls(south)
 for x,z,n in [(-595,817,3),(-244,817,2)]:
     for i in range(n):
-        bowl(south,x,z+84*i,144,(blue,cream,rose)[i])
+        bowl(south,x,z+84*i,144,(blue,cream,rose)[i],stacked=i+1<n)
 
 def kettle(w):
     # Bulbous enamel kettle; the spout flares out from the left shoulder.
@@ -351,10 +356,10 @@ def basil(w,x,z,pot):
         scene.cord(brass,[w.p(x+dx,z+h,d) for h,d in [
             (-153,21),(-111,76),(-68,142),(-46,206),(-42,267)]],12,6,w.right)
     p = w.p(x,z,173)
-    scene.lathe(pot,p,[(0,0),(87,0),(107,15),(130,185),(135,196),(117,213)],24)
-    scene.lathe(cream,p,[(134,153),(142,162),(142,190),(138,208),(113,211)],24)
+    scene.lathe(pot,p,[(0,0),(87,0),(107,15),(130,185),(135,196),(117,213)],18)
+    scene.lathe(cream,p,[(134,153),(142,162),(142,190),(138,208),(113,211)],18)
     scene.lathe(bark,p,[(126,207),(0,207)],20)
-    scene.lathe(brass,p,[(113,43),(119,64)],24)
+    scene.lathe(brass,p,[(113,43),(119,64)],18)
     for i,(dx,h,d) in enumerate([(-193,435,99),(-91,550,162),(17,619,93),
                                   (147,517,152),(219,381,172),(29,417,252),
                                   (-134,356,228),(122,329,298)]):
@@ -404,4 +409,136 @@ def potholder(w,x,z,cloth,thread):
 
 potholder(east,597,411,rose,berry)
 potholder(east,886,450,blue,mint)
+
+
+def apple_clock(w):
+    """Dress the existing dial. Its face is 45 mm off the plaster."""
+    x,z = 760,1000
+    p = w.p(x,z,0)
+
+    def peel(scale,depth):
+        # Two lobes at the stalk, a narrower waist towards the bottom.
+        return [w.p(x+scale*287*cos(t)*(1+.085*sin(t)),
+                    z+scale*sin(t)*(309-69*sin(t)**10),depth)
+                for t in angles(48)]
+
+    def circle(r,d):
+        return ring(p+w.front*d,w.right*r,Z*r,48)
+
+    scene.loft(berry,[peel(.93,2),peel(.99,20),peel(1,49)])
+    scene.loft(0xE31B44,[peel(1,49),peel(.985,73),peel(.93,89),circle(216,94)])
+    scene.loft(oat,[circle(216,94),circle(212,101),circle(203,101)])
+    scene.loft(brass,[circle(203,101),circle(194,88),circle(194,42)])
+    w.tube(bark,43,[(x,z+218),(x-13,z+307),(x-50,z+375)],19,9)
+    w.tube(wood,59,[(x+4,z+238),(x-8,z+309),(x-40,z+372)],6,5)
+    # A folded leaf, with a pale midrib raised above the two surfaces.
+    stem, tip = w.p(x-9,z+296,53),w.p(x+193,z+396,62)
+    ridge = w.p(x+81,z+353,95)
+    edge = [stem,w.p(x+61,z+288,62),w.p(x+142,z+315,69),tip,
+            w.p(x+106,z+415,47),w.p(x+34,z+388,49)]
+    for i,a in enumerate(edge):
+        b = edge[(i+1)%len(edge)]
+        scene.tile(leaf if i<3 else 0x70BC37,[a,b,ridge])
+        scene.tile(leaf,[b,a,ridge-w.front*25])
+    scene.cord(lime,[stem,ridge,tip],5,5,w.front)
+    for a,b,h,c in [(-196,153,21,blush),(-234,96,13,cream),(-243,59,7,blush)]:
+        w.disk(c,x+a,z+b,95,h*.56,h,12)
+    # The twelve original markers and the hands remain visible in the recess.
+    for i,t in enumerate(angles(60)):
+        if i%5:
+            w.disk(brass,x+176*sin(t),z+176*cos(t),47,3.8,3.8,6)
+    scene.lathe(brass,p,[(14,50),(17,57),(14,65),(0,65)],16,w.front)
+    w.disk(red,x,z,66,10,10,14)
+    # A short heart pendulum in front of the two potholders.
+    axle = w.p(x,z-220,108)
+    scene.lathe(brass,axle,[(25,-37),(24,2),(20,9),(0,9)],16,w.front)
+    w.disk(oat,x,z-220,118,12,12,12)
+    with scene.pivot('LivePendulum',axle):
+        scene.lathe(brass,axle,[(8,0),(8,143)],8,-Z)
+        bob = axle-Z*157
+        scene.lathe(brass,bob,[(0,-14),(44,-14),(51,-6),(51,7),(45,13),(0,13)],24,w.front)
+        w.disk(oat,x,z-377,122,43,43)
+        w.disk(cream,x,z-377,123,38,38)
+        w.polygon(red,125,[(x+26*sin(t)**3,z-374+1.57*(13*cos(t)-5*cos(2*t)
+                           -2*cos(3*t)-cos(4*t))) for t in angles(24)])
+        w.disk(blush,x-12,z-361,126,4,4,8)
+
+
+apple_clock(east)
+
+
+def fruit_service(w):
+    """Crockery at the exact centres of the plates and cups in FirstPersonTrackArt."""
+    for x,band in [(-620,red),(10,teal)]:
+        # The base of the dish is 51 mm from the wall, the well 54.6,
+        # and the porcelain lip 75. Rest it in a pair of beech shoes.
+        for side in (-1,1):
+            u = x+side*55
+            w.panel(wood,u,879,72,27,103,thickness=35)
+            w.panel(honey,u,885,85,32,115,7,14)
+            w.disk(oat,u,925,87,8,8,10)
+        w.panel(bark,x,846,70,136,19,thickness=26)
+        scene.lathe(band,w.p(x,1040,0),[(121,76),(111,76)],32,w.front)
+        for t in angles(16):
+            w.disk(white,x+116*cos(t),1040+116*sin(t),77,2.7,2.7,6)
+        if band==red:
+            for sign,c in [(-1,berry),(1,red)]:
+                u = x+sign*28
+                w.polygon(leaf,56,[(u-3,1020),(u+4,1020),(x+12,1088),(x+6,1088)])
+                w.disk(c,u,1019,57,26,26,18)
+                w.disk(blush,u-9,1028,58,6,8,9)
+            w.polygon(lime,57,[(x+8,1080),(x-20,1071),(x-42,1085),(x-13,1091)])
+        else:
+            w.disk(amber,x,1040,56,62,62,32)
+            w.disk(cream,x,1040,57,54,54,32)
+            for i,t in enumerate(angles(8)):
+                w.polygon(oat if i%2 else amber,58,
+                          [(x+8*cos(t+.39),1040+8*sin(t+.39))]+
+                          [(x+49*cos(t+.05+k*.227),1040+49*sin(t+.05+k*.227))
+                           for k in range(4)])
+
+    for x,c in [(-650,red),(10,teal)]:
+        base = w.p(x,463,91)
+        scene.lathe(c,base,[(0,0),(81,0),(90,8),(90,12),(78,8),(0,7)],20)
+        scene.lathe(brass,base,[(90,10),(91,14),(84,14)],20)
+        scene.lathe(c,base,[(67,104),(69,117)],28)
+        scene.lathe(brass,base,[(70,127),(71,131)],28)
+        # A cocoa surface below the rim, with two small cream hearts.
+        scene.lathe(bark,base,[(61,132),(0,132)],24)
+        for i in (-1,1):
+            scene.tile(cream,[base+Z*133+w.right*(i*23-17*sin(t)**3)
+                              -w.front*(13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t))
+                              for t in angles(24)])
+
+
+fruit_service(east)
+
+
+def honey_pot(w):
+    # A ribbed honey jar tucked between the two cups.
+    x = -299
+    p = w.p(x,463,106)
+    scene.lathe(honey,p,[(71,0),(86,9),(86,136),(77,155),(60,164),(60,185)],20)
+    scene.lathe(amber,p,[(87,24),(88,118),(84,141)],20)
+    scene.lathe(wood,p,[(60,180),(64,190),(64,202),(57,207),(0,207)],16)
+    scene.lathe(oat,p,[(56,207),(0,209)],16)
+    # A cloth cap with alternating petals and a narrow band of red twine.
+    edge = [p+76*(w.right*cos(t)+w.front*sin(t))+Z*(159 if i%2 else 146)
+            for i,t in enumerate(angles(24))]
+    neck = ring(p+Z*187,w.right*63,w.front*63,24)
+    for i in range(24):
+        scene.tile(cream if (i//2)%2 else red,[edge[i-1],neck[i-1],neck[i],edge[i]])
+    scene.lathe(berry,p,[(68,177),(68,186)],20)
+    # A little bee on a white porcelain medallion.
+    scene.lathe(wood,w.p(x,538,0),[(51,166),(51,195),(0,196)],20,w.front)
+    w.disk(cream,x,538,197,46,46)
+    for dx in (-11,10):
+        w.disk(mint,x+dx,554,198,10,15,10)
+    w.disk(ink,x,530,199,29,17,16)
+    for dx in (-9,6):
+        w.panel(lemon,x+dx,530,200,8,29)
+    w.disk(white,x+18,535,200,4,4,8)
+
+
+honey_pot(east)
 scene.save()
