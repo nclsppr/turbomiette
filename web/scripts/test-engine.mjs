@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { makeDriftFeedback } from '../src/drift-feedback.js';
+import { makeTurboGauge } from '../src/turbo-gauge.js';
 import { createEngine, supportsDuel } from '../src/engine.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -147,18 +147,33 @@ for (const [track,seat,expected] of [['breakfast',1,15],['unicorn-bedroom',0,13]
   engine.start({track,mode:'freeLaps',seed:3,driver:seat?'malia':'lola',secondDriver:seat?'lola':'malia'});
   const turn=seat?126:105;
   const classes=new Set(), title={classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)}};
-  const live={};
-  const feedback=makeDriftFeedback({
-    querySelector:key=>key==='.boost-title'?title:live,
+  const live={}, status={}, readings=[], cues=new Set();
+  const meter={getAttribute:key=>meter[key],setAttribute(key,value){
+    if(key==='aria-description') readings.push(value);
+    meter[key]=value;
+  }};
+  const fields={meter,'.boost-title':title,'.boost-title + span':status,'.boost-reward':live,
+    '.boost-track span':{style:{}},b:{}};
+  const update=makeTurboGauge({
+    querySelector:key=>fields[key],dataset:{},style:{setProperty(){}},
     classList:{toggle:(c,on)=>on?classes.add(c):classes.delete(c)}
   },seat);
+  const feedback=(state,car)=>update(state,{boost:1,turboState:'unavailable',...car},'fr');
   let rewards=0;
   for(let frame=0;frame<turn+58;frame++) {
     const brake=frame>=turn && frame<turn+12;
     const input={steering:brake?(seat?1:-1):0,brake,boost:frame>=90 && frame<turn-3};
     const step=engine.step(1/30,seat?{second:input}:input,1.65,!!seat);
     const car=step.racers[seat];
-    feedback({...step,reduced:!!seat},car);
+    feedback({...step,input:seat?{second:input}:input,reduced:!!seat},car);
+    if (car.driftChargeReady) {
+      const prompt=brake?'Relâche le frein':'Redresse';
+      assert.equal(status.textContent,prompt);
+      assert.equal(readings.at(-1),prompt);
+      assert.equal(meter['aria-valuetext'],Math.round(car.boost*100)+' %');
+      assert.ok(!live.textContent,'no live announcement before the reward');
+      cues.add(prompt);
+    }
     assert.equal(step.racers[1-seat].driftGain,0);
     if (!(car.events&16)) {
       assert.equal(car.driftGain,0,'clear the previous frame');
@@ -172,9 +187,27 @@ for (const [track,seat,expected] of [['breakfast',1,15],['unicorn-bedroom',0,13]
     assert.equal(classes.has('earned'),!seat,'reduce motion suppresses the pulse only');
   }
   assert.equal(rewards,1);
+  assert.deepEqual([...cues],['Relâche le frein','Redresse']);
+  assert.equal(meter['aria-label'],'Réserve de turbo J'+(seat+1));
   assert.equal(title.textContent,'Turbo');
   assert.equal(live.textContent,'');
   assert.equal(classes.size,0);
+  const held={phase:'racing',roundTime:1,input:{brake:true,second:{brake:true}}};
+  feedback(held,{driftChargeReady:true});
+  assert.equal(readings.at(-1),'Relâche le frein');
+  const writes=readings.length;
+  for (let i=0;i<60;i++) feedback(held,{driftChargeReady:true});
+  assert.equal(readings.length,writes,'a held drift must not rewrite the spoken value every frame');
+  for (const inactive of [{falling:true},{eliminated:true},{finished:true},{recovery:1}]) {
+    feedback(held,{driftChargeReady:true,...inactive});
+    assert.equal(readings.at(-1),'En attente');
+    assert.equal(classes.size,0);
+  }
+  for (const mode of [{demo:true},{phase:'countdown'},{phase:'finishing'}]) {
+    feedback({...held,...mode},{driftChargeReady:true});
+    assert.equal(readings.at(-1),'En attente');
+    assert.equal(classes.size,0);
+  }
   // Older cached Wasm sends a reward flag without an amount.
   feedback({phase:'racing',roundTime:3},{events:16});
   assert.equal(title.textContent,'+');

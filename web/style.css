@@ -130,6 +130,17 @@ dialog:has(.race-podium) #panel-actions {
 #boost-fill { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 .boost-meter :is(meter,.boost-reward) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* The drift cue replaces the state in the same slot, including when both
+   players share a small screen. Keep it distinct without an animation. */
+#race .boost-meter.drifting :is(#boost-state,#boost-state-2) {
+  background: #79f6cc; color: var(--ink); border-radius: 4px;
+}
+#race:not([data-duel=true]) .boost-meter.drifting .boost-title { display: none; }
+#race:not([data-duel=true]) .boost-meter.drifting #boost-state { grid-column: 2/4; }
+#race[data-duel=true] .boost-meter.drifting :is(#boost-state,#boost-state-2) {
+  white-space: normal; text-wrap: balance; line-height: 11px;
+}
+
 /* Garage and controller choices */
 #duel-setup {
   min-width: 0;

@@ -99,22 +99,30 @@ try {
   const badges=await page.locator('.boost-meter').evaluateAll(meters=>meters.map(panel=>{
     const title=panel.querySelector('.boost-title'), label=title.nextElementSibling;
     const track=panel.querySelector('.boost-track'), width=track.clientWidth;
-    const initial=title.textContent;
+    const initial=title.textContent, state=label.textContent, height=panel.clientHeight;
     try {
       title.classList.add('gained');
       title.textContent='+15 %';
       const a=title.getBoundingClientRect(), b=label.getBoundingClientRect();
-      return a.width>0 && a.bottom<=b.top && a.right<=track.getBoundingClientRect().left &&
+      const gainFits=a.width>0 && a.bottom<=b.top && a.right<=track.getBoundingClientRect().left &&
         title.scrollWidth<=title.clientWidth && width===track.clientWidth;
-    } finally {
       title.classList.remove('gained');
       title.textContent=initial;
+      panel.classList.add('drifting');
+      label.textContent='Relâche le frein';
+      return gainFits && label.scrollWidth<=label.clientWidth && height===panel.clientHeight && width===track.clientWidth;
+    } finally {
+      panel.classList.remove('drifting');
+      label.textContent=state;
     }
   }));
-  assert.deepEqual(badges,[true,true],'reward must leave both states and reserves visible');
+  assert.deepEqual(badges,[true,true],'drift and reward must leave both states and reserves visible');
   const ranks=await page.locator('.timing strong').allTextContents();
   assert.equal(new Set(ranks).size,2,'identical drivers still have distinct places');
   for (const [index,hud] of ['#first-hud','#second-hud'].entries()) {
+    const gauge=await page.locator(hud+' .boost-meter').ariaSnapshot();
+    assert.match(gauge,new RegExp('Réserve de turbo J'+(index+1)));
+    assert.doesNotMatch(gauge,/^- text:/m,'decorative labels must not repeat the meter');
     const spoken = await page.locator(hud+' .timing').ariaSnapshot();
     assert.match(spoken,new RegExp('Lola Pop, Joueur '+(index+1)+', position [1-4] sur 4'));
     assert.doesNotMatch(spoken,/1ᵉʳ|[2-4]ᵉ/,'the visible ordinal must not be read twice');
@@ -137,7 +145,7 @@ try {
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touches});
   await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===4);
   await page.waitForFunction(()=>document.querySelector('#first-hud .boost-meter.braking'));
-  assert.ok((await page.locator('#meter').getAttribute('aria-valuetext')).includes('Frein'));
+  assert.match(await page.locator('#meter').getAttribute('aria-description'),/(?:Frein|Relâche le frein)$/);
   assert.equal(await page.locator('#second-hud .braking').count(),0);
   const bars=await page.locator('.boost-track').evaluateAll(bars=>bars.map(node=>node.clientWidth));
   assert.equal(bars[0],bars[1],'identical scale when only one driver is boosting');
@@ -234,6 +242,7 @@ try {
   await page.locator('#mode').selectOption('timeTrial');
   await click('Prendre le départ');
   await running();
+  assert.equal(await page.locator('#meter').getAttribute('aria-label'),'Réserve de turbo');
   const trial = await page.locator('#first-hud .timing').ariaSnapshot();
   assert.match(trial,/Lola Pop, Joueur 1, Chrono/);
   assert.doesNotMatch(trial,/position|Joueur 2/,'a solo stopwatch must not retain a duel rank');

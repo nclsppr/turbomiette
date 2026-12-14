@@ -60,6 +60,8 @@ try {
   await page.selectOption('#mode','championship');
   await page.click('#go');
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
+  assert.equal(await page.getAttribute('#meter','aria-label'),'Turbo gauge');
+  assert.match(await page.getAttribute('#meter','aria-description'),/^(?:Standby|Ready)$/);
   await page.click('#pause');
   await page.waitForSelector('#panel[open]');
   assert.match(await dialog.textContent(),/Resume/);

@@ -15,6 +15,12 @@ struct CheckTranslations {
             let count: Int
             let trial, eliminated: Bool
         }
+        struct Gauge: Decodable {
+            let player, percent: Int
+            let duel, braking, driftReady: Bool
+            let language, state, label, value: String
+        }
+        let gauges: [Gauge]
         let places: [Place]
         let pairs: [[String]]
         let gaps: [Gap]
@@ -36,6 +42,13 @@ struct CheckTranslations {
             precondition(place.rank == (item.trial || item.eliminated ? nil : item.rank))
             precondition(place.badge == item.badge && place.spoken == item.spoken, place.spoken)
         }
+        for item in fixtures.gauges {
+            let gauge = TurboGaugeText(player: item.player, duel: item.duel, percent: item.percent, state: item.state,
+                                       braking: item.braking, driftReady: item.driftReady) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(gauge.label == item.label && gauge.value == item.value, gauge.label + " " + gauge.value)
+        }
         for item in fixtures.gaps {
             let gap = TrialGap(item.delta, friend: item.friend, language: item.language) {
                 item.language == "en" ? translations.english($0) : $0
@@ -43,6 +56,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }
