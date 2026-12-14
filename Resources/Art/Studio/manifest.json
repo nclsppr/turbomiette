@@ -124,12 +124,12 @@
     "apple": "613284475666c62d03f77ddc41c7762e3a2e093d61ebfdab5e58d0444934760c"
   },
   "garage-details.glb": {
-    "web": "75fd972c74e8d35520793eff827e893dcd025da45b31de90dd94f827691b7de7",
-    "apple": "11909e54e20af2c8022d39a990d38d20fdfa5794615a2d09820c1a9d101bd714",
+    "web": "e9f91d543469693c84142071edc7a180b578486d50f10ac4abe103a0802c7c9b",
+    "apple": "9b450861aba55806991ade436ee07ab22f8a407e51d7652247fb61cbdfae1e73",
     "pivots": [
       "Body"
     ],
-    "triangles": 23768
+    "triangles": 23620
   },
   "garage.glb": {
     "web": "5bcc5e2413b081dda2c1439e1dc8ef534559f08a0dba684c397614a221712a61",

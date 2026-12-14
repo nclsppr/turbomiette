@@ -12,6 +12,7 @@ from mathutils import Vector, Matrix
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from pit_crew import mechanic
+from signal_bot import signal_bot
 from outdoor_mesh import Set, X, Y, Z, ring, angles
 from bicycle_fittings import enamel
 
@@ -45,8 +46,8 @@ def strip(mat,c,u,v):
 
 
 def bolt(p,n,r=7):
-    parts.lathe(steel,p,[(r*1.35,-1),(r*1.35,1),(r,2),(0,2)],9,n)
-    parts.lathe(graphite,p,[(r,1),(r,4),(.85*r,5),(0,5)],6,n)
+    parts.lathe(steel,p,[(r*1.35,-1),(r*1.35,1),(r,2),(0,2)],7,n)
+    parts.lathe(graphite,p,[(r,1),(r,5),(0,5)],6,n)
 
 
 def leg(item):
@@ -55,7 +56,7 @@ def leg(item):
         across = Z.cross(direction)
         # The foot hides the back of each washer and nut.
         pin = direction*(half+1)+Z*36
-        parts.lathe(steel,pin,[(9.5,-1),(9.5,1),(0,1)],7,direction)
+        parts.lathe(steel,pin,[(9.5,-1),(9.5,1),(0,1)],6,direction)
         parts.lathe(graphite,pin,[(7,.5),(7,5),(0,5)],6,direction)
         # Recessed height adjustment holes and a single chevron on each face.
         for h in (84,113,142):
@@ -265,8 +266,8 @@ def shoe(item):
             reverse.append(Vector((2*cx-x,y,max(top+.8,95-3*i))))
             if j in (0,6):
                 parts.lathe(brass,p,[(6,-7),(6,-1),(5,.5),(2,.5)],8)
-        parts.cord(ivory,row,2.4,6)
-        parts.cord(ivory,reverse,2.3,6)
+        parts.cord(ivory,row,2.4,5)
+        parts.cord(ivory,reverse,2.3,5)
     # Rolled heel padding, contrasting lining, loops and two lace ends.
     heel = -X*(length*.25)+Z*110
     rim = ring(heel,X*(length*.175),Y*(width*.32),20)
@@ -291,8 +292,9 @@ def shoe(item):
                [(2,1,-1),(4,14,-3),(0,34,-9),(-7,45,-17),(-14,51,-29),(-20,55,-39)]]
         parts.cord(ivory,tip,2.1,5)
         parts.cord(brass,tip[-2:],2.5,5)
-    # Thin foxing stripe just above the sole.
-    parts.cord(ruby,ring(Z*17,X*(length*.5),Y*(width*.5),36),1.8,5,closed=True)
+    # Print the foxing stripe on the straight part of the welt, using
+    # its exact facets. The earlier round cord was half inside the sole.
+    parts.loft(ruby,[contour(h,.502,.504) for h in (15.2,18.8)])
     # Moulded rubber toe wraps the original upper. The last stations tighten
     # around the front instead of following the leather below the sole.
     toe = []
@@ -350,6 +352,7 @@ def driver(item):
 
 
 def reel(item):
+    signal_bot(parts)
     drum = Z*125
     for sign in sides:
         axis = X*sign
@@ -361,13 +364,30 @@ def reel(item):
         parts.lathe(coral,Z*257+axis*52,[(11,-7),(14,-5),(14,6),(0,6)],12,X)
         for slot in sides:
             parts.lathe(rubber,Vector((93.7,37*sign+slot*7,127)),[(3,0),(0,0)],8,X)
-    # A continuous wound cable, just proud of the existing rubber drum.
-    cable = []
+    # The side with no outlets faces the approaching drivers. The three
+    # enamel flashes echo the wings on the toolbox across the track.
+    face = drum-X*89.7
+    parts.lathe(navy,drum,[(43,89.1),(15,89.1)],24,-X)
+    for a in angles(3):
+        ray = Z*cos(a)+Y*sin(a)
+        across = X.cross(ray)
+        for i in range(3):
+            p = face+ray*(76-i*10)
+            strip(ivory if i else yellow,p,across*(28-i*6),ray*3.3+across*4)
+        parts.tile(steel,ring(face+ray*34,across*4,ray*4,6))
+    # The drum is solid out to 84 mm. Embed the edges of the winding
+    # and model just the two visible flanks of its helical ridge.
     turns, segments = 12, 16
+    last = None
     for i in range(turns*segments+1):
         a = i/segments*tau
-        cable.append(drum+X*(i/(turns*segments)-.5)*140+(Z*cos(a)+Y*sin(a))*87)
-    parts.cord(navy,cable,5.8,4,X)
+        radial = Z*cos(a)+Y*sin(a)
+        center = drum+X*(i/(turns*segments)-.5)*140
+        row = [center+radial*r+X*x for x,r in ((-5.8,82),(0,92.8),(5.8,82))]
+        if last:
+            for j in (0,1):
+                parts.tile(navy,[last[j],last[j+1],row[j+1],row[j]])
+        last = row
     p = drum+X*89+Y*43+Z*54
     parts.lathe(graphite,p,[(14,0),(12,6),(7,7),(7,22),(0,24)],12,X)
     parts.lathe(yellow,p,[(7,14),(9,16),(9,23),(5,25),(0,25)],10,X)

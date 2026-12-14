@@ -8,7 +8,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
-| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours. |
+| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
@@ -909,6 +909,24 @@ node scripts/studio3d/inspect.mjs motsDoux herisson piquants factrice billetDoux
 node scripts/studio3d/inspect.mjs petitCourrier posteRestante auPiedDuChene lectureEnsemble enLisiere gouterSurHerbe
 node web/scripts/check-model-uv.mjs
 node web/scripts/test-contact.mjs
+```
+
+### Volt au garage
+
+Après le [déploiement du courrier du hérisson](https://github.com/nclsppr/turbomiette/actions/runs/49370918124), les [essais publics sur Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49373411288) passaient. Il restait un défaut au retour de l’atelier avec la manette. Avec Malia choisie, la flèche bas amenait sur Rita et deux pressions à droite depuis Malia pouvaient changer le mode de course.
+
+- **Choix du pilote sur le Web.** Gauche et droite bouclent entre les huit portraits. Haut et bas quittent la rangée puis reviennent au pilote confirmé. Le contour bleu en pointillés indique qui recevra la prochaine validation. Le rose identifie le pilote retenu. [Le test du garage](../web/scripts/qualify-collection.mjs) utilise la boucle de lecture de la manette et vérifie aussi le retour par Maj + Tab. En local, 384 parcours à la croix ou au stick simulés couvrent les huit pilotes, six tailles et deux langues dans Chromium et WebKit Linux.
+- **Boucan au garage.** [Volt](../scripts/studio3d/signal_bot.py) salue les pilotes depuis la poignée de l’enrouleur, à côté du pont. Deux bagues épousent la poignée de 24 mm. Le [test du modèle exporté](../web/scripts/test-room-details.mjs) contrôle leur appui, les yeux, le cœur et l’ouverture entre les deux pôles de l’aimant. Les spires intérieures du câble et des détails des chaussures sont simplifiés. Les trois maillages passent de 23 768 à 23 620 triangles sur 23 772 autorisés. Le GLB passe de 155 768 à 163 968 octets et l’USDZ de 522 155 à 569 069 octets. Deux exports Blender donnent les mêmes fichiers à l’octet près. Les ombres du garage sont recalculées, les portes et la physique inchangées.
+- **Pneus et turbo.** Sur le Web, chaque projection écrit directement dans le tampon de rendu. Les essieux restent suivis même sans particules, pour détecter les atterrissages. Le [test de contact](../web/scripts/test-contact.mjs) remplit et réutilise les 60 ou 20 emplacements. Sur 33 733 images simulées de six duels et trois spéciales, les deux profils évitent au total 614 065 copies de matrices avec les mêmes positions et couleurs sur douze surfaces. [RealityKit](../Sources/TurboMiette/RacingVFX.swift) évite de relire l’état des jets déjà éteints.
+
+Les 18 vues locales conservent 6 407 appels de dessin sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Le total passe de 12 245 745 à 12 246 739 triangles soumis. Dans le garage, la vue aérienne en montre 1 298 de plus et le cockpit 304 de moins. Les 23 poses de lumière passent de 2 042 à 2 041 appels et de 4 090 543 à 4 096 183 triangles. Les 960 classements à 4 et 60 Hz sont identiques à ceux de la PR 74. Les performances et les commandes sur appareils Apple, dont Apple TV, restent à mesurer.
+
+```sh
+node scripts/studio3d/inspect.mjs volt robotGarage sourireVolt antenneVolt brasVolt bobine coeurVolt
+node scripts/studio3d/inspect.mjs accueilGarage relaisVolt acrobaties approcheVolt pontVolt
+node web/scripts/test-room-details.mjs
+node web/scripts/test-contact.mjs
+node web/scripts/qualify-collection.mjs
 ```
 
 ## Reproduire les exports
