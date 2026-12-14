@@ -146,7 +146,7 @@ struct FinishWatch {
     let spoken: String
     let keepClock: Bool
 
-    init?<Racer>(racers: [Racer], racing: Bool, finishing: Bool,
+    init?<Racer>(racers: [Racer], racing: Bool, finishing: Bool, gap: DuelGap? = nil,
                  status: (Racer) -> (player: Int?, finished: Bool, eliminated: Bool),
                  translate: (String) -> String) {
         guard racing || finishing else { return nil }
@@ -165,8 +165,8 @@ struct FinishWatch {
         guard crossed else { return nil }
         keepClock = !finishing && playerIndex != nil
         if finishing {
-            badge = translate("Course terminée")
-            spoken = badge
+            badge = gap.map { $0.order + " · " + $0.amount } ?? translate("Course terminée")
+            spoken = gap?.spoken ?? badge
         } else if remaining <= 0 {
             return nil
         } else if let playerIndex {
@@ -399,7 +399,9 @@ extension RaceFinish {
 extension FinishWatch {
     @MainActor init?(engine: RaceEngine) {
         guard !engine.results.isEmpty else { return nil }
-        self.init(racers: engine.racers, racing: engine.phase == .racing, finishing: engine.phase == .finishing,
+        let finishing = engine.phase == .finishing
+        let gap = finishing ? DuelGap(results: engine.results, racers: engine.racers) : nil
+        self.init(racers: engine.racers, racing: engine.phase == .racing, finishing: finishing, gap: gap,
                   status: { ($0.playerIndex, $0.isFinished, $0.isEliminated) }, translate: L)
     }
 }

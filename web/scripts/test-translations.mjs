@@ -9,7 +9,7 @@ import {tr} from '../src/i18n.js';
 import {garageSeats} from '../src/studio.js';
 import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
-import {driverFinish,duelGap,finishWatch,pauseClock,raceFinish} from '../src/race-finish.js';
+import {driverFinish,duelGap,finishWatch,makeRaceClock,pauseClock,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -289,9 +289,15 @@ const duels=['fr','en'].flatMap(language=>{
   ].map(([rank1,time1,rank2,time2,amount,gap])=>{
     const order=rank1<rank2 ? (en?'P1 ahead of P2':'J1 devant J2') : (en?'P2 ahead of P1':'J2 devant J1');
     const spoken='Duel. '+order.replaceAll(en?'P':'J',en?'Player ':'Joueur ')+'. '+gap+'.';
-    const result=duelGap(duelPodium(rank1,time1,rank2,time2),language);
+    const state=duelPodium(rank1,time1,rank2,time2);
+    const result=duelGap(state,language);
     assert.deepEqual(result,amount?{order,amount,spoken}:null);
-    return {rank1,time1,rank2,time2,language,...result};
+    const racers=[{playerIndex:0,finished:true,rank:rank1},{playerIndex:1,finished:true,rank:rank2}];
+    const watch=finishWatch({...state,racers,phase:'finishing'},language);
+    const over=en?'Race over':'Course terminée';
+    assert.equal(watch.badge,amount ? order+' · '+amount : over);
+    assert.equal(watch.spoken,amount ? spoken : over);
+    return {rank1,time1,rank2,time2,language,...result,banner:watch.badge};
   });
 });
 const noComparison=duelPodium(2,31,3,32);
@@ -299,6 +305,39 @@ assert.equal(duelGap({...noComparison,duel:false},'en'),null);
 assert.equal(duelGap({...noComparison,results:noComparison.results.slice(0,2)},'fr'),null);
 noComparison.results[1].isDNF=true;
 assert.equal(duelGap(noComparison,'fr'),null);
+
+// At 38.18 the second player must not appear to have an earlier time
+// than a driver who finished at 38.17. Keep that player's rolling reading
+// out of the finish announcement, then clear it at the podium and restart.
+for (const language of ['fr','en']) {
+  const time={
+    hidden:false, textContent:'',
+    hasAttribute() { return this.hidden; },
+    setAttribute() { this.hidden=true; },
+    removeAttribute() { this.hidden=false; }
+  };
+  const label={textContent:''}, updates=[];
+  const reading={get textContent(){return updates.at(-1) ?? '';},set textContent(text){updates.push(text);}};
+  const display=makeRaceClock(time,label,reading);
+  const racers=[{playerIndex:0,finished:true,rank:1},{playerIndex:1}];
+  const state={phase:'racing',racers,roundTime:38.189};
+  const watch=finishWatch(state,language);
+  for(let i=0;i<30;i++) display(state,1,null,watch,language);
+  assert.equal(time.textContent,'0:38.18');
+  assert.equal(time.hidden,true);
+  assert.equal(label.textContent,'');
+  assert.deepEqual(updates,[language==='en'?'Elapsed time, 38.18 seconds':'Temps écoulé, 38,18 secondes']);
+  state.roundTime=38.209;
+  display(state,1,null,watch,language);
+  assert.equal(time.textContent,pauseClock(state,language).time);
+  assert.equal(reading.textContent,pauseClock(state,language).spoken);
+  display(state,1,raceFinish(false,38.202,language),watch,language);
+  assert.equal(time.textContent,'0:38.20');
+  assert.equal(reading.textContent,'');
+  display({roundTime:0},1,null,null,language);
+  assert.equal(time.textContent,'0:00.0');
+  assert.equal(time.hidden,false);
+}
 
 // Match the driver's frozen progress, including time trials with no rank,
 // the second player's own lap and the time after one car has finished.

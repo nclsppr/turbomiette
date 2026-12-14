@@ -15,7 +15,7 @@ function secondsText(ticks,language) {
 // Compare the two local seats, even when both chose the same driver and
 // a rival took gold. Subtract the displayed clocks, not the raw seconds.
 export function duelGap(state,language) {
-  if (!state.duel) return null;
+  if (!state.duel || !state.racerIDs || !state.results) return null;
   const [one,two]=state.racerIDs.slice(0,2).map(id=>state.results.find(r=>r.id===id));
   if (![one,two].every(r=>r && !r.isDNF && r.rank>0 &&
       Number.isFinite(r.finishTime) && r.finishTime>=0) || one.rank===two.rank) return null;
@@ -42,7 +42,8 @@ function raceDuration(seconds,language) {
   return {time:timeText(seconds,2),spoken:[prefix,tail].filter(Boolean).join(' ')};
 }
 
-// Read the shared clock once. It becomes misleading during the AI grace
+// In pause and between two human finishes, read the same hundredths.
+// The shared clock becomes misleading during the AI grace
 // period, when every human has a frozen result but the race is still running.
 export function pauseClock(state,language) {
   if (state.phase!=='racing' || !state.racers.some(car=>car.playerIndex!=null && !car.finished && !car.eliminated)) return null;
@@ -81,6 +82,10 @@ export function finishWatch(state,language) {
   if (!first) return null;
   const seat=first.playerIndex;
   if (state.phase==='finishing') {
+    // The flag is already on screen. Preview the podium's official gap
+    // only when both human seats are classified, including a dead heat.
+    const gap=duelGap(state,language);
+    if (gap) return {seat,badge:gap.order+' · '+gap.amount,spoken:gap.spoken};
     const badge=tr('Course terminée',language);
     return {seat,badge,spoken:badge};
   }
@@ -90,4 +95,27 @@ export function finishWatch(state,language) {
   const spoken=player!=null ? tr('Joueur '+(player+1),language)+' '+tr('encore en piste',language)
     : remaining+' '+tr(remaining===1?'pilote encore en piste':'pilotes encore en piste',language);
   return {seat,badge,spoken};
+}
+
+// The finish cue reads the frozen time in its live region. Keep the moving
+// clock in ordinary text outside that region so it can be read on demand.
+export function makeRaceClock(clock,badge,reading) {
+  function show(element,text) {
+    if (element.textContent!==text) element.textContent=text;
+  }
+  return (state,seat,finish,watch,language)=>{
+    const active=watch && !finish ? pauseClock(state,language) : null;
+    const hidden=!!(finish || active);
+    const wasHidden=clock.hasAttribute('aria-hidden');
+    if (hidden || wasHidden) {
+      const banner=watch?.seat===seat ? watch : null;
+      show(badge,banner?.badge ?? '');
+      show(reading,banner?.spoken ?? active?.spoken ?? '');
+    }
+    show(clock,finish?.time ?? active?.time ?? timeText(state.roundTime));
+    if (hidden!==wasHidden) {
+      if (hidden) clock.setAttribute('aria-hidden','true');
+      else clock.removeAttribute('aria-hidden');
+    }
+  };
 }

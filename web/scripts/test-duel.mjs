@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {driverFinish,duelGap,pauseClock,timeText} from '../src/race-finish.js';
+import {driverFinish,duelGap,finishWatch,pauseClock,timeText} from '../src/race-finish.js';
 import {createEngine} from '../src/engine.js';
 import {ControllerSeats,bindings,readControls} from '../src/controls.js';
 
@@ -133,9 +133,11 @@ for (let i=0;i<80;i++) {
 assert.ok(expanded,'duel camera expands');
 function finishRound(hz=4) {
   const finishes=new Map();
+  let finishBanner;
   for(let i=0;i<180*hz;i++) {
     const state=engine.step(1/hz,{},1.65,true,true);
     if (state.duel) {
+      if (state.phase==='finishing') finishBanner=finishWatch(state,'fr');
       const humans=state.racers.slice(0,2);
       if (humans.every(r=>!r.finished)) for (const car of humans) {
         assert.ok(Math.abs(car.x/100-state.camera.x)<state.camera.height*1.65/2);
@@ -160,6 +162,9 @@ function finishRound(hz=4) {
         assert.equal(finishes.size,2);
         const [p1,p2]=state.racerIDs.slice(0,2).map(id=>finishes.get(id));
         const gap=duelGap(state,'fr');
+        assert.equal(finishBanner.badge,gap.order+' · '+gap.amount);
+        assert.equal(finishBanner.spoken,gap.spoken);
+        assert.equal(finishWatch(state,'fr'),null,'only the podium reads the result now');
         assert.equal(gap.order,p1.rank<p2.rank?'J1 devant J2':'J2 devant J1');
         assert.match(gap.spoken,/^Duel\. Joueur [12] devant Joueur [12]/);
       } else assert.equal(duelGap(state,'fr'),null);
