@@ -875,7 +875,7 @@ Après la [PR 71](https://github.com/nclsppr/turbomiette/pull/71), le [déploiem
 - **Cuisine en vue pilote.** La [pendule pomme](../scripts/studio3d/kitchen_walls.py) porte une feuille pliée, une lunette dorée et un cœur suspendu. Deux petits chevalets soutiennent les assiettes cerise et agrume. Deux cœurs de crème flottent sur le chocolat, à côté du pot de miel. Les filets peints et les faces cachées simplifiées laissent la place au balancier dans les trois lots existants. Le modèle passe de 23 509 à 23 437 triangles.
 - **Web et Apple.** Le pivot `LivePendulum` oscille de ±0,22 radian en 1,1 seconde. La pause fige le mouvement et le réglage de confort le recentre. Le contrôle du GLB échantillonne 44 positions entre les crochets et vérifie les appuis des assiettes ainsi que la hauteur de la crème. Deux exports Blender ont produit des fichiers GLB et USDZ identiques d’un export à l’autre.
 - **Équipages Web.** Comme sur Apple, les pilotes accompagnent le virage et l’atterrissage, puis saluent à l’arrivée. Pampy regarde vers l’extérieur. En mouvement réduit, les poses restent au repos. Sur neuf courses à 60 Hz (graine 42, 31 641 images), le nombre d’écritures de rotation des têtes dans ce mode passe de 158 205 à 45. Les 506 256 orientations de roues comparées restent identiques.
-- **Garage compact.** Le badge 3D dégage le pilote dans les modes classiques. En championnat à 320 × 480, le bas du bouton de départ remonte de 542 à 468 px et les six choix de circuit gardent une cible de 44 × 44 px au minimum. Les 896 configurations testées sous Chromium et WebKit Linux, en français et en anglais, tiennent en largeur. Les coupes avec progression peuvent encore nécessiter un défilement vertical.
+- **Garage compact.** Le badge 3D dégage le pilote dans les modes classiques. En championnat à 320 × 480, le bas du bouton de départ remonte de 542 à 468 px et les six choix de circuit atteignent 44 px de haut. La largeur est corrigée dans la section suivante. Les 896 configurations testées sous Chromium et WebKit Linux, en français et en anglais, tiennent en largeur. Les coupes avec progression peuvent encore nécessiter un défilement vertical.
 
 Les 18 vues de référence passent de 6 409 à 6 408 appels de dessin et de 12 245 516 à 12 246 212 triangles soumis, sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Seule la vue pilote du petit déjeuner change. Les 23 poses de lumière restent à 2 042 appels et passent de 4 091 446 à 4 091 430 triangles. L’éclairage précalculé reste valide. La fluidité et le rendu sur appareils Apple, dont Apple TV, restent à contrôler.
 
@@ -885,6 +885,13 @@ node scripts/studio3d/inspect.mjs cuisineCerisesDuo cuisineCitronne cuisineMielF
 node web/scripts/check-model-uv.mjs
 node web/scripts/test-vehicle-motion.mjs
 ```
+
+### Les six circuits au doigt
+
+La [PR 72](https://github.com/nclsppr/turbomiette/pull/72) a été [déployée](https://github.com/nclsppr/turbomiette/actions/runs/49346226135). Sur le site, les boutons de circuit mesuraient 43,84375 × 44 px à 320 × 480. Le relevé local arrondissait les valeurs et le test automatisé ne vérifiait que la hauteur.
+
+- **Garage Web.** Six cibles de 44 px avec cinq intervalles de 4 px et deux marges de 7 px occupent exactement 298 px. En dessous, le garage range les six circuits sur deux lignes de trois, dans le même ordre. La carte garde son ratio 8/5. Les trois étapes des coupes et les spéciales gardent leur rangée. Le badge 3D se place aussi à côté du pilote sur les téléphones en portrait haut.
+- **Contrôles.** Le [test du garage](../web/scripts/qualify-collection.mjs) mesure les deux dimensions de chaque bouton sans arrondi. À 320 × 480, les six boutons font 44 × 44 px. À 560 × 320, ils font au moins 79 × 44 px. À 320 px de haut, la sélection passe de deux lignes à une entre 633 et 634 px de large. Le départ reste visible en championnat dans ces quatre formats. Le relevé local de 1 088 configurations (34 tailles, huit modes, deux langues, Chromium et WebKit Linux) ne présente aucun débordement horizontal.
 
 ## Reproduire les exports
 
