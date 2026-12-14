@@ -893,6 +893,24 @@ La [PR 72](https://github.com/nclsppr/turbomiette/pull/72) a été [déployée](
 - **Garage Web.** Six cibles de 44 px avec cinq intervalles de 4 px et deux marges de 7 px occupent exactement 298 px. En dessous, le garage range les six circuits sur deux lignes de trois, dans le même ordre. La carte garde son ratio 8/5. Les trois étapes des coupes et les spéciales gardent leur rangée. Le badge 3D se place aussi à côté du pilote sur les téléphones en portrait haut.
 - **Contrôles.** Le [test du garage](../web/scripts/qualify-collection.mjs) mesure les deux dimensions de chaque bouton sans arrondi. À 320 × 480, les six boutons font 44 × 44 px. À 560 × 320, ils font au moins 79 × 44 px. À 320 px de haut, la sélection passe de deux lignes à une entre 633 et 634 px de large. Le départ reste visible en championnat dans ces quatre formats. Le relevé local de 1 088 configurations (34 tailles, huit modes, deux langues, Chromium et WebKit Linux) ne présente aucun débordement horizontal.
 
+### Le courrier du hérisson
+
+Le garage de la [PR 73](https://github.com/nclsppr/turbomiette/pull/73) a été [déployé](https://github.com/nclsppr/turbomiette/actions/runs/49353419444) puis [testé sur le site avec Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49356143544). Les six boutons de circuit respectaient les 44 px. Les huit portraits pouvaient encore descendre à 26,625 px en paysage.
+
+- **Miettes en sous-bois et Le grand détour.** Sur le dernier livre de la bibliothèque, un [hérisson](../scripts/studio3d/woodland_reader.py) serre la lettre au cœur rouge de l’escargot facteur. Une pomme se niche entre ses 46 piquants. Le relief du museau guide les points de couture du sourire et des sourcils. Le [test du décor](../web/scripts/check-scenery-motion.mjs) vérifie l’appui des deux pieds sur la couverture, les yeux, les pattes et le cachet sur le modèle exporté.
+- **Décor partagé.** Les feuillages et les racines du fond sont simplifiés. Le bosquet conserve trois maillages et passe de 23 809 à 23 753 triangles, de 303 324 à 294 120 octets en GLB et de 736 289 à 724 926 en USDZ. Deux exports Blender successifs donnent les mêmes fichiers à l’octet près. Les ombres de la forêt ont été recalculées. Les positions des arbres, les portes et les collisions sont inchangées.
+- **Roues et turbo.** Les effets conservent la fraction de temps écoulée entre deux émissions. Une image lente ne déclenche pas de rafale de rattrapage. Sur quatre secondes de roulage continu, le test Web compte 100 émissions à 25, 30, 50, 60, 90, 120 et 144 Hz, ou 50 en mode économique. [Apple](../Sources/TurboMietteCore/RacingEmissionClock.swift) garde ses propres intervalles de 65 et 160 ms. Ces horloges ne modifient pas la simulation.
+- **Choix du pilote sur le Web.** Sur les petits écrans, les huit portraits défilent horizontalement avec un repère de position. Une seule tabulation entre dans la rangée. Les flèches, Début et Fin déplacent le focus, Entrée ou Espace valident le pilote et son bolide. La rotation de l’écran conserve le portrait visible. Les 6 912 sélections locales en français et en anglais dans Chromium et WebKit Linux, sur neuf formats, gardent au moins 44 × 44 px. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie aussi le passage au bouton suivant et l’accès au départ à 634 × 320.
+
+En local, les 18 vues de référence passent de 6 408 à 6 407 appels de dessin et de 12 246 212 à 12 245 745 triangles sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Les 23 poses de lumière restent à 2 042 appels et passent de 4 091 430 à 4 090 543 triangles. Le rendu, la fluidité et les commandes sur appareils Apple, dont Apple TV, restent à vérifier.
+
+```sh
+node scripts/studio3d/inspect.mjs motsDoux herisson piquants factrice billetDoux frimousseBois herbier
+node scripts/studio3d/inspect.mjs petitCourrier posteRestante auPiedDuChene lectureEnsemble enLisiere gouterSurHerbe
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-contact.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

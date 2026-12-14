@@ -273,6 +273,44 @@ for(const heading of [-2.7,.4]) {
   }
 }
 
+// One grain and one jet per tick. Advance the car a metre per frame so
+// freshly emitted particles are distinct from the entire existing trail.
+function emissionCounter() {
+  const world=new Scene(), racer={...p,x:0,heading:0,pitch:0,bank:0,drift:0,speed:200,boosting:true};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,false);
+  const trail=world.getObjectByName('Tire debris');
+  return (dt,low,paused=false)=>{
+    racer.x+=100;
+    sample.paused=paused;
+    step(sample,{},dt,640,false,false,low);
+    assert(trail.count<=(low ? 20 : 60));
+    let fresh=0;
+    for(let i=0;i<trail.count;i++)if(trail.instanceMatrix.array[16*i+12]>racer.x/100-.5)fresh++;
+    assert(fresh===0 || fresh===2);
+    return fresh/2;
+  };
+}
+for(const low of [false,true]) for(const hz of [4,25,30,50,60,90,120,144]) {
+  const tick=emissionCounter(), rate=Math.min(hz,low ? 12.5 : 25);
+  let ticks=0;
+  for(let frame=0;frame<4*hz;frame++) {
+    ticks+=tick(1/hz,low);
+    assert.equal(ticks,1+Math.floor(frame*rate/hz),`${hz} Hz, low=${low}, frame ${frame}`);
+  }
+}
+{
+  const tick=emissionCounter();
+  assert.equal(tick(.01,false),1);
+  assert.equal(tick(.02,false),0);
+  assert.equal(tick(.25,false,true),0);
+  assert.equal(tick(.039,true),0);
+  assert.equal(tick(.001,true),1,'half a tick left at the profile switch');
+  assert.equal(tick(.25,true),1);
+  assert.equal(tick(.079,true),0,'no queued bursts after a stall');
+  assert.equal(tick(.001,true),1);
+}
+console.log('Tire debris and turbo cadence from 4 to 144 Hz, pause, fallback and stalled frames OK');
+
 // Drive the actual fallback at 25 Hz. At this point the newest snow is
 // outside the first 20 slots. While coasting, only the cadence of new
 // emissions should change, never the positions or colours already in flight.

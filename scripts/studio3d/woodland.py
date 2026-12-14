@@ -147,6 +147,7 @@ def library(scene):
     ribbon = stack+X*78-Y*109+Z*138
     plaque(scene,ribbon,X,Z,red,[(-11,0),(11,0),(13,-52),(0,-41),(-9,-50)],2)
     scene.tile(red,[ribbon-X*11,ribbon+X*11,ribbon+X*11+Y*54,ribbon-X*11+Y*54])
+    return stack+X*8+Z*157
 
 
 def spectacles(scene, head):

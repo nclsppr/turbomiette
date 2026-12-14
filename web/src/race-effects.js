@@ -215,13 +215,13 @@ function wheelDust(scene,state,light) {
   const up = new T.Vector3(0,1,0);
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
-  let next=0, clock=0, side=1, limit=capacity;
+  let next=0, untilEmission=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
     if (hide) {
       if (mesh.visible) for (const grain of pool) grain.life=0;
       for(const axle of axles) { axle.airborne=false; axle.speed=null; }
       mesh.visible=false;
-      mesh.count=clock=0;
+      mesh.count=untilEmission=0;
       return;
     }
     if (!(dt>0) || !Number.isFinite(dt) || state.paused) return;
@@ -241,16 +241,22 @@ function wheelDust(scene,state,light) {
       }
     }
     limit=budget;
-    clock-=dt;
-    const rolling=clock<=0 && state.phase==='racing';
-    if(rolling) { clock=low ? .08 : .04; side*=-1; }
+    // Start immediately, then carry the fraction of a tick left at each
+    // frame boundary, including when changing quality. A missed whole tick
+    // is discarded: we only know the current axle pose after a stall.
+    if(untilEmission>0)untilEmission-=dt/(low ? .08 : .04);
+    const rolling=untilEmission<=1e-12 && state.phase==='racing';
+    if(rolling) {
+      untilEmission=untilEmission<=-1 ? 1 : Math.min(1,untilEmission+1);
+      side*=-1;
+    }
     for(let i=0;i<axles.length;i++) {
       const p=state.racers[i], axle=axles[i];
       if(state.phase!=='racing' || p.finished || p.falling || p.eliminated || p.rescueLift>0) {
         axle.airborne=false; axle.speed=null; continue;
       }
       const airborne=p.jumpHeight>=.02, landing=axle.airborne && !airborne;
-      const acceleration=Math.min(1,Math.abs(p.speed-(axle.speed??p.speed))/(dt*500));
+      const previousSpeed=axle.speed??p.speed;
       axle.airborne=airborne;
       axle.speed=p.speed;
       if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
@@ -259,7 +265,8 @@ function wheelDust(scene,state,light) {
       rotation.setFromEuler(angles.set(p.bank??0,p.heading,p.pitch??0,'YZX'));
       if(!airborne) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
-        const force=Math.min(1,Math.abs(p.drift)+.35*acceleration+(landing?1:0));
+        const acceleration=Math.min(1,Math.abs(p.speed-previousSpeed)/(dt*500));
+        const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*acceleration);
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
         for(let n=0;n<grains;n++) {

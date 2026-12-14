@@ -55,6 +55,10 @@ try {
         (sound.bottom<=start.top || sound.right<start.left) &&
         badge.left>=box('#vehicle-image').right-1 && badge.right<=box('.pilot-head').right &&
         document.documentElement.scrollWidth<=innerWidth &&
+        Array.from(document.querySelectorAll('#drivers button')).every(b=>{
+          const {width,height}=b.getBoundingClientRect();
+          return width>=44 && height>=44;
+        }) &&
         Array.from(document.querySelectorAll('#tracks button')).every(b=>{
           const {width,height}=b.getBoundingClientRect();
           return width>=44 && height>=44 && (b.querySelector('img').offsetWidth || b.querySelector('span').offsetWidth);
@@ -130,6 +134,43 @@ try {
       return box.width>0 && Math.abs(box.width*.75-box.height)<1;
     }),id+' illustration clipped');
   }
+  // The portrait strip has one Tab stop. Browsing with arrows leaves the
+  // selected driver untouched until the user confirms the choice.
+  await page.setViewportSize({width:320,height:480});
+  const strip=page.locator('#drivers');
+  const first=strip.locator('button').first(),last=strip.locator('button').last();
+  async function visiblePortrait(selector) {
+    await page.waitForFunction(selector=>{
+      const strip=document.querySelector('#drivers');
+      const pick=strip.querySelector(selector);
+      if (!pick) return false;
+      const row=strip.getBoundingClientRect(), box=pick.getBoundingClientRect();
+      return box.left>=row.left+5 && box.right<=row.right-5;
+    },selector,{timeout:3000});
+  }
+  await visiblePortrait('[aria-pressed=true]');
+  await page.locator('#workshop').focus();
+  await page.keyboard.press('Tab');
+  await visiblePortrait(':focus[aria-pressed=true]');
+  await page.keyboard.press('Home');
+  assert.ok(await first.evaluate(b=>b===document.activeElement));
+  await visiblePortrait(':focus');
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await last.evaluate(b=>b===document.activeElement));
+  await visiblePortrait(':focus');
+  assert.equal(await strip.locator('[aria-pressed=true]').getAttribute('data-id'),selectedDriver);
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await first.evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('End');
+  await page.keyboard.press('Space');
+  await visiblePortrait(':focus[aria-pressed=true]');
+  await checkCrew('#vehicle-image',await last.getAttribute('data-id'));
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('#mode').evaluate(b=>b===document.activeElement));
+  await page.setViewportSize({width:560,height:320});
+  await visiblePortrait('[aria-pressed=true]');
+  await page.setViewportSize({width:1366,height:850});
+  await driverButton(selectedDriver).click();
   for (const {id} of engine.catalog.drivers) {
     await driverButton(id).click();
     await checkCrew('#vehicle-image',id);
@@ -228,6 +269,12 @@ try {
       await page.selectOption('#mode',mode);
       await checkCompactStart();
     }
+    // The last Outdoor Cup title wraps in English and stretches the setup
+    // panel. Keep the Start button's focus ring inside the short viewport.
+    await page.setViewportSize({width:634,height:320});
+    await page.selectOption('#mode','promenadeCup');
+    await checkCompactStart();
+    await page.setViewportSize({width:320,height:480});
     await page.selectOption('#mode','season');
     await checkCompactStart();
     await page.locator('#race-options summary').focus();
