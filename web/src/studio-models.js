@@ -270,6 +270,20 @@ function bakedWheelParts(wheels) {
   return groups;
 }
 
+// Object3D composes an affine hub matrix. Its final row (0,0,0,1)
+// leaves the part's final row unchanged from assembly. Write the other
+// three directly to the instance buffer, in Matrix4's column-major order.
+function writeWheelPose(out,offset,hub,local) {
+  const a=hub.elements, b=local.elements;
+  for (let row=0;row<3;row++) {
+    const x=a[row], y=a[4+row], z=a[8+row], w=a[12+row], i=offset+row;
+    out[i]    = x*b[0]  + y*b[1]  + z*b[2]  + w*b[3];
+    out[i+4]  = x*b[4]  + y*b[5]  + z*b[6]  + w*b[7];
+    out[i+8]  = x*b[8]  + y*b[9]  + z*b[10] + w*b[11];
+    out[i+12] = x*b[12] + y*b[13] + z*b[14] + w*b[15];
+  }
+}
+
 // Keep all four pivots independent. The bounding sphere covers the full
 // steering arc and spin around each fixed hub, including in the shadow pass.
 export function instanceWheels(root,wheels,light=false) {
@@ -277,26 +291,18 @@ export function instanceWheels(root,wheels,light=false) {
   const painted=light ? bakedWheelParts(wheels) : null;
   if (wheels.length!==4 || wheels.some(({node})=>node.parent!==root || node.isMesh)) return;
   const batches=painted ?? collectParts(wheels.map(w=>w.node),null,true);
-  const moving=[], transforms=[], bound=new T.Sphere();
-  // Light paint is already in hub space. Physical finishes can also
-  // share a transform, but only on the same hub at exactly the same pose.
-  function partMatrix({pivot,local}) {
-    if (light) return pivot.matrix;
-    const match=transforms.find(t=>t.pivot===pivot && t.local.equals(local));
-    if (match) return match.matrix;
-    const matrix=new T.Matrix4().multiplyMatrices(pivot.matrix,local);
-    transforms.push({pivot,local,matrix});
-    return matrix;
-  }
+  const moving=[], transform=new T.Matrix4(), bound=new T.Sphere();
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
     const mesh=groupParts(root,parts);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=new T.Sphere();
-    const hubs=light ? [] : null, matrices=parts.map(partMatrix);
+    const hubs=light ? [] : null;
     for (let i=0;i<parts.length;i++) {
-      const {pivot}=parts[i];
-      bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrices[i]);
+      const {pivot,local}=parts[i];
+      const matrix=light ? pivot.matrix : transform.multiplyMatrices(pivot.matrix,local);
+      if (!light) mesh.setMatrixAt(i,matrix);
+      bound.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix);
       bound.radius+=bound.center.distanceTo(pivot.position)+.001;
       bound.center.copy(pivot.position);
       mesh.boundingSphere.union(bound);
@@ -310,16 +316,18 @@ export function instanceWheels(root,wheels,light=false) {
       }
       return false;
     };
-    // Different finishes can move as one without sharing their bounds or
-    // materials. Compare the ordered matrix references from partMatrix,
-    // never the values at rest. Only this car owns these streams.
-    const shared=moving.find(batch=>batch.matrices.length===matrices.length &&
-      matrices.every((matrix,i)=>matrix===batch.matrices[i]));
+    // Share only identical ordered poses on the same hubs. Light paint
+    // is already baked in hub space. Physical paint also has a local pose.
+    const shared=moving.find(batch=>batch.matrices.length===parts.length &&
+      parts.every(({pivot,local},i)=>pivot.matrix===batch.matrices[i] &&
+        (light || local.equals(batch.locals[i]))));
     if (shared) mesh.instanceMatrix=shared.mesh.instanceMatrix;
     else {
       // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
       mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
-      moving.push({mesh,matrices});
+      const matrices=parts.map(({pivot})=>pivot.matrix);
+      const locals=light ? null : parts.map(({local})=>local);
+      moving.push({mesh,matrices,locals});
     }
   }
   if (!moving.length) return;
@@ -328,9 +336,13 @@ export function instanceWheels(root,wheels,light=false) {
   for (const {node} of wheels) if (!node.children.length) node.matrixAutoUpdate=false;
   return ()=>{
     for (const {node} of wheels) node.updateMatrix();
-    for (const {pivot,local,matrix} of transforms) matrix.multiplyMatrices(pivot.matrix,local);
-    for (const {mesh,matrices} of moving) {
-      for (let i=0;i<matrices.length;i++) mesh.setMatrixAt(i,matrices[i]);
+    for (const {mesh,matrices,locals} of moving) {
+      if (locals) {
+        const out=mesh.instanceMatrix.array;
+        for (let i=0;i<matrices.length;i++) writeWheelPose(out,i*16,matrices[i],locals[i]);
+      } else {
+        for (let i=0;i<matrices.length;i++) mesh.setMatrixAt(i,matrices[i]);
+      }
       mesh.instanceMatrix.needsUpdate=true;
     }
   };

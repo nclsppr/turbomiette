@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Group, Matrix4, Quaternion, Scene, Texture, Vector3 } from 'three/webgpu';
+import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Scene, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CockpitCamera, cockpitParts } from '../src/race-camera.js';
+import { instanceWheels } from '../src/studio-models.js';
 import { makeGhost } from '../src/ghost-art.js';
 import { rescueTemplate } from '../src/rescue-art.js';
 import { VehicleGroup, cacheRigidTransforms, updateVehicleMotion } from '../src/vehicle-motion.js';
@@ -17,6 +18,38 @@ animated.add(target);
 cacheRigidTransforms(new Group().add(manual, animated), new Set());
 assert.equal(target.matrixAutoUpdate, true);
 assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(1,2,3));
+
+// Compare the complete Float32 instance stream to Three's full products.
+// Different poses and scales exercise every column and every hub offset.
+{
+  const root = new Group(), geometry = new BoxGeometry(), finish = new MeshStandardMaterial();
+  const hubs = Array.from({length:4}, (_,i) => {
+    const node = new Group(), rim = new Mesh(geometry,finish);
+    node.position.set(i < 2 ? -.15 : .15, .08, i%2 ? .14 : -.14);
+    node.rotation.x = Math.PI/2;
+    rim.position.set(.01*i, -.025, .007);
+    rim.rotation.set(.23, .13*i, -.37);
+    rim.scale.set(.08, .04, .07);
+    root.add(node.add(rim));
+    node.updateWorldMatrix(true,true);
+    const local = node.matrixWorld.clone().invert().multiply(rim.matrixWorld);
+    return {node,local};
+  });
+  const sync = instanceWheels(root,hubs);
+  const batch = root.children.find(child => child.isInstancedMesh);
+  assert.equal(batch.count,4);
+  const expected = new Float32Array(4*16);
+  for (const angle of [0, .03, 2.7, -1.84, 2*Math.PI, 0]) {
+    for (const [i,{node}] of hubs.entries()) {
+      node.rotation.set(Math.PI/2, i < 2 ? 0 : Math.sin(angle)*.48, angle, 'YZX');
+    }
+    sync();
+    for (const [i,{node,local}] of hubs.entries()) {
+      new Matrix4().multiplyMatrices(node.matrix,local).toArray(expected,i*16);
+    }
+    assert.deepEqual(batch.instanceMatrix.array,expected);
+  }
+}
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'skipImages', loadTexture: async () => new Texture() }));
