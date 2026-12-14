@@ -7,7 +7,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
-| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
+| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. |
@@ -663,6 +663,25 @@ node web/scripts/check-model-uv.mjs
 node web/scripts/test-room-details.mjs
 node web/scripts/test-track-culling.mjs
 node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
+### La maison des songes et l’arrivée du duel
+
+La [PR 60](https://github.com/nclsppr/turbomiette/pull/60) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49218438926), les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49219941126) et la [course Safari](https://github.com/nclsppr/turbomiette/actions/runs/49219941169).
+
+- **Dodo Rodéo.** Un renard dort côté piste et un lapin côté coffre. Deux horloges en forme de chat, des guirlandes et neuf rangs de tuiles par versant habillent la [maison de poupées](../scripts/studio3d/dollhouse.py). Les deux poupées portent chacune un nœud et un médaillon. Les livres retrouvent des arcs-en-ciel en relief. Seule la carte de lumière de la chambre change.
+- **Passage et budget.** Le [test du GLB](../web/scripts/test-room-details.mjs) confronte chaque triangle aux 140 × 180 mm libres entre les murs du catalogue, jusqu’au bord du toit. Le [contrôle des motifs](../web/scripts/check-model-uv.mjs) vérifie les 576 triangles peints de chaque versant et les deux jupes. En retirant des faces cachées et en simplifiant les petits décors, le modèle passe de 23 814 à 23 290 triangles en un seul lot. Le GLB prend 30 256 octets de plus et l’USDZ 111 930. Deux exports indépendants ont donné les mêmes octets par format.
+- **Chargement Web.** Le [simplificateur](../web/src/studio-models.js) réutilise ses tableaux de travail en laissant les indices finaux à chaque maillage. Mesure locale sur les six circuits et les huit bolides, pour chacun des deux niveaux de qualité, avec les mêmes données en sortie. Les allocations cumulées des tableaux mesurés (positions, élargissement des indices, copies des sources et réindexation) passent de 486 à 110, soit de 19 918 848 à 4 641 368 octets. Le pic de mémoire et la cadence restent à mesurer sur appareil.
+- **Arrivée en duel.** Le podium distingue les deux joueurs même avec le même pilote. Il reprend le classement officiel et soustrait les deux temps affichés. Il annonce « Même centième » si les chronos coïncident et omet la comparaison en solo ou en cas d’abandon. Vérification locale avec deux Lola dans Chromium en français et WebKit Linux en anglais à quatre tailles d’écran. Les 20 cas d’écart sont communs à Swift et au Web.
+- **À vérifier sur appareil.** Comparer les profils Web et le rendu Apple en traversant la maison dans les deux sens. Écouter le podium avec VoiceOver, en particulier le bouton qui prend le focus sur tvOS, puis relancer la manche avec la Siri Remote et une manette PlayStation.
+
+```sh
+node scripts/studio3d/inspect.mjs pavillon goupil nuit lapereau conte toiture minuit horloge portique villa poupee poupette medaillonLilas arcenciel livreTrain
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-room-details.mjs
+node web/scripts/test-bake-paint.mjs
+node web/scripts/test-duel.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
