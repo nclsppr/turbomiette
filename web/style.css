@@ -79,7 +79,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   background-image:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%);
   background-repeat:repeat-y; background-size:.58em .58em;
 }
-#signal-reading:not(.launch),.gate-reading,.pause-reading,.pause-duration,.gap-description,.place-description,.lap-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#signal-reading:not(.launch),.gate-reading,.pause-reading,.pause-duration,.gap-description,.place-description,.lap-description,.watch-reading { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .next-gate:is([data-step=fall],[data-step=land],[data-step=return],[data-step=cross],[data-step=finished],[data-step=dnf]) {
   padding:.2em .55em .2em .28em; border-radius:.5em; font-weight:800;
   box-shadow:inset 0 -2px #07143025; line-height:1.1;
@@ -91,6 +91,16 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 #race .next-gate[data-step=dnf] { color:#071430; background:#ffb981; }
 #race .next-gate:is([data-step=finished],[data-step=dnf]) svg { width:1em; height:1em; }
 #race .timing:has(.next-gate:is([data-step=finished],[data-step=dnf])) + .boost-meter { display:none; }
+/* Share the space freed by the turbo. Keep the racing player's own
+   time, gate and gauge intact on the opposite side. */
+.finish-watch:empty { display:none; }
+.finish-watch {
+  color:var(--ink); background:var(--cyan); font-weight:800; white-space:nowrap;
+  padding:.14em .5em .18em 1em; border-radius:.35em;
+  background-image:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%);
+  background-repeat:repeat-y; background-size:.64em .64em;
+}
+#race[data-duel=true] .finish-watch { flex-basis:100%; text-align:center; }
 #race .next-gate[data-step=return] { color:#091443; background:#ffe43b; }
 #race .next-gate:is([data-step=land],[data-step=cross]) { color:#071430; background:#66f5e9; }
 .next-gate:is([data-step=return],[data-step=cross],[data-step=land]) svg {
@@ -281,6 +291,8 @@ dialog:has(.race-podium) #panel-actions {
 #race[data-duel=true] .touch button.boost { background: var(--seat); }
 #race[data-duel=true] .touch button.is-held { color: #fff; background: #9c1454; }
 @media (max-width: 700px) {
+  #race:not([data-duel=true]) .timing:has(.finish-watch:not(:empty)) { padding-inline:6px; }
+  .timing:has(.finish-watch:not(:empty)) .lap-badge { display:none; }
   #race[data-duel=true] .timing { padding: 4px 5px; gap: 3px; }
   #race[data-duel=true] .timing .next-gate { gap: 2px; }
   /* On a shared phone keep the official time on the same line as its badge. */
@@ -302,6 +314,7 @@ dialog:has(.race-podium) #panel-actions {
 }
 #pause-guidance header { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin-top:5px; }
 #pause-guidance h3 { margin:0; font-size:.875rem; color:#bdccef; }
+#pause-guidance .finish-watch { margin-left:auto; font-size:.9em; }
 #pause-guidance .pause-clock, #pause-guidance .pause-finish { font-variant-numeric:tabular-nums; }
 #pause-guidance .pause-finish { color:var(--yellow); }
 #pause-guidance .pause-clock {

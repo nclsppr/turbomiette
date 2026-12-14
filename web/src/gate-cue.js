@@ -1,5 +1,5 @@
 import {tr} from './i18n.js';
-import {driverFinish,pauseClock} from './race-finish.js';
+import {driverFinish,finishWatch,pauseClock} from './race-finish.js';
 import {raceLap} from './race-lap.js';
 import {racePlace} from './race-place.js';
 
@@ -82,15 +82,16 @@ export function pauseGuidance(state) {
   caption.textContent=tr('Guidage au volant');
   header.append(caption);
   const clock=pauseClock(state,language);
-  if (clock) {
-    const stopwatch=document.createElement('span');
-    stopwatch.className='pause-clock';
-    stopwatch.setAttribute('aria-hidden','true');
-    stopwatch.textContent=clock.time;
-    const duration=document.createElement('span');
-    duration.className='pause-duration';
-    duration.textContent=clock.spoken;
-    header.append(stopwatch,duration);
+  const watch=clock ? null : finishWatch(state,language);
+  if (clock || watch) {
+    const status=document.createElement('span');
+    status.className=clock ? 'pause-clock' : 'finish-watch';
+    status.setAttribute('aria-hidden','true');
+    status.textContent=clock ? clock.time : watch.badge;
+    const reading=document.createElement('span');
+    reading.className=clock ? 'pause-duration' : 'watch-reading';
+    reading.textContent=(clock || watch).spoken;
+    header.append(status,reading);
   }
   group.append(header);
   const drivers=state.racers.filter(car=>car.playerIndex!=null);

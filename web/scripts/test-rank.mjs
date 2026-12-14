@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
+import {finishWatch} from '../src/race-finish.js';
 
 const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 function checkRanks(state) {
@@ -13,6 +14,13 @@ function checkRanks(state) {
     assert.equal(car.rank, result.isDNF ? null : result.rank, car.id);
   }
   assert.equal(state.rank, state.racers[0].rank);
+  const watch=finishWatch(state,'fr');
+  const first=state.results.find(r=>!r.isDNF && state.racers.some(c=>c.id===r.id && c.playerIndex!=null));
+  if (!first || !['racing','finishing'].includes(state.phase)) return assert.equal(watch,null);
+  assert.equal(state.racers[watch.seat].id,first.id,'first human keeps the banner');
+  const human=active.find(r=>r.playerIndex!=null);
+  const subject=human ? 'J'+(human.playerIndex+1) : active.length+(active.length===1?' pilote':' pilotes');
+  assert.equal(watch.badge,active.length ? subject+' en piste' : 'Course terminée');
 }
 
 for (const {id:track} of engine.catalog.tracks) {
@@ -38,14 +46,19 @@ assert.ok(one.rank < two.rank);
 checkRanks(duel);
 
 // Prune's garage race also exercises the AI grace period and an unranked DNF.
-for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{track:'garage-workshop',driver:'prune',seed:1}]) {
+const seen=new Set();
+for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola',secondDriver:'lola',seed:1},
+                      {track:'garage-workshop',driver:'prune',seed:1}]) {
   engine.start(config);
   let state = engine.step(0);
   for (let i=0;i<720 && state.phase!=='roundOver';i++) {
     state = engine.step(.25,{},1.65,true,true);
     checkRanks(state);
+    const watch=finishWatch(state,'fr');
+    if (watch) seen.add(watch.badge);
   }
   assert.equal(state.phase,'roundOver');
   if (config.driver==='prune') assert.ok(state.results.some(r => r.isDNF));
 }
-console.log('Duel grid and rolling ties, first finish to podium and unranked DNF OK');
+assert.deepEqual(seen,new Set(['J1 en piste','J2 en piste','3 pilotes en piste','2 pilotes en piste','1 pilote en piste','Course terminée']));
+console.log('Duel grid and rolling ties, both finish orders, remaining racers, podium and unranked DNF OK');

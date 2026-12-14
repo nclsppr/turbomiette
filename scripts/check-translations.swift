@@ -48,6 +48,17 @@ struct CheckTranslations {
             let spoken: String?
         }
         let clocks: [Clock]
+        struct Watch: Decodable {
+            struct Racer: Decodable {
+                let playerIndex: Int?
+                let finished, eliminated: Bool?
+            }
+            let racers: [Racer]
+            let language, phase: String
+            let badge, spoken: String?
+            let keepClock: Bool?
+        }
+        let watches: [Watch]
         struct Finish: Decodable {
             let isDNF: Bool
             let seconds: Double?
@@ -98,6 +109,13 @@ struct CheckTranslations {
             }
             precondition(place.rank == (item.trial || item.eliminated ? nil : item.rank))
             precondition(place.badge == item.badge && place.spoken == item.spoken, place.spoken)
+        }
+        for item in fixtures.watches {
+            let watch = FinishWatch(racers: item.racers, racing: item.phase == "racing", finishing: item.phase == "finishing",
+                                    status: { ($0.playerIndex, $0.finished == true, $0.eliminated == true) }) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(watch?.badge == item.badge && watch?.spoken == item.spoken && watch?.keepClock == item.keepClock)
         }
         for item in fixtures.clocks {
             let clock = PauseClock(seconds: item.seconds, racing: item.racing, humanOnTrack: item.active, language: item.language) {
@@ -167,6 +185,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.seats.count) garage choices, \(fixtures.starts.count) start signals, \(fixtures.guides.count) pause directions, \(fixtures.clocks.count) pause clocks, \(fixtures.duels.count) duel gaps, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.seats.count) garage choices, \(fixtures.starts.count) start signals, \(fixtures.guides.count) pause directions, \(fixtures.clocks.count) pause clocks, \(fixtures.duels.count) duel gaps, \(fixtures.finishes.count) finish readings, \(fixtures.watches.count) finish watches, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }

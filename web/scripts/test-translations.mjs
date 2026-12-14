@@ -9,7 +9,7 @@ import {tr} from '../src/i18n.js';
 import {garageSeats} from '../src/studio.js';
 import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
-import {driverFinish,duelGap,pauseClock,raceFinish} from '../src/race-finish.js';
+import {driverFinish,duelGap,finishWatch,pauseClock,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -221,6 +221,34 @@ const finishes=[
 });
 assert.equal(raceFinish(false,NaN,'en').time,'—');
 
+// A timer may still be running for the other player, even during a fall.
+// Once only rivals remain, count them without predicting when they will finish.
+const watches=['fr','en'].flatMap(language=>{
+  const en=language==='en';
+  const one={playerIndex:0},two={playerIndex:1},ai={playerIndex:null};
+  const first={...one,finished:true,rank:1},second={...two,finished:true,rank:2};
+  const arrived={...ai,finished:true,rank:3},dnf={...ai,eliminated:true};
+  const over=en?'Race over':'Course terminée';
+  return [
+    ['countdown',[one,two,ai,ai]],
+    ['racing',[one,two,arrived,ai]],
+    ['racing',[first,{...two,falling:true},ai,ai],0,en?'P2 racing':'J2 en piste',en?'Player 2 still racing':'Joueur 2 encore en piste'],
+    ['racing',[{...one,recovery:.5},second,{...arrived,rank:1},ai],1,en?'P1 racing':'J1 en piste',en?'Player 1 still racing':'Joueur 1 encore en piste'],
+    ['racing',[first,ai,ai,ai],0,en?'3 drivers racing':'3 pilotes en piste',en?'3 drivers still racing':'3 pilotes encore en piste'],
+    ['racing',[first,second,ai,ai],0,en?'2 drivers racing':'2 pilotes en piste',en?'2 drivers still racing':'2 pilotes encore en piste'],
+    ['racing',[{...first,rank:3},second,{...arrived,rank:1},ai],1,en?'1 driver racing':'1 pilote en piste',en?'1 driver still racing':'1 pilote encore en piste'],
+    ['finishing',[first,second,arrived,dnf],0,over,over],
+    ['finishing',[first],0,over,over],
+    ['roundOver',[first,second,arrived,dnf]],
+    ['finished',[first]]
+  ].map(([phase,racers,seat,badge,spoken])=>{
+    const watch=finishWatch({phase,racers},language);
+    assert.deepEqual(watch,badge ? {seat,badge,spoken} : null);
+    const keepClock=badge ? racers.some(r=>r.playerIndex!=null && !r.finished && !r.eliminated) : null;
+    return {language,phase,racers,badge,spoken,keepClock};
+  });
+});
+
 // Use the live clock only while a human is racing. Solo AI grace time
 // and the countdown are not a driver's time. A fall still counts.
 const clocks=['fr','en'].flatMap(language=>{
@@ -416,7 +444,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,seats,places,gauges,laps,starts,finishes,guides,duels,clocks}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,seats,places,gauges,laps,starts,finishes,watches,guides,duels,clocks}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

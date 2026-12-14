@@ -1,7 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue, pauseGuidance} from './gate-cue.js';
-import {driverFinish, duelGap, raceFinish, timeText} from './race-finish.js';
+import {driverFinish, duelGap, finishWatch, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -441,9 +441,10 @@ function renderState(s) {
     camera.setAttribute('aria-label', 'Changer de caméra');
     camera.removeAttribute('title');
   }
-  renderHud(s,0);
+  const watch = s.results.length ? finishWatch(s) : null;
+  renderHud(s,0,watch);
   updateTrialGap(s);
-  if (s.duel) renderHud(s,1);
+  if (s.duel) renderHud(s,1,watch);
   drawMinimap?.(s, s.cameraMode === 'cockpit');
   campaign.onState(s);
   school.update(s);
@@ -453,7 +454,7 @@ function renderState(s) {
     if (resultKey !== k) { resultKey = k; clearInput(); finish(s); }
   } else resultKey = null;
 }
-function renderHud(s,index) {
+function renderHud(s,index,watch) {
   const car = s.racers[index];
   const field = name => byId(name + (index ? '-2' : ''));
   racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
@@ -461,9 +462,14 @@ function renderHud(s,index) {
   const finish = driverFinish(s,car,document.documentElement.lang);
   gateCues[index](car,s.cameraMode,s.duel,finish);
   const clock=field('hud-time');
+  const wasFinished=clock.hasAttribute('aria-hidden');
+  if (finish || wasFinished) {
+    showText(field('hud-watch'),watch?.seat===index ? watch.badge : '');
+    showText(field('hud-watch-reading'),watch?.seat===index ? watch.spoken : '');
+  }
   showText(clock,finish?.time ?? timeText(s.roundTime));
   // At the finish the status already reads the frozen time with its units.
-  if (clock.hasAttribute('aria-hidden') !== !!finish) {
+  if (wasFinished !== !!finish) {
     if (finish) clock.setAttribute('aria-hidden','true');
     else clock.removeAttribute('aria-hidden');
   }
