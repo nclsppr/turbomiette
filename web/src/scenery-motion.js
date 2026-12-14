@@ -42,30 +42,66 @@ function makeSnow(track) {
   const snow=new T.InstancedMesh(new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial({color:0xe5f5ff}),flakes.length);
   snow.name='Garden snowfall';
-  snow.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const buffer=snow.instanceMatrix.setUsage(T.StreamDrawUsage);
   snow.frustumCulled=false;
   snow.visible=false;
   track.add(snow);
-  const matrices=snow.instanceMatrix.array;
-  return (time,eye,visible)=>{
-    snow.visible=visible;
-    if(!visible)return;
+  const matrices=buffer.array, range={start:0,count:0};
+  const frustum=new T.Frustum(), viewA=new T.Matrix4(), viewB=new T.Matrix4();
+  let lastView=null;
+  const windshield=new T.Vector3();
+  let sampled=-1, fading=false;
+  // A flake can drift this far from its vertical line at the current height.
+  // Allow its full radius and one millimetre for rounding at the screen edge.
+  const path=new T.Sphere(new T.Vector3(),Math.hypot(.37,.22)+.031+.001);
+  return (time,eye,visible,camera)=>{
+    if(!visible) { snow.visible=false; sampled=-1; return; }
+    // Use only the race view. A shadow pass must not replace this list.
+    // If the room just moved, defer to the full set until Three updates it.
+    const cull=camera && !track.matrixWorldNeedsUpdate && !track.parent?.matrixWorldNeedsUpdate;
+    if(cull) {
+      camera.updateWorldMatrix(false,false);
+      const clip=lastView===viewA ? viewB : viewA;
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
+      if(time===sampled && lastView && clip.equals(lastView))return;
+      lastView=clip;
+      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
+    } else lastView=null;
+    // A paused view change only changes the selection. Freeze the fade
+    // sampled at the last simulation step, just like the flake positions.
+    if(time!==sampled) {
+      sampled=time;
+      fading=!!eye;
+      if(fading)windshield.fromArray(eye);
+    }
     const breeze=.25*sin(time*1.1);
+    let count=0;
     for(let i=0;i<flakes.length;i++) {
       const f=flakes[i],y=10-(f.y+time*f.speed)%10;
+      if(cull) {
+        path.center.set(f.x+breeze,y,f.z);
+        if(!frustum.intersectsSphere(path)) continue;
+      }
       const x=f.x+.37*sin(time*.8+f.phase)+breeze;
       const z=f.z+.22*cos(time*.73+f.phase);
-      const near=eye ? T.MathUtils.smoothstep((x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2,1.5,8) : 1;
+      const near=fading ? T.MathUtils.smoothstep(
+        (x-windshield.x)**2+(y-windshield.y)**2+(z-windshield.z)**2,1.5,8) : 1;
       const r=f.radius*near*Math.min(1,y*2,10-y);
       // InstancedMesh starts at identity. Only scale and translation
       // change, so leave the ten constant entries of each matrix alone.
-      const offset=i*16;
+      const offset=count++*16;
       matrices[offset]=matrices[offset+5]=matrices[offset+10]=r;
       matrices[offset+12]=x;
       matrices[offset+13]=y;
       matrices[offset+14]=z;
     }
-    snow.instanceMatrix.needsUpdate=true;
+    snow.visible=count>0;
+    snow.count=count;
+    if(!count) return;
+    // A new prefix supersedes any pending one, even after a skipped render.
+    range.count=count*buffer.itemSize;
+    buffer.updateRanges[0]=range;
+    buffer.needsUpdate=true;
   };
 }
 
@@ -86,7 +122,7 @@ export function sceneryMotion(track,id,low) {
   });
   const snow=id==='christmas-garden' && !low && track.getObjectByName('winter-edge') ? makeSnow(track) : null;
   let time=0,resting=true;
-  return (dt,reduced,low,eye)=>{
+  return (dt,reduced,low,eye,camera)=>{
     if(reduced) {
       if(!resting) {
         for(const node of joints)node.quaternion.identity();
@@ -97,6 +133,8 @@ export function sceneryMotion(track,id,low) {
       }
       return;
     }
+    // Resize and camera switches can reveal new flakes while time is frozen.
+    if(dt===0 && !resting && camera) snow?.(time,eye,!low,camera);
     if(!Number.isFinite(dt) || dt<=0)return;
     resting=false;
     time+=Math.min(.1,dt);
@@ -105,6 +143,6 @@ export function sceneryMotion(track,id,low) {
     for(const node of joints)animate(node,time,a,b);
     const pulse=.14*cos(1.95*time);
     for(const lamp of bulbs)lamp.material.emissiveIntensity=lamp.base*(.86+lamp.sign*pulse);
-    snow?.(time,eye,!low);
+    snow?.(time,eye,!low,camera);
   };
 }

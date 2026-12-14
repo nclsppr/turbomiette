@@ -486,7 +486,7 @@ export async function makeRaceRenderer(canvas) {
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
       updateCockpit(gauges, c, player, reduced, input.steering);
     }
-    current.scenery(dt,reduced,quality.light,driverView?c.eye:null);
+    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,driverView?perspective:overview);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
     if (state.phase === 'roundOver' && current.nextTrack) {
