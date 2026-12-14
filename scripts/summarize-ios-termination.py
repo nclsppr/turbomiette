@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 
@@ -89,18 +90,27 @@ def jetsam(report):
             for item in report.get("processes", []) if item.get("name") in {"TurboMiette", "TurboMietteTV"} and item.get("reason")]
 
 
-def system_observations(udid):
+def system_observations(udid, tv_launch=0):
     # Read the simulator OS log, scoped to this game. Publish only recognised reasons.
-    predicate = ('(process == "runningboardd" OR process == "SpringBoard" OR process == "kernel")'
-                 ' AND (eventMessage CONTAINS[c] "TurboMiette")')
+    services = ["runningboardd", "SpringBoard", "kernel"]
+    interval = ["--last", "30m"]
+    if tv_launch:
+        services.extend(["PineBoard", "HeadBoard"])
+        # A second camera may reuse the first simulator. Do not attribute its
+        # predecessor's shutdown to the current process.
+        interval = ["--start", datetime.fromtimestamp(tv_launch).strftime("%Y-%m-%d %H:%M:%S")]
+    predicate = "(" + " OR ".join(f'process == "{name}"' for name in services) + ")"
+    predicate += ' AND (eventMessage CONTAINS[c] "TurboMiette")'
     try:
-        query = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "30m",
+        query = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", *interval,
                                 "--info", "--style", "compact", "--predicate", predicate],
                                capture_output=True, text=True, timeout=40)
     except (OSError, subprocess.TimeoutExpired):
         return {"available": False, "indicators": []}
     markers = ("0x8badf00d", "watchdog transgression", "per-process-limit", "highwater",
                "vm-pageshortage", "memory-pressure", "GPU Restart", "SIGABRT", "SIGSEGV")
+    if tv_launch:
+        markers += ("SIGKILL", "jetsam", "EXC_RESOURCE", "CPU usage limit", "0xdead10cc")
     return {"available": query.returncode == 0,
             "indicators": [m for m in markers if m.lower() in query.stdout.lower()]}
 
@@ -122,7 +132,7 @@ def rendering_observations(diagnostics):
     return {"logs": len(logs), "occurrences": counts}
 
 
-def collect(build, udid, started_at=0):
+def scan_reports(build, started_at):
     # Keep the process identity local. The exported report stays allowlisted.
     incidents = set()
     library = Path.home() / "Library"
@@ -159,11 +169,25 @@ def collect(build, udid, started_at=0):
                 # An unreadable incident makes an automatic retry unsafe.
                 incidents.add(None)
                 continue
+    return crashes, memory_events, incidents
+
+
+def collect(build, udid, started_at=0, *, tv=False, wait_for_report=False):
+    # A simulator can close the console before ReportCrash publishes the IPS.
+    # Do not requery the system log, or wait once there is conflicting evidence.
+    deadline = time.monotonic() + (8 if wait_for_report else 0)
+    system = system_observations(udid, started_at if tv else 0)
+    while True:
+        crashes, memory_events, incidents = scan_reports(build, started_at)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or crashes or memory_events or incidents or system["indicators"]:
+            break
+        time.sleep(min(1, remaining))
     xcode_log = build / "ui.log"
     text = xcode_log.read_text(errors="replace") if xcode_log.exists() else ""
     metal = re.search(r"TM_SIMULATOR_METAL=([a-zA-Z0-9 ()_-]{1,80})", text)
     report = {"simulatorMetalDevice": metal.group(1).strip() if metal else None, "crashes": crashes,
-              "jetsam": memory_events, "systemLog": system_observations(udid),
+              "jetsam": memory_events, "systemLog": system,
               "appRendering": rendering_observations(build / "ui-diagnostics")}
     return report, incidents
 

@@ -116,6 +116,32 @@ assert(!pair.intersectsFrustum(fallbacks));
 pair.instanceMatrix.needsUpdate=true;
 assert(pair.intersectsFrustum(fallbacks));
 
+// A single indexed draw can leave a gap as wide as a road. Neither a
+// driver's view of the gap nor a shadow view at the edge may change the draw.
+const signs=new T.BufferGeometry();
+signs.setAttribute('position',new T.Float32BufferAttribute([
+  -5,-1,-5, -5,1,-5, -3,0,-5, 5,-1,-5, 5,1,-5, 3,0,-5
+],3));
+signs.setIndex(Array(64).fill([0,1,2,3,4,5]).flat());
+signs.computeBoundingBox();
+const row=new T.Mesh(signs);
+tightenTrackBounds(row,true);
+assert(driver.intersectsObject(row) && driver.intersectsBox(signs.boundingBox));
+assert(!row.intersectsFrustum(driver),'empty space between the signs');
+for (const x of [-2,2]) {
+  light.position.x=x;
+  assert(row.intersectsFrustum(volume(light)),'include the tip, not only the centre');
+}
+assert(!row.intersectsFrustum(driver),'shadow query must be independent');
+assert.equal(row.geometry.index.count,384);
+signs.setDrawRange(1,3);
+assert(row.intersectsFrustum(driver),'an offset draw may join different triangles');
+signs.setDrawRange(0,Infinity);
+assert(!row.intersectsFrustum(driver));
+signs.index.setX(1,3);
+signs.index.needsUpdate=true;
+assert(row.intersectsFrustum(driver),'a new face spans the old gap');
+
 // Check the actual packed GLBs. Quantized coordinates and the non-uniform
 // transforms of individual instances must remain inside the culling boxes.
 const base = new URL('../public/',import.meta.url);
@@ -166,6 +192,64 @@ for (const {id} of engine.catalog.tracks) {
   scene.updateMatrixWorld();
 }
 
+// Inspect the installed meshes including the Studio replacements. Reject
+// every inner bound to collect the cells, then verify independently that
+// each whole triangle fits in at least one of them, including its long edges.
+function checkClusters(scene,id) {
+  const batches=[];
+  const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3();
+  scene.traverseVisible(node=>{
+    if (!node.isMesh || node.isInstancedMesh || !Object.hasOwn(node,'intersectsFrustum')) return;
+    const cells=[];
+    let coarse,sphere;
+    node.intersectsFrustum({
+      intersectsSphere(s) { sphere=s;return true; },
+      intersectsBox(box) {
+        if (!coarse) { coarse=box;return true; }
+        cells.push(box);
+        return false;
+      }
+    });
+    if (!cells.length) return;
+    const {attributes:{position},index}=node.geometry;
+    for (let i=0;i<index.count;i+=3) {
+      a.fromBufferAttribute(position,index.getX(i)).applyMatrix4(node.matrixWorld);
+      b.fromBufferAttribute(position,index.getX(i+1)).applyMatrix4(node.matrixWorld);
+      c.fromBufferAttribute(position,index.getX(i+2)).applyMatrix4(node.matrixWorld);
+      if (!cells.some(box=>box.containsPoint(a) && box.containsPoint(b) && box.containsPoint(c)))
+        assert.fail(id+' uncovered triangle '+i/3+' on '+node.name);
+    }
+    batches.push({node,sphere,coarse,triangles:index.count/3});
+  });
+  return batches;
+}
+
+let views=0, draws=0, triangles=0;
+function checkCameras(id,batches,specialStageID) {
+  const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
+  if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
+  engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
+  const previous=draws;
+  for (let frame=0;frame<120;frame++) {
+    const {camera:c}=engine.step(.2,{},1.6,false,true);
+    overhead.follow(c,1.6,.2,false,false);
+    pilot.position.fromArray(c.eye);
+    pilot.lookAt(new T.Vector3().fromArray(c.forward).add(pilot.position));
+    pilot.fov=c.fov;
+    pilot.updateProjectionMatrix();
+    for (const camera of [overhead,pilot]) {
+      const view=volume(camera);
+      for (const batch of batches) {
+        const before=view.intersectsSphere(batch.sphere) && view.intersectsBox(batch.coarse);
+        if (batch.node.intersectsFrustum(view)) assert(before);
+        else if (before) { draws++;triangles+=batch.triangles; }
+      }
+      views++;
+    }
+  }
+  assert(draws>previous,'no culling benefit on '+(specialStageID ?? id));
+}
+
 // Replay twelve seconds of each assembled room with the real GLBs and
 // placeholder textures. Compare every transform (even hidden ones) against
 // Three's full traversal at the same instant. Count visits, not frame time.
@@ -181,6 +265,11 @@ for (const track of engine.catalog.tracks) {
   parent.add(scene);
   const animate=sceneryMotion(scene,id,false), full=scene.updateMatrixWorld;
   tightenTrackBounds(scene,true);
+  const clusters=checkClusters(scene,id);
+  checkCameras(id,clusters);
+  for (const stage of engine.catalog.season.stages) {
+    if (stage.trackID===id) checkCameras(id,clusters,stage.id);
+  }
   const nodes=[];
   let count=0;
   scene.traverse(node=>{
@@ -212,6 +301,8 @@ for (const track of engine.catalog.tracks) {
     checked+=count;
   }
 }
+assert(draws>0 && triangles>0);
+console.log(views,'views of nine layouts,',draws,'empty decor draws skipped,',triangles,'triangles');
 assert(walked<checked);
 console.log(checked,'world matrices matched with',walked,'scenery visits.');
 console.log('Six packed tracks, static traversal, instanced bounds, viewport edges, shadow cameras and moving props passed.');

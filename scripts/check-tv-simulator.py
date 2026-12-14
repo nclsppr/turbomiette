@@ -1,4 +1,5 @@
-"""Capture both tvOS cameras. Only a proven simulator XPC loss warrants a fresh device."""
+"""Capture both tvOS cameras. Only a proven Metal XPC loss permits replaying a view."""
+from contextlib import contextmanager
 import json
 import math
 from pathlib import Path
@@ -6,6 +7,7 @@ import re
 import runpy
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -18,6 +20,7 @@ SAMPLE = re.compile(
     r"p95_ms=(\d+\.\d+) footprint_mib=(-1|\d+) thermal=(\d+) p99_ms=(\d+\.\d+)"
 )
 WARM_WINDOWS = 2
+DISPLAY_TIMEOUT = 60
 
 
 def scene_windows(text):
@@ -63,7 +66,51 @@ def metal_disconnect(bundle, log, report, incidents):
             and diagnostics["verified_metal_xpc"](report))
 
 
+def screenshot(device, path, timeout):
+    try:
+        subprocess.run([*SIMCTL, "io", device, "screenshot", path], check=True, timeout=timeout)
+        # Reject empty or truncated captures even if simctl exited successfully.
+        with path.open("rb") as png:
+            if png.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+                return False
+            png.seek(-12, 2)
+            return png.read() == b"\0\0\0\0IEND\xaeB\x60\x82"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def display_ready(device):
+    # bootstatus does not guarantee that the virtual display can serve a
+    # capture. Prime it before launching the game, outside the proof directory.
+    deadline = time.monotonic() + DISPLAY_TIMEOUT
+    with tempfile.TemporaryDirectory() as directory:
+        while time.monotonic() < deadline:
+            path = Path(directory) / f"{uuid.uuid4()}.png"
+            if screenshot(device, path, max(0.01, deadline - time.monotonic())):
+                return True
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(1, remaining))
+    return False
+
+
+def write_diagnostic(output, camera, evidence, report):
+    data = json.dumps({**report, "capture": evidence}, indent=2) + "\n"
+    (output / f"{camera}-diagnostic.json").write_text(data)
+    # Preserve the historical first-failure path for artifact readers.
+    first = output / "diagnostic.json"
+    if not first.exists():
+        first.write_text(data)
+
+
 def capture(device, bundle, camera, output, runtime, model):
+    probe = time.monotonic()
+    available = display_ready(device)
+    timing = {"displayReady": available, "displayProbeSeconds": round(time.monotonic() - probe, 3)}
+    if not available:
+        write_diagnostic(output, camera, {"camera": camera, **timing}, {})
+        print(f"::error::Vue {camera} — affichage du simulateur indisponible avant le lancement.")
+        return "failed"
     log = output / f"{camera}.log"
     started = time.time()
     with log.open("wb") as console:
@@ -76,14 +123,25 @@ def capture(device, bundle, camera, output, runtime, model):
         windows = []
         complete = False
         problem = None
-        while process.poll() is None:
-            if time.monotonic() >= deadline:
-                timed_out = True
-                break
+        ready_at = None
+        observed = []
+        while True:
+            # Read once more if the app exited between polls. Never count a
+            # closed console as proof of a live race, even with all the windows.
+            closed = process.poll() is not None
+            text = log.read_text(errors="replace")
+            now = time.monotonic()
+            elapsed = round(now - launch, 3)
+            if ready_at is None and "TM_PROFILE_READY" in text.split("\n")[:-1]:
+                ready_at = elapsed
             try:
-                windows = scene_windows(log.read_text(errors="replace"))
+                windows = scene_windows(text)
             except ValueError as exc:
                 problem = str(exc)
+                break
+            observed.extend([elapsed] * (len(windows) - len(observed)))
+            timed_out = now >= deadline
+            if closed or timed_out:
                 break
             # Sample before simctl io can affect frame times. In the seeded
             # kitchen demo this is around 30 s, before the first finish.
@@ -95,35 +153,34 @@ def capture(device, bundle, camera, output, runtime, model):
         # photograph the tvOS home screen after the game has exited.
         before = process.poll()
         capture_start = time.monotonic()
-        subprocess.run([*SIMCTL, "io", device, "screenshot", output / f"{camera}.png"], check=True)
+        captured = screenshot(device, output / f"{camera}.png", DISPLAY_TIMEOUT)
         capture_end = time.monotonic()
         after = process.poll()
         stopped = subprocess.run([*SIMCTL, "terminate", device, bundle], capture_output=True, text=True)
         process.wait(timeout=30)
     text = log.read_text(errors="replace")
     print(text, flush=True)
-    if complete and before is None and after is None and stopped.returncode == 0 and RACING in text:
+    timing.update(readyObservedSeconds=ready_at, windowObservedSeconds=observed,
+                  secondsToCapture=round(capture_start - launch, 3), captureSeconds=round(capture_end - capture_start, 3))
+    if captured and complete and before is None and after is None and stopped.returncode == 0 and RACING in text:
         profile = dict(platform="tvOS Simulator", runtime=runtime, model=model,
                        camera=camera, track="breakfast", metric="scene updates",
-                       targetWindowSeconds=10, windows=windows)
+                       targetWindowSeconds=10, windows=windows, **timing)
         (output / f"{camera}-profile.json").write_text(json.dumps(profile, indent=2) + "\n")
         return "passed"
     if stopped.stderr:
         print(stopped.stderr, file=sys.stderr)
-    report, incidents = diagnostics["collect"](output, device, started)
-    path = output / "diagnostic.json"
-    if path.exists():
-        path = output / f"{camera}-diagnostic.json"
+    interrupted = before is not None or after is not None or stopped.returncode != 0
+    report, incidents = diagnostics["collect"](output, device, started, tv=True, wait_for_report=interrupted)
     evidence = {
         "camera": camera, "racing": RACING in text, "timedOut": timed_out,
-        "windowsBeforeCapture": windows,
-        "secondsToCapture": round(capture_start - launch, 3),
-        "captureSeconds": round(capture_end - capture_start, 3),
+        "windowsBeforeCapture": windows, "captured": captured, **timing,
         "consoleExitBeforeCapture": before, "consoleExitAfterCapture": after,
         "terminateExit": stopped.returncode,
     }
-    path.write_text(json.dumps({**report, "capture": evidence}, indent=2) + "\n")
-    if (not timed_out and stopped.returncode != 0 and "found nothing to terminate" in stopped.stderr
+    write_diagnostic(output, camera, evidence, report)
+    if (captured and not problem and not timed_out and stopped.returncode != 0
+            and "found nothing to terminate" in stopped.stderr
             and metal_disconnect(bundle, text, report, incidents)):
         return "metal-xpc"
     if problem:
@@ -136,32 +193,48 @@ def capture(device, bundle, camera, output, runtime, model):
         reason = "console du jeu déjà fermée avant la capture"
     elif after is not None:
         reason = "console du jeu fermée pendant la capture"
+    elif not captured:
+        reason = "capture absente ou incomplète"
     else:
         reason = "arrêt du jeu non confirmé par simctl après la capture"
     print(f"::error::Vue {camera} — {reason}.")
     return "failed"
 
 
+@contextmanager
+def simulator(runtime, model, app, used):
+    created = subprocess.check_output([*SIMCTL, "create", f"Turbo Miette TV {uuid.uuid4()}",
+                                       model, runtime], text=True).strip()
+    device = str(uuid.UUID(created)).upper()
+    if device in used:
+        raise SystemExit("Le simulateur doit être neuf")
+    used.add(device)
+    try:
+        subprocess.run([*SIMCTL, "bootstatus", device, "-b"], timeout=300, check=True)
+        subprocess.run([*SIMCTL, "install", device, app], check=True)
+        yield device
+    finally:
+        subprocess.run([*SIMCTL, "shutdown", device])
+        subprocess.run([*SIMCTL, "delete", device], check=True)
+
+
 def main(runtime, model, app, bundle):
-    previous = None
+    used = set()
     for attempt in (1, 2):
-        created = subprocess.check_output([*SIMCTL, "create", f"Turbo Miette TV {uuid.uuid4()}",
-                                           model, runtime], text=True).strip()
-        device = str(uuid.UUID(created)).upper()
-        if device == previous:
-            raise SystemExit("Le simulateur de reprise doit être neuf")
-        try:
-            subprocess.run([*SIMCTL, "bootstatus", device, "-b"], timeout=300, check=True)
-            subprocess.run([*SIMCTL, "install", device, app], check=True)
-            (PROOF / "model.txt").write_text(f"{runtime} {model}\n")
-            # Preserve both camera checks even if the first process died.
-            results = {camera: capture(device, bundle, camera, PROOF, runtime, model)
-                       for camera in ("overview", "cockpit")}
-            if all(status == "passed" for status in results.values()):
-                return
-        finally:
-            subprocess.run([*SIMCTL, "shutdown", device])
-            subprocess.run([*SIMCTL, "delete", device], check=True)
+        (PROOF / "model.txt").write_text(f"{runtime} {model}\n")
+        results = {}
+        pending = ["overview", "cockpit"]
+        # Never test the next camera on a simulator that lost the game.
+        # Isolation cannot turn the first failure into a pass.
+        while pending:
+            with simulator(runtime, model, app, used) as device:
+                while pending:
+                    camera = pending.pop(0)
+                    results[camera] = capture(device, bundle, camera, PROOF, runtime, model)
+                    if results[camera] != "passed":
+                        break
+        if all(status == "passed" for status in results.values()):
+            return
         if attempt == 2 or sorted(results.values()) != ["metal-xpc", "passed"]:
             raise SystemExit(f"Échec du contrôle tvOS {results}")
         camera = next(key for key, value in results.items() if value == "metal-xpc")
@@ -171,7 +244,6 @@ def main(runtime, model, app, bundle):
         for path in list(PROOF.iterdir()):
             if path.is_file() and path.name != "runtimes.json":
                 path.rename(initial / path.name)
-        previous = device
 
 
 if __name__ == "__main__":

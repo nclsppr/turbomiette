@@ -243,20 +243,20 @@
     "apple": "a511b45f611f6d6d3952f9a6844a64f6c57d5a0e97a1e661a45442c4af696c53"
   },
   "picnic.glb": {
-    "web": "6fe5374f2088f509569307e6991404279ba49305a7969acaac40edc8435292f7",
-    "apple": "dac60d951071387e150b53b24647c2d56037ced817572c22137d647180254dd0",
+    "web": "aac81ac8b5e66dd0c02430df26d523066869c2bd19ed284acc0149afa6d4dfd3",
+    "apple": "7a75862f1f470c0af0d5c6fe1bfdfab8c400a33165c3aa45658d9a6bfd7dd974",
     "pivots": [
       "Body"
     ],
-    "triangles": 23656
+    "triangles": 23158
   },
   "pinecone.glb": {
-    "web": "d6295a316686715f415dedd054f4d60c88bfaa26ad0892e0d7aae93bbd19432b",
-    "apple": "a16583a70a3471303b3427b9b8fbfa966598834dcc6b391d748e7cf84f28e6bd",
+    "web": "650f642b1cb89d7f7c650ae0db04347e7bce50f6449f998bf702e01f5a07a106",
+    "apple": "ef5d082c55073607217535d0929034120bdbffdd4e62a824596a0b99380e3df4",
     "pivots": [
       "Body"
     ],
-    "triangles": 5810
+    "triangles": 5654
   },
   "plush.glb": {
     "web": "cfd805549b6e325885eb0069f501379ada990e0c1ea625ec19fe53296dbb20db",

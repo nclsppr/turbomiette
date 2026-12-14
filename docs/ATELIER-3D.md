@@ -574,6 +574,28 @@ node web/scripts/test-engine.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
+### Pause noisette, dernier tour et contrôle des vues sur Apple TV
+
+La [PR 55](https://github.com/nclsppr/turbomiette/pull/55) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49183959080) et les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49185463089). Les essais [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49185463192) et les deux vues sur le [simulateur tvOS 27.2 de la branche](https://github.com/nclsppr/turbomiette/actions/runs/49182717153/job/151299176520) ont réussi. Le [suivi Apple de main](https://github.com/nclsppr/turbomiette/actions/runs/49183959095) reste indépendant.
+
+- **Contrôle tvOS.** Les deux exécutions de la PR 53 ont perdu la vue aérienne après le relevé initial. Sur la [branche](https://github.com/nclsppr/turbomiette/actions/runs/49170368263/job/151259514869), la vue pilote a passé les deux fenêtres suivantes. Sur [main](https://github.com/nclsppr/turbomiette/actions/runs/49171558188/job/151263316434), la première capture montre l’accueil tvOS et le cockpit a perdu la console pendant la seconde capture. Ni les rapports ni les journaux ne confirment la cause. Le [script](../scripts/check-tv-simulator.py) vérifie la disponibilité de l’affichage avant chaque lancement et la présence des marqueurs de début et de fin du PNG. Si la première vue échoue, la seconde part sur un simulateur neuf. Les relevés horodatés et le diagnostic filtré de chaque vue sont conservés séparément. La reprise d’une vue interrompue reste réservée au cas documenté de rupture XPC du pilote Metal.
+- **Miettes en sous-bois et Le grand détour.** Un [écureuil](../scripts/studio3d/squirrel.py) au foulard menthe serre un gland contre son ventre, assis sur le coin en vichy. Les deux cerises rejoignent la gourde. Sur chacune des [pommes de pin](../scripts/studio3d/pinecone.py), une coccinelle se tient sur six pattes, avec trois points en relief par élytre. Les orientations existantes donnent deux vues différentes. L’anse reste le point haut du panier. La position des obstacles, les collisions et les portes sont inchangées.
+- **Vérification des modèles.** Le [test des GLB décodés](../web/scripts/check-model-uv.mjs) contrôle le contact au sol, le volume, les oreilles, les antennes et les budgets. En allégeant le tressage, l’anse et les écailles, le panier passe de 23 656 à 23 158 triangles et chaque pomme de pin de 5 810 à 5 654. Les deux exports indépendants donnent les mêmes fichiers GLB et USDZ octet pour octet. La silhouette des nouveaux modèles change aussi les ombres projetées. Après l’export, recalculer la lumière avec `node web/scripts/bake-light.mjs`. Seul l’atlas `forest-picnic.png` change ici.
+- **Décors Web.** Pour les grands ensembles rigides, le [filtrage](../web/src/track-culling.js) regroupe les triangles en fonction de leur centre et englobe leurs trois sommets. Il ne saute un dessin que si tous ses groupes sont hors champ. Sur [2 160 vues des neuf tracés](../web/scripts/test-track-culling.mjs), 3 569 dessins et 12 155 454 triangles de décor sont évités. Dans Chromium avec SwiftShader, 18 paires WebGL 2 et 18 paires WebGPU, à instant et caméra identiques, donnent les mêmes pixels avec et sans ce filtrage.
+- **Mesures locales.** Les 18 vues fixes passent de 6 462 à 6 424 appels et de 12 875 241 à 12 696 355 triangles par moteur. Les 23 vues légères passent de 2 073 à 2 049 appels et de 4 454 034 à 4 331 489 triangles. Les caméras et les positions concordent avec la PR 55. Mesurer le coût de chargement et la cadence sur matériel réel.
+- **Dernier tour.** Un damier et un fond jaune distinguent le dernier tour de chaque joueur. La [lecture Web](../web/src/race-lap.js) et la [lecture Apple](../Sources/TurboMiette/Localization.swift) donnent le tour sur le total de la course en français et en anglais. À l’arrivée ou en cas d’abandon, le statut final prend le relais. Les vérifications locales couvrent les six circuits, les trois spéciales et dix cas de lecture. Sur Apple TV, contrôler le contraste depuis le canapé, le texte agrandi et la lecture de chaque joueur par VoiceOver. Les deux caméras restent à valider sous Xcode.
+
+```sh
+python3 scripts/test-tv-simulator.py
+node scripts/studio3d/inspect.mjs gourmand noisette ecureuil panache recolte coccinelle antennes cone elytres
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-engine.mjs
+node web/scripts/test-season.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

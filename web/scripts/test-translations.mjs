@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
 import {makeTrialGap, trialGap} from '../src/trial-gap.js';
@@ -108,6 +109,42 @@ assert.equal(plate.textContent,'Chrono');
 assert.equal(plate.dataset.place,'');
 assert.equal(positionWrites.at(-1),places[4].spoken);
 
+const laps = [
+  [1,3,false,false,'fr','Tour 1/3','tour 1 sur 3',false],
+  [2,3,false,false,'en','Lap 2/3','lap 2 of 3',false],
+  [1,2,false,false,'en','Lap 1/2','lap 1 of 2',false],
+  [2,2,false,false,'fr','Tour 2/2','tour 2 sur 2, dernier tour',true],
+  [2,2,false,false,'en','Lap 2/2','lap 2 of 2, final lap',true],
+  [3,3,false,false,'fr','Tour 3/3','tour 3 sur 3, dernier tour',true],
+  [3,3,true,false,'en','Free lap 3/3','free lap 3 of 3, final lap',true],
+  [1,3,true,false,'fr','Tour libre 1/3','tour libre 1 sur 3',false],
+  [4,3,false,true,'fr','Tour 3/3','',false],
+  [2,2,false,true,'en','Lap 2/2','',false]
+].map(([number,total,free,done,language,badge,spoken,final])=>{
+  assert.deepEqual(raceLap(number,total,free,done,language),{badge,spoken,final});
+  return {number,total,free,done,language,badge,spoken,final};
+});
+const lapBadge={dataset:{}}, lapReadings=[];
+const showLap=makeRaceLap(lapBadge,{set textContent(value) { lapReadings.push(value); }});
+const duel={mode:'freeLaps',duel:true,laps:3};
+const secondLap={lap:2,finished:false,eliminated:false};
+for(let i=0;i<60;i++) showLap(duel,{...secondLap,progress:i/60},'fr');
+assert.deepEqual(lapReadings,['tour 2 sur 3']);
+assert.equal(lapBadge.dataset.final,'false');
+const special={mode:'special',duel:false,laps:2};
+showLap(special,secondLap,'en');
+assert.equal(lapBadge.dataset.final,'true');
+assert.equal(lapReadings.at(-1),'lap 2 of 2, final lap');
+for(const reason of ['finished','eliminated']) {
+  showLap(special,secondLap,'fr');
+  assert.equal(lapReadings.at(-1),'tour 2 sur 2, dernier tour');
+  showLap(special,{...secondLap,[reason]:true},'fr');
+  assert.equal(lapReadings.at(-1),'');
+  assert.equal(lapBadge.dataset.final,'false');
+}
+showLap({...duel,duel:false},secondLap,'fr');
+assert.equal(lapBadge.textContent,'Tour libre 2/3');
+
 const gauges = [
   [0,false,100,'ready',false,false,'fr','Réserve de turbo','Prêt','Prêt'],
   [0,true,35,'active',false,false,'en','P1 turbo gauge','Active','Active'],
@@ -170,7 +207,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

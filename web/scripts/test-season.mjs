@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
+import {raceLap} from '../src/race-lap.js';
 import {progressBook} from '../src/progress-book.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
@@ -15,9 +16,15 @@ assert.throws(()=>engine.start({mode:'special',specialStageID:'not-a-stage'}));
 assert.throws(()=>engine.start({mode:'special',track:'breakfast',seed:42}));
 
 function podium(stage,standalone,kit) {
+  const laps=new Set();
   for(let i=0;i<1200;i++) {
     const s=engine.step(.25,{},1.65,true,true);
+    const car=s.racers[0];
+    const lap=raceLap(car.lap,s.laps,false,car.finished || car.eliminated,'fr');
+    laps.add(lap.spoken);
+    assert.equal(lap.final,car.laps===1 && !car.eliminated);
     if(!['roundOver','finished'].includes(s.phase))continue;
+    assert.deepEqual([...laps],['tour 1 sur 2','tour 2 sur 2, dernier tour','']);
     assert.equal(s.seasonStatus.stageID,stage.id);
     assert.equal(s.seasonStatus.signature,stage.signature);
     assert.equal(s.seasonStatus.standalone,standalone);

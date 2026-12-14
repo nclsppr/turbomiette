@@ -36,6 +36,44 @@ function checkClearance(scene,id) {
   });
 }
 
+// Check the decoded models in millimetres, after meshopt quantisation.
+// The animal sits in the non-colliding top of the basket. Its tail must
+// stay inside the original footprint and lower than the bent willow handle.
+function checkForestMiniature(scene,id) {
+  if (id!=='picnic.glb' && id!=='pinecone.glb') return;
+  const basket=id==='picnic.glb';
+  const points=[],p=new T.Vector3();
+  let faces=0,draws=0;
+  scene.updateMatrixWorld(true);
+  scene.traverse(n=>{
+    if (!n.isMesh) return;
+    draws++;
+    faces+=n.geometry.index.count/3;
+    const {position}=n.geometry.attributes;
+    for (let i=0;i<position.count;i++) {
+      p.fromBufferAttribute(position,i).applyMatrix4(n.matrixWorld).multiplyScalar(1000);
+      points.push(p.clone());
+    }
+  });
+  const bounds=new T.Box3().setFromPoints(points);
+  assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
+  assert.ok(bounds.min.y>=-.05 && bounds.min.y<.25,id+' ground contact');
+  const extent=basket ? new T.Box3(new T.Vector3(-265,-.05,-185),new T.Vector3(265,451,185))
+                      : new T.Box3(new T.Vector3(-92,-.05,-96),new T.Vector3(105,175,75));
+  assert.ok(extent.containsBox(bounds),id+' scenery limits');
+  if (basket) {
+    // The original handle also reaches this height, but is centred on x=0.
+    const ears=points.filter(p=>p.x< -80 && p.y>417 && p.z>60);
+    assert.ok(ears.some(p=>p.x< -185) && ears.some(p=>p.x> -115),id+' both ear tufts');
+    assert.ok(points.every(p=>p.x> -80 || p.y<430),id+' lower than the handle');
+  } else {
+    // Only the foliage and the fallen acorn may extend outside the cone.
+    for (const p of points) if (p.y>145) assert.ok(Math.hypot(p.x,p.z)<30,id+' perched on cone');
+    const tips=points.filter(p=>p.y>174);
+    assert.ok(tips.some(p=>p.x< -14) && tips.some(p=>p.x>5),id+' both antennae');
+  }
+}
+
 // The pigments use the existing finish of each die-cast shell.
 const helmetFinish={
   lola:'Enamel',papi:'Enamel',baron:'Enamel',bob:'Metal',
@@ -213,6 +251,7 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   const b=await readFile(new URL(id,dir));
   const {scene}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
   if(folder==='studio'){
+    checkForestMiniature(scene,id);
     checkPaintUV(scene,b,id);
     checkClearance(scene,id.slice(0,-4));
     checkMotion(scene,id.slice(0,-4),checkClearance);
