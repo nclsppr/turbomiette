@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -193,11 +194,26 @@ function tumble(out, yaw, x, z) {
                  cx*cy*sz+sx*sy*cz, cx*cy*cz-sx*sy*sz);
 }
 
+// An unlit particle needs no UV seams or face normals. Store the two
+// silhouettes in one indexed buffer so a mixed trail stays one draw.
+const chipIndices=8*3, dropIndices=20*3;
+function grainGeometry(liquids) {
+  const chip=new T.OctahedronGeometry(1).getAttribute('position');
+  const positions=liquids
+    ? [...chip.array,...new T.IcosahedronGeometry(1).getAttribute('position').array]
+    : chip.array;
+  const raw=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  const geometry=mergeVertices(raw);
+  geometry.setDrawRange(0,chipIndices);
+  return geometry;
+}
+
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
 function wheelDust(scene,state,light) {
   const capacity = light ? 20 : 60;
-  const mesh = new T.InstancedMesh(new T.OctahedronGeometry(1),
+  const liquids = !light && (state.track==='breakfast' || state.track==='garage-workshop');
+  const mesh = new T.InstancedMesh(grainGeometry(liquids),
     new T.MeshBasicMaterial({toneMapped:false}),capacity);
   mesh.name = 'Tire debris'; mesh.frustumCulled = false; mesh.visible = false;
   // Positions are already in world space. Stream only the packed live
@@ -315,7 +331,7 @@ function wheelDust(scene,state,light) {
     // Keep sampling the axles even at rest. An empty pool still has to
     // detect a landing between emission ticks, or a boost in mid-air.
     if (!mesh.visible && next===previous) { mesh.count=0; return; }
-    let count=0, first=limit, last=-1;
+    let count=0, first=limit, last=-1, hasDrop=false;
     for(let i=0;i<limit;i++) {
       const g=pool[i];
       if(g.age>=g.life) continue;
@@ -332,6 +348,7 @@ function wheelDust(scene,state,light) {
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {
+          hasDrop=true;
           // Differentiate the same flight path as the centre. Let the drop
           // round out at the apex, keeping volume as the long axis stretches.
           const travel=1-.64*t, vertical=1-2*t;
@@ -358,6 +375,12 @@ function wheelDust(scene,state,light) {
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {
+      // Never exceed the original 8 triangles per pool slot. Keep the
+      // coarser outline on dry ground and after a quality downgrade.
+      if(liquids) {
+        const smooth=hasDrop && !low && count*dropIndices<=limit*chipIndices;
+        mesh.geometry.setDrawRange(smooth ? chipIndices : 0,smooth ? dropIndices : chipIndices);
+      }
       // Every live matrix was rewritten. Even if rendering skipped a frame,
       // the current prefix supersedes the previous one, including on shrink.
       live.count=count*matrices.itemSize;

@@ -244,6 +244,51 @@ for(const low of [false,true]) {
   assert.equal(trail.instanceMatrix.version,v,'no matrix upload after expiry');
 }
 
+// In the two rooms with puddles, rounding a drop should add no draw and
+// still transform fewer vertices than the original 24 unindexed corners.
+for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['christmas-garden',false]]) {
+  for(const light of [false,true]) {
+    const world=new Scene();
+    raceEffects(world,null,{...state,track},null,light);
+    const trails=world.children.filter(m=>m.name==='Tire debris');
+    assert.equal(trails.length,1);
+    const {geometry}=trails[0], rounded=liquid&&!light;
+    assert.equal(geometry.attributes.position.count,rounded ? 18 : 6);
+    assert.equal(geometry.index.count/3,rounded ? 28 : 8);
+    assert.deepEqual(geometry.drawRange,{start:0,count:24});
+    assert.deepEqual(Object.keys(geometry.attributes),['position']);
+    for(let i=0;i<geometry.attributes.position.count;i++){
+      const v=new Vector3().fromBufferAttribute(geometry.attributes.position,i);
+      assert(Math.abs(v.length()-1)<1e-6);
+    }
+  }
+}
+
+{
+  const world=new Scene();
+  const racer={...p,speed:0,boosting:false,drift:0,rearLeftSurface:'jam',rearRightSurface:'jam'};
+  const sample={...state,track:'breakfast',racers:[racer]};
+  const step=raceEffects(world,null,sample,null,false);
+  const trail=world.getObjectByName('Tire debris'), geometry=trail.geometry;
+  function tick(jumpHeight,low=false) {
+    racer.jumpHeight=jumpHeight;
+    step(sample,{},.001,640,false,false,low);
+    assert.equal(trail.geometry,geometry);
+    assert(geometry.drawRange.count*trail.count<=(low?20:60)*24);
+  }
+  tick(.1);tick(0);
+  assert.equal(geometry.drawRange.count,60);
+  tick(0,true);
+  assert.equal(geometry.drawRange.count,24);
+  for(let i=0;i<14;i++) { tick(.1);tick(0); }
+  assert.equal(trail.count,60);
+  assert.equal(geometry.drawRange.count,24);
+  step(sample,{},1,640,false,false,false);
+  racer.rearLeftSurface=racer.rearRightSurface='toast';
+  tick(.1);tick(0);
+  assert.equal(geometry.drawRange.count,24);
+}
+
 // A liquid's long axis follows its flight, independent of later turns,
 // surface changes and render quality. Estimate tangents from the rendered
 // centres, not from a second copy of the renderer's velocity equations.
@@ -252,7 +297,8 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
     const world=new Scene();
     const racer={...p,speed:220,heading:light?1.37:-2.25,pitch:.14,bank:.09,drift:0,
       boosting:false,jumpHeight:0,rearLeftSurface:kind,rearRightSurface:kind};
-    const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,light);
+    const sample={...state,track:kind==='oil'?'garage-workshop':'breakfast',racers:[racer]};
+    const step=raceEffects(world,null,sample,null,light);
     const drops=world.getObjectByName('Tire debris');
     const life=lifetime*(1+.12*Math.sin(2.399963));
     const frames=32, poses=[];
@@ -263,6 +309,7 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
       racer.rearLeftSurface=racer.rearRightSurface='snow';
       if(n===frames)break;
       assert.equal(drops.count,1);
+      assert.deepEqual(drops.geometry.drawRange,light ? {start:0,count:24} : {start:24,count:60});
       const m=new Matrix4();
       drops.getMatrixAt(0,m);
       const t=n/frames, size=new Vector3().setFromMatrixScale(m);
