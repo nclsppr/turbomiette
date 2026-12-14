@@ -38,16 +38,23 @@ export function toolbarTarget(button,key) {
   }
 }
 
-function focusWithPad(next) {
-  next.focus({preventScroll:true});
-  next.scrollIntoView({block:'nearest'});
+// A pointer may have suppressed :focus-visible. Opening a dialog and
+// returning to its trigger move focus without pressing a direction.
+function markPadFocus(next) {
+  if (!next.matches('button,select,input,summary') || next.classList.contains('pad-focus')) return;
   next.classList.add('pad-focus');
   next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});
 }
 
+function focusWithPad(next) {
+  next.focus({preventScroll:true});
+  next.scrollIntoView({block:'nearest'});
+  markPadFocus(next);
+}
+
 // Keep native controls and dialogs as the single source of focus and actions.
 // In particular, a boost held through the finish must never skip the podium.
-export function createPadMenu() {
+export function createPadMenu(onArrow) {
   let scope, held;
   return (root,pads,back) => {
     const command = root && pads.map(action).find(Boolean);
@@ -55,7 +62,15 @@ export function createPadMenu() {
     if (!command) { held=null; return; }
     if (held) return;
     held=command;
-    if (command === 'back') { back(root); return; }
+    if (command === 'back') {
+      back(root);
+      markPadFocus(document.activeElement);
+      return;
+    }
+    if (command !== 'choose' && onArrow?.(command)) {
+      markPadFocus(document.activeElement);
+      return;
+    }
     const horizontal = command==='ArrowLeft' || command==='ArrowRight';
     const active = document.activeElement;
     if (root.contains(active) && active.matches('[role="toolbar"] > button')) {
@@ -70,10 +85,14 @@ export function createPadMenu() {
     const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
-    if (element && horizontal && adjust(element,step)) return;
+    if (element && horizontal && adjust(element,step)) {
+      markPadFocus(document.activeElement);
+      return;
+    }
     if (element && command==='choose') {
       if (element.tagName==='SELECT') adjust(element,1);
       else element.click();
+      markPadFocus(document.activeElement);
       return;
     }
     focusWithPad(controls[current===-1 ? 0 : (current+step+controls.length)%controls.length]);

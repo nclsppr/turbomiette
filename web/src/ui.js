@@ -98,7 +98,9 @@ function showPanel(kind, title, content, actions) {
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
   byId('panel-body').scrollTop=0;panel.scrollTop=0;
-  const first = kind==='crew' ? openGallery.toggle : byId('panel-actions').firstElementChild;
+  // On a short phone, the lesson button is far below the help text.
+  const first = kind==='crew' ? openGallery.toggle :
+    kind==='help' ? panel.querySelector('.bindings summary') : byId('panel-actions').firstElementChild;
   first?.focus({preventScroll:true});
 }
 panel.addEventListener('close',()=>{if (!panel.open) dismissGallery();});
@@ -172,16 +174,29 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   actions.prepend(arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
   preview(0);
 });
-panel.addEventListener('keydown', event => {
-  // Leave arrows to native panning while zoomed, and to the browser for shortcuts.
-  if (modalKind !== 'circuit' || event.defaultPrevented || event.isComposing ||
-      event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
-      !['ArrowLeft','ArrowRight'].includes(event.key) || !panel.querySelector('.map-zoom[aria-pressed=false]')) return;
-  const button = panel.querySelectorAll('.map-step')[event.key === 'ArrowLeft' ? 0 : 1];
-  if (button) {
-    event.preventDefault();
-    button.click();
+function browseCircuit(key, pad=false) {
+  if (!panel.open || modalKind!=='circuit') return false;
+  const horizontal=key==='ArrowLeft' || key==='ArrowRight';
+  const step=key==='ArrowLeft' || key==='ArrowUp' ? -1 : 1;
+  const zoom=panel.querySelector('.map-zoom');
+  if (zoom.getAttribute('aria-pressed')==='true') {
+    // Keep keyboard panning native. With the pad, move by a third of the
+    // visible map per press, even when reaching a corner. Confirm to zoom out.
+    if (!pad || document.activeElement!==zoom) return false;
+    const body=byId('panel-body');
+    if (horizontal) body.scrollLeft+=step*Math.round(body.clientWidth/3);
+    else body.scrollTop+=step*Math.round(body.clientHeight/3);
+    return true;
   }
+  if (!horizontal) return false;
+  const button=panel.querySelectorAll('.map-step')[step<0 ? 0 : 1];
+  button?.click();
+  return !!button;
+}
+panel.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey ||
+      event.altKey || event.metaKey || event.shiftKey) return;
+  if (browseCircuit(event.key)) event.preventDefault();
 });
 function config() {
   return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
@@ -566,9 +581,19 @@ function updateInput(pads = connectedPads()) {
   if (c && !priorPadCamera) flipCamera();
   priorPadCamera=c;
 }
-const navigate = createPadMenu();
+const navigate = createPadMenu(key=>browseCircuit(key,true));
+const options=byId('race-options');
+function closeOptions() {
+  if (!options.open || !options.contains(document.activeElement)) return;
+  options.open=false;
+  options.querySelector('summary').focus();
+}
+options.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && !event.defaultPrevented && !event.isComposing &&
+      !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) closeOptions();
+});
 function back(root) {
-  if (root === garage) return;
+  if (root === garage) return closeOptions();
   if (root !== panel) root.close();
   else if (modalKind === 'pause') resume();
   else if (modalKind === 'results') leave();
