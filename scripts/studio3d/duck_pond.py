@@ -145,8 +145,9 @@ def duck_pond(parts):
         outward = tangent.cross(Z)
         for shift,radius,tint in ((-29,48,0xCBA886),(37,33,0xE2C49A)):
             p = rim[i]+tangent*shift
-            parts.loft(tint,[ring(p-Z*17,tangent*radius,outward*radius*.8,6),
-                             ring(p+Z*radius*.61,tangent*radius*.74,outward*radius*.61,6),
+            # tangent × inward points up, so the stones have outward faces.
+            parts.loft(tint,[ring(p-Z*17,tangent*radius,-outward*radius*.8,6),
+                             ring(p+Z*radius*.61,tangent*radius*.74,-outward*radius*.61,6),
                              [p+Z*radius*.87]])
         if i < 16:
             continue

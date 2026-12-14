@@ -179,6 +179,14 @@ function checkPond(scene,points) {
   for(const [x,z] of [[1275,586],[2096,610]]) {
     assert.ok(Math.abs(height(x,z)+20)<.1,'Lily at '+[x,z]);
   }
+  // The caps of both sandstone sizes must face up. A reversed ring still
+  // has the same extent, but only the low bank is visible from above.
+  for(const [x,z,a,b] of [[2527,865,2507,802],[2279,563,2225,526],
+      [1032,499,997,555],[965,737,944,800],[899,969,920,1031],
+      [1220,1242,1281,1267],[1769,1297,1832,1276],[2339,1086,2399,1058]]) {
+    assert.ok(Math.abs(height(x,z)+2.24)<1,'Large pond stone at '+[x,z]);
+    assert.ok(Math.abs(height(a,b)+15.29)<1,'Small pond stone at '+[a,b]);
+  }
   for(const [x,z] of [[1180,1048],[1227,1041],[2205,981]]) {
     assert.ok(points.some(p=>Math.hypot(p.x-x,p.z-z)<5 && Math.abs(p.y+48)<.1),
       'Bulrush stem at '+[x,z]);
