@@ -125,6 +125,8 @@ try {
     assert.doesNotMatch(gauge,/^- text:/m,'decorative labels must not repeat the meter');
     const spoken = await page.locator(hud+' .timing').ariaSnapshot();
     assert.match(spoken,new RegExp('Lola Pop, Joueur '+(index+1)+', position [1-4] sur 4'));
+    assert.match(spoken,/tour [1-3] sur 3/);
+    assert.doesNotMatch(spoken,/Tour [1-3]\/3/,'read the active lap once without a slash');
     assert.doesNotMatch(spoken,/1ᵉʳ|[2-4]ᵉ/,'the visible ordinal must not be read twice');
   }
   const charge = i => page.locator(i===1?'#meter':'#meter-2').evaluate(el=>el.value);

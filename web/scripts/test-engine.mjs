@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makeRaceLap } from '../src/race-lap.js';
 import { makeTurboGauge } from '../src/turbo-gauge.js';
 import { createEngine, supportsDuel } from '../src/engine.js';
 
@@ -47,9 +48,12 @@ for (const reference of references) {
   engine.start({ track, driver: 'lola', seed: 42 });
   const samples = [];
   const passages = reference.passages.map(() => []);
+  const readings = [], badge = {dataset:{}};
+  const showLap = makeRaceLap(badge,{set textContent(value) { readings.push(value); }});
   let state;
   for (let tick = 1; tick <= 90000; tick++) {
     state = engine.step(1 / 60, {}, 1.65, true, true);
+    showLap(state,state.racers[0],'fr');
     if (state.racers[0].finished) {
       const expected = reference.results.find(r => r.id === state.racers[0].id);
       assert.equal(state.rank, expected.rank, track + ' official rank must hold through AI grace period');
@@ -69,6 +73,8 @@ for (const reference of references) {
   for (let i = 0; i < samples.length; i++) {
     samples[i].forEach((value, j) => assert.ok(Math.abs(value - reference.timeline[i][j]) < 0.001, track + ' early trajectory'));
   }
+  assert.deepEqual(readings,['tour 1 sur 3','tour 2 sur 3','tour 3 sur 3, dernier tour',''],track+' lap changes');
+  assert.equal(badge.dataset.final,'false',track+' final lap ends at the finish');
   assert.equal(state.results.length, 4, track + ' results');
   for (const [i, expected] of reference.passages.entries()) {
     assert.equal(passages[i].length, expected.length, track + ' number of gate passages');

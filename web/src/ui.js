@@ -1,6 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue} from './gate-cue.js';
+import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
 import {makeTrialGap, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
@@ -52,6 +53,7 @@ byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix),byId('hud-place-description'+suffix)));
+const raceLaps = ['', '-2'].map(suffix => makeRaceLap(byId('hud-lap'+suffix),byId('hud-lap-description'+suffix)));
 const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
 const turboGauges = [...document.querySelectorAll('.hud .boost-meter')].map(makeTurboGauge);
 function showText(element,value) {
@@ -437,7 +439,7 @@ function renderHud(s,index) {
   const car = s.racers[index];
   const field = name => byId(name + (index ? '-2' : ''));
   racePlaces[index](car,s.racers.length,s.mode === 'timeTrial');
-  showText(field('hud-lap'),tr((s.mode === 'freeLaps' && !s.duel ? 'Tour libre ' : 'Tour ') + Math.min(s.laps || 3,car.lap || 1) + '/' + (s.laps || 3)));
+  raceLaps[index](s,car);
   const finishResult = car.finished && s.results.find(result => result.id === car.id);
   gateCues[index](car,s.cameraMode,s.duel);
   showText(field('hud-time'),timeText(finishResult?.finishTime ?? s.roundTime));

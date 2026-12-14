@@ -66,6 +66,23 @@ struct RacePlace {
     }
 }
 
+/// A two-lap special reaches the flag one lap earlier than an ordinary race.
+/// Once the result is in, the driver's finish or DNF replaces the lap reading.
+struct RaceLap {
+    let badge: String
+    let spoken: String
+    let isFinal: Bool
+
+    init(number: Int, total: Int, free: Bool, done: Bool, translate: (String) -> String) {
+        let current = min(number, total)
+        isFinal = !done && current == total
+        badge = translate(free ? "Tour libre" : "Tour") + " \(current)/\(total)"
+        let name = translate(free ? "tour libre" : "tour")
+        spoken = done ? "" : name + " \(current) " + translate("sur") + " \(total)"
+            + (isFinal ? ", " + translate("dernier tour") : "")
+    }
+}
+
 /// Keep one on-demand reading for the gauge. A charged drift may remain
 /// armed briefly after the driver releases the brake to straighten out.
 struct TurboGaugeText {

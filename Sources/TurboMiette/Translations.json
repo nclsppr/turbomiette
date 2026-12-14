@@ -648,6 +648,8 @@
     "moins de 1 %": "less than 1 %",
     "RETOUR": "BACK IN",
     "tour": "lap",
+    "tour libre": "free lap",
+    "dernier tour": "final lap",
     "TOURS": "LAPS",
     "PORTES": "GATES",
     "portes validées": "gates cleared",
