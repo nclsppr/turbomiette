@@ -45,8 +45,23 @@ try {
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.evaluate(()=>document.fonts.ready);
-  for (const [width,height] of [[320,568],[390,844],[560,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
+  async function checkCompactStart() {
+    assert.ok(await page.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
+      // Include the focus outline, and measure from the top even if a
+      // preceding keyboard or pointer action has scrolled the page.
+      return start.height>=44 && start.bottom+scrollY+6<=innerHeight &&
+        (sound.bottom<=start.top || sound.right<start.left) &&
+        badge.left>=box('#vehicle-image').right-1 && badge.right<=box('.pilot-head').right &&
+        document.documentElement.scrollWidth<=innerWidth &&
+        Array.from(document.querySelectorAll('#tracks button')).every(b=>
+          b.getBoundingClientRect().height>=44 && (b.querySelector('img').offsetWidth || b.querySelector('span').offsetWidth));
+    }),'Compact start, track buttons or 3D preview obscured at '+JSON.stringify(page.viewportSize()));
+  }
+  for (const [width,height] of [[320,480],[320,568],[390,844],[560,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
     await page.setViewportSize({width,height});
+    if(width===320 || height<=390)await checkCompactStart();
     const go=await page.locator('#go').boundingBox();
     assert.ok(go.y>=0 && go.y+go.height<=height,'Start off screen at '+width+'×'+height);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
@@ -204,20 +219,13 @@ try {
   assert.equal(await page.textContent('#track-name'),'Étoile polaire');
   await page.waitForTimeout(420);
   await capture('etoile-polaire');
-  async function checkCompactStart() {
-    assert.ok(await page.evaluate(()=>{
-      const box=selector=>document.querySelector(selector).getBoundingClientRect();
-      const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
-      // Include the focus outline, and measure from the top even if a
-      // preceding keyboard or pointer action has scrolled the page.
-      return start.height>=44 && start.bottom+scrollY+6<=innerHeight &&
-        sound.right<start.left && badge.left>=box('#vehicle-image').right-1 &&
-        Array.from(document.querySelectorAll('#tracks button')).every(b=>b.getBoundingClientRect().height>=44);
-    }),'Compact start, stage targets or 3D preview obscured');
-  }
   for(const lang of ['fr','en']) {
     if(lang==='en')await page.locator('#language').click();
     await page.setViewportSize({width:320,height:480});
+    for(const mode of ['championship','houseCup','promenadeCup','timeTrial','freeLaps']){
+      await page.selectOption('#mode',mode);
+      await checkCompactStart();
+    }
     await page.selectOption('#mode','season');
     await checkCompactStart();
     await page.locator('#race-options summary').focus();
