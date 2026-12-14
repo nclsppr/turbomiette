@@ -28,7 +28,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 | Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et bidons sur tablette |
 | Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
 | Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
-| Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin à l’ouest, guirlande à l’est et chalet au nord |
+| Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin à l’ouest, guirlande à l’est et rouge-gorge sur le chalet au nord |
 
 Le square et la forêt gardent leurs arbres d’origine en réserve. Le remplacement de la rangée nord ne s’effectue qu’au chargement du bosquet correspondant. Les panoramas restent ceux du jeu. Un dôme plus large et plus bas décale les raccords en miroir par rapport aux axes de la piste. Lors d’un changement, reporter les mêmes dimensions et azimuts dans `OutdoorArt.horizon` et `prepare-tracks.mjs`.
 
@@ -753,6 +753,25 @@ node web/scripts/bake-light.mjs --check
 node web/scripts/test-track-culling.mjs
 node web/scripts/test-translations.mjs --swift
 node web/scripts/test-duel.mjs
+```
+
+### Les petits pas du chalet
+
+La [PR 65](https://github.com/nclsppr/turbomiette/pull/65) a passé les [quatre étapes Web](https://github.com/nclsppr/turbomiette/actions/runs/49262509572) et les [courses publiques Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49264635602). Le suivi Apple a aussi fait remonter un incident plus ancien sur la Coupe des flocons.
+
+- **Mon beau dérapage et Étoile polaire.** Un [rouge-gorge en bonnet](../scripts/studio3d/winter_robin.py) a laissé quatre paires d’empreintes sur le chalet. Les deux versants partagent une nappe de neige qui recouvre le motif répété du toit existant. La hauteur des empreintes suit les triangles de la pente. Le test du GLB décompressé sonde les deux versants, le faîtage, chacune des huit empreintes, les deux pattes sur la cheminée et le regard. Les deux guirlandes conservent leurs pivots et les quatre matériaux fixes sont inchangés. Les petites fixations et les corniches de la clôture coûtent moins de triangles. Le chalet passe de 23 893 à 22 899 triangles, le GLB de 139 704 à 138 948 octets et l’USDZ de 548 463 à 543 690 octets. Les deux exports Blender successifs concordent octet par octet. Seule la lumière du jardin change. Les deux caméras conservent les mêmes poses sur les neuf tracés.
+- **Portes validées.** Le guidage de pause donne la progression individuelle du tour en cours, y compris après un sauvetage. Une coche remplace chaque numéro validé. La lecture annonce une fois le total par pilote. Les repères s’effacent à l’arrivée et après un abandon. Sur Apple, les spéciales et la Coupe des flocons affichent désormais « Tour » comme le Web, grâce au guidage actif du moteur. Les 48 lectures du guidage concordent en français et en anglais. Contrôle de 52 mises en page à partir d’états WASM sous Chromium et WebKit Linux. Reste à vérifier sur appareil avec VoiceOver et la télécommande Apple TV.
+- **Calcul de visibilité Web.** Quand un volume est hors champ, on vérifie d’abord le même plan pour son voisin. La recherche repart à zéro par caméra et par passe d’ombre. Sur les modèles de la PR 65 et 2 160 cadrages, 1 321 508 distances aux plans contre 1 824 715, avec les mêmes triangles retenus. Avec le nouveau chalet, le total des 18 vues WebGL logicielles passe de 12 283 796 à 12 280 150 triangles et de 6 424 à 6 425 appels. L’appel supplémentaire concerne la vue aérienne d’Étoile polaire. Dans son cockpit, un pixel sur la clôture varie en WebGPU logiciel, également sur la référence. Ces mesures ne donnent pas la cadence sur matériel.
+- **Reprise de la Coupe des flocons.** Sur [iOS 27.2, PR 64](https://github.com/nclsppr/turbomiette/actions/runs/49250397151/job/151518719750), XCTest a signalé un arrêt de son propre lanceur dans `handleStalledWait:` avant le début du test. Le [contrôle](../scripts/check-ios-journey.py) autorise alors un seul nouvel essai du parcours entier sur un simulateur neuf, avec les deux diagnostics conservés. Il exige le même processus, la séquence exacte de préparation et l’absence de lancement, d’assertion, de capture, d’incident du jeu ou de pression mémoire. Tout second échec reste bloquant. Cas vérifiés sous Python, exécution Xcode à confirmer.
+
+```sh
+node scripts/studio3d/inspect.mjs chalet duSiege hautJardin manteau faitage brique rougeGorge profilOiseau houppe becFin queuePlume serres etoileDuSoir boisGivre empreintes
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/test-translations.mjs --swift
+python3 scripts/test-ios-journey.py
 ```
 
 ## Reproduire les exports
