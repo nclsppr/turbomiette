@@ -108,7 +108,7 @@ final class TurboMietteUITests: XCTestCase {
             capture("Saison-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }
             else {
-                XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists)
+                XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists, "Missing final season title")
                 XCTAssertFalse(app.buttons["nextRoundButton"].exists)
                 tap("playAgainButton", in: app)
                 XCTAssertTrue(app.staticTexts["SAISON 1/3"].waitForExistence(timeout: 45))
