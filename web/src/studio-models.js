@@ -264,9 +264,6 @@ export function instanceWheels(root,wheels,light=false) {
   for (const parts of batches.values()) {
     if (parts.length<2) continue;
     const mesh=groupParts(root,parts);
-    // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
-    // Stream the matrices only when their version changes.
-    mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=new T.Sphere();
     const hubs=light ? [] : null, matrices=parts.map(partMatrix);
@@ -286,7 +283,17 @@ export function instanceWheels(root,wheels,light=false) {
       }
       return false;
     };
-    moving.push({mesh,matrices});
+    // Different finishes can move as one without sharing their bounds or
+    // materials. Compare the ordered matrix references from partMatrix,
+    // never the values at rest. Only this car owns these streams.
+    const shared=moving.find(batch=>batch.matrices.length===matrices.length &&
+      matrices.every((matrix,i)=>matrix===batch.matrices[i]));
+    if (shared) mesh.instanceMatrix=shared.mesh.instanceMatrix;
+    else {
+      // DynamicDrawUsage forces uploads even at rest in Three's common renderer.
+      mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
+      moving.push({mesh,matrices});
+    }
   }
   if (!moving.length) return;
   // Fully batched hubs no longer carry any visible children. Their local
