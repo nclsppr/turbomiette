@@ -98,8 +98,32 @@ function checkFir(points,enamel) {
   }
 }
 
+// In millimetres relative to the veneer on OutdoorArt's four bench boards.
+// Check both ends of each tyre's flat contact, not just the bounding box
+// of the plane. A ten-sided tyre left an air gap under the main gear.
+function checkParkBench(points) {
+  const seat = points.map(p=>[p.x-960, -p.z-2890, p.y-353.25]);
+  function near(x,y,z,r) {
+    return seat.some(([a,b,c])=>Math.abs(a-x)<r && Math.abs(b-y)<r && Math.abs(c-z)<.08);
+  }
+  for (const [x,y,r,board] of [[-272.2,-39.6,29,-40],[-165,-120,29,-125],[-104.6,72.2,14,45]]) {
+    for (const side of [-1,1]) {
+      const a=x+4.8*side, b=y-3.6*side;
+      assert.ok(Math.abs(b-board)<37 && near(a,b,0,.1),'biplane wheel off the bench at '+x);
+    }
+    const tread=seat.filter(([a,b,c])=>Math.hypot(a-x,b-y)<r+2 && c>0.1 && c<2*r+.1);
+    assert.ok(tread.length>12 && near(x+4.8,y-3.6,2*r,.1),'missing round tyre at '+x);
+  }
+  assert.ok(near(176,9,0,.1),'schoolbag base');
+  for (const s of [-1,1]) {
+    assert.ok(near(176+126*s,-17,387,.1),'fox ear');
+    assert.ok(seat.some(([x,y,z])=>
+      Math.abs(x-420*s)<20 && Math.abs(y-130)<20 && z>447 && z<460),'bench finial');
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
-  if (!['fir.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb'].includes(id)) return;
+  if (!['fir.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-grove.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -115,6 +139,10 @@ function checkOutdoorMiniature(scene,id) {
       if (id==='fir.glb' && n.material.name==='Enamel') enamel.push(points.at(-1));
     }
   });
+  if (id==='park-grove.glb') {
+    assert.ok(faces<=23298 && draws===3,id+' previous mesh budget including bird and breeze');
+    return checkParkBench(points);
+  }
   if (id==='winter-edge.glb') {
     assert.ok(faces<=23743 && draws===7,id+' previous mesh budget including moving parts');
     return;

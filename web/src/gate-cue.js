@@ -1,4 +1,5 @@
 import {tr} from './i18n.js';
+import {driverFinish,pauseClock} from './race-finish.js';
 import {raceLap} from './race-lap.js';
 import {racePlace} from './race-place.js';
 
@@ -69,13 +70,28 @@ export function pauseProgress(state,car,language) {
 export function pauseGuidance(state) {
   const group=document.createElement('div');
   group.id='pause-guidance';
+  const language=document.documentElement.lang;
+  const header=document.createElement('header');
   const caption=document.createElement('h3');
   caption.textContent=tr('Guidage au volant');
-  group.append(caption);
+  header.append(caption);
+  const clock=pauseClock(state,language);
+  if (clock) {
+    const stopwatch=document.createElement('span');
+    stopwatch.className='pause-clock';
+    stopwatch.setAttribute('aria-hidden','true');
+    stopwatch.textContent=clock.time;
+    const duration=document.createElement('span');
+    duration.className='pause-duration';
+    duration.textContent=clock.spoken;
+    header.append(stopwatch,duration);
+  }
+  group.append(header);
   const drivers=state.racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
     const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1);
     const progress=pauseProgress(state,car);
+    const finish=driverFinish(state,car,language);
     const row=document.createElement('div');
     const summary=document.createElement('div');
     summary.className='pause-progress';
@@ -95,7 +111,7 @@ export function pauseGuidance(state) {
     // identical cars. Leave the arrows and the fraction out of speech.
     const reading=document.createElement('span');
     reading.className='pause-reading';
-    reading.textContent=progress.spoken;
+    reading.textContent=finish ? progress.spoken+', '+finish.spoken : progress.spoken;
     summary.append(reading);
     if (warning) {
       const detail=document.createElement('span');
@@ -105,7 +121,16 @@ export function pauseGuidance(state) {
     }
     row.append(summary);
     const target=document.createElement('span');
-    target.textContent=goal;
+    if (finish) {
+      target.setAttribute('aria-hidden','true');
+      target.textContent=finish.title;
+      if (finish.time!=='—') {
+        const time=document.createElement('span');
+        time.className='pause-finish';
+        time.textContent=finish.time;
+        target.append(' ',time);
+      }
+    } else target.textContent=goal;
     row.append(target);
     if (direction) {
       const turn=document.createElement('strong');

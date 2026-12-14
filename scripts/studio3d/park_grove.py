@@ -8,6 +8,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 from foliage import frond
+import park_bench
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame, soft_rectangle
 
 parts = Set('park-grove')
@@ -30,12 +31,10 @@ def shoot(p, direction, length, tint):
     d = direction.normalized()
     t = d.cross(Y if abs(d.y) < .93 else X).normalized()
     n = d.cross(t)
-    rows = [[p]]
-    for k, width, rise in ((.33,.22,.07), (.66,.24,.14)):
-        q = p + (d*k + n*rise)*length
-        rows.append([q+t*width*length, q+n*.091*length,
-                     q-t*width*length, q-n*.041*length])
-    parts.loft(tint, rows+[[p+d*length]])
+    # A single folded diamond keeps the ridge and the point at race scale.
+    q = p + (d*.52 + n*.115)*length
+    parts.loft(tint, [[p], [q+t*.24*length, q+n*.091*length,
+                            q-t*.24*length, q-n*.041*length], [p+d*length]])
 
 
 def lobe(p, r, h, shade, steps):
@@ -45,6 +44,10 @@ def lobe(p, r, h, shade, steps):
     contour = angles(steps)
     levels = ((-.69,.73),(-.19,1),(.41,.94),(.81,.59)) if steps > 8 else (
         (-.61,.78), (.02,1.03), (.65,.81))
+    # On the far side of a tree, keep the silhouette and vary the skirt
+    # without subdividing the middle ring inside the larger crown.
+    if steps == 6:
+        levels = ((-.53,.91), (.56,.93))
     rows = []
     for level,(z,k) in enumerate(levels):
         row = []
@@ -68,9 +71,9 @@ def blossom(base, center, normal, size):
         rib = n.cross(d)
         tip = center+d+n*size*.28
         parts.loft(0xFFBCCB, [[center],
-                             ring(center+d*.61+n*size*.08,rib*.42,n*size*.129,5),
+                             ring(center+d*.61+n*size*.08,rib*.42,n*size*.129,3),
                              [tip]])
-    parts.bead(yolk, center+n*size*.13, (size*.35,size*.35,size*.23), 7,3,n)
+    parts.bead(yolk, center+n*size*.13, (size*.35,size*.35,size*.23), 5,3,n)
 
 
 def cherry_pair(stem, facing, tangent, scale):
@@ -86,14 +89,14 @@ def cherry_pair(stem, facing, tangent, scale):
         radius = detail.uniform(28,37)
         parts.cord(hazel, (base, base.lerp(q,.42)+tangent*sign*17, q), 4, 6, tangent)
         profile = ((0,-1),(.65,-.86),(.97,-.33),(1,.39),(.65,.93),(.35,.98),(0,.75))
-        parts.lathe(red if sign == -1 else cherry, q, [(r*radius,h*radius) for r,h in profile], 9)
+        parts.lathe(red if sign == -1 else cherry, q, [(r*radius,h*radius) for r,h in profile], 8)
         parts.bead(cream, q+(facing*.83+Z*.60)*radius, (4,4,6), 5, 3)
         shoot(q+Z*24, tangent*sign+Z*.49, 82, greens[4])
 
 
 def foliage(p, r, height, shade, fruit):
     """Scalloped silhouettes and a few leaf sprays interrupt the broad masses."""
-    lobe(p, r, height, shade, 11)
+    lobe(p, r, height, shade, 9)
     phase = vary(0,tau)
     for i, a in enumerate(angles(6)):
         d = polar(phase+a)
@@ -102,13 +105,13 @@ def foliage(p, r, height, shade, fruit):
         bud = p + d*r*.81 + Z*height*offset
         width = r*vary(.34,.59)
         tone = min(5, max(0, shade + (1 if offset > .12 else pick((-1,0)))))
-        rim = lobe(bud, width, width*vary(.77,1.10), tone, 8)
+        rim = lobe(bud, width, width*vary(.77,1.10), tone, 6 if d.y > -.38 else 7)
         # Scallop the silhouette seen from the sand, below the swaying crowns.
         if i%2:
             low = max(rim, key=lambda point: (point-bud).dot(d))
             joint = low.lerp(bud,.14)
             frond(parts, joint, d, width*1.19, -.7,
-                  (greens[tone], greens[tone+1], greens[tone]), spray=True)
+                  (greens[tone], greens[tone+1], greens[tone]), spray=d.y < .1)
         else:
             tip = bud + (d*.59 + Z*.36)*width
             for sign in (-1, 1):
@@ -144,16 +147,17 @@ def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
         out = polar(a)
         side = Z.cross(out)
         half = detail.uniform(5,12)
-        parts.loft(detail.choice((hazel,0x814634,0xA45836)),
-                   [[stem-out*3],ring(stem.lerp(bend,.71),out*4,side*half,5),
-                    ring(bend,out*5,side*half,5),[tip-out*3]])
+        color = detail.choice((hazel,0x814634,0xA45836))
+        # No sightline from the sand reaches the back of the trunk.
+        if out.y < .35:
+            parts.loft(color, [[stem-out*3],ring(bend,out*5,side*half,3),[tip-out*3]])
     for a in angles(6):
         d = polar(a+phase)
         side = Z.cross(d)
         path = []
         for reach, r, z in ((58,43,98), (127,53,36), (214,40,9), (302,16,-24)):
             q = origin + (d*reach + side*reach*reach*.00042 + Z*z)*scale
-            path.append(ring(q,side*r*scale,Z*r*scale,7))
+            path.append(ring(q,side*r*scale,Z*r*scale,4))
         parts.loft(pick((chestnut,bark)), path)
         if d.y < .1:
             for j in range(3):
@@ -181,15 +185,15 @@ def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
         end = q + d*reach + Z*scale*506
         bend = q + d*reach*.77 + Z*scale*258
         parts.loft(pick((chestnut,hazel)),
-                   [ring(p, X*r*scale, Y*r*scale, 9) for p,r in (
+                   [ring(p, X*r*scale, Y*r*scale, 7) for p,r in (
                        (q,59), (q+d*reach*.35+Z*scale*165,52), (bend,41),
                        (end-d*32-Z*126,33), (end,19))])
         # Tuck the fork into the core so its tip cannot poke through the
         # underside of the scalloped skirt as the crown sways.
         tip = end + side*scale*83 - Z*scale*42
         assert (tip-end).length+16 < .54*min(293*spread, 275*scale)
-        parts.loft(bark, [ring(p,X*r,Y*r,7) for p,r in (
-            (bend,30), (bend.lerp(tip,.54)+side*46,24), (tip,16))])
+        parts.loft(bark, [ring(p,X*r,Y*r,4) for p,r in (
+            (bend,30), (tip,16))])
         # Small folded leaves at the fork, below the moving crown.
         frond(parts, bend, (d*.83+side*.52).normalized(), 118*scale, -.41,
               (greens[tone], greens[tone+1], greens[tone]))
@@ -280,6 +284,9 @@ sapling(208,3440,1.10,1.08,-.29,-84,2)
 sapling(2176,3378,1.13,1.02,.52,48,1,'LiveBreezeA')
 sapling(3170,3451,.84,.91,-.76,99,2)
 nesting_box()
+park_bench.trim(parts)
+park_bench.satchel(parts)
+park_bench.aeroplane(parts)
 
 # Keep every leaf and fruit outside the northern side of the driving surface.
 for vertices,_ in parts.batches():

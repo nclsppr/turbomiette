@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {duelGap} from '../src/race-finish.js';
+import {driverFinish,duelGap,pauseClock,timeText} from '../src/race-finish.js';
 import {createEngine} from '../src/engine.js';
 import {ControllerSeats,bindings,readControls} from '../src/controls.js';
 
@@ -141,9 +141,16 @@ function finishRound(hz=4) {
         assert.ok(Math.abs(car.x/100-state.camera.x)<state.camera.height*1.65/2);
         assert.ok(Math.abs(car.y/100+state.camera.z)<state.camera.height/2);
       }
+      // After the first player finishes, the shared stopwatch belongs
+      // only to the other player. Ignore the remaining AI grace period.
+      if (humans.some(r=>r.finished)) {
+        const active=humans.some(r=>!r.finished && !r.eliminated);
+        assert.equal(pauseClock(state,'fr')?.time,active ? timeText(state.roundTime,2) : undefined);
+      }
       for (const car of humans) if (car.finished) {
         const result=state.results.find(r=>r.id===car.id);
         assert.equal(result.rank,car.rank);
+        assert.equal(driverFinish(state,car,'fr').time,timeText(result.finishTime,2));
         if (!finishes.has(car.id)) finishes.set(car.id,result);
         assert.deepEqual(finishes.get(car.id),result);
       }

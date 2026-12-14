@@ -254,6 +254,43 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
   assert.equal(copy.onBeforeRender,T.Object3D.prototype.onBeforeRender);
 }
 
+// Two small prints in the same spatial bin can sit at opposite ends of
+// the index buffer. A long run of other props need not connect them.
+// A nested shadow draw looking at the other print must start from scratch.
+{
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,-5, .2,0,-5, 0,.2,-5,
+    9,0,-5, 9.2,0,-5, 9,.2,-5,
+    1,0,-5, 1.2,0,-5, 1,.2,-5
+  ],3));
+  const middle=Array(600).fill([3,4,5]).flat();
+  geometry.setIndex([0,1,2,...middle,6,7,8]);
+  geometry.computeBoundingBox();
+  const prints=new T.Mesh(geometry);
+  tightenTrackBounds(prints,true);
+  function renderAt(x,start,count,radius=.25) {
+    const camera=new T.OrthographicCamera(-radius,radius,1,-1,.01,20);
+    camera.position.x=x;
+    assert(prints.intersectsFrustum(volume(camera)));
+    prints.onBeforeRender(null,room,camera);
+    assert.deepEqual(geometry.drawRange,{start,count});
+  }
+  renderAt(1,middle.length+3,3);
+  renderAt(0,0,3);
+  prints.onAfterRender();
+  assert.deepEqual(geometry.drawRange,{start:middle.length+3,count:3});
+  prints.onAfterRender();
+  renderAt(9,3,middle.length);
+  prints.onAfterRender();
+  // Seeing both ends keeps the entire range, even with an invisible middle.
+  renderAt(.5,0,geometry.index.count,.8);
+  prints.onAfterRender();
+  assert.deepEqual(geometry.drawRange,{start:0,count:Infinity});
+  const gap=new T.OrthographicCamera(.4,.8,1,-1,.01,20);
+  assert(!prints.intersectsFrustum(volume(gap)));
+}
+
 // The packed position starts inside a strided record. Surrounding words
 // and the prefix of the underlying buffer must never enter the bounds.
 for (const normalized of [false,true]) {

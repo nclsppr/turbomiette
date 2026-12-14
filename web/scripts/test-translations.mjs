@@ -9,7 +9,7 @@ import {tr} from '../src/i18n.js';
 import {garageSeats} from '../src/studio.js';
 import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
-import {duelGap,raceFinish} from '../src/race-finish.js';
+import {driverFinish,duelGap,pauseClock,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -221,6 +221,25 @@ const finishes=[
 });
 assert.equal(raceFinish(false,NaN,'en').time,'—');
 
+// Use the live clock only while a human is racing. Solo AI grace time
+// and the countdown are not a driver's time. A fall still counts.
+const clocks=['fr','en'].flatMap(language=>{
+  const drivers=[{playerIndex:0,finished:true},{playerIndex:1,falling:true},{playerIndex:null}];
+  const en=language==='en';
+  return [
+    ['racing',true,61.019,'1:01.01',en?'1 minute 1.01 seconds':'1 minute 1,01 seconde'],
+    ['racing',true,120,'2:00.00','2 minutes'],
+    ['racing',true,59.999,'0:59.99',en?'59.99 seconds':'59,99 secondes'],
+    ['racing',true,-1], ['countdown',true,0], ['racing',false,92.72], ['finishing',false,92.72]
+  ].map(([phase,active,seconds,time,duration])=>{
+    const racers=active ? drivers : [drivers[0],{playerIndex:1,eliminated:true},drivers[2]];
+    const clock=pauseClock({phase,roundTime:seconds,racers},language);
+    const spoken=time ? (en?'Elapsed time, ':'Temps écoulé, ')+duration : null;
+    assert.deepEqual(clock,time ? {time,spoken} : null);
+    return {racing:phase==='racing',active,seconds,language,spoken};
+  });
+});
+
 // Two local cars may have identical names and sit below the gold medal.
 // A sub-hundredth finish uses official rank even when the clocks match.
 function duelPodium(rank1, time1, rank2, time2) {
@@ -308,7 +327,14 @@ const guides=['fr','en'].flatMap(language=>{
     const state={mode,duel:playerIndex!=null,laps:mode==='special'?2:3,racers:mode==='timeTrial'?[car]:grid.racers};
     const driver={...car,name:lola.name,playerIndex:playerIndex??0,rank:mode==='timeTrial'?1:2,lap:2};
     const progress=pauseProgress(state,driver,language);
-    return {playerIndex,title:gateMessage(car,gateStep(car)),angle:sector===null?null:angle,
+    driver.id=playerIndex===1 ? 'lola-p2' : 'lola';
+    const results=duelPodium(3,62,2,61.019).results;
+    const finish=driverFinish({...state,results},driver,language);
+    const finishTime=driver.finished ? results.find(r=>r.id===driver.id).finishTime : null;
+    if (driver.finished) assert.equal(finish.time,'1:01.01');
+    else if (driver.eliminated) assert.equal(finish.time,'—');
+    else assert.equal(finish,null);
+    return {finishTime,finishReading:finish?.spoken,playerIndex,title:gateMessage(car,gateStep(car)),angle:sector===null?null:angle,
       name:driver.name,rank:driver.rank,count:state.racers.length,lap:driver.lap,total:state.laps,mode,
       eliminated:!!car.eliminated,done:!!(car.finished || car.eliminated),progress:progress.badge,standing:progress.spoken,
       language,player,goal,sector,direction,warning,badge,surface:car.surface,jumpHeight:car.jumpHeight};
@@ -378,7 +404,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,seats,places,gauges,laps,starts,finishes,guides,duels}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,seats,places,gauges,laps,starts,finishes,guides,duels,clocks}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

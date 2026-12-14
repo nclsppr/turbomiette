@@ -737,6 +737,24 @@ node web/scripts/test-translations.mjs --swift
 node web/scripts/qualify-language.mjs
 ```
 
+### Après l’école au square
+
+La [PR 64](https://github.com/nclsppr/turbomiette/pull/64) a passé les [quatre étapes Web](https://github.com/nclsppr/turbomiette/actions/runs/49252357339) et les [courses publiques Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49254258353). Au début de ce chantier, les essais [Apple](https://github.com/nclsppr/turbomiette/actions/runs/49252357100) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49254258319) attendaient encore un exécuteur.
+
+- Dans **Pelle Position et Seau express**, un [cartable renard et un biplan](../scripts/studio3d/park_bench.py) partagent le banc du verger. Les lunettes du renard reprennent le bleu de l’avion. Les cerises de sa poche rappellent les branches au-dessus du dossier. Les volutes et le placage complètent le banc d’origine, qui reste visible en cas de chargement partiel. Tout se trouve au-delà de la bordure du sable.
+- Le profil à dix côtés des pneus laissait 1,4 mm sous les roues principales. Le [contrôle des modèles](../web/scripts/check-model-uv.mjs) vérifie les deux extrémités des trois contacts après compression, les oreilles, le fond du sac et les deux montants. Le [verger](../scripts/studio3d/park_grove.py) allège les petites feuilles, les branches secondaires et les faces éloignées des couronnes. Il passe de 23 298 à 23 204 triangles en conservant trois lots et les deux animations. Deux exports Blender identiques pour le GLB et l’USDZ. Seule la carte de lumière du square change.
+- Le [filtrage des décors](../web/src/track-culling.js) sépare les plages d’indices éloignées qui reviennent dans une même cellule. À modèles constants de la PR 64, les lots concernés soumettent 5,12 % de triangles en moins sur 2 160 vues. Sur deux caméras par tracé, 93 619 triangles économisés au total sur la scène complète, à nombre d’appels constant. Sous WebGPU logiciel, le cockpit d’Étoile polaire alterne entre deux images qui diffèrent d’un pixel. Les deux variantes apparaissent avec et sans l’optimisation. Le calcul de visibilité coûte localement 2 à 4 µs de plus par vue. Il reste à mesurer la fluidité sur appareil.
+- La pause affiche le temps écoulé tant qu’un pilote humain court encore. En duel, chaque pilote arrivé conserve son temps officiel. Le [Web](../web/src/race-finish.js) et [Apple](../Sources/TurboMiette/Localization.swift) partagent les règles de lecture des minutes et des secondes en français et en anglais. Les 14 cas de chronométrage concordent. Les deux ordres d’arrivée avec deux Lola ont été vérifiés sur quatre formats de 320 à 1 366 pixels sous Chromium et WebKit Linux à partir des états de course WASM. La lecture avec VoiceOver et le rendu sur Apple TV restent à confirmer.
+
+```sh
+node scripts/studio3d/inspect.mjs promenade balade volute piedBanc aHauteur cartable frimousseRenard trousse anse petitEcolier biplan helice ailes roulette envol
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-translations.mjs --swift
+node web/scripts/test-duel.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
