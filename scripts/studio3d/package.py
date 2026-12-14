@@ -100,6 +100,8 @@ def atlas():
         x, y = (slot%columns)*chart.WIDTH, 64 + slot//columns*chart.HEIGHT
         if helmet:
             pattern = helmet_paint.pattern(name, palette[color])
+        elif name == 'forest-grove' and palette[color][0] > palette[color][1]:
+            pattern = leaf_paint.oak(palette[color])
         elif name in garage_paint.MODELS:
             pattern = garage_paint.pattern(name, palette[color])
         elif name in ('croissant', 'tartine', 'breakfast-details'):

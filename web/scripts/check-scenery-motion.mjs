@@ -114,6 +114,67 @@ function checkSkaters(root,joint,update) {
   update(0,true,false,null);
 }
 
+// Probe the fronts that a driver actually sees, in the Y-up exported GLB.
+// A flipped paper cut-out still has the right extent but fails the ray test.
+function checkLibrary(root,owl,update) {
+  root.updateMatrixWorld(true);
+  const body=root.getObjectByName('Body');
+  const north=new T.Vector3(0,0,-1), down=new T.Vector3(0,-1,0);
+  const ray=new T.Raycaster();
+  function first(x,y,z,dir=north) {
+    ray.set(new T.Vector3(x,y,-z).multiplyScalar(.001),dir);
+    const hit=ray.intersectObject(body,true)[0];
+    assert(hit,'missing oak library relief');
+    return (dir===north ? -hit.point.z : hit.point.y)*1000;
+  }
+  for(const x of [1325-36,1325+36]) {
+    assert(Math.abs(first(x,263,3000)-3353)<.1,'both pages of the door emblem must face the clearing');
+  }
+  assert(Math.abs(first(1325,263,3000)-3351)<.1,'bookmark above the paper');
+  for(const [z,h] of [[3139,116],[3200,150],[3250,184]]) {
+    assert(Math.abs(first(1325,470,z,down)-h)<.1,'steps up to the door');
+  }
+  for(const height of [110,165,217]) {
+    const cover=first(1655,height,3000);
+    assert(cover>3090 && cover<3110,'missing book spine');
+  }
+  // The owl can nod and turn at once. Bound the pages and the folded
+  // cover, excluding the chest behind them. Sample more than one full
+  // turn cycle and intersect whole triangles of the moving face.
+  const book=new T.Box3(), point=new T.Vector3();
+  body.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const positions=mesh.geometry.attributes.position;
+    for(let i=0;i<positions.count;i++){
+      point.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
+      if(Math.abs(point.x-.582)<.135 && point.y>.47 && point.y<.64 && point.z>-3.377)
+        book.expandByPoint(point);
+    }
+  });
+  assert(book.min.x<.48 && book.max.x>.68 && book.max.y>.575,'open book held between the wings');
+  book.expandByScalar(.001);
+  const tri=new T.Triangle();
+  const rest=owl.quaternion.clone();
+  for(let frame=0;frame<65;frame++) {
+    update(.1,false,false,null);
+    owl.updateMatrixWorld(true);
+    owl.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const {index,attributes:{position}}=mesh.geometry;
+      for(let i=0;i<index.count;i+=3) {
+        tri.setFromAttributeAndIndices(position,index.getX(i),index.getX(i+1),index.getX(i+2));
+        tri.a.applyMatrix4(mesh.matrixWorld);
+        tri.b.applyMatrix4(mesh.matrixWorld);
+        tri.c.applyMatrix4(mesh.matrixWorld);
+        assert(!book.intersectsTriangle(tri),'owl head enters the open book');
+      }
+    });
+  }
+  update(.1,true,false,null);
+  root.updateMatrixWorld(true);
+  assert(owl.quaternion.equals(rest),'return to the reading pose with reduced motion');
+}
+
 // Test the same compressed GLBs that ship. A model can be structurally valid
 // and still have a hinge stripped by an optimiser or shared bulb materials.
 export function checkMotion(root,id,checkClearance) {
@@ -130,6 +191,7 @@ export function checkMotion(root,id,checkClearance) {
     else joints.push(node);
   }
   if(id==='pond'||id==='winter-cottage')checkWinterSet(root,id);
+  if(id==='forest-grove')checkLibrary(root,root.getObjectByName('LiveOwl'),update);
   if(id==='pond')checkSkaters(root,joints[0],update);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
