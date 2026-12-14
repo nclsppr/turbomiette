@@ -18,6 +18,20 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  gare: {track:room,eye:[6,12.7,-27.36],target:[5.33,12.36,-29.75],fov:34},
+  depuisLeQuai: {track:room,eye:[4.26,11.97,-27.61],target:[5.69,12.1,-29.86],fov:33},
+  viaducRouge: {track:room,eye:[22.23,9.7,-26.07],target:[22.89,9.61,-30.07],fov:32},
+  sonnerie: {track:room,eye:[5.25,12.1,-27.91],target:[6.94,12.44,-29.96],fov:42},
+  panorama: {track:room,eye:[20.6,12.38,-18.54],target:[21.5,12.2,-30.18],fov:47},
+  cheminDeFer: {track:room,eye:[19.64,10.71,-23.8],target:[21.5,9.92,-30.1],fov:41},
+  ballonCiel: {track:room,eye:[23.78,14.1,-25.69],target:[23.23,14.43,-30.18],fov:43},
+  matin: {track:room,eye:[17.75,14.34,-25.52],target:[19.87,14.53,-30.08],fov:43},
+  arrierePlan: {track:room,eye:[16.2,6.45,-13.7],target:[20,10.33,-26.52],fov:57},
+  depuisLeLit: {track:room,eye:[7.7,4.72,-14.4],target:[7.05,9.4,-29.55],fov:49},
+  etagere: {track:room,eye:[5.77,13.49,-21.94],target:[5.25,12.21,-30.05],fov:35},
+  contes: {track:room,eye:[3.58,12.87,-26.62],target:[3.72,12.5,-29.87],fov:38},
+  bonneEtoile: {track:room,eye:[7.73,12.88,-26.92],target:[7,12.28,-30.05],fov:42},
+  couchant: {track:room,eye:[13.3,15.98,-4.81],target:[13.8,9,-30.14],fov:42},
   refuge: {track:garden,eye:[14.7,9,-7],target:[7.84,5.55,-24.5],fov:36},
   facade: {track:garden,eye:[7.84,6.3,-14],target:[7.84,5.02,-24.55],fov:43},
   volets: {track:garden,eye:[10.32,5.95,-20.87],target:[11.25,5.01,-24.79],fov:39},

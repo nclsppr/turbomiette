@@ -14,7 +14,7 @@ const engine = await createEngine(await asset('runtime/race.wasm'));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
 
-async function unpack(name, maxBatches, maxTriangles=Infinity, clearance) {
+async function unpack(name, maxBatches, maxTriangles=Infinity, clearance, inspect) {
   const data = await asset('studio/'+name+'.glb');
   const {scene} = await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   scene.updateMatrixWorld();
@@ -42,6 +42,7 @@ async function unpack(name, maxBatches, maxTriangles=Infinity, clearance) {
   });
   assert(batches>0 && batches<=maxBatches,name+' material budget');
   assert(triangles<=maxTriangles,name+' triangle budget');
+  inspect?.(scene,points);
   return points;
 }
 
@@ -261,7 +262,46 @@ const clearance=new Box3(
   new Vector3((left.x+left.width/2)*mm,0,-cy-205).multiplyScalar(.001),
   new Vector3((right.x-right.width/2)*mm,180,-cy+205).multiplyScalar(.001)
 ).expandByScalar(-.0001); // 0.1 mm tolerance for Meshopt
-const toys=await unpack('bedroom-details',1,23814,clearance);
+// BedroomArt places the glass at 30.124 and the front of the crossbars
+// at 30.03 world units, with 125 mm per unit. Test the decoded mesh so
+// coincident paper layers and unsupported pieces also fail after packing.
+function checkMorningTrain(scene,points) {
+  const ray=new Raycaster(), front=new Vector3(0,0,-1);
+  function north(x,z) {
+    ray.set(new Vector3(x,z,-3500).multiplyScalar(.001),front);
+    const hit=ray.intersectObject(scene,true)[0];
+    assert(hit,'missing relief at '+[x,z]);
+    return 3500+hit.distance*1000;
+  }
+  const pane=points.filter(p=>p.y>3500 && p.x>2200 && p.z>900);
+  assert(pane.length && pane.every(p=>Math.abs(p.x-2687.5)<441 && p.y>3753.75 &&
+    p.y<3761.6 && p.z>984 && p.z<2065),'panorama between the sky and the frame');
+  const layer=(x,z)=>3761-north(2687.5+x,985+z);
+  for(const x of [-354,-264,-171,-81,43,133,241,328]) {
+    assert(layer(x,188)>6.2 && layer(x+17,188)<5.9,'wheel hub at '+x);
+    assert(layer(x,158)>4.7 && layer(x,117)<4.5,'rail at '+x);
+  }
+  for(let arch=0;arch<6;arch++) {
+    const x=144*(arch-2.5);
+    assert(layer(x,12)<3.6 && layer(x,132)>4.2,'open viaduct arch '+arch);
+  }
+  assert(layer(207,850)>3 && layer(-139,790)>1.9,'balloon heart and sun face');
+  const shelf=points.filter(p=>p.y>3500 && p.x<1000 && p.z>900);
+  const board=11.67*125;
+  assert(shelf.length && shelf.every(p=>p.z>board-.1 && p.y<3800),'bookshelf limits');
+  for(const x of [332.25,590.25,600,728,830,920]) {
+    assert(shelf.some(p=>Math.abs(p.x-x)<19 && Math.abs(p.z-board)<.1),'shelf contact at '+x);
+  }
+  for(let i=0;i<7;i++) {
+    const x=(2.85+i*.28)*125;
+    ray.set(new Vector3(x,1500,-3730).multiplyScalar(.001),new Vector3(0,-1,0));
+    const top=ray.intersectObject(scene,true)[0]?.point.y*1000;
+    assert(Math.abs(top-board-9)<.1,'continuous support for volume '+i);
+    assert(north(x,board+19)<3681,'gold stripe in front of book '+i);
+  }
+  assert(north(664,1495)<3667 && north(875,1537.5)<3702,'tunnel and clock pin');
+}
+const toys=await unpack('bedroom-details',1,23290,clearance,checkMorningTrain);
 const house=toys.filter(p=>Math.abs(p.x-cx)<360 && Math.abs(p.y-cy)<240);
 assert(house.length>0 && house.every(p=>Math.abs(p.x-cx)<=325.1 && p.z<=606.35),
   'roof stays within original overhang and ridge');
@@ -394,4 +434,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');
