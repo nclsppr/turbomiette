@@ -66,7 +66,16 @@ class TVTests(unittest.TestCase):
             self.outcome = next(outcomes)
             self.captured = False
             text = LOG
-            if self.outcome == "stream":
+            if self.outcome in ("ready-exit", "half-exit", "sample-exit", "stages"):
+                text = "TM_PROFILE_READY\n"
+                if self.outcome != "ready-exit":
+                    text += "TM_STAGE half-window\n"
+                if self.outcome in ("sample-exit", "stages"):
+                    text += "TM_STAGE sample-start\n"
+                if self.outcome == "stages":
+                    text += COLD + WARM + LAST
+                text += f"{BUNDLE}: 14010\n"
+            elif self.outcome == "stream":
                 self.pending = iter([WARM, LAST[:-1], "\n"])
                 self.console = stdout
                 text += COLD
@@ -113,7 +122,7 @@ class TVTests(unittest.TestCase):
                     raise subprocess.TimeoutExpired(args, kwargs["timeout"])
                 path.write_bytes(picture(args[3]))
             self.returncode = int(args[2] == "terminate" and self.outcome in (
-                "xpc", "absent", "exited", "early-exit", "mid-exit"))
+                "xpc", "absent", "exited", "early-exit", "mid-exit", "ready-exit", "half-exit", "sample-exit"))
             self.stderr = "found nothing to terminate" if self.returncode else ""
             return self
 
@@ -132,13 +141,33 @@ class TVTests(unittest.TestCase):
             tv["main"]("tvOS", "AppleTV", "app", BUNDLE)
 
     def poll(self):
-        if self.outcome in ("missing", "xpc", "closed", "exited", "early-exit") or (
+        if self.outcome in ("missing", "xpc", "closed", "exited", "early-exit",
+                            "ready-exit", "half-exit", "sample-exit") or (
                 self.captured and self.outcome in ("lost", "mid-exit")):
             return 0
         return None
 
     def wait(self, timeout):
         return 0
+
+    def test_early_tv_exit_reports_progress_but_never_promotes_a_home_screen(self):
+        # PR 61: console closed with status 0 after READY, simctl could
+        # still capture the home screen and found no app to terminate.
+        for outcome, keys in [("ready-exit", []), ("half-exit", ["half-window"]),
+                              ("sample-exit", ["half-window", "sample-start"])]:
+            with self.subTest(outcome=outcome):
+                with self.assertRaises(SystemExit):
+                    self.exercise([outcome, "stages"])
+                self.assertEqual(self.cameras, [(DEVICES[0], "--overview"), (DEVICES[1], "--cockpit")])
+                self.assertFalse((self.proof / "overview-profile.json").exists())
+                proof = json.loads((self.proof / "overview-diagnostic.json").read_text())["capture"]
+                self.assertEqual(proof["milestoneObservedSeconds"], dict.fromkeys(keys, 0))
+                self.assertEqual(proof["windowsBeforeCapture"], [])
+                self.assertEqual(proof["consoleExitBeforeCapture"], 0)
+                self.assertTrue(proof["captured"])
+                profile = json.loads((self.proof / "cockpit-profile.json").read_text())
+                self.assertEqual(len(profile["windows"]), 3)
+                self.assertEqual(profile["milestoneObservedSeconds"], {"half-window": 0, "sample-start": 0})
 
     def test_both_views_must_race(self):
         self.exercise(["pass", "pass"])
@@ -309,6 +338,14 @@ class ReportTests(unittest.TestCase):
         with patch("subprocess.run", side_effect=subprocess.TimeoutExpired([], 40)):
             self.assertEqual(diagnostics["system_observations"](DEVICES[0], tv_launch=1700000000),
                              {"available": False, "indicators": []})
+
+    def test_tv_watchdog_reason_is_restricted_to_markers(self):
+        log = subprocess.CompletedProcess([], 0, stdout="watchdogd TurboMietteTV scene-create watchdog /private/host")
+        with patch("subprocess.run", return_value=log) as read:
+            report = diagnostics["system_observations"](DEVICES[0], tv_launch=1700000000)
+        self.assertIn('process == "watchdogd"', read.call_args.args[0][-1])
+        self.assertEqual(report, {"available": True, "indicators": ["scene-create watchdog"]})
+        self.assertFalse(diagnostics["verified_metal_xpc"]({**REPORT, "systemLog": report}))
 
     def test_ios_does_not_use_tv_service_or_change_its_log_interval(self):
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="")) as read:

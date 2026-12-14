@@ -95,7 +95,7 @@ def system_observations(udid, tv_launch=0):
     services = ["runningboardd", "SpringBoard", "kernel"]
     interval = ["--last", "30m"]
     if tv_launch:
-        services.extend(["PineBoard", "HeadBoard"])
+        services.extend(["PineBoard", "HeadBoard", "watchdogd", "backboardd", "ReportCrash", "launchd_sim"])
         # A second camera may reuse the first simulator. Do not attribute its
         # predecessor's shutdown to the current process.
         interval = ["--start", datetime.fromtimestamp(tv_launch).strftime("%Y-%m-%d %H:%M:%S")]
@@ -110,7 +110,9 @@ def system_observations(udid, tv_launch=0):
     markers = ("0x8badf00d", "watchdog transgression", "per-process-limit", "highwater",
                "vm-pageshortage", "memory-pressure", "GPU Restart", "SIGABRT", "SIGSEGV")
     if tv_launch:
-        markers += ("SIGKILL", "jetsam", "EXC_RESOURCE", "CPU usage limit", "0xdead10cc")
+        markers += ("SIGKILL", "jetsam", "EXC_RESOURCE", "CPU usage limit", "0xdead10cc",
+                    "scene-create watchdog", "scene-update watchdog", "exited due to signal",
+                    "termination watchdog", "0xdeadfa11")
     return {"available": query.returncode == 0,
             "indicators": [m for m in markers if m.lower() in query.stdout.lower()]}
 

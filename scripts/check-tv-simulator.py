@@ -125,6 +125,7 @@ def capture(device, bundle, camera, output, runtime, model):
         problem = None
         ready_at = None
         observed = []
+        milestones = {}
         while True:
             # Read once more if the app exited between polls. Never count a
             # closed console as proof of a live race, even with all the windows.
@@ -132,8 +133,13 @@ def capture(device, bundle, camera, output, runtime, model):
             text = log.read_text(errors="replace")
             now = time.monotonic()
             elapsed = round(now - launch, 3)
-            if ready_at is None and "TM_PROFILE_READY" in text.split("\n")[:-1]:
+            lines = text.split("\n")[:-1]
+            if ready_at is None and "TM_PROFILE_READY" in lines:
                 ready_at = elapsed
+            if ready_at is not None:
+                for key in ("half-window", "sample-start"):
+                    if f"TM_STAGE {key}" in lines:
+                        milestones.setdefault(key, elapsed)
             try:
                 windows = scene_windows(text)
             except ValueError as exc:
@@ -161,6 +167,7 @@ def capture(device, bundle, camera, output, runtime, model):
     text = log.read_text(errors="replace")
     print(text, flush=True)
     timing.update(readyObservedSeconds=ready_at, windowObservedSeconds=observed,
+                  milestoneObservedSeconds=milestones,
                   secondsToCapture=round(capture_start - launch, 3), captureSeconds=round(capture_end - capture_start, 3))
     if captured and complete and before is None and after is None and stopped.returncode == 0 and RACING in text:
         profile = dict(platform="tvOS Simulator", runtime=runtime, model=model,
@@ -187,6 +194,11 @@ def capture(device, bundle, camera, output, runtime, model):
         reason = problem
     elif timed_out:
         reason = "délai de relevé dépassé"
+    elif before is not None and not windows and ready_at is not None:
+        stage = ("pendant le calcul du premier relevé" if "sample-start" in milestones else
+                 "après cinq secondes de scène" if "half-window" in milestones else
+                 "après le premier signal de scène")
+        reason = f"console fermée {stage}, aucun relevé complet"
     elif RACING not in text:
         reason = "aucun relevé de course"
     elif before is not None:
