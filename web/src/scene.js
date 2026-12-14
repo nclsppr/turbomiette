@@ -3,7 +3,7 @@ import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { VehicleGroup, alignVehicle, cacheRigidTransforms, updateVehicleMotion } from './vehicle-motion.js';
+import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -360,12 +360,12 @@ export async function makeRaceRenderer(canvas) {
       const rescue = markers.clone();
       scene.add(rescue);
       const wheels = [], brakes = [], jets = [], heads = [];
-      const headNames = ['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger'];
       object.traverse(node => {
         if (node.isMesh) { node.castShadow = !node.material?.transparent; node.receiveShadow = true; }
         const name = key(node);
         if (node.name.toLowerCase().startsWith('wheel-')) wheels.push({ node, rest: node.quaternion.clone(),front:node.position.x>0 });
-        if (headNames.includes(name)) heads.push({ node, rest: node.quaternion.clone() });
+        const head = crewPivot(node, name);
+        if (head) heads.push(head);
         if (name.includes('carbrakelamps')) brakes.push(node);
         if (name.includes('carturboglow')) jets.push(node);
       });

@@ -383,6 +383,24 @@ const firViews = {
   doubleSucre: {track:garden,eye:[25.68,3.96,-7.108],target:[22.99,3.388,-10.399],fov:34},
   polaris: {track:garden,eye:[23.4,11.77,-8.98],target:[21.2,10.24,-12.48],fov:33},
 };
+const clockViews = {
+  cuisineBuffet: {track:'breakfast',walls:true,eye:[9.9,0.45,-4.9],target:[28.6,3.7,0],fov:56},
+  cuisineReveilBois: {track:'breakfast',walls:true,eye:[20,7,5.14],target:[28.7,7.2,5.8],fov:62},
+  cuisinePommeRouge: {track:'breakfast',walls:true,eye:[21.48,8.8,4.92],target:[28.18,8.27,6.08],fov:49},
+  cuisineBalancier: {track:'breakfast',walls:true,eye:[24.63,4.5,6.95],target:[28.18,5.4,6.08],fov:40},
+  cuisineTrognon: {track:'breakfast',walls:true,eye:[25,9.24,4.57],target:[28.16,9.96,6.16],fov:40},
+  cuisineVaisselle: {track:'breakfast',walls:true,eye:[19.91,6.8,-4.2],target:[27.85,6.85,-2.23],fov:52},
+  cuisineCerisesDuo: {track:'breakfast',walls:true,eye:[24.6,8.8,-5.8],target:[28.01,8.23,-4.96],fov:43},
+  cuisineCitronne: {track:'breakfast',walls:true,eye:[24.31,7.86,1.37],target:[27.99,8.14,0.08],fov:42},
+  cuisineCouverts: {track:'breakfast',walls:true,eye:[24,4.5,-2.7],target:[27.5,4.4,-2.37],fov:47},
+  cuisineMatinee: {track:'breakfast',walls:true,eye:[17.4,4.72,1.75],target:[28,6.21,1.66],fov:53},
+  cuisineServiceBleu: {track:'breakfast',walls:true,eye:[24.45,4.63,-6.66],target:[27.6,4.08,-5.2],fov:43},
+  cuisineRideauRose: {track:'breakfast',walls:true,eye:[24.95,3.7,-2.27],target:[27.66,1.06,0.18],fov:53},
+  cuisineMielFleur: {track:'breakfast',walls:true,eye:[24.3,4.29,-1.51],target:[27.67,4.56,-2.39],fov:40},
+  cuisineGourmands: {track:'breakfast',walls:true,eye:[24.52,7.2,-3.1],target:[27.95,4.25,-2.59],fov:39},
+  cuisineChocolat: {track:'breakfast',walls:true,eye:[25.34,6.77,-5.83],target:[27.96,4.82,-5.21],fov:38},
+  cuisineEtal: {track:'breakfast',walls:true,eye:[8.6,1,-6.5],target:[8.6,5.6,9.2],fov:62},
+};
 const kitchenViews = {
   mielBrun: {track:'breakfast',eye:[15.09,1.14,-6.72],target:[14.26,0.74,-5.35],fov:32},
   parfums: {track:'breakfast',eye:[15.84,2.68,-7.36],target:[14.16,0.53,-5.15],fov:32},
@@ -482,7 +500,7 @@ const woodlandViews = {
   legende: {track:"forest-picnic",eye:[5.91,2.12,-17.12],target:[8.57,3.24,-27.26],fov:37},
   bois: {track:"forest-picnic",eye:[13.07,2.21,-13.83],target:[13.52,5.44,-30.92],fov:55},
 };
-for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews),
+for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(clockViews), ...Object.entries(kitchenViews),
                             ...Object.entries(dollhouseViews), ...Object.entries(woodlandViews), ...Object.entries(lagoonViews), ...Object.entries(snowFamilyViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
@@ -525,7 +543,8 @@ async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,h
   }
   // Show wall details normally hidden by the overhead cutaway.
   if (walls && !before) {
-    if (!scene.getObjectByName('CockpitEnclosure-workshop-walls')) throw new Error('Missing workshop walls');
+    const enclosureName=track==='breakfast'?'kitchen-walls':'workshop-walls';
+    if (!scene.getObjectByName('CockpitEnclosure-'+enclosureName)) throw new Error('Missing '+enclosureName);
     for (const enclosure of enclosures) enclosure.visible=true;
   }
   const ratio = width/height;

@@ -403,7 +403,14 @@ dialog:has(.race-podium) #panel-title {
   #garage .map-preview { width:min(100%,37svh); margin:auto; }
   #garage .tracks { padding:7px; }
   #garage .pilot-head { grid-template-columns:47% 53%; }
-  #garage #crew-1 { width:min(100%,22svh); margin:auto; }
+  #garage .tracks button { min-height:44px; justify-content:center; }
+  /* The floating badge would cover the driver at this scale. */
+  #garage #crew-1 {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+    width:min(100%,31svh + 40px); margin:auto; padding-right:7px;
+  }
+  #garage #crew-1 span { position:static; }
+  #garage #crew-1 svg { display:none; }
   #garage .stat, #mode-rule { display:none; }
   #garage .track-caption h2 { font-size:21px; }
   #garage #vehicle-name { margin:2px 0; }
@@ -418,13 +425,12 @@ dialog:has(.race-podium) #panel-title {
   #garage .options { gap:8px; }
   #garage .options label { font-size:14px; }
   .options label { min-height:28px; }
-  #garage #go { margin:0; padding:7px; }
+  #garage #go { margin:0; padding:7px; min-height:44px; }
 }
 @media (max-height:600px) and (min-width:540px), (min-width:540px) and (max-width:700px) and (orientation:landscape) {
   #garage .grid { grid-template-columns:minmax(0,1fr) minmax(264px,1fr); gap:10px; }
   #garage { max-width:max(560px,200svh); }
   #garage .map-preview { width:min(100%,81svh); }
-  #garage #crew-1 { width:min(100%,31svh); }
   #garage .drivers { margin:7px 0; }
   #garage #pilot-name { font-size:20px; }
   #garage .pilot-head { grid-template-columns:50% 50%; }
@@ -442,30 +448,33 @@ dialog:has(.race-podium) #panel-title {
   #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,32svh); }
 }
 @media (max-width:539px) and (max-height:630px) {
-  #garage:has(.stage-laps) { max-width:min(100%,320px); }
+  #garage { max-width:min(100%,320px); }
+  #garage #crew-1 { width:min(100%,18svh + 65px); }
+  #garage #crew-1 svg { display:block; }
   #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,27svh); }
-  #garage .track-box:has(.stage-laps) .tracks img { display:none; }
-  #garage .track-box:has(.stage-laps) .tracks button { min-height:44px; justify-content:center; }
+  /* Cups use three labels. Keep the six image-only buttons in other modes. */
+  #garage .tracks:has(> :nth-child(3):last-child) img { display:none; }
   #garage .tracks .completed::after { position:static; align-self:center; padding:0 3px; }
   #garage .track-box:has(.stage-laps) .tracks .completed span { padding-block:1px; }
-  /* Keep the preview badge alongside the car instead of over the driver. */
-  #garage:has(.stage-laps) #crew-1 { display:flex; width:100%; align-items:center; justify-content:center; }
-  #garage:has(.stage-laps) #crew-1 img { width:min(18svh,100% - 64px); }
-  #garage:has(.stage-laps) #crew-1 span { position:static; }
 }
 /* On short phones let the map and the driving hint share a row. The
    number of laps stays with the title, clear of the map's zoom button. */
 @media (max-width:539px) and (max-height:560px) {
-  #garage .poster:has(.stage-laps) {
+  #garage .poster {
     display:grid; grid-template-columns:42% 1fr; align-items:center;
   }
-  #garage .poster:has(.stage-laps) .stage-label {
+  #garage .poster .stage-label {
     position:static; grid-area:1/1; padding:4px 10px 4px 6px;
   }
-  #garage .track-caption:has(.stage-laps) {
+  #garage .poster .track-caption {
     grid-area:1/2/3; display:block; padding:5px 6px; background:none;
   }
   #garage .stage-laps { display:block; }
+  #garage .poster:not(:has(.stage-laps)) {
+    & .map-preview { grid-area:1/1/3/2; }
+    & .stage-label { grid-area:1/2; justify-self:start; }
+    & .track-caption { grid-area:2/2; }
+  }
 }
 /* Sound and Start share a row. The season's rules can follow them, but
    keep any saved cup, challenge or profile warning ahead of a fresh start. */

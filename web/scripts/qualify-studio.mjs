@@ -160,7 +160,7 @@ async function startRaces(fallback) {
   // Sample the demonstration driver's first lap near the new landmarks.
   // Lola and Malia join as AI rivals. The six other drivers take the wheel.
   const shots={
-    breakfast:{driver:'rita',ticks:360,props:['big-plate-pastry','second-plate-pastry','breakfast-details','kitchen-furniture','CockpitEnclosure-kitchen-walls']},
+    breakfast:{driver:'rita',ticks:360,props:['big-plate-pastry','second-plate-pastry','breakfast-details','kitchen-furniture','CockpitEnclosure-kitchen-walls','LivePendulum']},
     'unicorn-bedroom':{driver:'bob',ticks:1110,props:['bed-unicorn','floor-unicorn','Toy train','bedroom-details','rails','CockpitEnclosure-bedroom-walls']},
     'garage-workshop':{driver:'papi',ticks:780,props:['Workshop tools','garage-details','bicycle','CockpitEnclosure-workshop-walls']},
     'sandbox-square':{driver:'gigi',ticks:650,props:['sand-bucket','park-edge','park-grove','StudioSandGround']},

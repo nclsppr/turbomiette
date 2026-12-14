@@ -511,6 +511,7 @@ private final class SceneryMotion {
         case owl = "LiveOwl", bird = "LiveBird", rabbit = "LiveRabbit", mitten = "LiveMitten"
         case skaters = "LiveSkaters", drummer = "LiveDrummer"
         case curtainA = "LiveCurtainA", curtainB = "LiveCurtainB"
+        case pendulum = "LivePendulum"
         case mobile = "LiveMobile", towel = "LiveTowel", needle = "LiveNeedle"
     }
     private struct Part {
@@ -641,6 +642,9 @@ private final class SceneryMotion {
             case .towel:
                 guard cockpit else { continue }
                 turn = simd_quatf(angle: 0.066 * breezeA, axis: z)
+            case .pendulum:
+                guard cockpit else { continue }
+                turn = simd_quatf(angle: 0.22 * sin(2 * Float.pi * t / 1.1), axis: x)
             case .needle:
                 guard cockpit else { continue }
                 turn = simd_quatf(angle: 0.155 * sin(3.2 * t) + 0.047 * sin(8.42 * t), axis: x)

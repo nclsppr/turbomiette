@@ -28,6 +28,13 @@ export function cacheRigidTransforms(model, pivots) {
   visit(model);
 }
 
+// The Studio driver head and the original fallback helmets share the same
+// motion. Only the passenger looks out of the turn.
+const headNames = new Set(['lolastarhelmet','driverhead','maliablondewithtranslucentglasses','pampygoldenretrieverpassenger']);
+export function crewPivot(node, name) {
+  if (headNames.has(name)) return { node, rest: node.quaternion.clone(), dog: name.startsWith('pampy') };
+}
+
 // The shadow hugs the actual slope. The car smooths its pitch across
 // crests. Older WASM modules only supply the smoothed longitudinal pitch.
 export function alignVehicle(car, racer) {
@@ -80,8 +87,9 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
   // Sample once, even if the first frame is hidden in the cockpit.
   car.radiusCm ??= car.wheels[0]?.node.scale.x * 50 || 7.4;
   car.wheelAngle = (car.wheelAngle + elapsed * racer.speed / car.radiusCm) % (2 * Math.PI);
-  // Keep integrating travel in cockpit view. Compare against the last
-  // visible pose so a zero-time camera switch still restores every wheel.
+  // Advance wheel travel and the one-second salute even in the cockpit.
+  // A comfort change must not restart the gesture on the next visible frame.
+  car.salute = racer.finished ? (reduced ? 1 : Math.min(1, (car.salute ?? 0) + elapsed)) : 0;
   if (car.pose?.visible === false) return;
   if (car.wheelAngle !== car.drawnAngle || car.steering !== car.drawnSteering) {
     turn.setFromAxisAngle(zAxis, -car.wheelAngle);
@@ -101,10 +109,27 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     car.drawnAngle = car.wheelAngle;
     car.drawnSteering = car.steering;
   }
-  car.suspension.position.y = car.compression;
-  car.suspension.rotation.set(car.roll, car.suspension.rotation.y, car.tilt);
+  const { position, rotation } = car.suspension;
+  if (position.y !== car.compression) position.y = car.compression;
+  if (rotation.x !== car.roll || rotation.z !== car.tilt) {
+    rotation.set(car.roll, rotation.y, car.tilt);
+  }
   if (!car.heads.length) return;
-  turn.setFromAxisAngle(zAxis, -car.tilt * .7);
-  if (!reduced) turn.premultiply(yaw.setFromAxisAngle(yAxis, car.steering * .45));
-  for (const head of car.heads) head.node.quaternion.multiplyQuaternions(turn, head.rest);
+  // VehicleMotion.swift: the driver looks towards the apex and Pampy
+  // looks outwards. Bound the look to the native steering range.
+  const neutral = reduced || racer.falling;
+  const look = neutral ? 0 : MathUtils.clamp(car.steering, -.31, .31);
+  const pitch = neutral ? 0 : -car.tilt * .7 + car.compression * 4.1;
+  const t = car.salute;
+  const nod = !neutral && t > 0 && t < 1 ? .16 * Math.sin(4 * Math.PI * t) * (1 - t) : 0;
+  for (const head of car.heads) {
+    const reaction = pitch + nod * (head.dog ? 1.4 : 1);
+    // Updating a Three quaternion also recomputes its Euler angles.
+    if (head.look === look && head.reaction === reaction) continue;
+    head.look = look;
+    head.reaction = reaction;
+    turn.setFromAxisAngle(zAxis, reaction);
+    if (look) turn.premultiply(yaw.setFromAxisAngle(yAxis, look * (head.dog ? -.43 : .72)));
+    head.node.quaternion.multiplyQuaternions(turn, head.rest);
+  }
 }
