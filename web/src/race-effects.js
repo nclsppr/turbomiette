@@ -6,8 +6,11 @@ import { makeDriftSparks } from './drift-effect.js';
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
 // Small, unlit chips in world units. The palette and proportions belong to
 // each particle, so a leaf stays a leaf even as the tire reaches the cloth.
-function debris(a,b,life,rise,spread,size,length,thickness,flutter=0) {
-  return {tones:[new T.Color(a),new T.Color(b)],life,rise,spread,size,length,thickness,flutter};
+function debris(a,b,life,rise,spread,size,length,thickness,flutter=0,stretch=0) {
+  return {tones:[new T.Color(a),new T.Color(b)],life,rise,spread,size,length,thickness,flutter,stretch};
+}
+function drop(a,b,life,rise,spread,size,stretch) {
+  return debris(a,b,life,rise,spread,size,1,1,0,stretch);
 }
 const surfaces = {
   toast:  debris(0xffcd6f,0xdb8d42,.34,.082,.33,.027,1.2,.8),
@@ -19,9 +22,9 @@ const surfaces = {
   ice:    debris(0xb8edff,0xeaffff,.28,.091,.53,.019,2,.48),
   wood:   debris(0xd89a54,0xffdaa1,.23,.053,.29,.014,1.8,.56),
   ruler:  debris(0xffed9a,0xffcd5a,.19,.040,.24,.012,1.3,.66),
-  jam:    debris(0xe82f62,0x971440,.32,.108,.27,.030,.93,1.14),
-  coffee: debris(0x854020,0xdd8f47,.27,.103,.38,.023,.87,1.3),
-  oil:    debris(0x3c415c,0x63759c,.24,.074,.31,.024,.98,1.25)
+  jam:    drop(0xe82f62,0x971440,.32,.108,.27,.030,.4),
+  coffee: drop(0x854020,0xdd8f47,.27,.103,.38,.023,.8),
+  oil:    drop(0x3c415c,0x63759c,.24,.074,.31,.024,.6)
 };
 const baseSurface = {
   breakfast:'toast','unicorn-bedroom':'wood','garage-workshop':'metal',
@@ -216,7 +219,7 @@ function wheelDust(scene,state,light) {
   const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Quaternion()}));
   const ordered=light ? null : new Array(capacity);
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
-  const up = new T.Vector3(0,1,0);
+  const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
   let next=0, untilEmission=0, side=1, limit=capacity;
@@ -292,7 +295,8 @@ function wheelDust(scene,state,light) {
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
-          g.spin=spin; g.launch.setFromAxisAngle(up,p.heading+spin);
+          g.spin=spin;
+          if(!surface.stretch)g.launch.setFromAxisAngle(up,p.heading+spin);
         }
       }
       if(jet) {
@@ -327,8 +331,19 @@ function wheelDust(scene,state,light) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
         const size=g.size*(1-t*t);
-        tumble(rotation,g.launch,g.spin+t*4,t*3+12*flutter);
-        scale.set(size*g.surface.length,size*g.surface.thickness,size);
+        if(g.surface.stretch) {
+          // Differentiate the same flight path as the centre. Let the drop
+          // round out at the apex, keeping volume as the long axis stretches.
+          const travel=1-.64*t, vertical=1-2*t;
+          tangent.set(g.vx*travel,4*g.h*vertical/g.life,g.vz*travel).normalize();
+          rotation.setFromUnitVectors(up,tangent);
+          const length=1+g.surface.stretch*vertical*vertical;
+          const radius=size/Math.sqrt(length);
+          scale.set(radius,size*length,radius);
+        } else {
+          tumble(rotation,g.launch,g.spin+t*4,t*3+12*flutter);
+          scale.set(size*g.surface.length,size*g.surface.thickness,size);
+        }
       }
       // Expired particles leave gaps in the pool. Compare colours at the
       // packed draw index after skipping those gaps.

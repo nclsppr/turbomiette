@@ -15,12 +15,13 @@ final class RacingVFX {
         let tints: (UInt32, UInt32)
         let life: Double
         let rise, spread, flutter: Float
-        let size: SIMD3<Float>
+        let stretch: Float
+        var size: SIMD3<Float>
 
         init(_ a: UInt32, _ b: UInt32, _ life: Double, _ rise: Float, _ spread: Float,
-             _ radius: Float, _ length: Float, _ thickness: Float, _ flutter: Float = 0) {
+             _ radius: Float, _ length: Float = 1, _ thickness: Float = 1, _ flutter: Float = 0, stretch: Float = 0) {
             self.tints = (a, b)
-            self.life = life; self.rise = rise; self.spread = spread; self.flutter = flutter
+            self.life = life; self.rise = rise; self.spread = spread; self.flutter = flutter; self.stretch = stretch
             // The pooled sphere has a unit diameter. Web uses a unit radius.
             size = SIMD3<Float>(length, thickness, 1) * (2 * radius)
         }
@@ -36,9 +37,9 @@ final class RacingVFX {
         .ice: Contact(0xB8EDFF, 0xEAFFFF, 0.28, 0.091, 0.53, 0.019, 2, 0.48),
         .wood: Contact(0xD89A54, 0xFFDAA1, 0.23, 0.053, 0.29, 0.014, 1.8, 0.56),
         .ruler: Contact(0xFFED9A, 0xFFCD5A, 0.19, 0.040, 0.24, 0.012, 1.3, 0.66),
-        .jam: Contact(0xE82F62, 0x971440, 0.32, 0.108, 0.27, 0.030, 0.93, 1.14),
-        .coffee: Contact(0x854020, 0xDD8F47, 0.27, 0.103, 0.38, 0.023, 0.87, 1.3),
-        .oil: Contact(0x3C415C, 0x63759C, 0.24, 0.074, 0.31, 0.024, 0.98, 1.25)
+        .jam: Contact(0xE82F62, 0x971440, 0.32, 0.108, 0.27, 0.030, stretch: 0.4),
+        .coffee: Contact(0x854020, 0xDD8F47, 0.27, 0.103, 0.38, 0.023, stretch: 0.8),
+        .oil: Contact(0x3C415C, 0x63759C, 0.24, 0.074, 0.31, 0.024, stretch: 0.6)
     ]
 
     private struct Axle {
@@ -142,7 +143,7 @@ final class RacingVFX {
             if racer.isHuman {
                 if active && engine.phase == .racing && !conserveEffects &&
                     racer.recoveryVisual(at: engine.roundTime, reduceMotion: false).lift == 0 {
-                    tireContact(racer, car: car, track: engine.track, dt: step, rolling: emitNow, limit: limit)
+                    tireContact(racer, car: car, track: engine.track, dt: dt, rolling: emitNow, limit: limit)
                 } else {
                     axles[racer.id] = Axle()
                 }
@@ -158,7 +159,10 @@ final class RacingVFX {
         activeParticleCount = 0
         for index in 0..<limit {
             guard sparks[index].life > 0 else { continue }
-            sparks[index].age += step
+            // A new spark starts at the current pose, even after a stall.
+            // Subsequent frames consume real elapsed time, as on the Web.
+            let delta = sparks[index].age == 0 ? step : dt
+            sparks[index].age += delta
             if sparks[index].age >= sparks[index].life {
                 sparks[index].life = 0
                 sparks[index].head.isEnabled = false; sparks[index].tail.isEnabled = false
@@ -221,9 +225,13 @@ final class RacingVFX {
             // material when the other tire has already crossed a seam.
             guard let surface = side > 0 ? rear.right : rear.left else { continue }
             let kind: SurfaceKind = surface == .table && track.id == "breakfast" ? .toast : surface
-            guard let contact = Self.contacts[kind] else { continue }
+            guard var contact = Self.contacts[kind] else { continue }
             let spin = Float(cursor + 1) * 2.399963
             let variance = sin(spin)
+            // Cache the launch size once per particle, including tire force
+            // for liquid drops. The palette entry itself never changes.
+            let base: Float = contact.stretch > 0 ? 0.9 + 0.16 * force : 0.95
+            contact.size *= base + 0.18 * variance
             let wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])
             let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
@@ -244,9 +252,12 @@ final class RacingVFX {
             sparks[index].contact = contact
             sparks[index].age = 0
             if let contact {
-                sparks[index].spin = angle
+                // At wraparound, use the launch angle of the last slot,
+                // not the zero angle of the next free one.
+                let spin = Float(index + 1) * 2.399963
+                sparks[index].spin = spin
                 sparks[index].velocity = velocity
-                sparks[index].life = contact.life * (1 + 0.12 * Double(sin(angle)))
+                sparks[index].life = contact.life * (1 + 0.12 * Double(sin(spin)))
             } else {
                 sparks[index].velocity = velocity + [cos(angle) * 0.65, Float(n % 3) * 0.12, sin(angle) * 0.65]
                 sparks[index].life = 0.5 + Double(n % 3) * 0.08
@@ -261,6 +272,17 @@ final class RacingVFX {
         }
     }
 
+    // The vertical component stores the height of the arc, not a speed.
+    // Differentiate the rendered trajectory to keep the long axis tangent.
+    static func dropletPose(velocity v: SIMD3<Float>, life: Float, phase t: Float,
+                            stretch: Float) -> (rotation: simd_quatf, scale: SIMD3<Float>) {
+        let travel = 1 - 0.64 * t, vertical = 1 - 2 * t
+        let tangent = SIMD3<Float>(v.x * travel, 4 * v.y * vertical / life, v.z * travel)
+        let length = 1 + stretch * vertical * vertical
+        let radius = 1 / sqrt(length)
+        return (simd_quatf(from: [0, 1, 0], to: simd_normalize(tangent)), [radius, length, radius])
+    }
+
     private func placeSpark(_ index: Int) {
         let age = Float(sparks[index].age)
         if let contact = sparks[index].contact {
@@ -273,10 +295,15 @@ final class RacingVFX {
             let distance = age * (1 - 0.32 * t)
             let arc = 4 * t * (1 - t)
             let spin = sparks[index].spin
-            let flutter = contact.flutter * arc * sin(spin + 8 * t)
+            let flutter = contact.flutter == 0 ? 0 : contact.flutter * arc * sin(spin + 8 * t)
             let v = sparks[index].velocity
             let position = sparks[index].origin + SIMD3<Float>(v.x * distance + flutter, v.y * arc, v.z * distance)
-            let scale = contact.size * ((1 - t * t) * (0.95 + 0.18 * sin(spin)))
+            let scale = contact.size * (1 - t * t)
+            if contact.stretch > 0 {
+                let pose = Self.dropletPose(velocity: v, life: Float(sparks[index].life), phase: t, stretch: contact.stretch)
+                head.transform = .init(scale: scale * pose.scale, rotation: pose.rotation, translation: position)
+                return
+            }
             let orientation = simd_quatf(angle: spin + t * 4, axis: [1, 0, 0])
                 * simd_quatf(angle: spin + t * 3 + 12 * flutter, axis: [0, 1, 0])
             head.transform = .init(scale: scale, rotation: orientation, translation: position)

@@ -244,6 +244,44 @@ for(const low of [false,true]) {
   assert.equal(trail.instanceMatrix.version,v,'no matrix upload after expiry');
 }
 
+// A liquid's long axis follows its flight, independent of later turns,
+// surface changes and render quality. Estimate tangents from the rendered
+// centres, not from a second copy of the renderer's velocity equations.
+for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.24,.6]]) {
+  for(const light of [false,true]) {
+    const world=new Scene();
+    const racer={...p,speed:220,heading:light?1.37:-2.25,pitch:.14,bank:.09,drift:0,
+      boosting:false,jumpHeight:0,rearLeftSurface:kind,rearRightSurface:kind};
+    const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,light);
+    const drops=world.getObjectByName('Tire debris');
+    const life=lifetime*(1+.12*Math.sin(2.399963));
+    const frames=32, poses=[];
+    for(let n=1;n<=frames;n++) {
+      step(sample,{},life/frames,640,false,false,light);
+      racer.speed=0;
+      racer.heading+=.13;
+      racer.rearLeftSurface=racer.rearRightSurface='snow';
+      if(n===frames)break;
+      assert.equal(drops.count,1);
+      const m=new Matrix4();
+      drops.getMatrixAt(0,m);
+      const t=n/frames, size=new Vector3().setFromMatrixScale(m);
+      const long=1+stretch*(1-2*t)**2;
+      assert(Math.abs(size.x-size.z)<1e-7 && Math.abs(size.y/size.x-long**1.5)<1e-6);
+      poses.push({center:new Vector3().setFromMatrixPosition(m),
+        axis:new Vector3(0,1,0).transformDirection(m),volume:m.determinant()/(1-t*t)**3});
+    }
+    for(let i=1;i<poses.length-1;i++) {
+      const tangent=poses[i+1].center.clone().sub(poses[i-1].center).normalize();
+      assert(tangent.dot(poses[i].axis)>.999999,kind+' launch, apex and descent');
+      assert(Math.abs(poses[i].volume/poses[0].volume-1)<1e-6,kind+' stretch preserves volume');
+    }
+    step(sample,{},.001,640,false,false,light);
+    assert(!drops.visible);
+  }
+}
+console.log('Coffee, jam and oil follow their arcs, round at the apex and stretch without inflating');
+
 // Rotate the car away from a fresh launch. The snow keeps tumbling
 // around its original heading and the jet follows the original chassis
 // axis, including its pitch and bank, even when the car leaves the ramp.
