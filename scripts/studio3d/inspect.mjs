@@ -73,21 +73,6 @@ const views = {
   floconBleu:{track:'christmas-garden',eye:[7.72,3.78,-8.38],target:[5.92,.63,-10.08],fov:35},
   houx:{track:'christmas-garden',eye:[13.15,3.5,-9.51],target:[12.06,1.73,-10.68],fov:32},
   frimas:{track:'christmas-garden',eye:[13.24,1.46,-6.65],target:[11.52,1.0,-11.12],fov:30},
-  poisson:{track:'sandbox-square',eye:[18.9,.96,-6.7],target:[17.98,.25,-6.72],fov:32},
-  rateau:{track:'sandbox-square',eye:[20.7,1.69,-4.53],target:[17.52,.16,-6.72],fov:31},
-  peche:{track:'sandbox-square',eye:[18.71,.55,-6.17],target:[17.98,.23,-6.71],fov:35},
-  roi:{track:'sandbox-square',eye:[7.04,1.1,-10.14],target:[7.04,.83,-12.02],fov:32},
-  donjon:{track:'sandbox-square',eye:[8.4,1.34,-10.1],target:[7.04,.69,-11.92],fov:38},
-  remparts:{track:'sandbox-square',eye:[5.02,1.16,-10.22],target:[7.04,.7,-11.92],fov:34},
-  pince:{track:'sandbox-square',eye:[7.53,1.24,-10.65],target:[7.04,.91,-11.78],fov:32},
-  couronne:{track:'sandbox-square',eye:[6.78,2.77,-11.05],target:[7.04,.75,-11.92],fov:42},
-  trone:{track:'sandbox-square',eye:[5.47,2.23,-13.87],target:[7.04,.71,-11.92],fov:35},
-  corail:{track:'sandbox-square',eye:[10.83,2.46,-7.96],target:[11.57,2.12,-10.04],fov:39},
-  ecume:{track:'sandbox-square',eye:[12.27,2.52,-7.82],target:[11.59,2.18,-9.9],fov:38},
-  baleineau:{track:'sandbox-square',eye:[11.04,2.5,-8.03],target:[11.5,2.24,-9.89],fov:34},
-  regate:{track:'sandbox-square',eye:[9.06,3.66,-7.83],target:[11.6,1.94,-10.4],fov:39},
-  flots:{track:'sandbox-square',eye:[14.24,4.8,-9.52],target:[11.6,1.87,-10.4],fov:43},
-  capitaine:{track:'sandbox-square',eye:[13.54,2.01,-6.55],target:[11.6,1.48,-10.4],fov:42},
   mousse:{track:'sandbox-square',eye:[5.25,.37,-10.37],target:[11.6,1.22,-10.4],fov:31},
   crabe:{track:'sandbox-square',eye:[16.81,.4,-10],target:[11.6,1.18,-10.4],fov:32},
   baleine:{track:'sandbox-square',eye:[6.2,1.02,-10.55],target:[11.6,1.24,-10.4],fov:32},
@@ -286,6 +271,29 @@ for (const {driver} of Object.values(views)) {
   views[driver+'-top'] = {driver, eye:[0,1.56,.19], target:[0,.15,0], span:.91};
 }
 views.duo={driver:'malia',eye:[.87,.389,-.192],target:[-.034,.243,0],fov:14.5};
+// Keep the existing forest, garage and rake views available by name.
+const beachViews = {
+  poisson:{track:'sandbox-square',eye:[18.9,.96,-6.7],target:[17.98,.25,-6.72],fov:32},
+  ratissage:{track:'sandbox-square',eye:[20.7,1.69,-4.53],target:[17.52,.16,-6.72],fov:31},
+  peche:{track:'sandbox-square',eye:[18.71,.55,-6.17],target:[17.98,.23,-6.71],fov:35},
+  roi:{track:'sandbox-square',eye:[7.04,1.1,-10.14],target:[7.04,.83,-12.02],fov:32},
+  donjon:{track:'sandbox-square',eye:[8.4,1.34,-10.1],target:[7.04,.69,-11.92],fov:38},
+  remparts:{track:'sandbox-square',eye:[5.02,1.16,-10.22],target:[7.04,.7,-11.92],fov:34},
+  pincesRoyales:{track:'sandbox-square',eye:[7.24,1.46,-10.52],target:[7.04,.91,-11.78],fov:32},
+  diademe:{track:'sandbox-square',eye:[6.78,2.77,-11.05],target:[7.04,.75,-11.92],fov:42},
+  trone:{track:'sandbox-square',eye:[5.47,2.23,-13.87],target:[7.04,.71,-11.92],fov:35},
+  corail:{track:'sandbox-square',eye:[10.83,2.46,-7.96],target:[11.57,2.12,-10.04],fov:39},
+  ecume:{track:'sandbox-square',eye:[12.27,2.52,-7.82],target:[11.59,2.18,-9.9],fov:38},
+  baleineau:{track:'sandbox-square',eye:[11.04,2.5,-8.03],target:[11.5,2.24,-9.89],fov:34},
+  regate:{track:'sandbox-square',eye:[9.06,3.66,-7.83],target:[11.6,1.94,-10.4],fov:39},
+  flots:{track:'sandbox-square',eye:[14.24,4.8,-9.52],target:[11.6,1.87,-10.4],fov:43},
+  capitaine:{track:'sandbox-square',eye:[13.54,2.01,-6.55],target:[11.6,1.48,-10.4],fov:42},
+};
+for (const [name,view] of Object.entries(beachViews)) {
+  if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
+  views[name]=view;
+}
+
 for (const name of shots) if (!Object.hasOwn(views,name)) throw new Error('Unknown view '+name);
 await mkdir(folder,{recursive:true});
 const work = await mkdtemp(folder+'/.inspect-');
