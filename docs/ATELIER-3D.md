@@ -616,6 +616,16 @@ node web/scripts/test-ghost-art.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
+### La leçon en anglais sur iPhone simulé
+
+La [PR 57](https://github.com/nclsppr/turbomiette/pull/57) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49197351136). La révision et les 95 fichiers contrôlés correspondent au site public. Les [courses sur trois navigateurs](https://github.com/nclsppr/turbomiette/actions/runs/49198883561), [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49198883462) et [Apple](https://github.com/nclsppr/turbomiette/actions/runs/49197351129) ont leurs propres résultats.
+
+Sur la version de la PR 55, le [test de la leçon sous iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49183959095/job/151303132452) attendait l’étape 2 après l’appui sur « Left ». Le diagnostic signale une déconnexion XPC du pilote Metal du simulateur. L’archive filtrée ne permet pas de rattacher avec certitude cet arrêt au processus et à l’instant du geste. L’échec reste enregistré.
+
+Le [script de contrôle](../scripts/check-ios-journey.py) peut rejouer la leçon entière une seule fois sur un simulateur neuf. Il exige une seule erreur, un rapport Metal 102 du même processus identifié dans le résultat Xcode local et la disparition du libellé de l’étape 2 au retour en portrait. L’arrêt doit survenir entre l’envoi du geste inclus et la première recherche après rotation exclue. Le calcul soustrait les dates avant la conversion en secondes pour respecter cette limite à la microseconde près. Un blocage sans ces preuves ou un nouvel échec reste bloquant. Les deux diagnostics filtrés sont conservés.
+
+Les [38 tests du script iOS](../scripts/test-ios-journey.py) passent en UTC, à Paris et à Los Angeles avec une horloge simulée pour les scénarios chronométrés. La reprise reste à vérifier sous Xcode.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
