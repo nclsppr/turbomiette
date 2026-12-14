@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 from foliage import tuft, frond
 from woodland import library, spectacles, storybook, twins
+from woodland_reader import reader
 
 scene = Set('forest-grove')
 rng = Random(9022)
@@ -39,12 +40,14 @@ def limb(color, path, radii, steps=6):
 def cloud(center, size, colors, level, phase, far=False):
     # A fluted central cushion and two offset tufts per branch. Recess the
     # lower spray into the shade and expose the brighter, smaller tips.
-    tuft(scene, colors[level], center, (size, size*.94, size*.88), phase, 8 if far else 10, full=True)
+    tuft(scene, colors[level], center, (size, size*.94, size*.88), phase, 6 if far else 10, full=not far)
     for k, turn in enumerate((0, 2.4)):
         ray = radial(phase + turn)
         pos = center + (ray*.67 + Z*(k*.58-.26))*size
         r = size*(.61 if k else .71)
-        tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 6 if far else 8)
+        if far and k == 0 and ray.y > .25:
+            continue  # Lower lobes behind the second row are hidden by the crown.
+        tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 5 if far else 8)
         if far and ray.y > -.35:
             continue
         d = radial(phase + turn + .32*sin(phase))
@@ -77,8 +80,9 @@ def canopy(p, height, palette, lean, timber, phase):
         center = p+((Z+lean)*(.71+i*.046)+d*.229)*height
         limb(timber, [foot,bend,center], [height*r for r in (.052,.041,.018)], 4 if far else 6)
         fork = bend+(.061*d+.12*Z+side*.094)*height
-        limb(timber,[bend,fork,center+side*.119*height],
-             [height*r for r in (.033,.026,.015)], 4 if far else 5)
+        if not far:
+            limb(timber,[bend,fork,center+side*.119*height],
+                 [height*r for r in (.033,.026,.015)], 5)
         cloud(center, rand(.149,.198)*height, colors, i//2, a+1.14, far)
     crown = p+(Z+lean)*height
     cloud(crown,height*.225,colors,3,phase,far)
@@ -91,12 +95,15 @@ def trunk(p, h, color, lean, phase):
     n = Z+lean
     sections = [(0,.143),(.145,.097),(.285,.069),(.54,.057),(.81,.039)]
     far = p.y >= 4100
-    scene.loft(color,[ring(p+n*t*h,X*r*h,Y*r*h,12) for t,r in sections],paint=[(0,4,1)])
+    scene.loft(color,[ring(p+n*t*h,X*r*h,Y*r*h,8 if far else 12) for t,r in sections],paint=[(0,4,1)])
     for i,a in enumerate(angles(6)):
         d = radial(a+phase)
         side = Z.cross(d)
         tip = p+(d*rand(.182,.247)+side*.069)*h
-        scene.loft(choose(wood),[
+        root_color = choose(wood)
+        if far and d.y > 0:
+            continue  # Rear roots lie behind the bank, outside the clearing.
+        scene.loft(root_color,[
             [p+n*h*.268+d*h*.055],
             ring(p+n*h*.11+d*h*.108, side*h*.043,Z*h*.077,4 if far else 6),
             ring(p+n*h*.06+d*h*.168+side*h*.019, side*h*.03,Z*h*.032,4 if far else 6),
@@ -252,6 +259,6 @@ for x,y,h,palette,animal in trees:
         limb(timber,[base,elbow,tip],[h*.027,h*.019,h*.009],6)
         cloud(tip, .077*h, green[palette], 1, phase+.32, y>=4100)
 
-library(scene)
+reader(scene,library(scene))
 assert min(p.y for vertices,_ in scene.batches() for p in vertices) > 2700
 scene.save()

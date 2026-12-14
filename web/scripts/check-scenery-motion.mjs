@@ -190,6 +190,24 @@ function checkLibrary(root,owl,update) {
     const cover=first(1655,height,3000);
     assert(cover>3090 && cover<3110,'missing book spine');
   }
+  // The reader sits on the third cover. Probe both sides of the join
+  // independently so a floating foot cannot pass the support check.
+  let draws=0, triangles=0;
+  root.traverse(n=>{
+    if(n.isMesh){draws++;triangles+=n.geometry.index.count/3;}
+  });
+  assert(draws===3 && triangles<=23809,'oak grove mesh budget');
+  const up=down.clone().negate(), front=(x,h)=>first(1663+x,243+h,2900);
+  const seal=front(0,44), flap=front(0,64), nose=front(0,138);
+  assert(seal<flap-1 && flap<3109,'wax heart stands proud of the folded letter');
+  for(const side of [-1,1]) {
+    const x=1663+57*side;
+    const cover=first(x,244,3142,down), sole=first(x,242,3142,up);
+    assert(Math.abs(cover-243)<.12 && Math.abs(sole-cover)<.12,'feet on the cloth cover');
+    const eye=front(37*side,151);
+    assert(nose+12<eye && eye+12<front(55*side,131),'both eyes clear of the cheeks');
+    assert(front(51*side,52)<seal,'paws in front of the envelope');
+  }
   // The owl can nod and turn at once. Bound the pages and the folded
   // cover, excluding the chest behind them. Sample more than one full
   // turn cycle and intersect whole triangles of the moving face.
