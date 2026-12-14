@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
+import {raceFinish} from '../src/race-finish.js';
 import {makeGateCue} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
@@ -46,16 +47,17 @@ function seat(index) {
   const path={getAttribute:()=>'needle', setAttribute(name,value){this[name]=value;}};
   const arrow={style:{},querySelector:()=>path};
   const label={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
-  const player={},nodes={svg:arrow,'.gate-text':label,'.gate-seat':player};
+  const reading={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
+  const nodes={svg:arrow,'.gate-text':label,'.gate-reading':reading};
   const root={dataset:{},querySelector:selector=>nodes[selector]};
-  return {draw:makeGateCue(root,index),arrow,path,player,label,root};
+  return {draw:makeGateCue(root,index),arrow,path,reading,label,root};
 }
 const one=seat(0), two=seat(1);
 const car={nextGate:2,missedCheckpoint:true,returningToGate:true,heading:1,guideHeading:.75};
 one.draw(car,'overhead',true);
 two.draw({...car,returningToGate:false},'overhead',true);
-assert.deepEqual([one.player.textContent,one.label.value],['J1 · ','Porte 2 · Reviens']);
-assert.deepEqual([two.player.textContent,two.label.value],['J2 · ','Porte 2 · Traverse']);
+assert.deepEqual([one.reading.textContent,one.label.value],['Joueur 1 · Porte 2 · Reviens','Porte 2 · Reviens']);
+assert.deepEqual([two.reading.textContent,two.label.value],['Joueur 2 · Porte 2 · Traverse','Porte 2 · Traverse']);
 assert.equal(one.arrow.style.transform,'rotate('+(Math.PI/2-.75)+'rad)');
 one.draw(car,'cockpit',true);
 assert.equal(one.arrow.style.transform,'rotate(0.25rad)');
@@ -69,13 +71,25 @@ assert.equal(one.label.writes,2);
 one.draw({...car,rescueMark:{}},'cockpit',false);
 assert.equal(one.path.d,'needle');
 assert.equal(one.label.value,'Retour en piste');
-assert.equal(one.player.textContent,'');
+assert.equal(one.reading.textContent,'Retour en piste');
 one.draw({nextGate:0},'overhead',false);
 assert.equal(one.label.value,'Arrivée');
 assert.equal(one.arrow.style.display,'none');
 for(const [status,word] of [['finished','Arrivé'],['eliminated','Abandon']]) {
-  one.draw({...car,[status]:true,rescueMark:{}},'overhead',false);
+  const dnf=status==='eliminated';
+  const finish=raceFinish(dnf,36.273,'fr');
+  const before=one.reading.writes;
+  for(let i=0;i<60;i++) one.draw({...car,[status]:true,rescueMark:{}},'overhead',true,finish);
   assert.equal(one.label.value,word);
-  assert.equal(one.arrow.style.display,'none');
+  assert.equal(one.reading.textContent,'Joueur 1 · '+(dnf?'Course non terminée':'arrivé en 36,27 secondes'));
+  assert.equal(one.reading.writes,before+1);
+  assert.equal(one.root.dataset.step,dnf?'dnf':'finished');
+  assert.equal(one.arrow.style.display,'');
+  assert.equal(one.arrow.style.transform,'');
+  assert.notEqual(one.path.d,'needle');
 }
+one.draw(car,'overhead',false);
+assert.equal(one.path.d,'needle');
+assert.equal(one.reading.textContent,'Porte 2 · Reviens');
+assert.equal(two.reading.writes,1);
 console.log('Missed lap recovery via the displayed bearing on all nine layouts, two HUD seats and rescue states OK');

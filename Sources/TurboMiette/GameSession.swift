@@ -599,6 +599,10 @@ struct RaceScreen: View {
                 .onChange(of: start?.spoken, initial: true) { _, text in
                     if voiceOver, !covered, let text { AccessibilityNotification.Announcement(text).post() }
                 }
+                .onChange(of: session.engine.results.count) { previous, count in
+                    guard voiceOver, !covered, !session.showingResults, count > previous else { return }
+                    announceArrivals(after: previous)
+                }
                 .onAppear { session.applyPreferences(reduceMotion: reduceMotion) }
                 .onChange(of: reduceMotion) { _, value in
                     session.applyPreferences(reduceMotion: value)
@@ -638,6 +642,19 @@ struct RaceScreen: View {
                 return
             }
         }
+    }
+
+    private func announceArrivals(after previous: Int) {
+        // Both cars can cross in the same frame. One post avoids the
+        // second announcement cutting off the first driver's time.
+        let engine = session.engine
+        let duel = engine.racers.contains { $0.playerIndex == 1 }
+        let arrivals = engine.results.dropFirst(previous).compactMap { result -> String? in
+            guard let seat = engine.racers.first(where: { $0.id == result.racerID })?.playerIndex else { return nil }
+            let who = duel ? L("Joueur \(seat + 1)") + ", " : ""
+            return who + RaceFinish(isDNF: result.isDNF, time: result.finishTime).spoken
+        }
+        if !arrivals.isEmpty { AccessibilityNotification.Announcement(arrivals.joined(separator: ". ")).post() }
     }
 
     private func countdownCard(_ start: RaceStartSignal, compact: Bool) -> some View {
@@ -782,6 +799,28 @@ struct RaceScreen: View {
         .accessibilityLabel(lap.spoken)
     }
 
+    private func finishText(for racer: RacerState) -> RaceFinish? {
+        guard racer.isFinished || racer.isEliminated else { return nil }
+        return RaceFinish(isDNF: racer.isEliminated, time: racer.finishTime)
+    }
+
+    private func finishBadge(_ finish: RaceFinish, for racer: RacerState, compact: Bool) -> some View {
+        VStack(spacing: compact ? 2 : 6) {
+            Label(finish.title, systemImage: racer.isEliminated ? "xmark" : "checkmark")
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, compact ? 5 : 12).padding(.vertical, compact ? 2 : 4)
+                .background(racer.isEliminated ? Color(hex: 0xFFB981) : Palette.mint,
+                            in: RoundedRectangle(cornerRadius: compact ? 4 : 8))
+            if !racer.isEliminated {
+                Text(verbatim: RaceTimeText.format(racer.finishTime)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(finish.spoken)
+    }
+
     private func gaugeText(for racer: RacerState?, player: Int, percent: Int, state: TurboState) -> TurboGaugeText {
         TurboGaugeText(player: player, duel: session.engine.racers.contains { $0.playerIndex == 1 },
                        percent: percent, state: state.label, braking: racer.map { session.brakingNow($0) } ?? false,
@@ -858,10 +897,8 @@ struct RaceScreen: View {
             if session.brakingNow(racer) {
                 Label(L("Frein"), systemImage: "brakesignal").foregroundStyle(Palette.yellow).accessibilityHidden(true)
             }
-            if racer.isFinished {
-                Text(L("Arrivé · " + RaceTimeText.format(racer.finishTime)))
-            } else if racer.isEliminated {
-                Text(L("Abandon"))
+            if let finish = finishText(for: racer) {
+                finishBadge(finish, for: racer, compact: false)
             } else {
                 lapBadge(raceLap(for: racer), compact: false)
                 if let prompt = gatePrompt(for: racer) {
@@ -919,6 +956,7 @@ struct RaceScreen: View {
                 let prompt = gatePrompt(for: racer)
                 let place = racePlace(for: racer)
                 let lap = raceLap(for: racer)
+                let finish = finishText(for: racer)
                 VStack(spacing: 4) {
                     HStack(spacing: 5) {
                         Circle().fill(Color(hex: racer.driver.colorHex)).frame(width: 12, height: 12)
@@ -946,9 +984,8 @@ struct RaceScreen: View {
                         }.font(.system(size: session.preferences.largeText ? 16 : 11, weight: .black, design: .monospaced))
                     }
                     Group {
-                        if racer.isFinished || racer.isEliminated {
-                            Text(L(racer.isFinished ? "ARRIVÉ · \(RaceTimeText.format(racer.finishTime))" : "ABANDON"))
-                                .foregroundStyle(racer.isFinished ? Palette.yellow : Palette.paper)
+                        if let finish {
+                            finishBadge(finish, for: racer, compact: true)
                         } else if racer.isHuman {
                             lapBadge(lap, compact: true)
                         } else {
@@ -964,10 +1001,9 @@ struct RaceScreen: View {
                     if let prompt {
                         checkpointStatus(for: racer, prompt: prompt, compact: compact)
                     }
-                }.padding(compact ? 8 : 11).background(Palette.ink.opacity(racer.isEliminated ? 0.5 : 0.94), in: RoundedRectangle(cornerRadius: 13))
-                    .opacity(racer.isEliminated ? 0.6 : 1)
+                }.padding(compact ? 8 : 11).background(Palette.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 13))
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(driverAnnouncement(for: racer, place: place, lap: lap, prompt: prompt, recovery: recovery))
+                    .accessibilityLabel(driverAnnouncement(for: racer, place: place, progress: finish?.spoken ?? lap.spoken, prompt: prompt, recovery: recovery))
                     .accessibilityIdentifier(racer.isHuman ? "racerHUD-player\(racer.playerIndex ?? 0)" : "racerHUD-\(racer.id)")
             }
             VStack(spacing: 8) {
@@ -986,12 +1022,10 @@ struct RaceScreen: View {
         }.foregroundStyle(Palette.paper)
     }
 
-    private func driverAnnouncement(for racer: RacerState, place: RacePlace, lap: RaceLap, prompt: GatePrompt?, recovery: Double) -> String {
+    private func driverAnnouncement(for racer: RacerState, place: RacePlace, progress: String, prompt: GatePrompt?, recovery: Double) -> String {
         let engine = session.engine
         let score = engine.mode == .timeTrial ? "" : ", \(engine.scores[racer.id, default: 0]) points"
         let brake = session.brakingNow(racer) ? ", frein" : ""
-        let progress = racer.isFinished ? L("arrivé en \(RaceTimeText.format(racer.finishTime))")
-            : racer.isEliminated ? L("Abandon") : lap.spoken
         let cue = prompt.map { ", " + $0.announcement } ?? (recovery > 0 ? ", retour en piste" : "")
         return place.spoken + L("\(brake)\(score), ") + progress + L(cue)
     }

@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
+import {raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -148,7 +149,8 @@ for(const course of [...catalog.tracks,...catalog.season.stages]) {
     assert.equal(visible,s.phase==='racing' && s.roundTime<.9);
   }
   updateStart({phase:'finishing'},'fr');
-  assert.deepEqual(readings,['Préparation du circuit…','Départ dans 3','2','1','Partez !','','Arrivée !']);
+  assert.equal(lamp.textContent,'Arrivée !');
+  assert.deepEqual(readings,['Préparation du circuit…','Départ dans 3','2','1','Partez !','','']);
 }
 
 const laps = [
@@ -186,6 +188,22 @@ for(const reason of ['finished','eliminated']) {
 }
 showLap({...duel,duel:false},secondLap,'fr');
 assert.equal(lapBadge.textContent,'Tour libre 2/3');
+
+const finishes=[
+  [false,36.273,'fr','Arrivé','0:36.27','arrivé en 36,27 secondes'],
+  [false,59.9999,'en','Finished','0:59.99','finished in 59.99 seconds'],
+  [false,60,'fr','Arrivé','1:00.00','arrivé en 1 minute'],
+  [false,61,'en','Finished','1:01.00','finished in 1 minute 1.00 second'],
+  [false,61.019,'fr','Arrivé','1:01.01','arrivé en 1 minute 1,01 seconde'],
+  [false,121.807,'en','Finished','2:01.80','finished in 2 minutes 1.80 seconds'],
+  [false,null,'fr','Arrivé','—','Arrivé'],
+  [true,77.553,'fr','Abandon','—','Course non terminée'],
+  [true,null,'en','DNF','—','Did not finish']
+].map(([isDNF,seconds,language,title,time,spoken])=>{
+  assert.deepEqual(raceFinish(isDNF,seconds,language),{title,time,spoken});
+  return {isDNF,seconds,language,title,spoken};
+});
+assert.equal(raceFinish(false,NaN,'en').time,'—');
 
 const gauges = [
   [0,false,100,'ready',false,false,'fr','Réserve de turbo','Prêt','Prêt'],
@@ -249,7 +267,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }
