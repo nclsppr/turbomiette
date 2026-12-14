@@ -919,7 +919,7 @@ Après le [déploiement du courrier du hérisson](https://github.com/nclsppr/tur
 - **Boucan au garage.** [Volt](../scripts/studio3d/signal_bot.py) salue les pilotes depuis la poignée de l’enrouleur, à côté du pont. Deux bagues épousent la poignée de 24 mm. Le [test du modèle exporté](../web/scripts/test-room-details.mjs) contrôle leur appui, les yeux, le cœur et l’ouverture entre les deux pôles de l’aimant. Les spires intérieures du câble et des détails des chaussures sont simplifiés. Les trois maillages passent de 23 768 à 23 620 triangles sur 23 772 autorisés. Le GLB passe de 155 768 à 163 968 octets et l’USDZ de 522 155 à 569 069 octets. Deux exports Blender donnent les mêmes fichiers à l’octet près. Les ombres du garage sont recalculées, les portes et la physique inchangées.
 - **Pneus et turbo.** Sur le Web, chaque projection écrit directement dans le tampon de rendu. Les essieux restent suivis même sans particules, pour détecter les atterrissages. Le [test de contact](../web/scripts/test-contact.mjs) remplit et réutilise les 60 ou 20 emplacements. Sur 33 733 images simulées de six duels et trois spéciales, les deux profils évitent au total 614 065 copies de matrices avec les mêmes positions et couleurs sur douze surfaces. [RealityKit](../Sources/TurboMiette/RacingVFX.swift) évite de relire l’état des jets déjà éteints.
 
-Les 18 vues locales conservent 6 407 appels de dessin sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Le total passe de 12 245 745 à 12 246 739 triangles soumis. Dans le garage, la vue aérienne en montre 1 298 de plus et le cockpit 304 de moins. Les 23 poses de lumière passent de 2 042 à 2 041 appels et de 4 090 543 à 4 096 183 triangles. Les 960 classements à 4 et 60 Hz sont identiques à ceux de la PR 74. Les performances et les commandes sur appareils Apple, dont Apple TV, restent à mesurer.
+Les 18 vues locales conservent 6 407 appels de dessin sur chacun des deux moteurs logiciels WebGL 2 et WebGPU. Le total passe de 12 245 745 à 12 246 739 triangles soumis. Dans le garage, la vue aérienne en montre 1 298 de plus et le cockpit 304 de moins. À la même image d’animation, les 23 poses de lumière restent à 2 042 appels et passent de 4 090 543 à 4 096 527 triangles. Seule la capture depuis le cockpit du garage change. Le second dossier facultatif de `qualify-studio.mjs` fournit les images de référence et le nombre d’images animées à reproduire. Le contrôle refuse de comparer deux instants différents. Les 960 classements à 4 et 60 Hz sont identiques à ceux de la PR 74. Les performances et les commandes sur appareils Apple, dont Apple TV, restent à mesurer.
 
 ```sh
 node scripts/studio3d/inspect.mjs volt robotGarage sourireVolt antenneVolt brasVolt bobine coeurVolt
@@ -927,6 +927,8 @@ node scripts/studio3d/inspect.mjs accueilGarage relaisVolt acrobaties approcheVo
 node web/scripts/test-room-details.mjs
 node web/scripts/test-contact.mjs
 node web/scripts/qualify-collection.mjs
+# Après une première mesure conservée dans .build/reference
+node web/scripts/qualify-studio.mjs .build/mesures .build/reference
 ```
 
 ## Reproduire les exports
