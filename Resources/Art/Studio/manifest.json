@@ -221,14 +221,14 @@
     "triangles": 23936
   },
   "park-grove.glb": {
-    "web": "9d684ab0c4cddfdd0d446c255b5eab928e7f3b07a3e5511202b4b776946f1976",
-    "apple": "1549f47bebaac45462cf3acdeab50fe93321ecea91beacae7785d4e5ec78f63c",
+    "web": "5d2914ba137180e3696f6d6b9d8b99bc6caf8e2a840aea29b6889c07bcc2d049",
+    "apple": "41fd47fd1f29569777ec0c62c94fe7f72b8e358ae1d047d146c7adea1bbe4a65",
     "pivots": [
       "Body",
       "LiveBird",
       "LiveBreezeA"
     ],
-    "triangles": 23298
+    "triangles": 23204
   },
   "parquet-color.jpg": {
     "web": "0b6a91f25bbc0dbd9115aa72c654c94fdab0d0ba94cc7cb2fd326d42faa855a3",
