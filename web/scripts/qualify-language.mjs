@@ -58,11 +58,24 @@ try {
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');
   await page.selectOption('#mode','championship');
+  await page.evaluate(()=>{
+    const reading=document.querySelector('#signal-reading'), lamp=document.querySelector('#signal');
+    window.startCues=[];
+    new MutationObserver(()=>{
+      if (reading.textContent && (lamp.dataset.lights || reading.classList.contains('launch'))) {
+        window.startCues.push([reading.textContent,lamp.dataset.lights??null,lamp.textContent]);
+      }
+    }).observe(reading,{childList:true});
+  });
   await page.click('#go');
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
   assert.equal(await page.textContent('#hud-lap-description'),'lap 1 of 3');
   assert.equal(await page.getAttribute('#meter','aria-label'),'Turbo gauge');
   assert.match(await page.getAttribute('#meter','aria-description'),/^(?:Standby|Ready)$/);
+  await page.waitForFunction(()=>window.startCues.length>=4,null,{timeout:90000});
+  assert.deepEqual(await page.evaluate(()=>window.startCues),[
+    ['Starting in 3','3','3'],['2','2','2'],['1','1','1'],['Go!',null,'']
+  ]);
   await page.click('#pause');
   await page.waitForSelector('#panel[open]');
   assert.match(await dialog.textContent(),/Resume/);

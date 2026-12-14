@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {makeStartSignal, startSignal} from '../src/start-signal.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -24,7 +25,8 @@ for (const [source,english] of lines) {
 }
 
 // Test the actual content passed from the shared Swift engine to the browser.
-const {catalog} = await createEngine(await readFile(join(root,'web/public/runtime/race.wasm')));
+const engine = await createEngine(await readFile(join(root,'web/public/runtime/race.wasm')));
+const {catalog}=engine;
 const required = new Set(Object.values(catalog.artworkDescriptions));
 for (const item of [...catalog.tracks, ...catalog.drivers, ...catalog.grandPrix,
   ...catalog.grandPrix.flatMap(c=>c.objectives), catalog.season, ...catalog.season.stages]) {
@@ -108,6 +110,46 @@ showPlace(car,1,true,'fr');
 assert.equal(plate.textContent,'Chrono');
 assert.equal(plate.dataset.place,'');
 assert.equal(positionWrites.at(-1),places[4].spoken);
+
+// The start is one shared signal, even for two drivers. Its speech is
+// short enough to follow the lamps and does not repeat on each HUD tick.
+const starts=['fr','en'].flatMap(language=>[
+  [3,null,3,language==='fr'?'Départ dans 3':'Starting in 3'],
+  [1.91,null,2,'2'], [1,null,1,'1'], [0,null,1,'1'],
+  [null,0,0,language==='fr'?'Partez !':'Go!'],
+  [null,.89,0,language==='fr'?'Partez !':'Go!'],
+  [null,.9,null,null], [null,null,null,null]
+].map(([countdown,racingTime,lights,spoken])=>{
+  const phase=countdown!=null?'countdown':racingTime!=null?'racing':'finished';
+  const cue=startSignal({phase,countdown,roundTime:racingTime},language);
+  assert.deepEqual(cue,lights==null?null:{lights,spoken,digit:lights?String(lights):''});
+  return {countdown,racingTime,lights,spoken,language};
+}));
+const lamp={dataset:{}}, readings=[];
+let visible;
+const updateStart=makeStartSignal(lamp,{
+  set textContent(text){readings.push(text);},
+  classList:{toggle(name,value){assert.equal(name,'launch');visible=value;}}
+});
+for(const course of [...catalog.tracks,...catalog.season.stages]) {
+  const options=course.trackID ? {mode:'special',specialStageID:course.id} : {track:course.id,secondDriver:'malia'};
+  engine.start({...options,driver:'lola',seed:42});
+  readings.length=0;
+  updateStart({phase:'loading'},'fr');
+  for(let i=0;i<=17;i++) {
+    const s=engine.step(i ? .25 : 0);
+    assert.equal(s.track,course.trackID ?? course.id);
+    assert.equal(s.duel,!course.trackID);
+    if (course.trackID) assert.equal(s.seasonStatus.stageID,course.id);
+    updateStart(s,'fr');
+    updateStart(s,'fr'); // held or paused
+    assert.equal(lamp.dataset.lights,s.phase==='countdown'?String(s.countdown):undefined);
+    assert.equal(lamp.textContent,s.phase==='countdown'?String(s.countdown):'');
+    assert.equal(visible,s.phase==='racing' && s.roundTime<.9);
+  }
+  updateStart({phase:'finishing'},'fr');
+  assert.deepEqual(readings,['Préparation du circuit…','Départ dans 3','2','1','Partez !','','Arrivée !']);
+}
 
 const laps = [
   [1,3,false,false,'fr','Tour 1/3','tour 1 sur 3',false],
@@ -207,7 +249,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

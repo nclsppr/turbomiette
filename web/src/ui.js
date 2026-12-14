@@ -1,6 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue} from './gate-cue.js';
+import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
 import {makeTrialGap, trialGap} from './trial-gap.js';
@@ -51,6 +52,7 @@ for (const el of secondHud.querySelectorAll('[id]')) el.id += '-2';
 document.querySelector('.hud').append(secondHud);
 byId('hud-player-2').hidden = false;
 byId('hud-player-2').textContent = 'J2';
+const showSignal = makeStartSignal(byId('signal'),byId('signal-reading'));
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix),byId('hud-place-description'+suffix)));
 const raceLaps = ['', '-2'].map(suffix => makeRaceLap(byId('hud-lap'+suffix),byId('hud-lap-description'+suffix)));
@@ -428,8 +430,7 @@ function renderState(s) {
   drawMinimap?.(s, s.cameraMode === 'cockpit');
   campaign.onState(s);
   school.update(s);
-  const signal = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.countdown))) : s.phase === 'finishing' ? tr('Arrivée !') : '';
-  if (byId('signal').textContent !== signal) byId('signal').textContent = signal;
+  showSignal(s);
   if (s.phase === 'roundOver' || s.phase === 'finished') {
     const k = [s.track,s.round,s.phase].join('/');
     if (resultKey !== k) { resultKey = k; clearInput(); finish(s); }
@@ -638,7 +639,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
   syncTouch();
   closePanel(); say(''); garage.hidden=true; race.hidden=false;
   race.dataset.loading='';
-  byId('signal').textContent=tr('Préparation du circuit…');
+  showSignal({phase:'loading'});
   try {
     if (nextRound) await engine.nextRound();
     else {
