@@ -552,6 +552,28 @@ node web/scripts/test-gate-art.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
+### Raid et Sprint, freinage et neige dans le champ de la caméra
+
+La [PR 54](https://github.com/nclsppr/turbomiette/pull/54) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49179118541), les [courses publiques Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49180184021) et [Safari sur Mac](https://github.com/nclsppr/turbomiette/actions/runs/49180183992). La [validation de l’app Apple](https://github.com/nclsppr/turbomiette/actions/runs/49179118547) est distincte.
+
+- **Feux arrière.** Depuis l’arrière, la traverse Sprint occultait les 200 points sondés sur les témoins du turbo et 106 des 400 points des feux stop. Sur Raid, six points étaient masqués chez Bob. Le [test du garage](../web/scripts/test-showroom.mjs) vérifie désormais la carrosserie et chaque kit sur les huit bolides. Les 1 200 sondes des kits trouvent le feu devant toute pièce rapportée.
+- **Miniatures.** Raid porte quatre phares longue portée à visière, des anneaux de remorquage, des bavettes et une valise sanglée en retrait de la vitre du fourgon. Sprint reçoit une calandre en creux, des bas de caisse avec prises d’air, une aile qui dégage celle de Prune, deux sorties à rebord métallique et un diffuseur sous les feux. Les [74 profils](../Sources/TurboMiette/KitProfiles.json) sont en millimètres dans le repère du châssis. Les sections indiquent la profondeur puis l’échelle du contour ou le rayon. Les pièces ouvertes permettent de revenir vers l’intérieur du tube. Les contours des pièces pleines doivent être convexes et orientés dans le sens trigonométrique.
+- **Web et Apple.** Les [pièces Swift](../Sources/TurboMiette/KitArt.swift) et [Web](../web/src/studio-models.js) partagent ces profils. Le [contrôle croisé](../web/scripts/test-wheel-art.mjs) compare indices, positions et normales des quatre finitions et vérifie le dégagement des roues, y compris en braquage. Les deux lots de dessin Web restent en place. Raid passe de 3 148 à 2 980 triangles et Sprint de 1 856 à 1 716. Les masses, les collisions, les portes et les tracés restent inchangés.
+- **Jardins d’hiver.** Sur Mon beau dérapage et Étoile polaire, la [neige](../web/src/scenery-motion.js) conserve sa graine, son balancement et son atténuation près du pare-brise. La caméra de course sélectionne les flocons avec une marge qui couvre leur déplacement et leur rayon. Le transfert ne porte que sur les matrices retenues. En pause, un changement de vue recalcule la sélection sans avancer l’animation. Sur les 1 440 images du [test de cadrage](../web/scripts/test-track-culling.mjs), on soumet 54 932 flocons au lieu de 276 480. En isolant la neige sous Chromium avec SwiftShader, 100 paires de rendus WebGL 2 et 100 paires WebGPU donnent les mêmes pixels avant et après dans chaque moteur. Sur les 99 mises à jour après création, les transferts de matrices passent de 1 216 512 à 208 384 octets par moteur.
+- **Budgets locaux.** Dans les 18 vues fixes des neuf tracés, chacun des deux moteurs garde 6 462 appels et passe de 12 879 729 à 12 875 241 triangles. Pour les 23 vues légères, 2 073 appels et 4 454 034 triangles contre 4 454 342. Les poses et les caméras correspondent à la PR 54. Ces mesures ne donnent pas la fréquence d’affichage sur appareil.
+- **Sortie du virage.** La [jauge Web](../web/src/turbo-gauge.js) et le [texte Apple](../Sources/TurboMiette/Localization.swift) indiquent « Relâche le frein » puis « Redresse » tant que le dérapage chargé attend la reprise d’adhérence. La consigne de relâcher le turbo est distincte à la lecture. Sur Chromium, le pourcentage du compteur reste disponible et la consigne passe par sa description accessible. Les dix exemples français et anglais comprennent le duo, la recharge et le freinage. Seul le bonus gagné déclenche une annonce de dérapage.
+- **À vérifier sur appareil.** Dans le garage, observer les fixations de Papi et Prune en faisant tourner la miniature. En duo sur Apple TV, contrôler les deux jauges avec VoiceOver et manettes, puis la pause avec la Siri Remote. En vue pilote, surveiller le bord de l’écran dans le jardin enneigé en tournant et en changeant de caméra. Relever le temps des images sur appareil avant de modifier les seuils de qualité.
+
+```sh
+node scripts/studio3d/inspect.mjs malia-raid papi-raid prune-sprint rita-sprint
+node scripts/studio3d/inspect.mjs gigi-projecteurs malia-sabot papi-galerie lola-bavette prune-aileron rita-diffuseur bob-prise baron-jupe
+node web/scripts/test-showroom.mjs
+node web/scripts/test-wheel-art.mjs --swift
+node web/scripts/test-track-culling.mjs
+node web/scripts/test-engine.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
