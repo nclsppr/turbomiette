@@ -329,6 +329,57 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
 }
 console.log('Coffee, jam and oil follow their arcs, round at the apex and stretch without inflating');
 
+// Sample the same tire at different bearings. A steering change after
+// launch must not redirect a leaf, a cotton fibre or a snowflake.
+function dryFlight(surface,life,heading,light,pitch=0) {
+  const world=new Scene();
+  const racer={...p,x:0,y:0,height:0,pitch,bank:0,heading,speed:200,drift:0,boosting:false,
+    jumpHeight:0,rearLeftSurface:surface,rearRightSurface:surface};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,light);
+  const trail=world.getObjectByName('Tire debris');
+  const duration=life*(1+.12*Math.sin(2.399963)), poses=[];
+  for(let i=1;i<64;i++) {
+    step(sample,{},duration/64,640,false,false,light);
+    racer.speed=0;
+    racer.heading+=.11;
+    racer.rearLeftSurface=racer.rearRightSurface='oil';
+    assert.equal(trail.count,1);
+    if(surface==='sand') {
+      // The six vertices are the positive and negative axes of the grain.
+      const m=trail.instanceMatrix.array;
+      assert(m[13]>=Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9])),'sand below the floor');
+    }
+    poses[i]=new Vector3().fromArray(trail.instanceMatrix.array,12).applyAxisAngle(up,-heading);
+  }
+  step(sample,{},duration/32,640,false,false,light);
+  assert.equal(trail.count,0);
+  return poses;
+}
+for(const light of [false,true]) {
+  for(const [surface,life] of [['earth',.42],['cloth',.41],['snow',.49]]) {
+    const forward=dryFlight(surface,life,0,light);
+    for(const heading of [-1.9,Math.PI/2]) {
+      const turned=dryFlight(surface,life,heading,light);
+      forward.forEach((pose,i)=>assert(pose.distanceTo(turned[i])<1e-6,surface+' follows the launch heading'));
+    }
+    // The grain always travels back. The wake can only reverse its lateral motion.
+    for(let i=2;i<64;i++)assert(forward[i].x<forward[i-1].x);
+    assert(forward.some((p,i)=>i>1 && p.z>forward[i-1].z),surface+' sways across the wake');
+  }
+  const sand=dryFlight('sand',.26,-1.2,light);
+  const crests=sand.flatMap((p,i)=>i>1 && i<63 && p.y>sand[i-1].y && p.y>sand[i+1].y ? [p.y] : []);
+  assert.equal(crests.length,2);
+  assert(crests[1]<crests[0]/3 && crests[1]>sand[48].y);
+  assert(Math.abs(sand[48].y-.012)<1e-6);
+  assert(sand.every(p=>p.y>0));
+  for(let i=2;i<64;i++)assert(sand[i].x<sand[i-1].x);
+  assert(sand[48].x-sand[49].x<sand[47].x-sand[48].x);
+  // Seau express at the edge of the plank. The car pitches up before
+  // either rear tire has left the sand.
+  dryFlight('sand',.26,2.2,light,.596);
+}
+console.log('Sand skips once and slows, light debris flutters across the original wake');
+
 // Rotate the car away from a fresh launch. The snow keeps tumbling
 // around its original heading and the jet follows the original chassis
 // axis, including its pitch and bank, even when the car leaves the ramp.

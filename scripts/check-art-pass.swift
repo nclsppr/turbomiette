@@ -127,6 +127,15 @@ import simd
             try require(abs(s.x * s.y * s.z - 1) < 0.00001 && (t == 0.5 ? s.y == 1 : s.y > s.x),
                         "\(context): wrong coffee drop volume or shape")
         }
+        let phases: [Float] = [0.375, 0.74999, 0.75, 0.75001, 0.875, 1]
+        let sand = phases.map { RacingVFX.sandFlight(phase: $0, rise: 0.068) }
+        let impact = sand[2]
+        try require(abs(impact.height + 0.014) < 0.00001 && sand[4].height > impact.height
+                    && sand[4].height < sand[0].height && sand[5].height < impact.height,
+                    "\(context): sand did not settle after one small bounce")
+        try require(abs(sand[1].travel - impact.travel) < 0.00001 && sand[1].travel < impact.travel
+                    && sand[3].travel > impact.travel && sand[3].travel - impact.travel < impact.travel - sand[1].travel,
+                    "\(context): sand skipped forward or accelerated at the bounce")
         let firstOrigin = SIMD3<Float>(4.25, 0.65, -2.8)
         let firstTint: UInt32 = 0x36E8FF
         effects.burst(at: firstOrigin, tint: firstTint, count: 8, conserveEffects: false)

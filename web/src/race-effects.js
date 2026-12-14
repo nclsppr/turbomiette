@@ -307,11 +307,16 @@ function wheelDust(scene,state,light) {
           origin.set(-.18,.026,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=p.height+origin.y;
+          // The chassis can pitch up near the plank while the rear tires
+          // are still on flat sand. Keep the full grain above that floor.
+          if(surface===surfaces.sand)g.y=Math.max(.026,g.y);
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
           g.spin=spin;
+          // Freeze the car's lateral axis at launch, even across a turn.
+          if(surface.flutter) { g.rightX=s; g.rightZ=c; }
           if(!surface.stretch)g.launch.setFromAxisAngle(up,p.heading+spin);
         }
       }
@@ -340,9 +345,27 @@ function wheelDust(scene,state,light) {
       g.age+=g.age===0 ? Math.min(dt,.1) : dt;
       const t=g.age/g.life;
       if(t>=1)continue;
-      const distance=g.age*(g.power?1:1-.32*t),arc=4*t*(1-t);
-      const flutter=g.power || !g.surface.flutter ? 0 : g.surface.flutter*arc*Math.sin(g.spin+8*t);
-      position.set(g.x+g.vx*distance+flutter,g.y+g.vy*distance+arc*g.h,g.z+g.vz*distance);
+      const arc=4*t*(1-t);
+      let distance=g.age*(g.power?1:1-.32*t), height=arc*g.h, flutter=0;
+      if(!g.power && g.surface===surfaces.sand) {
+        // A single skip inside the same lifetime. The second flight takes
+        // a third as long, so the same gravity gives a ninth of the rise.
+        if(t<.75) {
+          const u=t*4/3;
+          height=4*u*(1-u)*g.h-.014*u;
+        } else {
+          const u=4*t-3;
+          height=4*u*(1-u)*g.h/9-.014-.006*u;
+          // Match the first arc at .75*(1-.32*.75), then brake to rest.
+          distance=g.life*(.57+.04*u*(2-u));
+        }
+      }
+      position.set(g.x+g.vx*distance,g.y+g.vy*distance+height,g.z+g.vz*distance);
+      if(!g.power && g.surface.flutter) {
+        flutter=g.surface.flutter*arc*Math.sin(g.spin+8*t);
+        position.x+=g.rightX*flutter;
+        position.z+=g.rightZ*flutter;
+      }
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
