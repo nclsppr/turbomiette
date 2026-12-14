@@ -85,6 +85,17 @@ try {
   await page.evaluate(()=>{
     const lap=document.getElementById('hud-lap');
     window.observedLaps=new Set();
+    // Sample the real HUD throughout the finish, including the interval
+    // where the local time has frozen and the other racers are still moving.
+    const badge=document.getElementById('hud-watch');
+    const spoken=document.getElementById('hud-watch-reading');
+    const timer=document.getElementById('hud-time');
+    window.finishBanner=[];
+    new MutationObserver(()=>{
+      if (!badge.textContent) return;
+      window.finishBanner.push({badge:badge.textContent,spoken:spoken.textContent,
+        time:timer.textContent,visible:badge.getBoundingClientRect().width>0});
+    }).observe(badge,{childList:true,subtree:true,characterData:true});
     new MutationObserver(()=>{if (lap.textContent) window.observedLaps.add(lap.textContent);})
       .observe(lap,{childList:true});
   });
@@ -140,6 +151,15 @@ try {
   assert.deepEqual(medals, rows.map((row, i) => row.includes('Abandon') ? null : podiumMedals[i] ?? null));
   assert.equal(await page.locator('#hud-lap').textContent(),'Tour 3/3');
   await page.locator('.victory-lane img').evaluate(image=>image.decode());
+  report.watch=await page.evaluate(()=>window.finishBanner);
+  const official=await podium.locator('li').filter({hasText:'Lola Pop'}).locator('.podium-time').textContent();
+  assert.equal(report.watch.at(-1)?.badge,'Course terminée');
+  for (const sample of report.watch) {
+    assert.ok(sample.visible,'hidden finish banner');
+    assert.equal(sample.time,official,'finish clock changed before the podium');
+    assert.match(sample.badge,/^(?:1 pilote en piste|[23] pilotes en piste|Course terminée)$/);
+    assert.equal(sample.spoken,sample.badge.replace(' en piste',' encore en piste'));
+  }
   report.results=rows;
   report.medals=medals;
   report.laps=await page.evaluate(()=>[...window.observedLaps]);

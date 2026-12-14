@@ -865,7 +865,7 @@ struct RaceScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L(session.engine.track.name))
                 Text(L(raceModeLabel)).foregroundStyle(Palette.yellow)
-                Text(L(RaceTimeText.format(session.engine.roundTime))).monospacedDigit()
+                raceTiming.monospacedDigit()
                 if session.engine.mode == .timeTrial {
                     if let gap = TrialGap(session.engine.checkpointDelta, friend: session.challenge != nil) {
                         gapBadge(gap)
@@ -950,7 +950,7 @@ struct RaceScreen: View {
                 Text(L(raceModeLabel))
                     .font(.system(compact ? .title3 : .title2, design: .rounded).weight(.black))
                     .lineLimit(1).minimumScaleFactor(0.65)
-                Text(L(raceTimingLabel))
+                raceTiming
                     .font(.system(size: compact ? 9 : 11, weight: .black, design: .rounded))
                     .foregroundStyle(Palette.cyan)
                     .monospacedDigit()
@@ -1096,6 +1096,36 @@ struct RaceScreen: View {
         }
     }
 
+    // Keep the control and timer positions fixed. A clock that is still
+    // ticking belongs to the other local player, never to a finished car.
+    @ViewBuilder
+    private var raceTiming: some View {
+        if let watch = FinishWatch(engine: session.engine) {
+            HStack(spacing: 4) {
+                watchBadge(watch)
+                if watch.keepClock {
+                    Text(verbatim: RaceTimeText.format(session.engine.roundTime))
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+        } else {
+            #if os(tvOS)
+            Text(verbatim: RaceTimeText.format(session.engine.roundTime))
+            #else
+            Text(L(raceTimingLabel))
+            #endif
+        }
+    }
+
+    private func watchBadge(_ watch: FinishWatch) -> some View {
+        Label(watch.badge, systemImage: "flag.checkered")
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(Palette.cyan, in: RoundedRectangle(cornerRadius: 4))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(watch.spoken)
+    }
+
     private var raceTimingLabel: String {
         switch session.engine.phase {
         case .countdown: return "\(session.engine.lapsToFinish) TOURS · PORTES 1 → 2 → 3"
@@ -1153,6 +1183,7 @@ struct RaceScreen: View {
 
     private func turboGauge(player: Int, width: CGFloat) -> some View {
         let racer = session.engine.racers.first { $0.playerIndex == player }
+        let done = racer?.isFinished == true || racer?.isEliminated == true
         let charge = racer?.boostCharge ?? 0
         let state = racer?.turboState(during: session.engine.phase) ?? .unavailable
         let percent = Int((charge * 100).rounded())
@@ -1179,6 +1210,8 @@ struct RaceScreen: View {
             .accessibilityLabel(gauge.label)
             .accessibilityValue(gauge.value)
             .accessibilityIdentifier("turboGauge-\(player)")
+            .opacity(done ? 0 : 1)
+            .accessibilityHidden(done)
     }
 
     private func playerControls(second: Bool, metrics: RaceControlMetrics) -> some View {
@@ -1274,6 +1307,8 @@ struct RaceScreen: View {
                         .monospacedDigit().foregroundStyle(Palette.cyan)
                         .accessibilityLabel(clock.spoken)
                         .accessibilityIdentifier("pauseClock")
+                } else if let watch = FinishWatch(engine: session.engine) {
+                    watchBadge(watch)
                 }
             }
             .font(.system(size: size * 0.9, weight: .bold, design: .rounded))

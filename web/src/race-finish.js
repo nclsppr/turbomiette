@@ -62,3 +62,32 @@ export function driverFinish(state,car,language) {
   const result=state.results.find(item=>item.id===car.id);
   return raceFinish(car.eliminated || result?.isDNF, result?.finishTime, language);
 }
+
+// The camera follows the remaining drivers once a player crosses the line.
+// Describe it on the first finisher's plate, outside the live time announcement.
+export function finishWatch(state,language) {
+  if (state.phase!=='racing' && state.phase!=='finishing') return null;
+  let first, player, remaining=0;
+  for (const car of state.racers) {
+    if (car.eliminated) continue;
+    if (car.finished) {
+      if (car.playerIndex!=null && (!first || car.rank<first.rank)) first=car;
+    } else {
+      remaining++;
+      // A fall or a recovery does not end a player's race.
+      if (car.playerIndex!=null) player=car.playerIndex;
+    }
+  }
+  if (!first) return null;
+  const seat=first.playerIndex;
+  if (state.phase==='finishing') {
+    const badge=tr('Course terminée',language);
+    return {seat,badge,spoken:badge};
+  }
+  if (!remaining) return null;
+  const badge=player!=null ? tr('J'+(player+1),language)+' '+tr('en piste',language)
+    : remaining+' '+tr(remaining===1?'pilote en piste':'pilotes en piste',language);
+  const spoken=player!=null ? tr('Joueur '+(player+1),language)+' '+tr('encore en piste',language)
+    : remaining+' '+tr(remaining===1?'pilote encore en piste':'pilotes encore en piste',language);
+  return {seat,badge,spoken};
+}

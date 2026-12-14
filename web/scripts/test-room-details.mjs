@@ -195,7 +195,7 @@ for (const side of [-1,1]) {
 }
 
 // WorldArt places the oak at -0.5 mm. The feet extend 0.05 mm into it.
-const details=await unpack('breakfast-details',3);
+const details=await unpack('breakfast-details',3,23890);
 const oak=-.5, tolerance=.1;
 assert(details.every(p=>p.z>=oak-tolerance),'breakfast props must not sink through the oak');
 const contacts=details.filter(p=>p.z<=oak+tolerance);
@@ -203,10 +203,42 @@ for(const prop of breakfast.props) {
   if(prop.kind==='napkin') continue;
   // Undo the prop rotation and measure in fractions of its width and depth.
   const c=Math.cos(prop.rotation), s=Math.sin(prop.rotation);
-  const feet=contacts.map(p=>{
+  function local(p) {
     const dx=p.x/mm-prop.x, dy=p.y/mm-prop.y;
     return {x:(c*dx+s*dy)/prop.width,y:(c*dy-s*dx)/prop.depth};
-  }).filter(p=>Math.abs(p.x)<.5 && Math.abs(p.y)<.5);
+  }
+  if(prop.kind==='cup') {
+    // Restore WorldArt's offset bowl. Its rolled lip goes from radius .321
+    // to .349 at heights .642 to .635. Check contact inside the porcelain.
+    const angle=prop.id==='tea-cup' ? -2.6 : 1.18;
+    const nx=Math.cos(angle), ny=Math.sin(angle);
+    const rim=details.filter(p=>p.z>79 && Math.hypot(p.x-prop.x*mm,p.y-prop.y*mm)<100).map(p=>{
+      const {x,y}=local(p);
+      assert(Math.hypot(x,y)<.5,prop.id+' decoration leaves the collision ellipse');
+      return {side:-ny*(x+.07)+nx*y,depth:nx*(x+.07)+ny*y-.31,
+              radius:Math.hypot(x+.07,y),height:(p.z-.625)/(prop.width*mm)};
+    });
+    for(const sign of [-1,1]) {
+      const half=rim.filter(p=>p.side*sign>0);
+      assert(half.some(p=>p.height>(prop.id==='tea-cup' ? .995 : .91)),prop.id+' missing ear');
+      assert(half.some(p=>Math.abs(p.side*sign-.062)<.014 && Math.abs(p.height-.788)<.019 && p.depth>.048),
+        prop.id+' missing chocolate eye');
+      assert(half.some(p=>Math.abs(sign*p.side-.08)<.03 && p.depth>0 &&
+        p.radius>.321 && p.radius<.349 && p.height>.61 && p.height<.635),prop.id+' detached paw');
+    }
+    assert(rim.some(p=>p.depth<-.063 && Math.abs(p.side)<.035 && Math.abs(p.height-.781)<.035),
+      prop.id+' missing initial on the back');
+  }
+  if(prop.kind==='sugar') {
+    const grains=contacts.map(local).filter(({x,y})=>Math.hypot(x,y)>.52 && Math.hypot(x,y)<.72);
+    for(let i=0;i<6;i++) {
+      assert(grains.some(({x,y})=>Math.cos(Math.atan2(y,x)-2.4*i)>.995),
+        prop.id+' crystal '+i+' must touch the oak');
+    }
+    assert(details.some(p=>Math.hypot(p.x/mm-prop.x,p.y/mm-prop.y)<prop.width*.08 &&
+      (p.z-.625)/(mm*prop.width)>.91),prop.id+' piped heart');
+  }
+  const feet=contacts.map(local).filter(p=>Math.abs(p.x)<.5 && Math.abs(p.y)<.5);
   if(prop.kind==='spoon') {
     assert(feet.some(p=>p.x<-.2) && feet.some(p=>p.x>.35),'spoon bowl and handle meet the oak');
   } else {
@@ -362,4 +394,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');

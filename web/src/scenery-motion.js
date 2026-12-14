@@ -35,10 +35,11 @@ function animate(node, t, a, b) {
 function makeSnow(track) {
   let seed=127;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const flakes=Array.from({length:192},(_,i)=>({
-    x:random()*36-4, y:random()*10, z:4-random()*30,
-    speed:.76+.31*(i%3),radius:.013+.018*random(),phase:random()*Math.PI*2
-  }));
+  const flakes=Array.from({length:192},(_,i)=>{
+    const x=random()*36-4, y=random()*10, z=4-random()*30;
+    const radius=.013+.018*random(), phase=random()*Math.PI*2;
+    return {x,y,z,radius,speed:.76+.31*(i%3),sine:sin(phase),cosine:cos(phase)};
+  });
   const snow=new T.InstancedMesh(new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial({color:0xe5f5ff}),flakes.length);
   snow.name='Garden snowfall';
@@ -51,9 +52,7 @@ function makeSnow(track) {
   let lastView=null;
   const windshield=new T.Vector3();
   let sampled=-1, fading=false;
-  // A flake can drift this far from its vertical line at the current height.
-  // Allow its full radius and one millimetre for rounding at the screen edge.
-  const path=new T.Sphere(new T.Vector3(),Math.hypot(.37,.22)+.031+.001);
+  const flake=new T.Sphere();
   return (time,eye,visible,camera)=>{
     if(!visible) { snow.visible=false; sampled=-1; return; }
     // Use only the race view. A shadow pass must not replace this list.
@@ -75,18 +74,27 @@ function makeSnow(track) {
       if(fading)windshield.fromArray(eye);
     }
     const breeze=.25*sin(time*1.1);
+    // Each drift is a sum of a shared angle and a fixed random phase.
+    // Angle addition computes the sway of all 192 flakes with just
+    // four trig calls per frame in addition to the breeze above.
+    const sx=sin(time*.8), cx=cos(time*.8), sz=sin(time*.73), cz=cos(time*.73);
     let count=0;
     for(let i=0;i<flakes.length;i++) {
-      const f=flakes[i],y=10-(f.y+time*f.speed)%10;
-      if(cull) {
-        path.center.set(f.x+breeze,y,f.z);
-        if(!frustum.intersectsSphere(path)) continue;
-      }
-      const x=f.x+.37*sin(time*.8+f.phase)+breeze;
-      const z=f.z+.22*cos(time*.73+f.phase);
+      const f=flakes[i], fall=f.y+time*f.speed;
+      // Distance to the next ten-metre wrap, including a full cycle at zero.
+      const y=(Math.floor(fall/10)+1)*10-fall;
+      const x=f.x+.37*(sx*f.cosine+cx*f.sine)+breeze;
+      const z=f.z+.22*(cz*f.cosine-sz*f.sine);
       const near=fading ? T.MathUtils.smoothstep(
         (x-windshield.x)**2+(y-windshield.y)**2+(z-windshield.z)**2,1.5,8) : 1;
       const r=f.radius*near*Math.min(1,y*2,10-y);
+      if(cull) {
+        // The centre already includes the sway. Leave one millimetre
+        // for rounding at the screen edge in the float32 matrices.
+        flake.center.set(x,y,z);
+        flake.radius=r+.001;
+        if(!frustum.intersectsSphere(flake)) continue;
+      }
       // InstancedMesh starts at identity. Only scale and translation
       // change, so leave the ten constant entries of each matrix alone.
       const offset=count++*16;

@@ -139,6 +139,46 @@ struct RaceFinish {
     }
 }
 
+/// Once a human finishes, identify the other player before counting AI
+/// opponents. Neither recovering nor falling takes a driver out of the race.
+struct FinishWatch {
+    let badge: String
+    let spoken: String
+    let keepClock: Bool
+
+    init?<Racer>(racers: [Racer], racing: Bool, finishing: Bool,
+                 status: (Racer) -> (player: Int?, finished: Bool, eliminated: Bool),
+                 translate: (String) -> String) {
+        guard racing || finishing else { return nil }
+        var crossed = false, remaining = 0
+        var playerIndex: Int?
+        for racer in racers {
+            let car = status(racer)
+            if car.eliminated { continue }
+            if car.finished {
+                if car.player != nil { crossed = true }
+            } else {
+                remaining += 1
+                if let player = car.player { playerIndex = player }
+            }
+        }
+        guard crossed else { return nil }
+        keepClock = !finishing && playerIndex != nil
+        if finishing {
+            badge = translate("Course terminée")
+            spoken = badge
+        } else if remaining <= 0 {
+            return nil
+        } else if let playerIndex {
+            badge = translate("J\(playerIndex + 1)") + " " + translate("en piste")
+            spoken = translate("Joueur \(playerIndex + 1)") + " " + translate("encore en piste")
+        } else {
+            badge = "\(remaining) " + translate(remaining == 1 ? "pilote en piste" : "pilotes en piste")
+            spoken = "\(remaining) " + translate(remaining == 1 ? "pilote encore en piste" : "pilotes encore en piste")
+        }
+    }
+}
+
 /// The shared clock stops being useful when only the AI is still racing.
 struct PauseClock {
     let seconds: Double
@@ -353,6 +393,14 @@ func L(_ source: String) -> String {
 extension RaceFinish {
     @MainActor init(isDNF: Bool, time: Double?) {
         self.init(isDNF: isDNF, time: time, language: GameLanguage.shared.code, translate: L)
+    }
+}
+
+extension FinishWatch {
+    @MainActor init?(engine: RaceEngine) {
+        guard !engine.results.isEmpty else { return nil }
+        self.init(racers: engine.racers, racing: engine.phase == .racing, finishing: engine.phase == .finishing,
+                  status: { ($0.playerIndex, $0.isFinished, $0.isEliminated) }, translate: L)
     }
 }
 

@@ -13,6 +13,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from teatime import biscuit, heart, blush, mint as glaze
 from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
 
 catalog = json.loads(Path(__file__).with_name("placements.json").read_text())["breakfast"]
@@ -57,10 +58,13 @@ def petal(mat, origin, tip, breadth, normal, thickness, curl=0):
     """Tapered brush strokes, also used to stitch the leaves on the napkin."""
     across = normal.cross(tip-origin).normalized()
     surface = table.canopy if mat == foam else table.loft
+    profile = [(.13, .36), (.31, .72), (.49, .96), (.61, 1), (.79, .84), (.91, .53)]
+    # Narrow varnished leaves on the label need fewer cross sections.
+    if isinstance(mat, tuple):
+        profile = [(.21, .54), (.5, .97), (.7, .95), (.88, .61)]
     surface(mat, [[origin]] + [
         ring(origin.lerp(tip, t)+across*curl*q, across*breadth*q, normal*thickness*q, 6)
-        for t, q in [(.13, .36), (.31, .72), (.49, .96), (.61, 1),
-                     (.79, .84), (.91, .53)]]+[[tip]])
+        for t, q in profile]+[[tip]])
 
 
 # Local liquid height follows LiquidSurfaces.drink(). Its raised meniscus
@@ -173,9 +177,9 @@ def spoon():
     table.bead(milk, (412, -17, 77), (7, 16, 2), 6, 3)
 
 
-def crystals(seed):
+def crystals(seed, second):
     rng = Random(seed)
-    for i in range(42):
+    for i in range(34):
         r = rng.uniform(14, 42)
         if i < 21:
             center = Vector((rng.uniform(-354, 354), rng.uniform(-351, 351), 826))
@@ -183,19 +187,35 @@ def crystals(seed):
             c, d = rng.uniform(-350, 350), rng.uniform(101, 746)
             center = Vector(((449 if i%2 else -449), c, d) if i%3 else (c, -449, d))
         table.bead(rng.choice([milk, sugar, stitch]), center, (r, r*.86, r*.71), 4, 2)
+    heart(table, Z*836, X, Y, glaze if second else blush, 241)
+    # Sink each little crystal 0.05 mm into the oak, just like the bases.
+    floor = (-.55-table.origin.z) / table.transform[2][2]
     for i in range(6):
-        x, y, _ = radial(i*2.4)*rng.uniform(562, 676)
-        table.bead(sugar if i%2 else milk, (x, y, 7), (38, 32, 34), 5, 3)
+        p = radial(i*2.4)*rng.uniform(562, 676) + Z*floor
+        table.loft(sugar if i%2 else milk, [ring(p, X*22, Y*19, 5),
+                   ring(p+Z*37, X*38, Y*32, 5), [p+Z*67]])
 
 
 def cereal(seed):
     rng = Random(seed)
     for i in range(6):
         a = i*tau/6+rng.uniform(-.25, .25)
-        path = [radial(a+.06*sin(b*2))*(335+164*cos(b))+Z*(160+165*sin(b))
-                for b in [.15, .55, 1.08, 1.57, 2.13, 2.66, 3.09]]
-        table.cord(butter if i%3 else caramel, path, 18, 5, radial(a+pi/2))
-        table.bead(yellow, radial(a+.24)*305+Z*317, (23, 34, 22), 5, 3)
+        # Sink both edges of each toasted ridge into WorldArt's 160-unit
+        # tube. Share the outer crest instead of closing a tube inside it.
+        across = radial(a+pi/2)*17
+        sections = []
+        for b, r in [(.17, 164), (.61, 178), (1.07, 178), (1.57, 179),
+                     (2.08, 178), (2.58, 178), (3.01, 164)]:
+            direction = radial(a+.06*sin(b*2))
+            normal = direction*cos(b)+Z*sin(b)
+            base = direction*335 + Z*160
+            sections.append((base+normal*150-across, base+normal*r, base+normal*150+across))
+        for left, right in zip(sections, sections[1:]):
+            for j in (0, 1):
+                table.tile(butter if i%3 else caramel, [left[j], left[j+1], right[j+1], right[j]])
+        p = radial(a+.24)*305+Z*306
+        table.loft(yellow, [ring(p, X*23, Y*34, 6), [p+Z*35]])
+
 
 
 def napkin():
@@ -206,7 +226,10 @@ def napkin():
         for side in (-1, 1):
             for i in range(21):
                 p = axis*(i-10)*45 + cross*side*462 + Z*16
-                table.cord(denim if i%3 else satin, [p-axis*13, p+Z*2, p+axis*13], 3, 4)
+                # The underside is sewn into the napkin. Two tapered ends
+                # meet at the centre of the stitch, just above the cloth.
+                table.loft(denim if i%3 else satin, [[p-axis*14],
+                           ring(p+Z*2, cross*4, axis.cross(cross)*3, 4), [p+axis*14]])
     # A small embroidered strawberry in one free corner, echoing the fruit
     # on the pastry. Its pointed body and three leaves use raised stitches.
     # Leave the tipped jar and its separate lid in KitchenScene unobstructed.
@@ -236,8 +259,7 @@ def jam_lid():
     for a in angles(40):
         p = radial(a)*322
         u, v = radial(a)*9, radial(a+pi/2)*11
-        table.loft(pink, [[p-Z*27], ring(p-Z*19, u, v, 5),
-                          ring(p+Z*18, u, v, 5), [p+Z*27]])
+        table.loft(pink, [[p-Z*27], ring(p, u*1.1, v*1.1, 6), [p+Z*27]])
     # Paint right up to the rolled lip. Clipping each coloured square
     # against the circle keeps the three colours in a single opaque layer.
     count, cell = 6, 46
@@ -354,8 +376,8 @@ def jam_jar(cloth):
             # Omit the buried hemisphere of the 48 small raised flutes.
             tangent = Y.cross(outward)
             p = outward*322+Y*y
-            table.loft(rose, [ring(p-outward*4, tangent*19, Y*51, 8),
-                              ring(p+outward*7, tangent*13.44, Y*36, 8),
+            table.loft(rose, [ring(p-outward*4, tangent*19, Y*51, 6),
+                              ring(p+outward*7, tangent*13.44, Y*36, 6),
                               [p+outward*10]])
     # Fine foil lines on the white paper, with trailing leaves to either
     # side of the original raised fruit. Wrap the ornaments onto the jar.
@@ -452,9 +474,11 @@ def build():
         if prop["kind"] == "cereal":
             cereal(index)
         elif prop["kind"] == "sugar":
-            crystals(index)
+            crystals(index, prop["id"] == "sugar-two")
         else:
             recipes[prop["id"]]()
+            if prop["kind"] == "cup":
+                biscuit(table, prop["id"] == "tea-cup")
     total = sum(len(f)-2 for _, faces in table.parts.values() for f in faces)
     assert 8_000 <= total <= 13_000, total
     jam_jar(next(prop for prop in catalog if prop["id"] == "napkin"))
