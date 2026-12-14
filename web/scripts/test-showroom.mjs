@@ -32,6 +32,40 @@ async function model(path) {
   return scene;
 }
 
+// Probe the mounted GLB, including the base car that can hide a transfer.
+// Each location is [forward, left] in millimetres. A design must be above
+// its support (including the buggy wings), neither flush nor floating.
+const transfers = {
+  lola:[[119,1],[75,11]], rita:[[223,49],[192,50]],
+  gigi:[[198,0],[133,119],[-162,105]], bob:[[200,-3],[181,24],[223,-27]],
+  baron:[[159,0],[212,44],[208,61]], prune:[[154,36],[177,44]],
+  malia:[[134,88],[215,-88]], papi:[[-90,33],[0,47]]
+};
+const clearPaint = {
+  lola:[179,7], rita:[219,17], gigi:[105,17], prune:[170,0], malia:[175,0], papi:[11,25]
+};
+
+function checkTransfers(id, car, crew) {
+  const body=crew.getObjectByName('Body');
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  function hits(x,y) {
+    ray.ray.origin.set(x/1000,.55,-y/1000);
+    return ray.intersectObject(car,true);
+  }
+  for (const [x,y] of transfers[id]) {
+    const sample=hits(x,y);
+    const top=sample[0], label=id+' transfer at '+x+','+y;
+    assert(top && body.getObjectById(top.object.id),label+' hidden');
+    assert.equal(top.object.material.name,'Enamel',label);
+    const support=sample.find(hit=>hit.distance>top.distance+.0002);
+    assert(support && support.distance-top.distance<.0025,label+' missing support');
+  }
+  if (clearPaint[id]) {
+    const [top]=hits(...clearPaint[id]);
+    assert(top && !body.getObjectById(top.object.id),id+' original number or stripe covered');
+  }
+}
+
 function checkLight(id, crew, light, side) {
   // +X points forward. RacingCarPolish uses a single mesh for both 58 mm
   // brake lenses. The turbo strip is centred on the same longitudinal axis.
@@ -102,6 +136,7 @@ for (const {id} of catalog.drivers) {
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
   checkFraming(car);
+  checkTransfers(id,car,crew);
   const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
   const glow = car.getObjectByName('Car_turbo_glow') ?? car.getObjectByName('Carturboglow');
   assert(lamps && glow,id);

@@ -265,6 +265,13 @@ for (const {driver} of Object.values(views)) {
     [x+.82,y+.24,z-.42] : [x+.51,y+.123,z+(driver==='malia'?.79:-.79)];
   views[driver+'-helmet'] = {driver,eye,target:[x,y,z],fov:closed?9.5:11};
   const side=driver==='malia'?1:-1;
+  const van = driver === 'papi';
+  const flank = ['malia','gigi','baron'].includes(driver) ? 1 : -1;
+  views[driver+'-grid'] = {driver,eye:[1.1,van ? 1.39 : 1.12,flank*.75],
+                           target:[.015,van ? .19 : .166,0],fov:25.2};
+  views[driver+'-paint'] = van
+    ? {driver,eye:[.75,1.31,-.25],target:[-.002,.31,0],fov:22}
+    : {driver,eye:[.793,.702,-.247],target:[.168,driver === 'prune' ? .147 : .177,0],fov:18};
   views[driver+'-raid'] = {driver,kit:'raid',eye:[.938,.478,side*.942],target:[.025,.161,0],fov:24};
   views[driver+'-sprint'] = {driver,kit:'sprint',eye:[-.902,.454,-side*.998],target:[-.034,.167,0],fov:24};
   views[driver+'-projecteurs'] = {driver,kit:'raid',eye:[.90,.253,-.178],target:[.295,.156,0],fov:26};
