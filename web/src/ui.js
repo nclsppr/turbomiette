@@ -324,6 +324,8 @@ function leaderboard(rows) {
 function racePodium(state, circuit) {
   const list = document.createElement('ol');
   list.className = 'race-podium';
+  // Keep the ranking keyboard-reachable when the recap scrolls above the buttons.
+  list.tabIndex = 0;
   list.setAttribute('role','list');
   list.setAttribute('aria-label','Classement de ' + circuit);
   for (const result of state.results) {
