@@ -224,19 +224,22 @@ struct MainMenu: View {
                         .accessibilityIdentifier("approvedBrandLogo")
                 }
             }.buttonStyle(.plain).accessibilityLabel(L("Accueil Turbo Miette"))
-            Spacer()
+            // Keep the actions first, then the full tagline when it fits.
+            Spacer(minLength: 0).layoutPriority(-2)
             if !compact {
-                Text(L(page == 0 ? "LE PETIT-DÉJ’ N’AVAIT RIEN DEMANDÉ." : "PETITES VOITURES. GRAND BAZAR."))
-                    .font(.system(.caption, design: .rounded).weight(.black)).tracking(1)
-                    .foregroundStyle(Palette.paper.opacity(0.7))
+                ViewThatFits(in: .horizontal) {
+                    Text(L(page == 0 ? "LE PETIT-DÉJ’ N’AVAIT RIEN DEMANDÉ." : "PETITES VOITURES. GRAND BAZAR."))
+                        .font(.system(.caption, design: .rounded).weight(.black)).tracking(1)
+                        .foregroundStyle(Palette.paper.opacity(0.7)).lineLimit(1)
+                    Color.clear.frame(width: 0, height: 0)
+                }.layoutPriority(-1)
             }
-            Button { careerPage = .chapters } label: {
-                Label(L("Grand Prix"), systemImage: "flag.checkered")
-                    .font(.system(.subheadline, design: .rounded).weight(.black))
-                    .padding(.horizontal, 12).frame(minHeight: 44)
-                    .foregroundStyle(Palette.ink).background(Palette.yellow, in: Capsule())
-            }.buttonStyle(.plain).accessibilityIdentifier("grandPrix")
-            roundButton("snowflake", label: "Saison et collection") { careerPage = .collection }
+            careerButton(.chapters, "Grand Prix", "flag.checkered", Palette.yellow, compact: compact)
+                .accessibilityIdentifier("grandPrix")
+            careerButton(.collection, "3 spéciales", "snowflake", Palette.cyan, compact: compact)
+                .accessibilityLabel(L("3 spéciales"))
+                .accessibilityHint(L("Voir les trois épreuves spéciales"))
+                .accessibilityValue(L("Saison et collection"))
                 .accessibilityIdentifier("seasonMenu")
             roundButton("trophy.fill", label: "Profils et palmarès") { careerPage = .profiles }
                 .accessibilityIdentifier("localProfiles")
@@ -245,6 +248,19 @@ struct MainMenu: View {
             roundButton("questionmark", label: "Comment jouer") { showHelp = true }
         }
         .padding(.horizontal, compact ? 12 : 30).padding(.vertical, compact ? 2 : 7)
+    }
+
+    private func careerButton(_ destination: CareerPage, _ title: String, _ icon: String,
+                              _ color: Color, compact: Bool) -> some View {
+        Button { careerPage = destination } label: {
+            ViewThatFits(in: .horizontal) {
+                Label(L(title), systemImage: icon)
+                Text(L(title)).minimumScaleFactor(0.75)
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.black))
+            .lineLimit(1).padding(.horizontal, compact ? 8 : 12).frame(minHeight: 44)
+            .foregroundStyle(Palette.ink).background(color, in: Capsule())
+        }.buttonStyle(.plain)
     }
 
     private func home(compact: Bool, width: CGFloat) -> some View {

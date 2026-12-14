@@ -25,6 +25,15 @@ def qualify(driver, report):
     wait.until(lambda wd: wd.find_element(By.ID, "go").text == "Prendre le départ")
     driver.find_element(By.CSS_SELECTOR, '#drivers [data-id="lola"]').click()
     driver.find_element(By.CSS_SELECTOR, '#tracks [data-id="breakfast"]').click()
+    shortcut = driver.find_element(By.ID, "switch-tracks")
+    shortcut.click()
+    stages = driver.find_elements(By.CSS_SELECTOR, "#tracks button:enabled")
+    report["specials"] = [stage.get_attribute("data-course") for stage in stages]
+    assert report["specials"] == ["seau-express", "grand-detour", "etoile-polaire"]
+    stages[-1].click()
+    shortcut.click()
+    assert len(driver.find_elements(By.CSS_SELECTOR, "#tracks button:enabled")) == 6
+    assert driver.find_element(By.CSS_SELECTOR, '#tracks [aria-pressed="true"]').get_attribute("data-course") == "breakfast"
     sound = driver.find_element(By.ID, "sound")
     if sound.is_selected():
         sound.click()

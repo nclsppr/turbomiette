@@ -67,7 +67,14 @@ final class TurboMietteUITests: XCTestCase {
         app.launchArguments = ["-ui.language", "en", "-soundEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons["seasonMenu"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.buttons["seasonMenu"].label, "3 specials")
         tap("seasonMenu", in: app)
+        XCTAssertTrue(app.buttons["stage-seau-express"].wait(for: \.isHittable, toEqual: true, timeout: 10))
+        for (id, title) in [("seau-express", "Bucket Express"), ("grand-detour", "The Long Way Round"),
+                            ("etoile-polaire", "North Star")] {
+            XCTAssertEqual(app.buttons["stage-" + id].label, title)
+            XCTAssertEqual(app.buttons["enlarge-track-" + id].value as? String, title)
+        }
         XCTAssertTrue(app.buttons["startSeason"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["startSeason"].label, "Start season")
         XCTAssertEqual(app.buttons["tutorialButton"].label, "Learn to drive")
@@ -514,6 +521,22 @@ final class TurboMietteUITests: XCTestCase {
         tap("Retour au garage", in: app)
         XCTAssertTrue(app.buttons["driver-7"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["driver-7"].isSelected)
+        app.terminate()
+    }
+
+    func testGaragePreviewsOnlyTheThreeSpecialStages() {
+        continueAfterFailure = false
+        let app = launchGame()
+        tap("playButton", in: app)
+        XCTAssertTrue(app.buttons["chooseTrackButton"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["seasonMenu"].label, "3 spéciales")
+        tap("seasonMenu", in: app)
+        tap("enlarge-track-seau-express", in: app)
+        XCTAssertTrue(app.images["enlarged-track-seau-express"].waitForExistence(timeout: 5))
+        for id in ["grand-detour", "etoile-polaire", "seau-express"] {
+            tap("nextMap", in: app)
+            XCTAssertTrue(app.images["enlarged-track-" + id].waitForExistence(timeout: 5))
+        }
         app.terminate()
     }
 

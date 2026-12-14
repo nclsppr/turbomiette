@@ -282,7 +282,6 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup) {
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
 
 export function previewCircuit(course,description) {
-  byId('stage-number').textContent = course.title ? 'Épreuve spéciale' : 'Circuit';
   byId('track-name').textContent = course.name;
   byId('track-place').textContent = course.subtitle;
   byId('track-name').parentElement.querySelector('.stage-laps')?.remove();

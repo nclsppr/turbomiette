@@ -79,6 +79,22 @@ try {
   await page.getByRole('button',{name:'Retour au garage'}).click();
   await page.getByRole('button',{name:'Lola Pop',exact:true}).click();
   await page.getByRole('button',{name:names[track],exact:true}).click();
+  // Check the published garage as a player would, before driving the original course.
+  const shortcut=page.locator('#switch-tracks');
+  await shortcut.click();
+  const cards=page.locator('#tracks button:enabled');
+  report.specials=await cards.evaluateAll(async buttons=>Promise.all(buttons.map(async b=>{
+    await b.querySelector('img').decode();
+    return b.dataset.course;
+  })));
+  assert.deepEqual(report.specials,['seau-express','grand-detour','etoile-polaire']);
+  await cards.last().click();
+  await page.locator('#track-image').evaluate(img=>img.decode());
+  await page.screenshot({path:join(directory,prefix+'-specials.png')});
+  await shortcut.click();
+  assert.equal(await cards.count(),6);
+  assert.equal(await page.getAttribute('#tracks [aria-pressed=true]','data-course'),track);
+  await page.locator('#track-image').evaluate(img=>img.decode());
   await page.locator('#sound').uncheck();
   await page.screenshot({path:join(directory,prefix+'-garage.png')});
   const departure=performance.now();

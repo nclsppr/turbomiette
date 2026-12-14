@@ -14,6 +14,8 @@ Découvre la **Coupe des flocons**, équipe ton bolide dans l’atelier et débl
 
 ## Le garage
 
+Le bouton **3 spéciales** ouvre trois variantes en solo. Sur le Web, il se trouve en haut à gauche de la carte. Essaie [Seau express](https://turbomiette.com/?special=seau-express) au square, [Le grand détour](https://turbomiette.com/?special=grand-detour) en forêt ou [Étoile polaire](https://turbomiette.com/?special=etoile-polaire) au jardin de Noël. Chaque lien ouvre le garage sur le tracé choisi. Tu peux encore changer de pilote avant le départ.
+
 | Circuit | Passage à négocier |
 | --- | --- |
 | **Tartines en cavale** | Sauter sur une tartine, franchir la fente de la table et slalomer entre la vaisselle du petit-déjeuner. |
