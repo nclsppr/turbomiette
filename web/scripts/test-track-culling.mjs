@@ -610,9 +610,13 @@ assert(walked<checked);
 console.log(checked,'world matrices matched with',walked,'scenery visits.');
 console.log('Six packed tracks, static traversal, instanced bounds, viewport edges, shadow cameras and moving props passed.');
 
-// Replay the real winter cameras against the complete 192-flake set. The
-// packed prefix may include off-screen neighbours but cannot lose a visible
-// flake, change its matrix or reorder it relative to the rest of the batch.
+// Replay both winter cameras against the complete 192-flake set. Check
+// the seeded paths independently using the original per-flake angles.
+let seed=127;
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const paths=Array.from({length:192},()=>({
+  x:random()*36-4, y:random()*10, z:4-random()*30, radius:.013+.018*random(), phase:random()*Math.PI*2
+}));
 function winter() {
   const root=new T.Group();
   root.name='winter-edge';
@@ -622,17 +626,18 @@ function winter() {
 }
 const sphere=new T.Sphere(), fullFrame=new T.Matrix4(), packedFrame=new T.Matrix4();
 let candidates=0, submitted=0;
-for (const specialStageID of [undefined,'etoile-polaire']) {
+for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-polaire']) {
+  let time=0, windshield;
   const all=winter(), view=winter(), buffer=view.snow.instanceMatrix;
-  const pilot=new CockpitCamera(72,1.6,.015,90), overhead=new OverviewCamera();
+  const pilot=new CockpitCamera(72,aspect,.015,90), overhead=new OverviewCamera();
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:'christmas-garden',driver:'baron',seed:42,
     mode:specialStageID?'special':'championship',specialStageID});
   for(let frame=0;frame<720;frame++) {
     const inside=frame%240>=120, camera=inside?pilot:overhead;
     const dt=frame && frame%120===0 ? 0 : 1/60;
-    const {camera:c}=engine.step(dt,{},1.6,false,true);
-    overhead.follow(c,1.6,dt,false,inside);
+    const {camera:c}=engine.step(dt,{},aspect,false,true);
+    overhead.follow(c,aspect,dt,false,inside);
     if(inside) {
       pilot.position.fromArray(c.eye);
       pilot.lookAt(new T.Vector3().fromArray(c.forward).add(pilot.position));
@@ -643,15 +648,36 @@ for (const specialStageID of [undefined,'etoile-polaire']) {
     all.step(dt,false,false,eye);
     view.step(dt,false,false,eye,camera);
     const frustum=volume(camera);
+    time+=dt;
+    if(dt) windshield=eye; // Frozen during a paused change of camera.
+    assert.equal(all.snow.count,paths.length);
     let packed=0;
     for(let i=0;i<all.snow.count;i++) {
       all.snow.getMatrixAt(i,fullFrame);
+      const p=paths[i], r=fullFrame.elements[0];
+      const x=p.x+.37*Math.sin(time*.8+p.phase)+.25*Math.sin(time*1.1);
+      const y=10-(p.y+time*(.76+.31*(i%3)))%10;
+      const z=p.z+.22*Math.cos(time*.73+p.phase);
+      const fade=windshield ? T.MathUtils.smoothstep(
+        (x-windshield[0])**2+(y-windshield[1])**2+(z-windshield[2])**2,1.5,8) : 1;
+      assert.equal(r,Math.fround(p.radius*fade*Math.min(1,y*2,10-y)));
+      sphere.center.setFromMatrixPosition(fullFrame);
+      assert.equal(sphere.center.x,Math.fround(x));
+      assert.equal(sphere.center.y,Math.fround(y));
+      assert.equal(sphere.center.z,Math.fround(z));
+
+      // Keep the 1 mm screen-edge margin in either direction, allowing
+      // 10 micrometres for the float32 rounding of the uploaded centres.
       if(packed<view.snow.count) {
         view.snow.getMatrixAt(packed,packedFrame);
-        if(packedFrame.equals(fullFrame)) { packed++; continue; }
+        if(packedFrame.equals(fullFrame)) {
+          sphere.radius=r+.00101;
+          assert(frustum.intersectsSphere(sphere),'offscreen snow at '+frame+' flake '+i);
+          packed++;
+          continue;
+        }
       }
-      sphere.center.setFromMatrixPosition(fullFrame);
-      sphere.radius=fullFrame.elements[0];
+      sphere.radius=r+.00099;
       assert(!frustum.intersectsSphere(sphere),'lost snow at '+frame+' flake '+i);
     }
     assert.equal(packed,view.snow.count);
@@ -677,4 +703,4 @@ for (const specialStageID of [undefined,'etoile-polaire']) {
   assert(!view.snow.visible && buffer.version===version+1);
 }
 assert(submitted>0 && submitted<candidates/2);
-console.log('Two winter tracks, complete and packed snow matched,',candidates,'->',submitted,'flakes');
+console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes');
