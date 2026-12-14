@@ -109,6 +109,22 @@ function checkWinterSet(root,id) {
       assert(hit && -1000*hit.point.z>low && -1000*hit.point.z<high,'window layers');
     }
   }
+  // Stock posts in OutdoorArt extend to height 565. At the join, the
+  // original oval of snow reaches 2948 towards the track and 592.5 up.
+  // The new cap should be the first visible surface, even at the sides.
+  for(let i=0;i<18;i++) {
+    const x=i*3500/17;
+    for(const dx of [-63,-32,0,32,63]) {
+      for(const h of [548,555,565]) {
+        const front=hits(x+dx,h,-2850,north)[0];
+        const oval=2980-32*Math.sqrt(Math.max(0,1-(dx/75)**2-((h-570)/22.5)**2));
+        assert(front && -1000*front.point.z<Math.min(2957.5,oval)-1,'exposed post '+[i,dx,h]);
+      }
+      const crown=hits(x+dx,680,-2980,down)[0];
+      const top=570+22.5*Math.sqrt(1-(dx/75)**2);
+      assert(crown && 1000*crown.point.y>top+1,'exposed snow cap '+[i,dx]);
+    }
+  }
   for(const i of [1,5,9,13,16]) {
     const [star,knot]=hits(i*3500/17,360,-2800,north);
     assert.equal(star.object.material.name,'Glow');

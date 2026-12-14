@@ -349,6 +349,34 @@ def chimney():
     robin(parts,base+Z*442)
 
 
+def post_cap(x):
+    """A single drift around the junction of the stock post and its cap.
+
+    OutdoorArt has a 130 × 45 mm upright centred at depth 2980. Its top
+    intersects a 150 × 64 mm oval of snow. Start inside the timber, then
+    clear both silhouettes before rolling back towards the crown.
+    """
+    centre = point(x,2980,0)
+    lip = rng.uniform(526,536)
+    crest = rng.uniform(605,617)
+    wind = rng.uniform(-11,11)
+    edge = [(1,0),(.94,.58),(.65,.92),(0,1),(-.65,.92),(-.94,.58),
+            (-1,0),(-.94,-.58),(-.65,-.92),(0,-1),(.65,-.92),(.94,-.58)]
+    folds = [rng.uniform(-6,5) for _ in edge]
+
+    def contour(w,d,z,sway,drop):
+        return [centre+X*(w*u+sway*wind)+Y*(d*v-3*sway)+Z*(z+drop*h)
+                for (u,v),h in zip(edge,folds)]
+
+    parts.loft(snow, [
+        contour(58,19,lip+6,0,1),
+        contour(76,39,lip,0,1),
+        contour(83,46,561,0,.8),
+        contour(74,38,588,.35,.5),
+        [centre+X*wind+Z*crest],
+    ])
+
+
 def palisade():
     # The long lower ledge receives less snow than the exposed upper one.
     cornice(point(-1070,2941,391),point(2610,2941,391),29,28,85)
@@ -356,10 +384,7 @@ def palisade():
         cornice(point(x,2939,139),point(x+w,2939,139),25,17,14)
     for i in range(18):
         x = i*3500/17-980
-        # Leave the original white caps in place and extend their snow
-        # forward. Unequal lips break up the regular spacing of the posts.
-        z = 574+rng.uniform(-7,6)
-        cornice(point(x-70,2962,z),point(x+72,2962,z),28,rng.uniform(18,30),6)
+        post_cap(x)
         for h in (360,110):
             nail(point(x,2928,h),10,iron)
             nail(point(x,2923,h),6,nails)
