@@ -228,13 +228,63 @@ function openBoard() {
   ],[['Retour au garage',closePanel]]);
 }
 byId('online-board').onclick=openBoard;
+// The garage has one horizontal row. The gallery uses its own grid and
+// keeps the arrow keys for rotating the 3D model.
+const portraits=byId('drivers');
+function framePortrait(pick) {
+  if (!pick || portraits.scrollWidth<=portraits.clientWidth) return;
+  // Keep the page still when choosing a driver from the gallery.
+  const row=portraits.getBoundingClientRect(), box=pick.getBoundingClientRect();
+  if (box.left<row.left+7 || box.right>row.right-7)
+    portraits.scrollLeft+=(box.left+box.right-row.left-row.right)/2;
+}
+function portraitStop(active) {
+  for (const pick of portraits.children) pick.tabIndex=pick===active ? 0 : -1;
+}
+function setupPortraits() {
+  portraits.setAttribute('role','toolbar');
+  portraits.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const pick=event.target;
+    let next;
+    switch (event.key) {
+      case 'ArrowLeft': next=pick.previousElementSibling || portraits.lastElementChild; break;
+      case 'ArrowRight': next=pick.nextElementSibling || portraits.firstElementChild; break;
+      case 'Home': next=portraits.firstElementChild; break;
+      case 'End': next=portraits.lastElementChild; break;
+      default: return;
+    }
+    event.preventDefault();
+    next.focus();
+  });
+  portraits.addEventListener('focusin',({target})=>{
+    portraitStop(target);
+    // Moving the hit target on pointer-down would cancel the click.
+    if (target.matches(':focus-visible')) framePortrait(target);
+  });
+  // Touch browsers hide their scrollbar until the first swipe.
+  function position() {
+    const range=portraits.scrollWidth-portraits.clientWidth;
+    if (range>0) portraits.style.setProperty('--thumb-x',100*portraits.scrollLeft/range+'%');
+  }
+  portraits.addEventListener('scroll',position);
+  new ResizeObserver(()=>{
+    const {clientWidth,scrollWidth}=portraits;
+    portraits.style.setProperty('--thumb-size',clientWidth<scrollWidth ? 100*clientWidth/scrollWidth+'%' : '0%');
+    framePortrait(portraits.querySelector(':focus') || portraits.querySelector('[aria-pressed=true]'));
+    position();
+  }).observe(portraits);
+}
 function chooseDriver(id) {
   const d = catalog?.drivers.find(x => x.id === id); if (!d) return;
   driverID = id;
   previewDriver(d);
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
-  markDrivers(byId('drivers'),id,config());
+  markDrivers(portraits,id,config());
+  const selected=portraits.querySelector('[aria-pressed=true]');
+  portraitStop(selected);
+  framePortrait(selected);
   store('driver', id);
   campaign?.garage(config());
 }
@@ -280,8 +330,9 @@ function changeMode() {
 function populate() {
   for (const d of catalog.drivers) {
     secondDriver.add(new Option(d.name,d.id));
-    byId('drivers').append(driverPortrait(d, () => chooseDriver(d.id)));
+    portraits.append(driverPortrait(d, () => chooseDriver(d.id)));
   }
+  setupPortraits();
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
     const trigger=byId('crew-'+seat);

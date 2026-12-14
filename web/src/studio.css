@@ -448,6 +448,26 @@ dialog:has(.race-podium) #panel-title {
   #garage .mast { padding:3px 0 5px; }
 }
 
+/* Keep the eight portraits on one row without shrinking touch targets. */
+@container setup (width < 387px) {
+  #garage #drivers {
+    grid-template-columns:repeat(8,minmax(44px,1fr)); gap:6px;
+    overflow-x:auto; overscroll-behavior-inline:contain;
+    margin:0 calc(-1 * var(--gutter)); padding:6px 8px;
+    scroll-padding-inline:8px; scrollbar-width:thin; scrollbar-color:var(--blue) #e2ebff;
+    background:linear-gradient(#4768ba 0 0) var(--thumb-x,0%) bottom / var(--thumb-size,0%) 2px no-repeat;
+    mask-image:linear-gradient(90deg,transparent,black 8px,black calc(100% - 8px),transparent);
+  }
+  #garage #drivers button:focus-visible { outline:3px dashed var(--blue); outline-offset:2px; }
+  #garage #drivers button:enabled:hover { transform:none; }
+}
+/* A long circuit label can stretch the other column. Leave the extra
+   space below Start so the full focus ring stays on a short screen. */
+@media (max-height:560px) {
+  #garage #config { align-content:start; row-gap:2px; }
+  #garage .options { margin:0; }
+}
+
 /* Leave the route instructions in reach on special stages, without
    pushing the start button out of the compact garage. */
 @media (max-width:700px), (max-height:600px) {
