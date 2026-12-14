@@ -1,4 +1,4 @@
-export const rulesFor = track => track === 'garage-workshop' ? 3 : 2;
+export const rulesFor = track => track === 'garage-workshop' ? 4 : 3;
 // This namespace holds the installation ID and the original versioned submissions.
 const prefix = 'turbo-online-v2/';
 const queue = prefix + 'pending/';
@@ -88,7 +88,7 @@ export async function publishTrial(ticket,splitsMs,report,track) {
 export async function readBoard(track,difficulty) {
   difficulty = normalize(difficulty);
   const rules = rulesFor(track);
-  const key = prefix + 'board/' + track + '/' + difficulty + (rules === 2 ? '' : '/v' + rules);
+  const key = prefix + 'board/' + track + '/' + difficulty + '/v' + rules;
   const matches = board => Array.isArray(board?.entries) && board.track === track &&
     board.difficulty === difficulty && board.rules === rules;
   try {

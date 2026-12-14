@@ -188,10 +188,7 @@ enum LiquidSurfaces {
             let fraction = Float(ring) / Float(rings)
             for segment in 0...segments {
                 let angle = Float(segment) * 2 * .pi / Float(segments)
-                let boundary: Float
-                if circular { boundary = 0.5 }
-                else if kind == .oil { boundary = 0.43 + sin(angle * 3) * 0.035 + cos(angle * 7) * 0.015 }
-                else { boundary = 0.44 + sin(angle * 3 + 0.7) * 0.035 + cos(angle * 5) * 0.025 + sin(angle * 7) * 0.015 }
+                let boundary: Float = circular ? 0.5 : Float(TrackHazard.spillRadius(angle: Double(angle), oil: kind == .oil))
                 let radius = fraction * boundary, x = cos(angle) * radius, z = sin(angle) * radius
                 let y: Float
                 if circular {

@@ -69,8 +69,8 @@
     "triangles": 14866
   },
   "breakfast-details.glb": {
-    "web": "a8bead9c93b76e8d09631366d6cf90a2cae5809650c20c11122a093eecd5fe51",
-    "apple": "6331e97e797689376edda3e538485e649f1a4dd2b20c961a9e68d2c82734b59b",
+    "web": "b3d5e9f591914de88ac1f8ec782d4b8b8aa48b2d20b839439026c51841b4c3eb",
+    "apple": "478f5b3437966feca497cf7e98b2ae7d2188e87a52fd315d836e8e4b83b0510a",
     "pivots": [
       "Body"
     ],
@@ -153,8 +153,8 @@
     "apple": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8"
   },
   "ice-normal.jpg": {
-    "web": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1",
-    "apple": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1"
+    "web": "8a58eb2a731455ce1447ee93dd348186086c3b6107e7d3466b4240033b211430",
+    "apple": "8a58eb2a731455ce1447ee93dd348186086c3b6107e7d3466b4240033b211430"
   },
   "kitchen-furniture.glb": {
     "web": "93b5363a8bc2b96f6a50127fc2936428b8a64873d9636a13115f0d6aea6fb7de",
@@ -360,16 +360,16 @@
     "triangles": 16696
   },
   "snow-color.jpg": {
-    "web": "799f49a2c70cd9cfe3ff5f7f2569ded33fbd87bece15a2e4e0b7aaec90442be1",
-    "apple": "799f49a2c70cd9cfe3ff5f7f2569ded33fbd87bece15a2e4e0b7aaec90442be1"
+    "web": "0437d72cc4b186431a399faca54902be63df0087eb9efd07d04fa4e0e69b0c38",
+    "apple": "0437d72cc4b186431a399faca54902be63df0087eb9efd07d04fa4e0e69b0c38"
   },
   "snow-normal.jpg": {
-    "web": "b6d8844ae0688e78bff846a44ac633071e54abeb810e531b4ab05bb50727e394",
-    "apple": "b6d8844ae0688e78bff846a44ac633071e54abeb810e531b4ab05bb50727e394"
+    "web": "018653b8f3139ae4211c0c67312c6a6d94c84cb8a270c2644990409a49778bba",
+    "apple": "018653b8f3139ae4211c0c67312c6a6d94c84cb8a270c2644990409a49778bba"
   },
   "snow-roughness.jpg": {
-    "web": "274246c3b0f0dd0befea13723d547bacc5c8fbc9fe81571dedec73f5bd39ba0a",
-    "apple": "274246c3b0f0dd0befea13723d547bacc5c8fbc9fe81571dedec73f5bd39ba0a"
+    "web": "e178dd02b90506c66767681f03424bc8bac1ef544ca5f35b27d89ea93b23721b",
+    "apple": "e178dd02b90506c66767681f03424bc8bac1ef544ca5f35b27d89ea93b23721b"
   },
   "square.glb": {
     "web": "216c08712a50d42cd4b64901e404e8809118ac1dbe90658f5b64e8b65d30e845",

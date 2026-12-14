@@ -50,8 +50,10 @@ enum BedroomArt {
                 if z > -d { box(world, [1.10, 0.003, 0.014], [x + 0.55, 0.003, z], 0xB89A86) }
             }
         }
-        sphere(world, [12.0, 0.055, 9.6], [14.1, 0.015, -9.0], cyan, material: .fabric, repeats: [15, 12])
-        sphere(world, [11.65, 0.057, 9.25], [14.1, 0.018, -9.0], pink, material: .fabric, repeats: [15, 12])
+        let rug = UnicornBedroomLayout.rug
+        let width = Float(rug.size.x * 0.01), depth = Float(rug.size.y * 0.01)
+        sphere(world, [width, 0.055, depth], point(rug.center, height: 1.5), cyan, material: .fabric, repeats: [15, 12])
+        sphere(world, [width - 0.35, 0.057, depth - 0.35], point(rug.center, height: 1.8), pink, material: .fabric, repeats: [15, 12])
             .model?.materials = [SurfaceCraft.material(.terry, repeatCount: [12, 9])]
         for i in 0..<9 {
             let x = Float(i) * 2.82 + 1.4
@@ -470,7 +472,7 @@ enum BedroomArt {
         star(details, size: 0.64, position: wardrobe + [-1.60, 11.1, 2.015], color: yellow)
 
         // A low embroidered edge belongs to the rug itself, not the racetrack.
-        let edge = model(details, mesh: rugBinding(), size: [1, 1, 1], position: [14.1, 0.050, -9.0], color: 0xF9D0E9,
+        let edge = model(details, mesh: rugBinding(), size: [1, 1, 1], position: point(UnicornBedroomLayout.rug.center, height: 5), color: 0xF9D0E9,
             kind: .fabric, repeats: [15, 12])
         edge.name = "Woven rug binding"
     }

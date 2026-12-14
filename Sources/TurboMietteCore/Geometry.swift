@@ -56,17 +56,18 @@ public enum ObstacleKind: String, Sendable, CaseIterable {
     }
 }
 
+public enum TrackFootprint: Sendable { case rectangle, ellipse }
+
 public struct TrackObstacle: Identifiable, Sendable {
     public let id: String
     public let kind: ObstacleKind
     public let center: TMVector
     public let size: TMVector
     public let rotation: Double
-    public enum Footprint: Sendable { case rectangle, ellipse }
-    public let footprint: Footprint
+    public let footprint: TrackFootprint
 
     public init(id: String, kind: ObstacleKind, center: TMVector, size: TMVector, rotation: Double = 0,
-                footprint: Footprint? = nil) {
+                footprint: TrackFootprint? = nil) {
         self.id = id; self.kind = kind; self.center = center; self.size = size; self.rotation = rotation
         self.footprint = footprint ?? (kind.hasRoundFootprint ? .ellipse : .rectangle)
     }
@@ -76,11 +77,18 @@ public enum SurfaceKind: String, Sendable, CaseIterable {
     case table, jam, coffee, toast, ruler, oil, sand, earth, snow, wood, cloth, ice
 
     var slippery: Bool { self == .oil || self == .coffee || self == .ice }
-    var rollingSpeedFactor: Double {
+    /// Sideways motion digs into soft ground and wastes speed on wet surfaces.
+    /// Use the actual slip of the car, independent of how the driver steers.
+    func rollingSpeedFactor(drift: Double) -> Double {
+        let slip = min(1, drift * 3)
         switch self {
-        case .sand: 0.92
-        case .snow: 0.95
-        default: 1
+        case .jam: return 0.48
+        case .sand: return 0.92 - 0.18 * slip
+        case .cloth: return 0.94 - 0.15 * slip
+        case .ice: return 1.15 - 0.48 * slip
+        case .coffee, .oil: return 1 - 0.15 * slip
+        case .snow: return 0.95
+        case .table, .toast, .ruler, .earth, .wood: return 1
         }
     }
 }
@@ -92,12 +100,41 @@ public struct TrackHazard: Identifiable, Sendable {
     public let center: TMVector
     public let size: TMVector
     public let rotation: Double
-    public init(id: String, kind: HazardKind, center: TMVector, size: TMVector, rotation: Double = 0) {
+    public let footprint: TrackFootprint
+    public init(id: String, kind: HazardKind, center: TMVector, size: TMVector, rotation: Double = 0,
+                footprint: TrackFootprint = .rectangle) {
         self.id = id; self.kind = kind; self.center = center; self.size = size; self.rotation = rotation
+        self.footprint = footprint
     }
-    public func contains(_ point: TMVector, inset: Double = 0) -> Bool {
+
+    /// The same curved rim used by the liquid mesh, in normalized model space.
+    public static func spillRadius(angle: Double, oil: Bool) -> Double {
+        if oil { return 0.43 + sin(angle * 3) * 0.035 + cos(angle * 7) * 0.015 }
+        return 0.44 + sin(angle * 3 + 0.7) * 0.035 + cos(angle * 5) * 0.025 + sin(angle * 7) * 0.015
+    }
+
+    /// Keep painted route tape clear of the entire artwork, including the soft rim.
+    func boundsContain(_ point: TMVector, inset: Double = 0) -> Bool {
         let local = (point - center).rotated(by: -rotation)
         return abs(local.x) < size.x / 2 - inset && abs(local.y) < size.y / 2 - inset
+    }
+
+    public func contains(_ point: TMVector) -> Bool {
+        let local = (point - center).rotated(by: -rotation)
+        guard abs(local.x) < size.x / 2, abs(local.y) < size.y / 2 else { return false }
+        let x = local.x / size.x, z = -local.y / size.y
+        switch kind {
+        case .ice:
+            // Same rounded corners as snow.mjs. Stay inside the frosted edge.
+            let u = x / 0.46, v = z / 0.46
+            let a = u * u, b = v * v
+            return a * a * a + b * b * b < 1
+        case .jam, .coffee, .oil:
+            let radius = Self.spillRadius(angle: atan2(z, x), oil: kind == .oil)
+            return x * x + z * z < radius * radius
+        case .cloth, .wood, .ruler, .toast:
+            return footprint == .rectangle || x * x + z * z < 0.25
+        }
     }
 }
 
@@ -241,6 +278,6 @@ public struct BreakfastTrack: Sendable {
     }
     public func isSupported(_ point: TMVector) -> Bool {
         guard point.x > 18, point.y > 18, point.x < size.x - 18, point.y < size.y - 18 else { return false }
-        return !gaps.contains { $0.contains(point) } || hazards.contains { $0.kind == .ruler && $0.contains(point, inset: 9) }
+        return !gaps.contains { $0.contains(point) } || hazards.contains { $0.kind == .ruler && $0.boundsContain(point, inset: 9) }
     }
 }

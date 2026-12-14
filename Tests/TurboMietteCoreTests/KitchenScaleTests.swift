@@ -21,18 +21,23 @@ final class KitchenScaleTests: XCTestCase {
         XCTAssertGreaterThan(KitchenLayout.fridgeHeight / 0.075, 24)
     }
 
-    func testSchoolRulersBridgeActualLeafGapAtBothCrossings() {
+    func testBothStartingLanesFitOnTheRulersAtEachCrossing() {
         let track = BreakfastTrack.standard
+        let grid = RaceEngine(player: Driver.roster[0], secondPlayer: Driver.roster[1], track: track)
+        let lanes = grid.racers.prefix(2).map { $0.position.y - track.route[0].y }
         let rulers = track.hazards.filter { $0.kind == .ruler }
         XCTAssertEqual(rulers.count, 2)
         for ruler in rulers {
             XCTAssertEqual(HouseholdScale.meters(core: ruler.size.x), 0.30, accuracy: 0.001)
-            XCTAssertEqual(HouseholdScale.meters(core: ruler.size.y), 0.08, accuracy: 0.001)
+            XCTAssertEqual(HouseholdScale.meters(core: ruler.size.y), 0.12, accuracy: 0.001)
             XCTAssertTrue(KitchenLayout.leafGap.contains(ruler.center))
-            for dx in stride(from: -115.0, through: 115.0, by: 5) {
-                XCTAssertTrue(track.isSupported(ruler.center + TMVector(x: dx, y: 0)))
+            for lane in lanes {
+                XCTAssertTrue(stride(from: -115.0, through: 115.0, by: 5).allSatisfy { dx in
+                    track.isSupported(ruler.center + TMVector(x: dx, y: lane))
+                }, "\(ruler.id) lane \(lane)")
+                let edge = lane.sign == .minus ? -ruler.size.y / 2 : ruler.size.y / 2
+                XCTAssertFalse(track.isSupported(ruler.center + TMVector(x: 0, y: edge)))
             }
-            XCTAssertFalse(track.isSupported(ruler.center + TMVector(x: 0, y: 45)))
         }
         XCTAssertFalse(track.isSupported(KitchenLayout.leafGap.center))
         XCTAssertTrue(track.route.allSatisfy(track.isSupported))
@@ -40,6 +45,23 @@ final class KitchenScaleTests: XCTestCase {
             let start = track.route[index], end = track.route[(index + 1) % track.route.count]
             for step in 0...100 {
                 XCTAssertTrue(track.isSupported(start + (end - start) * (Double(step) / 100)), "Unsupported route segment \(index)")
+            }
+        }
+    }
+
+    func testBothPlayersCanCrossFirstGapWithoutSteeringThroughThePack() {
+        let gap = KitchenLayout.leafGap
+        let exit = gap.center.x + gap.size.x / 2
+        for second in [nil, Driver.roster[1]] {
+            let race = RaceEngine(player: Driver.roster[7], secondPlayer: second, seed: 42, track: .standard)
+            for _ in 0..<(8 * 60) {
+                race.update(dt: 1.0 / 60, secondInput: RaceInput())
+                if race.racers.filter(\.isHuman).allSatisfy({ $0.position.x > exit }) { break }
+            }
+            for car in race.racers where car.isHuman {
+                XCTAssertGreaterThan(car.position.x, exit, car.id)
+                XCTAssertFalse(car.isFalling)
+                XCTAssertEqual(race.recoveryCount(for: car.id), 0, car.id)
             }
         }
     }

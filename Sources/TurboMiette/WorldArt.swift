@@ -98,9 +98,7 @@ enum WorldArt {
         for hazard in track.hazards {
             let item: Entity
             if hazard.kind == .ruler {
-                // Two actual 30 × 4 cm school rulers make an 8 cm platform.
-                // Each board retains its physical width; the support envelope
-                // is exactly the union of these two adjacent visible boards.
+                // Two drawing rulers share the full width of the physical bridge.
                 item = Entity()
                 for side: Float in [-1, 1] {
                     let ruler = makeObject(kind: "ruler")

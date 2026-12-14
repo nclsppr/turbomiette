@@ -858,13 +858,13 @@ byId('camera').onclick=event=>{
 };
 byId('help').onclick=()=>showPanel('help','Les commandes',[
   paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
+  paragraph('Relâche le turbo pour le recharger. La recharge double si tu roules vite et droit sans freiner, juste derrière un rival, sur un pont ou en plein saut. Freine en tournant, puis lâche le frein et redresse pour gagner jusqu’à 15 % de turbo.'),
   paragraph('Clavier · J1 · '+controlSummary(0)+' · C pour la caméra et P pour la pause.'),
   controlsPanel(),
   paragraph('Duel · Choisis les commandes de chaque pilote au garage. J2 · '+controlSummary(1)+'. Chaque manette rejoint à son tour avec Options ou Menu.'),
   paragraph('Tactile · Maintiens les boutons. Tu peux tourner et freiner en même temps.'),
   paragraph('Manette · Stick gauche pour tourner, ✕ ou A pour le turbo, ○ ou B pour le frein, △ ou Y pour la vue et Options ou Menu pour la pause.'),
-  paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.'),
-  paragraph('Pour gagner du turbo, tiens un dérapage au frein et redresse ta voiture sans rien toucher.')
+  paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.')
 ],[['Leçon de Lola',()=>{
   closePanel();
   if(!engine){say('Chargement…');return;}

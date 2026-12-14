@@ -1,6 +1,7 @@
 import { WASI, Fd } from '@bjorn3/browser_wasi_shim';
 
 const phases = ['countdown', 'racing', 'finishing', 'roundOver', 'finished'];
+const rechargeBonuses = [undefined, 'drafting', 'bridge', 'jump'];
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -156,8 +157,9 @@ export async function createEngine(source) {
         eliminated: !!data[k + 12], finished: !!data[k + 13], recovery: data[k + 14],
         driftChargeReady: !!data[k + 15], pitch: data[k + 16], progress: data[k + 17], jumpHeight: data[k + 18],
         contactPitch: data[plane], bank: data[plane+1],
-        // Optional tail for the chassis only. Old cached modules use the contact plane.
+        // Cached modules may omit the chassis or recharge bonus at the end of the frame.
         chassisLift: data[ghostAngles+4+2*i] ?? 0, chassisBank: data[ghostAngles+5+2*i] ?? data[plane+1],
+        rechargeBonus: rechargeBonuses[data[ghostAngles + 4 + 2 * meta.racerIDs.length + i]],
         rescueScale: data[v] ?? 1, rescueLift: data[v+1] ?? 0, rescueRoll: data[v+2] ?? 0, rescueMark };
     });
     const player = racers[0];

@@ -148,6 +148,9 @@ public struct RaceEvent: Sendable {
     public let intensity: Double
 }
 
+/// Raw values travel with the Web race frame.
+public enum RechargeBonus: Int, Sendable { case none, drafting, bridge, jump }
+
 public struct RacerState: Identifiable, Sendable {
     public let id: String
     public let driver: Driver
@@ -165,8 +168,10 @@ public struct RacerState: Identifiable, Sendable {
     public internal(set) var finishTime: Double?
     public internal(set) var boostCharge: Double = 1
     public internal(set) var isBoosting = false
+    public private(set) var rechargeBonus: RechargeBonus = .none
     public static let boostStartCharge = 0.20
     private static let boostCutoff = 0.005
+    private static let rechargeRate = 0.105
     private(set) var boostNeedsRelease = false
     private(set) var boostBraking = false
 
@@ -192,9 +197,47 @@ public struct RacerState: Identifiable, Sendable {
             }
         } else {
             if input.boost && !input.brake && boostCharge <= Self.boostStartCharge { boostNeedsRelease = true }
-            boostCharge = min(1, boostCharge + dt * 0.105)
+            boostCharge = min(1, boostCharge + dt * Self.rechargeRate)
         }
     }
+
+    private var runningAtSpeed: Bool {
+        !isFalling && !isEliminated && !isFinished && collisionCooldown == 0 && velocity.lengthSquared >= 150 * 150
+    }
+
+    /// One reason to double the normal charge, even if a convoy crosses a bridge.
+    mutating func updateRechargeBonus(among racers: [RacerState], on track: BreakfastTrack, dt: Double) {
+        rechargeBonus = .none
+        guard boostCharge < 1, !isBoosting, !boostNeedsRelease, !boostBraking,
+              driftLockout == 0, runningAtSpeed else { return }
+        if jumpTime > 0 || jumpHeight > 0 {
+            if jumpTime > 0 && drift < 0.12 { rechargeBonus = .jump }
+        } else if drift < 0.12 && followsBridge(on: track) {
+            rechargeBonus = .bridge
+        } else if racers.contains(where: { follows($0, on: track) }) {
+            rechargeBonus = .drafting
+        }
+        if rechargeBonus != .none { boostCharge = min(1, boostCharge + dt * Self.rechargeRate) }
+    }
+
+    private func followsBridge(on track: BreakfastTrack) -> Bool {
+        if surface == .ruler { return abs(velocity.normalized.x) > 0.97 }
+        guard let zone = track.elevationZones.first(where: { $0.contains(position) }),
+              zone.startHeight != zone.endHeight || zone.id == GarageLayout.bridgeDeck.id else { return false }
+        return abs(velocity.normalized.rotated(by: -zone.rotation).x) > 0.97
+    }
+
+    private func follows(_ other: RacerState, on track: BreakfastTrack) -> Bool {
+        guard other.progress > progress, other.runningAtSpeed, other.jumpTime == 0, other.jumpHeight == 0 else { return false }
+        let offset = other.position - position
+        let forward = other.velocity.normalized
+        let side = TMVector(x: -forward.y, y: forward.x)
+        // Cars are about 60 units long and 36 wide. Stay one to three lengths behind.
+        return (60...180).contains(offset.dot(forward)) && abs(offset.dot(side)) < 30 &&
+            velocity.normalized.dot(forward) > 0.90 &&
+            abs(track.elevation(at: position) - track.elevation(at: other.position)) < 45
+    }
+
     public internal(set) var jumpHeight: Double = 0
     public internal(set) var progress: Double = 0
     public var completedLaps: Int { lapProgress.completedLaps }

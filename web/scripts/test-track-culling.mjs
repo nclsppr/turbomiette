@@ -681,7 +681,7 @@ console.log('Six packed tracks, static traversal, instanced bounds, viewport edg
 let seed=127;
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const paths=Array.from({length:192},()=>({
-  x:random()*36-4, y:random()*10, z:4-random()*30, radius:.013+.018*random(), phase:random()*Math.PI*2
+  x:random()*32-2, y:random()*10, z:2-random()*26, radius:.042+.032*random(), phase:random()*Math.PI*2
 }));
 function winter() {
   const root=new T.Group();
@@ -694,7 +694,7 @@ const sphere=new T.Sphere(), fullFrame=new T.Matrix4(), packedFrame=new T.Matrix
 let candidates=0, submitted=0;
 for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-polaire']) {
   let time=0, windshield;
-  const all=winter(), view=winter(), buffer=view.snow.instanceMatrix;
+  const all=winter(), view=winter(), phone=winter(), buffer=view.snow.instanceMatrix;
   const pilot=new CockpitCamera(72,aspect,.015,90), overhead=new OverviewCamera();
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:'christmas-garden',driver:'baron',seed:42,
@@ -713,11 +713,12 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     const eye=inside?c.eye:null;
     all.step(dt,false,false,eye);
     view.step(dt,false,false,eye,camera);
+    phone.step(dt,false,true,eye,camera);
     const frustum=volume(camera);
     time+=dt;
     if(dt) windshield=eye; // Frozen during a paused change of camera.
     assert.equal(all.snow.count,paths.length);
-    let packed=0;
+    let packed=0, light=0;
     for(let i=0;i<all.snow.count;i++) {
       all.snow.getMatrixAt(i,fullFrame);
       const p=paths[i], r=fullFrame.elements[0];
@@ -740,6 +741,7 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
           sphere.radius=r+.00101;
           assert(frustum.intersectsSphere(sphere),'offscreen snow at '+frame+' flake '+i);
           packed++;
+          if(i<96)light++;
           continue;
         }
       }
@@ -748,6 +750,11 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     }
     assert.equal(packed,view.snow.count);
     assert.equal(view.snow.visible,packed>0);
+    // A narrow cockpit can point away from all 96 mobile flakes. Every
+    // flake that does enter the frame must follow the same path on mobile.
+    assert.equal(phone.snow.visible,light>0);
+    assert.equal(phone.snow.count,light);
+    assert.deepEqual(phone.snow.instanceMatrix.array.subarray(0,light*16),buffer.array.subarray(0,light*16));
     if(packed)assert.deepEqual(buffer.updateRanges,[{start:0,count:packed*16}]);
     if(frame%3)buffer.clearUpdateRanges(); // also simulate a skipped upload
     candidates+=all.snow.count;
@@ -765,8 +772,8 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
   assert(view.snow.visible && buffer.version===version+1);
   view.step(0,true,false,null,pilot);
   assert(!view.snow.visible && buffer.version===version+1);
-  view.step(1/60,false,true,null,pilot);
-  assert(!view.snow.visible && buffer.version===version+1);
+  view.step(1/60,false,true,null);
+  assert(view.snow.visible && view.snow.count===96 && buffer.version===version+2);
 }
 assert(submitted>0 && submitted<candidates/2);
 console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes');

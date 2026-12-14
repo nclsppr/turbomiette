@@ -23,7 +23,7 @@ Les grilles de départ montrent le championnat à gauche et les tours libres à 
 
 Le départ et la sauvegarde du fantôme fonctionnent sur l’appareil. Au départ d’une course connectée, le jeu demande un ticket. Tu peux choisir de publier ce chrono après l’arrivée. En cas de coupure, la demande est conservée et réessayée à la reconnexion, y compris si tu quittes le jeu. Le ticket reste valable sept jours. Une course commencée hors ligne compte pour ton record local. Hors connexion, la date indique quand le tableau en mémoire a été consulté pour la dernière fois.
 
-À Boucan au garage, la roue de secours couchée et les pots de peinture utilisent désormais des collisions rondes. Les anciens chronos du garage restent séparés en version 2. Les nouvelles courses y utilisent la version 3. Les cinq autres circuits conservent leurs records en version 2.
+L’adhérence a changé sur les six circuits. Ton ancien record local reste visible à l’arrivée sous « Anciennes règles ». Tu repars avec un nouveau fantôme dès ta première arrivée. Le classement et les défis comparent uniquement les chronos obtenus avec les mêmes règles.
 
 ## Franchir l’arrivée
 
@@ -72,7 +72,17 @@ Les voitures gardent leur taille de miniatures de poche d’une pièce à l’au
 
 ## Commandes
 
-La voiture accélère toute seule. La gauche et la droite se comprennent depuis le siège du pilote. Le frein ralentit, resserre le rayon de braquage et facilite les dérapages. Le turbo augmente la vitesse tant qu’il reste de la charge. Il se recharge entre les poussées. La jauge indique le pourcentage et le seuil de départ. Après épuisement, relâche le bouton et réappuie quand la réserve dépasse 20 %.
+La voiture accélère toute seule. Gauche et droite suivent le point de vue du pilote. Le frein ralentit, resserre le virage et facilite les dérapages.
+
+**Pour recharger, relâche le turbo.** Tu récupères 10,5 points de jauge par seconde. Au-dessus de 20 %, tu peux réappuyer. Si tu vides la réserve, il faut d’abord relâcher le bouton.
+
+**Pour recharger deux fois plus vite**, garde ton élan sans freiner. La jauge indique pourquoi tu gagnes 21 points par seconde.
+
+- **Aspiration ×2** — Suis un autre pilote dans son axe, à une à trois longueurs de voiture. Un fantôme ne donne rien.
+- **Pont ×2** — Traverse une règle, une passerelle ou une rampe dans l’axe.
+- **Saut ×2** — Prends la tartine à bonne vitesse et garde la voiture droite en vol.
+
+Suivre quelqu’un sur un pont donne le même ×2. Les bonus ne se cumulent pas.
 
 Pour gagner jusqu’à **15 % de charge** dans un virage, freine en braquant, maintiens la dérive jusqu’au signal « Relâche le frein », puis relâche et redresse les roues. La voiture doit retrouver rapidement son adhérence. Un choc, une chute, un saut ou un passage sur la glace, le café, l’huile ou la confiture interrompt la manœuvre. Le bouton Turbo permet ensuite de choisir quand dépenser cette réserve.
 
@@ -97,11 +107,13 @@ Les rivaux distancés peuvent accélérer légèrement pour maintenir les échan
 
 | Objet | Effet |
 | --- | --- |
-| Confiture | Réduit la vitesse au sol à environ la moitié. |
-| Café renversé ou huile du garage | Diminue l’adhérence ; la voiture continue de glisser après le braquage. |
-| Tartine | Déclenche un saut si la voiture arrive assez vite. En l’air, elle peut survoler un petit obstacle ou un petit vide. |
-| Règles | Servent de ponts au-dessus de la fente de la table. Les côtés ne sont pas protégés. |
-| Passerelle du garage | Monte progressivement de 4 cm pour franchir une rallonge, puis redescend au sol. |
+| Cuisine | Au départ, continue tout droit. Deux règles côte à côte offrent 12 cm de passage à l’aller comme au retour. Un écart peut toujours te faire tomber. La confiture réduit la vitesse de moitié. Le café glisse. |
+| Tartine | Avec assez d’élan, tu sautes par-dessus un petit obstacle ou un vide. |
+| Chambre | Le tapis freine la voiture, surtout si tu glisses de côté. Réaligne-toi avant la rampe arc-en-ciel. |
+| Garage | Sur l’huile, la voiture continue de glisser et perd de la vitesse si tu la mets en travers. Vise la passerelle au-dessus de la rallonge. |
+| Bac à sable | Le sable freine davantage quand tu dérapes. La planche en bois préserve ton élan. |
+| Sous-bois | Coupe sur la terre ou traverse la nappe bien droit. Les rafales de feuilles indiquent le vent sans pousser la voiture. |
+| Jardin de Noël | Prépare ton virage avant la glace. Tu vas plus vite en ligne droite, mais un gros coup de volant fait glisser et perdre de la vitesse. Les flocons sont décoratifs. |
 | Vaisselle, aliments, jouets, pieds d’établi et objets du garage | Obstacles solides. Les collisions font perdre de l’élan ; on peut rebondir, frotter et se dégager. |
 | Bord de table ou fente sans appui | Chute puis remise en piste, sauf pendant la partie haute d’un saut au-dessus d’un petit vide. |
 

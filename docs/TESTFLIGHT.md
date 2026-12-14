@@ -26,7 +26,7 @@ Le contrôle lit les schémas Release, les profils Game Controller, les dimensio
 
 - Sur le Mac de développement, choisir l’installation de Xcode 27 et installer les plateformes requises. Exécuter `swift test`, puis `scripts/build.sh macos`, `scripts/build.sh ios`, `scripts/build.sh tvos` et `scripts/build.sh tvos-device`. Ces builds Debug utilisent la signature désactivée.
 - Exécuter les [parcours de validation](PHASE-1.md) sur la révision retenue et les essais [Apple TV](APPLE-TV.md) sur boîtier. Regarder l’icône au repos et avec le focus, puis déplacer le jeu au premier rang pour vérifier le visuel Top Shelf. Contrôler le cadrage en HD et 4K.
-- Vérifier les deux coupes jusqu’au podium et reprendre une coupe après fermeture. Vérifier le Grand Prix, les profils locaux, la sauvegarde du fantôme et la mise en attente volontaire d’un résultat sans réseau. Utiliser une base de test pour les envois. Comparer les règles du garage V3 et des cinq autres pistes V2.
+- Vérifier les deux coupes jusqu’au podium et reprendre une coupe après fermeture. Vérifier le Grand Prix, les profils locaux, la sauvegarde du fantôme et la mise en attente volontaire d’un résultat sans réseau. Utiliser une base de test pour les envois. Comparer les [versions des tableaux](APPLE-WEB.md#vérifier-les-classements-et-les-incidents) sur Apple et sur le web.
 - Consigner SHA Git, appareil, version du système, contrôleur, performance, incidents et captures. Une réussite sur simulateur ne suffit pas pour le contrôle final.
 
 ## 3. Archive locale signée sur le Mac de distribution

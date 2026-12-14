@@ -24,10 +24,9 @@ private enum Session {
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
     static let surfaces = SurfaceKind.allCases
-    // Append chassis lift and bank after the ghost angles and drift gains.
-    // Cached clients keep all prior offsets, including the tire contact plane.
+    // Keep prior offsets for cached clients. Recharge bonuses follow all chassis pairs.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 17 + 2 * racers + 4 + 2 * racers }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 17 + 2 * racers + 4 + 3 * racers }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -466,6 +465,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         let chassisIndex = ghostAngles + 4 + 2 * index
         out[chassisIndex] = chassis.lift
         out[chassisIndex + 1] = chassis.bank
+        out[ghostAngles + 4 + 2 * e.racers.count + index] = Double(racer.rechargeBonus.rawValue)
         f[17] = racer.progress
         f[18] = racer.jumpHeight
         let visual = racer.recoveryVisual(at: e.roundTime, reduceMotion: reduceMotion != 0)

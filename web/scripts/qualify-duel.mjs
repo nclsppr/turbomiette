@@ -137,9 +137,12 @@ try {
     try {
       title.classList.add('gained');
       title.textContent='+15 %';
+      panel.classList.add('bonus');
+      label.textContent='Aspiration ×2';
       const a=title.getBoundingClientRect(), b=label.getBoundingClientRect();
       const gainFits=a.width>0 && a.bottom<=b.top && a.right<=track.getBoundingClientRect().left &&
-        title.scrollWidth<=title.clientWidth && width===track.clientWidth;
+        title.scrollWidth<=title.clientWidth && label.scrollWidth<=label.clientWidth && width===track.clientWidth;
+      panel.classList.remove('bonus');
       title.classList.remove('gained');
       title.textContent=initial;
       panel.classList.add('drifting');

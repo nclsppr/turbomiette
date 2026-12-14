@@ -7,13 +7,21 @@ final class TireSurfacesTests: XCTestCase {
         for track in tracks {
             for patch in track.hazards {
                 let forward = TMVector(x: 1, y: 0).rotated(by: patch.rotation)
-                let edge = patch.center + TMVector(x: 0, y: -patch.size.y / 2).rotated(by: patch.rotation)
+                // Contact ends at the painted rim, inside the rectangular texture.
+                let rim: Double
+                switch patch.kind {
+                case .ice: rim = 0.46
+                case .jam, .coffee, .oil: rim = TrackHazard.spillRadius(angle: .pi / 2, oil: patch.kind == .oil)
+                default: rim = 0.5
+                }
+                let edge = patch.center + TMVector(x: 0, y: -patch.size.y * rim).rotated(by: patch.rotation)
                 // Straddle the long edge, then turn around the same rear axle.
                 let a = track.rearTireSurfaces(at: edge + forward * 15.5, forward: forward)
                 let b = track.rearTireSurfaces(at: edge - forward * 15.5, forward: -forward)
                 let expected = SurfaceKind(rawValue: patch.kind.rawValue)
                 XCTAssertEqual(a.left, expected, patch.id)
-                XCTAssertEqual(a.right, patch.kind == .ruler ? nil : track.ground, patch.id)
+                let floor: SurfaceKind = track.id == "unicorn-bedroom" ? .wood : track.ground
+                XCTAssertEqual(a.right, patch.kind == .ruler ? nil : floor, patch.id)
                 XCTAssertEqual(b.left, a.right, patch.id)
                 XCTAssertEqual(b.right, a.left, patch.id)
             }
@@ -33,14 +41,14 @@ final class TireSurfacesTests: XCTestCase {
     func testWheelPivotsDecideWhenTheIceStarts() throws {
         let track = BreakfastTrack.christmasGarden
         let ice = try XCTUnwrap(track.hazards.first { $0.kind == .ice })
-        let start = ice.center - TMVector(x: ice.size.x / 2, y: 0)
+        let start = ice.center - TMVector(x: ice.size.x * 0.46, y: 0)
         let forward = TMVector(x: 1, y: 0)
         let entering = start + forward * 15.4
         XCTAssertEqual(track.surface(at: entering), .ice)
         XCTAssertEqual(track.rearTireSurfaces(at: entering, forward: forward).left, .snow)
         XCTAssertEqual(track.rearTireSurfaces(at: start + forward * 15.6, forward: forward).right, .ice)
 
-        let lowerEdge = ice.center - TMVector(x: 0, y: ice.size.y / 2)
+        let lowerEdge = ice.center - TMVector(x: 0, y: ice.size.y * 0.46)
         XCTAssertEqual(track.rearTireSurfaces(at: lowerEdge - TMVector(x: 0, y: 14.9), forward: forward).left, .snow)
         XCTAssertEqual(track.rearTireSurfaces(at: lowerEdge - TMVector(x: 0, y: 14.7), forward: forward).left, .ice)
     }

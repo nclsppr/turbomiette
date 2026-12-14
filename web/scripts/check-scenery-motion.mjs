@@ -386,8 +386,7 @@ export function checkMotion(root,id,checkClearance) {
   assert.deepEqual(sample(),rest,id+' reduced motion');
 }
 
-// Emission is independent of the physics engine. Once the quality governor
-// drops to the light profile there should be no further buffer writes.
+// Weather must survive the light profile and missing optional scenery.
 const root=new T.Group();
 root.name='winter-edge';
 const motion=sceneryMotion(root,'christmas-garden',false);
@@ -400,12 +399,12 @@ const initial=snow.instanceMatrix.array.slice(), matrix=new T.Matrix4();
 for(let i=0;i<snow.count;i++) {
   snow.getMatrixAt(i,matrix);
   const r=matrix.elements[0], {x,y,z}=new T.Vector3().setFromMatrixPosition(matrix);
-  assert(r>=0 && r<=.031 && x>=-5 && x<=33 && y>=0 && y<=10 && z>=-27 && z<=5);
+  assert(r>=0 && r<=.074 && x>=-3 && x<=31 && y>=0 && y<=10 && z>=-25 && z<=3);
   assert.deepEqual(matrix,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));
 }
 const version=snow.instanceMatrix.version;
 motion(.1,false,true,null);
-assert.ok(!snow.visible && version===snow.instanceMatrix.version);
+assert.ok(snow.visible && snow.count===96 && version+1===snow.instanceMatrix.version);
 motion(.1,false,false,null);
 motion(.1,true,false,null);
 assert.ok(!snow.visible);
@@ -415,6 +414,44 @@ assert.equal(matrix.elements[0],0,'a flake at the windshield fades away');
 motion(.1,true,false,null);
 motion(.1,false,false,[8,.34,-4]);
 assert.deepEqual(snow.instanceMatrix.array,initial,'all scales recover when motion resumes');
-const empty=new T.Group();
-sceneryMotion(empty,'christmas-garden',false)(.1,false,false,null);
-assert.equal(empty.children.length,0);
+for(const [id,budget] of [['forest-picnic',12],['christmas-garden',96]]) {
+  const scene=new T.Group(), update=sceneryMotion(scene,id,true);
+  const [field]=scene.children;
+  assert.equal(scene.children.length,1);
+  assert(field.isInstancedMesh && !field.visible && !field.castShadow);
+  update(.1,false,true);
+  assert(field.visible && field.count===budget);
+  const pose=field.instanceMatrix.array.slice(), revision=field.instanceMatrix.version;
+  update(0,false,true);
+  assert.equal(field.instanceMatrix.version,revision);
+  update(.1,false,true);
+  field.getMatrixAt(0,matrix);
+  if(id==='forest-picnic') {
+    assert(matrix.elements[12]>pose[12],'wind moves leaves east');
+    assert.notEqual(matrix.elements[1],pose[1],'the leaf turns in flight');
+  } else assert(matrix.elements[13]<pose[13],'snow falls');
+  update(0,true,true);
+  assert(!field.visible);
+  update(.1,false,true,pose.subarray(12,15));
+  field.getMatrixAt(0,matrix);
+  assert.equal(matrix.getMaxScaleOnAxis(),0,'no particles on the windshield');
+  if(id==='forest-picnic') {
+    const camera=new T.OrthographicCamera(-16,16,13,-13,.1,80);
+    camera.position.set(14,9,-11+9*Math.tan(Math.PI/12));
+    camera.lookAt(14,0,-11);
+    camera.updateMatrixWorld();
+    // Put both drivers below the first two leaves, including projection
+    // of the leaves' height into the tilted overhead view.
+    const players=[0,1].map(i=>({playerIndex:i,x:100*pose[16*i+12],height:0,
+      y:100*(-pose[16*i+14]+Math.tan(Math.PI/12)*pose[16*i+13])}));
+    update(.1,true,true);
+    update(.1,false,true,null,camera,players);
+    for(const i of [0,1]) {
+      field.getMatrixAt(i,matrix);
+      assert.equal(matrix.getMaxScaleOnAxis(),0,'clear both projected cars');
+    }
+  }
+}
+const dry=new T.Group();
+sceneryMotion(dry,'breakfast',true)(.1,false,true);
+assert.equal(dry.children.length,0);

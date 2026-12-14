@@ -42,7 +42,7 @@ public enum KitchenLayout {
     public static let leafGap = TrackGap(id: "table-seam", center: HouseholdScale.point(x: 1.42, y: tableDepth / 2),
                                          size: HouseholdScale.point(x: 0.10, y: tableDepth))
     public static let rulerLength = 0.30
-    public static let rulerWidth = 0.04
+    public static let rulerWidth = 0.06
     public static let bridgeWidth = rulerWidth * 2
     /// Contact height above the tabletop, matching the visible meshes.
     public static let rulerContactHeight = 0.0048
@@ -76,8 +76,8 @@ extension BreakfastTrack {
                 object("butter", .butter, 0.38, 0.45, 0.11, 0.075, 0.12),
                 object("sugar", .sugar, 1.12, 0.60, 0.022, 0.022, 0.16),
                 object("sugar-two", .sugar, 1.16, 0.63, 0.022, 0.022, -0.13),
-                object("cereal-one", .cereal, 0.77, 0.27, 0.018, 0.018),
-                object("cereal-two", .cereal, 0.81, 0.30, 0.018, 0.018),
+                object("cereal-one", .cereal, 0.77, 0.29, 0.018, 0.018),
+                object("cereal-two", .cereal, 0.81, 0.32, 0.018, 0.018),
                 object("cereal-three", .cereal, 2.16, 0.60, 0.018, 0.018),
                 object("cereal-four", .cereal, 0.27, 0.66, 0.018, 0.018),
                 object("napkin", .napkin, 0.76, 0.65, 0.22, 0.15, -0.10)

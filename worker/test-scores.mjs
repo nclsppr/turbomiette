@@ -21,7 +21,7 @@ const call=(...command)=>local(state,...command);
 const local=(directory,...command)=>execFileSync(cli,[...args,...command,'--config',configFile,...(directory===state?[]:['--persist-to',directory])],{env,cwd:dir,stdio:'pipe',encoding:'utf8',timeout:180000});
 const socket=createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
 const port=socket.address().port;await new Promise(r=>socket.close(r));
-const origin='http://127.0.0.1:'+port, rules=2;
+const origin='http://127.0.0.1:'+port, rules=3, garageRules=4;
 const ownProcessGroup = process.platform !== 'win32';
 let browser,server,logs='';
 try {
@@ -53,6 +53,7 @@ try {
   const health=async()=>fetch(origin+'/api/health').then(async response=>[response.status,await response.json()]);
   let [code,info]=await health();
   assert.equal(code,200);assert.equal(info.ready,true);assert.ok(info.version);
+  assert.equal(info.rules,rules);assert.equal(info.garageRules,garageRules);
   call('d1','execute','turbomiette-scores','--local','--command',"UPDATE d1_migrations SET name='unapplied.sql'");
   [code,info]=await health();assert.equal(code,503);assert.equal(info.ready,false);
   call('d1','execute','turbomiette-scores','--local','--command',"UPDATE d1_migrations SET name='0001_time_trials.sql'");
@@ -60,10 +61,12 @@ try {
   const getBoard=async(difficulty,track='breakfast',version=rules)=> (await fetch(origin+'/api/leaderboard?'+new URLSearchParams({track,difficulty,rules:version}))).json();
   assert.equal((await post('runs',{...base,mode:'houseCup'})).status,400);
   assert.equal((await post('runs',{...base,rules:1})).status,400);
-  assert.equal((await post('runs',{...base,rules:3})).status,400);
-  for (const track of ['breakfast','unicorn-bedroom','sandbox-square','forest-picnic','christmas-garden']) {
-    assert.equal((await getBoard('picnic',track)).rules,2);
-    assert.equal((await fetch(origin+'/api/leaderboard?track='+track+'&difficulty=picnic&rules=3')).status,400);
+  assert.equal((await post('runs',{...base,rules:garageRules})).status,400);
+  const garage='garage-workshop';
+  for (const track of ['breakfast','unicorn-bedroom',garage,'sandbox-square','forest-picnic','christmas-garden']) {
+    const current=track===garage?garageRules:rules;
+    for(let version=2;version<=current;version++) assert.equal((await getBoard('picnic',track,version)).rules,version);
+    assert.equal((await fetch(origin+'/api/leaderboard?track='+track+'&difficulty=picnic&rules='+(current+1))).status,400);
   }
   browser=await chromium.launch({...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),headless:true,args:['--enable-unsafe-swiftshader']});
   const owner=await browser.newContext(), spectator=await browser.newContext();
@@ -84,10 +87,10 @@ try {
   const ticket=await start(a,base), second=await start(a,base), slower=await start(b,base), faster=await start(a,base);
   const tie=await start(a,{...base,driver:'papi'});
   const forest=await start(a,{...base,track:'forest-picnic'});
-  const garage='garage-workshop';
-  const oldGarage=(await (await post('runs',{...base,track:garage})).json()).ticket;
+  const legacyRuns=[{track:'breakfast',rules:2},{track:garage,rules:3}];
+  for (const run of legacyRuns) run.ticket=(await (await post('runs',{...base,...run})).json()).ticket;
   const currentGarage=await start(a,{...base,track:garage});
-  assert.ok(oldGarage && currentGarage);
+  assert.ok(legacyRuns.every(run=>run.ticket) && currentGarage);
   const splits=Array.from({length:12},(_,i)=>(i+1)*2000);
   assert.ok(ticket && second && slower && faster && tie && forest);
   const attempt={rules,ticket,splitsMs:splits,identity:crypto.randomUUID()};
@@ -105,17 +108,19 @@ try {
   await owner.setOffline(true);
   assert.equal(await start(a,base),null);
   const pending=await publish(a,ticket,splits);assert.equal(pending.ok,true);assert.match(pending.messages.at(-1),/attente/);
-  // A pre-upgrade V2 garage result is already queued. It must keep its rules
-  // and player ID when the current build drains both versions on restart.
-  await a.evaluate(({ticket,splitsMs,garage})=>{
+  // Queued results must retain their rules and player ID across the upgrade.
+  await a.evaluate(({legacyRuns,splitsMs})=>{
     const identity=JSON.parse(localStorage.getItem('turbo-online-v2/installation'));
-    localStorage.setItem('turbo-online-v2/pending/'+ticket,JSON.stringify({ticket,identity,splitsMs,rules:2}));
-    localStorage.setItem('turbo-online-v2/board/'+garage+'/picnic',JSON.stringify({track:garage,difficulty:'picnic',entries:[],rules:2}));
-  },{ticket:oldGarage,splitsMs:splits,garage});
+    for (const {ticket,track,rules} of legacyRuns) {
+      localStorage.setItem('turbo-online-v2/pending/'+ticket,JSON.stringify({ticket,identity,splitsMs,rules}));
+      const key='turbo-online-v2/board/'+track+'/picnic'+(rules===2?'':'/v'+rules);
+      localStorage.setItem(key,JSON.stringify({track,difficulty:'picnic',entries:[],rules}));
+    }
+  },{legacyRuns,splitsMs:splits});
   const garageBoard=p=>p.evaluate(async track=>(await import('/client.js')).readBoard(track,'picnic'),garage);
   assert.deepEqual(await garageBoard(a),{board:null,cached:true});
-  assert.equal((await post('results',{...attempt,ticket:oldGarage,rules:3})).status,400);
-  assert.equal((await post('results',{...attempt,ticket:currentGarage,rules:2})).status,400);
+  for (const run of legacyRuns) assert.equal((await post('results',{...attempt,ticket:run.ticket,rules:run.rules+1})).status,400);
+  assert.equal((await post('results',{...attempt,ticket:currentGarage,rules})).status,400);
   const newPending=await publish(a,currentGarage,splits.map(t=>t+1000),garage);
   assert.match(newPending.messages.at(-1),/attente/);
   assert.deepEqual((await getBoard('picnic')).entries,[]);
@@ -124,9 +129,10 @@ try {
   let entries=(await getBoard('picnic')).entries;assert.equal(entries.length,1);assert.equal(entries[0].timeMs,24000);
   assert.equal((await post('results',attempt)).status,409);
   const alias=entries[0].alias;
-  assert.deepEqual((await getBoard('picnic',garage,2)).entries,[{alias,driver:'lola',timeMs:24000}]);
+  for (const run of legacyRuns) assert.deepEqual((await getBoard('picnic',run.track,run.rules)).entries,[{alias,driver:'lola',timeMs:24000}]);
+  assert.deepEqual((await getBoard('picnic',garage,2)).entries,[]);
   const current=await garageBoard(restarted);
-  assert.equal(current.cached,false); assert.equal(current.board.rules,3);
+  assert.equal(current.cached,false); assert.equal(current.board.rules,garageRules);
   assert.deepEqual(current.board.entries,[{alias,driver:'lola',timeMs:25000}]);
   await owner.setOffline(true);
   assert.deepEqual(await garageBoard(restarted),{board:current.board,cached:true});
@@ -160,8 +166,8 @@ try {
   assert.equal(await restarted.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('turbo-online-v2/pending/'))),false);
   // Populate a separate local category for stable ties and the public ten-row boundary.
   call('d1','execute','turbomiette-scores','--local','--command',
-    "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<14) INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT printf('p%02d',i),printf('test%02d',i),'forest-picnic','picnic',2,'lola',40000,15-i FROM n");
-  const bounded=await (await fetch(origin+'/api/leaderboard?track=forest-picnic&difficulty=picnic&rules=2')).json();
+    `WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<14) INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT printf('p%02d',i),printf('test%02d',i),'forest-picnic','picnic',${rules},'lola',40000,15-i FROM n`);
+  const bounded=await getBoard('picnic','forest-picnic');
   assert.equal(bounded.entries.length,10);
   assert.deepEqual(bounded.entries.map(x=>x.alias),Array.from({length:10},(_,i)=>'test'+String(14-i).padStart(2,'0')));
   // A bounded burst exercises the isolated local worker only. This does not
@@ -200,7 +206,7 @@ try {
     await garage.locator('#tracks [data-id="garage-workshop"]').click();
     await garage.locator('#online-board').click();
     const garageTime=await garage.locator('#panel-body ol li').first().textContent();
-    assert.match(garageTime,/0:25[.,]00/); // V3 only, even though V2 is faster.
+    assert.match(garageTime,/0:25[.,]00/); // V4 only, even though V3 is faster.
     await garage.keyboard.press('Escape');
     await garage.locator('#tracks [data-id="forest-picnic"]').click();
     await garage.locator('#online-board').click();
@@ -210,7 +216,7 @@ try {
   }
   if (process.env.APPLE_SCORES_PROBE) {
     call('d1','execute','turbomiette-scores','--local','--command',
-      "INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT player,alias,'sandbox-square','spicy',2,driver,16000,achieved FROM records WHERE track='forest-picnic' AND player LIKE 'p%'");
+      "INSERT INTO records(player,alias,track,difficulty,rules,driver,time_ms,achieved) SELECT player,alias,'sandbox-square','spicy',rules,driver,16000,achieved FROM records WHERE track='forest-picnic' AND player LIKE 'p%'");
     const probe=spawn(process.env.APPLE_SCORES_PROBE,[origin],{stdio:'inherit'});
     const [exitCode]=await once(probe,'exit');
     assert.equal(exitCode,0);
@@ -218,7 +224,8 @@ try {
     assert.equal(shared.entries[0].driver,'malia');
     assert.equal(shared.entries[0].timeMs,12000);
     assert.deepEqual((await getBoard('spicy',garage,2)).entries,[]);
-    assert.deepEqual((await getBoard('spicy',garage,3)).entries,[{alias:shared.entries[0].alias,driver:'papi',timeMs:18000}]);
+    assert.deepEqual((await getBoard('spicy',garage,3)).entries,[]);
+    assert.deepEqual((await getBoard('spicy',garage,garageRules)).entries,[{alias:shared.entries[0].alias,driver:'papi',timeMs:18000}]);
   }
   // Restore an actual SQL export into a fresh, isolated D1, then compare every row.
   const snapshot=join(dir,'snapshot.sql'), restored=join(dir,'restored');
@@ -235,7 +242,7 @@ try {
   const source=contents(state);
   assert.deepEqual(contents(restored),source);
   console.log('D1 local restore verified',source.records.length,'records and',source.tickets.length,'tickets.');
-  console.log('Cloudflare D1 · two browsers, garage V2/V3, replay, best-only, Top 10 receipts, offline restart, cached leaderboard passed.');
+  console.log('Cloudflare D1 · two browsers, garage V2/V3/V4, replay, best-only, Top 10 receipts, offline restart, cached leaderboard passed.');
 } finally {
   if(browser) await browser.close();
   if (server?.pid && server.exitCode === null && server.signalCode === null) {

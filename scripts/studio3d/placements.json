@@ -8,8 +8,8 @@
     {"id":"butter","kind":"butter","x":304,"y":360,"z":0,"width":88,"depth":60,"rotation":0.12,"ellipse":false},
     {"id":"sugar","kind":"sugar","x":896.0000000000001,"y":480,"z":0,"width":17.599999999999998,"depth":17.599999999999998,"rotation":0.16,"ellipse":false},
     {"id":"sugar-two","kind":"sugar","x":927.9999999999999,"y":504,"z":0,"width":17.599999999999998,"depth":17.599999999999998,"rotation":-0.13,"ellipse":false},
-    {"id":"cereal-one","kind":"cereal","x":616,"y":216,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
-    {"id":"cereal-two","kind":"cereal","x":648,"y":240,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"cereal-one","kind":"cereal","x":616,"y":231.99999999999997,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
+    {"id":"cereal-two","kind":"cereal","x":648,"y":256,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
     {"id":"cereal-three","kind":"cereal","x":1728,"y":480,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
     {"id":"cereal-four","kind":"cereal","x":216,"y":528,"z":0,"width":14.399999999999999,"depth":14.399999999999999,"rotation":0,"ellipse":true},
     {"id":"napkin","kind":"napkin","x":608,"y":520,"z":0,"width":176,"depth":120,"rotation":-0.1,"ellipse":false}

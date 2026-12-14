@@ -134,9 +134,13 @@ try {
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
   const places = await page.evaluate(() => [...window.afterFinish]);
   assert.equal(places.length, 1, JSON.stringify(places));
-  assert.equal(places[0], '1ᵉʳ 0:36.27');
-  assert.equal(await page.locator('.race-podium li:first-child .podium-time').textContent(),'0:36.27');
-  assert.equal(await page.locator('#first-hud .gate-reading').textContent(),'arrivé en 36,27 secondes');
+  const winner = page.locator('.race-podium li:first-child');
+  assert.equal(await winner.locator('strong').textContent(), 'Lola Pop');
+  const official = await winner.locator('.podium-time').textContent();
+  assert.match(official, /^0:(\d{2})\.(\d{2})$/);
+  assert.equal(places[0], '1ᵉʳ ' + official);
+  assert.equal(await page.locator('#first-hud .gate-reading').textContent(),
+    'arrivé en ' + official.slice(2).replace('.', ',') + ' secondes');
   assert.equal(await page.locator('#hud-time').getAttribute('aria-hidden'),'true');
   assert.ok(await page.locator('#first-hud .boost-meter').isHidden());
   console.log('Official rank and clock unchanged until the podium', places[0]);

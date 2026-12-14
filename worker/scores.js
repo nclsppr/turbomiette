@@ -1,7 +1,7 @@
 import {transfer,purgeTransfers} from './transfers.js';
 
-const defaultRules = 2;
-const garageRules = 3;
+const defaultRules = 3;
+const garageRules = 4;
 // The receipt and the public board must use identical tie-breaks.
 const podium = 'FROM records WHERE track=? AND difficulty=? AND rules=? ORDER BY time_ms,achieved,player LIMIT 10';
 const lifetime = 7 * 86400_000;
@@ -30,9 +30,9 @@ async function digest(text) {
   return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
 }
 function category(track, difficulty, rules) {
-  // Keep old garage clients and their queued V2 tickets in their own category.
+  // Keep old installations and queued tickets in their original categories.
   return minLap.has(track) && difficulties.has(difficulty) &&
-    (rules === defaultRules || (track === 'garage-workshop' && rules === garageRules));
+    (rules === 2 || rules === defaultRules || (track === 'garage-workshop' && rules === garageRules));
 }
 function plausible(track, splits) {
   if (!Array.isArray(splits) || splits.length !== 12) return false;

@@ -839,9 +839,17 @@ struct RaceScreen: View {
     }
 
     private func gaugeText(for racer: RacerState?, player: Int, percent: Int, state: TurboState) -> TurboGaugeText {
-        TurboGaugeText(player: player, duel: session.engine.racers.contains { $0.playerIndex == 1 },
-                       percent: percent, state: state.label, braking: racer.map { session.brakingNow($0) } ?? false,
-                       driftReady: racer.map { session.driftReady($0) } ?? false, translate: L)
+        let drift = racer.map { session.driftReady($0) } ?? false
+        let showBonus = !session.demo && !drift && (state == .charging || state == .ready)
+        let bonus: String? = switch racer?.rechargeBonus ?? RechargeBonus.none {
+        case .none: nil
+        case .drafting: "Aspiration ×2"
+        case .bridge: "Pont ×2"
+        case .jump: "Saut ×2"
+        }
+        return TurboGaugeText(player: player, duel: session.engine.racers.contains { $0.playerIndex == 1 },
+                              percent: percent, state: state.label, braking: racer.map { session.brakingNow($0) } ?? false,
+                              driftReady: drift, bonus: showBonus ? bonus : nil, translate: L)
     }
 
     private func placeBadge(_ place: RacePlace, size: CGFloat) -> some View {
@@ -923,7 +931,7 @@ struct RaceScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(L("Turbo · " + state.label))
+                        Text(L("Turbo ·") + " " + gauge.status).lineLimit(1).minimumScaleFactor(0.75)
                         Text(verbatim: "\(percent) %").monospacedDigit()
                     }
                     ProgressView(value: racer.boostCharge).tint(color)
@@ -1193,7 +1201,7 @@ struct RaceScreen: View {
         let tint = state == .active ? Palette.cyan : state == .ready ? Palette.mint : Palette.yellow
         return VStack(spacing: 3) {
             HStack(spacing: 2) {
-                Text(L(state.label)).lineLimit(1).minimumScaleFactor(0.65)
+                Text(gauge.status).lineLimit(1).minimumScaleFactor(0.65)
                 Spacer(minLength: 0)
                 Text("\(percent)%").monospacedDigit()
             }.font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white)
@@ -1416,10 +1424,15 @@ struct RaceScreen: View {
                 // directions once, without adding a remote navigation target.
                 let guides = atStart ? [] : pauseGuides
                 let clock = PauseClock(engine: session.engine)
-                if !atStart { pauseGuidance(guides, clock: clock, compact: false).accessibilityHidden(true) }
+                if atStart {
+                    Text(L(TurboGaugeText.help)).font(.caption).frame(maxWidth: 850).multilineTextAlignment(.center)
+                        .accessibilityHidden(true)
+                } else {
+                    pauseGuidance(guides, clock: clock, compact: false).accessibilityHidden(true)
+                }
                 Button(L(atStart ? "AU DÉPART" : "ON REPREND")) { session.setPaused(false) }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
-                    .accessibilityValue(atStart ? "" : ([L("Guidage au volant"), clock?.spoken].compactMap { $0 }
+                    .accessibilityValue(atStart ? L(TurboGaugeText.help) : ([L("Guidage au volant"), clock?.spoken].compactMap { $0 }
                         + guides.map(\.spoken)).joined(separator: ". "))
                     .focused($resumeFocused)
                     .onAppear { resumeFocused = true }

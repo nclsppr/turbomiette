@@ -8,7 +8,7 @@ import {gateStep,gripWarning,makeGateCue,pauseGuide,pauseProgress} from '../src/
 // the displayed bearing to drive back to it, including across both tables.
 const starts = {
   breakfast:[.8,.4], 'unicorn-bedroom':[-.55,0], 'garage-workshop':[.55,.4],
-  'sandbox-square':[-.55,.4], 'forest-picnic':[.55,.4], 'christmas-garden':[.55,.4],
+  'sandbox-square':[-.55,.6], 'forest-picnic':[.55,.4], 'christmas-garden':[.55,.4],
   'seau-express':[.55,0], 'grand-detour':[.55,.4], 'etoile-polaire':[-.55,.8]
 };
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));

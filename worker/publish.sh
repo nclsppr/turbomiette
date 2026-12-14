@@ -32,7 +32,8 @@ check_board() {
 for attempt in {1..30}; do
     if [[ "$(curl -fsS --max-time 8 "$site/revision.txt?release=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
        curl -fsS --max-time 8 "$site/api/health" | jq -e --arg candidate "$candidate" '.ready == true and .version == $candidate' >/dev/null &&
-       check_board breakfast 2 && check_board garage-workshop 2 && check_board garage-workshop 3; then
+       check_board breakfast 2 && check_board breakfast 3 &&
+       check_board garage-workshop 2 && check_board garage-workshop 3 && check_board garage-workshop 4; then
         exit 0
     fi
     sleep 5

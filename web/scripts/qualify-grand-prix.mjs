@@ -10,7 +10,7 @@ import {progressBook} from '../src/progress-book.js';
 const url=new URL(process.argv[2]), output=process.argv[3];
 url.searchParams.set('quality','low');
 url.searchParams.delete('demo');
-url.hash='defi=3.garage-workshop.rita.spicy.44128';
+url.hash='defi=4.garage-workshop.rita.spicy.44128';
 const game=await createEngine(await fetch(new URL('./runtime/race.wasm',url)));
 game.start({driver:'lola',mode:'houseCup',seed:42});
 let state;

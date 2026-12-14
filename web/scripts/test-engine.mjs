@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRaceLap } from '../src/race-lap.js';
 import { makeTurboGauge } from '../src/turbo-gauge.js';
 import { createEngine, supportsDuel } from '../src/engine.js';
+import { rulesFor } from '../src/online-records.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const native = spawnSync(process.env.NATIVE_SWIFT || 'swift', ['run', '-j', '2', '--package-path', root, '-c', 'release', 'RaceBridge', '--replay'], { encoding: 'utf8' });
@@ -13,8 +14,9 @@ const references = native.stdout.trim().split('\n').map(line => JSON.parse(line)
 assert.equal(references.length, 6);
 const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm', import.meta.url)));
 assert.equal(engine.catalog.drivers.length, 8);
-assert.equal(engine.ghostKey('garage-workshop', 'lola', 'picnic'), 'turbo-miette.ghost.v3.garage-workshop.lola.picnic');
-assert.equal(engine.ghostKey('breakfast', 'lola', 'picnic'), 'turbo-miette.ghost.v2.breakfast.lola.picnic');
+for (const {id} of engine.catalog.tracks) {
+  assert.equal(engine.ghostKey(id, 'lola', 'picnic'), `turbo-miette.ghost.v${rulesFor(id)}.${id}.lola.picnic`);
+}
 engine.start({ seed: 42 });
 assert.equal(engine.step(0).difficulty, 'picnic');
 assert.equal(engine.ghostKey('breakfast', 'lola'), engine.ghostKey('breakfast', 'lola', 'picnic'));
@@ -22,7 +24,7 @@ assert.deepEqual(engine.catalog.modes.filter(supportsDuel).sort(), ['championshi
 for (const difficulty of ['espresso', 'spicy']) {
   engine.start({ difficulty, seed: 42 });
   assert.equal(engine.step(0).difficulty, 'spicy');
-  assert.equal(engine.ghostKey('breakfast', 'lola', difficulty), 'turbo-miette.ghost.v2.breakfast.lola.spicy');
+  assert.equal(engine.ghostKey('breakfast', 'lola', difficulty), 'turbo-miette.ghost.v3.breakfast.lola.spicy');
 }
 for (const difficulty of ['unknown', null]) {
   assert.throws(() => engine.start({ difficulty }));
@@ -214,6 +216,28 @@ for (const [track,seat,expected] of [['breakfast',1,15],['unicorn-bedroom',0,13]
     assert.equal(readings.at(-1),'En attente');
     assert.equal(classes.size,0);
   }
+  // Two identical cars start abreast. Let one pull ahead, then tuck in behind it.
+  engine.start({track:'sandbox-square',driver:'rita',secondDriver:'rita',seed:42});
+  const drive=(dt,follower,leader={})=>engine.step(dt,seat?{...leader,second:follower}:{...follower,second:leader});
+  for(let i=0;i<20;i++) drive(.25,{boost:i<16},{boost:i<19});
+  for(const turn of [.65,.65,-.65,-.65]) drive(.15,{steering:seat?-turn:turn});
+  const pack=drive(.15,{});
+  assert.equal(pack.racers[1-seat].rechargeBonus,undefined);
+  const following=pack.racers[seat];
+  feedback(pack,following);
+  assert.equal(status.textContent,'Aspiration ×2');
+  // The slipstream can stop between two whole percentage points.
+  const racing={phase:'racing',roundTime:2};
+  feedback(racing,{...following,rechargeBonus:'bridge'});
+  assert.equal(status.textContent,'Pont ×2');
+  feedback(racing,{...following,rechargeBonus:'jump'});
+  assert.equal(status.textContent,'Saut ×2');
+  feedback(racing,{...following,rechargeBonus:undefined});
+  assert.equal(status.textContent,'Prêt');
+  feedback(racing,{...following,turboState:'release'});
+  assert.equal(status.textContent,'Relâcher');
+  feedback(racing,{...following,driftChargeReady:true});
+  assert.equal(status.textContent,'Redresse');
   // Older cached Wasm sends a reward flag without an amount.
   feedback({phase:'racing',roundTime:3},{events:16});
   assert.equal(title.textContent,'+');

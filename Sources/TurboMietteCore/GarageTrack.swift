@@ -54,7 +54,7 @@ extension BreakfastTrack {
     public static let garageWorkshop: BreakfastTrack = {
         func obstacle(_ id: String, _ kind: ObstacleKind, _ x: Double, _ y: Double,
                       _ width: Double, _ depth: Double, rotation: Double = 0,
-                      footprint: TrackObstacle.Footprint = .rectangle) -> TrackObstacle {
+                      footprint: TrackFootprint = .rectangle) -> TrackObstacle {
             TrackObstacle(id: id, kind: kind, center: GarageLayout.scenePoint(x: x, y: y),
                 size: HouseholdScale.point(x: width, y: depth), rotation: rotation + .pi, footprint: footprint)
         }

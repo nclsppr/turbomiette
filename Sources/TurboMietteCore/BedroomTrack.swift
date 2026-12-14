@@ -9,6 +9,9 @@ import Foundation
 /// remain toys while the bed is a complete, usable 90 × 200 cm child's bed.
 public enum UnicornBedroomLayout {
     public static let roomSize = HouseholdScale.point(x: 3.4, y: 3.8)
+    public static let rug = TrackHazard(id: "woven-rug", kind: .cloth,
+        center: HouseholdScale.point(x: 1.7625, y: 1.125), size: HouseholdScale.point(x: 1.50, y: 1.20),
+        footprint: .ellipse)
     public static let wallHeight = HouseholdScale.core(meters: 2.4)
     public static let mattressThickness = HouseholdScale.core(meters: 0.14)
     public static let bedFrameBottom = HouseholdScale.core(meters: 0.28)
@@ -105,7 +108,7 @@ extension BreakfastTrack {
                 (2.65, 0.94), (2.05, 0.59), (1.45, 0.31), (0.92, 0.16), (0.64, 0.10), (0.43, 0.17),
                 (0.40, 0.35), (0.40, 1.00), (0.40, 1.65), (0.43, 1.84)].map { HouseholdScale.point(x: $0.0, y: $0.1) },
         roadWidth: HouseholdScale.core(meters: 0.18),
-        obstacles: UnicornBedroomLayout.obstacles, hazards: [], gaps: [], lapsToFinish: 3,
+        obstacles: UnicornBedroomLayout.obstacles, hazards: [UnicornBedroomLayout.rug], gaps: [], lapsToFinish: 3,
         elevationZones: [UnicornBedroomLayout.bed, UnicornBedroomLayout.downhill, UnicornBedroomLayout.uphill],
         checkpoints: [
             CheckpointGate(center: HouseholdScale.point(x: 2.50, y: 2.25), forward: TMVector(x: 0, y: 1),

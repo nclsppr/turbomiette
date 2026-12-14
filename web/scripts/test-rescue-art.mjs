@@ -25,13 +25,13 @@ const visible = group=>{
 };
 assert.deepEqual(visible(marker),[]);
 
-// Drive straight off the table. Use the actual bridge clock, including the
+// Steer off the rulers for a tenth of a second. Use the actual bridge clock, including the
 // gap with no marker after the fall and the static reduced-motion variant.
 for (const reduced of [false,true]) {
   engine.start({track:'breakfast',driver:'bob',mode:'timeTrial',seed:42});
   const phases = [];
   for (let tick=0; tick<90; tick++) {
-    const racer = engine.step(.1,{},1.6,reduced).racers[0];
+    const racer = engine.step(.1,{steering: tick===50 ? -1 : 0},1.6,reduced).racers[0];
     updateRescue(marker,racer);
     const draws = visible(marker);
     const mark = racer.rescueMark;

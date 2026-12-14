@@ -54,7 +54,7 @@ checkRanks(duel);
 // Prune's garage race also exercises the AI grace period and an unranked DNF.
 const seen=new Set();
 for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola',secondDriver:'lola',seed:1},
-                      {track:'forest-picnic',driver:'papi',secondDriver:'bob',difficulty:'espresso',seed:42},
+                      {track:'forest-picnic',driver:'papi',secondDriver:'malia',difficulty:'espresso',seed:7},
                       {track:'garage-workshop',driver:'prune',seed:1}]) {
   engine.start(config);
   let state = engine.step(0);

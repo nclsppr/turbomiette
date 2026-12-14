@@ -46,7 +46,7 @@ extension BreakfastTrack {
         props: [prop("christmas-fir", .outdoorRound, 2.65, 1.56, 0.23, 0.23),
                 prop("ribbon-parcel", .outdoorBox, 1.44, 1.39, 0.34, 0.25),
                 prop("square-parcel", .outdoorBox, 0.74, 1.26, 0.21, 0.22)],
-        surfaces: [patch("tree-ice", .ice, 2.89, 1.79, 0.30, 0.20)], elevations: [])
+        surfaces: [patch("tree-ice", .ice, 2.89, 1.79, 0.36, 0.25)], elevations: [])
 
     private static func prop(_ id: String, _ kind: ObstacleKind, _ x: Double, _ y: Double,
                              _ width: Double, _ depth: Double) -> TrackObstacle {
