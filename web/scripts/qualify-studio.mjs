@@ -3,15 +3,23 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, realpath, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // node web/scripts/qualify-studio.mjs OUTPUT --race runs the WASM races independently.
 const race=process.argv.includes('--race');
-const output=resolve(process.argv.slice(2).find(arg=>arg!=='--race') || '.build/studio');
-const samples=Number(process.env.STUDIO_SAMPLES || 6);
+// In pose mode, OUTPUT [REFERENCE_DIR] compares the same animation frame.
+// Each sample advances the scenery and wheel effects by one tick.
+const [destination,reference]=process.argv.slice(2).filter(arg=>arg!=='--race');
+const output=resolve(destination || '.build/studio');
+assert.ok(!race || !reference,'Reference images are for fixed poses only');
+const previous=reference && JSON.parse(await readFile(join(reference,'report.json'),'utf8'));
+const samples=Number(process.env.STUDIO_SAMPLES ?? previous?.samples ?? 6);
+assert.ok(Number.isSafeInteger(samples) && samples>0,'Invalid STUDIO_SAMPLES');
+if(previous)assert.equal(samples,previous.samples,'Use the same STUDIO_SAMPLES as the reference');
 await mkdir(output,{recursive:true});
+if(previous)assert.notEqual(await realpath(output),await realpath(reference),'Keep reference images separate');
 const server=await createServer({root:fileURLToPath(new URL('../',import.meta.url)),
   plugins:[{name:'studio',configureServer(vite) {
     vite.middlewares.use('/studio.html',(_req,res)=>{
@@ -122,11 +130,25 @@ async function measurePoses() {
       stages:engine.catalog.season?.stages || []};
   },!!process.env.STUDIO_BASELINE);
   const result={browser:browser.version(),gpu:metrics.gpu,samples,entries:[]};
+  if(previous){
+    assert.equal(result.browser,previous.browser,'Different browsers');
+    assert.equal(result.gpu,previous.gpu,'Different renderers');
+  }
   const measure=async (label,options)=>{
     const row=await page.evaluate(args=>window.measure(args),{samples,...options});
     if(!process.env.STUDIO_BASELINE&&!options.stage)assert.ok(row.triangles<500000 && row.draws<300,label);
     assert.ok(row.draws && row.triangles && row.mode===(options.solo?'cockpit':'overhead'));
-    await page.screenshot({path:join(output,label+'.png')});
+    const png=await page.screenshot({path:join(output,label+'.png')});
+    if(previous){
+      const ref=previous.entries.find(r=>r.id===row.id && r.mode===row.mode &&
+        r.stage===row.stage && r.kit===row.kit && r.map===row.map);
+      assert.ok(ref,'Missing reference for '+label);
+      assert.deepEqual(row.pose,ref.pose,label+' changed racer position');
+      assert.equal(row.elapsed.length,ref.elapsed.length,label+' changed animation frame');
+      const identical=png.equals(await readFile(join(reference,label+'.png')));
+      console.log(label,identical?'identical':'changed','draws Δ',row.draws-ref.draws,
+        'triangles Δ',row.triangles-ref.triangles);
+    }
     result.entries.push(row);
     await writeFile(join(output,'report.json'),JSON.stringify(result,null,2));
     console.log(label,row.draws,row.triangles,row.loadMs,row.firstMs,row.medianMs);

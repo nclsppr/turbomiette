@@ -169,6 +169,57 @@ try {
   assert.ok(await page.locator('#mode').evaluate(b=>b===document.activeElement));
   await page.setViewportSize({width:560,height:320});
   await visiblePortrait('[aria-pressed=true]');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Home');
+  await visiblePortrait(':focus');
+  // A modified arrow must neither move focus nor start native scrolling.
+  assert.ok(await first.evaluate(b=>!b.dispatchEvent(new KeyboardEvent('keydown',{
+    key:'ArrowRight',shiftKey:true,bubbles:true,cancelable:true
+  })) && b===document.activeElement));
+  await page.keyboard.press('Tab');
+  await visiblePortrait('[aria-pressed=true]');
+  await page.keyboard.press('Shift+Tab');
+  await visiblePortrait(':focus[aria-pressed=true]');
+  assert.ok(await last.evaluate(b=>b===document.activeElement));
+
+  // Exercise the game's actual polling loop. Horizontal motion wraps
+  // inside the toolbar, vertical motion returns to the chosen driver.
+  const modeBefore=await page.inputValue('#mode');
+  await page.evaluate(()=>{
+    const pad={axes:[0,0],buttons:[]};
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+  });
+  const pressPad=button=>page.evaluate(async button=>{
+    const pad=navigator.getGamepads()[0];
+    const poll=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    pad.buttons[button]={pressed:true};
+    await poll();
+    pad.buttons=[];
+    await poll();
+  },button);
+  await page.locator('#workshop').focus();
+  await pressPad(13); // down
+  await visiblePortrait(':focus[aria-pressed=true]');
+  await pressPad(15); // right, last to first
+  await visiblePortrait(':focus');
+  assert.ok(await first.evaluate(b=>b===document.activeElement));
+  await pressPad(14); // left, first to last
+  assert.ok(await last.evaluate(b=>b===document.activeElement));
+  await pressPad(15);
+  await pressPad(13);
+  assert.ok(await page.locator('#mode').evaluate(b=>b===document.activeElement));
+  assert.equal(await page.inputValue('#mode'),modeBefore);
+  await visiblePortrait('[aria-pressed=true]');
+  await pressPad(12); // up, no change until confirmed
+  assert.ok(await last.evaluate(b=>b===document.activeElement));
+  await pressPad(15);
+  await pressPad(0);
+  await checkCrew('#vehicle-image',await first.getAttribute('data-id'));
+  await pressPad(13);
+  await pressPad(12);
+  await visiblePortrait(':focus[aria-pressed=true]');
+  assert.ok(await first.evaluate(b=>b===document.activeElement));
+  await page.evaluate(()=>{delete navigator.getGamepads;});
   await page.setViewportSize({width:1366,height:850});
   await driverButton(selectedDriver).click();
   for (const {id} of engine.catalog.drivers) {

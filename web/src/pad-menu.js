@@ -31,13 +31,19 @@ export function createPadMenu() {
     if (held) return;
     held=command;
     if (command === 'back') { back(root); return; }
-    const controls = [...root.querySelectorAll('button,select,input,summary')].filter(el =>
+    // Horizontal arrows wrap inside the portrait toolbar. In the rest
+    // of the menu, use its single tab stop to enter or leave the row.
+    const horizontal = command==='left' || command==='right';
+    const active = document.activeElement;
+    const row = horizontal && root.contains(active) && active.closest('[role="toolbar"]');
+    const controls = [...(row || root).querySelectorAll('button,select,input,summary')].filter(el =>
+      (row || !el.matches('[role="toolbar"] [tabindex="-1"]')) &&
       !el.disabled && el.getClientRects().length && (el.tagName==='SUMMARY' || !el.closest('details:not([open])')));
     if (!controls.length) return;
-    const current = controls.indexOf(document.activeElement);
+    const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='left' || command==='up' ? -1 : 1;
-    if (element && (command==='left'||command==='right') && adjust(element,step)) return;
+    if (element && horizontal && adjust(element,step)) return;
     if (element && command==='choose') {
       if (element.tagName==='SELECT') adjust(element,1);
       else element.click();

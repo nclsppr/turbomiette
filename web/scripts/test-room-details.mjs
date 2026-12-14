@@ -368,6 +368,29 @@ workshop.updateMatrixWorld(true);
 // Probe the exported parts in millimetres, with the turn applied by GarageArt.
 const spare=garage.props.find(p=>p.id==='spare-tire');
 const trim=await unpack('garage-details',3,23772);
+// The waving robot is part of the reel. Check its attachment and clear
+// space on the compressed model, including the open poles of the magnet.
+const reel=garage.props.find(p=>p.kind==='cableReel');
+const reelX=reel.x*mm, reelY=reel.y*mm;
+const mascot=trim.filter(p=>Math.abs(p.x-reelX)<155 && Math.abs(p.y-reelY)<155 && p.z>270);
+const atReel=(x,h,d)=>new Vector3(reelX+d,h,-reelY-x).multiplyScalar(.001);
+function fromReel(x,h){
+  const ray=new Raycaster(atReel(x,h,120),new Vector3(-1,0,0),0,.24);
+  const hit=ray.intersectObject(workshop,true)[0];
+  return hit && 120-1000*hit.distance;
+}
+assert(mascot.length>0 && mascot.every(p=>Math.abs(p.x-reelX)<reel.width*mm/2 &&
+  Math.abs(p.y-reelY)<reel.depth*mm/2 && p.z<=477.1),'robot stays over the reel');
+for(const sign of [-1,1]) {
+  const lip=trim.filter(p=>Math.abs(p.x-reelX-22*sign)<.1 &&
+    Math.abs(Math.hypot(p.y-reelY,p.z-257)-12)<.1);
+  assert(lip.length>=12,'collar around the 24 mm handle');
+  assert(Math.abs(fromReel(sign*21,387)-42.6)<.1,'eyes on the visor');
+}
+assert(Math.abs(fromReel(0,301)-27)<.1,'heart on the chest plate');
+assert(fromReel(75,380)>27 && fromReel(101,380)>27 && fromReel(88,380)===undefined,
+  'open magnet with two separate poles');
+
 const fromSpare=p=>Math.hypot(p.x-spare.x*mm,p.y-spare.y*mm);
 const crew=trim.filter(p=>fromSpare(p)<250);
 assert(crew.some(p=>p.z<.15 && fromSpare(p)<80),'overalls touch the floor inside the rim');
@@ -434,4 +457,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, paint tins and both bicycle contact patches passed.');

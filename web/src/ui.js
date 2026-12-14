@@ -241,10 +241,21 @@ function framePortrait(pick) {
 function portraitStop(active) {
   for (const pick of portraits.children) pick.tabIndex=pick===active ? 0 : -1;
 }
+function restorePortrait() {
+  const selected=portraits.querySelector('[aria-pressed=true]');
+  portraitStop(selected);
+  framePortrait(selected);
+}
 function setupPortraits() {
   portraits.setAttribute('role','toolbar');
   portraits.addEventListener('keydown',event=>{
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    // WebKit otherwise scrolls the focused portrait away even after
+    // Enter confirms it. Leave Shift+Tab and other shortcuts untouched.
+    if (event.shiftKey) {
+      if (event.key==='ArrowLeft' || event.key==='ArrowRight') event.preventDefault();
+      return;
+    }
     const pick=event.target;
     let next;
     switch (event.key) {
@@ -261,6 +272,12 @@ function setupPortraits() {
     portraitStop(target);
     // Moving the hit target on pointer-down would cancel the click.
     if (target.matches(':focus-visible')) framePortrait(target);
+  });
+  // Leaving without confirming a portrait restores the current driver.
+  // A tap may blur a button before the browser delivers its click.
+  portraits.addEventListener('focusout',({relatedTarget})=>{
+    if (!relatedTarget || portraits.contains(relatedTarget)) return;
+    restorePortrait();
   });
   // Touch browsers hide their scrollbar until the first swipe.
   function position() {
@@ -282,9 +299,7 @@ function chooseDriver(id) {
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
   markDrivers(portraits,id,config());
-  const selected=portraits.querySelector('[aria-pressed=true]');
-  portraitStop(selected);
-  framePortrait(selected);
+  restorePortrait();
   store('driver', id);
   campaign?.garage(config());
 }

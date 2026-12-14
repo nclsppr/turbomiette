@@ -213,6 +213,37 @@ for (const side of [-1,1]) {
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
 
+// Fill the complete instance buffer using only landings between ticks.
+// A new landing wraps to the first slots. Neither the last slot nor the
+// untouched middle rows should inherit another particle's transform.
+for(const low of [false,true]) {
+  const world=new Scene();
+  const racer={...p,speed:0,boosting:false,drift:0,heading:0,pitch:0,bank:0,
+    rearLeftSurface:'snow',rearRightSurface:'snow'};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,low);
+  const trail=world.getObjectByName('Tire debris');
+  const capacity=low?20:60, stride=low?2:4;
+  const frame=()=>step(sample,{},.001,640,false,false,low);
+  for(let n=0;n<=capacity/stride;n++) {
+    racer.x=100*n;
+    racer.jumpHeight=.1;
+    frame();
+    if(!n) assert.equal(trail.count,0);
+    racer.jumpHeight=0;
+    frame();
+    assert.equal(trail.count,Math.min(capacity,(n+1)*stride));
+    for(let slot=0;slot<trail.count;slot++) {
+      const landing=n*stride===capacity && slot<stride ? n : Math.floor(slot/stride);
+      assert(Math.abs(trail.instanceMatrix.array[16*slot+12]-(landing-.18))<.04);
+    }
+  }
+  step(sample,{},1,640,false,false,low);
+  assert.equal(trail.count,0);
+  const v=trail.instanceMatrix.version;
+  frame();
+  assert.equal(trail.instanceMatrix.version,v,'no matrix upload after expiry');
+}
+
 // Rotate the car away from a fresh launch. The snow keeps tumbling
 // around its original heading and the jet follows the original chassis
 // axis, including its pitch and bank, even when the car leaves the ramp.

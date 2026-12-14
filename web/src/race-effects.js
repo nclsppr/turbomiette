@@ -201,6 +201,10 @@ function wheelDust(scene,state,light) {
   // particles, keeping the same range object after the backend clears it.
   mesh.matrixAutoUpdate = false;
   const matrices=mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
+  // Compose into the packed draw buffer. Cache views once, so each visible
+  // particle needs neither a temporary copy of its 16 floats nor a new view.
+  const slots=Array.from({length:capacity},(_,i)=>
+    matrices.array.subarray(i*matrices.itemSize,(i+1)*matrices.itemSize));
   const live={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
@@ -250,6 +254,7 @@ function wheelDust(scene,state,light) {
       untilEmission=untilEmission<=-1 ? 1 : Math.min(1,untilEmission+1);
       side*=-1;
     }
+    const previous=next;
     for(let i=0;i<axles.length;i++) {
       const p=state.racers[i], axle=axles[i];
       if(state.phase!=='racing' || p.finished || p.falling || p.eliminated || p.rescueLift>0) {
@@ -303,6 +308,9 @@ function wheelDust(scene,state,light) {
         g.tone=plume[side<0?0:1];
       }
     }
+    // Keep sampling the axles even at rest. An empty pool still has to
+    // detect a landing between emission ticks, or a boost in mid-air.
+    if (!mesh.visible && next===previous) { mesh.count=0; return; }
     let count=0, first=limit, last=-1;
     for(let i=0;i<limit;i++) {
       const g=pool[i];
@@ -330,7 +338,8 @@ function wheelDust(scene,state,light) {
         first=Math.min(first,count);
         last=count;
       }
-      mesh.setMatrixAt(count++,matrix.compose(position,g.power ? g.launch : rotation,scale));
+      matrix.elements=slots[count++];
+      matrix.compose(position,g.power ? g.launch : rotation,scale);
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {
