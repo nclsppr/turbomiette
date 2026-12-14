@@ -10,7 +10,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
-| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
+| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -792,6 +792,26 @@ Pour revoir les deux faces des sablés et contrôler les appuis depuis la racine
 node scripts/studio3d/inspect.mjs mielBrun parfums passerelle petitNoir anseMiel longuesOreilles theVert versLeThe goutteOr duoSucre biscuit pourPampy chamallow pourMalia cristaux
 node web/scripts/test-room-details.mjs
 node web/scripts/check-model-uv.mjs
+```
+
+### La poste du sous-bois
+
+La [PR 67](https://github.com/nclsppr/turbomiette/pull/67) a passé le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49285024208), les [courses publiques sur Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49287721373) et le [contre-la-montre sur simulateur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49283186561/job/151630996498). Le [contrôle Safari](https://github.com/nclsppr/turbomiette/actions/runs/49287721328) reste à suivre.
+
+- **Miettes en sous-bois et Le grand détour.** Un [escargot facteur](../scripts/studio3d/snail_post.py) rejoint la boîte rouge sur la rive est. La spirale suit le bombé de sa coquille. Le courrier dépasse de la sacoche. Trois maisons ont pris place sous les champignons de la [lisière](../scripts/studio3d/forest_edge.py). Leurs portes portent une lettre, les étoiles de la casquette ou les cerises du panier. Les 18 chapeaux ont maintenant des lamelles et des pois ajustés aux facettes. Les silhouettes des fleurs et des touffes ont été simplifiées pour tenir dans les deux appels de dessin existants. La lisière passe de 23 893 à 23 878 triangles. Éclairage compris, le circuit occupe 3 998 134 octets pour une limite de 4 Mio.
+- **Contrôle des modèles.** Les premières vues au ras des rondins montraient du jour sous les toits. Les murs montent désormais dans les chapeaux. Le [test du modèle comprimé](../web/scripts/check-model-uv.mjs) contrôle les raccords avec 216 rayons et vérifie les deux lettres, les antennes et le relief des deux tours de la spirale. Les exports Blender répétés donnent les mêmes GLB et USDZ à l’octet près. Les 15 cadrages ci-dessous permettent de revoir les détails.
+- **Chronos en duel.** Après la première arrivée, les deux temps se lisent au centième, même si le second joueur roule encore. La lecture accessible du chronomètre actif reprend les unités de la pause. Au drapeau, le bandeau annonce l’écart du podium entre les joueurs classés. Dans le duel local de la forêt, Prune a gagné en 55,96 s. Le bandeau donne 0,82 s entre Bob et Papi, deuxième et troisième. Les [contrôles de texte](../web/scripts/test-translations.mjs) comparent les écarts anglais et français en Swift et JavaScript. Le [contrôle dans le navigateur](../web/scripts/qualify-duel.mjs) vérifie aussi la mention d’égalité sur 190 pixels utiles par joueur.
+- **Rendu Web.** Les [effets des roues](../web/src/race-effects.js) gardent l’orientation initiale des traînées et le demi-angle de lancement des grains. Sur 145 647 images de simulation, les 1 159 204 matrices de particules comparées localement concordent octet par octet. En qualité complète à 60 Hz, les appels aux sinus et cosinus de ces effets passent de 3 255 221 à 2 381 905. Les [décors mobiles](../web/src/track-culling.js) utilisent un second contrôle de visibilité à leur pose courante, y compris pour les ombres. Sur les [2 160 cadrages](../web/scripts/test-track-culling.mjs), 392 des 1 897 dessins des seuls objets animés ont pu être évités.
+
+Pour chaque moteur logiciel, les 18 captures WebGL 2 et les 18 captures WebGPU totalisent 6 412 appels de dessin contre 6 425 et 12 251 291 triangles contre 12 278 966. Seules les vues de la forêt changent. Les mesures sur matériel Apple et l’écoute avec VoiceOver restent à faire.
+
+```sh
+node scripts/studio3d/inspect.mjs tournee routeDuCourrier promenadePostale marelle panierForet
+node scripts/studio3d/inspect.mjs bureau etoileMauve cerise chapeaux amanites
+node scripts/studio3d/inspect.mjs facteur casquette lettreDuFacteur boite colimacon
+node web/scripts/check-model-uv.mjs
+node web/scripts/test-contact.mjs
+node web/scripts/test-track-culling.mjs
 ```
 
 ## Reproduire les exports
