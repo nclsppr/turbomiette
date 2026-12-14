@@ -292,7 +292,14 @@ dialog:has(.race-podium) #panel-title {
 .crew-gallery .drivers { grid-template-columns:repeat(8,minmax(0,1fr)); gap:clamp(4px,1vw,10px); margin:14px 4px 4px; }
 .crew-gallery .drivers button { height:auto; aspect-ratio:1; border-color:#5072d1; }
 .crew-gallery .drivers button[aria-pressed=true] { outline-color:var(--yellow); border-color:white; }
-#garage .drivers button[aria-pressed=true]:focus-visible,
+/* The pale garage and dark gallery need different focus colours.
+   Keep the solid pink selection inside the keyboard or pad outline. */
+#garage #drivers button:is(:focus-visible,.pad-focus:focus) {
+  outline:3px dashed var(--blue) !important; outline-offset:2px;
+}
+#garage #drivers button[aria-pressed=true]:is(:focus-visible,.pad-focus:focus) {
+  box-shadow:0 0 0 2px #e72487;
+}
 .crew-gallery .drivers button[aria-pressed=true]:focus-visible { outline:3px dashed var(--cyan); outline-offset:2px; border-color:var(--yellow); }
 @media (max-width:484px), (max-height:598px) {
   .crew-gallery .drivers { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;
@@ -458,7 +465,6 @@ dialog:has(.race-podium) #panel-title {
     background:linear-gradient(#4768ba 0 0) var(--thumb-x,0%) bottom / var(--thumb-size,0%) 2px no-repeat;
     mask-image:linear-gradient(90deg,transparent,black 8px,black calc(100% - 8px),transparent);
   }
-  #garage #drivers button:focus-visible { outline:3px dashed var(--blue); outline-offset:2px; }
   #garage #drivers button:enabled:hover { transform:none; }
 }
 /* A long circuit label can stretch the other column. Leave the extra
