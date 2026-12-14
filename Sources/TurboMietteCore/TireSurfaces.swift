@@ -18,7 +18,20 @@ extension BreakfastTrack {
     /// cars. A step of 60 units or more is a drop, not a drivable gradient.
     public func chassisPitch(at point: TMVector, forward: TMVector) -> Double {
         let ahead = forward * 12
-        let rise = elevation(at: point + ahead) - elevation(at: point - ahead)
+        let front = point + ahead, rear = point - ahead
+        let frontZone = elevationZones.reversed().first { $0.contains(front) }
+        let rearZone = elevationZones.reversed().first { $0.contains(rear) }
+        // A probe over the side of a plank sees the ground below. Use the
+        // supporting plane at the centre instead of pitching across that step.
+        // Keep both samples at ramp ends and joins, including the bed ramps.
+        if let zone = frontZone ?? rearZone, frontZone == nil || rearZone == nil {
+            let ground = frontZone == nil ? front : rear
+            let across = (ground - zone.center).rotated(by: -zone.rotation).y
+            if abs(across) > zone.size.y / 2 {
+                return tirePlane(at: point, forward: forward).pitch
+            }
+        }
+        let rise = (frontZone?.elevation(at: front) ?? 0) - (rearZone?.elevation(at: rear) ?? 0)
         return abs(rise) < 60 ? atan2(rise, 24) : 0
     }
 
