@@ -10,7 +10,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 check = runpy.run_path(str(Path(__file__).with_name("check-ios-journey.py")))
 TEST = "testHouseCupRebuildsTheCourseForTheSecondRoom"
@@ -32,7 +32,9 @@ SNAPSHOT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]
     t =   142.62s Find the "resumeButton" Button
     t =   145.26s Requesting snapshot of accessibility hierarchy for app with pid 13637
 UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to determine hittability of "resumeButton" Button: Activation point invalid and no suggested hit points based on element frame"""
-TEST_START = datetime.now() - timedelta(minutes=3)
+# A fixed, unambiguous local time keeps sub-second boundaries deterministic
+# even when the host clock skips or repeats an hour during this test run.
+TEST_START = datetime(2025, 1, 15, 12, 0, 0, 763000)
 RESUME_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
     t =     0.04s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
     t =     1.86s     Launch fr.pieper.turbomiette
@@ -57,6 +59,27 @@ def resume_capture(seconds):
     start = TEST_START.astimezone(timezone.utc)
     return (start + timedelta(seconds=seconds)).strftime("%Y-%m-%d %H:%M:%S.%f %z")
 
+
+LESSON_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["LESSON"]}]' started.
+    t =     0.01s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     2.23s Launch fr.pieper.turbomiette
+    t =    46.81s Tap "tutorialButton" Button
+    t =    67.47s Find the "lessonStep" Any
+    t =    67.61s Checking existence of `"LESSON" StaticText`
+    t =    67.88s Press "Left" Button for 0.2 seconds
+    t =    67.88s     Wait for fr.pieper.turbomiette to idle
+    t =    67.92s     Find the "Left" Button
+    t =    68.14s     Check for interrupting elements affecting "Left" Button
+    t =    68.49s     Synthesize event
+    t =    69.04s     Wait for fr.pieper.turbomiette to idle
+    t =    70.08s Checking `Expect predicate `value == "2"` for object "lessonStep" StaticText`
+    t =    70.08s     Find the "lessonStep" StaticText
+    t =    70.09s     Capturing element debug description
+    t =    70.48s Interface orientation changed to Portrait
+    t =    71.30s Checking `Expect predicate `value == "2"` for object "lessonStep" StaticText`
+    t =    71.31s     Find the "lessonStep" Any
+    t =    71.33s     Capturing element debug description
+UITests.swift:82: error: -[TurboMietteUITests.TurboMietteUITests {check["LESSON"]}] : XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)")"""
 
 CAMERA_WAIT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
     t =     0.05s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
@@ -143,10 +166,56 @@ class JourneyTests(unittest.TestCase):
     def play(self):
         env = {"IOS_RUNTIME": "27.2", "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
                "TEST_NAME": self.test, "GITHUB_SHA": "fixture"}
-        with patch.dict(os.environ, env), patch.object(Path, "home", return_value=Path.cwd()), \
+        # Isolate both the user and system diagnostic roots. An unrelated
+        # report on a shared Mac must not enter a synthetic time window.
+        paths = Mock(return_value=Path("system-reports"))
+        paths.home.return_value = Path.cwd()
+        with patch.dict(os.environ, env), patch.dict(check["collect"].__globals__, {"Path": paths}), \
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_metal_loss_during_left_input_replays_the_whole_lesson(self, _):
+        self.test, self.log, self.app_log = check["LESSON"], LESSON_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(70.2)
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        for command, device in zip(self.attempts, [UDID, FRESH]):
+            self.assertIn(f"platform=iOS Simulator,id={device}", command)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
+        self.assertTrue((check["PROOF"] / "initial" / "diagnostic.json").exists())
+
+    def test_lesson_timeout_requires_one_process_and_a_crash_during_the_gesture(self):
+        match = check["matches_xctest_failure"]
+        for when in [resume_capture(68.49), resume_capture(71.299999)]:
+            self.assertTrue(match(check["LESSON"], LESSON_LOG, 13637, 13637, when))
+        for when in [None, "unknown", resume_capture(68.489999), resume_capture(71.30), resume_capture(75.4)]:
+            self.assertFalse(match(check["LESSON"], LESSON_LOG, 13637, 13637, when))
+        for app in [None, 13638]:
+            self.assertFalse(match(check["LESSON"], LESSON_LOG, 13637, app, resume_capture(70.2)))
+
+    def test_lesson_timeout_requires_exact_poll_and_return_to_portrait(self):
+        for before, after in [('value == "2"', 'value == "3"'), ('Press "Left"', 'Press "Right"'),
+                              ('"tutorialButton"', '"seasonMenu"'), ('"LESSON"', '"CHRONO"'),
+                              ('Synthesize event', 'Tap another button'), ('to Portrait', 'to LandscapeLeft'),
+                              ('XCTWaiterResult(rawValue: 2)', 'XCTWaiterResult(rawValue: 3)'),
+                              ('Find the "lessonStep" Any', 'Terminate fr.pieper.turbomiette:13637'),
+                              ('Capturing element debug description', 'Tap another button'),
+                              ('71.31s     Find the "lessonStep" Any', '71.31s     Find the "lessonStep" StaticText')]:
+            changed = LESSON_LOG.replace(before, after)
+            self.assertNotEqual(changed, LESSON_LOG)
+            self.assertFalse(check["matches_xctest_failure"](check["LESSON"], changed, 13637, 13637,
+                                                             resume_capture(70.2)), before)
+        self.assertFalse(check["matches_xctest_failure"](check["LESSON"], LESSON_LOG+"\nerror: new assertion",
+                                                         13637, 13637, resume_capture(70.2)))
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_stalled_lesson_without_simulator_driver_evidence_remains_fatal(self, _):
+        self.test, self.log, self.app_log = check["LESSON"], LESSON_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(70.2)
+        self.crash["termination"]["namespace"] = "SIGNAL"
+        self.reject()
 
     def test_pass_needs_no_replay(self):
         self.statuses = [0]

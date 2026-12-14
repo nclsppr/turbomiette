@@ -1,5 +1,5 @@
 """Run one complete XCUITest. Only a verified simulator Metal XPC loss permits a second attempt."""
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -19,6 +19,7 @@ PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
+LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
 
 
 def captured_app_pid(directory, camera_log=""):
@@ -95,10 +96,53 @@ def during(events, capture_time, start, stop):
     try:
         origin = datetime.strptime(events[0][1], "Start Test at %Y-%m-%d %H:%M:%S.%f")
         crash = datetime.strptime(capture_time, "%Y-%m-%d %H:%M:%S.%f %z")
-        elapsed = crash.timestamp() - origin.timestamp()
+        # Subtract datetimes before converting to seconds. Subtracting two
+        # epoch floats can move a crash on the excluded boundary inside.
+        elapsed = (crash - origin.astimezone(timezone.utc)).total_seconds()
     except (TypeError, ValueError, OverflowError, OSError):
         return False
     return float(events[start][0]) <= elapsed < float(events[stop][0])
+
+
+def interrupted_lesson(events, capture_time):
+    # A timeout on lessonStep alone could mean the steering stopped working.
+    # Require the actual Left input, polling for step 2 and a return to the
+    # home screen while XCTest keeps looking for the very same step.
+    ops = [op for _, op in events]
+    lifecycle = [op for op in ops if op.startswith(("Launch ", "Terminate "))]
+    if lifecycle != ["Launch fr.pieper.turbomiette"]:
+        return False
+    press = 'Press "Left" Button for 0.2 seconds'
+    if ops.count(press) != 1:
+        return False
+    at = ops.index(press)
+    idle = "Wait for fr.pieper.turbomiette to idle"
+    gesture = ['Find the "lessonStep" Any', 'Checking existence of `"LESSON" StaticText`',
+               press, idle, 'Find the "Left" Button', 'Check for interrupting elements affecting "Left" Button',
+               "Synthesize event", idle]
+    tutorial = 'Tap "tutorialButton" Button'
+    begin = at-2
+    if (begin < 0 or ops[begin:begin+len(gesture)] != gesture or tutorial not in ops[:begin]
+            or ops.index(tutorial) <= ops.index(lifecycle[0])):
+        return False
+
+    check = 'Checking `Expect predicate `value == "2"` for object "lessonStep" StaticText`'
+    portrait = "Interface orientation changed to Portrait"
+    dump = "Capturing element debug description"
+    start = begin+len(gesture)
+    polls = ops[start:]
+    # Immediately after the first check, the display turns to portrait
+    # and the previously typed label disappears from the app hierarchy.
+    first = [check, 'Find the "lessonStep" StaticText', dump, portrait]
+    missing = [check, 'Find the "lessonStep" Any', dump]
+    if polls[:len(first)] != first or not polls[len(first):]:
+        return False
+    rest = polls[len(first):]
+    if rest != missing * (len(rest)//len(missing)):
+        return False
+    # Only from injection of the button press to the first poll after
+    # the rotation. A later crash cannot excuse a stalled lesson.
+    return during(events, capture_time, begin+gesture.index("Synthesize event"), start+len(first))
 
 
 def interrupted_camera_wait(events, capture_time, pid):
@@ -164,6 +208,9 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         return False
     events = [match.groups() for line in lines[start+1:index]
               if (match := re.fullmatch(r"\s*t =\s*(\d+\.\d+)s\s+(.+)", line))]
+    if test == LESSON and message == ('XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") '
+                                      'is not equal to ("XCTWaiterResult(rawValue: 1)")'):
+        return app_pid == pid and interrupted_lesson(events, capture_time)
     if test == CAMERAS and message == "XCTAssertTrue failed - Button is not reachable: resumeButton":
         same_app = app_pid is not None and pid == app_pid
         during_query = interrupted_resume(events, capture_time)
@@ -246,7 +293,7 @@ def journey(udid, build, retry=False):
         return True
     transcript = log.read_text(errors="replace")
     app_pid = None
-    if test in (PROMENADE, CAMERAS):
+    if test in (PROMENADE, CAMERAS, LESSON):
         previous = transcript if test == CAMERAS and "Camera missing after resume" in transcript else ""
         app_pid = captured_app_pid(build / "ui-diagnostics", previous)
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
