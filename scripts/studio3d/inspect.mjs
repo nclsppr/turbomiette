@@ -302,7 +302,22 @@ const firViews = {
   doubleSucre: {track:garden,eye:[25.68,3.96,-7.108],target:[22.99,3.388,-10.399],fov:34},
   polaris: {track:garden,eye:[23.4,11.77,-8.98],target:[21.2,10.24,-12.48],fov:33},
 };
-for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews)]) {
+const kitchenViews = {
+  retrouvailles: {track:'breakfast',eye:[-6.87,2.73,-16.8],target:[-6.87,2.73,-20],fov:37},
+  aimants: {track:'breakfast',eye:[-5.13,3.76,-15.27],target:[-6.25,2.76,-20.32],fov:40},
+  complices: {track:'breakfast',eye:[-6.08,2.21,-17.78],target:[-6.86,2.78,-20],fov:41},
+  biscuitin: {track:'breakfast',eye:[15.3,3.75,-16.87],target:[16.68,2.24,-21.36],fov:37},
+  mie: {track:'breakfast',eye:[16.69,3.11,-17.74],target:[16.62,2.25,-21.32],fov:39},
+  levier: {track:'breakfast',eye:[19.74,3.85,-18.23],target:[16.88,2.13,-21.37],fov:34},
+  tartinette: {track:'breakfast',eye:[18.41,0.29,-8.06],target:[16.8,2.52,-21.46],fov:36},
+  grille: {track:'breakfast',eye:[16,6.84,-20.5],target:[16.57,2.01,-21.51],fov:33},
+  merle: {track:'breakfast',eye:[0.44,6.48,-21.08],target:[0,6.3,-23.96],fov:36},
+  reveil: {track:'breakfast',eye:[-1.6,6.82,-22.13],target:[0.07,6.33,-23.98],fov:41},
+  compagnon: {track:'breakfast',eye:[1.69,5.79,-21.74],target:[0,6.33,-23.99],fov:38},
+  baie: {track:'breakfast',eye:[3.4,7.73,-17.32],target:[2,6.85,-24.24],fov:35},
+  aube: {track:'breakfast',eye:[-1.76,7.21,-15.99],target:[2,8.02,-24.24],fov:43},
+};
+for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
 }

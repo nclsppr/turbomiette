@@ -184,6 +184,9 @@ function checkPaintUV(scene,b,id) {
   const image=doc.bufferViews[doc.images[source].bufferView];
   const width=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+16);
   const height=b.readUInt32BE(28+b.readUInt32LE(12)+(image.byteOffset??0)+20);
+  // A 65th colour would double the atlas dimensions and risk sampling
+  // adjacent swatches once the texture coordinates are quantised.
+  if (id==='kitchen-furniture.glb') assert.ok(width<=64 && height<=64,id+' paint budget');
   const canopies=paintChartCounts[id.slice(0,-4)];
   const helmet=helmetFinish[id.slice(0,-4)];
   const helmetPanels=helmet ? new Uint16Array(16*11) : null;

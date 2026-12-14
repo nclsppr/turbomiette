@@ -157,12 +157,12 @@
     "apple": "5601b08cbc8d1839962e3100bfeaa9750d94aa2da723b01d6a391f095b5c2ad1"
   },
   "kitchen-furniture.glb": {
-    "web": "c988f98d3a7edeee8faa4d68ea28d03afc930382dd8864fa36e4725fdac0c626",
-    "apple": "f8b2036358e05478e14ead71702b68d742c60242990218b7c930be1e1bc7586a",
+    "web": "93b5363a8bc2b96f6a50127fc2936428b8a64873d9636a13115f0d6aea6fb7de",
+    "apple": "2fb4ef229446ca28f9b98646c5ef2dfd507bec93c6a26aae4db87d7b5c796211",
     "pivots": [
       "Body"
     ],
-    "triangles": 23380
+    "triangles": 23321
   },
   "kitchen-walls.glb": {
     "web": "ef28ad619ab00c69c54398cdf68a4fa146ae51603fbdc9f3e6dbb1f4aa307286",
