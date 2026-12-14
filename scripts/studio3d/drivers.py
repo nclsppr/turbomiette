@@ -123,6 +123,7 @@ def finish(filename):
 
 
 def add_coachwork(filename):
+    import bonnet_art
     import coachwork
     import coupes
     import open_cars
@@ -138,6 +139,7 @@ def add_coachwork(filename):
         coupes.build(filename)
     else:
         utility_cars.build(filename)
+    bonnet_art.build(filename)
     bpy.context.view_layer.update()
     coachwork.check_wheels(filename, set(bpy.context.scene.objects) - existing)
 

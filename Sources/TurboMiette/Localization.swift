@@ -45,6 +45,24 @@ struct GameTranslations: Sendable {
     }
 }
 
+/// Keep confirmed duel choices distinct from the portrait being previewed.
+struct GarageSeats {
+    let numbers: [Int]
+
+    init(driver: Int, first: Int, second: Int?) {
+        guard let second else {
+            numbers = []
+            return
+        }
+        numbers = [1, 2].filter { driver == ($0 == 1 ? first : second) }
+    }
+
+    func announcing(_ details: String, translate: (String) -> String) -> String {
+        let players = numbers.map { translate("Joueur \($0)") }
+        return (players + [details]).joined(separator: " · ")
+    }
+}
+
 /// Match the three grid lamps to the clock already used by the race.
 /// Passing neither clock keeps the signal off, including at the podium.
 struct RaceStartSignal {

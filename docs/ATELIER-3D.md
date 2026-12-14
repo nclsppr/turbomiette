@@ -721,6 +721,22 @@ node web/scripts/test-gate-cue.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
+### Les huit équipages sur la grille
+
+- La [PR 63](https://github.com/nclsppr/turbomiette/pull/63) a passé les [contrôles Web](https://github.com/nclsppr/turbomiette/actions/runs/49242971582), les [courses publiques Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49245041769) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49245041668). Les [tests Apple de cette révision](https://github.com/nclsppr/turbomiette/actions/runs/49242971588) attendaient encore un exécuteur. Sur la PR 62, la [relance du simulateur tvOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/49232772787/job/151460394551) a réussi pour les deux caméras. Le blocage au démarrage ne s’est pas reproduit pendant cet essai.
+- Les [motifs des carrosseries](../scripts/studio3d/bonnet_art.py) réutilisent les couleurs des casques. L’étoile de Lola, les flammes de Rita, les bulles de Bob, les éclairs de Prune et la couronne du Baron suivent les capots. Gigi a des damiers sur les quatre ailes et un écrou entre les phares. Les ailes d’aviateur de Papi encadrent le 3 du toit. Devant Malia et Pampy, deux cœurs et deux empreintes se posent sur les plots de la Bricabrac. Les illustrations du menu restent inchangées. Pour inspecter les modèles, ouvrir la loupe puis choisir la vue 3D.
+- Les surfaces s’intègrent au lot émaillé fixe de chaque carrosserie. Deux exports successifs donnent les mêmes huit GLB et huit USDZ octet pour octet. Les GLB gagnent ensemble 8 204 octets. La Bricabrac reste le plus gros équipage avec 17 974 triangles sur 18 000. Le [test du garage](../web/scripts/test-showroom.mjs) lance des rayons sur les pièces montées pour détecter un motif enfoui, un support trop éloigné ou un numéro recouvert. Sur les deux caméras des neuf tracés en WebGL 2 logiciel, on mesure 6 425 appels de rendu cumulés comme sur la PR 63, et 12 379 819 triangles contre 12 372 529.
+- Pour les [roues en qualité complète](../web/src/studio-models.js), les poses des moyeux alimentent directement les matrices d’instances. À modèles constants, les 585 600 matrices comparées sur deux profils concordent octet pour octet. Sur huit équipages en local sous Linux, la médiane de synchronisation des roues passe de 7,73 à 5,27 µs sous Chromium et de 11,67 à 10,33 µs sous WebKit (24 séries alternées de 3 000 poses). Ce microtest ne mesure ni le débit de la course ni les performances d’un appareil Apple.
+- En duel, le garage et la loupe distinguent les deux choix sur un même portrait, y compris dans la description accessible. La sélection active suit le joueur en cours de modification. En solo, les repères disparaissent. Les dix cas français et anglais concordent entre Swift et JavaScript. Le retour anglais → français → anglais a aussi révélé un défaut de cache des traductions Web. Sa correction est couverte par le [test de langue](../web/scripts/qualify-language.mjs). Les essais locaux de grille vont de 320 à 1 280 pixels sous Chromium et WebKit Linux. Le focus télécommande, VoiceOver et le rendu sur appareil restent à valider.
+
+```sh
+node scripts/studio3d/inspect.mjs {malia,gigi,lola,rita,bob,prune,baron,papi}-{grid,paint}
+node web/scripts/test-showroom.mjs
+node web/scripts/test-vehicle-motion.mjs
+node web/scripts/test-translations.mjs --swift
+node web/scripts/qualify-language.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

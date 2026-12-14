@@ -240,12 +240,13 @@ struct TVGarage: View {
         let isDriver = field == .driver || field == .second
         let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 34), count: columns), spacing: 32) {
             ForEach(0..<count, id: \.self) { index in
+                let seats = GarageSeats(driver: index, first: selected, second: isDriver && duo ? secondSelected : nil)
                 Button { choose(field, index: index) } label: {
-                    choiceLabel(field, index: index, chosen: current == index)
+                    choiceLabel(field, index: index, chosen: current == index, seats: seats)
                 }
                 .buttonStyle(.card)
                 .focused($focus, equals: .choice(index))
-                .accessibilityValue(isDriver ? Driver.roster[index].garageAnnouncement
+                .accessibilityValue(isDriver ? seats.announcing(Driver.roster[index].garageAnnouncement, translate: L)
                                     : field == .track ? L(tracks[index].artworkDescription) : "")
                 .accessibilityAddTraits(current == index ? .isSelected : [])
             }
@@ -280,7 +281,7 @@ struct TVGarage: View {
         }
     }
 
-    private func choiceLabel(_ field: Editor, index: Int, chosen: Bool) -> some View {
+    private func choiceLabel(_ field: Editor, index: Int, chosen: Bool, seats: GarageSeats) -> some View {
         VStack(spacing: 8) {
             if field == .mode {
                 HStack {
@@ -294,6 +295,7 @@ struct TVGarage: View {
                     TrackSelectionArtwork(track: tracks[index]).frame(height: 220).accessibilityHidden(true)
                 } else {
                     DriverAvatar(index: index).frame(maxHeight: 156)
+                        .overlay(alignment: .bottom) { GarageSeatBadges(seats: seats, size: 24) }
                 }
                 HStack {
                     if chosen { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
