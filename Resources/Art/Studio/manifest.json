@@ -33,12 +33,12 @@
     "triangles": 14250
   },
   "bedroom-details.glb": {
-    "web": "abb9ac55fda5de581f4369fec5b992be8f751d0e01667d4659df52025f6803b3",
-    "apple": "86032ffd281b4c9f7d14d4e6ba2b7964cacc79e8974d743332e8fb627248db86",
+    "web": "c67cf39c468c109a6cfa2f7a405e767be8a4b143fd90d045e18756489a196a9c",
+    "apple": "68d4416fa4dc8455cc2a1800c45997249b97e7d392d37d51e690b5b67aa431c6",
     "pivots": [
       "Body"
     ],
-    "triangles": 23290
+    "triangles": 22835
   },
   "bedroom-walls.glb": {
     "web": "be3cde3762307b3c2684f6a08f29382d621d8a4c437d2eb71206f613e9cd27e8",

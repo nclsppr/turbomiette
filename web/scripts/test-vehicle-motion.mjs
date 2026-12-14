@@ -19,6 +19,52 @@ cacheRigidTransforms(new Group().add(manual, animated), new Set());
 assert.equal(target.matrixAutoUpdate, true);
 assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(1,2,3));
 
+// Check that each hub keeps its authored orientation when sharing a rotation.
+// Interleave both axles and give the last model a reversed mounting on one side.
+{
+  const x = new Vector3(1,0,0), y = new Vector3(0,1,0), z = new Vector3(0,0,1);
+  const grid = [0,1,2,3].map(i => ({
+    wheels: [0,1,2,3].map(j => ({
+      node: new Group(), front: j%2 === 0,
+      rest: new Quaternion().setFromAxisAngle(x, i===3 && j>=2 ? -1.4 : 1.4)
+    })),
+    heads: [], suspension: new Group(), previousHeading: 0, wheelAngle: .1*i,
+    steering: 0, roll: 0, tilt: 0, compression: -.021
+  }));
+  const exp = Math.exp, multiply = Quaternion.prototype.multiplyQuaternions;
+  let compression = -.021;
+  for (const dt of [1/60,1/60,0,1/30,.25,1/90]) {
+    const elapsed = Math.min(dt,.1);
+    compression *= exp(-elapsed * 11);
+    let decays = 0, products = 0;
+    try {
+      Math.exp = v => { decays++; return exp(v); };
+      Quaternion.prototype.multiplyQuaternions = function(a,b) {
+        products++;
+        return multiply.call(this,a,b);
+      };
+      for (const [i,model] of grid.entries()) {
+        updateVehicleMotion(model,{heading:.17*i, speed:125+i*5, jumpHeight:0},dt,false);
+        if (i<3) assert(products<=2*(i+1), 'one spin and one steered pose per model');
+      }
+    } finally {
+      Math.exp = exp;
+      Quaternion.prototype.multiplyQuaternions = multiply;
+    }
+    assert(decays<=4, 'one set of damping factors for the entire grid');
+    for (const model of grid) {
+      assert.equal(model.suspension.position.y,compression,'pause and frame-rate changes');
+      const rotate = new Quaternion().setFromAxisAngle(z,-model.wheelAngle);
+      const steer = new Quaternion().setFromAxisAngle(y,model.steering);
+      for (const {node,front,rest} of model.wheels) {
+        const expected = rotate.clone().multiply(rest);
+        if (front) expected.premultiply(steer);
+        assert(node.quaternion.equals(expected));
+      }
+    }
+  }
+}
+
 // Compare the complete Float32 instance stream to Three's full products.
 // Different poses and scales exercise every column and every hub offset.
 {

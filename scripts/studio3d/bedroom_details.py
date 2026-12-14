@@ -9,6 +9,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring, soft_rectangle as rect
 from dollhouse import Inlay, decorate
+from morning_train import panorama, bookshelf
 
 scene = Set('bedroom-details')
 catalogue = json.loads(Path(__file__).with_name('placements.json').read_text())
@@ -186,7 +187,9 @@ for number,item in enumerate((p for p in props.values() if p['kind']=='toyBlock'
         dots += [(-1,1),(1,-1)]
     color = [plum,lagoon,pink,coral,mint][number-1]
     for i,j in dots:
-        scene.bead(color,side+u*1.1+(i*v+j*Z)*w*.15,(w*.069,w*.069,1.05),7,3,u)
+        # Emboss only the outer cap. Its rim sits in the painted panel.
+        center = side+u*1.1+(i*v+j*Z)*w*.15
+        scene.loft(color,[ring(center,v*w*.069,Z*w*.069,9),[center+u*1.05]])
 
 
 # Sew the face to the actual ellipsoid, keeping the original blue eyes inside
@@ -310,13 +313,17 @@ def window(p,u,n,first,floor,front):
         for row in (-1,1):
             if (first and row<0) or (not first and floor==1):
                 q = p+u*(24*stripe)+Z*(26.5*row)-n*2
-                slab(butter if row==1 else 0xFFA965,q,u,Z,40,44,1.6,1)
+                # The window frame conceals the sides of each warm pane.
+                glass = [q+u*x+Z*z+n*1.6 for x,z in rect(20,22,1,1)]
+                scene.tile(butter if row==1 else 0xFFA965,glass)
     for sign in (-1,1):
         color = blush if first else mint
         # The curtain pulls in at the waist, then opens over the sill.
         path = [p+sign*u*x+Z*z+n*5 for x,z in [(34,48),(36,33),(40,13),(43,-9),(38,-38)]]
         scene.cord(color,path,(9,3.4),6,u)
-        scene.bead(gold,path[3]+n*2,(8,3,3.5),7,4,n)
+        clasp = path[3]+n*2
+        scene.loft(gold,[ring(clasp,u*8,Z*3,7),
+                         ring(clasp+n*2.4,u*5.6,Z*2.1,7),[clasp+n*3.5]])
         if front:
             border(cream,p+sign*u*69+n*(-8),u,Z,24,106,4,1.8)
             slab(plum if first else lagoon,p+sign*u*69-n*10,u,Z,22,101,2,3)
@@ -360,11 +367,13 @@ for front in (True,False):
     corners = [base-X*325,base+X*325,base+Z*162]
     scene.tile(mauve if front else violet,corners if front else corners[::-1])
     q = base+Z*65+n*3
-    circle(plum,q,52,4,n,24)
-    circle(gold,q+n*4,47,3,n,24)
-    circle(cream,q+n*7,41,2,n,24)
+    # The rings share their rims. Avoid two entire discs under the face.
+    outer, inner, dial = [ring(q+n*t,u*r,Z*r,24) for t,r in [(4,48),(7,42),(9,38)]]
+    scene.loft(plum,[ring(q-n,u*52,Z*52,24),outer])
+    scene.loft(gold,[outer,inner])
+    scene.loft(cream,[inner,dial,[q+n*9]])
     for a in angles(12):
-        scene.tile(plum,ring(q+n*10+(u*cos(a)+Z*sin(a))*33,u*2.7,Z*2.7,8))
+        scene.tile(plum,ring(q+n*10+(u*cos(a)+Z*sin(a))*33,u*2.7,Z*2.7,5))
     scene.cord(ink,[q-Z*12-u*19+n*11,q+n*11,q+Z*26+n*11],2.65,7,n)
     scene.bead(coral,q+n*13,(5,5,3),8,4,n)
     for s in (-1,1):
@@ -373,6 +382,13 @@ for front in (True,False):
 
 
 decorate(scene,c)
+
+
+def dome(color, center, a, b, depth, steps, u, v):
+    # Only the visible half of the relief. The rim meets the wood a
+    # little below its surface to close the joint at shallow angles.
+    scene.loft(color,[ring(center-v*h,u*(a*t),Z*(b*t),steps)
+                      for t,h in [(1,-2),(.71,.71*depth)]]+[[center-v*depth]])
 
 
 # Low-relief celestial panels on the existing wardrobe doors. The lower
@@ -404,17 +420,18 @@ for s in (-1,1):
     balloon = q+u*x+Z*z
     for j in (-1,1):
         scene.cord(plum,[balloon+u*j*42-Z*45,balloon+u*j*21-Z*121],2.8,5,u)
-    scene.bead(pink if s<0 else lagoon,balloon,(78,89,13),14,6,n)
-    scene.bead(blush if s<0 else sky,balloon+n*4,(43,88,14),12,6,n)
+    dome(pink if s<0 else lagoon,balloon,78,89,13,14,u,v)
+    dome(blush if s<0 else sky,balloon,43,88,18,14,u,v)
     star(cream,balloon+n*19,u,Z,26)
     slab(0xB97146,balloon-Z*129,u,Z,54,39,7,7)
     scene.cord(gold,[balloon-u*30-Z*111+n*6,balloon+u*30-Z*111+n*6],5,6,n)
     for x,z,sc in [(-87,516,.72),(64,430,.91),(-19,412,.88)]:
         for i in (-1,0,1):
             r = 43 if i==0 else 32
-            scene.bead(white,q+u*(x+i*41*sc)*s+Z*(z+(17 if i==0 else 0)),
-                       (r*sc,r*sc,8),8,4,n)
+            dome(white,q+u*(x+i*41*sc)*s+Z*(z+(17 if i==0 else 0)),r*sc,r*sc,8,8,u,v)
     for z in (957,1076):
         scene.lathe(gold,c+u*s*25+Z*z,[(0,245),(8,245),(7,259),(0,259)],10,n)
 
+panorama(scene)
+bookshelf(scene)
 scene.save()

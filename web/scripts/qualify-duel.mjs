@@ -345,6 +345,52 @@ try {
     new KeyboardEvent('keydown',{code,...keys,bubbles:true,cancelable:true})))));
   assert.deepEqual(errors,[]);
   console.log('Duel · pad ownership, pause, reassignment, keyboard fallback and solo modes passed');
+
+  // A fresh demo drives both seats to the actual result panel. The local gap,
+  // medals and fourth place must all fit above the two fixed actions.
+  url.searchParams.set('demo','1');
+  url.searchParams.set('lang','en');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:560,height:320});
+  await page.goto(url.href);
+  await click('Lola Pop');
+  await page.locator('#mode').selectOption('championship');
+  await click('Toast on the Run');
+  await page.locator('#sound').uncheck();
+  await page.locator('#duel').check();
+  await page.locator('#second-driver').selectOption('papi');
+  for (const seat of [1,2]) await page.locator('#controls-'+seat).selectOption('local');
+  await page.locator('#go').click();
+  const podium=page.locator('#panel[open] .race-podium');
+  await podium.waitFor({timeout:240000});
+  assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'duel-gap');
+  assert.match(await page.locator('#duel-gap').getAttribute('aria-label'),/Player [12] ahead of Player [12]/);
+  await page.evaluate(()=>document.fonts.ready);
+  for (const [width,height] of [[800,400],[640,360],[560,320]]) {
+    await page.setViewportSize({width,height});
+    const shown=await page.locator('#panel-body').evaluate(body=>{
+      const box=body.getBoundingClientRect();
+      const visible=[...body.querySelectorAll('#duel-gap,.race-podium li')].filter(node=>{
+        const rect=node.getBoundingClientRect();
+        return rect.top>=box.top-1 && rect.bottom<=box.bottom+1 && rect.height>0;
+      });
+      return [visible.length,body.scrollWidth<=body.clientWidth,
+        [...document.querySelectorAll('#panel-actions button')].every(button=>
+          button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
+    });
+    assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+  }
+  await snapshot('duel-podium');
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  assert.equal(await page.locator('#panel-body h3 + ol:not(.race-podium) li').count(),4);
+  await podium.focus();
+  assert.ok(await podium.evaluate(list=>document.activeElement===list));
+  assert.ok(await page.locator('#panel-body').evaluate(body=>{
+    body.scrollTop=body.scrollHeight;
+    return body.scrollTop>0 && body.scrollTop+body.clientHeight>=body.scrollHeight-1;
+  }));
+  assert.deepEqual(errors,[]);
+  console.log('Duel · four finishers, local gap, keyboard focus and scrollable standings passed');
 } catch (error) {
   console.error(errors,await page.locator('body').innerText());
   await snapshot('duel-error');
