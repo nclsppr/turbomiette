@@ -9,7 +9,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
-| Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
+| Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
@@ -948,6 +948,24 @@ node web/scripts/test-contact.mjs
 node web/scripts/check-assets.mjs
 node scripts/studio3d/snow.mjs --check
 node scripts/studio3d/inspect.mjs lanterne etoileAmbre houx carpes ballet miroirGivre
+```
+
+### Le pont des petits marins
+
+Le [déploiement de la lanterne](https://github.com/nclsppr/turbomiette/actions/runs/49396334375) et les [courses publiques sous Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49399125485) ont réussi. La validation [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49399125542) et les [contrôles Xcode](https://github.com/nclsppr/turbomiette/actions/runs/49396334325) restent à suivre.
+
+- **Pelle Position et Seau express.** Le [pont](../scripts/studio3d/boardwalk.py) reprend le bleu du seau et les [portraits du baleineau et du roi crabe](../scripts/studio3d/pier_paint.py). Douze lattes traversent les deux pentes. Cinq hublots de chaque côté ferment la coque au ras du sable. Les deux motifs supplémentaires tiennent dans l’atlas de 256 × 256 pixels. La planche d’origine reste en place si le modèle manque. Le [contrôle des sommets décodés](../web/scripts/check-model-uv.mjs) vérifie les douze lattes, les dix hublots et l’emprise de 840 × 360 mm. La bosse culmine toujours à 45 mm sous le décor.
+- **Tangage.** À l’image 1 133 de Seau express (démo de Lola, graine 42, 60 Hz), l’avant du bolide se levait de 34° sur le sable. Une sonde franchissait le flanc du pont. Dans ce cas, le [châssis et le fantôme](../Sources/TurboMietteCore/TireSurfaces.swift) suivent maintenant le plan sous leur centre. Les [tests](../Tests/TurboMietteCoreTests/TireSurfacesTests.swift) couvrent les deux flancs, les raccords et la crête. Sur les neuf démos à 30, 60 et 120 Hz, 123 des 472 396 poses corrigent leur tangage, toutes sur Seau express. Positions, vitesses, hauteurs et classements restent identiques.
+- **Contact des roues.** Sur [Web](../web/src/race-effects.js) et [Apple](../Sources/TurboMiette/RacingVFX.swift), le sable rebondit une fois puis freine. Feuilles, flocons et fibres oscillent perpendiculairement à la direction du bolide au moment de l’envol. Avec le moteur précédent, 226 positions de grains descendaient sous le sable. La garde au sol les corrige à elle seule. Le contrôle local avec le nouveau moteur retrouve zéro passage sous le sol en 478 729 positions sur les deux parcours, à 4, 30, 60, 120 et 144 Hz, en rendu normal et allégé.
+- **Garage Web.** La [manette](../web/src/pad-menu.js) permet de feuilleter les affiches, de zoomer puis de déplacer la carte par tiers de vue. Le contour reste visible sur le cadre après un appui tactile. ○ ou B replie les réglages, comme Échap au clavier. Le [parcours de la collection](../web/scripts/qualify-collection.mjs) vérifie le retour au circuit choisi. En local, 96 parcours complémentaires passent sur Chromium et WebKit Linux en français et en anglais avec une manette simulée.
+
+Deux exports Blender successifs donnent les mêmes octets pour chaque format. Le modèle compte 23 582 triangles sur 23 664 et garde deux matériaux. Les 18 vues de course locales totalisent 6 407 appels de dessin par moteur sur WebGL et WebGPU, comme avant. La géométrie soumise passe de 12 249 812 à 12 253 636 triangles. Les 23 poses fixes totalisent 2 042 appels et 4 102 401 triangles. Les mesures de fluidité sur appareil, le rendu RealityKit, la manette physique et la Siri Remote restent à vérifier.
+
+```sh
+swift test --filter TireSurfacesTests
+node web/scripts/test-contact.mjs
+node web/scripts/check-assets.mjs
+node scripts/studio3d/inspect.mjs pontMarin planches traverseeDuBac hublot duSiegeMarin duSeau
 ```
 
 ## Reproduire les exports
