@@ -40,9 +40,14 @@ function checkClearance(scene,id) {
 // The WebGL convention is X east, Y up, Z south. Use the same footprints
 // as the source script, with 0.05 mm of tolerance for compression.
 function checkSandToys(points) {
-  const castle=[],pail=[],rake=[];
+  const castle=[],pail=[],rake=[],pier=[];
+  const deck=x=>45*(1-Math.abs(x-100)/420);
   for (const p of points) {
-    if (p.x < -300) {
+    if (p.z < -509) {
+      assert.ok(Math.abs(p.x-100)<=420.05 && Math.abs(p.z+690)<=180.05 &&
+        p.y>=-.05 && p.y<=deck(p.x)+1.29,'pier must follow the original wooden hump');
+      pier.push(p);
+    } else if (p.x < -300) {
       assert.ok(Math.abs(p.x+570)<=80.05 && Math.abs(p.z+190)<=90.05 && p.y<=175.45,'castle limits');
       castle.push(p);
     } else if (p.x > 300) {
@@ -54,7 +59,20 @@ function checkSandToys(points) {
       pail.push(p);
     }
   }
-  for (const prop of [castle,pail,rake]) assert.ok(prop.some(p=>p.y<=.05),'sand contact');
+  // Sample both ends of the varnished area across all twelve planks.
+  for (let i=0;i<12;i++) for (const edge of [1,69]) {
+    const x=-320+i*70+edge;
+    for (const z of [-840,-690,-540]) {
+      assert.ok(pier.some(p=>Math.abs(p.x-x)<.05 && Math.abs(p.z-z)<.05 &&
+        Math.abs(p.y-deck(x)-.95)<.05),'missing plank at '+[x,z]);
+    }
+  }
+  for (const side of [-1,1]) for (const x of [-54,23,100,177,254]) {
+    const lip=pier.filter(p=>Math.abs(p.x-x)<10 && Math.abs(p.z+690-side*179.83)<.05);
+    const center=deck(x)*.46;
+    assert.ok(lip.some(p=>p.y>center+5) && lip.some(p=>p.y<center-5),'missing porthole at '+[x,side]);
+  }
+  for (const prop of [castle,pail,rake,pier]) assert.ok(prop.some(p=>p.y<=.05),'sand contact');
   // Exclude the taller pennant at the back, the handle above the paper
   // boat and the old stripe in the middle of the moulded grip.
   assert.ok(castle.some(p=>p.y>137 && Math.abs(p.x+570)<16 && p.z> -202),'crown');
@@ -263,7 +281,7 @@ export const paintChartCounts={
   'park-edge':5,'park-grove':6,'forest-edge':6,'forest-grove':19,
   fir:6,'winter-edge':12,plush:8,'bedroom-details':5,nursery:6,
   garage:6,'garage-details':6,bicycle:5,
-  skates:6,picnic:6,sandbox:4,croissant:6,tartine:6,'breakfast-details':6
+  skates:6,picnic:6,sandbox:6,croissant:6,tartine:6,'breakfast-details':6
 };
 
 // Painted triangle counts per swatch, independent of material/palette order.
@@ -281,7 +299,7 @@ const surfacePaint={
   'tartine.glb': {Soft:[288,396,396,504], Enamel:[192,672]}, // crumb, berry cuts, crust, porcelain and jam
   'skates.glb': {Soft:[432,448,2496], Enamel:[96,160,704]}, // scarf, hands, cuffs / heels, tongues, boots
   'picnic.glb': {Soft:[288,1440], Enamel:[56,320,320,320]}, // bow, bread / flask, three apples
-  'sandbox.glb': {Soft:[128,160,440], Enamel:[80]} // towers, rake, walls and sand / pail
+  'sandbox.glb': {Soft:[24,48,128,160,440], Enamel:[80]} // stamps, pine, towers, rake, walls and sand / pail
 };
 
 // Apply the quantised GLB texture transform before checking every
