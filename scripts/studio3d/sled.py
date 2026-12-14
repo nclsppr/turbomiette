@@ -15,7 +15,7 @@ def at(x, y, height):
 
 def sleigh(p):
     def board(x,y,z,w,d,h,color):
-        profile = [at(x+u,y-v,z) for u,v in soft_rectangle(w/2,d/2,3,2)]
+        profile = [at(x+u,y-v,z) for u,v in soft_rectangle(w/2,d/2,3,1)]
         top = [v+Z*h for v in profile]
         p.loft(color,[profile,top])
         p.tile(color,top)
@@ -40,7 +40,7 @@ def sleigh(p):
         y = 25*i
         board(0,y,66,243-4*i*i,23,10,birch if i%2 else maple)
         for x in (-80,80):
-            p.lathe(oak,at(x,y,76),[(3,0),(3,1),(0,1)],7)
+            p.lathe(oak,at(x,y,76),[(3,0),(0,1)],7)
     p.cord(red,[at(127,y,z) for y,z in
                 [(-50,80),(-42,99),(-29,105),(0,108),(29,105),(42,99),(50,80)]],4,6,X)
     p.lathe(birch,at(127,0,108),[(4,-24),(8,-23),(7,23),(4,24)],10,Y)
@@ -48,9 +48,9 @@ def sleigh(p):
 
 def cocoa_cup(p):
     base = at(-7,60,118)
-    p.lathe(red,base,[(0,0),(21,0),(27,7),(30,50),(26,50),(24,42),(0,42)],18)
+    p.lathe(red,base,[(0,0),(21,0),(27,7),(30,50),(26,50),(24,42)],16)
     p.lathe(cream,base,[(30,44),(31,49),(29,52),(26,51),(25,46)],18)
-    p.lathe(cocoa,base,[(0,45),(26,45),(26,46),(0,46)],18)
+    p.lathe(cocoa,base,[(26,46),(0,46)],16)
     p.cord(red,[base+right*(26+16*sin(t*pi/10))+Z*(25+14*cos(t*pi/10))
                 for t in range(11)],4,6,Y)
     for x,y in [(-9,4),(6,-4)]:
@@ -74,7 +74,7 @@ def bear(p):
         bead(fur,x,29,100,(24,29,34),12,7,Y)
         bead(shadow,x,60,98,(14,9,4),9,4,Y)
         for dx in (-10,0,10):
-            bead(apricot,x+dx,58,111-abs(dx)*.4,(4,4,5),7,4)
+            bead(apricot,x+dx,58,111-abs(dx)*.4,(4,4,5),6,3)
     cocoa_cup(p)
     for sign in (-1,1):
         d = (Y*.82-right*(sign*.59)).normalized()

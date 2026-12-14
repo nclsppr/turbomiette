@@ -120,6 +120,24 @@ CAMERA_WAIT_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERA
     t =   154.94s Collecting debug information to assist test failure triage
 UITests.swift:271: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : XCTAssertTrue failed - Camera missing after resume"""
 
+SEASON_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["SEASON"]}]' started.
+    t =     0.01s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     2.64s     Launch fr.pieper.turbomiette
+    t =   100.35s Added attachment named 'Saison-podium-1'
+    t =   161.33s Added attachment named 'Saison-podium-2'
+    t =   171.14s Checking existence of `"SAISON 3/3" StaticText`
+    t =   171.35s Waiting 240.0s for "playAgainButton" Button to exist
+    t =   224.40s Checking existence of `"playAgainButton" Button`
+    t =   224.65s Checking existence of `"specialRaceResult" Any`
+    t =   224.70s Checking existence of `"newAchievements" Any`
+    t =   225.84s Added attachment named 'Saison-podium-3'
+    t =   225.91s Checking existence of `"La coupe des flocons" StaticText`
+    t =   227.42s Interface orientation changed to Portrait
+    t =   227.63s Checking existence of `"La coupe des flocons" StaticText` (retry 1)
+    t =   228.64s Checking existence of `"La coupe des flocons" StaticText` (retry 2)
+UITests.swift:111: error: -[TurboMietteUITests.TurboMietteUITests {check["SEASON"]}] : XCTAssertTrue failed - Missing final season title"""
+
+
 PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
     t =   0.87s Launch fr.pieper.turbomiette
     t =  22.25s Checking existence of `"COUPE 1/3" StaticText`
@@ -234,6 +252,43 @@ class JourneyTests(unittest.TestCase):
         self.crash["captureTime"] = resume_capture(70.2)
         self.crash["termination"]["namespace"] = "SIGNAL"
         self.reject()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_metal_disconnect_during_final_title_replays_all_three_races(self, _):
+        self.test, self.log, self.app_log = check["SEASON"], SEASON_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(227)
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        self.assertIn(f"platform=iOS Simulator,id={FRESH}", self.attempts[1])
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", self.attempts[1])
+        self.assertTrue((check["PROOF"] / "initial" / "diagnostic.json").exists())
+
+    def test_final_title_requires_same_app_and_time_inside_first_lookup(self):
+        match = check["matches_xctest_failure"]
+        for when in [225.91, 227.629999]:
+            self.assertTrue(match(check["SEASON"], SEASON_LOG, 13637, 13637, resume_capture(when)))
+        for when in [None, resume_capture(225.909999), resume_capture(227.63), resume_capture(228.64)]:
+            self.assertFalse(match(check["SEASON"], SEASON_LOG, 13637, 13637, when))
+        for app in [None, 13638]:
+            self.assertFalse(match(check["SEASON"], SEASON_LOG, 13637, app, resume_capture(227)))
+
+    def test_final_title_rejects_unrelated_queries_or_a_second_launch(self):
+        for old, new in [('Saison-podium-3', 'Saison-podium-2'), ('SAISON 3/3', 'SAISON 2/3'),
+                         ('La coupe des flocons', 'Autre titre'), ('Portrait', 'Landscape Left'),
+                         ('retry 1', 'retry 2'), ('specialRaceResult', 'Launch fr.pieper.turbomiette'),
+                         (' - Missing final season title', ''), ('playAgainButton', 'nextRoundButton'),
+                         ("Added attachment named 'Saison-podium-1'", 'Launch fr.pieper.turbomiette')]:
+            with self.subTest(old=old):
+                self.assertFalse(check["matches_xctest_failure"](
+                    check["SEASON"], SEASON_LOG.replace(old, new, 1), 13637, 13637, resume_capture(227)))
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_missing_final_title_without_driver_evidence_is_fatal(self, _):
+        self.test, self.log, self.app_log = check["SEASON"], SEASON_LOG, APP_LINE
+        self.crash = None
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assertEqual(len(self.attempts), 1)
 
     def test_pass_needs_no_replay(self):
         self.statuses = [0]

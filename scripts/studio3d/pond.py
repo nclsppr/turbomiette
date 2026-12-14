@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, ring
 from skaters import skaters
 from sled import cocoa_stop
+from pond_lantern import lantern
 
 pond = Set('pond')
 rng = Random(201224)
@@ -50,8 +51,8 @@ def boulder(angle, offset, radius, height, color):
     def level(r,z):
         return [p+v*(radius*r)+Z*(height*z+v.y*7) for v in outline]
 
-    pond.loft(color, [level(.72,-.16), level(1,.34), level(.84,.72),
-                      level(.59,.87), [p+Z*(height*.91)]])
+    # The stone ends inside the snow cap. No hidden crown.
+    pond.loft(color, [level(.72,-.16), level(1,.34), level(.84,.72)])
     pond.loft(powder, [level(.78,.68), level(.92,.74), level(.86,.95)])
     pond.loft(snow, [level(.86,.95), level(.53,1.10), [p+Z*(height*1.14)]])
 
@@ -62,11 +63,11 @@ def rushes(angle, number, scale):
         p = foot + polar(angle+tau*i/number)*rng.uniform(11,38)
         height = scale*rng.uniform(136,226)
         axis = (Z + polar(rng.uniform(0,tau))*rng.uniform(.14,.37)).normalized()
-        pond.lathe(0xBC934D, p, [(3,-2),(2.3,height+11),(0,height+13)], steps=5, axis=axis)
+        pond.lathe(0xBC934D, p, [(3,-2),(2.3,height+11),(0,height+13)], steps=4, axis=axis)
         head = p+axis*height
-        pond.lathe(0x7B3D24, head, [(0,-63),(8,-60),(10,-52),(10,-10),(8,-3),(0,0)],
-                   steps=7, axis=axis)
-        pond.bead(snow, head-axis*3, (9,9,7), steps=7, rows=3, axis=axis)
+        pond.lathe(0x7B3D24, head, [(0,-63),(10,-55),(10,-10),(8,-5)],
+                   steps=6, axis=axis)
+        pond.lathe(snow, head, [(8,-5),(10,-2),(7,3),(0,4)], steps=6, axis=axis)
     for i in range(number*3):
         a = rng.uniform(0,tau)
         u,v = polar(a), polar(a+tau/4)
@@ -75,9 +76,9 @@ def rushes(angle, number, scale):
         # Alternate arching and upright blades at the base of each tuft.
         tip = rng.uniform(.47,1.14)
         pond.loft(rng.choice((0x6C7952,0xC5914D,0xDFB562)), [
-            ring(p, u*2, v*4, 4),
-            ring(p+u*(distance*.17)+Z*(height*.56), u*2, v*7, 4),
-            ring(p+u*(distance*.58)+Z*(height*.88), (u-Z)*1.3, v*4, 4),
+            ring(p, u*2, v*4, 3),
+            ring(p+u*(distance*.17)+Z*(height*.56), u*2, v*7, 3),
+            ring(p+u*(distance*.58)+Z*(height*.88), (u-Z)*1.3, v*4, 3),
             [p+u*distance+Z*(height*tip)]])
 
 
@@ -91,6 +92,7 @@ for stone in [(.20,52,61,68,slate), (.33,60,37,48,granite),
     boulder(*stone)
 for tuft in [(.41,2,.81), (.95,4,1.12), (1.47,2,.89), (3.24,2,.61), (5.33,3,.84)]:
     rushes(*tuft)
+lantern(pond)
 cocoa_stop(pond)
 skaters(pond)
 pond.save()

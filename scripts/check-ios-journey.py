@@ -105,6 +105,28 @@ def during(events, capture_time, start, stop):
     return float(events[start][0]) <= elapsed < float(events[stop][0])
 
 
+def interrupted_season_title(events, capture_time):
+    # A missing title alone is a game failure. Only consider a disconnect
+    # during the first title query after the three captured podiums.
+    ops = [op for _, op in events]
+    launch = "Launch fr.pieper.turbomiette"
+    if [op for op in ops if op.startswith(("Launch ", "Terminate "))] != [launch]:
+        return False
+    milestones = [launch, "Added attachment named 'Saison-podium-1'", "Added attachment named 'Saison-podium-2'",
+                  'Checking existence of `"SAISON 3/3" StaticText`',
+                  'Waiting 240.0s for "playAgainButton" Button to exist']
+    if [op for op in ops if op in milestones] != milestones:
+        return False
+    title = 'Checking existence of `"La coupe des flocons" StaticText`'
+    tail = ['Checking existence of `"playAgainButton" Button`',
+            'Checking existence of `"specialRaceResult" Any`', 'Checking existence of `"newAchievements" Any`',
+            "Added attachment named 'Saison-podium-3'", title, "Interface orientation changed to Portrait",
+            title + " (retry 1)", title + " (retry 2)"]
+    if ops[-len(tail):] != tail or ops.count(title) != 1:
+        return False
+    return during(events, capture_time, -4, -2)
+
+
 def interrupted_lesson(events, capture_time):
     # A timeout on lessonStep alone could mean the steering stopped working.
     # Require the actual Left input, polling for step 2 and a return to the
@@ -209,6 +231,8 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         return False
     events = [match.groups() for line in lines[start+1:index]
               if (match := re.fullmatch(r"\s*t =\s*(\d+\.\d+)s\s+(.+)", line))]
+    if test == SEASON and message == "XCTAssertTrue failed - Missing final season title":
+        return app_pid == pid and interrupted_season_title(events, capture_time)
     if test == LESSON and message == ('XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") '
                                       'is not equal to ("XCTWaiterResult(rawValue: 1)")'):
         return app_pid == pid and interrupted_lesson(events, capture_time)
@@ -334,7 +358,7 @@ def journey(udid, build, retry=False):
         return True
     transcript = log.read_text(errors="replace")
     app_pid = None
-    if test in (PROMENADE, CAMERAS, LESSON):
+    if test in (PROMENADE, CAMERAS, LESSON, SEASON):
         previous = transcript if test == CAMERAS and "Camera missing after resume" in transcript else ""
         app_pid = captured_app_pid(build / "ui-diagnostics", previous)
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)

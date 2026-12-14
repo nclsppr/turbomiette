@@ -113,6 +113,20 @@ import simd
                         "\(context): \(label) allocated/replaced scene entities instead of reusing the pool")
             try inspectTrails(label)
         }
+        let velocity = SIMD3<Float>(-0.5, 0.103, 0.38), life: Float = 0.27
+        func centre(_ t: Float) -> SIMD3<Float> {
+            let distance = life * t * (1 - 0.32 * t)
+            return [velocity.x * distance, 4 * velocity.y * t * (1 - t), velocity.z * distance]
+        }
+        for t: Float in [0.1, 0.5, 0.9] {
+            let drop = RacingVFX.dropletPose(velocity: velocity, life: life, phase: t, stretch: 0.8)
+            let tangent = simd_normalize(centre(t + 0.01) - centre(t - 0.01))
+            try require(simd_dot(drop.rotation.act([0, 1, 0]), tangent) > 0.99999,
+                        "\(context): coffee drop turned away from its trajectory")
+            let s = drop.scale
+            try require(abs(s.x * s.y * s.z - 1) < 0.00001 && (t == 0.5 ? s.y == 1 : s.y > s.x),
+                        "\(context): wrong coffee drop volume or shape")
+        }
         let firstOrigin = SIMD3<Float>(4.25, 0.65, -2.8)
         let firstTint: UInt32 = 0x36E8FF
         effects.burst(at: firstOrigin, tint: firstTint, count: 8, conserveEffects: false)
@@ -164,6 +178,10 @@ import simd
         effects.reset()
         effects.burst(at: economyOrigin, tint: 0xFFE339, count: 100, conserveEffects: true)
         try inspect(origin: economyOrigin, tint: 0xFFE339, count: 20, label: "bounded fresh economy burst")
+        for expected in [20, 20, 6, 0] {
+            effects.update(engine: engine, cars: [:], dt: 0.25, reduceMotion: false, conserveEffects: true)
+            try require(effects.activeParticleCount == expected, "\(context): sparks linger after a stalled frame")
+        }
         effects.reset()
         return ["status": "passed", "freshCount": 8, "reusedCount": 72, "economyCount": 20,
                 "fixedModels": fixedIDs.count, "liveBudgetTransition": true, "zeroDTAndPauseNoUnitMesh": true, "materialTintChecked": true,

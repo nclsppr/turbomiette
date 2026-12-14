@@ -145,6 +145,26 @@ def glazing():
     return png(w, h, pixels, rgba=True)
 
 
+def lantern_light():
+    # Use the existing UVs. Four texels per swatch cover the full range
+    # of baked occlusion without adding a light or splitting the mesh.
+    from pond_lantern import emission
+    assert not foliage and not has_glass
+    colors = [int.from_bytes(bytes(c), 'big') for c in palette]
+    assert emission.keys() <= set(colors)
+    size = side*4
+    rows = [bytearray(1+size*3) for _ in range(size)]
+    for i, color in enumerate(colors):
+        if color in emission:
+            x, y = i%side*4, i//side*4
+            for row in rows[y:y+4]:
+                row[1+x*3:1+x*3+12] = emission[color].to_bytes(3,'big')*4
+    return png(size, size, b''.join(rows))
+
+
+lantern = lantern_light() if name == 'pond' else None
+
+
 def glb():
     binary = bytearray()
     doc = dict(asset=dict(version='2.0', generator='TurboMiette Studio'), scene=0,
@@ -169,6 +189,9 @@ def glb():
         return len(doc['accessors']) - 1
 
     doc['images'] = [dict(bufferView=view(atlas()), mimeType='image/png')]
+    if lantern:
+        doc['images'].append(dict(bufferView=view(lantern), mimeType='image/png'))
+        doc['textures'].append(dict(source=1, sampler=0))
     if has_glass:
         doc['images'].append(dict(bufferView=view(glazing()), mimeType='image/png'))
         doc['samplers'].append(dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
@@ -187,6 +210,8 @@ def glb():
                 info['alphaMode'] = 'BLEND'
             if finish == 'Glow':
                 info.update(emissiveFactor=[1,.94,.76], emissiveTexture=dict(index=0))
+            if lantern and finish == 'Soft':
+                info.update(emissiveFactor=[1,1,1], emissiveTexture=dict(index=1))
             if info not in doc['materials']:
                 doc['materials'].append(info)
             v = batch['vertices']
@@ -221,6 +246,9 @@ def usdz():
     texture = name + '-palette.png'
     (work / texture).write_bytes(atlas())
     images = [work / texture]
+    if lantern:
+        images.append(work / (name + '-light.png'))
+        images[-1].write_bytes(lantern)
     if has_glass:
         images.append(work / (name + '-glass.png'))
         images[-1].write_bytes(glazing())
@@ -262,6 +290,12 @@ def usdz():
             pbr.CreateInput('opacity',t.Float).ConnectToSource(paint.CreateOutput('a', t.Float))
         if kind == 'Glow':
             pbr.CreateInput('emissiveColor',t.Color3f).ConnectToSource(rgb)
+        if lantern and kind == 'Soft':
+            light = shader('Lantern','UsdUVTexture')
+            light.CreateInput('file',t.Asset).Set(Sdf.AssetPath('./'+images[1].name))
+            light.CreateInput('sourceColorSpace',t.Token).Set('sRGB')
+            light.CreateInput('st',t.Float2).ConnectToSource(coords.GetOutput('result'))
+            pbr.CreateInput('emissiveColor',t.Color3f).ConnectToSource(light.CreateOutput('rgb',t.Float3))
         mat.CreateSurfaceOutput().ConnectToSource(pbr.CreateOutput('surface',t.Token))
     for part, pivot in data['nodes'].items():
         UsdGeom.Xform.Define(stage, '/Studio/'+part).AddTranslateOp().Set(tuple(pivot))

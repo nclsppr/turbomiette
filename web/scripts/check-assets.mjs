@@ -94,6 +94,30 @@ function checkPaint(doc,glb,usdz,id) {
   const png=texturePNG(doc,glb,source);
   assert.ok(usdz.includes(png),id+' paint differs on Apple');
   const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+  if(id==='pond'){
+    // One small emission atlas shares the original UVs. Check the decoded
+    // swatches, including dark guard texels around each shade of amber.
+    const [mat]=doc.materials;
+    assert.equal(doc.materials.length,1);
+    assert.deepEqual(mat.emissiveFactor,[1,1,1]);
+    assert.deepEqual(mat.emissiveTexture.extensions,mat.pbrMetallicRoughness.baseColorTexture.extensions);
+    const lamp=doc.textures[mat.emissiveTexture.index];
+    assert.equal(lamp.sampler,sampler);
+    const mask=texturePNG(doc,glb,lamp.source);
+    assert.ok(usdz.includes(mask),'Apple lantern mask differs');
+    const size=mask.readUInt32BE(16);
+    assert.deepEqual([size,mask.readUInt32BE(20)],[width/2,height/2]);
+    const pixels=inflateSync(mask.subarray(41,41+mask.readUInt32BE(33)));
+    const stride=1+size*3;
+    const lit=[];
+    for(let y=0;y<size;y+=4)for(let x=0;x<size;x+=4){
+      const start=y*stride+1+3*x, rgb=pixels.readUIntBE(start,3);
+      for(let j=0;j<4;j++)for(let i=0;i<4;i++)
+        assert.equal(pixels.readUIntBE(start+j*stride+3*i,3),rgb,'emission bleeds between swatches');
+      if(rgb)lit.push(rgb);
+    }
+    assert.deepEqual(lit.sort((a,b)=>a-b),[0xbc2208,0xe54805,0xf8840c,0xffbe30,0xfff4ad]);
+  }
   const charts=paintChartCounts[id];
   assert.deepEqual([width%8,png[24],png[25]],[0,8,2],id);
   assert.equal(width,height,id);
