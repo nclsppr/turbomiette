@@ -317,7 +317,27 @@ const kitchenViews = {
   baie: {track:'breakfast',eye:[3.4,7.73,-17.32],target:[2,6.85,-24.24],fov:35},
   aube: {track:'breakfast',eye:[-1.76,7.21,-15.99],target:[2,8.02,-24.24],fov:43},
 };
-for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews)]) {
+const dollhouseViews = {
+  villa: {track:room,eye:[23.27,4.86,-11.3],target:[20,2.28,-21.57],fov:35},
+  tuile: {track:room,eye:[25.17,6.8,-21.17],target:[20,4.22,-21.56],fov:32},
+  dedans: {track:room,eye:[20,0.29,-19.21],target:[20,0.53,-21.67],fov:53},
+  retour: {track:room,eye:[17.28,2.94,-29.57],target:[20,2.54,-21.65],fov:45},
+  lapereau: {track:room,eye:[15.38,1.86,-21.6],target:[17.61,1.7,-21.6],fov:76},
+  nuit: {track:room,eye:[24.26,1.08,-19.51],target:[22.4,1.4,-21.6],fov:45},
+  conte: {track:room,eye:[15.73,1.71,-23.81],target:[17.6,1.43,-21.62],fov:43},
+  toiture: {track:room,eye:[22.77,8.51,-17],target:[20,3.53,-21.6],fov:38},
+  chatonToit: {track:room,eye:[19.23,2.56,-18.37],target:[18.51,2.46,-20.08],fov:37},
+  goupil: {track:room,eye:[26.1,1.92,-21.6],target:[22.4,1.68,-21.6],fov:49},
+  livreTrain: {track:room,eye:[15.73,3.32,-7.38],target:[14.96,0.83,-9.04],fov:35},
+  arcenciel: {track:room,eye:[18.86,3.76,-26.62],target:[18.56,0.94,-27.76],fov:37},
+  horloge: {track:room,eye:[20.09,4.19,-18.46],target:[20,4.06,-20.11],fov:38},
+  portique: {track:room,eye:[20.57,1.75,-16.36],target:[20,2.16,-20.31],fov:37},
+  poupette: {track:room,eye:[7.47,1.48,-2.64],target:[7.7,1.31,-4.9],fov:43},
+  medaillonLilas: {track:room,eye:[16.56,1.36,-15.97],target:[16.2,1.27,-18],fov:47},
+  pavillon: {track:room,eye:[26.35,5.18,-17.35],target:[20.5,2.32,-21.47],fov:46},
+  minuit: {track:room,eye:[16.78,5.76,-16.03],target:[20.01,4.02,-20.25],fov:23},
+};
+for (const [name,view] of [...Object.entries(beachViews), ...Object.entries(firViews), ...Object.entries(kitchenViews), ...Object.entries(dollhouseViews)]) {
   if (Object.hasOwn(views,name)) throw new Error('Duplicate inspection view '+name);
   views[name]=view;
 }

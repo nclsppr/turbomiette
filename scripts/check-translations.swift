@@ -34,6 +34,13 @@ struct CheckTranslations {
             let language, title, spoken: String
         }
         let finishes: [Finish]
+        struct Duel: Decodable {
+            let rank1, rank2: Int?
+            let time1, time2: Double?
+            let language: String
+            let order, amount, spoken: String?
+        }
+        let duels: [Duel]
         struct Lap: Decodable {
             let number, total: Int
             let free, done, final: Bool
@@ -81,6 +88,13 @@ struct CheckTranslations {
             }
             precondition(signal?.lights == item.lights && signal?.spoken == item.spoken)
         }
+        for item in fixtures.duels {
+            let gap = DuelGap(rank1: item.rank1, time1: item.time1, rank2: item.rank2, time2: item.time2,
+                              language: item.language) {
+                item.language == "en" ? translations.english($0) : $0
+            }
+            precondition(gap?.order == item.order && gap?.amount == item.amount && gap?.spoken == item.spoken)
+        }
         for item in fixtures.finishes {
             let finish = RaceFinish(isDNF: item.isDNF, time: item.seconds, language: item.language) {
                 item.language == "en" ? translations.english($0) : $0
@@ -107,6 +121,6 @@ struct CheckTranslations {
             precondition(gap?.step.rawValue == item.step && gap?.badge == item.badge)
             precondition(gap?.summary == item.summary && gap?.spoken == item.spoken)
         }
-        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.guides.count) pause directions, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
+        print("Apple and web agree on \(fixtures.pairs.count) translations, \(fixtures.starts.count) start signals, \(fixtures.guides.count) pause directions, \(fixtures.duels.count) duel gaps, \(fixtures.finishes.count) finish readings, \(fixtures.laps.count) lap badges, \(fixtures.gauges.count) turbo gauges, \(fixtures.places.count) race places and \(fixtures.gaps.count) time-trial gaps")
     }
 }

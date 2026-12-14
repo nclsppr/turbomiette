@@ -8,7 +8,7 @@ import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
 import {gateMessage,gateStep,pauseGuide} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
-import {raceFinish} from '../src/race-finish.js';
+import {duelGap,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
@@ -64,6 +64,8 @@ const examples = [
   ['Porte 2 oubliée','Gate 2 missed'],
   ['Chapitre 1 · Le minuteur de Rita · 2 objectifs sur 3','Chapter 1 · Rita’s Timer · 2 goals out of 3'],
   ['J2 · Choisis tes commandes','P2 · Select your controls'],
+  ['Joueur 1 · Lola Pop gagne la manche !','Player 1 · Lola Pop wins the round!'],
+  ['Joueur 2 · Lola Pop remporte la coupe !','Player 2 · Lola Pop wins the cup!'],
   ['M · N. Chaque manette rejoint à son tour avec Options ou Menu.',
     'M · N. Each controller joins in turn with Options or Menu.'],
   ['Porte 1 · Reviens','Gate 1 · Go back'],['Porte 2 · Traverse','Gate 2 · Cross'],
@@ -206,6 +208,38 @@ const finishes=[
 });
 assert.equal(raceFinish(false,NaN,'en').time,'—');
 
+// Two local cars may have identical names and sit below the gold medal.
+// A sub-hundredth finish uses official rank even when the clocks match.
+function duelPodium(rank1, time1, rank2, time2) {
+  return {duel:true,racerIDs:['lola','lola-p2','rita','bob'], results:[
+    {id:'rita',rank:1,finishTime:29},
+    {id:'lola-p2',rank:rank2,finishTime:time2},
+    {id:'lola',rank:rank1,finishTime:time1}
+  ]};
+}
+const duels=['fr','en'].flatMap(language=>{
+  const en=language==='en';
+  return [
+    [2,59.999,3,60.001, en?'0.01 s':'0,01 s', en?'Gap of 0.01 seconds':'Écart de 0,01 seconde'],
+    [4,38.75,2,37.75, en?'1.00 s':'1,00 s', en?'Gap of 1.00 second':'Écart de 1,00 seconde'],
+    [2,32.359,4,33.451, en?'1.10 s':'1,10 s', en?'Gap of 1.10 seconds':'Écart de 1,10 seconde'],
+    [3,120,2,31.91, en?'88.09 s':'88,09 s', en?'Gap of 88.09 seconds':'Écart de 88,09 secondes'],
+    [3,32.357,2,32.352, en?'Same hundredth':'Même centième',en?'Same hundredth':'Même centième'],
+    [null,null,2,42],[2,32,null,null],[null,null,null,null],[4,null,3,41],[2,40,3,-1]
+  ].map(([rank1,time1,rank2,time2,amount,gap])=>{
+    const order=rank1<rank2 ? (en?'P1 ahead of P2':'J1 devant J2') : (en?'P2 ahead of P1':'J2 devant J1');
+    const spoken='Duel. '+order.replaceAll(en?'P':'J',en?'Player ':'Joueur ')+'. '+gap+'.';
+    const result=duelGap(duelPodium(rank1,time1,rank2,time2),language);
+    assert.deepEqual(result,amount?{order,amount,spoken}:null);
+    return {rank1,time1,rank2,time2,language,...result};
+  });
+});
+const noComparison=duelPodium(2,31,3,32);
+assert.equal(duelGap({...noComparison,duel:false},'en'),null);
+assert.equal(duelGap({...noComparison,results:noComparison.results.slice(0,2)},'fr'),null);
+noComparison.results[1].isDNF=true;
+assert.equal(duelGap(noComparison,'fr'),null);
+
 // Pausing in either camera must give directions relative to the driver.
 const guides=['fr','en'].flatMap(language=>{
   const en=language==='en';
@@ -297,7 +331,7 @@ if (process.argv.includes('--swift')) {
       join(app,'Localization.swift'),join(root,'scripts/check-translations.swift'),'-o',check
     ],{stdio:'inherit'});
     const examplesFile = join(temp,'fixtures.json');
-    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes,guides}));
+    await writeFile(examplesFile,JSON.stringify({pairs:[...lines,...examples],gaps,places,gauges,laps,starts,finishes,guides,duels}));
     execFileSync(check,[join(app,'Translations.json'),examplesFile],{stdio:'inherit'});
   } finally { await rm(temp,{recursive:true,force:true}); }
 }

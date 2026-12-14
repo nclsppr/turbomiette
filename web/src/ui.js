@@ -1,7 +1,7 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
 import {makeGateCue, pauseGuidance} from './gate-cue.js';
-import {raceFinish, timeText} from './race-finish.js';
+import {duelGap, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -92,7 +92,8 @@ function showPanel(kind, title, content, actions) {
   panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').textContent = title;
   byId('panel-body').replaceChildren(...content);
-  if (byId('pause-guidance')) panel.setAttribute('aria-describedby','pause-guidance');
+  const description=byId('pause-guidance') ?? byId('duel-gap');
+  if (description) panel.setAttribute('aria-describedby',description.id);
   else panel.removeAttribute('aria-describedby');
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
@@ -309,9 +310,10 @@ function populate() {
   changeMode(); byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
-function entrantName(s, id) {
+function entrantName(s, id, compact=false) {
   const index = s.racerIDs.indexOf(id);
-  return (s.duel && (index === 0 || index === 1) ? 'J'+(index+1)+' · ' : '') + driverName(id);
+  if (!s.duel || (index!==0 && index!==1)) return driverName(id);
+  return (compact ? 'J' : 'Joueur ')+(index+1)+' · '+driverName(id);
 }
 function leaderboard(rows) {
   const ol = document.createElement('ol');
@@ -325,11 +327,11 @@ function racePodium(state, circuit) {
   list.setAttribute('aria-label','Classement de ' + circuit);
   for (const result of state.results) {
     const item = document.createElement('li');
-    const name = entrantName(state,result.id);
+    const name = entrantName(state,result.id,true);
     const finish = raceFinish(result.isDNF,result.finishTime,document.documentElement.lang);
     const time = result.isDNF ? finish.title : finish.time;
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
-    item.setAttribute('aria-label', [name, place, result.medalName, finish.spoken].filter(Boolean).join(', '));
+    item.setAttribute('aria-label', [entrantName(state,result.id), place, result.medalName, finish.spoken].filter(Boolean).join(', '));
 
     const prize = document.createElement('span');
     prize.className = 'podium-prize';
@@ -373,7 +375,22 @@ function finish(s) {
       heading.className='victory-lane';
       heading.append(photo);
     }
-    content.push(heading, racePodium(s, circuit));
+    content.push(heading);
+    const gap=duelGap(s,document.documentElement.lang);
+    if (gap) {
+      const strip=document.createElement('div');
+      strip.id='duel-gap';
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label',gap.spoken);
+      for (const [tag,text] of [['b','Duel'],['span',gap.order],['strong',gap.amount]]) {
+        const part=document.createElement(tag);
+        part.setAttribute('aria-hidden','true');
+        part.textContent=text;
+        strip.append(part);
+      }
+      content.push(strip);
+    }
+    content.push(racePodium(s, circuit));
   }
   if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));
   if (trial && s.recordStatus) {

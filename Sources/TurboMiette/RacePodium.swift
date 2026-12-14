@@ -16,6 +16,14 @@ extension RaceMedal {
     }
 }
 
+extension RacerState {
+    /// A character portrait alone cannot distinguish two copies of the same pilot.
+    func podiumName(in racers: [RacerState]) -> String {
+        guard let playerIndex, racers.contains(where: { $0.playerIndex == 1 }) else { return driver.name }
+        return "Joueur \(playerIndex + 1) · " + driver.name
+    }
+}
+
 /// The order here is the finish-line order. Cup points are shown separately.
 struct RacePodium: View {
     let results: [RaceResult]
@@ -31,6 +39,23 @@ struct RacePodium: View {
                 .foregroundStyle(Palette.cyan)
                 .accessibilityAddTraits(.isHeader)
             let duel = racers.contains { $0.playerIndex == 1 }
+            if let gap = DuelGap(results: results, racers: racers) {
+                HStack(spacing: compact ? 5 : 9) {
+                    Text(L("Duel").uppercased()).foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Palette.yellow, in: RoundedRectangle(cornerRadius: 5))
+                    Text(gap.order).foregroundStyle(Palette.paper)
+                    Spacer(minLength: 0)
+                    Text(gap.amount).monospacedDigit().foregroundStyle(Palette.yellow)
+                }
+                .font(.system(compact ? .caption : .subheadline, design: .rounded).bold())
+                .minimumScaleFactor(0.85)
+                .padding(compact ? 5 : 8)
+                .background(Palette.ink, in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(gap.spoken)
+                .accessibilityIdentifier("duelGap")
+            }
             ForEach(results) { result in
                 let medal = result.medal(on: track.id, mode: mode)
                 let player = duel ? racers.first { $0.id == result.racerID }?.playerIndex : nil

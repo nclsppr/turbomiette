@@ -154,13 +154,17 @@ final class TurboMietteUITests: XCTestCase {
         var pending = [try app.snapshot()]
         var identifiers = Set<String>()
         var labels = [String]()
+        var duelSummary = ""
         while let item = pending.popLast() {
+            if item.identifier == "duelGap" { duelSummary = item.label }
             if item.identifier.hasPrefix(prefix) {
                 identifiers.insert(item.identifier)
                 labels.append(item.label)
             }
             pending.append(contentsOf: item.children)
         }
+        XCTAssertTrue(duelSummary.contains("Joueur 1 devant Joueur 2") || duelSummary.contains("Joueur 2 devant Joueur 1"), duelSummary)
+        XCTAssertTrue(duelSummary.contains("Écart de") || duelSummary.contains("Même centième"), duelSummary)
         XCTAssertEqual(labels.count, 4, "Every character must appear in the result.")
         XCTAssertEqual(identifiers.count, 4, "Each racer must have its own result row.")
         return labels

@@ -1351,7 +1351,7 @@ struct RaceScreen: View {
             if session.engine.mode != .championship {
                 SpecialRaceResult(session: session, compact: compact, restart: restart, onExit: { session.stop(); onExit() })
             } else {
-                ResultCelebration(session: session, driver: winner?.driver, isChampion: finished,
+                ResultCelebration(session: session, winner: winner, isChampion: finished,
                               points: winner.map { session.engine.scores[$0.id, default: 0] } ?? 0,
                               round: session.engine.roundNumber, compact: compact,
                               engine: session.engine, availableHeight: availableHeight,

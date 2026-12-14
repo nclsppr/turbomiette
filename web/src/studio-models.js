@@ -72,16 +72,32 @@ function same(a,b) {
   for(let i=0;i<a.length;i++) if(a[i]!==b[i])return false;
   return true;
 }
-function simplifyIndices(source,coords,target,low) {
-  const i=templates.findIndex(t=>t.target===target && same(t.coords,coords) && same(t.source,source));
+function simplifyIndices(source,coords,target,low,work) {
+  const i=templates.findIndex(t=>t.target===target && t.source.constructor===source.constructor &&
+    same(t.coords,coords) && same(t.source,source));
   if(i>=0) {
     const [hit]=templates.splice(i,1);
     templates.unshift(hit);
     return hit.indices;
   }
-  const [indices]=MeshoptSimplifier.simplify(source,coords,3,3*target,low?.007:.002);
-  templates.unshift({source:source.slice(),coords,target,indices});
-  if(templates.length>12)templates.pop();
+
+  // Meshopt expands every 16-bit input into a temporary 32-bit array.
+  // Lend it one reusable buffer for this traversal. Keep the original
+  // index type on the mesh and never recycle a result still used by a car.
+  let input=source;
+  if (source instanceof Uint16Array) {
+    if (!work.wide || work.wide.length<source.length) work.wide=new Uint32Array(source.length);
+    input=work.wide.subarray(0,source.length);
+    input.set(source);
+  }
+  const [faces]=MeshoptSimplifier.simplify(input,coords,3,3*target,low?.007:.002);
+  const indices=input===source ? faces : new Uint16Array(faces);
+  const spare=templates.length===12 ? templates.pop() : null;
+  let saved=spare?.source;
+  if (saved?.length===source.length && saved.constructor===source.constructor) saved.set(source);
+  else saved=source.slice();
+  templates.unshift({source:saved,coords,target,indices});
+  work.coords=spare && new Float32Array(spare.coords.buffer);
   return indices;
 }
 
@@ -93,22 +109,27 @@ export async function simplifyModel(root,low) {
   const simplified=[];
   if (!MeshoptSimplifier.supported) return simplified;
   await MeshoptSimplifier.ready;
-  const seen=new Set();
+  const seen=new Set(), work={}, maxBlockVertices=4580;
   root.traverse(node=>{
     const g=node.geometry, p=g?.attributes.position;
     if (!p || !g.index || seen.has(g)) return;
     seen.add(g);
     const ball=g.index.count===5240*3 && (p.count===2622 || p.count===2793);
-    const block=g.index.count===8494*3 && p.count>=4249 && p.count<=4580;
+    const block=g.index.count===8494*3 && p.count>=4249 && p.count<=maxBlockVertices;
     if (!ball && !block) return;
-    const coords=new Float32Array(p.count*3);
+    // Most blocks differ by only a few seam vertices. Reuse an evicted
+    // entry's coordinates, but pass exactly this part's prefix to Meshopt.
+    if (!work.coords || work.coords.length<p.count*3) {
+      work.coords=new Float32Array((block ? maxBlockVertices : p.count)*3);
+    }
+    const coords=work.coords.subarray(0,p.count*3);
     for(let i=0;i<p.count;i++){
       coords[3*i]=p.getX(i);coords[3*i+1]=p.getY(i);coords[3*i+2]=p.getZ(i);
     }
     const target=ball ? (low?400:1152) : (low?240:512);
     // Keep original positions, normals and UV seams. Meshoptimizer can retain
     // extra triangles where the requested tolerance requires them.
-    const indices=simplifyIndices(g.index.array,coords,target,low);
+    const indices=simplifyIndices(g.index.array,coords,target,low,work);
     g.setIndex(new T.BufferAttribute(indices,1));
     simplified.push(g);
   });
@@ -128,13 +149,19 @@ function packedRow(name,a,size) {
 // upload just the vertices still used by the simplified triangles. Remap
 // a copy: the simplifier cache and other meshes can share the source arrays.
 export function compactPrimitives(simplified) {
+  let remap,order;
   for (const geometry of simplified) {
     const {index,attributes,morphAttributes}=geometry;
     const size=attributes.position.count, streams=Object.entries(attributes);
     if (!index.count || size>65535 || Object.keys(morphAttributes).length ||
         !streams.every(([name,a])=>packedRow(name,a,size))) continue;
     const indices=index.array.slice();
-    const remap=new Uint16Array(size), order=new Uint16Array(size);
+    // Only the first count elements of order are ever read. Clear the
+    // lookup for this mesh, including slots a smaller neighbour skipped.
+    if (!remap || remap.length<size) {
+      remap=new Uint16Array(size);
+      order=new Uint16Array(size);
+    } else remap.fill(0,0,size);
     let count=0;
     for (let i=0;i<indices.length;i++) {
       const old=indices[i];

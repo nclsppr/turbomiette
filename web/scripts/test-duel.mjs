@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {duelGap} from '../src/race-finish.js';
 import {createEngine} from '../src/engine.js';
 import {ControllerSeats,bindings,readControls} from '../src/controls.js';
 
@@ -148,7 +149,13 @@ function finishRound(hz=4) {
       }
     }
     if (state.phase==='roundOver'||state.phase==='finished') {
-      if(state.duel) assert.equal(finishes.size,2);
+      if (state.duel) {
+        assert.equal(finishes.size,2);
+        const [p1,p2]=state.racerIDs.slice(0,2).map(id=>finishes.get(id));
+        const gap=duelGap(state,'fr');
+        assert.equal(gap.order,p1.rank<p2.rank?'J1 devant J2':'J2 devant J1');
+        assert.match(gap.spoken,/^Duel\. Joueur [12] devant Joueur [12]/);
+      } else assert.equal(duelGap(state,'fr'),null);
       return state;
     }
   }

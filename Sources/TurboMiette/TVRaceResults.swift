@@ -28,6 +28,8 @@ struct TVRaceResults: View {
                         else { restart() }
                     }
                     .buttonStyle(ArcadeButtonStyle()).focused($primaryFocused)
+                    // The action owns focus when the recap opens on TV.
+                    .accessibilityValue(DuelGap(results: engine.results, racers: engine.racers)?.spoken ?? "")
                     .accessibilityIdentifier(next ? "nextRoundButton" : "playAgainButton")
                 }
                 Button(L("Retour au garage"), action: leave)
@@ -56,7 +58,7 @@ struct TVRaceResults: View {
                 }
             } else {
                 if let winner = engine.racers.first(where: { $0.id == ((next || !session.awardsCup) ? engine.roundWinnerID : engine.winnerID) }) {
-                    Label(L(winner.driver.name + (next || !session.awardsCup ? " gagne la manche !" : " remporte la coupe !")),
+                    Label(L(winner.podiumName(in: engine.racers) + (next || !session.awardsCup ? " gagne la manche !" : " remporte la coupe !")),
                           systemImage: "trophy.fill")
                         .font(.title.bold()).foregroundStyle(Palette.yellow)
                 }
@@ -80,7 +82,10 @@ struct TVRaceResults: View {
             ForEach(engine.standings) { racer in
                 HStack {
                     Text(L(racer.driver.name))
-                    if let index = racer.playerIndex { Text(L("J\(index + 1)")).foregroundStyle(Palette.mint) }
+                    if let index = racer.playerIndex {
+                        Text(L("J\(index + 1)")).foregroundStyle(Palette.mint)
+                            .accessibilityLabel(L("Joueur \(index + 1)"))
+                    }
                     Spacer()
                     if session.seasonCup {
                         Text(L(engine.seasonResults.map { String($0.points[racer.id, default: 0]) }.joined(separator: " + ")))
@@ -88,6 +93,7 @@ struct TVRaceResults: View {
                     }
                     Text(L("\(engine.scores[racer.id, default: 0]) pts")).bold().monospacedDigit()
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity)

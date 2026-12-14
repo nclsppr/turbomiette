@@ -86,6 +86,13 @@ struct RacePlace {
     }
 }
 
+private func secondsText(_ ticks: Int, language: String, translate: (String) -> String)
+    -> (number: String, spoken: String) {
+    let number = String(ticks / 100) + (language == "en" ? "." : ",") + String(format: "%02d", ticks % 100)
+    let singular = language == "en" ? ticks == 100 : ticks < 200
+    return (number, number + " " + translate(singular ? "seconde" : "secondes"))
+}
+
 /// Keep hundredths consistent with RaceTimeText and spell out the units
 /// so a screen reader never interprets a duration as a time of day.
 struct RaceFinish {
@@ -100,11 +107,34 @@ struct RaceFinish {
         }
         let minutes = ticks / 6000
         let part = ticks % 6000
-        let singular = language == "en" ? part == 100 : part < 200
-        let number = String(part / 100) + (language == "en" ? "." : ",") + String(format: "%02d", part % 100)
         let prefix = minutes == 0 ? "" : String(minutes) + (minutes == 1 ? " minute" : " minutes")
-        let tail = minutes > 0 && part == 0 ? "" : number + " " + translate(singular ? "seconde" : "secondes")
+        let tail = minutes > 0 && part == 0 ? "" : secondsText(part, language: language, translate: translate).spoken
         spoken = [translate("arrivé en"), prefix, tail].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// The duel compares the two local seats, not the top two places. Use
+/// official rank for order and subtract the hundredths shown on the podium.
+struct DuelGap {
+    let order: String
+    let amount: String
+    let spoken: String
+
+    init?(rank1: Int?, time1: Double?, rank2: Int?, time2: Double?, language: String,
+          translate: (String) -> String) {
+        guard let rank1, let rank2, rank1 > 0, rank2 > 0, rank1 != rank2,
+              let time1, let time2, time1 >= 0, time2 >= 0,
+              let first = Int(exactly: (time1 * 100).rounded(.down)),
+              let second = Int(exactly: (time2 * 100).rounded(.down)) else { return nil }
+        let (a, b) = rank1 < rank2 ? (1, 2) : (2, 1)
+        let ahead = translate("devant")
+        order = [translate("J\(a)"), ahead, translate("J\(b)")].joined(separator: " ")
+        let spokenOrder = [translate("Joueur \(a)"), ahead, translate("Joueur \(b)")].joined(separator: " ")
+        let ticks = abs(first - second)
+        let seconds = secondsText(ticks, language: language, translate: translate)
+        amount = ticks == 0 ? translate("Même centième") : seconds.number + " s"
+        let gap = ticks == 0 ? amount : translate("Écart de") + " " + seconds.spoken
+        spoken = "Duel. " + spokenOrder + ". " + gap + "."
     }
 }
 
@@ -217,6 +247,7 @@ struct TrialGap {
 
 #if canImport(SwiftUI) && !CHECK_TRANSLATIONS
 import SwiftUI
+import TurboMietteCore
 
 @MainActor @Observable
 private final class GameLanguage {
@@ -248,6 +279,18 @@ func L(_ source: String) -> String {
 extension RaceFinish {
     @MainActor init(isDNF: Bool, time: Double?) {
         self.init(isDNF: isDNF, time: time, language: GameLanguage.shared.code, translate: L)
+    }
+}
+
+extension DuelGap {
+    @MainActor init?(results: [RaceResult], racers: [RacerState]) {
+        func result(for seat: Int) -> RaceResult? {
+            guard let car = racers.first(where: { $0.playerIndex == seat }) else { return nil }
+            return results.first { $0.racerID == car.id && !$0.isDNF }
+        }
+        guard let one = result(for: 0), let two = result(for: 1) else { return nil }
+        self.init(rank1: one.rank, time1: one.finishTime, rank2: two.rank, time2: two.finishTime,
+                  language: GameLanguage.shared.code, translate: L)
     }
 }
 
