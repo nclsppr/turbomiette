@@ -22,19 +22,46 @@ function clusteredBounds(node, world, box) {
   const bin=(sum,origin,step)=>Math.max(0,Math.min(5,Math.floor((sum/3-origin)/step)));
   const dx=width(size.x,scale.x), dy=width(size.y,scale.y), dz=width(size.z,scale.z);
   const min=boundingBox.min;
-  const a=new Vector3(), b=new Vector3(), c=new Vector3();
   const bins=[];
-  for (let i=0;i<index.count;i+=3) {
-    a.fromBufferAttribute(position,index.getX(i));
-    b.fromBufferAttribute(position,index.getX(i+1));
-    c.fromBufferAttribute(position,index.getX(i+2));
-    const x=bin(a.x+b.x+c.x,min.x,dx);
-    const y=bin(a.y+b.y+c.y,min.y,dy);
-    const z=bin(a.z+b.z+c.z,min.z,dz);
+  // Extend each side once per triangle. Keep the same centroid arithmetic
+  // for both the original GLB and converted (e.g. low quality) attributes.
+  function include(i,ax,ay,az,bx,by,bz,cx,cy,cz) {
+    const x=bin(ax+bx+cx,min.x,dx);
+    const y=bin(ay+by+cy,min.y,dy);
+    const z=bin(az+bz+cz,min.z,dz);
     const key=x+6*y+36*z;
     const span=bins[key]??={box:new Box3(),start:i,end:0};
     span.end=i+3;
-    span.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+    const lo=span.box.min, hi=span.box.max;
+    lo.x=Math.min(lo.x,ax,bx,cx);
+    lo.y=Math.min(lo.y,ay,by,cy);
+    lo.z=Math.min(lo.z,az,bz,cz);
+    hi.x=Math.max(hi.x,ax,bx,cx);
+    hi.y=Math.max(hi.y,ay,by,cy);
+    hi.z=Math.max(hi.z,az,bz,cz);
+  }
+
+  // Studio exports use unnormalised interleaved unsigned shorts. Read a
+  // whole vertex at its stride once, without unpacking the mesh to floats.
+  // Other encodings still need Three's component conversion.
+  if (position.isInterleavedBufferAttribute && position.array instanceof Uint16Array &&
+      !position.normalized && index.isBufferAttribute && index.itemSize===1 &&
+      index.array instanceof Uint16Array && !index.normalized && !index.isFloat16BufferAttribute) {
+    const {array,offset,data:{stride}}=position;
+    const indices=index.array;
+    for (let i=0;i<index.count;i+=3) {
+      const a=offset+indices[i]*stride, b=offset+indices[i+1]*stride, c=offset+indices[i+2]*stride;
+      include(i,array[a],array[a+1],array[a+2],
+                array[b],array[b+1],array[b+2],
+                array[c],array[c+1],array[c+2]);
+    }
+  } else {
+    for (let i=0;i<index.count;i+=3) {
+      const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
+      include(i,position.getX(a),position.getY(a),position.getZ(a),
+                position.getX(b),position.getY(b),position.getZ(b),
+                position.getX(c),position.getY(c),position.getZ(c));
+    }
   }
   const spans=bins.filter(Boolean);
   if (spans.length<2) return;
