@@ -184,12 +184,21 @@ struct PauseGuide {
     let direction: String
     let warning: String
 
-    var spoken: String { [player, goal, direction, warning].filter { !$0.isEmpty }.joined(separator: ", ") }
+    let progress: String
+    private let standing: String
+
+    var spoken: String { [standing, warning, goal, direction].filter { !$0.isEmpty }.joined(separator: ", ") }
 
     private static let turns = ["Tout droit", "Un peu à droite", "À droite", "À droite toute",
                                 "Demi-tour", "À gauche toute", "À gauche", "Un peu à gauche"]
 
-    init(playerIndex: Int?, title: String, angle: Double?, warning: GripWarning?, translate: (String) -> String) {
+    init(playerIndex: Int?, title: String, angle: Double?, warning: GripWarning?,
+         place: RacePlace, lap: RaceLap, translate: (String) -> String) {
+        // Use the frozen race state. A finished driver can be waiting for J2
+        // and no longer has a lap to drive. Time trials have no race rank.
+        progress = [place.rank == nil ? "" : place.badge, lap.spoken.isEmpty ? "" : lap.badge]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+        standing = [place.spoken, lap.spoken].filter { !$0.isEmpty }.joined(separator: ", ")
         self.playerIndex = playerIndex
         self.warning = warning?.detail ?? ""
         player = playerIndex.map { translate("Joueur \($0 + 1)") } ?? ""

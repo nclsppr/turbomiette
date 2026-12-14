@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {raceFinish} from '../src/race-finish.js';
-import {gateStep,gripWarning,makeGateCue,pauseGuide} from '../src/gate-cue.js';
+import {gateStep,gripWarning,makeGateCue,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
 // the displayed bearing to drive back to it, including across both tables.
@@ -40,6 +40,11 @@ for (const course of courses) {
     if (car.missedCheckpoint) missed=true;
     if (!missed) continue;
     assert.equal(car.laps,0);
+    // An early crossing cannot advance the paused lap either. Read the
+    // driver's current place even when the course is re-used for a special.
+    const progress=pauseProgress(state,car,'fr');
+    assert.ok(progress.badge.endsWith(course.trackID?'Tour 1/2':'Tour libre 1/3'),course.id);
+    assert.ok(progress.spoken.includes('position '+car.rank+' sur 4'),progress.spoken);
     const step=car.returningToGate?'return':car.missedCheckpoint?'cross':'done';
     if (step!==steps.at(-1)) steps.push(step);
     if (step==='done') {
