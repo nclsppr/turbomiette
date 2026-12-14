@@ -5,7 +5,7 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
+import {bakePaint, compactPrimitives, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 import {cacheRigidTransforms, updateVehicleMotion} from '../src/vehicle-motion.js';
 
@@ -99,6 +99,69 @@ function bake(car, reference, physical=false) {
 
 const files = (await readdir(new URL('../public/models/cars/',import.meta.url))).filter(file=>file.endsWith('.glb'));
 assert(files.length >= 8);
+
+// Check the decoded, indexed payload, including UV seams and quantized
+// normal padding. A cache hit on another primitive must not renumber it.
+function vertexBytes(parts) {
+  const buffers=new Set(parts.flatMap(g=>Object.values(g.attributes).map(a=>a.data??a)));
+  return [...buffers].reduce((bytes,b)=>bytes+b.array.byteLength,0);
+}
+function checkPacked(parts) {
+  const original=parts.map(g=>({attributes:{...g.attributes},faces:g.index.array.slice(),
+    source:g.index.array,box:g.boundingBox.clone(),sphere:g.boundingSphere.clone()}));
+  compactPrimitives(parts);
+  for(const [i,g] of parts.entries()) {
+    const {attributes,faces,source,box,sphere}=original[i], indices=g.index.array;
+    assert.deepEqual(source,faces,'shared index cache changed');
+    assert.equal(faces.length,indices.length);
+    assert.equal(g.attributes.position.count,new Set(faces).size);
+    assert(g.boundingBox.equals(box) && g.boundingSphere.equals(sphere));
+    for(const [name,a] of Object.entries(attributes)) {
+      const b=g.attributes[name], stride=a.data?.stride??a.itemSize;
+      assert.equal(b.array.constructor,a.array.constructor);
+      assert.equal(b.normalized,a.normalized);
+      assert.equal(b.itemSize,a.itemSize);
+      assert.equal(b.data?.stride,a.data?.stride);
+      assert.equal(b.offset,a.offset);
+      for(let j=0;j<faces.length;j++) {
+        for(let k=0;k<stride;k++) {
+          assert.equal(b.array[indices[j]*stride+k],a.array[faces[j]*stride+k],name);
+        }
+      }
+    }
+  }
+}
+const tracks=(await readdir(new URL('../public/models/tracks/',import.meta.url))).filter(f=>f.endsWith('.glb'));
+assert(tracks.length>=6);
+for(const light of [false,true]) {
+  for(const [folder,names] of [['tracks',tracks],['cars',files]]) {
+    let before=0, after=0;
+    for(const name of names) {
+      const parts=await simplifyModel(await model('models/'+folder+'/'+name),light);
+      before+=vertexBytes(parts);
+      checkPacked(parts);
+      after+=vertexBytes(parts);
+    }
+    assert(after<before*.5,folder+' should discard unused vertex data');
+    console.log('Simplified vertex bytes',folder,light?'light':'full',before,'->',after);
+  }
+}
+
+// A shared interleaved buffer can have other consumers. Remap neither a
+// live mesh nor a custom stream that isn't part of the rigid GLB format.
+for (const kind of ['dynamic','morph','custom']) {
+  const g=new T.BufferGeometry();
+  const position=new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Uint16Array(16),4),3,0);
+  g.setAttribute('position',position);
+  g.setIndex([3,0,1]);
+  if (kind==='dynamic') position.data.setUsage(T.DynamicDrawUsage);
+  if (kind==='morph') g.morphAttributes.position=[position];
+  if (kind==='custom') g.setAttribute('weight',new T.Float32BufferAttribute([1,2,3,4],1));
+  compactPrimitives([g]);
+  assert.equal(g.attributes.position,position);
+  assert.deepEqual([...g.index.array],[3,0,1]);
+}
+
 for (const studio of [false,true]) {
   let before = 0, after = 0, draws = 0, batched = 0;
   for (const file of files) {
@@ -123,7 +186,7 @@ for (const studio of [false,true]) {
     after += result.count;
     // Object3D clones share geometries. Simplify only after checking the
     // unmodified reference hierarchy and its original full meshes.
-    await simplifyModel(light,true);
+    compactPrimitives(await simplifyModel(light,true));
     checkWheels(light,true);
   }
   console.log(files.length,studio?'Studio':'fallback','cars, identical painted parts and transforms, nodes',before,'->',after,'physical draws',draws,'->',batched);

@@ -45,6 +45,26 @@ struct GameTranslations: Sendable {
     }
 }
 
+/// Match the three grid lamps to the clock already used by the race.
+/// Passing neither clock keeps the signal off, including at the podium.
+struct RaceStartSignal {
+    let lights: Int
+    let spoken: String
+
+    init?(countdown: Double?, racingTime: Double?, translate: (String) -> String) {
+        if let countdown {
+            let count = max(1, min(3, Int(ceil(countdown))))
+            lights = count
+            spoken = count == 3 ? translate("Départ dans 3") : String(count)
+        } else if let racingTime, racingTime < 0.9 {
+            lights = 0
+            spoken = translate("Partez !")
+        } else {
+            return nil
+        }
+    }
+}
+
 /// Name the driver first so a reader can identify either seat during a duel.
 /// Only a classified race has a position. A stopwatch is not a one-car podium.
 struct RacePlace {

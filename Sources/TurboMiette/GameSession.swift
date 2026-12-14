@@ -1,4 +1,5 @@
 import SwiftUI
+import Accessibility
 import RealityKit
 import GameController
 import AVFoundation
@@ -469,8 +470,17 @@ struct RaceScreen: View {
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private var startSignal: RaceStartSignal? {
+        let engine = session.engine
+        return RaceStartSignal(countdown: engine.phase == .countdown ? engine.phaseTime : nil,
+                               racingTime: engine.phase == .racing ? engine.roundTime : nil, translate: L)
+    }
+
     var body: some View {
         GeometryReader { geometry in
+            let start = startSignal
             let compact = geometry.size.height < 550
             let covered = session.paused || session.showingSettings
             ZStack {
@@ -533,18 +543,20 @@ struct RaceScreen: View {
                 // to touch or VoiceOver while the pause menu has focus.
                 .allowsHitTesting(!covered)
                 .accessibilityHidden(covered)
-                if session.engine.phase == .countdown && !session.paused {
-                    VStack(spacing: 8) {
-                        Text(L(session.lesson == nil ? "ON NE JOUE PAS AVEC LA NOURRITURE." : "CONDUITE GUIDÉE"))
-                            .font(.system(compact ? .caption : .subheadline, design: .monospaced).bold())
-                        Text(L("\(max(1, Int(ceil(session.engine.phaseTime))))"))
-                            .font(.system(size: compact ? 90 : 140, weight: .black, design: .rounded)).foregroundStyle(Palette.yellow)
-                        Text(L(session.lesson == nil ? "Enfin… presque." : "Ta voiture accélère toute seule.")).font(.system(.title3, design: .rounded).bold())
-                        Text(L("Portes 1 → 2 → 3, puis arrivée."))
-                            .font(.system(compact ? .caption : .subheadline, design: .rounded).bold())
-                        Text(L(session.lesson == nil ? "Raccourcis libres entre les portes." : "Suis les consignes en bas de l’écran."))
-                            .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
-                    }.padding(24).foregroundStyle(Palette.paper).background(Palette.ink.opacity(0.96), in: RoundedRectangle(cornerRadius: 26)).allowsHitTesting(false)
+                if let start, !covered {
+                    if start.lights > 0 {
+                        countdownCard(start, compact: compact)
+                    } else {
+                        Text(start.spoken.uppercased())
+                            .font(.system(size: compact ? 22 : 44, weight: .black, design: .rounded))
+                            .foregroundStyle(Palette.ink)
+                            .padding(.horizontal, 16).padding(.vertical, 5)
+                            .background(Palette.mint, in: Capsule())
+                            .overlay(Capsule().stroke(Palette.ink, lineWidth: 3))
+                            .accessibilityLabel(start.spoken)
+                            .position(x: geometry.size.width / 2, y: max(compact ? 150 : 196, geometry.size.height * 0.32))
+                            .allowsHitTesting(false)
+                    }
                 }
                 if session.engine.phase == .finishing && !session.paused {
                     Text(L("À TABLE ! ON RAMASSE LES CHRONOS."))
@@ -583,6 +595,10 @@ struct RaceScreen: View {
                 KeyboardCapture(session: session).frame(width: 0, height: 0)
                 #endif
             }.foregroundStyle(Palette.ink)
+                // Observe only the four changes, never the frame clock or a pause.
+                .onChange(of: start?.spoken, initial: true) { _, text in
+                    if voiceOver, !covered, let text { AccessibilityNotification.Announcement(text).post() }
+                }
                 .onAppear { session.applyPreferences(reduceMotion: reduceMotion) }
                 .onChange(of: reduceMotion) { _, value in
                     session.applyPreferences(reduceMotion: value)
@@ -622,6 +638,36 @@ struct RaceScreen: View {
                 return
             }
         }
+    }
+
+    private func countdownCard(_ start: RaceStartSignal, compact: Bool) -> some View {
+        let lesson = session.lesson != nil
+        let size: CGFloat = compact ? 56 : 96
+        return VStack(spacing: compact ? 4 : 8) {
+            Text(L(lesson ? "CONDUITE GUIDÉE" : "ON NE JOUE PAS AVEC LA NOURRITURE."))
+                .font(.system(compact ? .caption : .subheadline, design: .monospaced).bold())
+            HStack(spacing: size * 0.19) {
+                Text(String(start.lights))
+                    .font(.system(size: size, weight: .black, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(Palette.yellow)
+                ForEach(0..<3) { index in
+                    Circle().fill(index < start.lights ? Palette.yellow : Color(hex: 0x48577B))
+                        .frame(width: size / 2, height: size / 2)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(start.spoken)
+            Text(L(lesson ? "Ta voiture accélère toute seule." : "Enfin… presque."))
+                .font(.system(.title3, design: .rounded).bold())
+            Text(L("Portes 1 → 2 → 3, puis arrivée."))
+                .font(.system(compact ? .caption : .subheadline, design: .rounded).bold())
+            Text(L(lesson ? "Suis les consignes en bas de l’écran." : "Raccourcis libres entre les portes."))
+                .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
+        }
+        .multilineTextAlignment(.center)
+        .padding(compact ? 12 : 24).foregroundStyle(Palette.paper)
+        .background(Palette.ink.opacity(0.96), in: RoundedRectangle(cornerRadius: 26))
+        .allowsHitTesting(false)
     }
 
     // The compact HUD and the TV use the same per-driver prompt. A nil angle

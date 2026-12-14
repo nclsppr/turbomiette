@@ -9,8 +9,8 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées en robes turquoise et mauve. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes, de l'armoire et de la maison. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture, la caisse à outils, les chaussures, le tournevis et l'enrouleur. |
-| Pelle Position | 3 | Nouveau seau et bateau, râteau et château. Sable avec de légers sillons et des empreintes. |
-| Miettes en sous-bois | 3 | Panier tressé, écussons en feutrine, gourde fleurie et nappe. Deux orientations des pommes de pin à 89 écailles. Sol forestier unique. |
+| Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. |
+| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Sol forestier unique. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux et 60 lampes, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -593,6 +593,26 @@ node web/scripts/bake-light.mjs --check
 node web/scripts/test-track-culling.mjs
 node web/scripts/test-engine.mjs
 node web/scripts/test-season.mjs
+node web/scripts/test-translations.mjs --swift
+```
+
+### Le roi des sables et les feux de départ
+
+La [PR 56](https://github.com/nclsppr/turbomiette/pull/56) a passé la [publication Web](https://github.com/nclsppr/turbomiette/actions/runs/49191554124) et les [courses publiques sur Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49192808613). Les contrôles [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49192808499) et [Apple](https://github.com/nclsppr/turbomiette/actions/runs/49191554114) sont indépendants.
+
+- **Pelle Position et Seau express.** Les [médaillons du seau](../scripts/studio3d/sandbox.py) inspirent deux [jouets en volume](../scripts/studio3d/beach_toys.py). Un crabe couronné salue les pilotes depuis la cour du château. Un baleineau soulève sa queue devant le bateau en papier. Un poisson rayé et trois bulles suivent la traverse du râteau. Les deux teintes de chaque ventre partagent leurs sommets de bord pour éviter une séparation en dents de scie.
+- **Modèles et ombres.** Les faces enterrées des créneaux et les profils du manche ont été allégés. Le bac à sable passe de 23 664 à 23 046 triangles pour les deux mêmes lots de dessin. Les [contrôles après décodage](../web/scripts/check-model-uv.mjs) mesurent le contact au sol des trois pièces, leurs limites, la couronne, les deux pinces, le jet, la queue et les bulles. Les deux exports Blender indépendants produisent les mêmes GLB et USDZ à l’octet près. Seul l’atlas de lumière du square change.
+- **Départ.** Trois feux jaunes s’éteignent un à un avec les chiffres, puis « Partez ! » ou « Go! » s’affiche pendant les 0,9 premières secondes de course. Le [Web](../web/src/start-signal.js) et [Apple](../Sources/TurboMiette/GameSession.swift) suivent l’horloge du moteur. La pause la suspend. Une seule annonce sert aux deux joueurs. Les tests comparent 16 états dans les deux langues. Sous Chromium, le départ de Seau express sans son et avec les animations réduites conserve la séquence après une pause. Les contrôles de mise en page couvrent neuf dimensions sous Chromium et WebKit Linux.
+- **Mémoire Web.** Après la simplification et le montage des décors, le [compactage](../web/src/studio-models.js) écarte les sommets sans triangle. Le [test des maillages](../web/scripts/test-bake-paint.mjs) compare les attributs dans l’ordre des triangles, les limites et les indices partagés. Pour les seuls attributs des pièces simplifiées, avant regroupement en qualité haute, le cumul des six circuits passe de 4 726 396 à 1 071 308 octets et celui des huit voitures de 1 087 044 à 146 772 octets. Pour les [huit fantômes Studio](../web/scripts/test-ghost-art.mjs) sans kit, les positions, couleurs et indices réunis passent de 16 589 973 à 8 476 122 octets. Un seul fantôme roule à la fois. Ces volumes excluent les textures, le reste de la scène et la mémoire temporaire.
+- **Comparaison locale avec la PR 56.** Les 18 vues des neuf tracés conservent leurs poses et 6 424 appels de dessin au total par moteur (WebGL 2, WebGPU sous SwiftShader). Les triangles passent de 12 696 355 à 12 691 411 par moteur. Les 960 classements à 60 et 4 Hz restent identiques.
+- **Contrôles sur appareil.** Vérifier la lecture de VoiceOver au départ et après pause, le contraste à distance sur Apple TV, les commandes PlayStation et Siri Remote et la fluidité en vue pilote. Mesurer le temps de chargement et la mémoire avec un GPU physique.
+
+```sh
+node scripts/studio3d/inspect.mjs roi donjon remparts pincesRoyales diademe trone corail ecume baleineau regate flots capitaine poisson peche ratissage
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+node web/scripts/test-bake-paint.mjs
+node web/scripts/test-ghost-art.mjs
 node web/scripts/test-translations.mjs --swift
 ```
 
