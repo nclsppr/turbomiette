@@ -10,7 +10,8 @@ import * as T from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {updateVehicleMotion} from '../src/vehicle-motion.js';
-import {bodyKit} from '../src/studio-models.js';
+import profiles from '../../Sources/TurboMiette/KitProfiles.json' with {type:'json'};
+import {bodyKit, kitGeometry} from '../src/studio-models.js';
 import {installWheelArt} from '../src/wheel-art.js';
 import {installCrew} from '../src/crew-art.js';
 import {createEngine} from '../src/engine.js';
@@ -29,9 +30,10 @@ async function nativeWheels() {
   try {
     const bin=join(temp,'check');
     execFileSync(process.env.SWIFTC || 'swiftc',[
-      '-parse-as-library','Sources/TurboMiette/WheelArt.swift','scripts/check-wheel-art.swift','-o',bin
+      '-parse-as-library','Sources/TurboMiette/DieCastMesh.swift','Sources/TurboMiette/WheelArt.swift',
+      'Sources/TurboMiette/KitArt.swift','scripts/check-wheel-art.swift','-o',bin
     ],{cwd:fileURLToPath(new URL('../../',import.meta.url)),stdio:'inherit'});
-    return JSON.parse(execFileSync(bin));
+    return JSON.parse(execFileSync(bin,[],{cwd:fileURLToPath(new URL('../../',import.meta.url)),maxBuffer:4*1024*1024}));
   } finally {
     await rm(temp,{recursive:true,force:true});
   }
@@ -50,6 +52,39 @@ function compare(part,mesh) {
 }
 
 const native=process.argv.includes('--swift') ? await nativeWheels() : null;
+for (const [id,budget] of [['raid',3148],['sprint',1856]]) {
+  for (const {name,outline,sides,sections,at,open} of profiles[id]) {
+    // Both generators fan the caps from vertex zero. Concave or clockwise
+    // outlines would produce the same broken triangles on both platforms.
+    assert.ok(at.length && sections.length>=2 && sections.every(([,s])=>s>0),name);
+    if (!open) assert.ok(sections[0][0]<sections.at(-1)[0],name+' inverted end caps');
+    if (!outline) {
+      assert.ok(Number.isInteger(sides) && sides>=3,name);
+      continue;
+    }
+    assert.ok(outline.length>=3 && sides===undefined,name);
+    for (const [i,[x,y]] of outline.entries()) {
+      const [u,v]=outline[(i+1)%outline.length];
+      for (const [j,[a,b]] of outline.entries()) {
+        if (j!==i && j!==(i+1)%outline.length)
+          assert.ok((u-x)*(b-y)>(v-y)*(a-x),name+' non-convex or reversed outline');
+      }
+    }
+  }
+  const assembled=bodyKit(id,false);
+  assert.equal(assembled.children.length,2,'two paint batches per kit');
+  assert.ok(triangles(assembled)<=budget,id+' triangle budget');
+  for (const finish of ['paint','trim','graphite','alloy']) {
+    const geometry=kitGeometry(id,finish);
+    const {position,normal}=geometry.attributes;
+    assert.ok(position.count>0 && normal.array.every(Number.isFinite),id+' '+finish);
+    for (let i=0;i<normal.count;i++) {
+      assert.ok(Math.abs(new T.Vector3().fromBufferAttribute(normal,i).length()-1)<1e-5,'degenerate face');
+    }
+    if (native) compare({name:id+' '+finish,geometry},native.kits[id][finish]);
+  }
+  console.log(id,triangles(assembled),'triangles in two draws');
+}
 const parts=['Turned bead','Forged spokes','Tyre ink'];
 let oldTriangles=0,newTriangles=0,prints=0;
 function triangles(wheel) {
@@ -96,8 +131,8 @@ for (const [index,{id}] of catalog.drivers.entries()) {
   car.updateMatrixWorld(true);
   const reference=parts.map(name=>wheels[0].getObjectByName(name));
   if (native) {
-    assert.equal(reference[2].material.color.getHex(),native[index].color,id);
-    reference.forEach((part,i)=>compare(part,native[index].parts[i]));
+    assert.equal(reference[2].material.color.getHex(),native.wheels[index].color,id);
+    reference.forEach((part,i)=>compare(part,native.wheels[index].parts[i]));
   }
   const kits=['raid','sprint'].map(key=>bodyKit(key,false));
   car.add(...kits);

@@ -91,10 +91,10 @@ enum RacingCarPolish {
         // All four wheels share the same three inserts. The native export
         // also gets the finished geometry without the legacy Web adapter.
         lazy var art = WheelArt(index: index)
-        func insert(_ key: String, _ faces: @autoclosure () -> [WheelArt.Face],
+        func insert(_ key: String, _ faces: @autoclosure () -> [DieCastMesh.Face],
                     _ finish: PhysicallyBasedMaterial) {
             let mesh = cachedMesh("\(key) \(index)") {
-                let data = WheelArt.Mesh(faces())
+                let data = DieCastMesh(faces())
                 return Geometry(positions: data.positions, normals: data.normals, indices: data.indices).resource(key)
             }
             let part = ModelEntity(mesh: mesh, materials: [finish])
@@ -206,97 +206,34 @@ enum RacingCarPolish {
         }
     }
 
-    /// The same clip-on parts fit the eight chassis. Grouping by finish keeps
-    /// either kit to four mesh instances, including the lenses and fasteners.
+    private static let profiles: KitArt? = {
+        #if WEB_ASSET_EXPORT || BENCHMARK_RENDER || RACE_RENDER_CAPTURE
+        let file = URL(fileURLWithPath: "Sources/TurboMiette/KitProfiles.json")
+        #else
+        guard let file = Bundle.main.url(forResource: "KitProfiles", withExtension: "json") else { return nil }
+        #endif
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(KitArt.self, from: data)
+    }()
+
+    /// The same four finishes serve all eight chassis and the ghost.
     static func install(bodyKit kit: String, on car: Entity) {
-        guard let colors = colors(for: kit) else { return }
-        let raid = kit == "raid"
-        let sides: [Float] = [-1, 1]
-        let lights: [Float] = [-0.105, -0.035, 0.035, 0.105]
-        let wing = simd_quatf(angle: -0.16, axis: [0, 0, 1])
-        func batch(_ part: String, _ finish: PhysicallyBasedMaterial, _ draw: (inout Geometry) -> Void) {
-            let name = "Body kit \(kit) · \(part)"
+        guard let colors = colors(for: kit), let profiles else { return }
+        for finish in KitArt.Finish.allCases {
+            let name = "Body kit \(kit) · \(finish.rawValue)"
             let mesh = cachedMesh(name) {
-                var geometry = Geometry()
-                draw(&geometry)
-                return geometry.resource(name)
+                let data = profiles.mesh(for: kit, finish: finish)
+                return Geometry(positions: data.positions, normals: data.normals, indices: data.indices).resource(name)
             }
-            let model = ModelEntity(mesh: mesh, materials: [finish])
+            let surface: PhysicallyBasedMaterial = switch finish {
+            case .paint: paint(colors.paint)
+            case .trim: paint(colors.accent, roughness: 0.18, metallic: 0.08)
+            case .alloy: material(0xC0D6EE, roughness: 0.23, metallic: 0.72)
+            case .graphite: material(0x1E2040, roughness: 0.62, metallic: 0.18)
+            }
+            let model = ModelEntity(mesh: mesh, materials: [surface])
             model.name = name
             car.addChild(model)
-        }
-
-        batch("enamel", paint(colors.paint)) { g in
-            // Side steps meet the chassis between the axles.
-            g.box(at: [0, 0.077, 0], size: [0.134, 0.042, 0.353])
-            if raid {
-                // Leave the front axle clear at full lock, including the buggy.
-                g.box(at: [0.278, 0.105, 0], size: [0.060, 0.042, 0.315])
-                g.box(at: [-0.269, 0.070, 0], size: [0.053, 0.029, 0.330])
-                for side in sides {
-                    g.box(at: [-0.248, 0.068, side * 0.151], size: [0.018, 0.102, 0.079],
-                          orientation: simd_quatf(angle: -0.16, axis: [0, 0, 1]))
-                }
-            } else {
-                g.box(at: [0.280, 0.069, 0], size: [0.064, 0.019, 0.356])
-                g.box(at: [0.232, 0.074, 0], size: [0.092, 0.022, 0.142])
-                g.box(at: [-0.272, 0.322, 0], size: [0.089, 0.018, 0.362], orientation: wing)
-                for side in sides {
-                    g.box(at: [-0.272, 0.322, side * 0.178], size: [0.102, 0.059, 0.012], orientation: wing)
-                    g.box(at: [0.282, 0.088, side * 0.170], size: [0.059, 0.035, 0.014], orientation: wing)
-                }
-            }
-        }
-        batch("pinstripes", paint(colors.accent, metallic: 0.08)) { g in
-            for side in sides {
-                g.box(at: [0, 0.095, side * 0.169], size: [0.135, 0.013, 0.019])
-                if raid {
-                    g.box(at: [-0.263, 0.039, side * 0.151], size: [0.008, 0.017, 0.067])
-                    g.box(at: [0.310, 0.104, side * 0.103], size: [0.006, 0.018, 0.070])
-                } else {
-                    g.box(at: [-0.270, 0.333, side * 0.135], size: [0.091, 0.006, 0.041], orientation: wing)
-                    g.box(at: [-0.270, 0.333, side * 0.098], size: [0.091, 0.006, 0.010], orientation: wing)
-                }
-            }
-            if raid {
-                g.box(at: [-0.249, 0.353, 0], size: [0.029, 0.028, 0.177])
-            } else {
-                g.box(at: [0.311, 0.069, 0], size: [0.008, 0.022, 0.365])
-            }
-        }
-        batch("graphite", material(0x243450, roughness: 0.25, metallic: 0.65)) { g in
-            if raid {
-                g.box(at: [-0.249, 0.353, 0], size: [0.025, 0.024, 0.273])
-                g.box(at: [0.285, 0.151, 0], size: [0.038, 0.023, 0.281])
-                for side in sides {
-                    g.box(at: [-0.249, 0.213, side * 0.125], size: [0.026, 0.292, 0.024])
-                    g.box(at: [0.285, 0.136, side * 0.114], size: [0.027, 0.046, 0.023])
-                }
-                for z in lights {
-                    g.ellipsoid(at: [0.288, 0.183, z], size: [0.061, 0.069, 0.069])
-                }
-            } else {
-                for side in sides {
-                    g.box(at: [-0.252, 0.212, side * 0.087], size: [0.032, 0.211, 0.012],
-                          orientation: simd_quatf(angle: 0.21, axis: [0, 0, 1]))
-                    g.ellipsoid(at: [-0.327, 0.085, side * 0.105], size: [0.016, 0.034, 0.034])
-                }
-                for fin in -2...2 {
-                    g.box(at: [-0.252, 0.062, Float(fin) * 0.031], size: [0.073, 0.032, 0.009], orientation: wing)
-                }
-            }
-        }
-        let detail = raid ? headlight(colors.accent) : paint(0xD4EEFF, roughness: 0.15, metallic: 0.89)
-        batch(raid ? "fog lights" : "chrome pipes", detail) { g in
-            if raid {
-                for z in lights {
-                    g.ellipsoid(at: [0.306, 0.183, z], size: [0.036, 0.055, 0.055])
-                }
-            } else {
-                for side in sides {
-                    g.ellipsoid(at: [-0.273, 0.085, side * 0.105], size: [0.121, 0.059, 0.059])
-                }
-            }
         }
     }
 

@@ -237,6 +237,17 @@ for (const {driver} of Object.values(views)) {
   const eye=closed ? [x+.12,y+.046,z-.92] : driver==='gigi' ?
     [x+.82,y+.24,z-.42] : [x+.51,y+.123,z+(driver==='malia'?.79:-.79)];
   views[driver+'-helmet'] = {driver,eye,target:[x,y,z],fov:closed?9.5:11};
+  const side=driver==='malia'?1:-1;
+  views[driver+'-raid'] = {driver,kit:'raid',eye:[.938,.478,side*.942],target:[.025,.161,0],fov:24};
+  views[driver+'-sprint'] = {driver,kit:'sprint',eye:[-.902,.454,-side*.998],target:[-.034,.167,0],fov:24};
+  views[driver+'-projecteurs'] = {driver,kit:'raid',eye:[.90,.253,-.178],target:[.295,.156,0],fov:26};
+  views[driver+'-sabot'] = {driver,kit:'raid',eye:[.68,.102,.401],target:[.16,.117,.058],fov:27};
+  views[driver+'-galerie'] = {driver,kit:'raid',eye:[-.72,.505,.332],target:[-.222,.208,0],fov:32};
+  views[driver+'-bavette'] = {driver,kit:'raid',eye:[-.563,.175,-.591],target:[-.19,.135,-.088],fov:29};
+  views[driver+'-aileron'] = {driver,kit:'sprint',eye:[-.686,.56,.365],target:[-.26,.259,0],fov:32};
+  views[driver+'-diffuseur'] = {driver,kit:'sprint',eye:[-.944,.134,-.10],target:[-.296,.122,0],fov:26};
+  views[driver+'-prise'] = {driver,kit:'sprint',eye:[.937,.176,-.354],target:[.266,.115,0],fov:25};
+  views[driver+'-jupe'] = {driver,kit:'sprint',eye:[.232,.167,-.79],target:[.043,.118,-.134],fov:24};
   views[driver+'-rim'] = {driver, eye:[.329,.134,-.614], target:[.155,.083,-.163], fov:24};
   views[driver+'-wheels'] = {driver, eye:[.485,.248,driver==='malia'?.849:-.849], target:[0,.203,0], fov:30.5};
   views[driver+'-alloy'] = {driver, eye:[-.751,.337,.889], target:[-.004,.171,0], fov:26};
@@ -262,12 +273,13 @@ function instrument(code,id) {
     .replace(draw,'return { T, renderer, ...current };');
 }
 
-async function capture({driver,track='breakfast',eye,target,fov,span,width,height,before,walls}) {
+async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,height,before,walls}) {
   const {createEngine} = await import('/src/engine.js');
   const {makeRaceRenderer} = await import('/src/scene.js');
   const engine = await createEngine(await fetch('/runtime/race.wasm'));
-  engine.start({track, driver, mode:'timeTrial', seed:27});
+  engine.start({track, driver, bodyKit:kit, mode:'timeTrial', seed:27});
   const state = engine.step(0,{},width/height,true);
+  if (kit && state.racers[0].bodyKit!==kit) throw Error('Missing body kit '+kit);
   const view = await makeRaceRenderer(document.querySelector('canvas'));
   await view.load(state,engine.catalog);
   const {T,renderer,scene,enclosures,keyLight,keyDirection=keyLight.position.clone().sub(keyLight.target.position),cars} = view.draw(state,0,true);
