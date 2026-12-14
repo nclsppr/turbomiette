@@ -113,6 +113,9 @@ final class RacingVFX {
         let limit = budget(conserveEffects)
         let emitNow = emission.advance(dt: dt, conserveEffects: conserveEffects)
         if emitNow { rightTrack.toggle() }
+        // No exhaust needs switching off if the previous frame was dark.
+        // In particular, avoid polling four RealityKit entities per idle car.
+        let hadJets = jetsShowing
         jetsShowing = false
         for racer in engine.racers {
             guard let car = cars[racer.id], let exhaust = jets[racer.id] else { continue }
@@ -133,7 +136,7 @@ final class RacingVFX {
                     jet.transform = .init(scale: [pulse * (inner ? 0.20 : 0.28), radius, radius], rotation: pose.rotation,
                                           translation: pose.translation + pose.rotation.act(offset))
                 }
-            } else {
+            } else if hadJets {
                 for jet in exhaust where jet.isEnabled { jet.isEnabled = false }
             }
             if racer.isHuman {
