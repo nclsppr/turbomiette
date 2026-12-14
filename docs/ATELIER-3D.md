@@ -814,6 +814,24 @@ node web/scripts/test-contact.mjs
 node web/scripts/test-track-culling.mjs
 ```
 
+### Le train du matin
+
+La [PR 68](https://github.com/nclsppr/turbomiette/pull/68) a passé le [déploiement Web](https://github.com/nclsppr/turbomiette/actions/runs/49294790896) et les [courses sur Chrome, Firefox et Edge](https://github.com/nclsppr/turbomiette/actions/runs/49296848984). Le contrôle du classement partagé et la Coupe en promenade sur simulateur iOS 27.0 ont réussi dans la [CI Apple de la PR](https://github.com/nclsppr/turbomiette/actions/runs/49292633805). Les autres parcours Apple et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49296848809) restent à suivre.
+
+- **Dodo Rodéo.** Le [train du matin](../scripts/studio3d/morning_train.py) reprend les couleurs de la locomotive du coffre. Derrière les montants de la fenêtre, ses trois wagons traversent un viaduc à six arches. La montgolfière rappelle les portes de l’armoire. Sur l’étagère, la gare sert de serre-livres et la boule étoilée devient un réveil à deux cloches. Un socle de 9 mm rattrape les 6,25 mm de vide sous les trois livres les plus courts.
+- **Modèles Web et Apple.** Les deux exports Blender successifs sont identiques octet par octet pour chaque format. Les anneaux des horloges partagent leurs bords et les reliefs des portes s’arrêtent dans le bois. Le modèle passe de 23 290 à 22 835 triangles dans le même matériau. [Le test des pièces intérieures](../web/scripts/test-room-details.mjs) sonde les moyeux du train, les rails, les arches, le support de chacun des sept livres, les pieds du réveil et sa fixation centrale sur le GLB décodé. Le circuit pèse 2 948 861 octets avec son éclairage recalculé.
+- **Podium du duel.** En paysage compact sur le Web, l’illustration du vainqueur et l’écart entre les joueurs se placent à côté des quatre temps. Le classement général reste accessible en faisant défiler le contenu au clavier. Les essais locaux couvrent 1 296 mises en page en français et en anglais, sous Chromium et WebKit Linux, avec et sans marges latérales de 44 pixels. Le [scénario de duel](../web/scripts/qualify-duel.mjs) vérifie la visibilité de la quatrième place jusqu’à 560 × 320 et le défilement à 200 %.
+- **Roues et suspension.** Les [calculs d’amortissement](../web/src/vehicle-motion.js) sont réutilisés à pas de temps égal. Deux roues de même orientation au repos partagent la rotation de leur essieu. Sur 58 143 images de simulation locale avec les huit équipages Studio, les appels à l’exponentielle passent de 823 368 à 105 512 et les produits de quaternions de 1 755 119 à 895 619. Les 5 169 088 matrices comparées restent identiques, y compris lors d’un second essai avec les modèles de secours.
+
+Sur les 18 cadrages de référence de chaque moteur logiciel, WebGL 2 et WebGPU conservent chacun 6 412 appels de dessin. Les triangles envoyés au rendu passent de 12 251 291 à 12 251 577. Seuls les comptes de la chambre évoluent. Sur appareil, contrôler la lecture du podium agrandi et les traits fins du panorama à distance sur Apple TV. La fluidité reste à mesurer sur matériel réel.
+
+```sh
+node scripts/studio3d/inspect.mjs etagere bonneEtoile gare depuisLeQuai sonnerie contes
+node scripts/studio3d/inspect.mjs viaducRouge arrierePlan panorama cheminDeFer ballonCiel matin depuisLeLit couchant
+node web/scripts/test-room-details.mjs
+node web/scripts/test-vehicle-motion.mjs
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
