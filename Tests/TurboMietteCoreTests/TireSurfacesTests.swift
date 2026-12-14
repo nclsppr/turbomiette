@@ -71,6 +71,83 @@ final class TireSurfacesTests: XCTestCase {
         }
     }
 
+    func testSeauExpressDoesNotReadTheSidewallAsALongitudinalSlope() throws {
+        let stage = try XCTUnwrap(SeasonChampionship.current.stages.first { $0.id == "seau-express" })
+        let track = stage.track
+        // Demo seed 42, frame 1133 at 60 Hz, rounded to Core units.
+        let point = TMVector(x: 1432, y: 1446)
+        let forward = TMVector(x: -0.6, y: 0.8)
+        XCTAssertEqual(track.surface(at: point), .sand)
+        XCTAssertGreaterThan(track.elevation(at: point + forward * 12), 16)
+        XCTAssertEqual(track.chassisPitch(at: point, forward: forward), 0)
+        XCTAssertEqual(track.chassisPitch(at: point, forward: -forward), 0)
+    }
+
+    func testCrossingEitherSideOfARampUsesTheSupportingPlane() {
+        for track in BreakfastTrack.allCircuits + SeasonChampionship.current.stages.map(\.track) {
+            for zone in track.elevationZones {
+                let along = TMVector(x: 1, y: 0).rotated(by: zone.rotation)
+                let across = TMVector(x: -along.y, y: along.x)
+                let grade = (zone.endHeight - zone.startHeight) / zone.size.x
+                for side in [-1.0, 1.0] {
+                    let edge = zone.center + across * (side * zone.size.y / 2)
+                    let inside = edge - across * (side * 2)
+                    let outside = edge + across * (side * 2)
+                    let diagonal = along * 0.6 + across * 0.8
+                    for forward in [across, diagonal, -diagonal] {
+                        XCTAssertEqual(track.chassisPitch(at: outside, forward: forward), 0, accuracy: 1e-9, zone.id)
+                        XCTAssertEqual(track.chassisPitch(at: inside, forward: forward),
+                                       atan(grade * forward.dot(along)), accuracy: 1e-9, zone.id)
+                    }
+                }
+            }
+        }
+    }
+
+    func testChassisRidesOverEitherPlankSideWithoutMovingTheFloor() throws {
+        let track = BreakfastTrack.sandboxSquare
+        let zone = try XCTUnwrap(track.elevationZones.last)
+        for side in [-1.0, 1.0] {
+            let heading = TMVector(x: -0.6, y: -0.8 * side)
+            var previous = 0.0
+            for inset in -41...17 {
+                let point = zone.center + TMVector(x: 0, y: side * (zone.size.y / 2 - Double(inset)))
+                let contact = track.tirePlane(at: point, forward: heading)
+                let pose = track.chassisPose(at: point, forward: heading, plane: contact)
+                let floor = track.renderedFloorHeight(at: point)
+                let body = floor + pose.lift
+                XCTAssertEqual(floor, inset < 0 ? 0 : 0.18, accuracy: 1e-9)
+                XCTAssertGreaterThanOrEqual(body, previous - 1e-9)
+                XCTAssertLessThan(body - previous, 0.005)
+                XCTAssertLessThan(abs(pose.pitch), 0.31)
+                XCTAssertLessThan(abs(pose.bank), 0.31)
+                if inset == -2 {
+                    XCTAssertGreaterThan(body, 0.13)
+                    XCTAssertGreaterThan(pose.pitch, 0.10)
+                    XCTAssertLessThan(pose.bank * heading.y, 0)
+                } else if inset <= -40 || inset >= 16 {
+                    XCTAssertEqual(pose.lift, 0)
+                    XCTAssertEqual(pose.bank, contact.bank)
+                    XCTAssertEqual(pose.pitch, contact.pitch, accuracy: 1e-9)
+                }
+                previous = body
+            }
+        }
+    }
+
+    func testChassisStillSmoothsRampEntryAndCrest() throws {
+        let track = BreakfastTrack.sandboxSquare
+        let ascent = try XCTUnwrap(track.elevationZones.first)
+        let forward = TMVector(x: 1, y: 0)
+        let start = ascent.center - forward * (ascent.size.x / 2)
+        let crest = ascent.center + forward * (ascent.size.x / 2)
+        let halfGrade = (ascent.endHeight - ascent.startHeight) / ascent.size.x / 2
+        XCTAssertEqual(track.chassisPitch(at: start, forward: forward), atan(halfGrade), accuracy: 1e-9)
+        XCTAssertEqual(track.chassisPitch(at: crest - forward * 6, forward: forward), atan(halfGrade), accuracy: 1e-9)
+        XCTAssertEqual(track.chassisPitch(at: crest, forward: forward), 0, accuracy: 1e-9)
+        XCTAssertEqual(track.chassisPitch(at: crest + forward * 6, forward: forward), -atan(halfGrade), accuracy: 1e-9)
+    }
+
     func testKitchenHeightFollowsCurrentPositionAtBothEdges() {
         let kitchen = BreakfastTrack.standard
         for patch in kitchen.hazards where patch.kind == .toast || patch.kind == .ruler {

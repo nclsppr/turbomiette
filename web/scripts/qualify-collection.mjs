@@ -229,6 +229,59 @@ try {
   });
   const original=await tracks.locator('[aria-pressed=true]').getAttribute('data-id');
   await trackButton('christmas-garden').click();
+  // A pointer can suppress :focus-visible. Opening and closing a dialog
+  // with the pad must still show which control will receive the next press.
+  async function padFocus(selector) {
+    assert.ok(await page.locator(selector).evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return document.activeElement===el && getComputedStyle(el).outlineStyle!=='none' &&
+        r.top>=0 && r.bottom<=innerHeight;
+    }),selector+' should have visible gamepad focus');
+  }
+  await page.locator('#enlarge-circuit').focus();
+  await pressPad(0);
+  await padFocus('#panel-actions .primary');
+  await pressPad(15);
+  assert.equal(await decodedSource(page.locator('.map-zoom img')),artwork(engine.catalog.tracks[0].id));
+  await pressPad(13); // From the close button to the map
+  const mapRing=()=>page.locator('#panel-body').evaluate(el=>getComputedStyle(el).outlineStyle);
+  assert.equal(await mapRing(),'solid');
+  await pressPad(0);
+  assert.equal(await mapRing(),'solid');
+  const scroll=()=>page.locator('#panel-body').evaluate(b=>[b.scrollLeft,b.scrollTop]);
+  const [x,y]=await scroll();
+  assert.ok(x>0 && y>0);
+  await pressPad(15);
+  await pressPad(13);
+  const [right,down]=await scroll();
+  assert.ok(right>x && down>y);
+  assert.ok(await page.locator('.map-zoom[aria-pressed=true]:focus').count());
+  await pressPad(14);
+  await pressPad(12);
+  assert.deepEqual(await scroll(),[x,y]);
+  await pressPad(0);
+  await pressPad(1);
+  await padFocus('#enlarge-circuit');
+  assert.equal(await decodedSource(poster),artwork('christmas-garden'));
+  await page.locator('#help').focus();
+  await pressPad(0);
+  await padFocus('.bindings summary');
+  await pressPad(1);
+  await padFocus('#help');
+  await page.locator('#race-options summary').focus();
+  await pressPad(0);
+  await pressPad(13);
+  await padFocus('#difficulty');
+  assert.ok(await page.locator('#difficulty').evaluate(el=>el.getBoundingClientRect().bottom+7<=innerHeight));
+  await pressPad(1);
+  assert.ok(await page.locator('#difficulty').isHidden());
+  await padFocus('#race-options summary');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#difficulty').isHidden());
+  assert.equal(await page.locator('#race-options summary:focus').count(),1);
+
   await page.locator('#enlarge-circuit').focus();
   await pressPad(13);
   assert.equal(await focusedCourse(),'christmas-garden');

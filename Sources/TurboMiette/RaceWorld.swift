@@ -316,7 +316,7 @@ final class RaceWorld {
             let height = racer.isFalling
                 ? Float(racer.fallOriginElevation) * 0.01 - Float(racer.fallTime * racer.fallTime) * 5.5
                 : wheelHeight + Float(racer.jumpHeight) * 0.65
-            let position = SIMD3<Float>(Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01)
+            var position = SIMD3<Float>(Float(racer.position.x) * 0.01, height + Float(rescue.lift), -Float(racer.position.y) * 0.01)
             if let markers = rescueMarkers[racer.id] {
                 let falling = rescue.markerCenter != nil && racer.isFalling
                 let returning = rescue.markerCenter != nil && !racer.isFalling
@@ -332,9 +332,13 @@ final class RaceWorld {
             }
             let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
             let plane = engine.track.tirePlane(at: racer.position, forward: forward)
-            let pitch = engine.track.chassisPitch(at: racer.position, forward: forward)
             let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
-            var orientation = racer.isFalling ? yaw : StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
+            var orientation = yaw
+            if !racer.isFalling {
+                let chassis = engine.track.chassisPose(at: racer.position, forward: forward, plane: plane)
+                position.y += Float(chassis.lift)
+                orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (chassis.pitch, chassis.bank))
+            }
             if rescue.roll != 0 { orientation *= simd_quatf(angle: Float(rescue.roll), axis: [0, 0, 1]) }
             // Commit the whole pose once, including for a hidden cockpit car.
             // Wheel spray and event bursts read this root on the same tick.
@@ -442,13 +446,13 @@ final class RaceWorld {
             return
         }
         let height = engine.track.renderedFloorHeight(at: pose.position) + pose.jumpHeight * 0.65
-        ghostCar?.isEnabled = true
-        ghostCar?.position = [Float(pose.position.x * 0.01), Float(height), Float(-pose.position.y * 0.01)]
         let yaw = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
         let forward = TMVector(x: cos(pose.heading), y: sin(pose.heading))
-        let pitch = engine.track.chassisPitch(at: pose.position, forward: forward)
         let plane = engine.track.tirePlane(at: pose.position, forward: forward)
-        ghostCar?.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (pitch, plane.bank))
+        let chassis = engine.track.chassisPose(at: pose.position, forward: forward, plane: plane)
+        ghostCar?.isEnabled = true
+        ghostCar?.position = [Float(pose.position.x * 0.01), Float(height + chassis.lift), Float(-pose.position.y * 0.01)]
+        ghostCar?.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (chassis.pitch, chassis.bank))
     }
 
     private func resetCelebrationLighting() {

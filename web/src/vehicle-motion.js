@@ -40,7 +40,7 @@ export function crewPivot(node, name) {
 export function alignVehicle(car, racer) {
   const bank = racer.bank ?? 0;
   car.contact.rotation.set(bank - Math.PI/2, racer.heading, racer.contactPitch ?? racer.pitch, 'YZX');
-  car.pose.rotation.set(bank, racer.heading, racer.pitch + racer.rescueRoll, 'YZX');
+  car.pose.rotation.set(racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll, 'YZX');
 }
 
 // All cars in a frame share the same elapsed time. Cache only its response

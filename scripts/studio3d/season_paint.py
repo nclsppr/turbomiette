@@ -2,6 +2,7 @@
 from math import cos, sin, hypot, tau
 from random import Random
 
+import pier_paint
 from leaf_paint import WIDTH, HEIGHT, PERIOD
 from toy_paint import mix, shade
 
@@ -71,6 +72,8 @@ def skating(key, rgb, x, y):
 
 
 def beach(key, rgb, x, y, grain):
+    if key in (pier_paint.PINE, pier_paint.STAMPS):
+        return pier_paint.paint(key, x, y, grain)
     if key == 0x1957C4:
         # Each quarter of the bucket frames one of the modelled animals
         # or sailing boats. Let the water lap below their silhouettes.

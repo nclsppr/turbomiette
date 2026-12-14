@@ -17,6 +17,8 @@ final class RacingVFX {
         let rise, spread, flutter: Float
         let stretch: Float
         var size: SIMD3<Float>
+        var lateral = SIMD2<Float>.zero
+        var skips = false
 
         init(_ a: UInt32, _ b: UInt32, _ life: Double, _ rise: Float, _ spread: Float,
              _ radius: Float, _ length: Float = 1, _ thickness: Float = 1, _ flutter: Float = 0, stretch: Float = 0) {
@@ -232,7 +234,14 @@ final class RacingVFX {
             // for liquid drops. The palette entry itself never changes.
             let base: Float = contact.stretch > 0 ? 0.9 + 0.16 * force : 0.95
             contact.size *= base + 0.18 * variance
-            let wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])
+            contact.skips = kind == .sand
+            if contact.flutter > 0 {
+                // Local +Z in world XZ. The car may turn while the leaf flies.
+                contact.lateral = SIMD2(Float(forward.y), Float(forward.x))
+            }
+            var wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])
+            // The chassis may pitch up before the tires leave the sand.
+            if contact.skips { wheel.y = max(0.026, wheel.y) }
             let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
@@ -283,6 +292,19 @@ final class RacingVFX {
         return (simd_quatf(from: [0, 1, 0], to: simd_normalize(tangent)), [radius, length, radius])
     }
 
+    // One hop in the last quarter of the existing lifetime. Three times
+    // shorter under the same gravity gives a ninth of the initial rise.
+    static func sandFlight(phase t: Float, rise: Float) -> (travel: Float, height: Float) {
+        if t < 0.75 {
+            let u = t * 4 / 3
+            return (t * (1 - 0.32 * t), 4 * u * (1 - u) * rise - 0.014 * u)
+        }
+        // 0.75 * (1 - 0.32 * 0.75) = 0.57. Brake after touching down.
+        let u = 4 * t - 3
+        let height = 4 * u * (1 - u) * rise / 9 - 0.014 - 0.006 * u
+        return (0.57 + 0.04 * u * (2 - u), height)
+    }
+
     private func placeSpark(_ index: Int) {
         let age = Float(sparks[index].age)
         if let contact = sparks[index].contact {
@@ -291,16 +313,23 @@ final class RacingVFX {
                 head.model?.materials = [paint]
                 sparks[index].bucket = 0
             }
-            let t = age / Float(sparks[index].life)
-            let distance = age * (1 - 0.32 * t)
+            let life = Float(sparks[index].life)
+            let t = age / life
             let arc = 4 * t * (1 - t)
             let spin = sparks[index].spin
             let flutter = contact.flutter == 0 ? 0 : contact.flutter * arc * sin(spin + 8 * t)
             let v = sparks[index].velocity
-            let position = sparks[index].origin + SIMD3<Float>(v.x * distance + flutter, v.y * arc, v.z * distance)
+            var distance = age * (1 - 0.32 * t), height = v.y * arc
+            if contact.skips {
+                let flight = Self.sandFlight(phase: t, rise: v.y)
+                distance = life * flight.travel
+                height = flight.height
+            }
+            let sway = contact.lateral * flutter
+            let position = sparks[index].origin + SIMD3<Float>(v.x * distance + sway.x, height, v.z * distance + sway.y)
             let scale = contact.size * (1 - t * t)
             if contact.stretch > 0 {
-                let pose = Self.dropletPose(velocity: v, life: Float(sparks[index].life), phase: t, stretch: contact.stretch)
+                let pose = Self.dropletPose(velocity: v, life: life, phase: t, stretch: contact.stretch)
                 head.transform = .init(scale: scale * pose.scale, rotation: pose.rotation, translation: position)
                 return
             }

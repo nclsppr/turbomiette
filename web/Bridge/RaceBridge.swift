@@ -24,10 +24,10 @@ private enum Session {
     static var cockpit = RaceCockpitCamera()
     static var sharedHeight = 0.0
     static let surfaces = SurfaceKind.allCases
-    // After the axles and angles, append the actual charge earned by each player.
-    // This keeps every prior offset readable by cached clients.
+    // Append chassis lift and bank after the ghost angles and drift gains.
+    // Cached clients keep all prior offsets, including the tire contact plane.
     static let frame = UnsafeMutablePointer<Double>.allocate(capacity: frameSize(4))
-    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 5 + 2 + 2 + 2 + 2 + 4 + 2 * racers + 2 + 2 }
+    static func frameSize(_ racers: Int) -> Int { 24 + 27 * racers + 17 + 2 * racers + 4 + 2 * racers }
     static func resetCamera() {
         cockpit.reset()
         sharedHeight = 0
@@ -386,7 +386,6 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[16] = ghost?.position.x ?? .nan
     out[17] = ghost?.position.y ?? 0
     out[18] = ghost?.heading ?? 0
-    out[19] = ghost.map { Session.elevation($0.position, track: e.track) + $0.jumpHeight * 0.65 } ?? 0
     var events = 0, secondEvents = 0
     var driftGain = 0.0, secondDriftGain = 0.0
     for event in e.drainEvents() {
@@ -419,9 +418,13 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     out[ghostAngles + 3] = secondDriftGain
     if let ghost {
         let forward = TMVector(x: cos(ghost.heading), y: sin(ghost.heading))
-        out[ghostAngles] = e.track.chassisPitch(at: ghost.position, forward: forward)
-        out[ghostAngles + 1] = e.track.tirePlane(at: ghost.position, forward: forward).bank
+        let plane = e.track.tirePlane(at: ghost.position, forward: forward)
+        let chassis = e.track.chassisPose(at: ghost.position, forward: forward, plane: plane)
+        out[19] = Session.elevation(ghost.position, track: e.track) + ghost.jumpHeight * 0.65 + chassis.lift
+        out[ghostAngles] = chassis.pitch
+        out[ghostAngles + 1] = chassis.bank
     } else {
+        out[19] = 0
         out[ghostAngles] = 0
         out[ghostAngles + 1] = 0
     }
@@ -457,7 +460,12 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         let planeIndex = soundIndex + 17 + 2 * index
         out[planeIndex] = racer.isFalling ? 0 : plane.pitch
         out[planeIndex + 1] = racer.isFalling ? 0 : plane.bank
-        f[16] = racer.isFalling ? 0 : e.track.chassisPitch(at: racer.position, forward: forward)
+        let chassis = racer.isFalling ? (lift: 0.0, pitch: 0.0, bank: 0.0)
+            : e.track.chassisPose(at: racer.position, forward: forward, plane: plane)
+        f[16] = chassis.pitch
+        let chassisIndex = ghostAngles + 4 + 2 * index
+        out[chassisIndex] = chassis.lift
+        out[chassisIndex + 1] = chassis.bank
         f[17] = racer.progress
         f[18] = racer.jumpHeight
         let visual = racer.recoveryVisual(at: e.roundTime, reduceMotion: reduceMotion != 0)

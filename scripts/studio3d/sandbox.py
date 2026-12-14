@@ -1,6 +1,6 @@
 """Sandcastle, beach pail and rake in Blender +Y-up-map coordinates.
 
-Only the original three obstacles. The set's pivot is the pail centre.
+The three obstacles and the rideable wooden plank. The set's pivot is the pail centre.
 """
 import json
 from math import cos, sin, tau, pi
@@ -26,9 +26,10 @@ O = Vector((0,0,0))
 
 
 # Flared double-wall pail. Raised toe and lip pick up highlights at wheel height.
-scene.lathe(blue,O,[(0,1),(96,1),(99,0),(103,0),(106,3),(107,6),(107,12),
+# Skip the base against the ground and stop the inner wall under the sand.
+scene.lathe(blue,O,[(99,0),(103,0),(106,3),(107,6),(107,12),
                    (134,234),(136,244),(141,249),(142,258),(140,261),
-                   (133,261),(131,257),(129,243),(101,17),(98,13),(0,13)],40,paint=[(6,7,4)])
+                   (133,261),(131,257),(129,243),(118,150)],40,paint=[(4,5,4)])
 scene.lathe(sky,O,[(134,249),(144,249),(148,252),(149,257),(148,261),(144,264),
                   (138,264),(134,261)],40,closed=True)
 for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
@@ -36,7 +37,7 @@ for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
     scene.lathe(color,O,[(r-1.3,z-1.9),(r+2.25,z),(r-1.3,z+1.9)],40)
 for t in angles(24):
     axis = Vector((cos(t),sin(t),0))
-    scene.bead(sun,axis*133+Z*221,(5.1,4,2),6,3,axis)
+    scene.bead(sun,axis*133+Z*221,(5.1,4,2),5,3,axis)
 
 # Swinging handle with two snap pivots and a ribbed sleeve.
 for side in [-1,1]:
@@ -411,4 +412,7 @@ for vertices,_ in scene.batches():
     for x,y,z in vertices:
         assert z >= 0 and any(inside(p,x,y) for p in props), (x,y,z)
 
+# Keep the rideable surface separate from the obstacle footprint checks.
+pier = runpy.run_path(str(Path(__file__).with_name('boardwalk.py')))
+pier['make'](scene,kit,pail,(navy,sky,white,red,sun,yolk,ink))
 scene.save()

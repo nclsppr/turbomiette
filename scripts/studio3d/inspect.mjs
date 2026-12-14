@@ -383,6 +383,21 @@ for (const {driver} of Object.values(views)) {
 views.duo={driver:'malia',eye:[.87,.389,-.192],target:[-.034,.243,0],fov:14.5};
 // Keep the existing forest, garage and rake views available by name.
 const beachViews = {
+  pontMarin: {track:'sandbox-square',eye:[8.41,3.39,-9.55],target:[12.41,.08,-15.92],fov:40},
+  traverseeDuBac: {track:'sandbox-square',eye:[16.85,1.14,-15.87],target:[12.61,.08,-15.92],fov:37},
+  planches: {track:'sandbox-square',eye:[12.4,7.56,-15.87],target:[12.4,.08,-15.92],fov:37},
+  coque: {track:'sandbox-square',eye:[13.54,.48,-12.81],target:[12.41,.15,-14.83],fov:32},
+  mouette: {track:'sandbox-square',eye:[14.55,2.94,-14.2],target:[14.1,.31,-15.92],fov:36},
+  oursin: {track:'sandbox-square',eye:[10.17,2.98,-14.8],target:[10.7,.23,-15.92],fov:41},
+  duSiegeMarin: {track:'sandbox-square',eye:[16.37,.35,-15.82],target:[12.4,.19,-15.93],fov:47},
+  enSortie: {track:'sandbox-square',eye:[7.32,1.4,-16.86],target:[13.25,.18,-15.38],fov:38},
+  pontLarge: {track:'sandbox-square',eye:[20.93,7.35,-8.18],target:[12.1,.08,-14.57],fov:39},
+  vagues: {track:'sandbox-square',eye:[16.72,1.95,-13.14],target:[14.37,.14,-15.54],fov:36},
+  echelle: {track:'sandbox-square',eye:[6.83,3.3,-11.67],target:[9.65,.25,-15.14],fov:33},
+  passerelleDuBac: {track:'sandbox-square',eye:[9.91,2.52,-20.83],target:[12.41,.08,-16],fov:46},
+  hublot: {track:'sandbox-square',eye:[11.52,.32,-13.24],target:[11.97,.16,-14.53],fov:34},
+  grandBord: {track:'sandbox-square',eye:[14.62,1.53,-21.2],target:[13.8,.31,-16.92],fov:42},
+  duSeau: {track:'sandbox-square',eye:[9.44,4.13,-6.83],target:[12.71,1.26,-12.72],fov:44},
   poisson:{track:'sandbox-square',eye:[18.9,.96,-6.7],target:[17.98,.25,-6.72],fov:32},
   ratissage:{track:'sandbox-square',eye:[20.7,1.69,-4.53],target:[17.52,.16,-6.72],fov:31},
   peche:{track:'sandbox-square',eye:[18.71,.55,-6.17],target:[17.98,.23,-6.71],fov:35},
