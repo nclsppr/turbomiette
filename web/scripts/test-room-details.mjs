@@ -45,6 +45,40 @@ async function unpack(name, maxBatches, maxTriangles=Infinity, clearance) {
   return points;
 }
 
+// The garage artwork uses negative Z for depth. A reversed yaw used to
+// push alternate blocks up to 31 mm past the 310 mm spare wheel.
+function checkTread(scene,tire) {
+  const coreToWorld=1/100, radius=tire.width*coreToWorld/2;
+  const center=new Vector3(tire.x*coreToWorld,.09*8,-tire.y*coreToWorld);
+  const origin=new Vector3(), vertex=new Vector3(), matrix=new Matrix4();
+  const slots=new Set();
+  scene.traverse(node=>{
+    if(!node.isInstancedMesh)return;
+    const {geometry}=node;
+    geometry.computeBoundingBox();
+    for (let i=0;i<node.count;i++) {
+      node.getMatrixAt(i,matrix);
+      matrix.premultiply(node.matrixWorld);
+      geometry.boundingBox.getCenter(origin).applyMatrix4(matrix).sub(center);
+      if(Math.abs(origin.y)>.002 || Math.abs(origin.length()-radius-.004)>.002)continue;
+      const angle=Math.atan2(origin.z,-origin.x);
+      const step=Math.round(40*angle/(2*Math.PI));
+      assert(Math.abs(angle-step*Math.PI/20)<.001,'tread spacing');
+      const slot=(step+40)%40;
+      assert(!slots.has(slot),'duplicate block');
+      slots.add(slot);
+      for(let corner=0;corner<8;corner++) {
+        const {min,max}=geometry.boundingBox;
+        vertex.set((corner&1?max:min).x,(corner&2?max:min).y,(corner&4?max:min).z);
+        vertex.applyMatrix4(matrix).sub(center);
+        const r=Math.hypot(vertex.x,vertex.z);
+        assert(r>=radius-.003*8 && r<=radius+.005*8,'block '+slot+' leaves the tyre');
+      }
+    }
+  });
+  assert.equal(slots.size,40,'complete spare tyre');
+}
+
 // Sample the actual exported floor, not an idealised plane. One room
 // is rotated through π and the other extends 2 cm beyond the play area.
 for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom','parquet',.16]]) {
@@ -54,6 +88,7 @@ for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom'
     const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
     await simplifyModel(scene,light);
     scene.updateMatrixWorld(true);
+    if (id==='garage-workshop') checkTread(scene,track.props.find(p=>p.id==='spare-tire'));
     const original=new Map(), originalUV=new Map(), released=[];
     scene.traverse(n=>{
       if (!n.isMesh) return;
@@ -258,6 +293,35 @@ const detailsData=await asset('studio/garage-details.glb');
 const {scene:workshop}=await loader.parseAsync(detailsData.buffer.slice(
   detailsData.byteOffset,detailsData.byteOffset+detailsData.byteLength),'');
 workshop.updateMatrixWorld(true);
+// Probe the exported parts in millimetres, with the turn applied by GarageArt.
+const spare=garage.props.find(p=>p.id==='spare-tire');
+const trim=await unpack('garage-details',3,23772);
+const fromSpare=p=>Math.hypot(p.x-spare.x*mm,p.y-spare.y*mm);
+const crew=trim.filter(p=>fromSpare(p)<250);
+assert(crew.some(p=>p.z<.15 && fromSpare(p)<80),'overalls touch the floor inside the rim');
+assert(crew.every(p=>p.z<=370 && (p.z>=190 || fromSpare(p)<spare.width*mm*.23)),
+  'keep the mechanic in the wheel opening below the sidewall');
+assert(crew.some(p=>p.z>360),'missing ears');
+const front=new Vector3(.28,0,1).normalize(), across=new Vector3(1,0,-.28).normalize();
+function spanner(x) {
+  // 102 mm from the hand, then 6 mm into the open jaw.
+  const length=Math.hypot(.44,1);
+  const start=new Vector3(spare.x*mm,234+(108-.44*x)/length,-spare.y*mm)
+    .addScaledVector(across,82+(.44*108+x)/length).addScaledVector(front,173);
+  return new Raycaster(start.multiplyScalar(.001),front.clone().negate(),0,.04)
+    .intersectObject(workshop,true).length;
+}
+assert(spanner(-18)>0 && spanner(18)>0 && spanner(0)===0,'both tips and open end of the spanner');
+for (const tin of garage.props.filter(p=>p.kind==='paintCan')) {
+  const radius=tin.width*mm/2, height=2.16*radius;
+  const handle=trim.filter(p=>Math.hypot(p.x-tin.x*mm,p.y-tin.y*mm)<radius && p.z>height+45);
+  assert(handle.some(p=>p.z>height+100),tin.id+' brush tip');
+  // The legacy metal handle used to break through the middle of the paint.
+  const sample=new Vector3(tin.x*mm,height+8,-tin.y*mm).multiplyScalar(.001);
+  const paint=new Raycaster(sample,new Vector3(0,-1,0),0,.004);
+  assert(paint.intersectObject(workshop,true).length,tin.id+' covers the old wire');
+  assert(handle.every(p=>tin.y*mm-p.y>6),tin.id+' brush clear of bail');
+}
 const shoes=garage.props.filter(p=>p.kind==='shoe');
 assert.equal(shoes.length,2);
 for(const shoe of shoes) {
@@ -298,4 +362,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, breakfast supports, shoe panels, forty tread blocks, mechanic, paint tins and both bicycle contact patches passed.');
