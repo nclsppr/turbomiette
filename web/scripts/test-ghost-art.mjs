@@ -6,7 +6,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {createEngine} from '../src/engine.js';
 import {makeGhost, updateGhost} from '../src/ghost-art.js';
-import {simplifyModel} from '../src/studio-models.js';
+import {compactPrimitives, simplifyModel} from '../src/studio-models.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture()}));
@@ -17,11 +17,17 @@ async function model(path) {
 
 const files = (await readdir(new URL('../public/models/cars/',import.meta.url))).filter(file=>file.endsWith('.glb'));
 assert(files.length >= 8);
-for (const file of files) {
-  const car = await model('models/cars/'+file);
-  await simplifyModel(car,true);
-  for (const studio of [false,true]) {
+function bytes(g) {
+  return g.index.array.byteLength+g.attributes.position.array.byteLength+g.attributes.color.array.byteLength;
+}
+for (const light of [false,true]) for (const studio of [false,true]) {
+  let before=0, after=0;
+  for (const file of files) {
+    const car = await model('models/cars/'+file);
+    const parts = await simplifyModel(car,light);
     if (studio) assert(installCrew(car,file.slice(0,-4),await model('studio/'+file)));
+    const reference = makeGhost(car).children[0].geometry;
+    compactPrimitives(parts);
     const original = [];
     let count = 0;
     car.traverseVisible(node => {
@@ -41,6 +47,19 @@ for (const file of files) {
     assert(!depth.castShadow && !paint.castShadow);
     assert.equal(depth.geometry,paint.geometry);
     assert.equal(paint.geometry.index.count,count,file);
+    // Compaction can bring a complete ghost under the 16-bit index limit.
+    // Compare the actual indexed triangles, including mirrored parts.
+    const g=paint.geometry;
+    before+=bytes(reference);
+    after+=bytes(g);
+    assert.equal(reference.index.count,count);
+    for (const key of ['position','color']) {
+      const a=reference.attributes[key].array, b=g.attributes[key].array;
+      for (let i=0;i<count;i++) {
+        const src=reference.index.array[i]*3, dest=g.index.array[i]*3;
+        for (let k=0;k<3;k++) assert.equal(a[src+k],b[dest+k],file);
+      }
+    }
     const colors = paint.geometry.attributes.color;
     let navy = 0, cyan = 0;
     for (let i=0; i<colors.count; i++) {
@@ -54,6 +73,8 @@ for (const file of files) {
       assert.equal(node.material,material);
     }
   }
+  assert(after<before);
+  console.log(studio?'Studio':'fallback',light?'light':'full','ghost bytes',before,'->',after);
 }
 
 // A mirrored non-indexed subassembly keeps its front face. Ignore internal

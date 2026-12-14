@@ -9,7 +9,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
+import { simplifyModel, compactPrimitives, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -193,10 +193,11 @@ async function raceAssets(state, cameraMode, light, track, loader) {
     const url=files(path+'.glb');
     const model=name==='track' ? loadTrack(state.track,url,loader,textures,disposeTree) : loader.loadAsync(url);
     const asset=model.then(async ({scene,models=loader,images=textures,baked})=>{
-      const [, complete, map]=await Promise.all([
+      const [simplified, complete, map]=await Promise.all([
         simplifyModel(scene,light), installStudio(scene,path,track,models,images),
         baked ? optional(baked) : null
       ]);
+      compactPrimitives(simplified);
       if(complete) addFloorLight(scene,state.track,map,light);
       else map?.dispose();
       return scene;

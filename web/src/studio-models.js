@@ -90,7 +90,8 @@ function simplifyIndices(source,coords,target,low) {
 // character silhouettes, letters, cloth, terrain and all collision data alone.
 export async function simplifyModel(root,low) {
   restoreMissingUVs(root);
-  if (!MeshoptSimplifier.supported) return;
+  const simplified=[];
+  if (!MeshoptSimplifier.supported) return simplified;
   await MeshoptSimplifier.ready;
   const seen=new Set();
   root.traverse(node=>{
@@ -109,7 +110,63 @@ export async function simplifyModel(root,low) {
     // extra triangles where the requested tolerance requires them.
     const indices=simplifyIndices(g.index.array,coords,target,low);
     g.setIndex(new T.BufferAttribute(indices,1));
+    simplified.push(g);
   });
+  return simplified;
+}
+
+// Only the fixed, word-aligned GLB streams. Leave custom attributes, skin
+// weights and dynamically updated geometry in the original vertex order.
+function packedRow(name,a,size) {
+  const bytes=(a.data?.stride ?? a.itemSize)*a.array.BYTES_PER_ELEMENT;
+  return (name==='position' || name==='normal' || name==='uv') &&
+    a.count===size && !a.isInstancedBufferAttribute && !a.data?.isInstancedInterleavedBuffer &&
+    (a.data ?? a).usage===T.StaticDrawUsage && a.array.byteOffset%4===0 && (bytes===4 || bytes===8);
+}
+
+// After Studio has measured the original UV extents and fitted each floor,
+// upload just the vertices still used by the simplified triangles. Remap
+// a copy: the simplifier cache and other meshes can share the source arrays.
+export function compactPrimitives(simplified) {
+  for (const geometry of simplified) {
+    const {index,attributes,morphAttributes}=geometry;
+    const size=attributes.position.count, streams=Object.entries(attributes);
+    if (!index.count || size>65535 || Object.keys(morphAttributes).length ||
+        !streams.every(([name,a])=>packedRow(name,a,size))) continue;
+    const indices=index.array.slice();
+    const remap=new Uint16Array(size), order=new Uint16Array(size);
+    let count=0;
+    for (let i=0;i<indices.length;i++) {
+      const old=indices[i];
+      // One-based slots reserve zero for vertices not yet encountered.
+      if (!remap[old]) {
+        order[count]=old;
+        remap[old]=++count;
+      }
+      indices[i]=remap[old]-1;
+    }
+    if (count>=size) continue;
+    for (const [name,source] of streams) {
+      // Copy the full packed row, including padding. Expanding normalized
+      // bytes or dropping the fourth component changes the WebGPU layout.
+      const {array,itemSize,normalized,data,offset}=source;
+      const stride=data?.stride ?? itemSize;
+      const packed=new array.constructor(count*stride);
+      const words=stride*array.BYTES_PER_ELEMENT/4;
+      const input=new Uint32Array(array.buffer,array.byteOffset,size*words);
+      const output=new Uint32Array(packed.buffer);
+      for (let i=0;i<count;i++) {
+        for (let k=0;k<words;k++) output[i*words+k]=input[order[i]*words+k];
+      }
+      const attribute=data
+        ? new T.InterleavedBufferAttribute(new T.InterleavedBuffer(packed,stride),itemSize,offset,normalized)
+        : new T.BufferAttribute(packed,itemSize,normalized);
+      attribute.name=source.name;
+      if (!data) attribute.gpuType=source.gpuType;
+      geometry.setAttribute(name,attribute);
+    }
+    geometry.setIndex(new T.BufferAttribute(indices,1));
+  }
 }
 
 // Only rigid, opaque parts with exactly the same geometry, finish and
