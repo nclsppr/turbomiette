@@ -968,6 +968,25 @@ node web/scripts/check-assets.mjs
 node scripts/studio3d/inspect.mjs pontMarin planches traverseeDuBac hublot duSiegeMarin duSeau
 ```
 
+### Les trois spéciales au garage
+
+La [livraison du pont](https://github.com/nclsppr/turbomiette/actions/runs/49408180154) et les courses publiques sous [Chrome, Edge et Firefox](https://github.com/nclsppr/turbomiette/actions/runs/49411018481) et [Safari](https://github.com/nclsppr/turbomiette/actions/runs/49411018431) ont réussi. Les [contrôles Xcode](https://github.com/nclsppr/turbomiette/actions/runs/49408180108) restaient en attente au moment du relevé.
+
+Le garage présentait six circuits, même quand les trois variantes en solo étaient disponibles sur le serveur. Pour les trouver, il fallait connaître le menu Épreuve.
+
+- **Sur le Web**, le bouton cyan **3 spéciales** prend la place du fanion sur la carte. Le bouton jaune ramène au circuit, au mode et au partenaire de duel d’origine. Dans une coupe, l’ordre des manches reste imposé. Le zoom reste accessible indépendamment du bouton.
+- **En lien direct**, [Seau express](https://turbomiette.com/?special=seau-express), [Le grand détour](https://turbomiette.com/?special=grand-detour) et [Étoile polaire](https://turbomiette.com/?special=etoile-polaire) ouvrent la bonne fiche avant le départ. Le garage accepte uniquement les identifiants du catalogue. Ouvrir un lien conserve les préférences enregistrées.
+- **Sur les plateformes Apple**, l’entrée **3 spéciales** du garage ouvre les trois fiches avant la coupe des flocons. Chaque fiche fournit aux lecteurs d’écran le nom, la progression, la consigne et la description de la carte. Sur tvOS, cette entrée garde la position du menu Saison.
+
+Le [parcours du garage](../web/scripts/qualify-collection.mjs) vérifie les liens, le retour au duel et la place du bouton sur les petits écrans. Les contrôles de production [Playwright](../web/scripts/qualify-browser.mjs) et [Safari](../web/scripts/qualify-safari.py) vérifient l’accès aux trois variantes, choisissent la dernière, puis reviennent aux six circuits avant la course. Les [tests Apple](../Tests/TurboMietteUITests/TurboMietteUITests.swift) couvrent les libellés et le feuilletage des trois cartes.
+
+En local, les essais sous Chromium et WebKit Linux ont réussi sur onze formats en français et en anglais, soit 264 allers-retours. Les 960 classements concordent avec la livraison du pont. Aucun changement de modèle, de tracé, de porte ni de physique. L’analyse syntaxique Swift ne valide ni le rendu natif ni les commandes sur appareil.
+
+```sh
+node web/scripts/qualify-garage-loading.mjs 'http://127.0.0.1:8080/?renderer=webgl2'
+node web/scripts/qualify-collection.mjs 'http://127.0.0.1:8080/?renderer=webgl2'
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
