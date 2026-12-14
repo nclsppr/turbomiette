@@ -181,6 +181,15 @@ function humanMarker(scene,i,duel) {
   };
 }
 
+// Debris spins about X and Z, but its heading never changes after launch.
+// Reuse the Y half-angle in the same XYZ order as Quaternion.setFromEuler.
+function tumble(out, yaw, x, z) {
+  const cx=Math.cos(x/2), sx=Math.sin(x/2), cy=yaw.w, sy=yaw.y;
+  const cz=Math.cos(z/2), sz=Math.sin(z/2);
+  return out.set(sx*cy*cz+cx*sy*sz, cx*sy*cz-sx*cy*sz,
+                 cx*cy*sz+sx*sy*cz, cx*cy*cz-sx*sy*sz);
+}
+
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the car's previous heading.
 function wheelDust(scene,state,light) {
@@ -200,8 +209,9 @@ function wheelDust(scene,state,light) {
   // positions change. These palette entries are shared and immutable.
   const tones=new Array(capacity);
   scene.add(mesh);
-  const pool = Array.from({length:capacity},()=>({age:1,life:0}));
+  const pool = Array.from({length:capacity},()=>({age:1,life:0,yaw:new T.Quaternion()}));
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
+  const up = new T.Vector3(0,1,0);
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
   let next=0, clock=0, side=1, limit=capacity;
@@ -254,12 +264,13 @@ function wheelDust(scene,state,light) {
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
-          g.spin=spin; g.heading=p.heading;
+          g.spin=spin; g.yaw.setFromAxisAngle(up,p.heading+spin);
         }
       }
       if(rolling && p.boosting) {
         const g=pool[next++ % limit];
-        g.age=0;g.life=.22;g.power=true;g.heading=p.heading;
+        g.age=0;g.life=.22;g.power=true;
+        g.yaw.setFromEuler(angles.set(0,p.heading,0,'XYZ'));
         g.x=p.x/100-.32*c+side*.08*s;g.z=-p.y/100+.32*s+side*.08*c;
         g.y=p.height+.09;g.vx=-.67*c;g.vz=.67*s;g.h=.022;
         g.tone=plume[side<0?0:1];
@@ -276,11 +287,10 @@ function wheelDust(scene,state,light) {
       const flutter=g.power || !g.surface.flutter ? 0 : g.surface.flutter*arc*Math.sin(g.spin+8*t);
       position.set(g.x+g.vx*distance+flutter,g.y+arc*g.h,g.z+g.vz*distance);
       if(g.power) {
-        angles.set(0,g.heading,0,'XYZ');
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
       } else {
         const size=g.size*(1-t*t);
-        angles.set(g.spin+t*4,g.heading+g.spin,t*3+12*flutter,'XYZ');
+        tumble(rotation,g.yaw,g.spin+t*4,t*3+12*flutter);
         scale.set(size*g.surface.length,size*g.surface.thickness,size);
       }
       // Expired particles leave gaps in the pool. Compare colours at the
@@ -291,8 +301,7 @@ function wheelDust(scene,state,light) {
         first=Math.min(first,count);
         last=count;
       }
-      rotation.setFromEuler(angles);
-      mesh.setMatrixAt(count++,matrix.compose(position,rotation,scale));
+      mesh.setMatrixAt(count++,matrix.compose(position,g.power ? g.yaw : rotation,scale));
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color, DynamicDrawUsage, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {Scene, Color, DynamicDrawUsage, Euler, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {createEngine} from '../src/engine.js';
@@ -211,6 +211,37 @@ for (const side of [-1,1]) {
   assert(grains.some(g=>g.distanceTo(wheel)<1e-5),'cross-slope launch at rear tire');
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
+
+// Rotate the car away from a fresh launch. The snow keeps tumbling
+// around its original heading and the boost keeps its initial direction.
+for(const heading of [-2.7,.4]) {
+  const world=new Scene();
+  const racer={...p,heading,drift:0,boosting:true};
+  const sample={...state,racers:[racer]};
+  const step=raceEffects(world,null,sample,null,false);
+  const debris=world.getObjectByName('Tire debris');
+  const spin=2.399963, life=.49*(1+.12*Math.sin(spin));
+  const expected=new Matrix4(), actual=new Matrix4(), rotation=new Matrix4();
+  function check(i,angles) {
+    debris.getMatrixAt(i,actual);
+    rotation.extractRotation(actual);
+    expected.makeRotationFromEuler(angles);
+    assert(rotation.elements.every((v,j)=>Math.abs(v-expected.elements[j])<1e-6));
+  }
+  let age=0;
+  for(let frame=0;frame<30;frame++) {
+    step(sample,{},1/60,640,false,false,false);
+    racer.heading=heading+1.4;
+    racer.boosting=false;
+    racer.speed=0;
+    age+=1/60;
+    const t=age/life;
+    const flutter=.021*4*t*(1-t)*Math.sin(spin+8*t);
+    assert.equal(debris.count,age<.22 ? 2 : 1);
+    check(0,new Euler(spin+t*4,heading+spin,t*3+12*flutter));
+    if(age<.22) check(1,new Euler(0,heading,0));
+  }
+}
 
 // The eight original opaque sparks now share a draw per player. Verify the
 // whole trajectory including the outer tips against the culling hull.
