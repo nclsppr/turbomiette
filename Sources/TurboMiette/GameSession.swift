@@ -694,6 +694,11 @@ struct RaceScreen: View {
         let announcement: String
         let angle: Double?
         let accent: Color?
+        var warning: GripWarning? = nil
+
+        @MainActor var spoken: String {
+            L(announcement) + (warning.map { ", " + $0.detail } ?? "")
+        }
     }
 
     private func gatePrompt(for racer: RacerState, camera: RaceCameraMode) -> GatePrompt? {
@@ -722,7 +727,8 @@ struct RaceScreen: View {
         let finish = index == count
         return GatePrompt(title: finish ? "Arrivée" : "Porte \(index + 1)",
                           announcement: progress + (finish ? "prochaine étape : arrivée" : "prochaine porte : \(index + 1)"),
-                          angle: angle, accent: nil)
+                          angle: angle, accent: nil,
+                          warning: GripWarning(surface: racer.surface.rawValue, jumpHeight: racer.jumpHeight, translate: L))
     }
 
     private func guidanceAngle(to target: TMVector, for racer: RacerState, camera: RaceCameraMode) -> Double {
@@ -733,6 +739,14 @@ struct RaceScreen: View {
         let delta = target - racer.position
         let elevation = engine.track.elevation(at: target) - engine.track.elevation(at: racer.position)
         return atan2(delta.x, delta.y + elevation * tan(.pi / 12))
+    }
+
+    private func gripBadge(_ warning: GripWarning, size: CGFloat) -> some View {
+        Text(warning.badge)
+            .font(.system(size: size, weight: .black, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Palette.ink)
+            .padding(.horizontal, size * 0.4)
+            .background(Color(hex: 0xFFBF68), in: RoundedRectangle(cornerRadius: size * 0.3))
     }
 
     private func gateLabel(_ prompt: GatePrompt, compact: Bool) -> some View {
@@ -750,6 +764,9 @@ struct RaceScreen: View {
                 .frame(width: size + 3, height: size + 3)
             Text(L(prompt.title))
                 .lineLimit(1).minimumScaleFactor(0.8)
+            #if os(tvOS)
+            if let warning = prompt.warning { gripBadge(warning, size: size) }
+            #endif
         }
         .font(.system(size: size, weight: .black, design: .rounded))
         .foregroundStyle(prompt.angle == nil ? Palette.paper : (highlighted ? Palette.ink : Palette.yellow))
@@ -757,7 +774,7 @@ struct RaceScreen: View {
         .padding(.vertical, gap / 2)
         .background(prompt.accent ?? Color.clear, in: RoundedRectangle(cornerRadius: gap * 1.5))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L(prompt.announcement))
+        .accessibilityLabel(prompt.spoken)
     }
 
     private func gapBadge(_ gap: TrialGap) -> some View {
@@ -1026,8 +1043,8 @@ struct RaceScreen: View {
         let engine = session.engine
         let score = engine.mode == .timeTrial ? "" : ", \(engine.scores[racer.id, default: 0]) points"
         let brake = session.brakingNow(racer) ? ", frein" : ""
-        let cue = prompt.map { ", " + $0.announcement } ?? (recovery > 0 ? ", retour en piste" : "")
-        return place.spoken + L("\(brake)\(score), ") + progress + L(cue)
+        let cue = prompt.map { ", " + $0.spoken } ?? (recovery > 0 ? ", " + L("retour en piste") : "")
+        return place.spoken + L("\(brake)\(score), ") + progress + cue
     }
 
     private func checkpointStatus(for racer: RacerState, prompt: GatePrompt, compact: Bool) -> some View {
@@ -1045,6 +1062,14 @@ struct RaceScreen: View {
                     }
                     .foregroundStyle(index <= racer.passedCheckpoints ? Palette.ink : Palette.paper)
                     .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
+                }
+            }
+            // Reserve the exact footprint of the dots so neither the
+            // driver column nor the steering arrow shifts on contact.
+            .opacity(prompt.warning == nil ? 1 : 0)
+            .overlay {
+                if let warning = prompt.warning {
+                    gripBadge(warning, size: session.preferences.largeText ? 13 : (compact ? 10 : 12))
                 }
             }
             gateLabel(prompt, compact: compact)
@@ -1222,7 +1247,7 @@ struct RaceScreen: View {
             let prompt = gatePrompt(for: driver, camera: .cockpit)
             let title = prompt?.title ?? (driver.isEliminated ? "Abandon" : "Arrivé")
             return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
-                              title: title, angle: prompt?.angle, translate: L)
+                              title: title, angle: prompt?.angle, warning: prompt?.warning, translate: L)
         }
     }
 
@@ -1237,15 +1262,20 @@ struct RaceScreen: View {
                 .foregroundStyle(Palette.paper.opacity(0.85))
                 .accessibilityAddTraits(.isHeader)
             ForEach(guides, id: \.playerIndex) { guide in
-                HStack(spacing: compact ? 5 : 9) {
-                    if !guide.player.isEmpty {
-                        Text(guide.player).foregroundStyle(guide.playerIndex == 0 ? Palette.cyan : Palette.mint)
+                VStack(spacing: 1) {
+                    HStack(spacing: compact ? 5 : 9) {
+                        if !guide.player.isEmpty {
+                            Text(guide.player).foregroundStyle(guide.playerIndex == 0 ? Palette.cyan : Palette.mint)
+                        }
+                        Text(guide.goal)
+                        if let sector = guide.sector {
+                            Image(systemName: "arrow.up").rotationEffect(.degrees(Double(sector) * 45))
+                                .foregroundStyle(Palette.yellow)
+                            Text(guide.direction).foregroundStyle(Palette.yellow)
+                        }
                     }
-                    Text(guide.goal)
-                    if let sector = guide.sector {
-                        Image(systemName: "arrow.up").rotationEffect(.degrees(Double(sector) * 45))
-                            .foregroundStyle(Palette.yellow)
-                        Text(guide.direction).foregroundStyle(Palette.yellow)
+                    if !guide.warning.isEmpty {
+                        Text(guide.warning).foregroundStyle(Color(hex: 0xFFBF68))
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.8)
@@ -1274,14 +1304,16 @@ struct RaceScreen: View {
     #if !os(tvOS)
     /// Keep resume and exit reachable on a 320-point-tall landscape display.
     private var compactPause: some View {
-        ZStack {
+        let guides = pauseGuides
+        let hasWarning = guides.contains { !$0.warning.isEmpty }
+        return ZStack {
             Palette.ink.opacity(0.65).ignoresSafeArea()
             HStack(spacing: 18) {
-                VStack(spacing: 9) {
+                VStack(spacing: hasWarning ? 5 : 9) {
                     Text(L(session.lesson?.complete == true ? "Bravo, leçon terminée !" : "Pause café."))
                         .font(.system(.title2, design: .rounded).weight(.black))
                     if let reason = session.interruption { Text(L(reason)).font(.caption) }
-                    pauseGuidance(pauseGuides, compact: true)
+                    pauseGuidance(guides, compact: true)
                     Button(L("ON REPREND")) { session.setPaused(false) }
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("resumeButton")
                     Button(L("Retour au garage")) { session.stop(); onExit() }.frame(minHeight: 44)

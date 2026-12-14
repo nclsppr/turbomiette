@@ -54,6 +54,17 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 #race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}
 .next-gate { display: inline-flex; gap: .3em; align-items: center; color: var(--yellow); }
 .next-gate svg { width:1.35em; height:1.35em; flex:none; }
+/* Keep the clock and the steering arrow fixed when grip changes. The
+   existing status region names the surface for screen readers. */
+.next-gate[data-step=route] .gate-text {
+  min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
+  display:flex; flex-direction:column; justify-content:center;
+}
+.gate-text[data-grip]::after {
+  content:attr(data-grip); background:#ffbf68; color:var(--ink);
+  font:800 .92em/1.15 Barlow,system-ui,sans-serif; text-align:center;
+  border-radius:.3em;
+}
 #hud-delta:empty { display:none; }
 #hud-delta:not(:empty) {
   padding:.18em .55em; border-radius:1em; color:var(--ink); background:var(--paper);
@@ -270,7 +281,7 @@ dialog:has(.race-podium) #panel-actions {
 #race[data-duel=true] .touch button.boost { background: var(--seat); }
 #race[data-duel=true] .touch button.is-held { color: #fff; background: #9c1454; }
 @media (max-width: 700px) {
-  #race[data-duel=true] .timing { padding: 4px 6px; gap: 3px 5px; }
+  #race[data-duel=true] .timing { padding: 4px 5px; gap: 3px; }
   #race[data-duel=true] .timing .next-gate { gap: 2px; }
   /* On a shared phone keep the official time on the same line as its badge. */
   #race[data-duel=true] .timing:has(.next-gate:is([data-step=finished],[data-step=dnf])) .lap-badge { display:none; }
@@ -295,6 +306,8 @@ dialog:has(.race-podium) #panel-actions {
 #pause-guidance b { color:var(--cyan); }
 #pause-guidance div + div b { color:#a1ffe3; }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
+#pause-guidance div:has(.grip-detail) { flex-wrap:wrap; row-gap:3px; }
+#pause-guidance .grip-detail { flex-basis:100%; color:#ffbf68; font-size:.9em; }
 #pause-guidance i {
   flex:none; width:1em; height:1em; background:currentColor;
   clip-path:polygon(50% 5%,95% 90%,50% 70%,5% 90%);

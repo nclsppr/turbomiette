@@ -155,6 +155,25 @@ struct RaceLap {
     }
 }
 
+/// Only the centre surface affects handling. Match RaceEngine.moveRacer's
+/// landing threshold even if a rear wheel is still spraying ice or snow.
+struct GripWarning {
+    let badge: String
+    let detail: String
+
+    init?(surface: String, jumpHeight: Double, translate: (String) -> String) {
+        guard jumpHeight < 0.15 else { return nil }
+        switch surface {
+        case "ice": detail = translate("Glace, ça glisse")
+        case "oil": detail = translate("Huile, ça glisse")
+        case "coffee": detail = translate("Café, ça glisse")
+        case "jam": detail = translate("La confiture te ralentit")
+        default: return nil
+        }
+        badge = translate(surface == "jam" ? "Ça colle" : "Ça glisse")
+    }
+}
+
 /// The direction to steer when resuming, clockwise from the driver's seat.
 /// A missing angle means the car can't steer (fall, finish or retirement).
 struct PauseGuide {
@@ -163,14 +182,16 @@ struct PauseGuide {
     let goal: String
     let sector: Int?
     let direction: String
+    let warning: String
 
-    var spoken: String { [player, goal, direction].filter { !$0.isEmpty }.joined(separator: ", ") }
+    var spoken: String { [player, goal, direction, warning].filter { !$0.isEmpty }.joined(separator: ", ") }
 
     private static let turns = ["Tout droit", "Un peu à droite", "À droite", "À droite toute",
                                 "Demi-tour", "À gauche toute", "À gauche", "Un peu à gauche"]
 
-    init(playerIndex: Int?, title: String, angle: Double?, translate: (String) -> String) {
+    init(playerIndex: Int?, title: String, angle: Double?, warning: GripWarning?, translate: (String) -> String) {
         self.playerIndex = playerIndex
+        self.warning = warning?.detail ?? ""
         player = playerIndex.map { translate("Joueur \($0 + 1)") } ?? ""
         goal = translate(title)
         guard let angle, angle.isFinite else {

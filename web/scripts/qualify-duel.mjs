@@ -78,21 +78,39 @@ try {
       });
       return .2126*r+.7152*g+.0722*b;
     }
+    function contrast(style) {
+      const a=luminance(style.color),b=luminance(style.backgroundColor);
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    }
     return [...document.querySelectorAll('.timing .next-gate')].flatMap(node=>{
       const sample=document.createElement('span');
       sample.className='next-gate';
       node.parentElement.append(sample);
       try {
-        return ['fall','land','return','cross','finished','dnf'].map(step=>{
+        const ratios=['fall','land','return','cross','finished','dnf'].map(step=>{
           sample.dataset.step=step;
-          const style=getComputedStyle(sample);
-          const a=luminance(style.color),b=luminance(style.backgroundColor);
-          return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+          return contrast(getComputedStyle(sample));
         });
+        // Losing grip must leave the clock and pointer in the same place.
+        sample.dataset.step='route';
+        const gate=document.createElement('span');
+        gate.className='gate-text';
+        gate.textContent='Porte 1';
+        sample.append(gate);
+        const {offsetWidth,offsetHeight}=sample;
+        for(const badge of ['Ça glisse','Ça colle']) {
+          gate.dataset.grip=badge;
+          const style=getComputedStyle(gate,'::after');
+          if(!style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
+            throw Error('Missing grip badge or unstable gate size');
+          }
+          ratios.push(contrast(style));
+        }
+        return ratios;
       } finally {sample.remove();}
     });
   });
-  assert.equal(contrasts.length,12);
+  assert.equal(contrasts.length,16);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
   // On a compact screen a static reward shares the label column with
   // the state. Keep the bar at the same scale for both drivers.

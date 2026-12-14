@@ -25,7 +25,9 @@ struct CheckTranslations {
         struct Guide: Decodable {
             let playerIndex, sector: Int?
             let angle: Double?
-            let title, language, player, goal, direction: String
+            let title, language, player, goal, direction, warning, badge: String
+            let surface: String?
+            let jumpHeight: Double?
         }
         let guides: [Guide]
         struct Finish: Decodable {
@@ -75,11 +77,14 @@ struct CheckTranslations {
             precondition(place.badge == item.badge && place.spoken == item.spoken, place.spoken)
         }
         for item in fixtures.guides {
-            let guide = PauseGuide(playerIndex: item.playerIndex, title: item.title, angle: item.angle) {
-                item.language == "en" ? translations.english($0) : $0
-            }
+            let translate: (String) -> String = { item.language == "en" ? translations.english($0) : $0 }
+            let warning = GripWarning(surface: item.surface ?? "", jumpHeight: item.jumpHeight ?? 0, translate: translate)
+            precondition((warning?.badge ?? "") == item.badge)
+            let guide = PauseGuide(playerIndex: item.playerIndex, title: item.title, angle: item.angle,
+                                   warning: warning, translate: translate)
+            precondition(guide.warning == item.warning)
             precondition(guide.playerIndex == item.playerIndex && guide.player == item.player && guide.goal == item.goal)
-            precondition(guide.spoken == [item.player, item.goal, item.direction].filter { !$0.isEmpty }.joined(separator: ", "))
+            precondition(guide.spoken == [item.player, item.goal, item.direction, item.warning].filter { !$0.isEmpty }.joined(separator: ", "))
             precondition(guide.sector == item.sector && guide.direction == item.direction)
         }
         for item in fixtures.starts {

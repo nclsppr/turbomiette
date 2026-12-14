@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
-import {gateMessage,gateStep,pauseGuide} from '../src/gate-cue.js';
+import {gateMessage,gateStep,gripWarning,pauseGuide} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
 import {duelGap,raceFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
@@ -255,16 +255,24 @@ const guides=['fr','en'].flatMap(language=>{
     [90,null,{falling:true},en?'Falling!':'Chute !'],
     [90,null,{recovery:.25},en?'Falling!':'Chute !'],
     [90,null,{finished:true},en?'Finished':'Arrivé'],
-    [90,null,{eliminated:true},en?'DNF':'Abandon']
-  ].map(([degrees,sector,flags,goal])=>{
+    [90,null,{eliminated:true},en?'DNF':'Abandon'],
+    [0,0,{surface:'ice',jumpHeight:0},en?'Gate 1':'Porte 1',en?'Slippery ice':'Glace, ça glisse'],
+    [45,1,{playerIndex:1,surface:'coffee',jumpHeight:.149},en?'Gate 1':'Porte 1',en?'Slippery coffee':'Café, ça glisse'],
+    [-90,6,{surface:'oil',jumpHeight:0,nextGate:0},en?'Finish':'Arrivée',en?'Slippery oil':'Huile, ça glisse'],
+    [180,4,{playerIndex:0,surface:'jam',jumpHeight:0},en?'Gate 1':'Porte 1',en?'Jam slows you down':'La confiture te ralentit'],
+    [90,2,{surface:'jam',jumpHeight:.15},en?'Gate 1':'Porte 1'],
+    [90,2,{surface:'snow',jumpHeight:0},en?'Gate 1':'Porte 1']
+  ].map(([degrees,sector,flags,goal,warning=''])=>{
     const angle=degrees*Math.PI/180;
     const car={nextGate:1,heading:angle/2,guideHeading:-angle/2,...flags};
     const playerIndex=car.playerIndex??null;
     const player=playerIndex==null ? '' : (en?'Player ':'Joueur ')+(playerIndex+1);
     const direction=turns[sector]??'';
-    assert.deepEqual(pauseGuide(car,playerIndex!=null,language),{player,goal,sector,direction});
+    const badge=warning ? (car.surface==='jam' ? (en?'Sticky':'Ça colle') : (en?'Slippery':'Ça glisse')) : '';
+    assert.equal(tr(gripWarning(car,gateStep(car))?.badge ?? '',language),badge);
+    assert.deepEqual(pauseGuide(car,playerIndex!=null,language),{player,goal,sector,direction,warning});
     return {playerIndex,title:gateMessage(car,gateStep(car)),angle:sector===null?null:angle,
-      language,player,goal,sector,direction};
+      language,player,goal,sector,direction,warning,badge,surface:car.surface,jumpHeight:car.jumpHeight};
   });
 });
 assert.equal(pauseGuide({heading:0,guideHeading:null},false,'fr').sector,null);
