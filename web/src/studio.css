@@ -94,6 +94,10 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage .tracks img { display:block; width:100%; aspect-ratio:8/5; max-height:11cqw; object-fit:contain; }
 #garage .tracks span { padding:7px 0 8px; font-size:clamp(12px,2.2cqw,15px); white-space:normal; text-wrap:balance; }
 #garage .tracks button[aria-pressed=true] { border-color:var(--yellow); background:var(--yellow); color:var(--ink); box-shadow:0 0 0 1px var(--yellow); }
+/* Stay inside the 4px gutter, even beside the yellow selection. */
+#garage #tracks button:is(:focus-visible,.pad-focus:focus) {
+  outline:3px dashed var(--cyan) !important; outline-offset:1px; z-index:1;
+}
 #garage .tracks button:disabled { opacity:.62; cursor:default; }
 #garage .tracks button:disabled[aria-pressed=true] { opacity:1; }
 #garage .tracks button:enabled:hover,#garage .drivers button:enabled:hover { transform:translateY(-3px); border-color:white; }

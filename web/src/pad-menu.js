@@ -2,10 +2,10 @@ function action(pad) {
   const down = index => pad.buttons[index]?.pressed;
   if (down(1)) return 'back';
   if (down(0)) return 'choose';
-  if (down(12) || pad.axes[1] < -.6) return 'up';
-  if (down(13) || pad.axes[1] > .6) return 'down';
-  if (down(14) || pad.axes[0] < -.6) return 'left';
-  if (down(15) || pad.axes[0] > .6) return 'right';
+  if (down(12) || pad.axes[1] < -.6) return 'ArrowUp';
+  if (down(13) || pad.axes[1] > .6) return 'ArrowDown';
+  if (down(14) || pad.axes[0] < -.6) return 'ArrowLeft';
+  if (down(15) || pad.axes[0] > .6) return 'ArrowRight';
   return null;
 }
 
@@ -20,6 +20,31 @@ function adjust(element, step) {
   return true;
 }
 
+// Read the actual rows when a key is pressed. Container queries can move
+// the six circuits from one row to two, even without a viewport resize.
+// Offsets ignore the lift on hover, unlike getBoundingClientRect().
+export function toolbarTarget(button,key) {
+  const items = [...button.parentElement.children].filter(el=>!el.disabled);
+  if (key==='Home') return items[0];
+  if (key==='End') return items.at(-1);
+  if (key==='ArrowUp' || key==='ArrowDown') {
+    const column = items.filter(el=>el.offsetLeft===button.offsetLeft);
+    return column[column.indexOf(button)+(key==='ArrowUp' ? -1 : 1)];
+  }
+  if (key==='ArrowLeft' || key==='ArrowRight') {
+    const row = items.filter(el=>el.offsetTop===button.offsetTop);
+    const step = key==='ArrowLeft' ? -1 : 1;
+    return row[(row.indexOf(button)+step+row.length)%row.length];
+  }
+}
+
+function focusWithPad(next) {
+  next.focus({preventScroll:true});
+  next.scrollIntoView({block:'nearest'});
+  next.classList.add('pad-focus');
+  next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});
+}
+
 // Keep native controls and dialogs as the single source of focus and actions.
 // In particular, a boost held through the finish must never skip the podium.
 export function createPadMenu() {
@@ -31,28 +56,26 @@ export function createPadMenu() {
     if (held) return;
     held=command;
     if (command === 'back') { back(root); return; }
-    // Horizontal arrows wrap inside the portrait toolbar. In the rest
-    // of the menu, use its single tab stop to enter or leave the row.
-    const horizontal = command==='left' || command==='right';
+    const horizontal = command==='ArrowLeft' || command==='ArrowRight';
     const active = document.activeElement;
-    const row = horizontal && root.contains(active) && active.closest('[role="toolbar"]');
-    const controls = [...(row || root).querySelectorAll('button,select,input,summary')].filter(el =>
-      (row || !el.matches('[role="toolbar"] [tabindex="-1"]')) &&
+    if (root.contains(active) && active.matches('[role="toolbar"] > button')) {
+      const next = toolbarTarget(active,command);
+      if (next) return focusWithPad(next);
+    }
+    // At a vertical edge, leave the toolbar through its single tab stop.
+    const controls = [...root.querySelectorAll('button,select,input,summary')].filter(el =>
+      !el.matches('[role="toolbar"] [tabindex="-1"]') &&
       !el.disabled && el.getClientRects().length && (el.tagName==='SUMMARY' || !el.closest('details:not([open])')));
     if (!controls.length) return;
     const current = controls.indexOf(active);
     const element = controls[current];
-    const step = command==='left' || command==='up' ? -1 : 1;
+    const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
     if (element && horizontal && adjust(element,step)) return;
     if (element && command==='choose') {
       if (element.tagName==='SELECT') adjust(element,1);
       else element.click();
       return;
     }
-    const next = controls[current===-1 ? 0 : (current+step+controls.length)%controls.length];
-    next.focus({preventScroll:true});
-    next.scrollIntoView({block:'nearest'});
-    next.classList.add('pad-focus');
-    next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});
+    focusWithPad(controls[current===-1 ? 0 : (current+step+controls.length)%controls.length]);
   };
 }

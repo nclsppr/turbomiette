@@ -219,8 +219,52 @@ try {
   await pressPad(12);
   await visiblePortrait(':focus[aria-pressed=true]');
   assert.ok(await first.evaluate(b=>b===document.activeElement));
+
+  // At 560×320 the six circuits form two rows. Moving down from the
+  // bedroom must reach the forest, not the garage to its right.
+  const tracks=page.locator('#tracks');
+  const focusedCourse=()=>tracks.evaluate(bar=>{
+    const stops=bar.querySelectorAll('[tabindex="0"]');
+    if (stops.length===1 && stops[0]===document.activeElement) return stops[0].dataset.course;
+  });
+  const original=await tracks.locator('[aria-pressed=true]').getAttribute('data-id');
+  await trackButton('christmas-garden').click();
+  await page.locator('#enlarge-circuit').focus();
+  await pressPad(13);
+  assert.equal(await focusedCourse(),'christmas-garden');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await focusedCourse(),'unicorn-bedroom');
+  await pressPad(13);
+  assert.equal(await focusedCourse(),'forest-picnic');
+  assert.equal(await decodedSource(poster),artwork('christmas-garden'));
+  await pressPad(13);
+  assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focusedCourse(),'christmas-garden');
+  await pressPad(15);
+  assert.equal(await focusedCourse(),'sandbox-square');
+  await pressPad(0);
+  assert.equal(await decodedSource(poster),artwork('sandbox-square'));
+  await page.setViewportSize({width:1366,height:850}); // Now just one row.
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await focusedCourse(),'garage-workshop');
+  await trackButton(original).click();
+  await page.selectOption('#mode','special');
+  await tracks.locator('button').last().click();
+  await page.locator('#enlarge-circuit').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await focusedCourse(),stages.at(-1).id);
+  await pressPad(15);
+  assert.equal(await focusedCourse(),stages[0].id);
+  await page.keyboard.press('Enter');
+  assert.equal(await decodedSource(poster),artwork(stages[0].id));
+  await page.selectOption('#mode','season');
+  await page.locator('#enlarge-circuit').focus();
+  await pressPad(13);
+  assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
+  await page.selectOption('#mode',modeBefore);
   await page.evaluate(()=>{delete navigator.getGamepads;});
-  await page.setViewportSize({width:1366,height:850});
   await driverButton(selectedDriver).click();
   for (const {id} of engine.catalog.drivers) {
     await driverButton(id).click();

@@ -19,7 +19,7 @@ import {ControllerSeats, bindings, readControls} from './controls.js';
 import {raceSettings} from './race-settings.js';
 import {setupGrandPrix} from './grand-prix.js';
 import {decodeGrid} from './progress-book.js';
-import {createPadMenu} from './pad-menu.js';
+import {createPadMenu, toolbarTarget} from './pad-menu.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
@@ -219,6 +219,7 @@ function chooseTrack(id) {
   previewCircuit(course, catalog.artworkDescriptions[course.id]);
   byId('enlarge-circuit').setAttribute('aria-description',course.name);
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  restoreChoice(byId('tracks'));
   campaign?.garage(config());
 }
 function openBoard() {
@@ -228,8 +229,6 @@ function openBoard() {
   ],[['Retour au garage',closePanel]]);
 }
 byId('online-board').onclick=openBoard;
-// The garage has one horizontal row. The gallery uses its own grid and
-// keeps the arrow keys for rotating the 3D model.
 const portraits=byId('drivers');
 function framePortrait(pick) {
   if (!pick || portraits.scrollWidth<=portraits.clientWidth) return;
@@ -238,47 +237,43 @@ function framePortrait(pick) {
   if (box.left<row.left+7 || box.right>row.right-7)
     portraits.scrollLeft+=(box.left+box.right-row.left-row.right)/2;
 }
-function portraitStop(active) {
-  for (const pick of portraits.children) pick.tabIndex=pick===active ? 0 : -1;
+// Only the two garage toolbars share this navigation. The 3D gallery
+// keeps the arrow keys for rotating the model.
+function tabStop(bar,active) {
+  for (const pick of bar.children) pick.tabIndex=pick===active && !pick.disabled ? 0 : -1;
 }
-function restorePortrait() {
-  const selected=portraits.querySelector('[aria-pressed=true]');
-  portraitStop(selected);
-  framePortrait(selected);
+function restoreChoice(bar) {
+  const selected=bar.querySelector('[aria-pressed=true]');
+  tabStop(bar,selected);
+  if (bar===portraits) framePortrait(selected);
 }
-function setupPortraits() {
-  portraits.setAttribute('role','toolbar');
-  portraits.addEventListener('keydown',event=>{
+function setupChoices(bar) {
+  bar.setAttribute('role','toolbar');
+  bar.addEventListener('keydown',event=>{
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-    // WebKit otherwise scrolls the focused portrait away even after
-    // Enter confirms it. Leave Shift+Tab and other shortcuts untouched.
     if (event.shiftKey) {
-      if (event.key==='ArrowLeft' || event.key==='ArrowRight') event.preventDefault();
+      // WebKit otherwise scrolls the focused portrait away.
+      if (bar===portraits && (event.key==='ArrowLeft' || event.key==='ArrowRight')) event.preventDefault();
       return;
     }
-    const pick=event.target;
-    let next;
-    switch (event.key) {
-      case 'ArrowLeft': next=pick.previousElementSibling || portraits.lastElementChild; break;
-      case 'ArrowRight': next=pick.nextElementSibling || portraits.firstElementChild; break;
-      case 'Home': next=portraits.firstElementChild; break;
-      case 'End': next=portraits.lastElementChild; break;
-      default: return;
-    }
+    const next=toolbarTarget(event.target,event.key);
+    if (!next) return;
     event.preventDefault();
     next.focus();
   });
-  portraits.addEventListener('focusin',({target})=>{
-    portraitStop(target);
+  bar.addEventListener('focusin',({target})=>{
+    tabStop(bar,target);
     // Moving the hit target on pointer-down would cancel the click.
-    if (target.matches(':focus-visible')) framePortrait(target);
+    if (bar===portraits && target.matches(':focus-visible')) framePortrait(target);
   });
-  // Leaving without confirming a portrait restores the current driver.
-  // A tap may blur a button before the browser delivers its click.
-  portraits.addEventListener('focusout',({relatedTarget})=>{
-    if (!relatedTarget || portraits.contains(relatedTarget)) return;
-    restorePortrait();
+  bar.addEventListener('focusout',({relatedTarget})=>{
+    // A tap may blur a portrait before the browser delivers its click.
+    if (bar.contains(relatedTarget) || (!relatedTarget && bar===portraits)) return;
+    restoreChoice(bar);
   });
+}
+function setupPortraits() {
+  setupChoices(portraits);
   // Touch browsers hide their scrollbar until the first swipe.
   function position() {
     const range=portraits.scrollWidth-portraits.clientWidth;
@@ -299,7 +294,7 @@ function chooseDriver(id) {
   byId('pilot-name').textContent = d.name;
   byId('vehicle-name').textContent = d.vehicleName;
   markDrivers(portraits,id,config());
-  restorePortrait();
+  restoreChoice(portraits);
   store('driver', id);
   campaign?.garage(config());
 }
@@ -348,6 +343,7 @@ function populate() {
     portraits.append(driverPortrait(d, () => chooseDriver(d.id)));
   }
   setupPortraits();
+  setupChoices(byId('tracks'));
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
     const trigger=byId('crew-'+seat);
