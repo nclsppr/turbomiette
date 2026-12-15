@@ -27,6 +27,7 @@ function signFixture(catalog) {
   const state={cameraMode:'cockpit',phase:'racing',roundTime:.89,racers:[p],track:track.id};
   draw(state,true,'fr');
   assert.ok(root.hidden,'leave the launch cue clear');
+  assert.equal(root.dataset.enabled,'true');
   state.roundTime=.9;
   draw(state,true,'fr');
   assert.ok(!root.hidden);
@@ -73,6 +74,7 @@ function signFixture(catalog) {
     p[key]=1;
     draw(state,true,'fr');
     assert.ok(root.hidden,key);
+    assert.equal(root.dataset.enabled,'true');
     delete p[key];
     draw(state,true,'fr');
     assert.equal(style.value,'rotate(315deg)','fresh bearing on re-entry');
@@ -80,6 +82,7 @@ function signFixture(catalog) {
   }
   draw(state,false,'fr');
   assert.ok(root.hidden);
+  assert.equal(root.dataset.enabled,'false');
   for(const patch of [{phase:'countdown'},{phase:'roundOver'},{duel:true},{cameraMode:'overhead'}]) {
     draw({...state,...patch},true,'fr');
     assert.ok(root.hidden);

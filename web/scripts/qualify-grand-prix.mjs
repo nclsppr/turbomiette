@@ -88,8 +88,28 @@ try {
   await capture('reprise');
   await back();
   await page.selectOption('#mode','grandPrix');
+  await page.setViewportSize({width:844,height:390});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#race-options summary').click();
+  await page.selectOption('#view','cockpit');
+  // Sample both states inside the page, even on a slow first frame.
+  await page.evaluate(()=>{
+    const cue=document.querySelector('#signal-reading'), hint=document.querySelector('#grand-prix-hud');
+    const observer=new MutationObserver(()=>{
+      if (!cue.classList.contains('launch') || hint.hidden) return;
+      window.launchHint=hint.getBoundingClientRect().toJSON();
+      observer.disconnect();
+    });
+    observer.observe(cue,{attributes:true,attributeFilter:['class']});
+  });
   await page.locator('#go').click();
-  await page.locator('#grand-prix-hud').waitFor();
+  await page.locator('#cockpit-guide').waitFor();
+  const launch=await page.evaluate(()=>window.launchHint);
+  const hint=await page.locator('#grand-prix-hud').boundingBox();
+  assert.ok(launch && hint && hint.y>=launch.y-1 && hint.y<=launch.y+1 && hint.x===launch.x,
+    'Grand Prix objectives stay in place when the launch word gives way to the guide');
+  const sign=await page.locator('#cockpit-guide').boundingBox();
+  assert.ok(hint.y>=sign.y+sign.height,'objectives below the guide');
   assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);
   await capture('lola');
   await back();

@@ -33,6 +33,8 @@ export function makeCockpitGuide(root,catalog) {
   let sector;
   return (state,enabled,language=document.documentElement.lang)=>{
     const p=state.racers[0], step=gateStep(p);
+    // Reserve the sign's place during the launch and recovery as well.
+    if (root.dataset.enabled!==String(enabled)) root.dataset.enabled=String(enabled);
     if (!enabled || state.duel || state.cameraMode!=='cockpit' || state.phase!=='racing' ||
         startSignal(state,language) || step==='done' || step==='fall' || step==='land') {
       if (!root.hidden) root.hidden=true;

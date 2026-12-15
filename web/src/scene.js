@@ -485,6 +485,12 @@ export async function makeRaceRenderer(canvas) {
     });
   }
   return { backend, load, draw, clear, showroom, setCamera, setGhost(value) { withGhost = !!value; },
+    // A second download can fail between two HUD frames. Toggle the actual
+    // request so retry works immediately and a pending load can be cancelled.
+    flipCamera() {
+      setCamera(mode === 'cockpit' ? 'overhead' : 'cockpit');
+      return mode;
+    },
     get cameraMode() { return cameraMode(); },
     get cockpitUnavailable() { return !!current?.cockpitUnavailable; },
     dispose() { clear(); renderer.dispose(); } };

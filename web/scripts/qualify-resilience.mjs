@@ -125,7 +125,25 @@ try {
   await page.getByText('Réessayer', {exact:true}).waitFor();
   assert.ok(await page.locator('#camera svg').isHidden());
   assert.equal(await page.locator('#camera').getAttribute('aria-description'),'Vue aérienne · Vue pilote indisponible. Réessayer.');
+  // A cached 404 can reject the next attempt before another frame sees
+  // the pending load. Exercise that race without relying on network speed.
+  const rejected=await page.evaluate(async()=>{
+    const request=window.fetch;
+    let failed=false;
+    try {
+      window.fetch=(file,options)=>{
+        if (!String(file.url ?? file).includes('/cockpits/')) return request(file,options);
+        failed=true;
+        return Promise.resolve(new Response(null,{status:404}));
+      };
+      document.querySelector('#camera').click();
+      await new Promise(requestAnimationFrame);
+      return failed;
+    } finally { window.fetch=request; }
+  });
+  assert.ok(rejected);
   await click('Réessayer');
+  assert.equal(await page.inputValue('#view'),'cockpit','one click retries after both failures');
   await waitCamera('cockpit');
   await checkCamera('cockpit','Vue pilote');
   assert.equal(await page.locator('#camera').getAttribute('title'),null);
