@@ -16,7 +16,7 @@ struct CheckWheelArt {
     static func main() throws {
         let inserts = (0..<8).map { index in
             let art = WheelArt(index: index)
-            return Insert(color: WheelArt.color(index), parts: [art.lip, art.spokes, art.ink].map(DieCastMesh.init))
+            return Insert(color: WheelArt.color(index), parts: [art.lip, art.spokes, art.ink, art.tread].map(DieCastMesh.init))
         }
         let file = URL(fileURLWithPath: "Sources/TurboMiette/KitProfiles.json")
         let profiles = try JSONDecoder().decode(KitArt.self, from: Data(contentsOf: file))

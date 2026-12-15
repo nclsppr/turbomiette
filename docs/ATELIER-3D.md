@@ -1173,6 +1173,22 @@ Le [contrôle du GLB](../web/scripts/check-model-uv.mjs) sonde le museau, les or
 
 Les contrôles logiciels sous Linux ne mesurent ni la cadence ni le rendu RealityKit sur appareil. Les commandes physiques et la Siri Remote restent à essayer sur matériel.
 
+### Des pneus sculptés pour les huit bolides
+
+Les pneus de route reçoivent deux rangées de chevrons. Les crampons du buggy de Gigi sont plus larges. Sur la Bricabrac de Malia et Pampy, deux rangées de briques décalées reprennent les plots du capot. Sur chaque flanc extérieur, les lettres TM reprennent la couleur du pilote et laissent le moyeu dégagé. Le profil de roulement garde le même sens sur les roues gauches et droites. Les pivots, la physique et les diamètres de roulement sont inchangés.
+
+Le [générateur Swift](../Sources/TurboMiette/WheelArt.swift) et son [équivalent Web](../web/src/wheel-art.js) réemploient les quatre matériaux des inserts. Les jantes passent de 48 à 44 segments. Sur les 32 roues, le total Web passe de 78 728 à 78 392 triangles. Le [contrôle croisé](../web/scripts/test-wheel-art.mjs) compare les sommets, les normales et les indices, puis vérifie le dégagement des 3 176 triangles peints et la position des sculptures par rapport au caoutchouc. Sur le Web, si un seul des quatre pneus d’origine ne correspond plus au modèle attendu, le jeu conserve tout le montage d’origine.
+
+```sh
+node web/scripts/test-wheel-art.mjs --swift
+node scripts/studio3d/inspect.mjs gigi-tread rita-tread malia-tread malia-rim lola-rim
+```
+
+- **Décors Web.** Le [calcul de visibilité](../web/src/track-culling.js) sépare plus finement les portions d’un décor qui partagent un matériau. Un même plan de la caméra peut exclure plusieurs portions voisines. Sur les 2 160 vues des neuf parcours du [test](../web/scripts/test-track-culling.mjs), les décors des modèles avant simplification passent de 129 389 971 à 127 901 373 triangles soumis au total. Les 23 vues de référence du jeu conservent leurs poses et leurs appels de rendu. Dix-huit vues soumettent moins de triangles et cinq restent identiques.
+- **Garage Web.** Sur deux rangées de quatre portraits, Haut et Bas conservent la colonne au clavier et à la manette. Seule la validation change de pilote. Les [essais en petit écran](../web/scripts/qualify-collection.mjs) couvrent aussi la sortie de la grille et le retour au choix confirmé. En [vue 3D](../web/scripts/qualify-showroom.mjs), les flèches horizontales du clavier font toujours tourner la miniature.
+
+Les essais logiciels sous Linux ne mesurent pas la cadence sur appareil. Vérifier sur Apple le rendu des pneus en rotation, notamment sur tvOS, puis essayer le garage Web avec une manette physique.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

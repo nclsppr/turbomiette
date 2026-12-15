@@ -85,8 +85,47 @@ for (const [id,budget] of [['raid',3148],['sprint',1856]]) {
   }
   console.log(id,triangles(assembled),'triangles in two draws');
 }
-const parts=['Turned bead','Forged spokes','Tyre ink'];
+const parts=['Turned bead','Forged spokes','Tyre ink','Moulded tyre tread'];
 let oldTriangles=0,newTriangles=0,prints=0;
+function checkTread(mesh,id) {
+  const buggy=id==='gigi', brick=id==='malia';
+  const pairs=buggy?10:11, {position,normal}=mesh.geometry.attributes;
+  // No mirrored chevrons. Top and four walls, with the open foot inside
+  // the tyre. The old mould's box corners define the maximum radius.
+  assert.ok(mesh.matrix.equals(new T.Matrix4()),id+' reversed tread');
+  assert.equal(position.count,pairs*2*5*4);
+  const limit=buggy?Math.hypot(.5115,.066):Math.hypot(.5025,.0125);
+  const rows=[[],[]];
+  for (let start=0;start<position.count;start+=20) {
+    const side=Math.sign(position.getY(start));
+    const cap=[];
+    for (let i=start;i<start+20;i++) {
+      const v=new T.Vector3().fromBufferAttribute(position,i);
+      const n=new T.Vector3().fromBufferAttribute(normal,i);
+      assert.ok(Math.abs(n.length()-1)<1e-5,id+' degenerate tread');
+      assert.ok(v.y*side>.045 && v.y*side<=(buggy?.471:.426),id+' drainage channel or shoulder');
+      v.y=0;
+      assert.ok(v.length()<=limit,id+' increased tyre radius');
+      if (i<start+4) {
+        assert.ok(n.dot(v)>.49,id+' inverted tread cap');
+        cap.push(v);
+      } else if ((i-start)%4<2) assert.ok(v.length()<.5,id+' floating tread');
+    }
+    // Even the chord between the furthest corners clears the rubber.
+    for (const a of cap) for (const b of cap)
+      assert.ok(a.clone().lerp(b,.5).length()>.5,id+' buried tread');
+    const [inner,outer]=side>0 ? cap : cap.reverse();
+    const sweep=Math.atan2(inner.z*outer.x-inner.x*outer.z,inner.dot(outer));
+    assert.ok(brick?Math.abs(sweep)<1e-6:sweep>.09,id+' tread profile');
+    rows[side>0?1:0].push(inner.normalize());
+  }
+  assert.deepEqual(rows.map(r=>r.length),[pairs,pairs]);
+  for (const [i,v] of rows[0].entries()) {
+    const offset=v.angleTo(rows[1][i]);
+    assert.ok(Math.abs(offset-(brick?Math.PI/pairs:0))<1e-5,id+' block stagger');
+  }
+}
+
 function triangles(wheel) {
   let total=0;
   wheel.traverse(n=>{if(n.isMesh) total+=n.geometry.index.count/3;});
@@ -100,7 +139,9 @@ for (const [index,{id}] of catalog.drivers.entries()) {
   const old=wheels.map(triangles);
   const transforms=wheels.map(w=>w.matrix.clone());
   const partial=car.clone(true);
-  partial.getObjectByName(wheels.at(-1).name).clear();
+  // Preserve all original rims even if just one tyre has a different mould.
+  partial.getObjectByName(wheels.at(-1).name).getObjectsByProperty('isMesh',true)
+    .find(n=>n.material.color.getHex()===0x253247).removeFromParent();
   const rubber=partial.getObjectByName(wheels[0].name).getObjectsByProperty('isMesh',true)
     .find(n=>n.material.color.getHex()===0x172239);
   rubber.matrixAutoUpdate=false;
@@ -143,6 +184,7 @@ for (const [index,{id}] of catalog.drivers.entries()) {
     oldTriangles+=old[i];
     newTriangles+=cost;
     assert.ok(cost<old[i]-200,'wheel budget '+id);
+    checkTread(wheel.getObjectByName('Moulded tyre tread'),id);
     for (const part of reference) {
       const mesh=wheel.getObjectByName(part.name);
       assert.equal(mesh.geometry,part.geometry);
@@ -185,5 +227,6 @@ for (const [index,{id}] of catalog.drivers.entries()) {
     }
   }
 }
+assert.ok(newTriangles<=78728,'combined budget of the previous 32 wheels');
 console.log('32 wheel pivots,',prints,'visible ink triangles,',oldTriangles,'->',newTriangles,'triangles',
   native?'and eight matching Swift models':'');
