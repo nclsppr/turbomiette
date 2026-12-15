@@ -4,6 +4,7 @@ import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
 import { rugContactLift } from './tire-contact.js';
+import { makeTirePrints } from './tire-prints.js';
 
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
 // Small, unlit chips in world units. The palette and proportions belong to
@@ -459,10 +460,12 @@ export function raceEffects(scene,state,light) {
   const humans = [humanMarker(scene,0,state.duel)];
   if (state.duel) humans.push(humanMarker(scene,1,true));
   const dust = wheelDust(scene,state,light);
+  const prints = makeTirePrints(scene,state);
   return (state,input,dt,height,driverView,reduced,low,overview) => {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);
     humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
+    prints?.(state,dt,reduced || driverView,low);
     dust(state,dt,reduced || driverView,low);
   };
 }

@@ -9,6 +9,7 @@ import {renderQuality} from '../src/render-quality.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {makeTireContact,placeTireContact} from '../src/tire-contact.js';
+import {makeTirePrints} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
 
 // The only UI import from the renderer is the preferences stylesheet.
@@ -365,6 +366,138 @@ for (const [track,probes,inks] of [
   }
 }
 console.log('Split axles and raised ruler and rug contacts on the decoded tracks at 60 and 120 Hz OK');
+
+// A low, fixed-frequency display and a high-refresh panel should leave the
+// same marks on the ground. Read the submitted vertices, not a trail counter.
+{
+  const car=index=>({playerIndex:index,x:600,y:400+index*200,heading:0,jumpHeight:0,
+    rearLeftSurface:'snow',rearRightSurface:'snow'});
+  function fixture(duel=false) {
+    const state={track:'christmas-garden',phase:'racing',racers:duel?[car(0),car(1)]:[car(0)],duel};
+    const scene=new Scene(),step=makeTirePrints(scene,state);
+    const mesh=scene.getObjectByName('Tire prints'), {geometry}=mesh;
+    const {position,color}=geometry.attributes;
+    const stamp=i=>[position.getX(i*4)+position.getX(i*4+2),position.getZ(i*4)+position.getZ(i*4+2)]
+      .map(x=>Math.round(x*5000)/10000);
+    const read=()=>Array.from({length:geometry.drawRange.count/6},(_,i)=>[...stamp(i),color.getW(i*4)]);
+    step(state,1/60,false,false);
+    assert.equal(mesh.visible,false);
+    assert.equal(geometry.index.count,48*6);
+    assert.equal(mesh.material.map.image.data.byteLength,64*32*4);
+    return {state,step,read,mesh,position};
+  }
+  let reference;
+  for(const hz of [10,30,60,120,144]) {
+    const {state,step,read,mesh,position}=fixture();
+    for(let i=1;i<=hz;i++) {
+      state.racers[0].x=600+318*i/hz;
+      step(state,1/hz,false,false);
+    }
+    const stamps=read();
+    assert.equal(stamps.length,30);
+    assert.deepEqual(stamps[0].slice(0,2),[8.845,-4.148]);
+    assert.deepEqual(stamps[15].slice(0,2),[8.845,-3.852]);
+    assert.ok(stamps[0][2]>stamps[14][2] && stamps[14][2]>0);
+    reference??=stamps;
+    assert.deepEqual(stamps,reference,'tread pitch and fade at '+hz+' Hz');
+    assert.equal(mesh.geometry.attributes.position,position);
+    assert(Math.abs(position.getY(0)-.004)<1e-6);
+    const ray=new Raycaster(new Vector3(8.845,1,-4.148),new Vector3(0,-1,0));
+    assert.ok(ray.intersectObject(mesh).length,'printed face points up');
+    state.paused=true;
+    step(state,1,false,false);
+    assert.deepEqual(read(),stamps);
+    step(state,1,true,false);
+    assert.deepEqual(read(),[]);
+    state.paused=false;
+    state.racers[0].x+=60;
+    step(state,.1,false,false);
+    assert.deepEqual(read(),[],'no connection after hiding');
+  }
+  for(const gap of [{jumpHeight:.1},{falling:true},{rescueLift:.15},{eliminated:true},{finished:true},
+                     {rearLeftSurface:null,rearRightSurface:'ice'},{rearLeftSurface:undefined,rearRightSurface:undefined}]) {
+    const {state,step,read}=fixture();
+    Object.assign(state.racers[0],gap,{x:630});
+    step(state,.1,false,false);
+    state.racers[0]=car(0);
+    step(state,.1,false,false);
+    assert.deepEqual(read(),[]);
+  }
+  const {state,step,read,mesh}=fixture(true);
+  state.racers[0].rearLeftSurface='ice';
+  state.racers[1].rearRightSurface=null;
+  for(let i=0;i<24;i++) {
+    for(const p of state.racers)p.x+=30;
+    step(state,.05,false,false);
+  }
+  assert.equal(read().length,24);
+  assert.deepEqual(new Set(read().map(v=>v[1])),new Set([-3.852,-6.148]));
+  step(state,.05,false,true);
+  assert.equal(read().length,12);
+  step(state,.05,false,false);
+  assert.equal(read().length,12,'old marks stay retired after the quality rises');
+  const previous=read().map(v=>v.slice(0,2));
+  state.racers[0].x+=240;
+  step(state,.1,false,false);
+  state.racers[0].x+=50;
+  step(state,.2,false,false);
+  assert.deepEqual(read().map(v=>v.slice(0,2)),previous,'no bridge across a teleport or stall');
+  step(state,2,false,false);
+  assert(!mesh.visible);
+  assert.equal(read().length,0);
+  for(const track of ['breakfast','unicorn-bedroom','garage-workshop']) {
+    const scene=new Scene();
+    assert.equal(makeTirePrints(scene,{track}),null);
+    assert.equal(scene.children.length,0);
+  }
+}
+
+// Run the actual rear-wheel probes on all six outdoor layouts. Only the
+// exposed loose ground receives prints, even where the two wheels disagree.
+const outdoor=engine.catalog.season.stages.map(stage=>engine.catalog.tracks.find(t=>t.id===stage.trackID));
+let centers=0;
+for(const course of [...outdoor,...engine.catalog.season.stages]) {
+  const track=course.trackID??course.id;
+  engine.start({track,seed:42,driver:'lola',secondDriver:course.trackID?undefined:'malia',
+    mode:course.trackID?'special':'championship',specialStageID:course.id});
+  const world=new Scene(), start=engine.step(0);
+  // Exercise the full integration in solo. A duel also has two Web-only
+  // labels that need a DOM, so drive its two axle samplers directly here.
+  const update=start.duel?makeTirePrints(world,start):raceEffects(world,start,false);
+  const draw=(state,cockpit=false)=>start.duel?update(state,.1,cockpit,false)
+    :update(state,{},.1,640,cockpit,false,false);
+  const mesh=world.getObjectByName('Tire prints');
+  let peak=0,printed=0;
+  for(let i=0;i<280;i++) {
+    const state=engine.step(.1,{},1.6,false,true);
+    draw(state);
+    const n=mesh.geometry.drawRange.count/6;
+    peak=Math.max(peak,n);
+    if(n)printed++;
+    assert.equal(mesh.visible,n>0);
+    const pos=mesh.geometry.attributes.position;
+    for(let j=0;j<4*n;j+=4) {
+      const x=(pos.getX(j)+pos.getX(j+2))/2, north=-(pos.getZ(j)+pos.getZ(j+2))/2;
+      function onDeck(cx,cy,w,h) { return Math.abs(x-cx*8)<w*4 && Math.abs(north-cy*8)<h*4; }
+      if(track==='sandbox-square')assert(!onDeck(1.55,1.99,.84,.36),'sand on plank');
+      if(track==='forest-picnic') {
+        assert(!onDeck(1.08,.60,1.65,.80),'earth on picnic blanket');
+        assert(!onDeck(2.05,2.18,.44,.38),'earth on root');
+      }
+      if(track==='christmas-garden') {
+        const u=(x-23.12)/(2.88*.46), v=(north-14.32)/(2*.46);
+        assert(u**6+v**6>=1,'snow on ice');
+      }
+      centers++;
+    }
+    if(i===200) {
+      draw(state,true);
+      assert(!mesh.visible);
+    }
+  }
+  assert(peak>0 && peak<=48 && printed>100,course.id+' active prints in budget');
+}
+console.log(centers,'tire print centres on six outdoor layouts, pitch, contact breaks and fade at 10 to 144 Hz OK');
 
 // Fill the complete instance buffer using only landings between ticks.
 // A new landing wraps to the first slots. Neither the last slot nor the

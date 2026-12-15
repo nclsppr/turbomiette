@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import Metal
 import RealityKit
 import TurboMietteCore
 import simd
@@ -78,7 +80,10 @@ final class RacingVFX {
     private var rightTrack = false
     private(set) var activeParticleCount = 0
 
-    init(parent: Entity, racerIDs: [String]) {
+    private var prints: TirePrints?
+
+    init(parent: Entity, racerIDs: [String], track: BreakfastTrack? = nil, players: Int = 1) {
+        if let track { prints = TirePrints(track: track, players: players, parent: parent) }
         root.name = "Pooled candy racing sparks and turbo jets"
         parent.addChild(root)
         for tint: UInt32 in [0x36E8FF, 0xFF3BA6, 0xFFE339, 0xFFF6D7] { _ = palette(tint) }
@@ -110,7 +115,9 @@ final class RacingVFX {
     }
 
     func update(engine: RaceEngine, cars: [String: Entity], dt: Double,
-                reduceMotion: Bool, conserveEffects: Bool) {
+                reduceMotion: Bool, conserveEffects: Bool, cockpit: Bool = false) {
+        let trail = !cockpit && !reduceMotion && !conserveEffects && engine.phase == .racing ? prints : nil
+        if trail == nil { prints?.reset() }
         if reduceMotion {
             if activeParticleCount > 0 || jetsShowing || !axles.isEmpty { reset() }
             return
@@ -150,8 +157,9 @@ final class RacingVFX {
             if racer.isHuman {
                 if active && engine.phase == .racing && !conserveEffects &&
                     racer.recoveryVisual(at: engine.roundTime, reduceMotion: false).lift == 0 {
-                    tireContact(racer, car: car, track: engine.track, dt: dt, rolling: emitNow, limit: limit)
+                    tireContact(racer, car: car, track: engine.track, dt: dt, rolling: emitNow, limit: limit, trail: trail)
                 } else {
+                    trail?.step(racer, dt: dt)
                     axles[racer.id] = Axle()
                 }
             }
@@ -162,6 +170,7 @@ final class RacingVFX {
                      tint: boost ? 0x36E8FF : 0xFF3BA6, count: boost ? 2 : 1, limit: limit)
             }
         }
+        trail?.draw()
         guard activeParticleCount > 0 else { return }
         activeParticleCount = 0
         for index in 0..<limit {
@@ -202,6 +211,7 @@ final class RacingVFX {
     }
 
     func reset() {
+        prints?.reset()
         for index in sparks.indices {
             sparks[index].life = 0
             sparks[index].head.isEnabled = false; sparks[index].tail.isEnabled = false
@@ -228,15 +238,23 @@ final class RacingVFX {
         return wheel.y
     }
 
-    private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double, rolling: Bool, limit: Int) {
+    private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double,
+                             rolling: Bool, limit: Int, trail: TirePrints?) {
         let previous = axles[racer.id] ?? Axle()
         let airborne = racer.jumpHeight >= 0.02
         let landing = previous.airborne && !airborne
         axles[racer.id] = Axle(airborne: airborne, speed: racer.speed)
-        guard !airborne, landing || (rolling && racer.speed >= 80 &&
-            (racer.speed >= 160 || racer.drift >= 0.09 || racer.isBoosting)) else { return }
+        if airborne {
+            trail?.step(racer, dt: dt)
+            return
+        }
+        let emitGrains = landing || (rolling && racer.speed >= 80 &&
+            (racer.speed >= 160 || racer.drift >= 0.09 || racer.isBoosting))
+        guard emitGrains || trail != nil else { return }
         let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
         let rear = track.rearTireSurfaces(at: racer.position, forward: forward)
+        trail?.step(racer, dt: dt, forward: forward, rear: rear)
+        guard emitGrains else { return }
         let acceleration = min(1, abs(racer.speed - (previous.speed ?? racer.speed)) / (dt * 500))
         let force = landing ? 1 : Float(min(1, racer.drift + 0.35 * acceleration))
         let count = landing ? 4 : (force > 0.55 ? 2 : 1)
@@ -395,5 +413,225 @@ final class RacingVFX {
             return material
         }
         cached[tint] = value; return value
+    }
+}
+
+/// One distance sampler per rear tire. Positions use scene units, with
+/// north positive until the final conversion to RealityKit coordinates.
+struct TireTrail {
+    struct Stamp {
+        var center = TMVector.zero
+        var forward = TMVector.zero
+        var age = 0.0
+    }
+
+    private var previous = TMVector.zero
+    private var heading = 0.0
+    private var remaining = 0.0
+    private var next = 0
+    private var stamps: [Stamp]
+    private(set) var count = 0
+    let life: Double
+
+    init(capacity: Int, life: Double) {
+        self.life = life
+        stamps = Array(repeating: Stamp(), count: capacity)
+    }
+
+    func stamp(_ newestFirst: Int) -> Stamp {
+        stamps[(next + stamps.count - 1 - newestFirst) % stamps.count]
+    }
+
+    func opacity(_ newestFirst: Int) -> Double {
+        let t = stamp(newestFirst).age / life
+        // A fast driver can fill the ring before the oldest imprint expires.
+        let tail = Double(stamps.count - 1 - newestFirst) + remaining / 0.20
+        return (1 - t * t) * min(1, tail / 4)
+    }
+
+    mutating func reset() {
+        count = 0
+        remaining = 0
+    }
+
+    mutating func step(to point: TMVector?, heading angle: Double, dt: Double) {
+        guard dt.isFinite, dt > 0 else { return }
+        for i in 0..<count {
+            let index = (next + stamps.count - 1 - i) % stamps.count
+            stamps[index].age += dt
+            if stamps[index].age >= life {
+                count = i
+                break
+            }
+        }
+        guard let point, dt <= 0.15 else {
+            remaining = 0
+            return
+        }
+        let delta = point - previous
+        let distance = delta.length
+        if remaining == 0 || distance > 0.9 {
+            remaining = 0.20
+        } else if distance > 0 {
+            if remaining <= distance {
+                // Interpolate the short turn even across the ±π seam.
+                let turn = atan2(sin(angle - heading), cos(angle - heading))
+                while remaining <= distance {
+                    let t = remaining / distance
+                    let a = heading + t * turn
+                    stamps[next] = Stamp(center: previous + delta * t,
+                                        forward: TMVector(x: cos(a), y: sin(a)), age: (1 - t) * dt)
+                    next = (next + 1) % stamps.count
+                    count = min(count + 1, stamps.count)
+                    remaining += 0.20
+                }
+            }
+            remaining -= distance
+        }
+        previous = point
+        heading = angle
+    }
+}
+
+/// All drivers share one shadowless draw. The index buffer and the 16
+/// opacity levels of the chevron print are made only when loading a course.
+@MainActor
+private final class TirePrints {
+    private static let capacity = 48
+    private struct Vertex {
+        var position = SIMD3<Float>.zero
+        var uv = SIMD2<Float>.zero
+    }
+
+    private let surface: SurfaceKind
+    private var wheels: [TireTrail]
+    private let mesh: LowLevelMesh
+    private let entity: ModelEntity
+
+    init?(track: BreakfastTrack, players: Int, parent: Entity) {
+        let life: Double, deep: UInt32, rim: UInt32
+        switch track.id {
+        case "christmas-garden": (surface, life, deep, rim) = (.snow, 1.65, 0x415884, 0xF2FBFF)
+        case "sandbox-square": (surface, life, deep, rim) = (.sand, 1.25, 0x85401C, 0xFFE2A1)
+        case "forest-picnic": (surface, life, deep, rim) = (.earth, 1.05, 0x402318, 0xE5BD81)
+        default: return nil
+        }
+        guard (1...2).contains(players),
+              let material = Self.material(id: track.id, deep: deep, rim: rim) else { return nil }
+        let wheelCount = players * 2
+        wheels = (0..<wheelCount).map { _ in TireTrail(capacity: Self.capacity / wheelCount, life: life) }
+        var desc = LowLevelMesh.Descriptor()
+        desc.vertexCapacity = Self.capacity * 4
+        desc.vertexAttributes = [
+            .init(semantic: .position, format: .float3, offset: 0),
+            .init(semantic: .uv0, format: .float2, offset: MemoryLayout<Vertex>.offset(of: \.uv)!)
+        ]
+        desc.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)]
+        desc.indexCapacity = Self.capacity * 6
+        desc.indexType = .uint32
+        guard let buffer = try? LowLevelMesh(descriptor: desc) else { return nil }
+        buffer.withUnsafeMutableBytes(bufferIndex: 0) { bytes in
+            _ = bytes.initializeMemory(as: UInt8.self, repeating: 0)
+        }
+        buffer.withUnsafeMutableIndices { bytes in
+            let indices = bytes.bindMemory(to: UInt32.self)
+            for i in 0..<Self.capacity {
+                let v = UInt32(i * 4), j = i * 6
+                indices[j] = v
+                indices[j + 1] = v + 3
+                indices[j + 2] = v + 1
+                indices[j + 3] = v + 1
+                indices[j + 4] = v + 3
+                indices[j + 5] = v + 2
+            }
+        }
+        let bounds = BoundingBox(min: [-0.1, 0, -Float(track.size.y) * 0.01 - 0.1],
+                                 max: [Float(track.size.x) * 0.01 + 0.1, 0.01, 0.1])
+        buffer.parts.replaceAll([LowLevelMesh.Part(indexCount: desc.indexCapacity, topology: .triangle, bounds: bounds)])
+        guard let resource = try? MeshResource(from: buffer) else { return nil }
+        mesh = buffer
+        entity = ModelEntity(mesh: resource, materials: [material])
+        entity.name = "Outdoor tire prints"
+        entity.isEnabled = false
+        StudioLighting.disableShadows(in: entity)
+        parent.addChild(entity)
+    }
+
+    func reset() {
+        if entity.isEnabled { entity.isEnabled = false }
+        for i in wheels.indices { wheels[i].reset() }
+    }
+
+    func step(_ racer: RacerState, dt: Double, forward: TMVector = .zero,
+              rear: (left: SurfaceKind?, right: SurfaceKind?) = (nil, nil)) {
+        guard let player = racer.playerIndex, wheels.indices.contains(2 * player + 1) else { return }
+        let axle = racer.position * 0.01 - forward * 0.155
+        let left = TMVector(x: -forward.y, y: forward.x) * 0.148
+        wheels[2 * player].step(to: rear.left == surface ? axle + left : nil, heading: racer.heading, dt: dt)
+        wheels[2 * player + 1].step(to: rear.right == surface ? axle - left : nil, heading: racer.heading, dt: dt)
+    }
+
+    func draw() {
+        let visible = wheels.contains { $0.count > 0 }
+        if entity.isEnabled != visible { entity.isEnabled = visible }
+        guard visible else { return }
+        mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { bytes in
+            let vertices = bytes.bindMemory(to: Vertex.self)
+            var offset = 0
+            for wheel in wheels {
+                for i in 0..<wheel.count {
+                    let stamp = wheel.stamp(i)
+                    let level = Float((wheel.opacity(i) * 15).rounded())
+                    let u = level / 16, v = (level + 1) / 16
+                    let center = SIMD3<Float>(Float(stamp.center.x), 0.004, -Float(stamp.center.y))
+                    let direction = SIMD3<Float>(Float(stamp.forward.x), 0, -Float(stamp.forward.y))
+                    let f = direction * 0.085
+                    let r = SIMD3<Float>(-direction.z, 0, direction.x) * 0.045
+                    vertices[offset] = Vertex(position: center - f - r, uv: [u, 0])
+                    vertices[offset + 1] = Vertex(position: center + f - r, uv: [v, 0])
+                    vertices[offset + 2] = Vertex(position: center + f + r, uv: [v, 1])
+                    vertices[offset + 3] = Vertex(position: center - f + r, uv: [u, 1])
+                    offset += 4
+                }
+            }
+            // Collapse unused slots without replacing the mesh's part table.
+            for i in offset..<vertices.count { vertices[i] = Vertex() }
+        }
+    }
+
+    private static func material(id: String, deep: UInt32, rim: UInt32) -> UnlitMaterial? {
+        let width = 64 * 16, height = 32
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
+        for j in 0..<height {
+            let d = abs((Double(j) + 0.5) / 16 - 1)
+            let color = d > 0.74 ? rim : deep
+            for i in 0..<64 {
+                let x = (Double(i) + 0.5) / 32 - 1
+                let edge = clamp((1 - abs(x) - 0.14 * d * d) * 9) * clamp((1 - d) * 8)
+                let groove = abs((x + 2 + 0.32 * d).truncatingRemainder(dividingBy: 1) - 0.5)
+                let alpha = d > 0.74 ? 0.54 : 0.49 + 0.33 * clamp((0.23 - groove) * 9)
+                for k in 1..<16 {
+                    let index = 4 * (j * width + i + k * 64)
+                    let a = UInt32((255 * edge * alpha * Double(k) / 15).rounded())
+                    pixels[index] = UInt8((color >> 16) * a / 255)
+                    pixels[index + 1] = UInt8(((color >> 8) & 255) * a / 255)
+                    pixels[index + 2] = UInt8((color & 255) * a / 255)
+                    pixels[index + 3] = UInt8(a)
+                }
+            }
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                  bytesPerRow: width * 4, space: space,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+              let texture = try? artTexture(image: image, withName: "Tire prints " + id, options: .init(semantic: .color))
+        else { return nil }
+        var material = UnlitMaterial()
+        material.color = .init(tint: .white, texture: .init(texture))
+        material.blending = .transparent(opacity: .init(floatLiteral: 1))
+        return material
     }
 }

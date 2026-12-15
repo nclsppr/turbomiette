@@ -116,7 +116,8 @@ final class RaceWorld {
         }
         prepareGhost(engine: engine)
         fireworks = RaceFireworks(root: root)
-        racingVFX = RacingVFX(parent: root, racerIDs: engine.racers.map(\.id))
+        racingVFX = RacingVFX(parent: root, racerIDs: engine.racers.map(\.id),
+                              track: engine.track, players: localPlayerCount)
         #if targetEnvironment(simulator)
         StudioLighting.prepareSimulatorMaterials(in: root)
         #else
@@ -387,7 +388,8 @@ final class RaceWorld {
             }
         }
         updateGhost(engine)
-        racingVFX?.update(engine: engine, cars: cars, dt: dt, reduceMotion: reduceMotion, conserveEffects: conserveEffects)
+        racingVFX?.update(engine: engine, cars: cars, dt: dt, reduceMotion: reduceMotion,
+                          conserveEffects: conserveEffects, cockpit: effectiveCameraMode == .cockpit)
         fireworks?.update(dt: dt, paused: engine.paused, reduceMotion: reduceMotion, conserveEffects: conserveEffects)
         if reduceMotion {
             resetCelebrationLighting()
