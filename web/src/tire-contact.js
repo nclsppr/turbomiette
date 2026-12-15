@@ -21,6 +21,13 @@ export function makeTireContact(template) {
     new MeshBasicMaterial({color:'#231950',map,transparent:true,depthWrite:false}));
 }
 
+// Top of the two woven layers, including the same small clearance used
+// by StudioLighting. Both the contact shadow and loose fibres follow it.
+export function rugContactLift(x,north) {
+  const rug=1-((x-14.1)/6)**2-((north-9)/4.8)**2;
+  return rug>0 ? .025+.029*Math.sqrt(rug) : 0;
+}
+
 export function placeTireContact(contact,racer,track) {
   const x=racer.x/100, north=racer.y/100;
   // RaceBridge includes the vertical jump in the model height. A jump at
@@ -28,9 +35,7 @@ export function placeTireContact(contact,racer,track) {
   const floor=racer.height-racer.jumpHeight*.65;
   let clearance=.009;
   if (track==='unicorn-bedroom') {
-    const rug=1-((x-14.1)/6)**2-((north-9)/4.8)**2;
-    if (rug>0) clearance=.025+.029*Math.sqrt(rug);
-    if (floor>=4 && north<24.4) clearance=.028;
+    clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
   } else if (track==='forest-picnic' || track==='christmas-garden') clearance=.018;
   contact.position.set(x,floor+clearance,-north);
   contact.material.opacity=1-Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift))*.83;

@@ -20,7 +20,7 @@ mkdir -p "$task_build" "$output"
 art_names=(WorldArt.swift KitchenScene.swift BedroomArt.swift GarageArt.swift StudioLighting.swift MaliaCarArt.swift HouseholdMaterials.swift)
 flags=(-D BENCHMARK_RENDER)
 if [[ "$variant" == candidate ]]; then
-    art_names+=(LiquidSurfaces.swift TrackArtPolish.swift RacingCarPolish.swift WheelArt.swift DieCastMesh.swift KitArt.swift)
+    art_names+=(CockpitGeometry.swift LiquidSurfaces.swift TrackArtPolish.swift RacingCarPolish.swift WheelArt.swift DieCastMesh.swift KitArt.swift)
     flags+=(-D HAS_LIQUID_SURFACES)
 fi
 for name in StudioAsset.swift CrewArt.swift SurfaceMaterials.swift SurfaceTextureGeometry.swift ArtTexture.swift ToySurfaceArt.swift OutdoorArt.swift SurfaceCraft.swift; do

@@ -113,6 +113,17 @@ enum CheckInstruments {
     }
 
     static func main() {
+        for outdoor in [false, true] {
+            let frame = CockpitGateFrame(outdoor: outdoor)
+            let crown: Float = outdoor ? 1.6955 : 0.8455
+            let lowerEdge = frame.panelCenter - 0.1425 * frame.scale
+            let foot = lowerEdge - frame.stem * frame.scale
+            precondition(abs(frame.crown - crown) < 0.0001)
+            precondition(lowerEdge > crown + 0.05 && foot < crown && foot > crown - frame.railRadius)
+            // Even the lowest point of the face is clear from a low driving seat.
+            let depth = frame.railRadius - 0.0275 * frame.scale
+            precondition(lowerEdge - depth * (lowerEdge - 0.40) / 3 > crown)
+        }
         let wheel = CockpitGeometry.wheel()
         verify(wheel, slots: 4, budget: 1_700, pieceLimit: 6)
         verify(CockpitGeometry.lens(), slots: 1, budget: 60, pieceLimit: 1)

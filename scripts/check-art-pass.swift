@@ -113,6 +113,19 @@ import simd
                         "\(context): \(label) allocated/replaced scene entities instead of reusing the pool")
             try inspectTrails(label)
         }
+        let tireCases: [(SIMD3<Float>, SurfaceKind, String, Float)] = [
+            ([12.4, 0.026, -2], .ruler, "breakfast", 0.0644),
+            ([12.4, 0.026, -2], .table, "breakfast", 0.026),
+            ([14.1, 0.026, -9], .cloth, "unicorn-bedroom", 0.080),
+            ([14.1, 0.026, -14], .wood, "unicorn-bedroom", 0.026),
+            ([14.1, 4.25, -9], .cloth, "unicorn-bedroom", 4.25),
+            ([14.1, 0.026, -9], .cloth, "forest-picnic", 0.026),
+            ([1, -0.01, -1], .sand, "sandbox-square", 0.026)
+        ]
+        for (point, surface, trackID, expected) in tireCases {
+            let actual = RacingVFX.tireHeight(point, on: surface, trackID: trackID)
+            try require(abs(actual - expected) < 0.00001, "\(context) wrong tire height on \(trackID) \(surface)")
+        }
         let velocity = SIMD3<Float>(-0.5, 0.103, 0.38), life: Float = 0.27
         func centre(_ t: Float) -> SIMD3<Float> {
             let distance = life * t * (1 - 0.32 * t)

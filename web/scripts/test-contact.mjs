@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color, DynamicDrawUsage, Euler, Group, LinearFilter, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, LinearFilter, Matrix4, Raycaster, Sphere, Texture, Vector3} from 'three/webgpu';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
@@ -287,6 +289,82 @@ for(const chassisBank of [0,-.19]) {
   }
 }
 console.log('Both rear tires in duel, split landings, overhangs, legacy debris, pool limits and motion settings OK');
+
+// Straddle each raised surface on landing. One wheel is over the original
+// floor and the other must emit above the edge, irrespective of heading.
+for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicorn-bedroom','cloth',14.1,13.8]]) {
+  for (const light of [false,true]) for (const direction of [1,-1]) {
+    const world=new Scene();
+    const racer={...p,x:100*(x+direction*.18),y:100*north,height:0,heading:direction>0?0:Math.PI,
+      pitch:0,bank:0,speed:0,drift:0,boosting:false,jumpHeight:.1,surface:'table',
+      rearLeftSurface:direction>0?'table':material,rearRightSurface:direction>0?material:'table'};
+    const sample={...state,track,racers:[racer]}, frame=raceEffects(world,sample,light);
+    frame(sample,{},1/60,640,false,false,light);
+    racer.jumpHeight=0;
+    frame(sample,{},1e-7,640,false,false,light);
+    const trail=world.getObjectByName('Tire debris');
+    assert.equal(trail.count,light?2:4);
+    let raised=0;
+    const m=trail.instanceMatrix.array;
+    for (let i=0;i<trail.count;i++) {
+      const height=m[16*i+13];
+      if (-m[16*i+14]<north) {
+        assert(height>.05 && height<.066,material+' launch above the raised edge');
+        raised++;
+      } else assert(Math.abs(height-.026)<1e-6,'other tire keeps its original height');
+    }
+    assert.equal(raised,trail.count/2);
+  }
+}
+
+// Compare the entire flight against the decoded decks and both rug layers.
+// Sample bare patches to find the meshes without relying on export names.
+// Both silhouettes fit inside the unit sphere. Its transformed vertical
+// extent bounds even a tumbling fibre or a rounded grain in a mixed trail.
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
+for (const [track,probes,inks] of [
+  ['breakfast',[[10.36,7.3],[12.41,1.826]],[0xffed9a,0xffcd5a]],
+  ['unicorn-bedroom',[[14.1,9]],[0xffdfff,0xc3b5f7]]
+]) {
+  const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
+  const glb=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
+  glb.scene.updateMatrixWorld();
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.12);
+  const supports=new Set();
+  for (const [x,north] of probes) {
+    ray.ray.origin.set(x,.12,-north);
+    const hits=ray.intersectObject(glb.scene,true);
+    assert(hits.length && hits[0].point.y>.038 && hits[0].point.y<.047,track+' raised floor');
+    for (const hit of hits) supports.add(hit.object);
+  }
+  const floor=[...supports], tint=new Color();
+  const ceiling=Math.max(...floor.map(mesh=>new Box3().setFromObject(mesh).max.y));
+  for (const light of [false,true]) for (const hz of [60,120]) {
+    engine.start({track,driver:'lola',seed:42});
+    const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
+    const trail=world.getObjectByName('Tire debris'), m=trail.instanceMatrix.array;
+    let checked=0;
+    for (let n=0;n<120*hz;n++) {
+      const race=engine.step(1/hz,{},1.6,false,true);
+      if (race.phase==='roundOver'||race.phase==='finished') break;
+      frame(race,{},1/hz,640,false,false,light);
+      for (let i=0;i<trail.count;i++) {
+        trail.getColorAt(i,tint);
+        if (!inks.includes(tint.getHex())) continue;
+        const j=16*i, bottom=m[j+13]-Math.hypot(m[j+1],m[j+5],m[j+9]);
+        if (bottom>ceiling && checked>=10) continue;
+        ray.ray.origin.set(m[j+12],.12,m[j+14]);
+        const [hit]=ray.intersectObjects(floor,false);
+        if (!hit) continue;
+        checked++;
+        assert(bottom>=hit.point.y,track+' at '+hz+' Hz, buried grain on frame '+n);
+      }
+    }
+    assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+  }
+}
+console.log('Split axles and raised ruler and rug contacts on the decoded tracks at 60 and 120 Hz OK');
 
 // Fill the complete instance buffer using only landings between ticks.
 // A new landing wraps to the first slots. Neither the last slot nor the
