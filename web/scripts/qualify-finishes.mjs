@@ -12,7 +12,10 @@ function packReport() {
   const falling = [false, false, false, false];
   function observe({ racers, roundTime }) {
     racers.forEach((car, i) => {
-      if (car.falling && !falling[i]) counts[i === 0 ? 'playerFalls' : 'falls']++;
+      if (car.falling && !falling[i]) {
+        counts[i === 0 ? 'playerFalls' : 'falls']++;
+        console.log('Fall', car.id, 'at', Math.round(car.x), Math.round(car.y), 'after', roundTime.toFixed(1), 's');
+      }
       falling[i] = car.falling;
     });
     if (roundTime < 4 || racers[0].finished) return;

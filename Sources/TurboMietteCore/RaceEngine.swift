@@ -382,7 +382,7 @@ public final class RaceEngine {
         let (steering, lift) = routeControls(for: racer, style: free ? style : nil)
         let turn = abs(steering)
         let throttle = turn > 0.85 ? 0.67 : 1.0
-        if lift { return RaceInput(steering: steering, throttle: min(throttle, 0.78)) }
+        if lift { return RaceInput(steering: steering, throttle: min(throttle, 0.85)) }
         if seasonStatus != nil && !racer.isHuman {
             let tactics = SeasonTactics(racer: racer, rivals: racers, track: track)
             let ahead = point(onRouteAt: racer.navigationProgress + 240)
@@ -432,10 +432,11 @@ public final class RaceEngine {
         let start = track.route[(racer.checkpoint + track.route.count - 1) % track.route.count]
         let forward = (track.route[racer.checkpoint] - start).normalized
         let side = TMVector(x: -forward.y, y: forward.x)
-        guard abs((target - start).dot(side)) < 15 else { return (fallback, false) }
+        guard abs((target - start).dot(side)) < 15,
+              racer.velocity.normalized.dot(forward) > 0.9 else { return (fallback, false) }
 
         // A body is 36–37 wide. Leave a margin to steer on either side.
-        let limit = min(54, track.roadWidth / 2 - 22)
+        let limit = min(48, track.roadWidth / 2 - 22)
         let own = (racer.position - start).dot(side)
         guard limit >= 40, abs(own) <= limit + 15 else { return (fallback, false) }
         var lower = -limit, upper = limit
@@ -447,7 +448,7 @@ public final class RaceEngine {
                   track.elevation(at: other.position) == 0 else { continue }
             if along < 0 && abs(across) < 30 { continue } // Not yet alongside.
             // Inside a length and a half, ease off until there is room to pass.
-            let closing = (racer.velocity - other.velocity).dot(forward) > 0
+            let closing = (racer.velocity - other.velocity).dot(forward) > 6
             if along > 90 && !closing { continue }
             if closing && along > 0 && along <= 90 && abs(across) < 40 { lift = true }
             let lane = own + across
@@ -462,8 +463,13 @@ public final class RaceEngine {
         // Boxed in by two neighbours? Stay in lane until one is clear.
         let offset = lower <= upper ? clamped(racer.aiOffset, lower, upper) : clamped(own, -limit, limit)
         guard offset != racer.aiOffset else { return (fallback, lift) }
+        // A clear patch just ahead is not enough. Leave time to settle
+        // before a bend, a jump or the next narrow crossing.
+        let exit = point(onRouteAt: racer.navigationProgress + 265)
+        guard abs((exit - start).dot(side)) < 18,
+              track.surface(at: exit) == track.ground else { return (fallback, false) }
         let aim = target + side * offset
-        let clear = openLine(at: aim) && openLine(at: (racer.position + aim) * 0.5)
+        let clear = openLine(at: aim) && openLine(at: exit + side * offset)
         return (clear ? aim : fallback, lift)
     }
 
