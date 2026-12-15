@@ -16,6 +16,7 @@ import simd
         var failure: String?
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try Audit.checkGaragePlinth()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
@@ -70,6 +71,41 @@ import simd
     private static func exposure(in world: RaceWorld) -> Float? {
         if #available(macOS 27.0, *) { return world.camera.components[ToneMappingComponent.self]?.exposure }
         return nil
+    }
+
+    static func checkGaragePlinth() throws {
+        guard let design = GaragePlinth.design else { throw Failure(description: "Missing garage profile") }
+        let shape = design.geometry()
+        try require(shape.indices.count == 1440 * 3 && shape.positions.count == 1728, "Garage mesh budget")
+        try require(shape.positions.map(\.y).max() == 0.0025, "Deck above tire contact or too low")
+        for i in stride(from: 0, to: shape.indices.count, by: 3) {
+            let a = Int(shape.indices[i]), b = Int(shape.indices[i + 1]), c = Int(shape.indices[i + 2])
+            let face = simd_cross(shape.positions[b] - shape.positions[a], shape.positions[c] - shape.positions[a])
+            try require(simd_dot(face, shape.normals[a]) > 0, "Reversed or degenerate garage face")
+        }
+        for band in 0..<8 {
+            for panel in 0..<12 {
+                let last = (band * 12 + panel) * 18 + 16
+                let next = (band * 12 + (panel + 1) % 12) * 18
+                try require(shape.positions[last] == shape.positions[next] &&
+                            shape.positions[last + 1] == shape.positions[next + 1], "Open garage seam")
+                try require(shape.uv[last].x == 1 && shape.uv[next].x == 0, "Garage enamel panel UV")
+            }
+        }
+        for kit in ["classic", "raid", "sprint"] {
+            let accent = RacingCarPolish.colors(for: kit)?.accent ?? 0xFFD06B
+            let pixels = design.pixels(accent: accent)
+            func ink(_ x: Int, _ y: Int) -> UInt32 {
+                let i = (y * 128 + x) * 4
+                return UInt32(pixels[i]) << 16 | UInt32(pixels[i + 1]) << 8 | UInt32(pixels[i + 2])
+            }
+            try require(ink(64, 104) == accent && ink(80, 104) != accent, "Garage enamel star")
+            for x in 0..<128 {
+                try require(ink(x, 35) == accent && ink(x, 46) != ink(x, 57), "Garage checks and pinstripe")
+            }
+            let stand = GaragePedestal.make(accent: accent)
+            try require(stand?.model?.materials.count == 1, "Garage pedestal missing its single enamel material")
+        }
     }
 
     static func checkTireTrails() throws {

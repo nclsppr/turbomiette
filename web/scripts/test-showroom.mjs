@@ -7,6 +7,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
+import {makeGaragePlinth} from '../src/garage-plinth.js';
 import {showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,simplifyModel} from '../src/studio-models.js';
@@ -129,6 +130,63 @@ function checkFraming(root) {
   });
   assert(peak>0 && peak<=.95, root.name+' too close to the frame '+peak);
 }
+
+// The upper deck must stay just below the contact decal. Count real
+// triangles and pair the edges by position, across UV and normal splits.
+// Only the lower lip of this single-sided turntable should be open.
+function checkPlinth(kit,accent) {
+  const plinth=makeGaragePlinth(kit);
+  checkFraming(plinth);
+  const {position,normal,uv}=plinth.geometry.attributes;
+  const indices=plinth.geometry.index.array;
+  assert.equal(indices.length/3,1440);
+  const edges=new Map();
+  const key=p=>[p.x,p.y,p.z].join('/');
+  const point=i=>new Vector3().fromBufferAttribute(position,i);
+  for(let i=0;i<indices.length;i+=3) {
+    const [a,b,c]=[...indices.subarray(i,i+3)].map(point);
+    const face=new Vector3().subVectors(b,a).cross(new Vector3().subVectors(c,a)).normalize();
+    for(let j=0;j<3;j++) {
+      const vertex=indices[i+j];
+      assert(face.dot(new Vector3().fromBufferAttribute(normal,vertex))>.999);
+      assert(uv.getX(vertex)>=0 && uv.getX(vertex)<=1 && uv.getY(vertex)>0 && uv.getY(vertex)<1);
+    }
+    for(const [p,q] of [[a,b],[b,c],[c,a]]) {
+      const edge=key(p)+' '+key(q);
+      assert(!edges.has(edge),'overlapping triangles');
+      if(!edges.delete(key(q)+' '+key(p)))edges.set(edge,p.y);
+    }
+  }
+  assert.equal(edges.size,96);
+  for(const y of edges.values())assert(Math.abs(y+.0705)<1e-6,'open seam');
+  const surface=new Raycaster();
+  surface.ray.direction.set(0,-1,0);
+  for(let turn=0;turn<360;turn++) {
+    const a=turn*Math.PI/180;
+    surface.ray.origin.set(.22*Math.cos(a),1,.22*Math.sin(a));
+    const [top]=surface.intersectObject(plinth);
+    assert(top && Math.abs(top.point.y-.0025)<1e-6,'unsupported tire');
+  }
+  const {data,width,height}=plinth.material.map.image;
+  assert.equal(width,128);assert.equal(height,128);
+  function ink(x,y) {
+    const offset=((height-y-1)*width+x)*4;
+    return data[offset]<<16|data[offset+1]<<8|data[offset+2];
+  }
+  for(let x=0;x<width;x++) {
+    assert.equal(ink(x,35),accent);
+    assert.notEqual(ink(x,46),ink(x,57));
+  }
+  assert.equal(ink(64,104),accent);
+  assert.notEqual(ink(80,104),accent);
+  plinth.geometry.dispose();
+  plinth.material.map.dispose();
+  plinth.material.dispose();
+}
+checkPlinth('classic',0xffd06b);
+checkPlinth('raid',0xfff0cf);
+checkPlinth('sprint',0x48eedc);
+console.log('Enamel garage plinth, 3 finishes, 360 tire positions per kit, closed seams and framing OK');
 
 // Compare the indexed faces of the actual lenses, including the separate
 // headlamp tints on Rita. A lit material alone is not proof that its light

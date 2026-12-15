@@ -1,3 +1,4 @@
+import { makeGaragePlinth } from './garage-plinth.js';
 import { makeTireContact } from './tire-contact.js';
 import * as T from 'three/webgpu';
 import { gameAssetURL } from './asset-url.js';
@@ -24,34 +25,27 @@ async function loadCrew(driver, loader, signal, disposeTree) {
 
 function backdrop() {
   const sky = document.createElement('canvas');
-  sky.width = 512; sky.height = 384;
+  sky.width = 384; sky.height = 288;
   const ctx = sky.getContext('2d');
+  ctx.scale(.75,.75);
   const halo = ctx.createRadialGradient(245,180,10,245,180,312);
   halo.addColorStop(0,'#699fea');
   halo.addColorStop(.54,'#354a9c');
   halo.addColorStop(1,'#0c163e');
   ctx.fillStyle = halo;
   ctx.fillRect(0,0,512,384);
+  // Ground the disc on a soft ellipse without adding a shadow pass.
+  ctx.translate(256,283);
+  ctx.scale(1,.42);
+  const base = ctx.createRadialGradient(0,0,126,0,0,242);
+  base.addColorStop(0,'#020525ef');
+  base.addColorStop(.6,'#020525a8');
+  base.addColorStop(1,'#02052500');
+  ctx.fillStyle=base;
+  ctx.fillRect(-244,-244,488,488);
   const texture = new T.CanvasTexture(sky);
   texture.colorSpace = T.SRGBColorSpace;
   return texture;
-}
-
-// Same stepped plinth and camera as CarShowcase in RaceWorld.swift.
-function plinth(scene, kit) {
-  const accent = kit === 'raid' ? 0xfff0cf : kit === 'sprint' ? 0x48eedc : 0xffd06b;
-  const cylinder = new T.CylinderGeometry(.5,.5,1,96);
-  function layer(diameter, height, y, color, roughness) {
-    const tier = new T.Mesh(cylinder, new T.MeshStandardMaterial({color, roughness, metalness:.46}));
-    tier.scale.set(diameter,height,diameter);
-    tier.position.y = y;
-    tier.receiveShadow = true;
-    scene.add(tier);
-  }
-  layer(.85, .037, -.052, 0x1c244f, .27);
-  layer(.847, .012, -.028, accent, .19);
-  layer(.823, .024, -.012, 0x464f83, .28);
-  layer(.742, .003, .001, 0x9fabd5, .38);
 }
 
 export function showroomCamera() {
@@ -91,7 +85,7 @@ export async function prepareShowroom(driver, kit, signal,
     contact.rotation.x = -Math.PI/2;
     contact.position.y = .003;
     car.add(contact);
-    plinth(scene,kit);
+    scene.add(makeGaragePlinth(kit));
     scene.background = backdrop();
     reflections = environment();
     scene.environment = reflections.texture;
