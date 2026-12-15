@@ -288,9 +288,11 @@ final class RaceCockpitCameraTests: XCTestCase {
                 let position = track.route[index]
                 let next = track.route[(index + 1) % track.route.count]
                 let heading = atan2(next.y - position.y, next.x - position.x)
-                let pose = camera.update(racer: racer(at: position, heading: heading), track: track, dt: 1.0 / 60, reduceMotion: false)
+                var driver = racer(at: position, heading: heading)
+                driver.surface = track.surface(at: position)
+                let pose = camera.update(racer: driver, track: track, dt: 1.0 / 60, reduceMotion: false)
                 assertFinite(pose)
-                XCTAssertEqual(pose.worldPosition.y, track.elevation(at: position) / 100 + RaceCockpitCamera.eyeHeight, accuracy: 1e-12, track.name)
+                XCTAssertEqual(pose.worldPosition.y, track.renderedFloorHeight(at: position) + RaceCockpitCamera.eyeHeight, accuracy: 1e-12, track.name)
             }
             for zone in track.elevationZones {
                 let pose = camera.update(racer: racer(at: zone.center, heading: zone.rotation), track: track, dt: 1.0 / 60, reduceMotion: false)

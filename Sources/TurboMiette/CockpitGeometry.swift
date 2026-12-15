@@ -68,7 +68,7 @@ struct CockpitGeometry {
     }
 
     static let dial = SIMD3<Float>(-0.102, -0.130, -0.248)
-    static let axle = SIMD3<Float>(0, -0.166, -0.244)
+    static let axle = SIMD3<Float>(0, -0.145, -0.239)
     static func lamp(_ i: Int) -> SIMD3<Float> { [Float(i) * 0.012 + 0.070, -0.134, -0.244] }
 
     static func colors(driverID: String, base: UInt32) -> (paint: UInt32, trim: UInt32) {
@@ -160,19 +160,27 @@ struct CockpitGeometry {
         }
     }
 
-    static func wheel() -> Self {
+    // Keep the top of the rim at the old sight line. At 72° the old axle
+    // put the front of the horn right on the lower edge of the screen.
+    static func wheel(driverID: String) -> Self {
         var wheel = Self()
-        let around = 56, tube = 10
+        let around = 52, tube = 8
         for a in 0...around {
-            // Two wrapped grips, with an enamel index at each shoulder.
             let segment = min(a, around / 2 - 1 - a)
-            let finish: Finish = segment == 5 ? .trim : (segment == 4 || segment == 6 ? .paint : .rubber)
+            let finish: Finish
+            switch segment {
+            case 3, 6: finish = .trim
+            case 4, 5: finish = .paint
+            default: finish = .rubber
+            }
             let angle = Float(a) * .pi * 2 / Float(around)
             let radial = SIMD3<Float>(cos(angle), sin(angle), 0)
+            // The grips swell at three and nine o'clock.
+            let grip = 0.008 + 0.002 * pow(abs(radial.x), 8)
             for b in 0...tube {
                 let cross = Float(b) * .pi * 2 / Float(tube)
                 let normal = radial * cos(cross) + SIMD3<Float>(0, 0, sin(cross))
-                wheel.vertex(radial * 0.063 + normal * 0.009, normal,
+                wheel.vertex(radial * 0.0455 + normal * grip, normal,
                              [Float(a) / Float(around), Float(b) / Float(tube)])
                 if a < around && b < tube {
                     let i = UInt32(a * (tube + 1) + b), n = UInt32(tube + 1)
@@ -181,14 +189,107 @@ struct CockpitGeometry {
                 }
             }
         }
-        for angle: Float in [0, .pi * 2 / 3, -.pi * 2 / 3] {
-            // Extend each spoke beneath the tyre instead of leaving a gap.
-            wheel.plate(.metal, [0.015, 0.060, 0.008], [sin(angle)*0.030, cos(angle)*0.030, 0],
-                        radius: 0.004, angle: -angle)
+        for angle: Float in [.pi, 1.31, -1.31] {
+            let axis = SIMD3<Float>(sin(angle), cos(angle), 0)
+            wheel.plate(.metal, [0.014, 0.036, 0.006], axis * 0.026,
+                        radius: 0.003, angle: -angle, steps: 1)
+            wheel.plate(.paint, [0.006, 0.012, 0.002], axis * 0.029 + [0,0,0.0035],
+                        radius: 0.002, angle: -angle, steps: 1)
         }
-        wheel.plate(.paint, [0.042, 0.042, 0.011], [0, 0, 0.009], radius: 0.021)
-        wheel.plate(.trim, [0.005, 0.018, 0.002], [0, 0.060, 0.009], radius: 0.002)
+        wheel.plate(.trim, [0.004, 0.014, 0.002], [0, 0.046, 0.008], radius: 0.0018, steps: 1)
+        wheel.horn(driverID)
         return wheel
+    }
+
+    private mutating func horn(_ driverID: String) {
+        // Turn a painted shoulder and a polished lip around a dark inset.
+        // The face shares its edge with the lip. No overlapping caps.
+        let steps = 24
+        let profile: [(Float, Float, Float)] = [(0.021, 0.001, 0), (0.021, 0.006, 0.02),
+                                                (0.018, 0.011, 0.06), (0.015, 0.0115, 0.12)]
+        for (level, sample) in profile.enumerated() {
+            let (r, z, inset) = sample
+            let first = UInt32(positions.count)
+            for i in 0..<steps {
+                let a = Float(i) * 2 * .pi / Float(steps)
+                let xy = SIMD2<Float>(cos(a), sin(a))
+                let n = level < 2 ? SIMD3<Float>(xy, 0) : SIMD3<Float>(0, 0, 1)
+                vertex(SIMD3(xy*r, z), n, xy * (0.5 - inset) + SIMD2(repeating: 0.5))
+            }
+            if level > 0 { band(level == 3 ? .metal : .paint, first - UInt32(steps), first, count: steps) }
+        }
+        let center = UInt32(positions.count)
+        vertex([0, 0, 0.0115], [0, 0, 1], [0.5, 0.5])
+        for i in 0..<steps {
+            let edge = center - UInt32(steps)
+            triangle(.rubber, center, edge + UInt32(i), edge + UInt32((i + 1) % steps))
+        }
+
+        // Same signatures as the hubcaps, in millimetres. The trim stays
+        // legible on the dark enamel even when a body kit changes both inks.
+        switch driverID {
+        case "rita":
+            stamp([[0,2], [-10,0], [-1,11], [7,11], [2,4], [10,4], [-5,-12], [-2,0]])
+        case "bob":
+            dot(-5, -3, 6, 6)
+            dot(4, 6, 4, 4)
+            dot(7, -5, 3, 3)
+        case "papi":
+            stamp([[0,5], [-8,-8], [8,-8], [8,3], [11,4], [10,7], [5,10], [-5,10], [-10,7], [-11,4], [-8,3]])
+        case "gigi":
+            dot(0, 0, 12, 12, sides: 6)
+            dot(0, 0, 5, 5, finish: .rubber)
+        case "prune":
+            for y: Float in [4, -5] {
+                stamp([[0,y+2], [-10,y-4], [-10,y+1], [0,y+7], [10,y+1], [10,y-4], [0,y+1]])
+            }
+        case "baron":
+            stamp([[0,-4], [-8,-5], [-11,6], [-5,1], [0,11], [5,1], [11,6], [8,-5]])
+            stamp([[0,-8], [-8,-6.5], [8,-6.5], [7,-10], [-7,-10]])
+        case "malia":
+            for sign: Float in [-1,1] {
+                dot(sign*9, 3, 2.5, 3.2)
+                dot(sign*3.25, 8, 2.5, 3.3)
+            }
+            stamp([[0,-5], [-8,-7], [-6,-3], [-3,1], [0,2], [3,1], [6,-3], [8,-7],
+                   [7,-10], [4,-11], [0,-9], [-4,-11], [-7,-10]])
+        default:
+            dot(0, 0, 13, 13, sides: 10, inset: 0.48)
+        }
+    }
+
+    private mutating func dot(_ x: Float, _ y: Float, _ rx: Float, _ ry: Float,
+                              sides: Int = 12, inset: Float = 1, finish: Finish = .trim) {
+        let origin = SIMD2<Float>(x, y)
+        var points = [origin]
+        for i in 0..<sides {
+            let a = Float(i) * 2 * .pi / Float(sides)
+            let radius = i.isMultiple(of: 2) ? 1 : inset
+            points.append(origin + SIMD2(-rx*sin(a), ry*cos(a)) * radius)
+        }
+        stamp(points, finish: finish)
+    }
+
+    // First point inside the motif, then the contour in either direction.
+    // Each bevel runs all the way down to the face it is stamped into.
+    private mutating func stamp(_ points: [SIMD2<Float>], finish: Finish = .trim) {
+        let a = points[1] - points[0], b = points[2] - points[0]
+        var contour = points.dropFirst()
+        if a.x*b.y < a.y*b.x { contour.reverse() }
+        let z: Float = finish == .trim ? 0.0115 : 0.0122
+        let start = UInt32(positions.count), count = contour.count
+        for low in [true, false] {
+            for p in contour {
+                let v = low ? p : p + (points[0] - p) * 0.06
+                vertex(SIMD3(v/1000, low ? z : z + 0.0007), [0, 0, 1], v/30 + SIMD2(repeating: 0.5))
+            }
+        }
+        let face = start + UInt32(count), center = UInt32(positions.count)
+        band(finish, start, face, count: count)
+        vertex(SIMD3(points[0]/1000, z + 0.0007), [0, 0, 1], points[0]/30 + SIMD2(repeating: 0.5))
+        for i in 0..<count {
+            triangle(finish, center, face + UInt32(i), face + UInt32((i + 1) % count))
+        }
     }
 
     private mutating func vertex(_ p: SIMD3<Float>, _ n: SIMD3<Float>, _ tex: SIMD2<Float>) {

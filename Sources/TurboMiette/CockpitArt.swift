@@ -71,10 +71,10 @@ final class CockpitArt {
         steering.name = "Moving cockpit steering wheel"
         steering.position = CockpitGeometry.axle
         root.addChild(steering)
-        if !Self.install("Steering wheel", on: steering, materials: finishes, build: CockpitGeometry.wheel) {
-            let wheel = cylinder(steering, radius: 0.072, height: 0.016, at: .zero, material: rubber)
+        if !Self.install("Steering wheel \(driver.id)", on: steering, materials: finishes, build: { .wheel(driverID: driver.id) }) {
+            let wheel = cylinder(steering, radius: 0.054, height: 0.016, at: .zero, material: rubber)
             wheel.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
-            box(steering, size: [0.005, 0.018, 0.002], at: [0, 0.060, 0.009], material: trim)
+            box(steering, size: [0.005, 0.018, 0.002], at: [0, 0.046, 0.009], material: trim)
         }
 
         let bonnet = Self.install("Bonnet \(driver.id)", on: root, materials: finishes) {

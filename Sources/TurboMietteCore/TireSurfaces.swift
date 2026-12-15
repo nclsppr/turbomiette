@@ -35,12 +35,35 @@ extension BreakfastTrack {
         return abs(rise) < 60 ? atan2(rise, 24) : 0
     }
 
+    /// The toast launches a car off a raised deck. Fade its support before
+    /// the apex so crossing the far edge in flight cannot drop the chassis.
+    /// Ease into the crust over a wheelbase, also for slow, grazing passes.
+    /// Live cars, the driver's eye and interpolated ghosts share this curve.
+    func toastSupport(at point: TMVector, jumpHeight: Double) -> (floor: Double, body: Double)? {
+        guard id == "breakfast", let toast = hazards.first(where: { $0.kind == .toast }) else { return nil }
+        let delta = point - toast.center
+        let wheelbase = 31.0
+        guard delta.length < toast.size.length / 2 + wheelbase else { return nil }
+        let local = delta.rotated(by: -toast.rotation)
+        let dx = abs(local.x) - toast.size.x / 2, dy = abs(local.y) - toast.size.y / 2
+        let outside = hypot(max(0, dx), max(0, dy))
+        guard outside < wheelbase else { return nil }
+        let deck = HouseholdScale.world(meters: KitchenLayout.toastContactHeight)
+        func support(_ t: Double) -> Double { 1 - t * t * (3 - 2 * t) }
+        let body = deck * support(outside / wheelbase) * support(min(1, jumpHeight / 0.55))
+        return (dx < 0 && dy < 0 ? deck : 0, body)
+    }
+
     /// The square's plank has a vertical side. Ease the body across it over
     /// roughly one wheelbase, leaving the floor, shadow and physics untouched.
     /// Lift is relative to the centre sample and expressed in scene units.
-    public func chassisPose(at point: TMVector, forward: TMVector, plane: (pitch: Double, bank: Double))
+    public func chassisPose(at point: TMVector, forward: TMVector, plane: (pitch: Double, bank: Double),
+                            jumpHeight: Double = 0)
         -> (lift: Double, pitch: Double, bank: Double) {
         let pitch = chassisPitch(at: point, forward: forward)
+        if let toast = toastSupport(at: point, jumpHeight: jumpHeight) {
+            return (toast.body - toast.floor, pitch, plane.bank)
+        }
         for zone in elevationZones where zone.id.hasPrefix("plank-") {
             // The two plank halves run east-west, including on Seau express.
             let local = point - zone.center

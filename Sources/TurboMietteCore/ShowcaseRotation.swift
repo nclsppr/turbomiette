@@ -10,6 +10,8 @@ public struct ShowcaseRotation: Sendable {
 
     public var isPlaying: Bool { elapsed != nil }
     public var degrees: Int { Int((turns * 360).rounded()) % 360 }
+    /// Keep the spoken angle silent until the automatic tour settles.
+    public var restingDegrees: Int? { isPlaying ? nil : degrees }
 
     // The camera looks from (0.96, 0.79, 1.08), 48° to the right of
     // the nose (+X). Describe the visible side, not the turntable dial.

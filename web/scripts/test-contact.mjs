@@ -345,10 +345,25 @@ for (const [track,probes,inks] of [
     engine.start({track,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris'), m=trail.instanceMatrix.array;
-    let checked=0;
+    let checked=0, takeoffs=0, previous;
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
+      if (track==='breakfast') {
+        // Lola leaves the crust while the jump is still climbing. The
+        // floor under her shadow drops by .11, but neither the body nor
+        // the cockpit may follow that step or sink before the apex.
+        const car=race.racers[0], body=car.height+car.chassisLift;
+        if(previous && car.jumpHeight>previous.jumpHeight && car.height<previous.height) {
+          const contact=makeTireContact();
+          placeTireContact(contact,car,track);
+          assert(Math.abs(contact.position.y-.009)<1e-8,'shadow returns to the kitchen table');
+          assert(body>=previous.height+previous.chassisLift,'toast edge knocked the car down');
+          assert(Math.abs(race.camera.eye[1]-body-.34)<1e-8,'driver and body stay together in flight');
+          takeoffs++;
+        }
+        previous=car;
+      }
       frame(race,{},1/hz,640,false,false,light);
       for (let i=0;i<trail.count;i++) {
         trail.getColorAt(i,tint);
@@ -363,6 +378,7 @@ for (const [track,probes,inks] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if(track==='breakfast')assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
   }
 }
 console.log('Split axles and raised ruler and rug contacts on the decoded tracks at 60 and 120 Hz OK');
