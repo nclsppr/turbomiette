@@ -301,6 +301,16 @@ try {
       // 4.20 units. Even one overlap can hide it behind the 2D guide.
       const halfSign=innerHeight*(.55*160/128)/2 / (2*(4.20-.04)*Math.tan(36*Math.PI/180));
       if (Math.max(turbo.right,box.right)>innerWidth/2-halfSign) return ['arch number'];
+      if (narrow) {
+        // The English finish plate spans twice the width of a numeral.
+        // In portrait all three instruments must clear the road ahead.
+        const map=document.querySelector('#minimap').getBoundingClientRect();
+        for (const dial of [map,box,turbo]) {
+          if (dial.top<innerHeight/2 || dial.bottom>innerHeight || dial.left<0 ||
+              dial.right>innerWidth || !dial.width) return ['portrait finish'];
+        }
+        if (map.left<turbo.right) return ['map & turbo'];
+      }
       return ['#first-hud .timing','#first-hud .boost-meter','#minimap','.race-actions'].filter(overlaps);
     },compact);
     assert.deepEqual(hits,[], 'cockpit guide at '+width);
