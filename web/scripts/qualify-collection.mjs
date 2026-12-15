@@ -559,7 +559,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('#coach').textContent.includes('Freine'));
   await page.keyboard.up('KeyZ');
   await capture('lecon');
-  // The lesson stays below the wrapped timing row and the turbo meter,
+  // Keep the lesson between the wrapped timing row and the portrait dials,
   // even on a phone with a large top inset and reduced motion.
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:390,height:844});
@@ -572,8 +572,14 @@ try {
   await page.locator('#minimap').waitFor();
   for (const width of [390,320]) {
     await page.setViewportSize({width,height:844});
-    const [coach,turbo,map]=await Promise.all(['#coach','#first-hud .boost-meter','#minimap'].map(box));
-    assert.ok(coach.y>=turbo.y+turbo.height && coach.x+coach.width<=map.x,'lesson clear of turbo and map at '+width);
+    const [coach,clock,turbo,map,guide]=await Promise.all([
+      '#coach','#first-hud .timing','#first-hud .boost-meter','#minimap','#cockpit-guide'
+    ].map(box));
+    assert.ok(coach.y>=clock.y+clock.height,'lesson below cockpit timing at '+width);
+    // The guide can disappear during a rescue. The map and turbo stay visible.
+    const top=Math.min(turbo.y,map.y,guide?.y??Infinity);
+    assert.ok(coach.y+coach.height<=top && coach.x+coach.width<=map.x,
+      'lesson clear of guide, turbo and map at '+width);
   }
   await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{}});
   await session.detach();
