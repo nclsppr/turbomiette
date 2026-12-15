@@ -1162,6 +1162,17 @@ Le [test des décors](../web/scripts/test-room-details.mjs) vérifie sur le GLB 
 
 Les essais sous Linux et les contrôles de format ne couvrent ni le rendu RealityKit sur appareil ni la prise en main avec une manette physique ou la Siri Remote.
 
+### Les lapins des patins, les copeaux des rampes et le clavier du garage
+
+Dans **Mon beau dérapage** et **Étoile polaire**, deux peluches se sont glissées dans les patins au bord de l’étang. Vanille salue les pilotes. Caramel dort, les pattes sur le revers. Leurs écharpes reprennent les couleurs des moufles et l’étoile du cuir. Les deux poses sont fixes. Le [modèle Blender](../scripts/studio3d/skates.py) simplifie les œillets, les lacets croisés, les supports des lames et la doublure sous les peluches pour garder les trois matériaux et rester à 17 994 triangles sur 18 000. Le jardin avec ses ombres pèse 3 720 530 octets sur le Web.
+
+Le [contrôle du GLB](../web/scripts/check-model-uv.mjs) sonde le museau, les oreilles et les pattes de chaque peluche dans le repère de sa bottine. Il vérifie aussi la position des lames sur la neige et les limites de la berge. Les 23 vues de référence conservent leurs poses et leur nombre d’appels de rendu. Les deux vues où les patins sont dessinés gagnent chacune 1 298 triangles. Pour les gros plans, lancer `node scripts/studio3d/inspect.mjs patins terrier vanille caramel`.
+
+- **Dodo Rodéo.** Une roue peut encore toucher la rampe quand la voiture a déjà rejoint le parquet. Le Web et Apple tiennent compte de la pente au lancer des copeaux. Ceux qui passent sous les bords restent en dessous. Le [test Web](../web/scripts/test-contact.mjs) compare la base des copeaux aux deux rampes du circuit décodé à 60 et 120 Hz. Le [contrôle Apple](../scripts/check-art-pass.swift) vérifie les deux sens de projection et le passage sous le tablier.
+- **Commandes du garage Web.** Pendant la modification d’un raccourci, Rond/B ou Échap annule la saisie en gardant le dialogue ouvert. Tab et Maj+Tab changent de bouton. Une touche Maj seule reste assignable au relâchement. Le [parcours du garage](../web/scripts/qualify-collection.mjs) vérifie aussi le contour de la touche sélectionnée en paysage sur petit écran.
+
+Les contrôles logiciels sous Linux ne mesurent ni la cadence ni le rendu RealityKit sur appareil. Les commandes physiques et la Siri Remote restent à essayer sur matériel.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

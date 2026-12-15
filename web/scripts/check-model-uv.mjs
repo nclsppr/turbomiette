@@ -211,8 +211,39 @@ function checkPond(scene,points) {
   }
 }
 
+function checkSkates(scene,points) {
+  // Probe the packed GLB from the front of each skate. The shoes have
+  // independent headings and the two heads tilt in opposite directions.
+  const rad=T.MathUtils.degToRad;
+  for (const [x,y,angle,sleeping] of [[-124,-72.4,-23,false],[-74,75.6,-34,true]]) {
+    const boot=new T.Matrix4().makeRotationX(-Math.PI/2)
+      .multiply(new T.Matrix4().makeTranslation(x,y,0))
+      .multiply(new T.Matrix4().makeRotationZ(rad(angle)));
+    const head=boot.clone().multiply(new T.Matrix4().makeTranslation(-45.5,0,sleeping?298:305))
+      .multiply(new T.Matrix4().makeRotationX(rad(sleeping?-13:6)))
+      .multiply(new T.Matrix4().makeRotationY(rad(sleeping?4:-9)));
+    function depth(frame,across,up) {
+      const origin=new T.Vector3(100,across,up).applyMatrix4(frame).multiplyScalar(.001);
+      const ray=new T.Raycaster(origin,new T.Vector3(-1,0,0).transformDirection(frame));
+      const [hit]=ray.intersectObject(scene,true);
+      return hit ? 100-hit.distance*1000 : -Infinity;
+    }
+    const local=boot.clone().invert();
+    const shoe=points.map(p=>p.clone().applyMatrix4(local)).filter(p=>Math.abs(p.y)<75);
+    assert.ok(shoe.some(p=>Math.abs(p.z)<.1),'blade on snow '+angle);
+    assert.ok(shoe.some(p=>Math.abs(p.z-212.5)<.1 && Math.abs(p.x+45.5)<35),
+      'plush seated below the rolled cuff '+angle);
+    assert.ok(depth(head,0,-6)>47,'nose projects past muzzle '+angle);
+    assert.ok(depth(head,-25,62)>0,'left ear '+angle);
+    assert.ok(depth(head,sleeping?36:25,sleeping?55:62)>0,'right ear '+angle);
+    assert.ok(depth(head,0,62)===-Infinity,'space between ears '+angle);
+    assert.ok(depth(boot,28.5,255)>20,'paw over cuff '+angle);
+    if(!sleeping)assert.ok(depth(boot,-61,284)>-8,'raised paw above the left side of the cuff');
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
-  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb'].includes(id)) return;
+  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -246,6 +277,12 @@ function checkOutdoorMiniature(scene,id) {
   }
   const bounds=new T.Box3().setFromPoints(points);
   assert.ok(bounds.min.y>=-.05 && bounds.min.y<.25,id+' ground contact');
+  if (id==='skates.glb') {
+    assert.ok(faces<=18000 && draws===3,'skating set mesh budget');
+    assert.ok(new T.Box3(new T.Vector3(-246,-.05,-169),new T.Vector3(293,400,169))
+      .containsBox(bounds),'skating set stays inside the bank');
+    return checkSkates(scene,points);
+  }
   if (id==='fir.glb') {
     assert.ok(faces<=23706 && draws===4,id+' previous mesh budget');
     return checkFir(points,enamel);
