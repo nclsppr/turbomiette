@@ -56,7 +56,8 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   background:transparent; color:white; border:0; border-radius:0; box-shadow:none; cursor:zoom-in; outline-offset:-5px; }
 #garage #enlarge-circuit svg { width:clamp(32px,6cqw,44px); height:auto; padding:7px; border-radius:50%;
   background:#071848bc; border:1px solid #fff9; }
-#garage #enlarge-circuit:is(:hover,:focus-visible) svg { background:var(--yellow); color:var(--ink); }
+#enlarge-circuit:disabled { cursor:wait; }
+#garage #enlarge-circuit:enabled:is(:hover,:focus-visible) svg { background:var(--yellow); color:var(--ink); }
 #panel[data-kind=circuit][open] { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px;
   width:min(1300px,calc(100vw - 12px),calc((98dvh - 76px) * 1.6)); max-height:98dvh; max-width:98vw;
   margin:auto; padding:6px; background:#031033; color:white; border:2px solid #6389ff; }
@@ -624,7 +625,7 @@ dialog:has(.race-podium) #panel-title {
 
 /* Keep the HUD's measured space while the shared camera is being fitted.
    A pause requested here will be honoured at the start of the countdown. */
-#grid-status,.crew-side { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#grid-status,.crew-side,#track-duel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #race[data-loading] {
   background:radial-gradient(ellipse at 72% 43%,#163dac 0%,#0a1e68 42%,#050e30 85%);
 }

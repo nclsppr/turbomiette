@@ -428,6 +428,9 @@ struct TireTrail {
     private var previous = TMVector.zero
     private var heading = 0.0
     private var remaining = 0.0
+    // Distance to the next stamp controls the fade only while rolling.
+    // Breaking contact restarts the spacing but must not revive old marks.
+    private var tailFraction = 1.0
     private var next = 0
     private var stamps: [Stamp]
     private(set) var count = 0
@@ -445,13 +448,14 @@ struct TireTrail {
     func opacity(_ newestFirst: Int) -> Double {
         let t = stamp(newestFirst).age / life
         // A fast driver can fill the ring before the oldest imprint expires.
-        let tail = Double(stamps.count - 1 - newestFirst) + remaining / 0.20
+        let tail = Double(stamps.count - 1 - newestFirst) + tailFraction
         return (1 - t * t) * min(1, tail / 4)
     }
 
     mutating func reset() {
         count = 0
         remaining = 0
+        tailFraction = 1
     }
 
     mutating func step(to point: TMVector?, heading angle: Double, dt: Double) {
@@ -474,6 +478,7 @@ struct TireTrail {
             remaining = 0.20
         } else if distance > 0 {
             if remaining <= distance {
+                tailFraction = 1
                 // Interpolate the short turn even across the ±π seam.
                 let turn = atan2(sin(angle - heading), cos(angle - heading))
                 while remaining <= distance {
@@ -487,6 +492,7 @@ struct TireTrail {
                 }
             }
             remaining -= distance
+            tailFraction = min(tailFraction, remaining / 0.20)
         }
         previous = point
         heading = angle

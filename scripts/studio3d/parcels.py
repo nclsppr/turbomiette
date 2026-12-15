@@ -5,6 +5,7 @@ from pathlib import Path
 from mathutils import Vector
 
 kit = runpy.run_path(str(Path(__file__).with_name('outdoor_mesh.py')))
+sew = runpy.run_path(str(Path(__file__).with_name('parcel_toys.py')))['sew']
 X, Y, Z = kit['X'], kit['Y'], kit['Z']
 rectangle, ring = kit['soft_rectangle'], kit['ring']
 
@@ -44,7 +45,9 @@ def stamp(gift, center, u, v, size):
                 a, b = p - rim[i-1], rim[(i+1)%len(rim)] - p
                 inward = out.cross(a.normalized() + b.normalized()).normalized()
                 bevel.append(p + inward*min(.27*a.length, .27*b.length, .88*relief))
-            gift.loft(mat, [base, [p - out*(.58*relief) for p in rim], bevel])
+            # A single sloping edge on the embossed paper keeps the raised
+            # silhouettes and frees the second ring for the felt figures.
+            gift.loft(mat, [base, bevel])
             rim = bevel
         gift.tile(mat, rim)
     return cut
@@ -131,9 +134,9 @@ def wrap(gift, fox, w, d, h, band, foil):
         lid = stamp(gift, v*b + Z*(h-9.5), u, Z, 1)
         for side in (-1,1):
             lid(foil, [(side*x,y) for x,y in [(band,-1),(a-4,-1),(a-4,1),(band,1)]], .35)
-    # Opposite lid corners use the same relief stamps for the overhead camera.
+    # Keep the paper mascot on all four sides. Its felt twin sits on the lid.
     size = min(w-band,d-band)*.35
-    mascot(stamp(gift, X*(-w*.61) - Y*(d*.57) + Z*h, X,Y,size), fox, foil)
+    sew(gift, kit, fox, X*(-w*.61) - Y*(d*.57) + Z*h, .90 if fox else .64, foil)
     snowflake(stamp(gift, X*(w*.66) + Y*(d*.62) + Z*h, X,Y,size), foil)
     cut = stamp(gift, Z*h, X,Y,1)
     for x,y,r in [(-.7,.66,.34),(-.41,.78,.18),(-.81,.38,.14),(.81,-.34,.19),(.37,-.83,.14)]:
@@ -149,7 +152,7 @@ def build(name, width, depth, paper, lid, ribbon, trim):
     def parcel(mat, center, a, b, height, fillet, u=X, v=Y, axis=Z):
         def loop(offset, z):
             return [center + u*x + v*y + axis*z for x,y in rectangle(
-                a-offset,b-offset,max(.2,fillet-offset),4)]
+                a-offset,b-offset,max(.2,fillet-offset),1 if fillet <= 1 else 4)]
         r = fillet*.85
         gift.loft(mat, [[center], loop(r,0), loop(.21*r,.18*r), loop(0,r),
                         loop(0,height-r), loop(.21*r,height-.18*r),

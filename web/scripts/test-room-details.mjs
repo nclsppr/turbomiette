@@ -46,6 +46,40 @@ async function unpack(name, maxBatches, maxTriangles=Infinity, clearance, inspec
   return points;
 }
 
+// The felt toys must stay inside the parcel silhouette, including the
+// previous bow height. Probe the compressed mesh from the front of each face
+// so a flat sticker, hidden eyes or a detached hat fails the same test.
+for (const [name,w,d,top,scale,budget] of [
+  ['ribbon',170,125,268.63,.90,13150],
+  ['square',105,110,172.34,.64,13780]
+]) {
+  const fox=name==='ribbon', lid=2*w*.61;
+  await unpack(name,3,budget,undefined,(scene,points)=>{
+    assert(points.every(p=>Math.abs(p.x)<=w+2.4 && Math.abs(p.y)<=d+2.4 &&
+      p.z>=-.01 && p.z<=top),name+' parcel bounds');
+    const center=new Vector3(-w*.61,lid+scale*(fox?39:38),d*.57+scale).multiplyScalar(.001);
+    const up=new Vector3(0,Math.cos(.42),-Math.sin(.42));
+    const front=new Vector3(0,Math.sin(.42),Math.cos(.42));
+    function probe(x,y,depth,finish) {
+      const target=center.clone().addScaledVector(up,y*scale/1000);
+      target.x+=x*scale/1000;
+      const origin=target.clone().addScaledVector(front,.10);
+      const [hit]=new Raycaster(origin,front.clone().negate()).intersectObject(scene);
+      const label=name+' face '+x+','+y;
+      assert(hit && Math.abs((.10-hit.distance)*1000/scale-depth)<.7,label);
+      assert.equal(hit.object.material.name,finish,label);
+    }
+    for(const side of [-1,1])probe(side*8,1,fox?18.2:19.7,'Enamel');
+    if(fox) {
+      probe(0,-4,21,'Enamel');
+      for(const side of [-1,1])probe(side*17,20,4,'Soft');
+    } else {
+      probe(0,-4.6,22.8,'Soft');
+      probe(-14,24,6.6,'Soft');
+    }
+  });
+}
+
 // The garage artwork uses negative Z for depth. A reversed yaw used to
 // push alternate blocks up to 31 mm past the 310 mm spare wheel.
 function checkTread(scene,tire) {

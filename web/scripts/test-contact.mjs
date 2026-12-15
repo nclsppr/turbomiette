@@ -431,6 +431,30 @@ console.log('Split axles and raised ruler and rug contacts on the decoded tracks
     assert.deepEqual(read()[0].slice(0,2),right.slice(0,2));
     assert.deepEqual(position.updateRanges,[{start:0,count:36}],'unsubmitted right trail plus new slot');
   }
+  // Fill both trails, then let only the left wheel lose contact. Existing
+  // marks must age just like the right track, even on resuming the trail.
+  {
+    const {state,step,read}=fixture(), tire=state.racers[0];
+    for(let i=0;i<50;i++) {
+      tire.x+=5;
+      step(state,1/60,false,true);
+    }
+    assert.equal(read().length,24);
+    for(const surface of ['ice','snow']) {
+      tire.rearLeftSurface=surface;
+      step(state,1/60,false,true);
+      const alpha=read().map(v=>v[2]);
+      assert.deepEqual(alpha.slice(0,12),alpha.slice(12),'fade across '+surface);
+    }
+    const before=read();
+    step(state,1/60,false,false);
+    assert(read().every((v,i)=>v[2]<=before[i][2]),'raising quality must not revive a fading tread');
+    for(let i=0;i<24;i++) {
+      tire.x+=25;
+      step(state,1/60,false,false);
+    }
+    assert.equal(read()[0][2],1,'a reused slot starts fully opaque');
+  }
   let reference;
   for(const hz of [10,30,60,120,144]) {
     const {state,step,read,mesh,position}=fixture();

@@ -146,7 +146,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
   // A tap or accessibility action may activate the button without giving it focus.
   focusTrigger = openEvent.currentTarget;
-  if (index < 0 || route.length < 2) return; // The catalog may still be loading.
+  if (index < 0 || route.length < 2) return;
 
   const caption = document.createElement('span');
   caption.setAttribute('aria-live','polite');
@@ -212,6 +212,9 @@ function syncPlayers() {
   byId('duel-option').hidden = soloOnly;
   duel.disabled = soloOnly;
   byId('duel-setup').hidden = !duel.checked;
+  // The shortcut keeps focus and now names the way back. The live
+  // caption describes the actual course and the restored second seat.
+  byId('track-duel').hidden = !duel.checked;
   byId('view').disabled = duel.checked;
   if (duel.checked) byId('view').value = 'overhead';
   else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
@@ -431,6 +434,8 @@ function populate() {
   const stage = catalog.season.stages.find(s => s.id === requestedStage);
   if (stage) visitSpecials();
   changeMode(stage?.trackID);
+  // The cover shown during loading may belong to a different course.
+  byId('enlarge-circuit').disabled = false;
   byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
