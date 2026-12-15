@@ -386,6 +386,35 @@ console.log('Split axles and raised ruler and rug contacts on the decoded tracks
     assert.equal(mesh.material.map.image.data.byteLength,64*32*4);
     return {state,step,read,mesh,position};
   }
+  // Two fresh prints are fully opaque. Fading in place must only touch
+  // colours, and the first dirtied range must survive a deferred draw.
+  {
+    const {state,step,mesh,position,read}=fixture();
+    const {color}=mesh.geometry.attributes;
+    const tire=state.racers[0];
+    tire.x+=25;
+    step(state,.03,false,false);
+    assert.deepEqual(position.updateRanges,[{start:0,count:24}]);
+    assert.equal(color.version,0);
+    const initial=read(), version=position.version;
+    position.clearUpdateRanges();
+    step(state,.1,false,false);
+    assert.equal(position.version,version);
+    assert.deepEqual(color.updateRanges,[{start:0,count:32}]);
+    assert(read()[0][2]<initial[0][2]);
+    // The left wheel stops printing. Keep its last mark until expiry,
+    // then move the right trail into the vacated slot.
+    tire.rearLeftSurface='ice';
+    tire.x+=25;
+    step(state,.1,false,false);
+    assert.deepEqual(position.updateRanges,[{start:12,count:24}]);
+    assert.deepEqual(color.updateRanges,[{start:0,count:48}]);
+    const right=read()[1];
+    step(state,1.5,false,false);
+    assert.equal(read().length,1);
+    assert.deepEqual(read()[0].slice(0,2),right.slice(0,2));
+    assert.deepEqual(position.updateRanges,[{start:0,count:36}],'unsubmitted right trail plus new slot');
+  }
   let reference;
   for(const hz of [10,30,60,120,144]) {
     const {state,step,read,mesh,position}=fixture();

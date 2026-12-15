@@ -36,7 +36,7 @@ function tread(deep,rim) {
 // over and over. A break in contact always starts a new series.
 function wheelTrail(limit) {
   const samples=Array.from({length:limit},()=>({age:0,x:0,z:0,c:0,s:0}));
-  return {samples,next:0,count:0,remaining:0,x:0,z:0,heading:0};
+  return {samples,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
 }
 function roll(wheel,x,z,heading,dt) {
   const dx=x-wheel.x, dz=z-wheel.z, length=Math.hypot(dx,dz);
@@ -62,6 +62,22 @@ function roll(wheel,x,z,heading,dt) {
   wheel.x=x; wheel.z=z; wheel.heading=heading;
 }
 
+// One upload per changed attribute at most. Preserve edits if the renderer
+// skipped a frame, reusing the range after the backend clears its list.
+function upload(attribute,range,first,end) {
+  if(first>=end)return;
+  const stride=4*attribute.itemSize;
+  let start=first*stride, stop=end*stride;
+  if(attribute.updateRanges.length) {
+    start=Math.min(start,range.start);
+    stop=Math.max(stop,range.start+range.count);
+  }
+  range.start=start;
+  range.count=stop-start;
+  attribute.updateRanges[0]=range;
+  attribute.needsUpdate=true;
+}
+
 export function makeTirePrints(scene,state) {
   const terrain=ground[state.track];
   if(!terrain)return null;
@@ -70,6 +86,7 @@ export function makeTirePrints(scene,state) {
   const geometry=new BufferGeometry(), indices=[], uv=[];
   const xyz=new BufferAttribute(new Float32Array(capacity*12),3).setUsage(StreamDrawUsage);
   const rgba=new BufferAttribute(new Uint8Array(capacity*16).fill(255),4,true).setUsage(StreamDrawUsage);
+  const positions={start:0,count:0}, colors={start:0,count:0};
   for(let i=0;i<capacity*4;i+=4) {
     indices.push(i,i+3,i+1,i+1,i+3,i+2);
     uv.push(0,0,1,0,1,1,0,1);
@@ -88,15 +105,13 @@ export function makeTirePrints(scene,state) {
   mesh.visible=false;
   scene.add(mesh);
 
-  function draw(mark,index,tail) {
+  function place(mark,index) {
     // The opaque ribbon, cards and gate stripes stay above the marks.
-    const {x,z,c,s,age}=mark, f=.085*c, g=.085*s, r=.045*s, q=.045*c;
+    const {x,z,c,s}=mark, f=.085*c, g=.085*s, r=.045*s, q=.045*c;
     xyz.setXYZ(index,x-f-r,.004,z+g-q);
     xyz.setXYZ(index+1,x+f-r,.004,z-g-q);
     xyz.setXYZ(index+2,x+f+r,.004,z-g+q);
     xyz.setXYZ(index+3,x-f+r,.004,z+g+q);
-    const opacity=(1-(age/life)**2)*Math.min(1,tail/4);
-    for(let j=0;j<4;j++)rgba.setW(index+j,opacity);
   }
   let round=state.round;
   return (state,dt,hide,low)=>{
@@ -108,7 +123,7 @@ export function makeTirePrints(scene,state) {
       return;
     }
     if(state.paused || !(dt>0) || !Number.isFinite(dt))return;
-    let marks=0;
+    let marks=0, firstPos=capacity, endPos=0, firstColor=capacity, endColor=0;
     for(let i=0;i<wheels.length;i++) {
       const wheel=wheels[i], pool=wheel.samples, p=state.racers[i>>1];
       const limit=low?pool.length/2:pool.length;
@@ -118,7 +133,7 @@ export function makeTirePrints(scene,state) {
         mark.age+=dt;
         if(mark.age>=life){wheel.count=j-1;break;}
       }
-      const right=i%2===1;
+      const right=i%2===1, previous=wheel.next;
       if(dt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
           p.jumpHeight>=.02 || p.rescueLift>0 || (right?p.rearRightSurface:p.rearLeftSurface)!==surface) {
         wheel.remaining=0;
@@ -126,15 +141,33 @@ export function makeTirePrints(scene,state) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading),side=right ? .148 : -.148;
         roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,p.heading,dt);
       }
-      // Ease out the oldest prints before wrapping, even in a fast duel.
+      // Marks stay on the ground. Only repack positions if a new mark
+      // arrived or a preceding wheel's trail changed length.
       wheel.count=Math.min(wheel.count,limit);
+      const moved=previous!==wheel.next || wheel.offset!==marks;
+      wheel.offset=marks;
+      if(moved && wheel.count) {
+        firstPos=Math.min(firstPos,marks);
+        endPos=marks+wheel.count;
+      }
       for(let j=1;j<=wheel.count;j++) {
+        const mark=pool[(wheel.next+pool.length-j)%pool.length];
+        if(moved)place(mark,4*marks);
+        // Ease out the oldest prints before wrapping, even in a fast duel.
         const tail=limit-j+wheel.remaining/spacing;
-        draw(pool[(wheel.next+pool.length-j)%pool.length],4*marks++,tail);
+        const opacity=(1-(mark.age/life)**2)*Math.min(1,tail/4);
+        const alpha=Math.round(opacity*255), k=marks*16+3;
+        if(rgba.array[k]!==alpha) {
+          for(let a=k;a<k+16;a+=4)rgba.array[a]=alpha;
+          firstColor=Math.min(firstColor,marks);
+          endColor=marks+1;
+        }
+        marks++;
       }
     }
     mesh.visible=marks>0;
-    if(marks)xyz.needsUpdate=rgba.needsUpdate=true;
+    upload(xyz,positions,firstPos,endPos);
+    upload(rgba,colors,firstColor,endColor);
     geometry.setDrawRange(0,marks*6);
   };
 }
