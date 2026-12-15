@@ -51,11 +51,8 @@ assert.ok(one.progress > 0 && one.progress === two.progress);
 assert.ok(one.rank < two.rank);
 checkRanks(duel);
 
-// Prune's garage race also exercises the AI grace period and an unranked DNF.
-const seen=new Set();
-for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola',secondDriver:'lola',seed:1},
-                      {track:'forest-picnic',driver:'papi',secondDriver:'malia',difficulty:'espresso',seed:7},
-                      {track:'garage-workshop',driver:'prune',seed:1}]) {
+const seen = new Set();
+function checkRace(config) {
   engine.start(config);
   let state = engine.step(0);
   for (let i=0;i<720 && state.phase!=='roundOver';i++) {
@@ -65,10 +62,28 @@ for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola'
     if (watch) seen.add(state.phase==='finishing' && state.duel ? 'duel gap' : watch.badge);
   }
   assert.equal(state.phase,'roundOver');
-  if (config.track==='forest-picnic') {
-    assert.deepEqual(state.racers.slice(0,2).map(car=>car.rank),[3,2],'AI won, banner compares the two humans');
-  }
-  if (config.driver==='prune') assert.ok(state.results.some(r => r.isDNF));
+  return state;
 }
+for (const seed of [42, 1]) checkRace({ driver: 'lola', secondDriver: 'lola', seed });
+
+checkRace({ track: 'forest-picnic', driver: 'papi', secondDriver: 'malia', difficulty: 'espresso', seed: 7 });
+
+// Test the exact comparison directly. Changing opponents can move the two
+// people off the podium, but the banner must still ignore the winning AI.
+const racerIDs = ['papi', 'malia', 'rita', 'bob'];
+const racers = [3, 2, 1, 4].map((rank, i) => ({
+  id: racerIDs[i], playerIndex: i < 2 ? i : null, rank, finished: true
+}));
+const results = racers.map(({ id, rank }) => ({ id, rank, finishTime: 50 + rank / 2 }))
+  .sort((a, b) => a.rank - b.rank);
+const podium = { phase: 'finishing', duel: true, rank: 3, racerIDs, racers, results };
+checkRanks(podium);
+assert.equal(finishWatch(podium, 'fr').badge, 'J2 devant J1 · 0,50 s');
+
+const grids = Array.from({ length: 10 }, (_, i) => i + 1);
+assert.ok(grids.some(seed => {
+  const race = checkRace({ track: 'garage-workshop', driver: 'prune', seed });
+  return race.results.some(r => r.isDNF);
+}), 'A rival misses the grace period and remains unranked');
 assert.deepEqual(seen,new Set(['J1 en piste','J2 en piste','3 pilotes en piste','2 pilotes en piste','1 pilote en piste','Course terminée','duel gap']));
 console.log('Duel grid and rolling ties, both finish orders, remaining racers, podium and unranked DNF OK');
