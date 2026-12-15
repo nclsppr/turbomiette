@@ -211,6 +211,23 @@ final class RacingVFX {
         activeParticleCount = 0; emission = RacingEmissionClock(); jetsShowing = false; rightTrack = false
     }
 
+    private static let launchHeight: Float = 0.026
+
+    /// The centre of the chassis and a rear tire can be on different decks.
+    /// Preserve the pose over jumps and ramps, lifting only buried origins.
+    static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, trackID: String) -> Float {
+        if kind == .sand { return max(launchHeight, wheel.y) }
+        if kind == .ruler {
+            let deck = Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
+            return max(deck + launchHeight, wheel.y)
+        }
+        if trackID == "unicorn-bedroom" {
+            let rug = StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z)
+            return max(rug + launchHeight, wheel.y)
+        }
+        return wheel.y
+    }
+
     private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double, rolling: Bool, limit: Int) {
         let previous = axles[racer.id] ?? Axle()
         let airborne = racer.jumpHeight >= 0.02
@@ -242,9 +259,8 @@ final class RacingVFX {
                 // Local +Z in world XZ. The car may turn while the leaf flies.
                 contact.lateral = SIMD2(Float(forward.y), Float(forward.x))
             }
-            var wheel = car.position + car.orientation.act([-0.18, 0.026, side * 0.146])
-            // The chassis may pitch up before the tires leave the sand.
-            if contact.skips { wheel.y = max(0.026, wheel.y) }
+            var wheel = car.position + car.orientation.act([-0.18, Self.launchHeight, side * 0.146])
+            wheel.y = Self.tireHeight(wheel, on: kind, trackID: track.id)
             let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)

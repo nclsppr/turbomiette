@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
+import { rugContactLift } from './tire-contact.js';
 
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
 // Small, unlit chips in world units. The palette and proportions belong to
@@ -262,6 +263,7 @@ function wheelDust(scene,state,light) {
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
+  const launchHeight=.026;
   let next=0, untilEmission=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
     if (hide) {
@@ -329,12 +331,16 @@ function wheelDust(scene,state,light) {
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
           g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
           // Use the same local launch points as RacingVFX, including cross-slope.
-          origin.set(-.18,.026,wheel*.146).applyQuaternion(rotation);
+          origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=chassisHeight+origin.y;
           // The chassis can pitch up near the plank while the rear tires
           // are still on flat sand. Keep the full grain above that floor.
-          if(surface===surfaces.sand)g.y=Math.max(.026,g.y);
+          if(surface===surfaces.sand)g.y=Math.max(launchHeight,g.y);
+          // The centre may already be off the ruler while one rear tire
+          // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
+          else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
+          else if(state.track==='unicorn-bedroom')g.y=Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);

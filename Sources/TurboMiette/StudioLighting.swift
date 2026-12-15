@@ -275,10 +275,15 @@ enum StudioLighting {
         if UnicornBedroomLayout.bed.contains(point) {
             return point.y < HouseholdScale.core(meters: 3.05) ? 0.028 : 0.009
         }
-        let x = (Float(point.x) * 0.01 - 14.1) / 6
-        let z = (Float(point.y) * 0.01 - 9) / 4.8
+        return max(0.009, rugContactLift(x: Float(point.x) * 0.01, north: Float(point.y) * 0.01))
+    }
+
+    /// Shared by the soft tire shadow and the fibres leaving each wheel.
+    static func rugContactLift(x worldX: Float, north: Float) -> Float {
+        let x = (worldX - 14.1) / 6
+        let z = (north - 9) / 4.8
         let rug = 1 - x * x - z * z
-        return rug > 0 ? 0.025 + 0.029 * sqrt(rug) : 0.009
+        return rug > 0 ? 0.025 + 0.029 * sqrt(rug) : 0
     }
 
     /// The same yaw, pitch, bank order as the Web chassis and tire contact.
