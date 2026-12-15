@@ -125,22 +125,27 @@ function checkCardPrint(track, mesh, count, light) {
 
 // The classic border is baked into the GLBs, so testing the Swift layout
 // alone won't catch stale strips which cross one another inside a turn.
-function checkBorder(model, track) {
+function groundTriangles(mesh) {
+  mesh.updateWorldMatrix(true,false);
+  const g=mesh.geometry, faces=[];
+  const points=Array.from({length:g.attributes.position.count},(_,i)=>{
+    const p=new T.Vector3().fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld);
+    return new T.Vector2(p.x,p.z);
+  });
+  for(let i=0;i<g.index.count;i+=3) {
+    const face=[0,1,2].map(j=>points[g.index.getX(i+j)]);
+    faces.push({face,bounds:new T.Box2().setFromPoints(face)});
+  }
+  return faces;
+}
+
+function checkBorder(model, track, cards) {
   const faces=[];
-  model.updateMatrixWorld();
   model.traverse(zone=>{
     if (!/^Zone[ _]RouteGuide[ _]/.test(zone.name)) return;
     zone.traverse(m=>{
       if (!m.isMesh || m.material.side!==T.DoubleSide || Math.abs(m.material.roughness-.66)>.001) return;
-      const g=m.geometry;
-      const points=Array.from({length:g.attributes.position.count},(_,i)=>{
-        const p=new T.Vector3().fromBufferAttribute(g.attributes.position,i).applyMatrix4(m.matrixWorld);
-        return new T.Vector2(p.x,p.z);
-      });
-      for(let i=0;i<g.index.count;i+=3) {
-        const face=[0,1,2].map(j=>points[g.index.getX(i+j)]);
-        faces.push({face,bounds:new T.Box2().setFromPoints(face)});
-      }
+      faces.push(...groundTriangles(m));
     });
   });
   // One millimetre in the Web scene covers quantization at shared edges.
@@ -155,6 +160,14 @@ function checkBorder(model, track) {
     const b=faces[j];
     if (!a.bounds.intersectsBox(b.bounds)) continue;
     assert.ok(separation(a.face,b.face) || separation(b.face,a.face), track.id+' crossing tape');
+  }
+  // Test the installed meshes, including tabs, in both the printed and
+  // baked paths. The cached GLB alone has the old paper positions.
+  for (const mesh of cards) for (const a of groundTriangles(mesh)) {
+    for (const b of faces) {
+      if (!a.bounds.intersectsBox(b.bounds)) continue;
+      assert.ok(separation(a.face,b.face) || separation(b.face,a.face), track.id+' card covering tape');
+    }
   }
 }
 
@@ -179,7 +192,10 @@ function checkClassicArt(model, track, profile, light) {
   const hidden = [];
   const cards = scene.children.filter(node=>node.name==='Classic cards');
   assert.equal(cards.length,track.cardPrint?1:0,track.id+' draw the replacement only once');
-  assert.equal(track.cardMoves.length, track.id === 'breakfast' ? 0 : track.id === 'sandbox-square' ? 2 : 1);
+  assert.equal(track.cardMoves.length, {
+    breakfast:0, 'unicorn-bedroom':2, 'garage-workshop':3,
+    'sandbox-square':5, 'forest-picnic':3, 'christmas-garden':3
+  }[track.id]);
   const shifts = track.cardMoves.map(() => new Set());
   copy.traverse(node => {
     if (!node.visible) {
@@ -229,6 +245,7 @@ function checkClassicArt(model, track, profile, light) {
   });
   assert.equal(finishRails,['breakfast','unicorn-bedroom','garage-workshop'].includes(track.id)?1:0);
   assert.equal(meshes,before.size);
+  if (!light) checkBorder(copy,track,track.cardPrint ? cards : cardLayers);
   if (track.cardPrint) {
     assert.deepEqual(hidden.sort(),['447251','ff2fad','fff9e8'],'only replace the three classic card inks');
     checkCardPrint(track,cards[0],paperCount,light);
@@ -255,12 +272,11 @@ for (const track of engine.catalog.tracks) {
   const model = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
   engine.start({track:track.id, seed:42});
   assert.equal(engine.step(0).seasonTrack, undefined);
-  checkBorder(model,track);
   const profile = {direction:[1,1,1]};
   if (stage) assert.ok(track.cardPrint?.length,track.id+' missing outdoor print');
   else assert.equal(track.cardPrint,undefined,track.id+' keep indoor artwork');
   for (const light of [false,true]) {
-    // With a cached WASM, the old green bough must still move with its card.
+    // Older clients use the displacement list without the new printed layer.
     if (stage) checkClassicArt(model,{...track,cardPrint:undefined},profile,light);
     checkClassicArt(model,track,profile,light);
   }

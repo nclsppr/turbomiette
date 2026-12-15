@@ -215,6 +215,27 @@ public extension BreakfastTrack {
         }
     }
 
+    /// Trim the placement at tight bends where the incoming strip cuts
+    /// across the outgoing verge. Millimetres along / left of the new leg,
+    /// measured on the paper including its tabs. Keep originalOrigin for
+    /// the packed indoor drawings and older Web clients.
+    private func cardInset(at index: Int) -> (along: Double, left: Double) {
+        switch (artworkID, index) {
+        case ("unicorn-bedroom", 18): (20, -25)
+        case ("garage-workshop", 12): (90, -90) // between the workbench feet
+        case ("garage-workshop", 18): (130, 150) // inside the turn before gate 3
+        case ("sandbox-square", 3): (30, 60) // between the rake and gate 1
+        case ("sandbox-square", 15): (25, 35)
+        case ("sandbox-square", 18): (75, 55)
+        case ("forest-picnic", 6), ("seau-express", 3): (45, 55)
+        case ("forest-picnic", 12): (140, 60)
+        case ("christmas-garden", 21): (30, 10)
+        case ("seau-express", 12): (35, 45)
+        case ("grand-detour", 21): (85, 10)
+        default: (0, 0)
+        }
+    }
+
     func forEachRaceCard(_ emit: (RaceCard) -> Void) {
         let gates = checkpoints + [finishLine]
         // Allow 8 cm for the card's half-diagonal including its tabs, 3 cm
@@ -233,7 +254,11 @@ public extension BreakfastTrack {
             let forward = (next - center).normalized
             let side = TMVector(x: -forward.y, y: forward.x)
             let sideDistance = roadWidth / 2 + HouseholdScale.core(meters: 0.071)
-            var originalOrigin: TMVector?
+            // The garden GLB differs from the ice layout. At route
+            // index 9 it still has the paper on the first verge.
+            let onIce = artworkID == "christmas-garden" && index == 9
+            var originalOrigin: TMVector? = onIce ? center + side * sideDistance : nil
+            let inset = cardInset(at: index)
             placement: for direction in [1.0, -1.0] {
                 let origin = center + side * sideDistance * direction
                 var card = RaceCard(originalOrigin: originalOrigin ?? origin, origin: origin,
@@ -242,6 +267,7 @@ public extension BreakfastTrack {
                 // Preserve the first valid position baked into the classic GLB,
                 // even when a short turn forces a change of verge.
                 originalOrigin = card.originalOrigin
+                card.origin = card.local(inset.along / 1000, inset.left / 1000)
                 for gate in gates {
                     let delta = card.origin - gate.center
                     let along = delta.dot(gate.forward)
