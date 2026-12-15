@@ -62,6 +62,46 @@ try {
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');
   await page.selectOption('#mode','championship');
+  // One binding can move between seats. Both summaries must refresh while
+  // the dialog stays open, without remapping the menu buttons.
+  await page.check('#duel');
+  await page.selectOption('#controls-1','pad');
+  await page.click('#help');
+  await page.click('.bindings summary');
+  await page.locator('.key-grid button').nth(4).click();
+  await page.keyboard.press('Space');
+  const swaps=page.locator('.bindings input[type=checkbox]');
+  await swaps.first().check();
+  assert.equal(await swaps.first().getAttribute('aria-description'),'Brake ✕/A · Turbo ○/B');
+  assert.equal(await swaps.last().getAttribute('aria-description'),'Brake ○/B · Turbo ✕/A');
+  const guide=dialog.locator('.control-guide');
+  const rows=()=>guide.locator('tbody tr').evaluateAll(list=>list.map(r=>Array.from(r.cells,c=>c.textContent)));
+  assert.deepEqual(await guide.locator('thead th').allTextContents(),['Keyboard','Controller','P1','P2','P1','P2']);
+  assert.deepEqual(await rows(),[
+    ['Left','←','Space','Left stick or D-pad'],['Right','→','L'],
+    ['Brake','Left Shift','M','✕/A','○/B'],['Turbo','J','N','○/B','✕/A']
+  ]);
+  assert.match(await dialog.textContent(),/✕ or A to confirm, ○ or B to go back/);
+  assert.match(await page.textContent('#duel-help'),/P1 · Brake ✕\/A · Turbo ○\/B.*\nP2 · Space · L/);
+  await page.keyboard.press('Escape');
+  await page.click('#language');
+  assert.match(await page.textContent('#duel-help'),/J1 · Frein ✕\/A · Turbo ○\/B.*\nJ2 · Espace · L/);
+  await page.click('#help');
+  await page.click('.bindings summary');
+  await swaps.last().check();
+  await swaps.first().uncheck();
+  assert.deepEqual((await rows()).slice(2),[
+    ['Frein','Maj gauche','M','○/B','✕/A'],['Turbo','J','N','✕/A','○/B']
+  ]);
+  await page.click('.bindings .gp-button');
+  assert.equal(await swaps.last().getAttribute('aria-description'),'Frein ○/B · Turbo ✕/A');
+  assert.deepEqual((await rows()).slice(2),[
+    ['Frein','Maj gauche','M','○/B','○/B'],['Turbo','Espace','N','✕/A','✕/A']
+  ]);
+  await page.keyboard.press('Escape');
+  await page.selectOption('#controls-1','local');
+  await page.uncheck('#duel');
+  await page.click('#language');
   await page.evaluate(()=>{
     const reading=document.querySelector('#signal-reading'), lamp=document.querySelector('#signal');
     window.startCues=[];

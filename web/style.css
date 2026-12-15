@@ -18,7 +18,7 @@ input[type=checkbox]{accent-color:#273d99}
 #status{margin-top:12px;color:#872145;font-size:14px}
 footer a{color:var(--paper);font-weight:650;text-decoration-color:#8c99bb;text-underline-offset:3px}
 footer a:hover{text-decoration-color:var(--yellow)}
-#race{position:fixed;inset:0;overflow:hidden;background:#112355;touch-action:none;user-select:none;-webkit-user-select:none}#screen{width:100%;height:100%;display:block;outline:none}.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:start;justify-content:space-between;pointer-events:none;color:white}.timing{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#10172de6;border-radius:10px;padding:9px 12px;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}.timing strong{font-size:24px;color:var(--yellow)}.race-actions{display:flex;gap:5px;pointer-events:auto}.race-actions button{min-height:44px;padding:7px 12px;background:#10172def}.boost-meter{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#10172ddf;color:white;border-radius:20px;display:flex;align-items:center;gap:7px;padding:7px 11px}#signal{position:absolute;top:24%;left:0;right:0;text-align:center;color:#fff9e6;font-size:clamp(28px,6vw,72px);font-weight:950;text-shadow:0 3px 2px #12162d}.touch{display:none;pointer-events:none;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));justify-content:space-between}.touch>div{display:flex;gap:6px}.touch button{pointer-events:auto;touch-action:none;border-radius:14px;border:2px solid white;color:white;background:#142143e8;min-width:50px;height:51px;font-weight:900}.touch button.boost{color:var(--ink);background:var(--yellow)}.touch button.is-held{background:var(--pink);color:white}
+#race{position:fixed;inset:0;overflow:hidden;background:#112355;touch-action:none;user-select:none;-webkit-user-select:none}#screen{width:100%;height:100%;display:block;outline:none}.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:start;justify-content:space-between;pointer-events:none;color:white}.timing{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#10172de6;border-radius:10px;padding:9px 12px;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}.timing strong{font-size:24px;color:var(--yellow)}.race-actions{display:flex;gap:5px;pointer-events:auto}.race-actions button{min-height:44px;padding:7px 12px;background:#10172def}.boost-meter{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#10172ddf;color:white;border-radius:20px;display:flex;align-items:center;gap:7px;padding:7px 11px}#signal{position:absolute;top:24%;left:0;right:0;text-align:center;color:#fff9e6;font-size:clamp(28px,6vw,72px);font-weight:950;text-shadow:0 3px 2px #12162d}.touch{display:none;pointer-events:none;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));justify-content:space-between}
 dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28px));max-height:88svh;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 #0c143a;padding:25px;overscroll-behavior:contain}dialog::backdrop{background:#0b1536b8}dialog h2{font-size:32px;margin-bottom:14px}dialog p,dialog li{line-height:1.45}dialog p+p{margin-top:8px}dialog ol{padding-left:23px}#panel-actions{display:grid;gap:10px;margin-top:18px}#panel-actions .outline{background:transparent;color:var(--ink);border-color:var(--ink)}
 @media(max-width:640px){.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}}
 /* Use the existing 44px target without taking width from the race clock. */
@@ -367,21 +367,46 @@ dialog:has(.race-podium) #panel-actions {
 /* Shared overview. J1 stays at the left edge and J2 at the right. */
 .player-hud { display: contents; }
 .player-hud .boost-meter { position: fixed; }
-.touch [data-input$=left]::before, .touch [data-input$=right]::before {
-  content: "";
-  display: block;
-  width: 15px;
-  height: 22px;
-  margin: auto;
-  background: currentColor;
-  clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%);
-}
-.touch [data-input$=left]::before { transform: scaleX(-1); }
-#touch-1 { flex: 1; }
-#race:not([data-duel=true]) [data-input=brake] { margin-left: auto; }
 #first-hud, #touch-1 { --seat: #62f5f2; }
 #second-hud, #touch-2 { --seat: #ffe43b; }
-#touch-2 { margin-left: auto; }
+#touch-1 { flex:1; justify-content:space-between; }
+#touch-2 { margin-left:auto; }
+.touch > div { display:flex; gap:6px; }
+.touch :is(.steering,.pedals) { display:flex; gap:inherit; }
+
+/* Enamel keys. Change the bevel and move the legend inside the housing
+   on contact. The hit area never shifts under a finger. */
+.touch button {
+  --rim:#e7efff; --face:#142b66; --side:#091139;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent;
+  color:white; width:clamp(54px,9vw,72px); height:52px; padding:0 0 4px;
+  border:2px solid var(--rim); border-radius:15px;
+  background:linear-gradient(#ffffff20,transparent 55%),var(--face);
+  box-shadow:inset 0 2px #ffffff38,inset 0 -4px var(--side),0 0 0 2px var(--ink),0 4px 0 #09144399;
+  font:italic 800 15px/1 var(--display); text-transform:uppercase;
+}
+.touch button > * { pointer-events:none; }
+.touch svg { width:34px; height:28px; fill:currentColor; }
+.touch [data-input$=left] svg { transform:scaleX(-1); }
+.touch .pedals svg { width:26px; height:22px; }
+.touch [data-input$=brake] svg { color:#ff9fb4; }
+.touch .boost {
+  --face:var(--yellow); --rim:#fff8ae; --side:#e88b13;
+  color:var(--ink);
+}
+.touch button.is-held {
+  --face:#941047; --side:#690e3e;
+  color:white; padding:3px 0 1px;
+  box-shadow:inset 0 3px var(--side),0 0 0 2px var(--ink);
+}
+.touch .is-held svg { color:inherit; }
+.touch button:focus-visible { outline:3px solid white; outline-offset:2px; z-index:1; }
+@media (forced-colors:active) {
+  .touch button { border-color:ButtonText; }
+  .touch button.is-held { border:4px double Highlight; }
+  .touch button:focus-visible { outline-color:Highlight; }
+}
 #race[data-duel=true] .hud {
   display: grid;
   grid-template-columns: minmax(0,1fr) max-content minmax(0,1fr);
@@ -426,14 +451,16 @@ dialog:has(.race-podium) #panel-actions {
 #boost-fill-2 { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 #race[data-duel=true] .touch>div { flex: none; gap: clamp(3px,.7vw,10px); }
 #race[data-duel=true] .touch button {
-  min-width: clamp(46px,7vw,84px);
-  height: clamp(50px,8vw,82px);
-  padding: 3px;
-  font-size: clamp(13px,1.6vw,19px);
-  border-color: var(--seat);
+  --rim:var(--seat);
+  width:clamp(48px,7vw,84px);
+  height:clamp(50px,8vw,82px);
+  font-size:clamp(14px,1.65vw,19px);
 }
-#race[data-duel=true] .touch button.boost { background: var(--seat); }
-#race[data-duel=true] .touch button.is-held { color: #fff; background: #9c1454; }
+#race[data-duel=true] .touch .boost:not(.is-held) {
+  --face:var(--seat);
+  --side:color-mix(in srgb,var(--seat) 64%,var(--ink));
+}
+#race[data-duel=true] .pedals svg { width:clamp(24px,4vw,36px); height:clamp(21px,3.4vw,31px); }
 @media (max-width: 700px) {
   #race:not([data-duel=true]) .timing:has(.finish-watch:not(:empty)) { padding-inline:6px; }
   .timing:has(.finish-watch:not(:empty)) .lap-badge { display:none; }

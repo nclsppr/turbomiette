@@ -11,7 +11,7 @@ import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver} from './studio.js';
-import {drivingSchool, padSettings, controlsPanel, controlSummary} from './driving-school.js';
+import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
@@ -34,8 +34,10 @@ const rules = {
   freeLaps: 'Choisis ton chemin. Franchis les portes 1, 2 et 3 puis la ligne, pendant trois tours.',
   timeTrial: 'Trois tours en solitaire pour battre ton record personnel.'
 };
-// A physical key and a touch can hold the same action independently.
+// Key codes, pointer IDs and assistive activations (button elements)
+// can hold the same action independently, even on different seats.
 const heldInputs = new Map();
+const pulseTimers = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
 let drawMinimap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', focusTrigger, modalKind;
@@ -220,7 +222,7 @@ function syncPlayers() {
   markDrivers(byId('drivers'),driverID,config());
   const keyboard = [controlSummary(0),controlSummary(1)];
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
-    (byId('controls-'+(i+1)).value === 'pad' ? 'Options ou Menu pour rejoindre au départ' : keys));
+    (byId('controls-'+(i+1)).value === 'pad' ? padSummary(i)+' · Options ou Menu pour rejoindre au départ' : keys));
   byId('duel-help').textContent = instructions.join('\n');
   byId('duel-size').hidden = duelSpace.matches;
   if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
@@ -593,6 +595,8 @@ function renderHud(s,index,watch) {
   turboGauges[index](s,car);
 }
 function clearInput() {
+  for (const timer of pulseTimers.values()) clearTimeout(timer);
+  pulseTimers.clear();
   heldInputs.clear();
   document.querySelectorAll('.is-held').forEach(b=>b.classList.remove('is-held'));
   engine?.setInput({steering:0,brake:false,boost:false});
@@ -664,10 +668,16 @@ function flipCamera() {
 }
 function resume() {
   if (document.hidden || seats.waiting >= 0 || (duel.checked && !duelSpace.matches)) return;
+  syncTouch();
   closePanel(); paused=false; engine?.setPaused(false); byId('screen').focus({preventScroll:true});
 }
 function syncTouch() {
-  byId('touch-1').hidden = duel.checked && seats.slots[0].source === 'pad';
+  // Keep focus and reading order in step with the player's hands. The
+  // same controls return to their standard positions for a shared screen.
+  const first = byId('touch-1');
+  const leading = first.querySelector(!duel.checked && preferences.leftHanded ? '.pedals' : '.steering');
+  if (leading !== first.firstElementChild) first.prepend(leading);
+  first.hidden = duel.checked && seats.slots[0].source === 'pad';
   byId('touch-2').hidden = !duel.checked || seats.slots[1].source === 'pad';
 }
 function showPause() {
@@ -852,11 +862,25 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>releaseInput(keyCode(e)));
 function inactive() { clearInput(); pauseRace(); }
 window.addEventListener('blur',inactive);
+window.addEventListener('pagehide',inactive);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)inactive();});
 for (const [action,b] of driveButtons) {
   b.addEventListener('pointerdown',e=>{e.preventDefault(); b.setPointerCapture(e.pointerId);holdInput(e.pointerId,action);});
   const up=e=>releaseInput(e.pointerId);
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
+  // A screen reader can activate a button without sending down/up events.
+  // Match DrivingTouchControl on iOS. Pointer clicks follow an existing
+  // hold, and Space/Enter already cancel native activation on keydown.
+  b.addEventListener('click',event=>{
+    if (event.detail!==0 || event.defaultPrevented || !racing || starting || paused ||
+        panel.open || document.hidden || !b.getClientRects().length) return;
+    clearTimeout(pulseTimers.get(b));
+    pulseTimers.set(b,setTimeout(()=>{
+      pulseTimers.delete(b);
+      releaseInput(b);
+    },250));
+    holdInput(b,action);
+  });
 }
 panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
 byId('pause').onclick=pauseRace;
@@ -865,22 +889,29 @@ byId('camera').onclick=event=>{
   // After a pointer click Space must still boost. A keyboard user keeps focus.
   if (event.detail>0) byId('screen').focus({preventScroll:true});
 };
-byId('help').onclick=()=>showPanel('help','Les commandes',[
-  paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
-  paragraph('Clavier · J1 · '+controlSummary(0)+' · C pour la caméra et P pour la pause.'),
-  controlsPanel(),
-  paragraph('Relâche le turbo pour le recharger. La recharge double si tu roules vite et droit sans freiner, juste derrière un rival, sur un pont ou en plein saut. Freine en tournant, puis lâche le frein et redresse pour gagner jusqu’à 15 % de turbo.'),
-  paragraph('Duel · Choisis les commandes de chaque pilote au garage. J2 · '+controlSummary(1)+'. Chaque manette rejoint à son tour avec Options ou Menu.'),
-  paragraph('Tactile · Maintiens les boutons. Tu peux tourner et freiner en même temps.'),
-  paragraph('Manette · Stick gauche pour tourner, ✕ ou A pour le turbo, ○ ou B pour le frein, △ ou Y pour la vue et Options ou Menu pour la pause.'),
-  paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.')
-],[['Leçon de Lola',()=>{
-  closePanel();
-  if(!engine){say('Chargement…');return;}
-  byId('mode').value='grandPrix';changeMode();chooseTrack('breakfast');
-  byId('difficulty').value='picnic';
-  start(false,null,false,true);
-}],['Retour au garage',closePanel]]);
+byId('help').onclick=()=>{
+  const guide=byId('control-guide').content.querySelector('table').cloneNode(true);
+  updateControlGuide(guide);
+  const controls=controlsPanel(()=>{
+    updateControlGuide(guide);
+    if(duel.checked && catalog)syncPlayers();
+  });
+  showPanel('help','Les commandes',[
+    guide,controls,
+    paragraph('Caméra en solo · C ou △/Y. Pause · P, Échap ou Options/Menu.'),
+    paragraph('Tactile · Maintiens les boutons pour tourner et freiner ensemble. Pour diriger de la main droite en solo, mets la course en pause et ouvre « Son et confort ».'),
+    paragraph('Duel · Choisis les commandes de chaque pilote au garage. Au départ, appuyez à tour de rôle sur Options ou Menu pour connecter vos manettes.'),
+    paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
+    paragraph('Relâche le turbo pour le recharger. La recharge double si tu roules vite et droit sans freiner, juste derrière un rival, sur un pont ou en plein saut. Freine en tournant, puis lâche le frein et redresse pour gagner jusqu’à 15 % de turbo.'),
+    paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.')
+  ],[['Leçon de Lola',()=>{
+    closePanel();
+    if(!engine){say('Chargement…');return;}
+    byId('mode').value='grandPrix';changeMode();chooseTrack('breakfast');
+    byId('difficulty').value='picnic';
+    start(false,null,false,true);
+  }],['Retour au garage',closePanel]]);
+};
 byId('mode').addEventListener('change', () => {
   clearStageLink();
   const returning = byId('mode').value === previousRace?.mode;
