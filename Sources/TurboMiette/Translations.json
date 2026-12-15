@@ -522,6 +522,7 @@
     "M / ;": "M / ;",
     "Personnaliser les commandes": "Customise controls",
     "Sélectionne une touche puis appuie sur la nouvelle. Échap annule. Les touches C et P sont réservées.": "Select a key, then press its replacement. Esc cancels. C and P are reserved.",
+    "Appuie sur la nouvelle touche. Échap ou ○/B pour annuler.": "Press the new key. Esc or ○/B to cancel.",
     "Touche indisponible. Choisis une lettre, un chiffre, une flèche, Maj ou Espace.": "Key unavailable. Choose a letter, digit, arrow key, Shift or Space.",
     "Touches interverties.": "Keys swapped.",
     "Commande modifiée.": "Control updated.",

@@ -652,6 +652,9 @@ options.addEventListener('keydown',event=>{
 });
 function back(root) {
   if (root === garage) return closeOptions();
+  // Toggle off a pending key edit before leaving the controls dialog.
+  if (modalKind === 'help' && document.activeElement.matches('.key-grid [aria-pressed=true]'))
+    return document.activeElement.click();
   if (root !== panel) root.close();
   else if (modalKind === 'pause') resume();
   else if (modalKind === 'results') leave();
