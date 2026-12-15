@@ -1026,6 +1026,11 @@ private struct CarDisplayStage: View {
 
     private func pedestal(_ root: Entity) {
         let accent = RacingCarPolish.colors(for: bodyKit)?.accent ?? 0xFFD06B
+        if let plinth = GaragePedestal.make(accent: accent) {
+            root.addChild(plinth)
+            return
+        }
+        // The original stand still works if the enamel resource is unavailable.
         func layer(_ diameter: Float, _ height: Float, _ center: Float, _ color: UInt32, _ gloss: Float) {
             let paint = RacingCarPolish.paint(color, roughness: gloss, metallic: 0.46)
             let tier = ModelEntity(mesh: Self.disc, materials: [paint])
@@ -1081,8 +1086,7 @@ private struct CarDisplayStage: View {
             await StudioLighting.prepareEnvironment(on: root)
         }
         .onDisappear { turntable.stop() }
-        .background(RadialGradient(colors: [Color(hex: 0x5767CB), Color(hex: 0x212B68), Color(hex: 0x131940)],
-                                   center: .center, startRadius: 0, endRadius: 195))
+        .background(garageBackdrop)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
         .accessibilityLabel(L("Le bolide de \(Driver.roster[index].name) en trois dimensions"))
@@ -1123,6 +1127,32 @@ private struct CarDisplayStage: View {
             #if os(tvOS)
             .padding(24)
             #endif
+        }
+    }
+
+    // One static background, including the soft shadow beneath the disc.
+    // Like the orthographic camera, its scale follows the height of the view.
+    private var garageBackdrop: some View {
+        Canvas { context, size in
+            let unit = size.height / 384
+            let center = CGPoint(x: size.width / 2 - 11 * unit, y: 180 * unit)
+            let sky = Gradient(stops: [
+                .init(color: Color(hex: 0x699FEA), location: 0),
+                .init(color: Color(hex: 0x354A9C), location: 0.54),
+                .init(color: Color(hex: 0x0C163E), location: 1)
+            ])
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
+                sky, center: center, startRadius: 10 * unit, endRadius: 312 * unit))
+            let ink = Color(hex: 0x020525)
+            let shadow = Gradient(stops: [
+                .init(color: ink.opacity(0.94), location: 0),
+                .init(color: ink.opacity(0.66), location: 0.6),
+                .init(color: ink.opacity(0), location: 1)
+            ])
+            context.translateBy(x: size.width / 2, y: 283 * unit)
+            context.scaleBy(x: unit, y: unit * 0.42)
+            let ellipse = Path(ellipseIn: CGRect(x: -242, y: -242, width: 484, height: 484))
+            context.fill(ellipse, with: .radialGradient(shadow, center: .zero, startRadius: 126, endRadius: 242))
         }
     }
 

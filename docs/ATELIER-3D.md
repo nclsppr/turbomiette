@@ -1094,6 +1094,23 @@ En vue aérienne, les roues arrière des joueurs creusent deux sillons de chevro
 
 Les quatre cadrages de contrôle du square (320 × 568, 360 × 800, 390 × 844 et 430 × 932) utilisent une caméra fixe à 4,20 unités. Les essais de disposition sous Chromium et WebKit Linux simulent aussi les marges haute et basse, les objectifs longs et les commandes tactiles en français et en anglais. Ils restent à reproduire sur iPhone, notamment avec les barres de Safari déployées. Le chronomètre et les consignes temporaires peuvent toujours passer devant le décor selon l’angle de la caméra.
 
+### Présenter les huit équipages sur un socle émaillé
+
+Dans le garage 3D, une pièce tournée remplace les quatre disques. Le [profil commun](../Sources/TurboMiette/GaragePlinth.json) donne la hauteur des biseaux et les couleurs du plateau. Les [rendus Web](../web/src/garage-plinth.js) et [Apple](../Sources/TurboMiette/GaragePlinth.swift) répètent un panneau de 30° autour du socle. Deux rangées de damiers entourent le plateau, une étoile et les filets reprennent la finition Série, Raid ou Sprint. L’ombre du socle est peinte dans le fond fixe. Les appuis tournent avec le bolide. Sur Apple, si la ressource manque, les quatre disques restent disponibles.
+
+- En WebGL 2 logiciel léger sous Chromium, les huit vues de contrôle économisent chacune trois appels de dessin et 96 triangles par rapport à `fd75cc8`. La texture de 128 × 128 s’accompagne d’un fond de 384 × 288. Le compteur de ressources de Three.js baisse de 337 068 octets par vue. Il revient au même niveau après trois fermetures du garage.
+- Le [test de géométrie](../web/scripts/test-showroom.mjs) vérifie les jointures, les normales, le cadrage, les trois couleurs et les appuis sur un tour. En local, les calculs Swift sous Linux et JavaScript concordent sur 1 440 triangles et 49 152 pixels pour les trois peintures. Le [contrôle RealityKit](../scripts/check-art-pass.swift) demande macOS. Reste à voir le rendu sur matériel Apple et à distance sur téléviseur.
+
+### Reconnaître la sélection et alléger les empreintes
+
+Dans le garage Web, le pointeur jaune et bleu indique le choix confirmé, y compris quand le focus se déplace à la manette. Les pastilles J1 et J2 et la coche des spéciales accomplies gardent leurs rôles. Les six circuits annoncent le lieu imprimé et le titre, par exemple « Chambre · Dodo Rodéo ». Les [essais de collection](../web/scripts/qualify-collection.mjs) couvrent le changement de langue. Les vérifications locales des listes ont porté sur 240 configurations sous Chromium et WebKit Linux.
+
+Le [test des animations réduites](../scripts/qualify-web-reduced-motion.mjs) lisait le dessin de la porte, masqué au lecteur d’écran. Il vérifie dans l’arbre d’accessibilité une seule occurrence de « Chute ! » puis de « Retour en piste » après une sortie du lit. En local, sans révision publiée, le rapport conserve une valeur nulle.
+
+En course, le [rendu des empreintes](../web/src/tire-prints.js) garde les positions en place pendant le fondu. Il regroupe les plages modifiées entre deux affichages et replace la trace de droite quand la dernière empreinte de gauche disparaît. Le [test de contact](../web/scripts/test-contact.mjs) couvre ces trois cas.
+
+Les six relectures extérieures de 28 secondes (graine 42, trois duels et trois spéciales, deux qualités à 60 et 120 Hz) conservent les sommets et les couleurs sur 60 480 images. Les plages de transfert demandées par Three.js pour ces deux attributs baissent de 59 à 85 % avec les appels GPU simulés. Les 23 poses WebGL 2 conservent les positions, appels et triangles de la référence, avec des maxima de 188 appels et 394 582 triangles. Ces mesures ne donnent pas la cadence sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

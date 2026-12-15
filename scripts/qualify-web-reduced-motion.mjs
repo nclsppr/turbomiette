@@ -7,9 +7,14 @@ const [site, destination] = process.argv.slice(2);
 if (!site || !destination) throw new Error('Usage: qualify-web-reduced-motion.mjs URL OUTPUT');
 const url = new URL(site);
 url.searchParams.delete('demo');
-const browser = await chromium.launch({channel: 'chrome'});
+const software = !!process.env.BROWSER_QA_SOFTWARE;
+if (software) url.searchParams.set('quality','low');
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+  args: software ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
+});
 try {
-  const page = await browser.newPage({viewport: {width: 1000, height: 640}, reducedMotion: 'reduce'});
+  const page = await browser.newPage({viewport: software ? {width:625,height:400} : {width:1000,height:640}, reducedMotion: 'reduce'});
   await mkdir(destination, {recursive: true});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -45,7 +50,7 @@ try {
   const reduce = () => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   assert.ok(await reduce());
   await page.getByRole('button', {name:'Lola Pop', exact:true}).click();
-  await page.getByRole('button', {name:'Dodo Rodéo', exact:true}).click();
+  await page.getByRole('button', {name:'Chambre · Dodo Rodéo', exact:true}).click();
   await page.locator('#mode').selectOption('timeTrial');
   await page.click('#race-options summary');
   await page.locator('#difficulty').selectOption('espresso');
@@ -63,9 +68,11 @@ try {
       window.raceObservation.at(-1)?.mark, status, {timeout:30000});
     const name = status === 'Chute !' ? 'fall' : 'return';
     const frame = await page.evaluate(() => window.raceObservation.at(-1));
-    const gate = page.locator('#hud-gate');
+    // #hud-gate is the painted caption, hidden from assistive technology.
+    // Read the actual live region and reject repeated announcements.
+    const gate = page.locator('#first-hud .next-gate[role="status"]');
     const accessibleText = await gate.ariaSnapshot();
-    assert.ok(accessibleText.includes(status));
+    assert.equal(accessibleText.split(status).length-1,1,accessibleText);
     await page.screenshot({path:join(destination, 'reduced-' + name + '.png')});
     shots.push({name, frame, accessibleText});
   }
@@ -94,7 +101,14 @@ try {
   assert.notDeepEqual(intervals[0].anchor, intervals[1].anchor);
   assert.ok(intervals[0].from < 3 && intervals[0].anchor[1] > 3, 'Expected a fall from the bed');
   assert.deepEqual(errors,[]);
-  const report = {url:url.href,revision:(await (await page.request.get(new URL('revision.txt',url).href)).text()).trim(),
+  // Vite may return the application HTML for a missing revision.txt.
+  const stamp = new URL('revision.txt',url);
+  if (process.env.EXPECTED_REVISION) stamp.searchParams.set('run',process.env.EXPECTED_REVISION);
+  const response = await page.request.get(stamp.href);
+  const version = (await response.text()).trim();
+  const revision = response.ok() && /^[a-f0-9]{40}$/.test(version) ? version : null;
+  if (process.env.EXPECTED_REVISION) assert.equal(revision,process.env.EXPECTED_REVISION);
+  const report = {url:url.href,revision,
     browser:browser.version(),renderBackend:await page.locator('#race').getAttribute('data-backend'),
     mediaQueryMatches:await reduce(),track:'unicorn-bedroom',mode:'timeTrial',driver:'lola',difficulty:'espresso',
     controls:'Start with Enter; hold left during the countdown, release after the first 0.08 seconds, then drive straight. Pause and resume with the keyboard.',

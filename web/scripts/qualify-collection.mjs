@@ -87,11 +87,20 @@ try {
     if(revision)expected.searchParams.set('v',revision);
     return expected.href;
   }
+  // The pointer stays on the confirmed choice when focus moves, even on
+  // a completed special or when both seats have chosen the same driver.
+  async function checkPointer(row,id) {
+    const marked=await row.locator('button').evaluateAll(buttons=>buttons.filter(b=>{
+      const mark=getComputedStyle(b,'::before');
+      return mark.content==='""' && mark.display!=='none' && parseFloat(mark.height)>0;
+    }).map(b=>b.dataset.id));
+    assert.deepEqual(marked,[id]);
+  }
   async function checkMaps(ids, start = 0) {
     const trigger = page.locator('#enlarge-circuit');
     const zoom = page.locator('.map-zoom');
     const selected = page.locator('#tracks [aria-pressed=true]');
-    assert.equal(await trigger.getAttribute('aria-description'),await selected.getAttribute('aria-label'));
+    assert.equal(await trigger.getAttribute('aria-description'),await page.textContent('#track-name'));
     // Activate without giving the trigger focus, as some touch browsers do.
     await page.locator('#mode').focus();
     await trigger.evaluate(button=>button.click());
@@ -120,7 +129,8 @@ try {
   async function checkStageThumbnails(seasonal) {
     for(const {trackID,id,title} of stages) {
       const classic=engine.catalog.tracks.find(track=>track.id===trackID);
-      assert.equal(await trackButton(trackID).getAttribute('aria-label'),seasonal?title:classic.name);
+      const place=await trackButton(trackID).locator('span').textContent();
+      assert.equal(await trackButton(trackID).getAttribute('aria-label'),seasonal?title:place+' · '+classic.name);
       assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
     }
   }
@@ -305,6 +315,7 @@ try {
   assert.equal(await focusedCourse(),'unicorn-bedroom');
   await pressPad(13);
   assert.equal(await focusedCourse(),'forest-picnic');
+  await checkPointer(tracks,'christmas-garden');
   assert.equal(await decodedSource(poster),artwork('christmas-garden'));
   await pressPad(13);
   assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
@@ -366,6 +377,7 @@ try {
   await page.selectOption('#second-driver','malia');
   const badges='#drivers .crew-seats[aria-hidden=true] span';
   assert.deepEqual(await page.locator(badges).allTextContents(),['J1','J2']);
+  await checkPointer(strip,'malia');
   assert.match(await driverButton('malia').getAttribute('aria-description'),/^Joueur 1 · Joueur 2 · .*Pampy/);
   await page.selectOption('#second-driver','rita');
   assert.deepEqual(await page.locator(badges).allTextContents(),['J2','J1']);
@@ -375,6 +387,7 @@ try {
   const gallery=page.locator('.crew-gallery .drivers');
   await gallery.locator('[data-id=bob]').click();
   assert.equal(await gallery.locator('[aria-pressed=true]').getAttribute('data-id'),'bob');
+  await checkPointer(gallery,'bob');
   assert.equal(await gallery.locator('[data-id=malia] .crew-seats').textContent(),'J1');
   assert.equal(await gallery.locator('[data-id=bob] .crew-seats').textContent(),'J2');
   assert.equal(await gallery.locator('[data-id=rita] .crew-seats').count(),0);
@@ -448,6 +461,11 @@ try {
     for(const mode of ['championship','houseCup','promenadeCup','timeTrial','freeLaps']){
       await page.selectOption('#mode',mode);
       await checkCompactStart();
+      if (mode==='championship') for (const {id,name} of engine.catalog.tracks) {
+        const place=await trackButton(id).locator('span').textContent();
+        const pick=tracks.getByRole('button',{name:place+' · '+tr(name,lang),exact:true});
+        assert.equal(await pick.getAttribute('data-course'),id);
+      }
     }
     // The last Outdoor Cup title wraps in English and stretches the setup
     // panel. Keep the Start button's focus ring inside the short viewport.
@@ -456,6 +474,7 @@ try {
     await checkCompactStart();
     await page.setViewportSize({width:320,height:480});
     await page.selectOption('#mode','season');
+    await checkPointer(tracks,stages[0].trackID);
     await checkCompactStart();
     await page.locator('#race-options summary').focus();
     await page.keyboard.press('Tab');

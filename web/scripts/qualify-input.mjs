@@ -15,7 +15,7 @@ try {
   const page=await browser.newPage({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:1});
   await page.goto(url.href);
   await page.getByRole('button',{name:'Malia Doux',exact:true}).click();
-  await page.getByRole('button',{name:'Dodo Rodéo',exact:true}).click();
+  await page.getByRole('button',{name:'Chambre · Dodo Rodéo',exact:true}).click();
   await page.locator('#mode').selectOption('timeTrial');
   await page.locator('#sound').uncheck();
   await page.getByRole('button',{name:'Prendre le départ'}).click();
