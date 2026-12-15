@@ -987,6 +987,12 @@ node web/scripts/qualify-garage-loading.mjs 'http://127.0.0.1:8080/?renderer=web
 node web/scripts/qualify-collection.mjs 'http://127.0.0.1:8080/?renderer=webgl2'
 ```
 
+### La réserve de turbo et le menu des commandes
+
+- **Duel.** Sur écran large, le passage de « Turbo » à « +15 % » agrandissait la barre de 4 px dans Chromium sans changement de réserve. Le [tableau de bord](../web/style.css) réserve 44 px à la récompense. Sur téléphone, elle reste au-dessus de la consigne. La largeur du zéro de Barlow ExtraBold sert de référence aux polices de secours pour garder « Aspiration ×2 » dans sa colonne. Les lecteurs d’écran conservent le texte complet.
+- **Aide agrandie.** À 560 × 320 avec des paragraphes de 20 px, le premier contrôle sélectionné pouvait sortir du cadre. À l’ouverture des commandes, le [menu](../web/src/ui.js) le fait défiler au plus près du bord en gardant la place pour le contour de sélection.
+- **Vérifications.** Le [parcours du duel](../web/scripts/qualify-duel.mjs) compare la position et la largeur des deux barres avant et après une récompense, sur grand et petit écran. Le [parcours du garage](../web/scripts/qualify-collection.mjs) vérifie que le contour reste dans la boîte de dialogue avec du texte agrandi. En local, Chromium et WebKit Linux ont passé 1 296 mesures en duel et 64 ouvertures du menu en français et en anglais. Ces essais utilisent une manette simulée. Aucun changement de règle, de modèle ou de rendu 3D.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

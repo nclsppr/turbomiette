@@ -272,6 +272,17 @@ try {
   await padFocus('.bindings summary');
   await pressPad(1);
   await padFocus('#help');
+  // A focused element can be in the viewport but clipped by the dialog itself.
+  const largeText=await page.addStyleTag({content:'#panel[data-kind=help] p {font-size:20px;line-height:1.45}'});
+  await pressPad(0);
+  await padFocus('.bindings summary');
+  assert.ok(await page.locator('.bindings summary').evaluate(el=>{
+    const dialog=el.closest('dialog').getBoundingClientRect(), control=el.getBoundingClientRect();
+    return control.top>=dialog.top+8 && control.bottom<=dialog.bottom-8;
+  }),'the gamepad outline must fit inside the help dialog with large text');
+  await pressPad(1);
+  await largeText.evaluate(el=>el.remove());
+  await padFocus('#help');
   await page.locator('#race-options summary').focus();
   await pressPad(0);
   await pressPad(13);

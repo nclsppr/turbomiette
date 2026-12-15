@@ -206,6 +206,8 @@ dialog:has(.race-podium) #panel-actions {
 }
 #race .boost-meter.bonus :is(#boost-state,#boost-state-2) {
   font-family: Barlow, Arial, sans-serif; font-size: 11px; text-transform: none; letter-spacing: 0;
+  /* Match the width of Barlow ExtraBold’s zero while the web font is loading. */
+  font-size-adjust: ch-width .57;
 }
 #race:not([data-duel=true]) .boost-meter.drifting .boost-title { display: none; }
 #race:not([data-duel=true]) .boost-meter.drifting #boost-state { grid-column: 2/4; }
@@ -285,7 +287,8 @@ dialog:has(.race-podium) #panel-actions {
   position: static;
   transform: none;
   width: 100%;
-  grid-template-columns: 22px min-content 74px 1fr 37px;
+  /* Keep both scales fixed when Turbo gives way to a brief drift reward. */
+  grid-template-columns: 22px 44px 74px 1fr 37px;
   align-items: center;
   padding: 3px 8px 6px;
   background: transparent;

@@ -102,6 +102,8 @@ function showPanel(kind, title, content, actions) {
   const first = kind==='crew' ? openGallery.toggle :
     kind==='help' ? panel.querySelector('.bindings summary') : byId('panel-actions').firstElementChild;
   first?.focus({preventScroll:true});
+  // Large text can push the first control past the bottom of the help dialog.
+  if (kind==='help') first?.scrollIntoView({block:'nearest'});
 }
 panel.addEventListener('close',()=>{if (!panel.open) dismissGallery();});
 function closePanel() {
