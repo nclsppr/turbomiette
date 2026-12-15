@@ -42,6 +42,8 @@ La neige tombe au-dessus du jardin et des rafales emportent des feuilles en for�
 
 Chaque pneu arrière prélève le matériau à son point d’appui. Sur le bord de la patinoire, une roue peut soulever de la poudreuse et l’autre des éclats de glace. Dans le vide, la roue ne projette rien. À la réception d’un saut, chaque particule garde le matériau reçu à son émission. Le son et la conduite utilisent toujours le sol sous le centre du bolide. Ces effets sont indépendants du calcul des trajectoires et de l’adhérence.
 
+Sur Apple, au passage de 72 à 20 particules, les projections et les étincelles les plus récentes restent visibles. Au retour à la qualité normale, le prochain éclat utilise une place libre. Le [test Swift](../Tests/TurboMietteCoreTests/RacingParticlePoolTests.swift) parcourt toutes les positions du curseur avec des durées de vie différentes. Sur Mac Apple Silicon, `bash scripts/check-art-pass.sh` vérifie aussi les positions des salves, leurs traînées et la réutilisation des 144 entités RealityKit.
+
 Après une modification, reconstruire le moteur WebAssembly et lancer `npm --prefix web test` pour vérifier les deux pilotes, les sols et les atterrissages. `node web/scripts/check-assets.mjs` vérifie les pivots, le retour au repos, la neige et la séparation des ampoules. Les triangles décodés sont testés à plusieurs instants du mouvement.
 
 ## Carrosseries et feux
