@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Color, DynamicDrawUsage, Euler, Group, Matrix4, Sphere, Vector3} from 'three/webgpu';
+import {Scene, Color, DynamicDrawUsage, Euler, Group, LinearFilter, Matrix4, Sphere, Vector3} from 'three/webgpu';
 import {renderQuality} from '../src/render-quality.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
+import {makeTireContact,placeTireContact} from '../src/tire-contact.js';
 import {createEngine} from '../src/engine.js';
 
 // The only UI import from the renderer is the preferences stylesheet.
@@ -15,6 +16,33 @@ const css=registerHooks({load(url,ctx,next) {
 const {raceEffects}=await import('../src/race-effects.js');
 css.deregister();
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+{
+  const one=makeTireContact(), two=makeTireContact(one);
+  const map=one.material.map;
+  assert.equal(two.geometry,one.geometry);
+  assert.equal(two.material.map,map);
+  assert.equal(map.minFilter,LinearFilter);
+  assert.equal(map.magFilter,LinearFilter);
+  assert.equal(map.image.data.byteLength,64*64*4);
+  assert.equal(one.geometry.index.count,6);
+  for(let i=0;i<64;i++) {
+    for(const edge of [i,63*64+i,64*i,64*i+63]) assert.equal(map.image.data[4*edge+3],0);
+  }
+  // Check the same floor clearances as StudioLighting.contactLift. The
+  // woven rug is thinner at its rim and a jump does not raise the shadow.
+  function clearance(x,y,floor=0,jumpHeight=0,track='unicorn-bedroom') {
+    placeTireContact(one,{x,y,height:floor+.65*jumpHeight,jumpHeight,rescueLift:0},track);
+    return one.position.y-floor;
+  }
+  assert(Math.abs(clearance(1410,900)-.054)<1e-8);
+  assert(Math.abs(clearance(1890,900)-(.025+.029*.6))<1e-8);
+  assert.equal(clearance(2300,900),.009);
+  assert(Math.abs(clearance(520,2000,4)-.028)<1e-8);
+  assert(Math.abs(clearance(520,2600,4)-.009)<1e-8);
+  for(const track of ['forest-picnic','christmas-garden']) assert.equal(clearance(0,0,0,0,track),.018);
+  assert(Math.abs(clearance(980,1520,3.75,.6)-.009)<1e-8);
+  assert(one.material.opacity<1 && two.material.opacity===1,'a jump fades only its own contact');
+}
 const required={
   breakfast:['table','ruler','coffee','jam','toast'],
   'unicorn-bedroom':['table','cloth'],

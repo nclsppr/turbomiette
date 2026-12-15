@@ -1,3 +1,4 @@
+import { makeTireContact, placeTireContact } from './tire-contact.js';
 import { prepareShowroom } from './showroom.js';
 import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
@@ -164,24 +165,6 @@ function disposeTree(root) {
     material.dispose();
   }
   textures.forEach(texture => { texture.dispose(); texture.source?.data?.close?.(); });
-}
-
-function contactMaterial() {
-  const size = 64, pixels = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const r2 = ((x + .5 - size / 2) / (size / 2)) ** 2 + ((y + .5 - size / 2) / (size / 2)) ** 2;
-      const i = 4 * (y * size + x);
-      pixels.fill(255, i, i + 3);
-      const patch = Math.exp(-5.4 * r2);
-      const tire = Math.exp(-.075 * ((Math.abs(x-31.5)-11)**2+(Math.abs(y-31.5)-14)**2));
-      pixels[i + 3] = Math.min(208, 126 * Math.max(0,1-r2)**2 + 72*patch + 120*tire);
-    }
-  }
-  const map = new T.DataTexture(pixels, size, size);
-  map.magFilter = T.LinearFilter;
-  map.needsUpdate = true;
-  return new T.MeshBasicMaterial({ color: '#231950', map, transparent: true, depthWrite: false });
 }
 
 async function raceAssets(state, cameraMode, light, track, loader) {
@@ -352,7 +335,7 @@ export async function makeRaceRenderer(canvas) {
     // recompute its world transform on every render, even off screen.
     scene.matrixAutoUpdate = false;
     const cars = new Map();
-    const shade = contactMaterial(), patch = new T.PlaneGeometry(.9, .68);
+    let firstContact;
     const markers = rescueTemplate(rescueMaps);
     let ghost;
     for (const racer of state.racers) {
@@ -390,7 +373,8 @@ export async function makeRaceRenderer(canvas) {
       const updateWheels = instanceWheels(root,wheels,lightProfile);
       cacheRigidTransforms(object, new Set([suspension, ...pivots]));
       const pose = new VehicleGroup(); pose.rotation.order = 'YZX'; pose.add(object); scene.add(pose);
-      const contact = new T.Mesh(patch, shade.clone());
+      const contact = makeTireContact(firstContact);
+      firstContact ??= contact;
       contact.rotation.order = 'YZX';
       scene.add(contact);
       cars.set(racer.id, { pose, contact, rescue, wheels, updateWheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
@@ -460,19 +444,8 @@ export async function makeRaceRenderer(canvas) {
       car.pose.scale.setScalar(racer.rescueScale);
       updateRescue(car.rescue, racer);
       car.contact.visible = car.pose.visible && !racer.falling;
-      const x=car.pose.position.x, north=-car.pose.position.z;
-      let clearance=.009;
-      if(current.trackID==='unicorn-bedroom'){
-        const rug=1-((x-14.1)/6)**2-((north-9)/4.8)**2;
-        if(rug>0) clearance=.054;
-        if(racer.height>=4 && north<24.4) clearance=.031;
-      } else if(current.trackID==='forest-picnic'||current.trackID==='christmas-garden'){
-        clearance=.018;
-      }
-      car.contact.position.set(x,racer.height-racer.jumpHeight*.65+clearance,-north);
+      if (car.contact.visible) placeTireContact(car.contact,racer,current.trackID);
       alignVehicle(car, racer);
-      car.contact.material.opacity = 1 - Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift)) * .83;
-      car.contact.scale.setScalar(1+racer.jumpHeight*.38);
       updateVehicleMotion(car, racer, dt, reduced);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
@@ -507,7 +480,7 @@ export async function makeRaceRenderer(canvas) {
   }
   function showroom(driver,kit,signal) {
     return prepareShowroom(driver,kit,signal,{
-      renderer, loader, light:quality.light, disposeTree, contactMaterial,
+      renderer, loader, light:quality.light, disposeTree,
       environment:()=>studioEnvironment(renderer,lighting.breakfast)
     });
   }

@@ -8,6 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
 import {showroomCamera} from '../src/showroom.js';
+import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
 
@@ -164,12 +165,27 @@ async function checkLensPaint(car,id,low) {
 }
 
 const kits=['raid','sprint'].map(kit=>bodyKit(kit,false));
+const contact=makeTireContact();
+const {width, height}=contact.geometry.parameters;
+const {data,width:size}=contact.material.map.image;
+function shadow(x,z) {
+  const u=Math.floor((.5+x/width)*size), v=Math.floor((.5+z/height)*size);
+  return data[4*(v*size+u)+3];
+}
 for (const kit of kits) checkFraming(kit);
 for (const {id} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
   checkFraming(car);
+  let hubs=0;
+  car.traverse(node=>{
+    if(!node.name.startsWith('wheel-'))return;
+    const {x,z}=node.getWorldPosition(new Vector3());
+    assert(shadow(x,z)>shadow(0,0),id+' needs a distinct patch under '+node.name);
+    hubs++;
+  });
+  assert.equal(hubs,4);
   checkTransfers(id,car,crew);
   const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
   const glow = car.getObjectByName('Car_turbo_glow') ?? car.getObjectByName('Carturboglow');
