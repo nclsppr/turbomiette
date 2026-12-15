@@ -449,10 +449,33 @@ for(const p of rails) {
     assert(p.z<.625*chest.width*mm,'chest hardware touches the painted slats');
 }
 
-const bike=await unpack('bicycle',2);
+const bike=await unpack('bicycle',2,24000);
 const garage=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
 const wheels=garage.props.filter(p=>p.id.startsWith('bicycle-'));
 assert.equal(wheels.length,2);
+{
+  // Inspect the compressed model in the bell's local frame, with the
+  // workshop half-turn undone and the duck facing along the first axis.
+  const rear=wheels.find(p=>p.id==='bicycle-rear-wheel');
+  const duck=bike.filter(p=>p.z>1028).map(p=>{
+    const x=rear.x*mm-p.x-125, y=rear.y*mm-p.y-860;
+    return {forward:(3*x+2*y)/Math.sqrt(13),side:(3*y-2*x)/Math.sqrt(13),z:p.z};
+  });
+  assert(duck.some(p=>Math.abs(p.z-1029)<.1 && Math.abs(p.side)>23),'belly meets bell');
+  assert(duck.every(p=>Math.hypot(p.side,p.forward)<81 && p.z<1170),'pilot stays on bell');
+  const bill=duck.filter(p=>p.forward>65);
+  assert(bill.length && bill.every(p=>p.z>1077 && p.z<1096),'bill is flat and below goggles');
+  const front=wheels.find(p=>p.id==='bicycle-front-wheel');
+  for(const sign of [-1,1]) {
+    assert(bill.some(p=>p.side*sign>13),'both ends of the bill');
+    assert(duck.some(p=>p.z>1145 && p.side*sign>42),'both blades clear the helmet');
+    const offset=sign*231/Math.SQRT2;
+    const y=front.y*mm-offset, z=front.depth*mm/2+offset;
+    const badge=bike.filter(p=>Math.hypot(p.y-y,p.z-z)<45);
+    assert(badge.some(p=>p.x<front.x*mm-17) && badge.some(p=>p.x>front.x*mm+6),
+      'reflector straddles front spoke '+sign);
+  }
+}
 // Shoot through the assembled leather band on both sides of the shoe.
 // At the widest point of the Swift ellipsoid the leather used to flicker
 // through the upper. At the toe it must tuck *under* the rubber cap.

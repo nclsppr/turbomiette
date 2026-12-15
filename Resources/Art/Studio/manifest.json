@@ -52,12 +52,12 @@
     "triangles": 23791
   },
   "bicycle.glb": {
-    "web": "96aef0f25ded28ef3db4ea03c74298f7d1d9a2e0a45dfa52fc7f50e21da0366f",
-    "apple": "a46790d5d89862c4ea3602707ad92526c09b84d6d8bfca37eee735edf9026788",
+    "web": "67c641a493b275203b19bf4b15c52d79923e385acfcbc49ed4f8aed8f0f9a966",
+    "apple": "797812433379cbdee7c79ec8849152b91e9f2d17f9a636419f8c3fb4f5683a49",
     "pivots": [
       "Body"
     ],
-    "triangles": 20643
+    "triangles": 23945
   },
   "bob.glb": {
     "web": "c525693b4fc98d39bbe5cfa740064c590770741c38faa5087bf8331c17f59073",

@@ -1151,6 +1151,17 @@ Le [test des décors](../web/scripts/test-room-details.mjs) mesure l’encombrem
 - **Contacts.** En quittant la neige pour la glace, les dernières empreintes pouvaient disparaître puis foncer à nouveau. La distance jusqu’à la prochaine empreinte et l’effacement des anciennes sont désormais distincts sur [Apple](../Sources/TurboMiette/RacingVFX.swift) et sur [le Web](../web/src/tire-prints.js). Le test suit chaque roue séparément, y compris quand le budget Web remonte. La trajectoire et l’adhérence ne changent pas.
 - **Garage Web.** La loupe attend le catalogue pour ouvrir la bonne illustration. Le bouton « 3 spéciales » garde le focus. Le titre, les tours et la consigne sont regroupés pour la lecture vocale. Au retour, la légende signale la reprise du duel. Les contrôles locaux portent sur les arbres d’accessibilité français et anglais sous Chromium et WebKit Linux. La restitution vocale réelle et le rendu des peluches sur les appareils Apple, dont Apple TV, restent à confirmer.
 
+### Le canard du garage, les remises en piste et la reprise à la manette
+
+Sur le vélo de Boucan au garage, un canard aviateur coiffe la sonnette en laiton. On retrouve son profil en relief sur les deux réflecteurs de la roue avant, à hauteur de pilote. L’hélice reste fixe. Le [modèle Blender](../scripts/studio3d/bicycle_fittings.py) réutilise les deux matériaux du vélo et passe de 20 643 à 23 945 triangles. Avec les ombres recalculées, le garage pèse 3 851 824 octets sur le Web pour une limite de 4 Mio.
+
+Le [test des décors](../web/scripts/test-room-details.mjs) vérifie sur le GLB compressé l’assise de la figurine, la largeur et la hauteur du bec, les deux pales, la fixation des réflecteurs et les contacts au sol. Pour comparer les cadrages, lancer `node scripts/studio3d/inspect.mjs velo guidon sonnette catadioptre`.
+
+- **Retour de chute.** Sur la première règle de la cuisine, la remise en piste modifie instantanément le cap et la vitesse. Les roues, la suspension, les passagers et les feux stop des adversaires repartent sans réutiliser les mesures d’avant la chute. [Le scénario Web](../web/scripts/test-vehicle-motion.mjs) contrôle la pose de Malia et Pampy puis la vraie réponse au virage suivant. [Le contrôle Apple](../scripts/check-art-pass.swift) rejoue la suspension aux mêmes fréquences de 30, 60 et 120 Hz.
+- **Manettes Web.** Au départ, à la reprise et entre les manches, chaque bouton de validation ou de retour maintenu doit être relâché avant de freiner ou de dépenser du turbo. Les autres commandes restent disponibles. [Le duel en navigateur](../web/scripts/qualify-duel.mjs) le vérifie avec deux manettes simulées et les boutons inversés pour J1.
+
+Les essais sous Linux et les contrôles de format ne couvrent ni le rendu RealityKit sur appareil ni la prise en main avec une manette physique ou la Siri Remote.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
