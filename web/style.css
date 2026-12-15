@@ -54,7 +54,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 #signal[data-lights="1"] { --second:#48577b; }
 #signal:is([data-lights="1"],[data-lights="2"]) { --third:#48577b; }
 #signal-reading.launch {
-  color:var(--ink); background:#b8ed27; border-color:var(--ink); text-transform:uppercase;
+  position:fixed; color:var(--ink); background:#b8ed27; border-color:var(--ink); text-transform:uppercase;
   font-size:clamp(23px,6vmin,52px); padding:.12em .5em .17em;
 }
 #race:has(:is(#coach,#grand-prix-hud):not([hidden])) #signal-reading.launch { top:max(123px,29%); }
@@ -65,8 +65,13 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
    shrinks. Leave the road clear between the minimap and the instruments. */
 #race[data-camera=cockpit] .hud { container: dashboard / inline-size; }
 #race[data-loading] #cockpit-guide { display:none; }
+/* The start word and the gate share one slot. A hidden sign during the
+   launch, a fall or a rescue must not move the lesson or objectives. */
+#race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
+  position:absolute; top:calc(100% + 10px); left:max(288px,50%); right:auto;
+  transform:translateX(-50%); font-size:24px;
+}
 #cockpit-guide {
-  --enamel:#fff035;
   position:absolute; top:calc(100% + 10px); left:max(202px,50% - 86px);
   width:172px; min-height:36px; padding:4px 6px;
   display:grid; grid-template-columns:24px 1fr 24px; align-items:center; gap:3px;
@@ -75,14 +80,18 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   text-align:center; color:var(--paper); text-transform:uppercase;
   font:italic 800 20px/1 var(--display); white-space:nowrap;
 }
-#cockpit-guide[data-gate="2"] { --enamel:#00dcec; }
-#cockpit-guide[data-gate="3"] { --enamel:#ff329b; }
 #cockpit-guide svg { width:24px; height:24px; color:var(--enamel); }
-#cockpit-guide b {
-  display:grid; place-items:center; background:var(--enamel); color:#090d22;
-  border-radius:50%; width:24px; height:24px; font:800 19px/1 Barlow,sans-serif;
+#cockpit-guide b, .gate-number {
+  display:grid; place-items:center; color:#090d22; border-radius:50%;
   box-shadow:inset 0 -2px #12153940,inset 0 2px #ffffff60;
 }
+#cockpit-guide b { background:var(--enamel); width:24px; height:24px; font:800 19px/1 Barlow,sans-serif; }
+.gate-number { width:1.3em; height:1.3em; font:800 1em/1 Barlow,sans-serif; }
+.gate-number:empty { display:none; }
+.next-gate[data-step=route] .gate-caption {
+  display:flex; align-items:center; gap:.22em; height:1.12em;
+}
+.gate-text[data-grip] .gate-number { transform:scale(.85); }
 #cockpit-guide[data-gate="0"] b {
   border-radius:2px; height:18px;
   background:conic-gradient(var(--paper) 25%,var(--ink) 0 50%,var(--paper) 0 75%,var(--ink) 0) 0 0 / 12px 12px;
@@ -96,7 +105,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 
 /* A short, wide Grand Prix normally uses the same central slot. */
 @media(max-height:480px) and (min-width:640px) {
-  #race[data-camera=cockpit] #cockpit-guide:not([hidden]) ~ #grand-prix-hud {
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #grand-prix-hud {
     top:calc(100% + 60px); left:2px; transform:none; max-width:min(420px,65vw);
   }
 }
@@ -104,7 +113,10 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
    the 192px turbo meter and the map. Give the guide a row below both. */
 @container dashboard (max-width:490px) {
   #cockpit-guide { left:calc(50% - 86px); top:max(139px,100% + 60px); }
-  #race[data-camera=cockpit] #cockpit-guide:not([hidden]) ~ :is(#coach,#grand-prix-hud) {
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
+    left:50%; top:max(139px,100% + 60px);
+  }
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
     top:max(186px,100% + 107px);
   }
 }
@@ -416,7 +428,7 @@ dialog:has(.race-podium) #panel-actions {
   display:grid; place-items:center; border-radius:50%; width:1.5em; height:1.5em;
   background:#39476c; font-size:.8em; line-height:1; font-weight:900;
 }
-#pause-guidance .pause-gates [data-step=next] { background:var(--yellow); color:var(--ink); }
+#pause-guidance .pause-gates [data-step=next] { color:#090d22; }
 #pause-guidance .pause-gates [data-step=passed] { background:#a1ffe3; color:var(--ink); }
 /* Keep the two players' gate markers aligned as the positions change. */
 #pause-guidance b { color:var(--cyan); min-width:4em; }

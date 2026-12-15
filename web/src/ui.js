@@ -38,7 +38,7 @@ const rules = {
 const heldInputs = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
 let drawMinimap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
-let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
+let driverID = 'lola', trackID = 'breakfast', focusTrigger, modalKind;
 let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
 byId('track-image').src = circuitArtwork(trackID);
@@ -550,7 +550,6 @@ function renderCamera(s) {
   const label = camera.querySelector('span');
   const view = tr(s.cameraMode === 'cockpit' ? 'Vue pilote' : 'Vue aérienne');
   if (s.cockpitUnavailable) {
-    selectedCamera = 'overhead';
     label.textContent = tr('Réessayer');
     camera.removeAttribute('aria-label');
     camera.title = tr('Vue pilote indisponible. Réessayer.');
@@ -658,8 +657,8 @@ function pollPad() {
 }
 function flipCamera() {
   if (starting || !racing || duel.checked) return;
-  selectedCamera = selectedCamera === 'cockpit' ? 'overhead' : 'cockpit';
-  byId('view').value=selectedCamera; store('view',selectedCamera); engine?.setCamera(selectedCamera);
+  const selectedCamera = engine.flipCamera();
+  byId('view').value=selectedCamera; store('view',selectedCamera);
 }
 function resume() {
   if (document.hidden || seats.waiting >= 0 || (duel.checked && !duelSpace.matches)) return;
@@ -783,7 +782,6 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     priorPadCamera = false;
     const sources = duel.checked ? [byId('controls-1').value,byId('controls-2').value] : ['auto'];
     seats = new ControllerSeats(sources,connectedPads());
-    selectedCamera=duel.checked ? 'overhead' : byId('view').value;
   }
   starting=true; racing=true; paused=false; lastState=null; resultKey=null;
   pauseAfterLoad = (nextRound && lostPadOnPodium) || seats.waiting >= 0 || (duel.checked && !duelSpace.matches);
@@ -800,7 +798,8 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     if (nextRound) await engine.nextRound();
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
-      await engine.start({...options,camera:selectedCamera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,friendGhost:campaign.friendGhost(options)});
+      const camera=duel.checked ? 'overhead' : byId('view').value;
+      await engine.start({...options,camera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,friendGhost:campaign.friendGhost(options)});
     }
     return true;
   } catch(e) { raceError(e); return false; }

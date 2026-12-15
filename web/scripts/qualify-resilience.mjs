@@ -125,7 +125,25 @@ try {
   await page.getByText('Réessayer', {exact:true}).waitFor();
   assert.ok(await page.locator('#camera svg').isHidden());
   assert.equal(await page.locator('#camera').getAttribute('aria-description'),'Vue aérienne · Vue pilote indisponible. Réessayer.');
+  // A cached 404 can reject the next attempt before another frame sees
+  // the pending load. Exercise that race without relying on network speed.
+  const rejected=await page.evaluate(async()=>{
+    const request=window.fetch;
+    let failed=false;
+    try {
+      window.fetch=(file,options)=>{
+        if (!String(file.url ?? file).includes('/cockpits/')) return request(file,options);
+        failed=true;
+        return Promise.resolve(new Response(null,{status:404}));
+      };
+      document.querySelector('#camera').click();
+      await new Promise(requestAnimationFrame);
+      return failed;
+    } finally { window.fetch=request; }
+  });
+  assert.ok(rejected);
   await click('Réessayer');
+  assert.equal(await page.inputValue('#view'),'cockpit','one click retries after both failures');
   await waitCamera('cockpit');
   await checkCamera('cockpit','Vue pilote');
   assert.equal(await page.locator('#camera').getAttribute('title'),null);
@@ -278,8 +296,18 @@ try {
     });
     assert.deepEqual(hits,[], 'cockpit guide at '+width);
   }
+  // Read all three cues in one frame, after the first real crossing.
+  const second=await page.waitForFunction(()=>{
+    const sign=document.querySelector('#cockpit-guide[data-gate="2"]:not([hidden])');
+    const label=document.querySelector('#first-hud .next-gate[data-step=route]');
+    if (!sign || !label) return;
+    const fill=node=>getComputedStyle(node).backgroundColor;
+    return [label.querySelector('.gate-text').textContent,document.querySelector('#minimap').getAttribute('aria-label'),
+      fill(label.querySelector('.gate-number')),fill(sign.querySelector('b'))];
+  });
+  assert.deepEqual(await second.jsonValue(),['Gate 2','Minimap · Gate 2','rgb(0, 220, 236)','rgb(0, 220, 236)']);
   assert.deepEqual(errors,[]);
-  console.log('An old dashboard failure cannot abort a new race');
+  console.log('An old dashboard failure cannot abort a new race, cockpit and minimap match Gate 2');
 } catch (error) {
   console.error('Page errors', errors, 'visible game text', await page.locator('body').innerText());
   throw error;
