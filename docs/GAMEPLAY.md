@@ -101,7 +101,7 @@ Le duel affiche les commandes tactiles du second joueur. Deux manettes permetten
 - **Tartine tranquille** : une aide légère atténue les petites oscillations sur une ligne droite lorsque la direction est relâchée. Elle n’anticipe pas les virages et ne contourne pas les obstacles. Toute direction manuelle, même faible, prend entièrement la main ; le frein désactive l’aide. Les rivaux roulent un peu moins vite.
 - **Café serré** : aucune correction de direction. Les rivaux roulent plus vite et utilisent le turbo dans les lignes droites.
 
-Les rivaux distancés peuvent accélérer légèrement pour maintenir les échanges. Le joueur doit diriger sa voiture dans les deux modes : relâcher toutes les commandes ne permet plus de faire le tour du circuit. La pause fige la course, les chronos, les comptes à rebours, les remises en piste et la transition d’arrivée.
+En ligne droite, un rival qui te rattrape cherche une ouverture. Quand vous roulez de front, il garde son côté. Sur les règles, il privilégie la traversée. Les rivaux distancés peuvent accélérer légèrement pour maintenir les échanges. Le joueur doit diriger sa voiture dans les deux modes : relâcher toutes les commandes ne permet plus de faire le tour du circuit. La pause fige la course, les chronos, les comptes à rebours, les remises en piste et la transition d’arrivée.
 
 ## Objets et surfaces
 
