@@ -22,6 +22,29 @@ def radial(angle):
     return X*cos(angle)+Y*sin(angle)
 
 
+front = radial(-1.82)
+right = Z.cross(front)
+windows = [radial(-1.82+side*1.42) for side in (-1,1)]
+
+
+def point(x,y,z):
+    return right*x + front*y + Z*z
+
+
+def rebate(p):
+    # Recess the bracts behind the arched door and round windows. The
+    # openings stay inside the old footprint, including their outer trim.
+    for normal in (front, *windows):
+        x, d = p.dot(Z.cross(normal)), p.dot(normal)
+        if d < 42:
+            continue
+        height = max(0,p.z-45) if normal is front else max(0,23-p.z,p.z-57)
+        clearance = (x*x + height*height)**.5 - (33 if normal is front else 20)
+        if clearance < 18:
+            p = p - normal*max(0,d-47-max(0,clearance)*1.5)
+    return p
+
+
 # Offset the overlapping bracts a little more than half a pitch per tier.
 scene.lathe(bark,(0,0,0),[(0,0),(26,0),(33,5),(38,23),(38,49),(34,78),
                           (23,102),(11,123),(3,131),(0,133)],9)
@@ -39,18 +62,16 @@ for j,(count,z,r,w,h) in enumerate(tiers):
         width = w*rand.uniform(.92,1.04)
         up = (end-start).normalized().cross(side)
         size = min(1,w/20)
-        # Chamfered woody lip. A raised diamond catches light on the tip.
-        sections = [[start]]
-        for k,rise,span,thick in [(.72,-.3,1,7),(.96,0,.81,6)]:
-            p = start.lerp(end,k) + up*rise*size
-            sections.append([p+side*(width*span*cos(a))+up*(thick*size*sin(a))
-                             for a in angles(6)])
-        scene.loft(scales[(i+2*j)%4],sections+[[end]])
+        # Share the lip contour with the lighter tip, omitting both hidden
+        # caps. The 89 raised diamonds keep their individual silhouettes.
+        p = start.lerp(end,.72) - up*.3*size
+        shoulder = [rebate(p+side*(width*cos(a))+up*(7*size*sin(a))) for a in angles(6)]
         axis = (end-start).normalized()
         p = end-axis*(3.0*size)
-        face = [p+side*x*width+up*y*size for x,y in
-                [(.82,0),(.42,6),(-.42,6),(-.82,0),(-.34,-5),(.34,-5)]]
-        scene.loft(rims[(i+j)%4],[[p-5*size*axis],face,[p+size*5.2*axis]])
+        face = [rebate(p+side*x*width+up*y*size) for x,y in
+                [(.72,0),(.37,5),(-.37,5),(-.72,0),(-.31,-4),(.31,-4)]]
+        scene.loft(scales[(i+2*j)%4],[[start],shoulder,face])
+        scene.loft(rims[(i+j)%4],[face,[rebate(p+size*5.2*axis)]])
 
 # Lobed leaves lie flat against the soil. Their raised veins make the
 # silhouette read in low side light, including the cockpit camera.
@@ -106,12 +127,6 @@ scene.cord(0x875027,[p+axis*14,p+axis*20+Z,p+axis*24+Z*4],1.7,5)
 # A lacquered ladybird grips the last scales. The same local pose looks
 # down the track from opposite sides after the two authored cone rotations.
 ink, red, ivory = 0x241C3E, (0xFC183E,.32,0), 0xFFEDC0
-front = radial(-1.82)
-right = Z.cross(front)
-
-
-def point(x,y,z):
-    return right*x + front*y + Z*z
 
 
 def button(color, p, w, h, n, count=8):
@@ -159,4 +174,10 @@ for s in (-1,1):
     scene.bead(ink, point(s*11.6,19,172),(2.5,2.5,2.5),6,3)
 scene.cord(ivory,[point(-3,24,154),point(-1,24,153),point(1,24,153),point(3,24,154)],.57,4,front)
 
+# Only the existing acorn, leaves and twig may cross the 75 mm footprint.
+first = {id(vertices): len(vertices) for vertices,_ in scene.batches()}
+runpy.run_path(str(Path(__file__).with_name('pinecone_home.py')))['build'](scene, front, windows)
+for vertices,_ in scene.batches():
+    for p in vertices[first.get(id(vertices),0):]:
+        assert p.z >= 0 and p.x*p.x+p.y*p.y <= 75**2, p
 scene.save()

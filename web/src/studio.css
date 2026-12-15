@@ -107,7 +107,8 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 }
 #garage .track-caption:has(.stage-laps) p { display:block; grid-column:1/-1; text-wrap:pretty; }
 #garage .tracks { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:1.4cqw; padding:3cqw; }
-#garage .tracks button { position:relative; display:flex; align-items:stretch; flex-direction:column; padding:0; min-width:0; font-weight:800;
+#garage .tracks button { position:relative; display:flex; align-items:stretch; flex-direction:column; justify-content:center;
+  padding:0; min-width:0; min-height:44px; font-weight:800;
   overflow:hidden; background:#1b3078; border:2px solid #526ab3; border-radius:11px; line-height:1; color:white; }
 #garage .tracks img { display:block; width:100%; aspect-ratio:8/5; max-height:11cqw; object-fit:contain; }
 #garage .tracks span { padding:7px 0 8px; font-size:clamp(12px,2.2cqw,15px); white-space:normal; text-wrap:balance; }
@@ -444,10 +445,12 @@ dialog:has(.race-podium) #panel-title {
 @container (max-width:580px) {
   .tracks:has(:nth-child(6)) span { display:none; }
 }
-@media (min-width:701px) and (max-width:1050px) and (min-height:800px) {
+/* A square split view has room under the poster even below 800px tall.
+   Limit each thumbnail row so the Start focus ring still fits at 4:3. */
+@media (min-width:701px) and (max-width:1050px) and (min-height:601px) and (max-aspect-ratio:4/3) {
   #garage .tracks:has(:nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3,1fr); }
   #garage .tracks span { display:block; font-size:13px; padding:4px 0; }
-  #garage .tracks img { max-height:16cqw; }
+  #garage .tracks img { max-height:min(16cqw,10svh); }
 }
 @container setup (max-width:365px) {
   #garage .options { gap:7px; }
@@ -489,7 +492,6 @@ dialog:has(.race-podium) #panel-title {
   /* Six 44px targets, five 4px gaps and two 7px margins need 298px.
      Below this width, keep the circuit order in two rows. */
   #garage .tracks { padding:7px; gap:4px; }
-  #garage .tracks button { min-height:44px; justify-content:center; }
   @container (width < 298px) {
     #garage .tracks:has(> :nth-child(6)) {
       grid-auto-flow:row; grid-template-columns:repeat(3,1fr);

@@ -1,23 +1,36 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter,
   Mesh, MeshBasicMaterial, SRGBColorSpace, StreamDrawUsage } from 'three/webgpu';
 
-// A moulded tread leaves dark chevrons in the hollow and two pale ridges.
-// The soft outline and the grooves share a single mipmapped 64 x 32 print.
+// The soft outline, tread blocks and pale ridges share a single mipmapped
+// 64 x 32 texture. Only a duel with two different moulds needs two tiles.
 const ground = {
   'christmas-garden': ['snow',1.65,0x415884,0xf2fbff],
   'sandbox-square': ['sand',1.25,0x85401c,0xffe2a1],
   'forest-picnic': ['earth',1.05,0x402318,0xe5bd81]
 };
 const spacing=.20, capacity=48;
-function tread(deep,rim) {
+function pattern(racer) {
+  const id=racer.driverID??racer.id;
+  return id==='malia' || id==='gigi' ? id : 'road';
+}
+function tread(deep,rim,patterns) {
   const pixels=new Uint8Array(64*32*4);
   const clamp=v=>Math.max(0,Math.min(1,v));
+  const width=64/patterns.length;
   for(let j=0;j<32;j++) for(let i=0;i<64;i++) {
-    const x=(i+.5)/32-1, d=Math.abs((j+.5)/16-1);
+    const x=(i%width+.5)*2/width-1, y=(j+.5)/16-1, d=Math.abs(y);
     const edge=clamp((1-Math.abs(x)-.14*d*d)*9)*clamp((1-d)*8);
-    const groove=Math.abs((x+2+.32*d)%1-.5);
+    const profile=patterns[Math.floor(i/width)];
+    // At ground contact increasing wheel angle runs towards the rear.
+    // Express the sweep in fractions of a pitch (10 buggy or 11 road
+    // blocks per turn). Widen slightly for the compressed material.
+    const across=clamp((d-.08)/.66);
+    const offset=profile==='malia' ? (y>0?.25:-.25) : (1-across)*(profile==='gigi'?.286:.152);
+    const half=profile==='malia' ? .19 : profile==='gigi' ? .21+.05*across : .11+.02*across;
+    const groove=Math.abs((x+2+offset)%1-.5);
+    const block=clamp((half-groove)*14+.5)*clamp((d-.06)*10);
     const shoulder=d>.74;
-    const alpha=shoulder ? .54 : .49+.33*clamp((.23-groove)*9);
+    const alpha=shoulder ? .54 : .44+.44*block;
     const rgb=shoulder?rim:deep, k=4*(j*64+i);
     pixels[k]=rgb>>16; pixels[k+1]=rgb>>8; pixels[k+2]=rgb;
     pixels[k+3]=Math.round(255*edge*alpha);
@@ -83,21 +96,30 @@ export function makeTirePrints(scene,state) {
   const terrain=ground[state.track];
   if(!terrain)return null;
   const [surface,life,deep,rim]=terrain;
+  const patterns=[pattern(state.racers[0])];
+  if(state.duel && pattern(state.racers[1])!==patterns[0])patterns.push(pattern(state.racers[1]));
+  const split=patterns.length===2;
   const wheels=Array.from({length:state.duel?4:2},()=>wheelTrail(state.duel?12:24));
   const geometry=new BufferGeometry(), indices=[], uv=[];
   const xyz=new BufferAttribute(new Float32Array(capacity*12),3).setUsage(StreamDrawUsage);
   const rgba=new BufferAttribute(new Uint8Array(capacity*16).fill(255),4,true).setUsage(StreamDrawUsage);
-  const positions={start:0,count:0}, colors={start:0,count:0};
+  const positions={start:0,count:0}, colors={start:0,count:0}, tiles={start:0,count:0};
+  // Initially all slots point to the last player. The split follows the
+  // first player's live marks, even when just one rear tyre hits ice.
+  let boundary=0;
+  const u=split?.5:0;
   for(let i=0;i<capacity*4;i+=4) {
     indices.push(i,i+3,i+1,i+1,i+3,i+2);
-    uv.push(0,0,1,0,1,1,0,1);
+    uv.push(u,0,1,0,1,1,u,1);
   }
   geometry.setIndex(indices);
   geometry.setAttribute('position',xyz);
   geometry.setAttribute('color',rgba);
-  geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
+  const coords=new BufferAttribute(new Float32Array(uv),2);
+  if(split)coords.setUsage(StreamDrawUsage);
+  geometry.setAttribute('uv',coords);
   const mesh=new Mesh(geometry,new MeshBasicMaterial({
-    map:tread(deep,rim),vertexColors:true,transparent:true,depthWrite:false,toneMapped:false
+    map:tread(deep,rim,patterns),vertexColors:true,transparent:true,depthWrite:false,toneMapped:false
   }));
   mesh.name='Tire prints';
   mesh.frustumCulled=false;
@@ -168,6 +190,16 @@ export function makeTirePrints(scene,state) {
         }
         marks++;
       }
+    }
+    if(split) {
+      const next=wheels[0].count+wheels[1].count;
+      const start=Math.min(next,boundary), end=Math.max(next,boundary);
+      const u=next>boundary?0:.5;
+      for(let i=4*start;i<4*end;i+=4) {
+        coords.setX(i,u);coords.setX(i+1,u+.5);coords.setX(i+2,u+.5);coords.setX(i+3,u);
+      }
+      upload(coords,tiles,start,end);
+      boundary=next;
     }
     mesh.visible=marks>0;
     upload(xyz,positions,firstPos,endPos);

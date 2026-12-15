@@ -84,7 +84,9 @@ final class RacingVFX {
     private var prints: TirePrints?
 
     init(parent: Entity, racerIDs: [String], track: BreakfastTrack? = nil, players: Int = 1) {
-        if let track { prints = TirePrints(track: track, players: players, parent: parent) }
+        if let track, (1...2).contains(players), racerIDs.count >= players {
+            prints = TirePrints(track: track, racers: racerIDs.prefix(players), parent: parent)
+        }
         root.name = "Pooled candy racing sparks and turbo jets"
         parent.addChild(root)
         for tint: UInt32 in [0x36E8FF, 0xFF3BA6, 0xFFE339, 0xFFF6D7] { _ = palette(tint) }
@@ -526,8 +528,77 @@ struct TireTrail {
     }
 }
 
+/// One tile per mould in use. A mixed duel splits the same 64 × 32 budget
+/// per opacity level, leaving the index and vertex counts unchanged.
+struct TirePrintAtlas {
+    enum Pattern: String {
+        case road, buggy, bricks
+
+        init(id: String) {
+            switch id {
+            case "gigi", "gigi-p2": self = .buggy
+            case "malia", "malia-p2": self = .bricks
+            default: self = .road
+            }
+        }
+    }
+
+    static let width = 64 * 16, height = 32
+    let patterns: [Pattern]
+
+    init(racers: ArraySlice<String>) {
+        var tiles = [Pattern]()
+        for id in racers {
+            let pattern = Pattern(id: id)
+            if tiles.last != pattern { tiles.append(pattern) }
+        }
+        patterns = tiles
+    }
+
+    func bounds(wheel: Int, level: Float) -> (Float, Float) {
+        let tile: Float = patterns.count == 2 && wheel >= 2 ? 16 : 0
+        let count = Float(patterns.count * 16)
+        return ((tile + level) / count, (tile + level + 1) / count)
+    }
+
+    func pixels(deep: UInt32, rim: UInt32) -> [UInt8] {
+        var pixels = [UInt8](repeating: 0, count: Self.width * Self.height * 4)
+        func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
+        let span = 64 / patterns.count
+        for j in 0..<Self.height {
+            // CGImage row zero is at the top. Positive y is the right row.
+            let y = 1 - (Double(j) + 0.5) / 16, d = abs(y)
+            let color = d > 0.74 ? rim : deep
+            let across = clamp((d - 0.08) / 0.66)
+            for i in 0..<64 {
+                let x = (Double(i % span) + 0.5) * 2 / Double(span) - 1
+                let edge = clamp((1 - abs(x) - 0.14 * d * d) * 9) * clamp((1 - d) * 8)
+                // At ground contact the centre of the chevron trails its
+                // shoulders. Sweep in fractions of a pitch, as on the Web.
+                let pattern = patterns[i / span]
+                let offset = pattern == .bricks ? (y > 0 ? 0.25 : -0.25)
+                    : (1 - across) * (pattern == .buggy ? 0.286 : 0.152)
+                let half = pattern == .bricks ? 0.19 : pattern == .buggy ? 0.21 + 0.05 * across : 0.11 + 0.02 * across
+                let groove = abs((x + 2 + offset).truncatingRemainder(dividingBy: 1) - 0.5)
+                let block = clamp((half - groove) * 14 + 0.5) * clamp((d - 0.06) * 10)
+                let alpha = d > 0.74 ? 0.54 : 0.44 + 0.44 * block
+                for k in 1..<16 {
+                    let column = (i / span * 16 + k) * span + i % span
+                    let index = 4 * (j * Self.width + column)
+                    let a = UInt32((255 * edge * alpha * Double(k) / 15).rounded())
+                    pixels[index] = UInt8((color >> 16) * a / 255)
+                    pixels[index + 1] = UInt8(((color >> 8) & 255) * a / 255)
+                    pixels[index + 2] = UInt8((color & 255) * a / 255)
+                    pixels[index + 3] = UInt8(a)
+                }
+            }
+        }
+        return pixels
+    }
+}
+
 /// All drivers share one shadowless draw. The index buffer and the 16
-/// opacity levels of the chevron print are made only when loading a course.
+/// opacity levels are made only when loading a course.
 @MainActor
 private final class TirePrints {
     private static let capacity = 48
@@ -537,11 +608,12 @@ private final class TirePrints {
     }
 
     private let surface: SurfaceKind
+    private let atlas: TirePrintAtlas
     private var wheels: [TireTrail]
     private let mesh: LowLevelMesh
     private let entity: ModelEntity
 
-    init?(track: BreakfastTrack, players: Int, parent: Entity) {
+    init?(track: BreakfastTrack, racers: ArraySlice<String>, parent: Entity) {
         let life: Double, deep: UInt32, rim: UInt32
         switch track.id {
         case "christmas-garden": (surface, life, deep, rim) = (.snow, 1.65, 0x415884, 0xF2FBFF)
@@ -549,9 +621,10 @@ private final class TirePrints {
         case "forest-picnic": (surface, life, deep, rim) = (.earth, 1.05, 0x402318, 0xE5BD81)
         default: return nil
         }
-        guard (1...2).contains(players),
-              let material = Self.material(id: track.id, deep: deep, rim: rim) else { return nil }
-        let wheelCount = players * 2
+        let atlas = TirePrintAtlas(racers: racers)
+        guard let material = Self.material(id: track.id, deep: deep, rim: rim, atlas: atlas) else { return nil }
+        self.atlas = atlas
+        let wheelCount = racers.count * 2
         wheels = (0..<wheelCount).map { _ in TireTrail(capacity: Self.capacity / wheelCount, life: life) }
         var desc = LowLevelMesh.Descriptor()
         desc.vertexCapacity = Self.capacity * 4
@@ -611,11 +684,11 @@ private final class TirePrints {
         mesh.replaceUnsafeMutableBytes(bufferIndex: 0) { bytes in
             let vertices = bytes.bindMemory(to: Vertex.self)
             var offset = 0
-            for wheel in wheels {
+            for (index, wheel) in wheels.enumerated() {
                 for i in 0..<wheel.count {
                     let stamp = wheel.stamp(i)
                     let level = Float((wheel.opacity(i) * 15).rounded())
-                    let u = level / 16, v = (level + 1) / 16
+                    let (u, v) = atlas.bounds(wheel: index, level: level)
                     let center = SIMD3<Float>(Float(stamp.center.x), 0.004, -Float(stamp.center.y))
                     let direction = SIMD3<Float>(Float(stamp.forward.x), 0, -Float(stamp.forward.y))
                     let f = direction * 0.085
@@ -632,35 +705,17 @@ private final class TirePrints {
         }
     }
 
-    private static func material(id: String, deep: UInt32, rim: UInt32) -> UnlitMaterial? {
-        let width = 64 * 16, height = 32
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
-        for j in 0..<height {
-            let d = abs((Double(j) + 0.5) / 16 - 1)
-            let color = d > 0.74 ? rim : deep
-            for i in 0..<64 {
-                let x = (Double(i) + 0.5) / 32 - 1
-                let edge = clamp((1 - abs(x) - 0.14 * d * d) * 9) * clamp((1 - d) * 8)
-                let groove = abs((x + 2 + 0.32 * d).truncatingRemainder(dividingBy: 1) - 0.5)
-                let alpha = d > 0.74 ? 0.54 : 0.49 + 0.33 * clamp((0.23 - groove) * 9)
-                for k in 1..<16 {
-                    let index = 4 * (j * width + i + k * 64)
-                    let a = UInt32((255 * edge * alpha * Double(k) / 15).rounded())
-                    pixels[index] = UInt8((color >> 16) * a / 255)
-                    pixels[index + 1] = UInt8(((color >> 8) & 255) * a / 255)
-                    pixels[index + 2] = UInt8((color & 255) * a / 255)
-                    pixels[index + 3] = UInt8(a)
-                }
-            }
-        }
+    private static func material(id: String, deep: UInt32, rim: UInt32, atlas: TirePrintAtlas) -> UnlitMaterial? {
+        let width = TirePrintAtlas.width, height = TirePrintAtlas.height
+        let pixels = atlas.pixels(deep: deep, rim: rim)
+        let name = "Tire prints " + id + " " + atlas.patterns.map(\.rawValue).joined(separator: "-")
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let provider = CGDataProvider(data: Data(pixels) as CFData),
               let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                   bytesPerRow: width * 4, space: space,
                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
-              let texture = try? artTexture(image: image, withName: "Tire prints " + id, options: .init(semantic: .color))
+              let texture = try? artTexture(image: image, withName: name, options: .init(semantic: .color))
         else { return nil }
         var material = UnlitMaterial()
         material.color = .init(tint: .white, texture: .init(texture))

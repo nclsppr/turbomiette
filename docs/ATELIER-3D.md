@@ -1189,6 +1189,23 @@ node scripts/studio3d/inspect.mjs gigi-tread rita-tread malia-tread malia-rim lo
 
 Les essais logiciels sous Linux ne mesurent pas la cadence sur appareil. Vérifier sur Apple le rendu des pneus en rotation, notamment sur tvOS, puis essayer le garage Web avec une manette physique.
 
+### Les maisons des coccinelles et les empreintes des bolides
+
+Dans **Miettes en sous-bois** et **Le grand détour**, une lettre dépasse de la porte de chaque pomme de pin. Les coccinelles gardent leurs antennes et leurs six pattes au sommet. Les [portes et fenêtres](../scripts/studio3d/pinecone_home.py) suivent la courbure du bois. Le cœur et les marguerites rappellent la lettre de l’escargot et le panier. Les [89 écailles](../scripts/studio3d/pinecone.py) partagent leur contour avec leur pointe pour économiser des faces cachées.
+
+Le modèle garde deux matériaux et compte 5 769 triangles sur 5 810. Les deux exports successifs donnent les mêmes fichiers GLB et USDZ à l’octet près. Les [sondes sur le GLB](../web/scripts/check-model-uv.mjs) vérifient la première surface visible devant la lettre, la poignée, le cœur, les carreaux et les six fleurs. Les ajouts restent dans le rayon de 75 mm. La forêt avec ses nouvelles ombres pèse 3 996 869 octets sur le Web. Les 23 vues de référence conservent leurs poses et leurs appels de rendu. Seules trois vues de forêt augmentent de 115 ou 230 triangles selon le nombre de pommes de pin visibles.
+
+```sh
+node scripts/studio3d/inspect.mjs maisonnette logis heurtoir lucarne gardienne
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+- **Neige, sable et terre.** Les [empreintes Web](../web/src/tire-prints.js) et [Apple](../Sources/TurboMiette/RacingVFX.swift) reprennent les briques décalées de Malia et Pampy, les crampons larges de Gigi et les chevrons des six autres bolides. En duel, deux dessins différents se partagent la texture existante. Les deux joueurs gardent chacun leur dessin, même quand les premières traces s’effacent. Le [test Web](../web/scripts/test-contact.mjs) et les [contrôles Apple](../scripts/check-art-pass.swift) vérifient notamment le sens des chevrons. Les limites restent de 48 empreintes au total et de 24 en profil léger Web.
+- **Choix des circuits Web.** Sur une tablette ou une fenêtre presque carrée, les six cartes tiennent sur deux rangées avec leur nom. Le [parcours du garage](../web/scripts/qualify-collection.mjs) vérifie la place du bouton de départ, les cibles de 44 px et la navigation verticale au clavier et à la manette simulée.
+
+Les mesures locales sous Linux ne couvrent ni RealityKit sur appareil, ni la fluidité et les commandes sur Apple TV.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

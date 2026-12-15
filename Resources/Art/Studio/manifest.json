@@ -252,12 +252,12 @@
     "triangles": 23158
   },
   "pinecone.glb": {
-    "web": "650f642b1cb89d7f7c650ae0db04347e7bce50f6449f998bf702e01f5a07a106",
-    "apple": "ef5d082c55073607217535d0929034120bdbffdd4e62a824596a0b99380e3df4",
+    "web": "4211d595199e8d3eacabbd4a5f42b09025701b4252fbcc7e84afed76d58c7697",
+    "apple": "28212f3a0d405acb9dd5be69df059af187e42619c7bec34934ef256b69aff471",
     "pivots": [
       "Body"
     ],
-    "triangles": 5654
+    "triangles": 5769
   },
   "plush.glb": {
     "web": "cfd805549b6e325885eb0069f501379ada990e0c1ea625ec19fe53296dbb20db",
