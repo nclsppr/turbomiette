@@ -379,7 +379,10 @@ public final class RaceEngine {
     private func aiInput(for racer: RacerState) -> RaceInput {
         let style = (campaign != nil || seasonStatus != nil) && !racer.isHuman ? GrandPrixStyle(driverID: racer.driver.id) : nil
         let free = style != nil && hasClearRun(for: racer)
-        let steering = routeSteering(for: racer, style: free ? style : nil)
+        let (steering, lift) = routeControls(for: racer, style: free ? style : nil)
+        let turn = abs(steering)
+        let throttle = turn > 0.85 ? 0.67 : 1.0
+        if lift { return RaceInput(steering: steering, throttle: min(throttle, 0.78)) }
         if seasonStatus != nil && !racer.isHuman {
             let tactics = SeasonTactics(racer: racer, rivals: racers, track: track)
             let ahead = point(onRouteAt: racer.navigationProgress + 240)
@@ -388,8 +391,6 @@ public final class RaceEngine {
             return tactics.input(for: racer, time: roundTime, steering: steering, clear: free,
                                  straightAhead: straight, difficulty: difficulty)
         }
-        let turn = abs(steering)
-        let throttle = turn > 0.85 ? 0.67 : 1.0
         let allowed = !racer.surface.slippery && racer.surface != .ruler
         let boostReady = racer.boostCharge > (racer.isBoosting ? 0.02 : 0.86)
         if let style {
@@ -425,26 +426,30 @@ public final class RaceEngine {
 
     /// Find room alongside traffic on a straight. Use the same road axis
     /// for every neighbour, even while the driver is steering out to pass.
-    private func passingLine(for racer: RacerState, toward target: TMVector) -> TMVector? {
+    private func passingLine(for racer: RacerState, toward target: TMVector, fallback: TMVector) -> (aim: TMVector, lift: Bool) {
         guard !racer.isHuman, racer.speed > 120, !racer.surface.slippery, racer.jumpTime == 0,
-              track.elevation(at: racer.position) == 0 else { return nil }
+              track.elevation(at: racer.position) == 0 else { return (fallback, false) }
         let start = track.route[(racer.checkpoint + track.route.count - 1) % track.route.count]
         let forward = (track.route[racer.checkpoint] - start).normalized
         let side = TMVector(x: -forward.y, y: forward.x)
-        guard abs((target - start).dot(side)) < 15 else { return nil }
+        guard abs((target - start).dot(side)) < 15 else { return (fallback, false) }
 
         // A body is 36–37 wide. Leave a margin to steer on either side.
         let limit = min(54, track.roadWidth / 2 - 22)
         let own = (racer.position - start).dot(side)
-        guard limit >= 40, abs(own) <= limit + 15 else { return nil }
+        guard limit >= 40, abs(own) <= limit + 15 else { return (fallback, false) }
         var lower = -limit, upper = limit
-        for other in racers where other.id != racer.id && !other.isFinished && !other.isFalling && !other.isEliminated {
+        var lift = false
+        for other in racers where other.id != racer.id && !other.isFinished && !other.isEliminated && recoveries[other.id] == nil {
             let delta = other.position - racer.position
             let along = delta.dot(forward), across = delta.dot(side)
             guard (-75...200).contains(along), abs(across) < 110, other.jumpTime == 0,
                   track.elevation(at: other.position) == 0 else { continue }
             if along < 0 && abs(across) < 30 { continue } // Not yet alongside.
-            if along > 75 && other.velocity.dot(forward) > racer.speed { continue }
+            // Inside a length and a half, ease off until there is room to pass.
+            let closing = (racer.velocity - other.velocity).dot(forward) > 0
+            if along > 90 && !closing { continue }
+            if closing && along > 0 && along <= 90 && abs(across) < 40 { lift = true }
             let lane = own + across
             // Choose the wider opening when catching up. Keep the chosen
             // side until the rear bumper is a full length clear.
@@ -454,19 +459,21 @@ public final class RaceEngine {
             if passRight { lower = max(lower, lane + clearance) }
             else { upper = min(upper, lane - clearance) }
         }
-        guard lower <= upper else { return nil }
-        let offset = clamped(racer.aiOffset, lower, upper)
-        guard offset != racer.aiOffset else { return nil }
+        // Boxed in by two neighbours? Stay in lane until one is clear.
+        let offset = lower <= upper ? clamped(racer.aiOffset, lower, upper) : clamped(own, -limit, limit)
+        guard offset != racer.aiOffset else { return (fallback, lift) }
         let aim = target + side * offset
-        return openLine(at: aim) && openLine(at: (racer.position + aim) * 0.5) ? aim : nil
+        let clear = openLine(at: aim) && openLine(at: (racer.position + aim) * 0.5)
+        return (clear ? aim : fallback, lift)
     }
 
-    private func routeSteering(for racer: RacerState, style: GrandPrixStyle?) -> Double {
+    private func routeControls(for racer: RacerState, style: GrandPrixStyle?) -> (steering: Double, lift: Bool) {
         // AI navigation has its own dense itinerary; humans only owe the visible gates.
         let lookahead = max(85, min(160, racer.speed * 0.42))
         let preview = point(onRouteAt: racer.navigationProgress + lookahead)
         let next = track.route[racer.checkpoint]
         var target = racer.position.distance(to: next) > 350 ? next : preview
+        var lift = false
         let routeDirection = (target - racer.position).normalized
         let lateral = TMVector(x: -routeDirection.y, y: routeDirection.x)
         if racer.surface != .ruler && !track.gaps.contains(where: { $0.center.distance(to: racer.position) < 400 }) {
@@ -483,7 +490,7 @@ public final class RaceEngine {
                     if openLine(at: point) { offset = proposed }
                 }
             }
-            target = passingLine(for: racer, toward: preview) ?? (target + lateral * offset)
+            (target, lift) = passingLine(for: racer, toward: preview, fallback: target + lateral * offset)
         }
         // A local detour around cereal/sugar makes the pack lively while preserving its route order.
         for obstacle in track.obstacles where obstacle.size.x < 130 && obstacle.size.y < 130 {
@@ -502,11 +509,12 @@ public final class RaceEngine {
             let start = track.route[0]
             if racer.navigationProgress < gap.center.x + gap.size.x / 2 - start.x {
                 target.y = start.y + (racer.position.y < start.y ? -gridOffset : gridOffset)
+                lift = false
             }
         }
         let delta = target - racer.position
         let desired = atan2(delta.y, delta.x)
-        return clamped(angleDifference(desired, racer.heading) * 2.3, -1, 1)
+        return (clamped(angleDifference(desired, racer.heading) * 2.3, -1, 1), lift)
     }
 
     private func moveRacer(at index: Int, dt: Double, input: RaceInput) -> Bool {

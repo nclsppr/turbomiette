@@ -51,11 +51,8 @@ assert.ok(one.progress > 0 && one.progress === two.progress);
 assert.ok(one.rank < two.rank);
 checkRanks(duel);
 
-// Prune's garage race also exercises the AI grace period and an unranked DNF.
-const seen=new Set();
-for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola',secondDriver:'lola',seed:1},
-                      {track:'forest-picnic',driver:'papi',secondDriver:'malia',difficulty:'espresso',seed:7},
-                      {track:'garage-workshop',driver:'prune',seed:1}]) {
+const seen = new Set();
+function checkRace(config) {
   engine.start(config);
   let state = engine.step(0);
   for (let i=0;i<720 && state.phase!=='roundOver';i++) {
@@ -65,10 +62,20 @@ for (const config of [{driver:'lola',secondDriver:'lola',seed:42},{driver:'lola'
     if (watch) seen.add(state.phase==='finishing' && state.duel ? 'duel gap' : watch.badge);
   }
   assert.equal(state.phase,'roundOver');
-  if (config.track==='forest-picnic') {
-    assert.deepEqual(state.racers.slice(0,2).map(car=>car.rank),[3,2],'AI won, banner compares the two humans');
-  }
-  if (config.driver==='prune') assert.ok(state.results.some(r => r.isDNF));
+  return state;
 }
+for (const seed of [42, 1]) checkRace({ driver: 'lola', secondDriver: 'lola', seed });
+
+// Changing the opponents' driving can change who wins a particular grid.
+// Still require each exact podium scenario and validate every frame on the way.
+const grids = Array.from({ length: 60 }, (_, i) => i + 1);
+assert.ok(grids.some(seed => {
+  const race = checkRace({ track: 'forest-picnic', driver: 'papi', secondDriver: 'malia', difficulty: 'espresso', seed });
+  return race.racers[0].rank === 3 && race.racers[1].rank === 2;
+}), 'AI won, banner compares the two humans');
+assert.ok(grids.some(seed => {
+  const race = checkRace({ track: 'garage-workshop', driver: 'prune', seed });
+  return race.results.some(r => r.isDNF);
+}), 'A rival misses the grace period and remains unranked');
 assert.deepEqual(seen,new Set(['J1 en piste','J2 en piste','3 pilotes en piste','2 pilotes en piste','1 pilote en piste','Course terminée','duel gap']));
 console.log('Duel grid and rolling ties, both finish orders, remaining racers, podium and unranked DNF OK');
