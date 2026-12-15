@@ -315,12 +315,12 @@
     "apple": "b9a36cf7a4912951747959ab19ce9c9c57dbc55db71feeb3737ff18cd3fb83a2"
   },
   "ribbon.glb": {
-    "web": "de6f71514a5557a7576755f6f39b15aa5f6376bc414c4934d0c79bfeb75dba49",
-    "apple": "e40762539c55b5947030085a09792f627245c52996e3dce4d8a27c8ecc687766",
+    "web": "8b0292f911d8b441cf31bb21f9b0a54b93cd7a2fdaebe5c7b5307d1b4bdbc9ac",
+    "apple": "8daf4ef8ba6e92bda3ca28bc16e7a1245d8816ba813ceddfedafbc406364933a",
     "pivots": [
       "Body"
     ],
-    "triangles": 13150
+    "triangles": 12892
   },
   "rita.glb": {
     "web": "945538be1630567142dc770bf62145343e48e47363e296e52b5aea32be8558c0",
@@ -372,12 +372,12 @@
     "apple": "e178dd02b90506c66767681f03424bc8bac1ef544ca5f35b27d89ea93b23721b"
   },
   "square.glb": {
-    "web": "216c08712a50d42cd4b64901e404e8809118ac1dbe90658f5b64e8b65d30e845",
-    "apple": "1c617ba6e1b15f4151a74ed896892dae12fbd0250c1bfa343515d436fe05f79b",
+    "web": "585c579578115218f03143fe51e35c519def88ca68b85c5ee966dac962227fd9",
+    "apple": "009aafe9f5d54b77b79da74cdb15f45e1238f88c2f6453849e6cc8e8dd99f4ea",
     "pivots": [
       "Body"
     ],
-    "triangles": 13780
+    "triangles": 13684
   },
   "tartine.glb": {
     "web": "dc225d5815ba2801e79239fe59d87a328222eb2fd697e11617ede459d8aabe83",

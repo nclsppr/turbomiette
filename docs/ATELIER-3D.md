@@ -1135,6 +1135,22 @@ En local, deux exports successifs donnent les mêmes octets. Les huit habitacles
 
 Dans le [garage Web](../web/src/showroom.js), deux demandes successives à angle et taille de rendu identiques réutilisent la même image. Le [contrôle mémoire](../web/scripts/qualify-showroom-memory.mjs) vérifie quatre rendus pour sept demandes. Sur Apple, la valeur accessible donne la vue et l’angle à la fin du tour automatique. Elle reste silencieuse entre les deux extrémités du tour. Contrôler la restitution avec VoiceOver et le cadrage RealityKit sur iPhone, iPad et Apple TV.
 
+### Les peluches des cadeaux, les traces au sol et le choix des spéciales
+
+Dans **Mon beau dérapage** et **Étoile polaire**, le renard à écharpe turquoise et le petit manchot coiffé d’un bonnet sortent du papier cadeau. Les quatre faces conservent leurs motifs. Les [deux peluches](../scripts/studio3d/parcel_toys.py) occupent le coin des couvercles où se trouvaient les découpes plates. Les visages se tournent vers la piste et se relèvent pour la vue aérienne. Les boucles du ruban restent le point le plus haut de chaque paquet.
+
+Les bords en relief du papier utilisent un seul biseau et les petits rubans gardent des angles arrondis avec moins de sommets. Les deux exports Blender successifs donnent les mêmes GLB et USDZ, validés par glTF Validator et OpenUSD. Chaque paquet conserve trois lots de matériaux.
+
+| Cadeau | Triangles avant | Triangles après | GLB en octets | USDZ en octets |
+| --- | ---: | ---: | ---: | ---: |
+| Renard | 13 150 | 12 892 | 80 508 | 307 468 |
+| Manchot | 13 780 | 13 684 | 87 028 | 327 733 |
+
+Le [test des décors](../web/scripts/test-room-details.mjs) mesure l’encombrement des fichiers compressés et vise les yeux, les oreilles, le museau, le bec et le pompon. Pour revoir les cinq cadrages, lancer `node scripts/studio3d/inspect.mjs pelucheRenard pelucheManchot lutin floconBleu cadeaux`. Le chargement Web du jardin, textures et éclairage compris, passe de 3 713 861 à 3 711 793 octets.
+
+- **Contacts.** En quittant la neige pour la glace, les dernières empreintes pouvaient disparaître puis foncer à nouveau. La distance jusqu’à la prochaine empreinte et l’effacement des anciennes sont désormais distincts sur [Apple](../Sources/TurboMiette/RacingVFX.swift) et sur [le Web](../web/src/tire-prints.js). Le test suit chaque roue séparément, y compris quand le budget Web remonte. La trajectoire et l’adhérence ne changent pas.
+- **Garage Web.** La loupe attend le catalogue pour ouvrir la bonne illustration. Le bouton « 3 spéciales » garde le focus. Le titre, les tours et la consigne sont regroupés pour la lecture vocale. Au retour, la légende signale la reprise du duel. Les contrôles locaux portent sur les arbres d’accessibilité français et anglais sous Chromium et WebKit Linux. La restitution vocale réelle et le rendu des peluches sur les appareils Apple, dont Apple TV, restent à confirmer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

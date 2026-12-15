@@ -125,6 +125,8 @@ const views = {
   baron: {driver:'baron', eye:[1.32,.52,-.72], target:[0,.161,0], fov:22.8},
   prune: {driver:'prune', eye:[1.32,.52,-.72], target:[0,.161,0], fov:22.8},
   cadeaux: {track:garden, eye:[10.4,5.6,-2.3], target:[9,.94,-10.7], fov:37},
+  pelucheRenard: {track:garden,eye:[10.6,2.93,-9.01],target:[10.73,1.91,-10.56],fov:34},
+  pelucheManchot: {track:garden,eye:[5.47,1.88,-8.45],target:[5.42,1.20,-9.56],fov:33},
   pomme: {track:'forest-picnic', eye:[24.6,2.4,-8.7], target:[22.24,.62,-11.2], fov:33},
   picnic: {track:'forest-picnic', eye:[19,5.6,-4.9], target:[14.4,1.58,-10.8], fov:34},
   sandbox: {track:'sandbox-square', eye:[15.7,7.3,4.5], target:[12.9,1.1,-9.4], fov:35.5},
