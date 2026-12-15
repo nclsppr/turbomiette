@@ -344,12 +344,12 @@
     "apple": "639b86481ede885c39495291754117dd2d19480dda4417f0aa352b7e05fccc8b"
   },
   "sandbox.glb": {
-    "web": "4cdfe54a944512ece2491afbf1cf22ddbc7cab868eb3319a1f28709171284c25",
-    "apple": "6c6b778b89c1c9f03c6a6f5da7e215ee04100d10064992dafa5f8597c855b2aa",
+    "web": "08909b6573cf23aa0b77ae3a318a6ba473b0590543c7f37b782585a3d583988c",
+    "apple": "743e40269feed9b9a014c078b7e01a1a70de32d638f9b88ebb3e2a531cbedecc",
     "pivots": [
       "Body"
     ],
-    "triangles": 23582
+    "triangles": 23562
   },
   "skates.glb": {
     "web": "bd577b6de3beb16733c9083dde7489ee11b24d8101ec8f40e32db943d4682ce2",

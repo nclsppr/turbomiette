@@ -211,24 +211,74 @@ for s in (-1,1):
         folded(cream if end<0 else fold,
                [boat(52*end,0,12),boat(0,s*24,7),boat(0,0,91)])
 
-# The rake's wood is turned between a soft red end cap and the moulded ferrule.
+# Turn the wooden shaft between two moulded collars. The painted grain
+# follows the exposed length. Both ends disappear into the collars.
 R = Vector((670,-460,0))
 grip = R+Z*18
-scene.lathe(wood,grip,[(0,-198),(10,-198),(14,-194),(15,-184),(15,-168),
-                      (13,-138),(12,-114),(12,61),(14,87),(14,113),(0,113)],20,X,paint=[(4,8,2)])
-for i,t in enumerate(angles(7)):
+scene.lathe(wood,grip,[(14,-81),(13,-63),(12,-45),(12,61),(14,87)],20,X,paint=[(0,4,2)])
+# Slim streaks rest on individual facets instead of separate cylinders.
+for i in range(7):
+    t = (3*i+.5)*pi/10
+    normal = Y*cos(t)+Z*sin(t)
+    across = X.cross(normal)
     path = []
-    for j in range(6):
-        x = -155+j*44
-        a = t+.035*cos(i*4+j*.83)
-        r = 12.02+max(0,-114-x)*.065
-        path.append(grip+Vector((x,r*cos(a),r*sin(a))))
-    scene.cord(grain if i%2 else 0xFFD689,path,.43,4,Y)
-scene.lathe(red,grip,[(0,-200),(12,-200),(16,-196),(16,-177),(15,-173),(0,-173)],18,X)
-scene.lathe(red,grip,[(0,83),(15,83),(17,85),(17,92),(16,94),(16,111),
-                     (18,119),(0,120)],18,X)
-for dx in (-181,-176,95,101,107):
-    scene.cord(sun if dx<0 else cherry,ring(grip+dx*X,Y*16,Z*16,16),.96,4,X,True)
+    for j,(x,r) in enumerate(((-74,13.61),(-63,13),(-45,12),(8,12),(61,12),(85,13.85))):
+        c = grip+X*x+normal*(r*cos(pi/20)+.08)+across*(.5*cos(4*i+j))
+        path.append((c-across*.38,c+across*.38))
+    for (a,b),(c,d) in zip(path,path[1:]):
+        scene.tile(grain if i%2 else 0xFFD689,[a,b,d,c])
+
+for side,start,tip in ((-1,68,5),(1,83,16)):
+    collar = grip+X*(start*side)
+    scene.lathe(red,collar,[(13,0),(16,0),(17,2),(16,21),(tip,32)],14,side*X)
+    for d in (7,16):
+        scene.lathe(sun if side<0 else cherry,collar,[(15,d-2.3),(17.8,d),(15,d+2.3)],14,side*X)
+
+# A little sea turtle swims towards the pail. The domed grip and its
+# four paddles fit inside the width of the tines, even at full stretch.
+shell = R-X*130
+for sign in (-1,1):
+    for direction in (-1,1):
+        sections = []
+        for y,sweep,z,width,h in ((13,0,12,7,5),(25,2,10,10,6),(36,9,6,7,4),
+                                  (43,18,4,4,2.7),(46,22,4,0,0)):
+            c = shell+X*(direction*(17+sweep))+Y*(y*sign)+Z*z
+            sections.append(ring(c,-sign*X*width,Z*h,7) if width else [c])
+        scene.loft(aqua,sections)
+
+# Join the raised scutes along a honey-coloured seam. The outer ring
+# sits over a contrasting cream belly.
+def oval(w,d,z):
+    return ring(shell+Z*z,X*w,Y*d,16)
+
+
+scene.loft(mint,[[shell],oval(23,17,0),oval(34,24,6),oval(36,25,11)])
+scene.loft(white,[oval(36,25,11),oval(39,28,14),oval(38,27,17),oval(35,25,18)])
+scene.loft(yolk,[oval(35,25,18),oval(17,12,29),[shell+Z*34]])
+for t in angles(6):
+    panel = [shell+Vector((a*cos(t+i),b*sin(t+i),z)) for i,a,b,z in
+             ((-.46,16,11,30),(-.48,29,20,23),(0,35,24,18),(.48,29,20,23),(.46,16,11,30))]
+    peak = shell+Vector((26*cos(t),18*sin(t),29))
+    scene.loft(sun,[[p-Z*4 for p in panel],panel,[peak]])
+scene.loft(sun,[ring(shell+Z*28,X*15,Y*10,6),ring(shell+Z*34,X*12,Y*8,6),[shell+Z*35]])
+heart = [(0,-3),(-2,-5),(-5,-4),(-6,-1),(-5,2),(0,6),(5,2),(6,-1),(5,-4),(2,-5)]
+scene.loft(red,[[shell+Vector((-x,-y,z)) for x,y in reversed(heart)] for z in (33,35.5)]
+           + [[shell+Z*36]])
+
+head = grip-X*178
+scene.bead(aqua,head,(21,21,16),18,8)
+for sign in (-1,1):
+    n = Vector((-.62,.57*sign,.54)).normalized()
+    eye_pos = head+Vector((-12,11*sign,9))
+    scene.lathe(ink,eye_pos,[(4.2,-1),(4.3,1.5),(3,2.8),(0,3.4)],9,n)
+    scene.bead(white,eye_pos+n*2.9+Z*1.4,(1.45,1.45,1),6,3,n)
+    scene.bead(blush,head+Vector((-13,sign*16,2.6)),(1.8,3.2,1.3),8,3,Vector((-.62,.76*sign,.2)))
+smile = []
+for i in range(-3,4):
+    t,a = i*.098,.15+.018*i*i
+    smile.append(head+Vector((-20.95*cos(t)*cos(a),21*sin(t)*cos(a),16*sin(a))))
+scene.cord(ink,smile,1.1,5,X)
+
 
 def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2, embedded=0):
     u = X*cos(angle)+Y*sin(angle)
@@ -249,15 +299,15 @@ def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2, e
         for i in range(len(rim)):
             a,b = length[i]/length[-1],length[i+1]/length[-1]
             chart[len(faces)+2*len(rim)+i] = [(a,1),(b,1),(b,0),(a,0)]
-    # Merlons start inside the parapet, below the visible sand. Omit
-    # the buried end cap and lower bevel, keep the bevel on the crown.
+    # Merlons and the fish plaque sit inside their supports. Omit the
+    # buried end cap and lower bevel, keep the bevel on the crown.
     if embedded:
         rings=[[p-(edge+embedded)*Z for p in rings[2]],*rings[3:]]
     scene.loft(mat,rings+[[center+height*Z]])
 
 
 block(red,R+X*126,34,95,32,8,edge=3)
-block(cherry,R+X*126+Z*30,19,78,3,6,edge=1)
+block(cherry,R+X*126+Z*30,19,78,3,6,edge=1,embedded=1)
 # A striped fish swims along the moulded grip. Slice the body across
 # the stripe boundaries so no painted band floats above the surface.
 fish = R+X*126+Z*32
@@ -273,7 +323,7 @@ for x,y,r in ((-2,23,2.4),(2,29,1.9),(-2,34,1.45)):
 
 for i in range(6):
     y = (i-2.5)*15
-    profile = [(134,17,0,0),(137,17,5,8),(147,18,5,7),(163,18,5,6),
+    profile = [(137,17,5,8),(147,18,5,7),(163,18,5,6),
                (179,15,5,6),(192,10,5,6),(197,6,5,5),(199,5,4,4),(200,5,0,0)]
     scene.loft(red,[ring(R+X*x+Y*y+Z*z,Y*w,Z*h,8) if w else [R+X*x+Y*y+Z*z]
                     for x,z,w,h in profile])
