@@ -390,6 +390,23 @@ try {
   assert.equal(await focusedCourse(),'sandbox-square');
   await pressPad(0);
   assert.equal(await decodedSource(poster),artwork('sandbox-square'));
+  // A tablet or split view can be taller than a phone but too short
+  // for the old 800px breakpoint. Keep all six cards easy to identify.
+  for (const [width,height] of [[701,601],[720,720],[844,601],[920,690],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await tracks.locator('button').evaluateAll(buttons=>buttons.every(button=>{
+      const box=button.getBoundingClientRect(), label=button.querySelector('span');
+      return box.width>=44 && box.height>=44 && (innerWidth*3>innerHeight*4 ||
+        (label.offsetWidth>0 && label.scrollWidth<=label.clientWidth+1));
+    })),'Tiny or unlabelled circuit at '+width+'×'+height);
+    assert.ok(await page.locator('#go').evaluate(button=>
+      button.getBoundingClientRect().bottom+scrollY+6<=innerHeight),'Start outline off screen at '+width+'×'+height);
+  }
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await focusedCourse(),'breakfast');
+  await pressPad(13);
+  assert.equal(await focusedCourse(),'sandbox-square');
+  await checkPointer(tracks,'sandbox-square');
   await page.setViewportSize({width:1366,height:850}); // Now just one row.
   await page.keyboard.press('ArrowLeft');
   assert.equal(await focusedCourse(),'garage-workshop');
