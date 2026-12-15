@@ -182,7 +182,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #duel-option { color:#173db2; background:#e2ebff; padding:0 10px; border-radius:9px; }
 #duel-option:has(:checked) { color:white; background:#15359f; }
 #race-options { margin:auto 0 9px; }
-#race-options :is(summary,select,button) { scroll-margin-block:8px; }
+#race-options :is(summary,select,button), .bindings summary { scroll-margin-block:8px; }
 #race-options summary { padding:10px 0; color:#173db2; font-weight:800; cursor:pointer; }
 #race-options select { margin-top:4px; }
 #garage #duel-setup .selects label { color:#fff; }
