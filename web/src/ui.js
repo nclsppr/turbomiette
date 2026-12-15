@@ -538,12 +538,16 @@ function finish(s) {
   }
   if (!trial && !free && !chapter && s.mode!=='special' && s.standings.length) {
     const heading = document.createElement('h3');
+    heading.id = 'cup-heading';
     heading.textContent = 'Classement général';
     content.push(heading);
     if (s.phase === 'finished' && s.winnerID) {
       content.push(paragraph(entrantName(s,s.winnerID) + (s.mode==='season'?' remporte la Coupe des flocons.':cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
-    content.push(leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : ''))));
+    const standings = leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : '')));
+    standings.tabIndex = 0;
+    standings.setAttribute('aria-labelledby',heading.id);
+    content.push(standings);
   }
   const title = s.mode==='special' ? 'Épreuve spéciale' : s.mode==='season'?
     (canContinue?'Saison · '+s.round+'/'+catalog.season.stages.length:catalog.season.title) : chapter ? 'Grand Prix' : trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
