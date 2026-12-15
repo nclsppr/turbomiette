@@ -31,20 +31,34 @@ function badge(ctx, x, y, number, active, passed) {
 // A fixed notch in the active line shows the legal direction, even in a
 // monochrome view. Use a real segment tangent, never a chord across a bend.
 function chevron(ctx, leg, gates) {
-  let best=0, mark;
-  for (let i=1;i<leg.length;i++) {
-    const [x,y]=leg[i-1], [u,v]=leg[i], cx=(x+u)/2, cy=(y+v)/2;
+  // The finish halo reaches 20 units. Leave 14 for the outlined notch
+  // and one clear. Keep the original midpoint wherever it fits.
+  let best=35*35, mark;
+  function consider(a,b,t) {
+    const dx=b[0]-a[0], dy=b[1]-a[1];
+    const cx=a[0]+t*dx, cy=a[1]+t*dy;
     let gap=Infinity;
-    for (const [gx,gy] of gates) gap=Math.min(gap,Math.hypot(cx-gx,cy-gy));
-    if (gap>best) {
+    for (const [gx,gy] of gates) gap=Math.min(gap,(cx-gx)**2+(cy-gy)**2);
+    if (gap>=best) {
       best=gap;
-      mark={cx,cy,dx:u-x,dy:v-y};
+      mark={cx,cy,dx,dy};
     }
   }
-  // Allow 20 for the finish halo, 14 for the outlined notch and 1 clear.
-  if (best<35) return;
+  for (let i=1;i<leg.length;i++) {
+    const a=leg[i-1], b=leg[i];
+    if (Math.hypot(b[0]-a[0],b[1]-a[1])>=12) consider(a,b,.5);
+  }
+  if (!mark) {
+    // Try the shoulders of each straight on the handful of crowded legs.
+    // The tip and tail extend four units. Keep both inside the segment.
+    for (let i=1;i<leg.length;i++) {
+      const a=leg[i-1], b=leg[i], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if (length<12) continue;
+      for (let d=5;d<=length-5;d++) consider(a,b,d/length);
+    }
+  }
+  if (!mark) return;
   const {cx,cy,dx,dy}=mark, length=Math.hypot(dx,dy);
-  if (length<12) return;
   const fx=4*dx/length, fy=4*dy/length;
   ctx.beginPath();
   ctx.moveTo(cx-fx+2*fy,cy-fy-2*fx);
@@ -102,7 +116,7 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point;
+  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point, gates, rivalArea;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     const hidden=!visible || !circuit?.route?.length;
@@ -114,21 +128,36 @@ export function makeMinimap(canvas, catalog) {
     // final lap. Don't send a finished driver back to the first gate.
     const next=player.finished ? count+1 : player.eliminated ? -1 : state.nextGate ? state.nextGate-1 : count;
     const step=gateStep(player), direction=!free && !player.missedCheckpoint && step==='route';
-    const changed=circuit!==cachedCourse || free!==cachedFree || next!==cachedTarget;
+    const layoutChanged=circuit!==cachedCourse || free!==cachedFree;
+    const changed=layoutChanged || next!==cachedTarget;
     if (changed || step!==cachedStep) {
       // The live gate cue owns announcements. Describe this image on focus
       // without notifying assistive technology on every animation frame.
       cachedStep=step;
       canvas.setAttribute('aria-label','Mini-carte · '+gateMessage(player,step));
     }
-    if (changed || direction!==cachedDirection) {
-      cachedCourse=circuit; cachedFree=free; cachedTarget=next; cachedDirection=direction;
+    if (layoutChanged) {
+      cachedCourse=circuit; cachedFree=free;
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];
       const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
       const west=Math.min(...xs), east=Math.max(...xs), south=Math.min(...ys), north=Math.max(...ys);
       const scale=Math.min((size-2*pad)/Math.max(east-west,1),(canvas.height-2*pad)/Math.max(north-south,1));
       point=({x,y})=>[(x-(east+west)*.5)*scale+size*.5,((north+south)*.5-y)*scale+canvas.height*.5];
-      const gates=[...circuit.checkpoints,circuit.finish].map(point);
+      gates=[...circuit.checkpoints,circuit.finish].map(point);
+      // A competitor may cross the target before the player. Let dots
+      // travel behind the numbers and the flag, above the route itself.
+      rivalArea=new Path2D();
+      rivalArea.rect(0,0,size,canvas.height);
+      for (let i=0;i<count;i++) {
+        const [x,y]=gates[i];
+        rivalArea.moveTo(x+12,y);
+        rivalArea.arc(x,y,12,0,2*Math.PI);
+      }
+      const [x,y]=gates[count];
+      rivalArea.rect(x-11,y-8.5,22,17);
+    }
+    if (changed || direction!==cachedDirection) {
+      cachedTarget=next; cachedDirection=direction;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
       if (!free) {
@@ -151,20 +180,26 @@ export function makeMinimap(canvas, catalog) {
       badge(bg,...gates[count],0,next===count,false);
     }
     ctx.clearRect(0,0,size,canvas.height);ctx.drawImage(backdrop,0,0);
-    // Draw the player's cyan arrow last even in a crowded start.
-    for (let i=state.racers.length-1;i>=0;i--) {
-      const r=state.racers[i];
-      if(r.eliminated)continue;
-      // A shortcut can go beyond the route bounds. Keep the map fixed
-      // and pin only the marker, preserving the driver's actual heading.
+    if (state.racers.length>1) {
       ctx.save();
-      placeMarker(ctx,point(r),i===0,size,canvas.height);
-      if(i===0) playerMarker(ctx,r.heading,step);
-      else {
+      ctx.clip(rivalArea,'evenodd');
+      for (let i=state.racers.length-1;i>0;i--) {
+        const r=state.racers[i];
+        if (r.eliminated) continue;
+        ctx.save();
+        placeMarker(ctx,point(r),false,size,canvas.height);
         ctx.beginPath();
         ctx.arc(0,0,5,0,Math.PI*2);
         ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+        ctx.restore();
       }
+      ctx.restore();
+    }
+    // The player's own arrow and rescue symbols always take priority.
+    if (!player.eliminated) {
+      ctx.save();
+      placeMarker(ctx,point(player),true,size,canvas.height);
+      playerMarker(ctx,player.heading,step);
       ctx.restore();
     }
   };

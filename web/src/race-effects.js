@@ -117,10 +117,38 @@ function duelHeading(scene,i) {
   };
 }
 
-function humanMarker(scene,i,duel) {
-  const ring = new T.Mesh(new T.RingGeometry(.29,.317,40),new T.MeshBasicMaterial({
-    color:colors[i], depthTest:false, depthWrite:false, transparent:true, opacity:.84, toneMapped:false
+// Fold a short nose into the existing annulus. Its centre stays open over
+// the driver, and both edges carry ink even on the snow or the ice.
+function soloRing() {
+  const sides=40, geometry=new T.RingGeometry(.302,.386,sides);
+  const {position,uv}=geometry.attributes;
+  for(let i=0;i<=sides;i++) {
+    const outer=i+sides+1, steps=Math.min(i,sides-i);
+    if(steps<2) {
+      const angle=i*2*Math.PI/sides, radius=steps===0 ? .532 : .443;
+      position.setXY(outer,radius*Math.cos(angle),radius*Math.sin(angle));
+    }
+    uv.setXY(i,0,.5);
+    uv.setXY(outer,1,.5);
+  }
+  // One radial strip, independent of screen size. No extra mesh or redraw
+  // when steering, and the same unlit colours as the two-player markers.
+  const edge=[16,23,45,255], aqua=[98,245,242,255];
+  const map=new T.DataTexture(new Uint8Array([edge,aqua,aqua,aqua,aqua,edge,edge,edge].flat()),8,1);
+  map.colorSpace=T.SRGBColorSpace;
+  map.magFilter=map.minFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  const ring=new T.Mesh(geometry,new T.MeshBasicMaterial({
+    map, depthTest:false, depthWrite:false, transparent:true, toneMapped:false
   }));
+  ring.name='Solo heading';
+  return ring;
+}
+
+function humanMarker(scene,i,duel) {
+  const ring = duel ? new T.Mesh(new T.RingGeometry(.29,.317,40),new T.MeshBasicMaterial({
+    color:colors[i], depthTest:false, depthWrite:false, transparent:true, opacity:.84, toneMapped:false
+  })) : soloRing();
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 8; scene.add(ring);
   const label = duel && duelTag(scene,i);
   const heading = duel && duelHeading(scene,i);
@@ -129,21 +157,25 @@ function humanMarker(scene,i,duel) {
   return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
     if(!state.paused || reduced)sparks(p,dt,!!(bits & 16),reduced);
-    ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated && !p.rescueMark;
+    ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated &&
+      !p.rescueMark && !p.finished && (duel || !(p.recovery>0));
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
-    if (label) {
+    if (!duel && ring.visible) {
+      ring.rotation.z=p.heading;
+      // Aim for a 16 px radius on compact screens, bounded near a pack.
+      ring.scale.setScalar(Math.min(1.4,Math.max(1,43*state.camera.height/viewport)));
+    } else if (label) {
       label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1));
       const span = overview?.duelSpan || state.camera.height;
       const px = span / viewport;
       const tag = label.sprite;
-      tag.visible = ring.visible && !p.finished;
+      tag.visible = ring.visible;
       tag.scale.set(px*46,px*32,1);
       const other = state.racers[1-i];
       // Stack vertically for a side-by-side pass. Keep each label at the car's x.
       const dy = (other.y-p.y)/100*ground + (other.height-p.height)*lift;
       const dx = (other.x-p.x)/100;
       const paired = !other.finished && !other.eliminated && !other.falling && !other.rescueMark;
-      ring.visible = tag.visible;
       const reach = heading(ring,p,px,paired ? Math.hypot(dx,dy)/px : Infinity);
       const gap = Math.max(.31+px*18, (reach+18)*px/ground);
       const close = paired && Math.abs(dx) < 51*px && Math.abs(dy) < 2*gap*ground + 34*px;
