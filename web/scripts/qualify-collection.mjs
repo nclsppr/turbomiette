@@ -448,6 +448,18 @@ try {
   await page.locator('#enlarge-circuit').focus();
   await pressPad(13);
   assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
+  // Opening the chapter inserts its three objectives above Start. Keep
+  // the entire gamepad outline visible when the dialog closes.
+  await page.setViewportSize({width:560,height:320});
+  await page.locator('#profile-button').focus();
+  await pressPad(0);
+  await page.locator('.gp-courses button').last().focus();
+  await pressPad(0);
+  await padFocus('#go');
+  assert.ok(await page.locator('#go').evaluate(el=>el.getBoundingClientRect().bottom+7<=innerHeight));
+  assert.equal(await page.inputValue('#mode'),'grandPrix');
+  assert.equal(await tracks.locator('[aria-pressed=true]').getAttribute('data-id'),engine.catalog.grandPrix.at(-1).trackID);
+  await page.setViewportSize({width:1366,height:850});
   await page.selectOption('#mode',modeBefore);
   await page.evaluate(()=>{delete navigator.getGamepads;});
   await driverButton(selectedDriver).click();
@@ -547,6 +559,17 @@ try {
   for(const lang of ['fr','en']) {
     if(lang==='en')await page.locator('#language').click();
     await page.setViewportSize({width:320,height:480});
+    await page.locator('#profile-button').press('Enter');
+    const chapterButtons=page.locator('.gp-courses button');
+    for (const [index,chapter] of engine.catalog.grandPrix.entries()) {
+      const card=chapterButtons.nth(index);
+      const printed=await card.locator('span').innerText();
+      const score=lang==='fr'?'0 étoiles sur 3':'0 stars out of 3';
+      assert.equal(await card.getAttribute('aria-label'),printed+' · '+tr(chapter.title,lang)+' · '+score);
+    }
+    await chapterButtons.first().press('Enter');
+    assert.ok(await page.locator('#go').evaluate(el=>el===document.activeElement &&
+      el.getBoundingClientRect().bottom+6<=innerHeight),'Chapter start is out of view in '+lang);
     for(const mode of ['championship','houseCup','promenadeCup','timeTrial','freeLaps']){
       await page.selectOption('#mode',mode);
       await checkCompactStart();
