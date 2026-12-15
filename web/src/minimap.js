@@ -30,10 +30,10 @@ function badge(ctx, x, y, number, active, passed) {
 
 // A fixed notch in the active line shows the legal direction, even in a
 // monochrome view. Use a real segment tangent, never a chord across a bend.
-function chevron(ctx, leg, gates) {
+function chevron(ctx, leg, gates, active) {
   // The finish halo reaches 20 units. Leave 14 for the outlined notch
   // and one clear. Keep the original midpoint wherever it fits.
-  let best=35*35, mark;
+  let best=35*35, mark, tight, scale=1;
   function consider(a,b,t) {
     const dx=b[0]-a[0], dy=b[1]-a[1];
     const cx=a[0]+t*dx, cy=a[1]+t*dy;
@@ -42,6 +42,23 @@ function chevron(ctx, leg, gates) {
     if (gap>=best) {
       best=gap;
       mark={cx,cy,dx,dy};
+    } else if (!mark) {
+      // On a crowded leg, project the tip and wings toward each badge.
+      // Reserve the outline (5) and one clear unit, as in MinimapFrame.
+      const length=Math.hypot(dx,dy);
+      let required=0;
+      for (const [i,[gx,gy]] of gates.entries()) {
+        const x=gx-cx, y=gy-cy, distance=Math.hypot(x,y);
+        if (!distance) return;
+        const tip=4*(x*dx+y*dy)/(length*distance);
+        const wing=8*Math.abs(x*dy-y*dx)/(length*distance)-tip;
+        const radius=(i===gates.length-1?12.5:11)+(i===active?7.5:2);
+        required=Math.max(required,(radius+6+Math.max(tip,wing))/distance);
+      }
+      if (required<=scale) {
+        scale=required;
+        tight={cx,cy,dx,dy};
+      }
     }
   }
   for (let i=1;i<leg.length;i++) {
@@ -57,6 +74,7 @@ function chevron(ctx, leg, gates) {
       for (let d=5;d<=length-5;d++) consider(a,b,d/length);
     }
   }
+  mark ??= tight;
   if (!mark) return;
   const {cx,cy,dx,dy}=mark, length=Math.hypot(dx,dy);
   const fx=4*dx/length, fy=4*dy/length;
@@ -172,7 +190,7 @@ export function makeMinimap(canvas, catalog) {
           leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
           bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
           bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
-          if (direction) chevron(bg,leg,gates);
+          if (direction) chevron(bg,leg,gates,next);
         }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';

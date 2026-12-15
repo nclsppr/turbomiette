@@ -67,17 +67,22 @@ final class MinimapTests: XCTestCase {
                             (a + (b - a).normalized * distance).distance(to: center) < 1e-7 &&
                             (b - a).normalized.dot(axis.normalized) > 0.999999
                     }, key)
-                    for gate in gates {
-                        XCTAssertGreaterThanOrEqual(center.distance(to: gate), 35 * view.unit, track.artworkID)
+                    // Measure the actual distance to each of the two strokes,
+                    // independently of the projected extents used to place them.
+                    for (i, gate) in gates.enumerated() {
+                        let radius = (i == gates.count - 1 ? 12.5 : 11) + (i == index ? 7.5 : 2)
+                        for end in [mark.left, mark.right] {
+                            let line = end - mark.tip
+                            let t = min(1, max(0, (gate - mark.tip).dot(line) / line.lengthSquared))
+                            let nearest = mark.tip + line * t
+                            XCTAssertGreaterThanOrEqual(nearest.distance(to: gate), (radius + 6) * view.unit - 1e-7, key)
+                        }
                     }
                 }
             }
-            // Match the four short legs on the Web. The 8 pt minimum font
-            // leaves less route space on the compact phone.
-            var expected: Set<String> = ["breakfast:3", "unicorn-bedroom:1", "garage-workshop:2", "garage-workshop:3"]
-            if width == 100 {
-                expected.formUnion(["unicorn-bedroom:0", "seau-express:2", "grand-detour:0", "etoile-polaire:3"])
-            }
+            var expected: Set<String> = ["breakfast:3", "unicorn-bedroom:1", "garage-workshop:3"]
+            if width == 100 { expected.insert("garage-workshop:2") }
+            if width == 210 { expected.remove("breakfast:3") }
             XCTAssertEqual(hidden, expected, "\(width) × \(height)")
         }
     }

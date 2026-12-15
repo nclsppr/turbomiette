@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { bakePaint } from './studio-models.js';
-import { alignClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
+import { alignClassicCards, installClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
 import { archColours as palette } from './gate-palette.js';
 
 const ink=0x323441, white=0xf4fbff;
@@ -236,7 +236,9 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
   const changes = circuit && circuit!==original;
   if (!changes) {
     tintClassicArrows(model,original?.id);
-    alignClassicCards(model,original?.cardMoves);
+    if (!installClassicCards(scene,model,original?.cardPrint,light)) {
+      alignClassicCards(model,original?.cardMoves);
+    }
     if (!profile.outdoor) stripeIndoorFinish(model,original?.gateGeometry?.[3]);
   }
   const markers=[];

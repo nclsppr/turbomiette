@@ -287,6 +287,39 @@ public struct RaceCard: Sendable {
         [local(-0.061, -0.046), local(0.061, -0.046), local(0.061, 0.046), local(-0.061, 0.046)]
     }
 
+    /// Four pieces of a paper stencil in millimetres. Leave the vein and
+    /// scallop grooves unprinted so they read without a second ink or texture.
+    /// Counterclockwise corners in Core give upward faces in the Y-up scene.
+    public func forEachOutdoorPrint(on track: BreakfastTrack, _ emit: ([SIMD3<Float>]) -> Void) {
+        guard !seasonal else { return }
+        func cut(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>, _ d: SIMD2<Double>) {
+            emit([a, b, c, d].map {
+                track.decorationVertex(local($0.x / 1000, $0.y / 1000), lift: 0.45)
+            })
+        }
+        switch track.id {
+        case "sandbox-square":
+            // A fluted shell, fanning out from its hinge.
+            cut([-15,-29], [-9,-29], [-24,22], [-42,10])
+            cut([-7,-29], [-1,-29], [-3,36], [-20,32])
+            cut([1,-29], [7,-29], [20,32], [3,36])
+            cut([9,-29], [15,-29], [42,10], [24,22])
+        case "forest-picnic":
+            // An asymmetric leaf with a tapering vein from stem to tip.
+            cut([-36,-22], [0,5], [-13,28], [-31,16])
+            cut([0,5], [38,28], [11,35], [-13,28])
+            cut([-36,-22], [-10,-33], [13,-26], [3,-2])
+            cut([3,-2], [13,-26], [31,-8], [38,28])
+        case "christmas-garden":
+            // Three stepped boughs and a short trunk on the snow.
+            cut([-25,9], [25,9], [2,38], [-2,38])
+            cut([-32,-7], [32,-7], [15,9], [-15,9])
+            cut([-40,-24], [40,-24], [21,-7], [-21,-7])
+            cut([-7,-37], [7,-37], [7,-24], [-7,-24])
+        default: break
+        }
+    }
+
     public func forEachPatch(_ emit: ([TMVector], CardLayer) -> Void) {
         emit(corners, .paper)
         for x in [-0.063, 0.050] {

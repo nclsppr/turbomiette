@@ -242,6 +242,47 @@ final class RouteTapeTests: XCTestCase {
         XCTAssertEqual(total, 38)
     }
 
+    func testOutdoorStencilsStayOnTheirOwnPaperAndOffTheTabs() {
+        let counts = ["sandbox-square": 6, "forest-picnic": 5, "christmas-garden": 8]
+        var silhouettes = Set<[Int]>()
+        for track in BreakfastTrack.allCircuits + stages {
+            var cards = 0
+            let classic = track.specialStageID == nil
+            let expected = classic ? counts[track.id, default: 0] : 0
+            track.forEachRaceCard { card in
+                let center = card.local(0, 0)
+                let along = (card.local(0.001, 0) - center).normalized
+                let across = (card.local(0, 0.001) - center).normalized
+                var outline = [Int]()
+                var area: Float = 0
+                card.forEachOutdoorPrint(on: track) { quad in
+                    XCTAssertEqual(quad.count, 4)
+                    for (i, point) in quad.enumerated() {
+                        let v = TMVector(x: Double(point.x) * 100, y: -Double(point.z) * 100) - center
+                        let x = HouseholdScale.meters(core: v.dot(along)) * 1000
+                        let y = HouseholdScale.meters(core: v.dot(across)) * 1000
+                        XCTAssertLessThan(abs(x), 46) // tab starts at 50 mm
+                        XCTAssertLessThan(abs(y), 42) // paper edge at 46 mm
+                        XCTAssertEqual(point.y, track.decorationVertex(center, lift: 0.45).y, accuracy: 0.0001)
+                        outline += [Int(x.rounded()), Int(y.rounded())]
+                        let a = quad[(i+1) % 4] - point, b = quad[(i+2) % 4] - point
+                        let up = a.z * b.x - a.x * b.z
+                        XCTAssertGreaterThan(up, 0, "Keep all cuts convex and facing up")
+                        if i.isMultiple(of: 2) { area += up / 2 }
+                    }
+                }
+                XCTAssertEqual(outline.count, expected > 0 ? 32 : 0, track.name)
+                guard !outline.isEmpty else { return }
+                // Keep enough ink to read at a distance, including on shifted cards.
+                XCTAssertGreaterThan(area, 0.11)
+                silhouettes.insert(outline)
+                cards += 1
+            }
+            XCTAssertEqual(cards, expected, track.name)
+        }
+        XCTAssertEqual(silhouettes.count, 3)
+    }
+
     func testOnlySpecialCardsCarryTheDoubleChevron() {
         for track in BreakfastTrack.allCircuits + stages {
             var cards = 0

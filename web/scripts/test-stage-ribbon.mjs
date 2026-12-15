@@ -50,18 +50,75 @@ await checkWorkshopPlan(engine.catalog.tracks.find(t=>t.id==='garage-workshop'))
 
 // Exercise Three's actual shader cache key, including shadow passes. WebGPU
 // rejects a float vertex buffer bound to a cached vec3<u32> position input.
-function checkCardLayout(before, after, trackID) {
+function checkCardShader(before, after, trackID) {
   const key = geometry => RenderObject.prototype.getGeometryCacheKey.call({geometry});
   const source = before.attributes, moved = after.attributes;
   if (source.position.array.constructor !== moved.position.array.constructor) {
     assert.notEqual(key(before), key(after), trackID+' packed and moved cards share a shader');
   }
+}
+
+function checkCardLayout(before, after, trackID) {
+  checkCardShader(before, after, trackID);
+  const source = before.attributes, moved = after.attributes;
   if (source.normal) {
     assert.equal(source.normal.count, moved.normal.count);
     for (let i = 0; i < source.normal.count; i++) {
       const a = new T.Vector3().fromBufferAttribute(source.normal,i);
       const b = new T.Vector3().fromBufferAttribute(moved.normal,i);
       assert.ok(a.distanceTo(b) < 1e-6,trackID+' card normal changed');
+    }
+  }
+}
+
+function checkCardPrint(track, mesh, count, light) {
+  const {geometry, material} = mesh, {position, normal, color} = geometry.attributes;
+  const inks = [0x447251,0xff2fad,0xfff9e8], layers = [2,1,1,0,0,0,0];
+  assert.ok(mesh.isMesh && mesh.visible && material.vertexColors);
+  assert.ok(light ? material.isMeshPhongMaterial : material.isMeshStandardMaterial);
+  assert.equal(material.color.getHex(),0xffffff,'do not tint the printed inks');
+  assert.equal(track.cardPrint.length, count * 7 * 13);
+  assert.equal(position.count, count * 28);
+  assert.equal(normal.count, position.count);
+  assert.equal(color.count, position.count);
+  assert.equal(geometry.index.count, count * 42);
+  mesh.updateWorldMatrix(true,false);
+  const points = Array.from({length:position.count}, (_, i) => {
+    const quad = Math.floor(i/4), offset = quad*13, ink = track.cardPrint[offset];
+    assert.equal(ink,layers[quad%7]);
+    const expected = new T.Vector3().fromArray(track.cardPrint,offset+1+(i%4)*3);
+    const p = new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+    assert.ok(p.distanceTo(expected) < .00001, track.id+' misplaced card vertex');
+    assert.equal(new T.Color().fromBufferAttribute(color,i).getHex(), inks[ink]);
+    assert.ok(normal.getY(i) > .99, track.id+' inverted card normal');
+    return p;
+  });
+  for (let i=0; i<position.count; i+=4) {
+    const j = i/4*6;
+    const indices = Array.from(geometry.index.array.slice(j,j+6));
+    assert.deepEqual(indices, [i,i+1,i+2,i,i+2,i+3]);
+    for (const face of [indices.slice(0,3),indices.slice(3)]) {
+      const triangle = new T.Triangle(...face.map(k=>points[k]));
+      assert.ok(triangle.getNormal(new T.Vector3()).y > .99, track.id+' inverted or collapsed print');
+    }
+  }
+  // The legacy Christmas mesh put a sheet on the opposite verge. Measure
+  // each tab and motif in the local axes of its own *rendered* paper.
+  for (let i=0; i<points.length; i+=28) {
+    const [a,b,c,d] = points.slice(i,i+4), center = a.clone().lerp(c,.5);
+    const along = b.clone().sub(a).normalize(), across = d.clone().sub(a).normalize();
+    assert.ok(Math.abs(a.distanceTo(b)-.976)<.00001 && Math.abs(a.distanceTo(d)-.736)<.00001);
+    for (let j=4; j<28; j++) {
+      const offset = points[i+j].clone().sub(center);
+      const x = offset.dot(along), y = offset.dot(across);
+      if (j<12) {
+        const edge = j<8 ? -x : x;
+        assert.ok(edge >= .39999 && edge <= .50401 && Math.abs(y)<=.27201,track.id+' detached tab');
+        assert.ok(Math.abs(offset.y-.0015)<.00001);
+      } else {
+        assert.ok(Math.abs(x)<=.40001 && Math.abs(y)<=.36801,track.id+' print outside paper or on tab');
+        assert.ok(Math.abs(offset.y-.0025)<.00001);
+      }
     }
   }
 }
@@ -119,10 +176,17 @@ function checkClassicArt(model, track, profile, light) {
   courseArt(scene,copy,track,track,profile,light);
   assert.equal(scene.getObjectByName('Stage ribbon and cards'),undefined);
   let indices = 0, meshes = 0, paperCount = 0, finishRails = 0;
+  const hidden = [];
+  const cards = scene.children.filter(node=>node.name==='Classic cards');
+  assert.equal(cards.length,track.cardPrint?1:0,track.id+' draw the replacement only once');
   assert.equal(track.cardMoves.length, track.id === 'breakfast' ? 0 : track.id === 'sandbox-square' ? 2 : 1);
   const shifts = track.cardMoves.map(() => new Set());
   copy.traverse(node => {
-    assert.ok(node.visible);
+    if (!node.visible) {
+      assert.ok(track.cardPrint && cardLayers.has(node),track.id+' unexpected hidden mesh');
+      hidden.push(node.material.color.getHexString());
+      checkCardShader(node.geometry,cards[0].geometry,track.id);
+    }
     if (!node.isMesh) return;
     meshes++;
     const [geometry,material,ink] = before.get(node);
@@ -137,14 +201,14 @@ function checkClassicArt(model, track, profile, light) {
       assert.deepEqual(node.geometry.attributes.normal.array,geometry.attributes.normal.array);
       return;
     }
-    if (!cardLayers.has(node)) assert.equal(node.geometry,geometry);
+    if (cardLayers.has(node) && ink === 0xfff9e8) paperCount += geometry.index.count / 6;
+    if (track.cardPrint || !cardLayers.has(node)) assert.equal(node.geometry,geometry);
     else {
       checkCardLayout(geometry, node.geometry, track.id);
       const a = geometry.attributes.position, b = node.geometry.attributes.position;
       assert.equal(a.count, b.count);
       assert.deepEqual(node.geometry.index.array, geometry.index.array);
       const vertex = (pos, i) => new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld);
-      if (ink === 0xfff9e8) paperCount += geometry.index.count / 6;
       for (let i = 0; i < a.count; i++) {
         const expected = vertex(a,i);
         const hit = track.cardMoves.findIndex(({from}) =>
@@ -165,10 +229,15 @@ function checkClassicArt(model, track, profile, light) {
   });
   assert.equal(finishRails,['breakfast','unicorn-bedroom','garage-workshop'].includes(track.id)?1:0);
   assert.equal(meshes,before.size);
-  for (const moved of shifts) assert(moved.size >= 3 && moved.has(0xfff9e8),track.id+' paper, drawing and tabs');
-  const installed = [...cardLayers].map(n => n.geometry);
-  alignClassicCards(copy, track.cardMoves);
-  [...cardLayers].forEach((node,i) => assert.equal(node.geometry, installed[i], 'never move a card twice'));
+  if (track.cardPrint) {
+    assert.deepEqual(hidden.sort(),['447251','ff2fad','fff9e8'],'only replace the three classic card inks');
+    checkCardPrint(track,cards[0],paperCount,light);
+  } else {
+    for (const moved of shifts) assert(moved.size >= 3 && moved.has(0xfff9e8),track.id+' paper, drawing and tabs');
+    const installed = [...cardLayers].map(n => n.geometry);
+    alignClassicCards(copy, track.cardMoves);
+    [...cardLayers].forEach((node,i) => assert.equal(node.geometry, installed[i], 'never move a card twice'));
+  }
   assert.equal(paperCount, {breakfast:4, 'unicorn-bedroom':8, 'garage-workshop':7,
     'sandbox-square':6, 'forest-picnic':5, 'christmas-garden':8}[track.id]);
   const expectedArrows = {'christmas-garden':7,'sandbox-square':6,'forest-picnic':4}[track.id];
@@ -188,7 +257,13 @@ for (const track of engine.catalog.tracks) {
   assert.equal(engine.step(0).seasonTrack, undefined);
   checkBorder(model,track);
   const profile = {direction:[1,1,1]};
-  for (const light of [false,true]) checkClassicArt(model,track,profile,light);
+  if (stage) assert.ok(track.cardPrint?.length,track.id+' missing outdoor print');
+  else assert.equal(track.cardPrint,undefined,track.id+' keep indoor artwork');
+  for (const light of [false,true]) {
+    // With a cached WASM, the old green bough must still move with its card.
+    if (stage) checkClassicArt(model,{...track,cardPrint:undefined},profile,light);
+    checkClassicArt(model,track,profile,light);
+  }
   if (!stage) continue;
 
   engine.start({mode:'special',specialStageID:stage.id,seed:42});

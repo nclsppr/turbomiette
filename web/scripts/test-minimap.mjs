@@ -57,7 +57,15 @@ function checkDirection(course,index) {
   const a=bg.leg[j-1], b=bg.leg[j];
   assert.ok(Math.min(dist(a,center),dist(b,center))>=5-1e-6,'clear of bends');
   for(const axis of [0,1]) near(tip[axis]-back[axis],8*(b[axis]-a[axis])/dist(a,b));
-  for(const gate of bg.badges) assert.ok(dist(gate,center)>=35,course+' gate clearance');
+  for (const [i,gate] of bg.badges.entries()) {
+    const radius=(i===3?12.5:11)+(i===index?7.5:2);
+    for (const end of [left,right]) {
+      const dx=end[0]-tip[0], dy=end[1]-tip[1];
+      const along=((gate[0]-tip[0])*dx+(gate[1]-tip[1])*dy)/(dx*dx+dy*dy);
+      const t=Math.min(1,Math.max(0,along));
+      assert.ok(dist(gate,[tip[0]+dx*t,tip[1]+dy*t])>=radius+6-1e-6,course+' gate clearance');
+    }
+  }
   visible.add(course+':'+index);
 }
 
@@ -194,7 +202,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
 }
 const noSpace=[...engine.catalog.tracks,...engine.catalog.season.stages].flatMap(course=>
   [0,1,2,3].map(i=>course.id+':'+i).filter(key=>!visible.has(key)));
-assert.deepEqual(noSpace,['breakfast:3','unicorn-bedroom:1','garage-workshop:2','garage-workshop:3']);
+assert.deepEqual(noSpace,['breakfast:3','unicorn-bedroom:1','garage-workshop:3']);
 // Steer off the rulers for a tenth of a second. The 3D mark disappears before the
 // fall ends, then returns on the supported surface with unchanged progress.
 for (const reduced of [false,true]) {

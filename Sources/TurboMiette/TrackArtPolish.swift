@@ -110,10 +110,8 @@ enum TrackArtPolish {
                 // silhouette correct without a polygon tessellator.
                 for star in 0..<10 { shape([[0, 0], points[star], points[(star + 1) % 10]], cobalt) }
             } else if OutdoorArt.Setting(rawValue: track.id) != nil {
-                shape([[-0.030,-0.025],[-0.026,-0.031],[0.033,0.026],[0.028,0.030]], 0x447251)
-                for i in 0..<3 {
-                    let shift = Double(i) * 0.015 - 0.020
-                    shape([[shift,shift],[shift-0.017,shift+0.006],[shift-0.020,shift+0.020],[shift-0.004,shift+0.015]], 0x447251)
+                card.forEachOutdoorPrint(on: track) { vertices in
+                    cardBatches[0x447251, default: Batch()].polygon(vertices)
                 }
             } else if garage {
                 // Open spanner head, shaft, and ring end as solid strips.
