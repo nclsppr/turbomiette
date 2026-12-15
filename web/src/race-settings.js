@@ -2,7 +2,7 @@ import './race-settings.css';
 
 // Keep the existing master sound switch independent of the two mix levels.
 const key = 'turbo-ui-race-settings';
-const defaults = {music:100, effects:100, night:false, haptics:false, calm:false, gates:true};
+const defaults = {music:100, effects:100, night:false, haptics:false, calm:false, gates:true, leftHanded:false};
 export const preferences = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem(key));
@@ -26,7 +26,8 @@ export function raceSettings() {
   root.append(heading, grid);
   for (const [name,title] of Object.entries({
     music:'Musique', effects:'Effets et moteurs', night:'Mode nuit · pics sonores réduits',
-    haptics:'Vibrations sur manette compatible', calm:'Réduire les animations', gates:'Repères de porte en vue pilote'
+    haptics:'Vibrations sur manette compatible', calm:'Réduire les animations', gates:'Repères de porte en vue pilote',
+    leftHanded:'Solo · direction à droite'
   })) {
     const label = document.createElement('label');
     const control = document.createElement('input');

@@ -34,6 +34,7 @@ async function menu(index,button=9) {
 }
 try {
   await page.addInitScript(()=>{
+    localStorage.setItem('turbo-ui-race-settings',JSON.stringify({leftHanded:true}));
     localStorage.setItem('turbo-ui-driving-v1',JSON.stringify({
       shortcuts:['ArrowLeft','ArrowRight','ShiftLeft','Space','Digit7','KeyL','KeyM','KeyN'],
       pads:[{swap:true,gain:.65},{swap:false,gain:1.5}]
@@ -69,6 +70,7 @@ try {
   assert.equal(await page.locator('#race').getAttribute('data-camera'),'overhead');
   assert.ok(await page.locator('#camera').isHidden());
   assert.ok(await page.locator('#second-hud').isVisible());
+  assert.equal(await page.locator('#touch-1 button').first().getAttribute('data-input'),'left','duel keeps the shared layout');
   // Player colours are close to the recovery fills. Ensure seat-specific
   // selectors cannot override the contrasting text in an active warning.
   assert.ok(await page.locator('#minimap').isHidden());
@@ -254,6 +256,11 @@ try {
     return [all,rightShift,held()];
   });
   assert.deepEqual(virtual,[['left','brake','p2-left','p2-brake'],['brake'],[]]);
+  assert.deepEqual(await page.evaluate(()=>{
+    for (const action of ['brake','p2-brake','p2-brake']) document.querySelector('[data-input="'+action+'"]').click();
+    return [...document.querySelectorAll('.is-held')].map(b=>b.dataset.input);
+  }),['brake','p2-brake'],'one accessible activation per seat, including repeated clicks');
+  await page.waitForFunction(()=>!document.querySelector('.is-held'));
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   assert.ok(await page.getByRole('button',{name:'Reprendre'}).isHidden());
@@ -318,7 +325,12 @@ try {
   await running();
   assert.ok(await page.locator('#touch-1').isHidden());
   assert.ok(await page.locator('#touch-2').isVisible());
-  await click('Pause');
+  assert.deepEqual(await page.evaluate(()=>{
+    for (const action of ['left','p2-left']) document.querySelector('[data-input="'+action+'"]').click();
+    const pressed=[...document.querySelectorAll('.is-held')].map(b=>b.dataset.input);
+    document.querySelector('#pause').click();
+    return [pressed,document.querySelectorAll('.is-held').length];
+  }),[['p2-left'],0],'only the local seat accepts a pulse, and pause clears it immediately');
   await click('Retour au garage');
   for (const mode of ['timeTrial','grandPrix']) {
     await page.locator('#mode').selectOption(mode);
@@ -331,6 +343,7 @@ try {
   await click('Prendre le départ');
   await running();
   assert.equal(await page.locator('#meter').getAttribute('aria-label'),'Réserve de turbo');
+  assert.equal(await page.locator('#touch-1 button').first().getAttribute('data-input'),'brake','solo restores the saved layout');
   const trial = await page.locator('#first-hud .timing').ariaSnapshot();
   assert.match(trial,/Lola Pop, Joueur 1, Chrono/);
   assert.doesNotMatch(trial,/position|Joueur 2/,'a solo stopwatch must not retain a duel rank');

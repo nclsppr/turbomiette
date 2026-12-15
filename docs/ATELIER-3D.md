@@ -1111,6 +1111,20 @@ En course, le [rendu des empreintes](../web/src/tire-prints.js) garde les positi
 
 Les six relectures extérieures de 28 secondes (graine 42, trois duels et trois spéciales, deux qualités à 60 et 120 Hz) conservent les sommets et les couleurs sur 60 480 images. Les plages de transfert demandées par Three.js pour ces deux attributs baissent de 59 à 85 % avec les appels GPU simulés. Les 23 poses WebGL 2 conservent les positions, appels et triangles de la référence, avec des maxima de 188 appels et 394 582 triangles. Ces mesures ne donnent pas la cadence sur appareil.
 
+### Choisir sa main et retrouver les commandes de chaque pilote
+
+Sur le Web, les touches émaillées reprennent le cyan de J1 et le jaune de J2. La face s’enfonce et vire au framboise à l’appui. La zone de contact reste fixe et mesure au moins 44 pixels CSS de côté. Les flèches, le disque de frein et l’éclair du turbo se retrouvent dans l’aide. Dans « Pause » puis « Son et confort », cocher « Solo · direction à droite » pour échanger les deux groupes. Le navigateur mémorise le choix et rétablit la disposition du duel pour les deux pilotes.
+
+- Le [guide des commandes](../web/src/driving-school.js) suit les touches réaffectées et l’inversion frein/turbo de chaque manette, y compris après réinitialisation. Les [essais de langue](../web/scripts/qualify-language.mjs) vérifient le tableau en français et en anglais.
+- Une activation d’assistance sans pointeur produit une impulsion de 250 ms. Chaque touche physique, doigt et impulsion garde son propre appui. La pause relâche les commandes. Les [essais solo](../web/scripts/qualify-input.mjs) et [duel](../web/scripts/qualify-duel.mjs) couvrent l’ordre et les appuis simultanés.
+- Contrôles locaux sous Chromium et WebKit Linux sur 276 combinaisons de format, langue et disposition. Les 23 poses WebGL 2 gardent les mêmes positions, appels de dessin et triangles que `96d5038` (188 appels et 394 582 triangles au maximum). L’ergonomie et VoiceOver restent à essayer sur appareil.
+
+### Rejouer la chute et attendre les podiums de la Coupe
+
+Avec `BROWSER_QA_SOFTWARE=1`, le [test de chute](../scripts/qualify-web-reduced-motion.mjs) avance par pas de 50 ms et attend le relâchement réel à 100 ms de course. Un rendu logiciel lent pouvait prolonger le virage et éviter la chute. Le jeu conserve son horloge habituelle.
+
+Sur le [simulateur iOS 27.2 de la PR nº 92](https://github.com/nclsppr/turbomiette/actions/runs/49535590898/job/152510912869), une requête XCTest en forêt a bloqué 137 secondes. La même révision a terminé la Coupe sous iOS 27.0. En mode Debug sur simulateur iOS, le [test de la Coupe](../Tests/TurboMietteUITests/TurboMietteUITests.swift) attend désormais un signal propre à la manche avant de chercher le bouton du podium. Le délai partagé reste de 240 secondes. Le résultat visible, les captures et les actions restent obligatoires. Le [test Swift](../Tests/TurboMietteCoreTests/OutdoorCupTests.swift) vérifie aussi la stabilité du classement une fois la course finie. La cause du blocage reste à confirmer sur simulateur.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

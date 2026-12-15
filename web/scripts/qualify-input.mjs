@@ -21,6 +21,22 @@ try {
   await page.getByRole('button',{name:'Prendre le départ'}).click();
   await page.waitForFunction(()=>document.querySelector('#hud-time')?.textContent==='0:01.0' || Number(document.querySelector('#hud-time')?.textContent?.split(':')[1])>1,null,{timeout:90000});
   const session=await page.context().newCDPSession(page);
+  const touchLayout=async order=>{
+    const keys=await page.locator('#touch-1 button').evaluateAll(list=>list.map(button=>{
+      const {x,y,width,height}=button.getBoundingClientRect();
+      const svg=button.querySelector('svg use').getBBox();
+      return {name:button.dataset.input,x,y,width,height,icon:svg.width>0 && svg.height>0,
+        hit:document.elementFromPoint(x+width/2,y+height/2)===button};
+    }));
+    assert.deepEqual(keys.map(key=>key.name),order,'reading and tab order');
+    for (const [i,key] of keys.entries()) {
+      assert.ok(key.width>=44 && key.height>=44 && key.hit && key.icon,key.name+' target and icon');
+      assert.ok(key.x>=(i?keys[i-1].x+keys[i-1].width:0) && key.x+key.width<=page.viewportSize().width,key.name+' position');
+    }
+    return keys;
+  };
+  const standard=['left','right','brake','boost'], reversed=['brake','boost','left','right'];
+  const idle=await touchLayout(standard);
   const buttons={};
   for (const [i,key] of ['left','boost','brake'].entries()) {
     const box=await page.locator('[data-input="'+key+'"]').boundingBox();
@@ -32,8 +48,24 @@ try {
   }
   await touch(['left']); await touch(['left','brake']);
   await page.waitForFunction(()=>['left','brake'].every(name=>document.querySelector('[data-input="'+name+'"]').classList.contains('is-held')));
+  assert.deepEqual(await touchLayout(standard),idle,'pressed keys keep their hit area');
   await touch([], 'touchEnd');
   await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===0);
+  // A click without a pointer sequence models an assistive activation.
+  // Its expiry must release only that source, even on a shared action.
+  await page.keyboard.down('ArrowLeft');
+  assert.deepEqual(await page.evaluate(()=>{
+    const button=key=>document.querySelector('[data-input="'+key+'"]');
+    button('left').click();
+    button('brake').click();
+    button('p2-right').click(); // hidden in solo
+    button('boost').dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}));
+    return [...document.querySelectorAll('.is-held')].map(b=>b.dataset.input);
+  }),['left','brake']);
+  await page.waitForFunction(()=>!document.querySelector('[data-input=brake].is-held'));
+  assert.ok(await page.locator('[data-input=left].is-held').isVisible());
+  await page.keyboard.up('ArrowLeft');
+  assert.equal(await page.locator('.is-held').count(),0);
   await touch(['left']); await touch(['left','boost']);
   await page.waitForFunction(()=>document.querySelectorAll('.is-held').length===2 && document.getElementById('meter').value<.82,null,{timeout:15000});
   const chargeAfterTouch=await page.locator('#meter').evaluate(el=>el.value);
@@ -51,12 +83,23 @@ try {
   assert.ok(Math.abs(visual.value - visual.visible) < .01, 'painted turbo width tracks the simulated charge');
   assert.equal(visual.percent, Math.round(100 * visual.value) + ' %');
   assert.ok(visual.accessible.startsWith(visual.percent));
+  await page.locator('[data-input=right]').evaluate(b=>b.click());
   await page.keyboard.press('KeyP');
   await page.getByRole('heading',{name:'En pause'}).waitFor();
+  await page.locator('[data-input=boost]').evaluate(b=>b.click());
+  assert.equal(await page.locator('.is-held').count(),0,'pause cancels pulses and rejects stale activations');
   const frozen=await page.locator('#hud-time').textContent();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#hud-time').textContent(),frozen);
+  await page.locator('#panel .race-settings summary').click();
+  await page.getByRole('checkbox',{name:'Solo · direction à droite'}).check();
   await page.getByRole('button',{name:'Reprendre'}).click();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('turbo-ui-race-settings')).leftHanded),true);
+  const [brake]=await touchLayout(reversed);
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',
+    touchPoints:[{id:1,x:brake.x+brake.width/2,y:brake.y+brake.height/2}]});
+  await page.waitForSelector('#first-hud .boost-meter.braking');
+  await touch([], 'touchEnd');
   await page.keyboard.press('KeyC');
   await page.locator('#minimap').waitFor({state:'visible'});
   await page.screenshot({path:join(dir,'mobile-input-cockpit.png')});
@@ -64,6 +107,7 @@ try {
   // clock readable and the map clear of both controls and the turbo bar.
   for (const size of [viewport,{width:390,height:844},{width:320,height:568}]) {
     await page.setViewportSize(size);
+    await touchLayout(reversed);
     const [map,boost,clock,actions]=await Promise.all(['#minimap','#first-hud .boost-meter','#first-hud .timing','.race-actions']
       .map(selector=>page.locator(selector).boundingBox()));
     assert.ok(map.width>=100 && map.x+map.width<=size.width,'compact map fits');

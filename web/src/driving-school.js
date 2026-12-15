@@ -8,7 +8,9 @@ const primaries=['ArrowLeft','ArrowRight','ShiftLeft','Space','KeyJ','KeyL','Key
 const names=['Gauche','Droite','Frein','Turbo'];
 const usable=code=>/^(Key[A-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight|Arrow(Left|Right|Up|Down)|Semicolon)$/.test(code)
   && !['KeyP','KeyC'].includes(code);
-const label=code=>tr(({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',ShiftLeft:'Maj gauche',ShiftRight:'Maj droite',Space:'Espace',Semicolon:'M / ;'})[code]??code.replace(/^(Key|Digit)/,''));
+// Keep the French source for in-place language switches, including when
+// the player edited a shortcut while the garage was in English.
+const label=code=>({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',ShiftLeft:'Maj gauche',ShiftRight:'Maj droite',Space:'Espace',Semicolon:'M / ;'})[code]??code.replace(/^(Key|Digit)/,'');
 const defaultsForPads=()=>[{swap:false,gain:1},{swap:false,gain:1}];
 let pads=defaultsForPads(), shortcuts=[...primaries];
 try {
@@ -37,7 +39,28 @@ export function controlSummary(i) {
   return shortcuts.slice(i*4,i*4+4).map(label).join(' · ');
 }
 
-export function controlsPanel() {
+function padButtons(i) {
+  return pads[i].swap ? ['✕/A','○/B'] : ['○/B','✕/A'];
+}
+export function padSummary(i) {
+  const [brake,boost]=padButtons(i);
+  return 'Frein '+brake+' · Turbo '+boost;
+}
+
+// Moving a key can swap both players' bindings. Keep the same table and
+// headings so a reader can follow the change without losing its position.
+export function updateControlGuide(table) {
+  const rows=table.tBodies[0].rows;
+  for(const seat of [0,1]) {
+    const buttons=padButtons(seat);
+    for(let i=0;i<4;i++) {
+      rows[i].cells[seat+1].textContent=label(shortcuts[seat*4+i]);
+      if(i>=2)rows[i].cells[seat+3].textContent=buttons[i-2];
+    }
+  }
+}
+
+export function controlsPanel(onChange) {
   const box=document.createElement('details');
   box.className='bindings';
   const heading=document.createElement('summary');
@@ -75,14 +98,19 @@ export function controlsPanel() {
         }
         const other=shortcuts.indexOf(code);
         if(other>=0)shortcuts[other]=shortcuts[index];
-        shortcuts[index]=code;save();refresh();
+        shortcuts[index]=code;save();refresh();onChange();
         note.textContent=other>=0 && other!==index?'Touches interverties.':'Commande modifiée.';
       };
       keys.push(b);wrap.append(b);grid.append(wrap);
     }
     const reverse=document.createElement('label');
     const input=document.createElement('input');input.type='checkbox';input.checked=pad.swap;
-    input.onchange=()=>{pad.swap=input.checked;save();};
+    input.setAttribute('aria-description',padSummary(i));
+    input.onchange=()=>{
+      pad.swap=input.checked;save();
+      input.setAttribute('aria-description',padSummary(i));
+      onChange();
+    };
     reverse.append(input,'Inverser frein et turbo sur la manette');
     const sensitivity=document.createElement('label');
     const choice=document.createElement('select');
@@ -95,8 +123,8 @@ export function controlsPanel() {
   const reset=document.createElement('button');reset.type='button';reset.className='gp-button';
   reset.textContent='Rétablir les commandes';
   reset.onclick=()=>{
-    shortcuts=[...primaries];pads=defaultsForPads();save();
-    const next=controlsPanel();next.open=true;box.replaceWith(next);next.querySelector('summary').focus();
+    shortcuts=[...primaries];pads=defaultsForPads();save();onChange();
+    const next=controlsPanel(onChange);next.open=true;box.replaceWith(next);next.querySelector('summary').focus();
   };
   refresh();box.append(reset);
   return box;

@@ -169,10 +169,57 @@
     </div>
     <div id="signal" aria-hidden="true"></div>
     <div class="touch">
-      <div id="touch-1"><button data-input="left" aria-label="Gauche"></button><button data-input="right" aria-label="Droite"></button><button data-input="brake">Frein</button><button class="boost" data-input="boost">Turbo</button></div>
-      <div id="touch-2" hidden><button data-input="p2-left" aria-label="J2 gauche"></button><button data-input="p2-right" aria-label="J2 droite"></button><button data-input="p2-brake" aria-label="J2 frein">Frein</button><button class="boost" data-input="p2-boost" aria-label="J2 turbo">Turbo</button></div>
+      <div id="touch-1">
+        <div class="steering">
+          <button data-input="left" aria-label="Gauche"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg></button>
+          <button data-input="right" aria-label="Droite"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg></button>
+        </div>
+        <div class="pedals">
+          <button data-input="brake"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#stop-disc"/></svg><span>Frein</span></button>
+          <button class="boost" data-input="boost"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#bolt"/></svg><span>Turbo</span></button>
+        </div>
+      </div>
+      <div id="touch-2" hidden>
+        <div class="steering">
+          <button data-input="p2-left" aria-label="J2 gauche"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg></button>
+          <button data-input="p2-right" aria-label="J2 droite"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg></button>
+        </div>
+        <div class="pedals">
+          <button data-input="p2-brake" aria-label="J2 frein"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#stop-disc"/></svg><span>Frein</span></button>
+          <button class="boost" data-input="p2-boost" aria-label="J2 turbo"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#bolt"/></svg><span>Turbo</span></button>
+        </div>
+      </div>
     </div>
   </section>
+  <svg width="0" height="0" aria-hidden="true" class="key-symbols">
+    <defs>
+      <path id="steer" d="M3 6h5l7 7-7 7H3l7-7zM12 4h6l9 9-9 9h-6l9-9z"/>
+      <g id="stop-disc" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4">
+        <circle cx="15" cy="13" r="8.5"/>
+        <path d="M5 5Q-1 13 5 21M25 5Q31 13 25 21M15 9v4m0 4v.1"/>
+      </g>
+      <path id="bolt" d="M15 1H25L17 10H24L7 25L12 15H5Z"/>
+    </defs>
+  </svg>
+  <template id="control-guide">
+    <table class="control-guide" aria-label="Commandes">
+      <colgroup><col></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
+      <thead>
+        <tr><td rowspan="2"></td><th scope="colgroup" colspan="2">Clavier</th><th scope="colgroup" colspan="2">Manette</th></tr>
+        <tr><th scope="col">J1</th><th scope="col">J2</th><th scope="col">J1</th><th scope="col">J2</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg>Gauche</th>
+          <td></td><td></td><td rowspan="2" colspan="2">Stick gauche ou croix directionnelle</td></tr>
+        <tr><th scope="row"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#steer"/></svg>Droite</th>
+          <td></td><td></td></tr>
+        <tr><th scope="row"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#stop-disc"/></svg>Frein</th>
+          <td></td><td></td><td></td><td></td></tr>
+        <tr><th scope="row"><svg viewBox="0 0 30 26" aria-hidden="true"><use href="#bolt"/></svg>Turbo</th>
+          <td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </template>
   <dialog id="panel" aria-labelledby="panel-title"><h2 id="panel-title"></h2><div id="panel-body"></div><div id="panel-actions"></div></dialog>
   <script type="module" src="./src/ui.js"></script>
 </body></html>

@@ -55,8 +55,18 @@ final class OutdoorCupTests: XCTestCase {
                 tick += 1
             }
             XCTAssertEqual(engine.phase, index < 2 ? .roundOver : .finished, track.id)
+            XCTAssertEqual(engine.roundNumber, index + 1, track.id)
             XCTAssertEqual(engine.results.count, 4, track.id)
             XCTAssertEqual(engine.racers.filter(\.isHuman).map(\.completedLaps), [3, 3], track.id)
+            // The room may keep rendering while the simulator resolves
+            // the button. Only a tap is allowed to advance the round.
+            let scores = engine.scores
+            let results = engine.results
+            for _ in 0..<20 { engine.updateDemo(dt: 0.25) }
+            XCTAssertEqual(engine.results, results, track.id)
+            XCTAssertEqual(engine.scores, scores, track.id)
+            XCTAssertEqual(engine.roundNumber, index + 1, track.id)
+            XCTAssertEqual(engine.phase, index < 2 ? .roundOver : .finished, track.id)
             if index < 2 { engine.startNextRound() }
         }
     }
