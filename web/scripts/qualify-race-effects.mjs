@@ -11,7 +11,7 @@ const server = await createServer({root:fileURLToPath(new URL('../',import.meta.
   plugins:[{name:'race-fixture',configureServer(vite) {
     vite.middlewares.use('/fixture.html',(_request,response)=>{
       response.setHeader('content-type','text/html');
-      response.end('<link rel="icon" href="data:,"><style>*{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>');
+      response.end('<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/src/studio.css">');
     });
   }}],
   server:{host:'127.0.0.1',port:0,hmr:false},logLevel:'error'});
@@ -27,7 +27,19 @@ try {
   const metrics = await page.evaluate(async () => {
     const [{createEngine},{makeRaceRenderer},{raceAudio},{preferences,raceSettings},bytes] = await Promise.all([
       import('/src/engine.js'),import('/src/scene.js'),import('/src/audio.js'),import('/src/race-settings.js'),fetch('/runtime/race.wasm')]);
-    const [engine, view] = await Promise.all([createEngine(bytes),makeRaceRenderer(document.querySelector('canvas'))]);
+    // Keep the real sign and its CSS above the low-resolution canvas. No
+    // other HUD colours should count towards the two player markers.
+    const {makeCockpitGuide}=await import('/src/gate-cue.js');
+    const template=document.createElement('template');
+    template.innerHTML=await (await fetch('/index.html')).text();
+    const race=template.content.querySelector('#race'), screen=race.querySelector('#screen');
+    const hud=race.querySelector('.hud'), guide=hud.querySelector('#cockpit-guide');
+    hud.replaceChildren(guide);
+    race.replaceChildren(screen,hud);
+    document.body.append(race);
+    race.hidden=false;
+    const [engine, view] = await Promise.all([createEngine(bytes),makeRaceRenderer(screen)]);
+    const drawGuide=makeCockpitGuide(guide,engine.catalog);
     const settings = raceSettings();
     function toggle(name) {
       const field = settings.querySelector('[data-setting="'+name+'"]');
@@ -69,6 +81,8 @@ try {
       await view.load(state,engine.catalog);
       for (let n=0; n<16; n++) state=engine.step(.25,{},aspect,false,true);
       view.draw(state,.016,false,input);
+      race.dataset.camera=view.cameraMode;
+      drawGuide({...state,cameraMode:view.cameraMode},preferences.gates);
       await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
       return view.cameraMode;
     };
@@ -83,13 +97,23 @@ try {
     for (const solo of [false,true]) {
       const mode=await page.evaluate(([track,one])=>window.exercise(track,one),[id,solo]);
       assert.equal(mode,solo ? 'cockpit' : 'overhead');
+      const guide=page.locator('#cockpit-guide');
+      assert.equal(await guide.isVisible(),solo);
+      if (solo) {
+        assert.equal(await guide.getAttribute('data-gate'),'1');
+        assert.equal(await guide.locator('b').textContent(),'1');
+      }
+      const box=await guide.boundingBox();
       const bytes=await page.screenshot(output ? {path:join(output,id+'-'+mode+'.png')} : {});
-      const samples=await page.evaluate(async data=>{
+      const samples=await page.evaluate(async ({data,box})=>{
         const blob=await (await fetch('data:image/png;base64,'+data)).blob();
         const bitmap=await createImageBitmap(blob);
         const ctx=new OffscreenCanvas(bitmap.width,bitmap.height).getContext('2d');
         ctx.drawImage(bitmap,0,0);
-        const p=ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+        // A yellow chair or a toy in the room must not mask a missing
+        // direction arrow. In a duel the markers can span the whole track.
+        const area=box ?? {x:0,y:0,width:bitmap.width,height:bitmap.height};
+        const p=ctx.getImageData(area.x,area.y,area.width,area.height).data;
         let cyan=0, yellow=0, orange=0;
         for (let i=0;i<p.length;i+=4) {
           // The renderer's final ACES pass shifts the palette on WebGL.
@@ -98,7 +122,7 @@ try {
           if (p[i]>214 && Math.abs(p[i+1]-180)<14 && Math.abs(p[i+2]-131)<28) orange++;
         }
         return {cyan,yellow,orange};
-      },bytes.toString('base64'));
+      },{data:bytes.toString('base64'),box});
       console.log(id,mode,samples);
       if (solo) assert.ok(samples.yellow+samples.orange>350);
       else assert.ok(samples.cyan>80 && samples.yellow>80);

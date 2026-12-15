@@ -1,6 +1,6 @@
 import {supportsDuel} from './engine.js';
 import {tr} from './i18n.js';
-import {makeGateCue, pauseGuidance} from './gate-cue.js';
+import {makeGateCue, makeCockpitGuide, pauseGuidance} from './gate-cue.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
@@ -16,7 +16,7 @@ import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
-import {raceSettings} from './race-settings.js';
+import {preferences, raceSettings} from './race-settings.js';
 import {setupGrandPrix} from './grand-prix.js';
 import {decodeGrid} from './progress-book.js';
 import {createPadMenu, toolbarTarget} from './pad-menu.js';
@@ -37,7 +37,7 @@ const rules = {
 // A physical key and a touch can hold the same action independently.
 const heldInputs = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
-let drawMinimap, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
+let drawMinimap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', selectedCamera, focusTrigger, modalKind;
 let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
@@ -543,25 +543,30 @@ function finish(s) {
   campaign.results(s,content,actions);
   showPanel('results', title, content, actions);
 }
-function renderState(s) {
-  lastState = s; if (!racing) return;
-  race.dataset.backend = s.backend;
+function renderCamera(s) {
+  // Follow the rendered frame, even during a slow cockpit download or fallback.
   race.dataset.camera = s.cameraMode;
   const camera = byId('camera');
+  const label = camera.querySelector('span');
+  const view = tr(s.cameraMode === 'cockpit' ? 'Vue pilote' : 'Vue aérienne');
   if (s.cockpitUnavailable) {
     selectedCamera = 'overhead';
-    // Expose the visible retry action to voice control and screen readers.
-    // Leave its translated text intact while the fallback stays active.
-    if (!camera.title) {
-      camera.textContent = 'Réessayer';
-      camera.removeAttribute('aria-label');
-      camera.title = 'Vue pilote indisponible. Réessayer.';
-    }
-  } else if (camera.title) {
-    camera.textContent = 'Vue';
-    camera.setAttribute('aria-label', 'Changer de caméra');
+    label.textContent = tr('Réessayer');
+    camera.removeAttribute('aria-label');
+    camera.title = tr('Vue pilote indisponible. Réessayer.');
+    camera.setAttribute('aria-description', view+' · '+camera.title);
+  } else {
+    label.textContent = tr('Vue');
+    camera.setAttribute('aria-label', label.textContent+' · '+tr('Changer de caméra'));
+    camera.setAttribute('aria-description', view);
     camera.removeAttribute('title');
   }
+}
+function renderState(s) {
+  const previous = lastState;
+  lastState = s; if (!racing) return;
+  if (previous?.backend !== s.backend) race.dataset.backend = s.backend;
+  if (previous?.cameraMode !== s.cameraMode || previous?.cockpitUnavailable !== s.cockpitUnavailable) renderCamera(s);
   const watch = s.results.length ? finishWatch(s,document.documentElement.lang) : null;
   renderHud(s,0,watch);
   updateTrialGap(s);
@@ -570,6 +575,7 @@ function renderState(s) {
   campaign.onState(s);
   school.update(s);
   showSignal(s);
+  drawCockpitGuide(s,preferences.gates);
   if (s.phase === 'roundOver' || s.phase === 'finished') {
     const k = [s.track,s.round,s.phase].join('/');
     if (resultKey !== k) { resultKey = k; clearInput(); finish(s); }
@@ -900,7 +906,10 @@ async function initialize() {
   try {
     const {initializeGame}=await import('./game.js');
     engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid});
-    catalog=engine.catalog; drawMinimap=makeMinimap(byId('minimap'),catalog); populate(); pollPad();
+    catalog=engine.catalog;
+    drawMinimap=makeMinimap(byId('minimap'),catalog);
+    drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
+    populate(); pollPad();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
 }
 initialize();

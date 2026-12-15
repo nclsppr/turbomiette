@@ -1,4 +1,5 @@
 import {tr} from './i18n.js';
+import {startSignal} from './start-signal.js';
 import {driverFinish,finishWatch,pauseClock} from './race-finish.js';
 import {raceLap} from './race-lap.js';
 import {racePlace} from './race-place.js';
@@ -22,6 +23,53 @@ export function gateMessage(car,step) {
   if (step==='return') return gate+' · Reviens';
   if (step==='cross') return gate+' · Traverse';
   return gate;
+}
+
+// Draw at HUD resolution. The live timing cue owns the announcement, so
+// this larger, optional cockpit sign never adds a second spoken instruction.
+export function makeCockpitGuide(root,catalog) {
+  const arrow=root.querySelector('svg'), label=root.querySelector('span'), badge=root.querySelector('b');
+  const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
+  let sector;
+  return (state,enabled,language=document.documentElement.lang)=>{
+    const p=state.racers[0], step=gateStep(p);
+    if (!enabled || state.duel || state.cameraMode!=='cockpit' || state.phase!=='racing' ||
+        startSignal(state,language) || step==='done' || step==='fall' || step==='land') {
+      if (!root.hidden) root.hidden=true;
+      sector=undefined;
+      return;
+    }
+    if (root.hidden) root.hidden=false;
+
+    const track=state.seasonTrack ?? tracks.get(state.track);
+    const target=track.checkpoints[p.gates] ?? track.finish;
+    const dx=target.x-p.x, dy=target.y-p.y;
+    const bearing=Number.isFinite(p.guideHeading) ? p.guideHeading : Math.atan2(dy,dx);
+    const error=p.heading-bearing;
+    const turn=Math.atan2(Math.sin(error),Math.cos(error));
+    const brake=p.speed>115 && Math.abs(turn)>.66 && Math.hypot(dx,dy)<p.speed*1.35;
+    const action=step==='route' && brake ? 'brake' : step;
+    const number=target===track.finish ? '0' : String(p.gates+1);
+    const text=action==='cross' && language==='en' ? 'Drive through' :
+      tr(action==='return' ? 'Reviens' : action==='cross' ? 'Traverse' :
+        action==='brake' ? 'Frein' : number==='0' ? 'LIGNE' : 'Porte',language);
+    // Three degrees of hysteresis either side of a 45° sector boundary.
+    // Reset on a new target or instruction, including returns from a rescue.
+    const angle=(turn*4/Math.PI+8)%8;
+    const delta=Math.abs(angle-(sector ?? angle));
+    if (sector===undefined || root.dataset.gate!==number || root.dataset.action!==action ||
+        Math.min(delta,8-delta)>.5+3/45) {
+      const next=Math.round(angle)%8;
+      if (next!==sector) arrow.style.transform='rotate('+next*45+'deg)';
+      sector=next;
+    }
+    if (root.dataset.gate!==number) {
+      root.dataset.gate=number;
+      badge.textContent=number==='0' ? '' : number;
+    }
+    if (root.dataset.action!==action) root.dataset.action=action;
+    if (label.textContent!==text) label.textContent=text;
+  };
 }
 
 // The handling model samples the centre, not the rear tyre effects. At a

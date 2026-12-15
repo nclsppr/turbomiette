@@ -27,7 +27,7 @@ const box=o=>{
 for (const track of engine.catalog.tracks) {
   engine.start({track:track.id,driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
   let state=engine.step(0,{},aspect);
-  const scene=new Scene(), update=raceEffects(scene,null,state,track,true);
+  const scene=new Scene(), update=raceEffects(scene,state,true);
   const labels=['J1','J2'].map(name=>scene.getObjectByName(name));
   const pointers=[1,2].map(i=>scene.getObjectByName('Duel heading '+i));
   const maps=pointers.map(p=>p.material.map);
@@ -98,7 +98,7 @@ function checkHandoff(seed, dt) {
   const track=engine.catalog.tracks.find(t=>t.id==='garage-workshop');
   const w=1024, h=768, ratio=w/h;
   engine.start({track:track.id,driver:'lola',secondDriver:'malia',mode:'championship',seed});
-  const scene=new Scene(), update=raceEffects(scene,null,engine.step(0,{},ratio,true,true),track,true);
+  const scene=new Scene(), update=raceEffects(scene,engine.step(0,{},ratio,true,true),true);
   const first=scene.getObjectByName('J1'), last=scene.getObjectByName('J2');
   camera.resetHeight();
   camera.setDuelInsets(h,73,96);
@@ -133,7 +133,7 @@ console.log('Six duel cameras, labels, headings, touch controls and recovery pas
 {
   const track=engine.catalog.tracks[0], scene=new Scene();
   engine.start({track:track.id,driver:'lola',secondDriver:'malia',seed:42});
-  const state=engine.step(0,{},aspect), update=raceEffects(scene,null,state,track,true);
+  const state=engine.step(0,{},aspect), update=raceEffects(scene,state,true);
   const [a,b]=scene.children.filter(node=>node.name==='Drift sparks');
   const frame=(j1,j2,reduced=false)=>{
     state.racers[0].events=j1;

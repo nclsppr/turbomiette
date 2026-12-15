@@ -59,7 +59,7 @@ async function measurePoses() {
       state.phase='racing';
       for (const p of state.racers.slice(0,2)) Object.assign(p,{speed:185,boosting:true});
       const scene={children:[],add(node){this.children.push(node);}};
-      const update=raceEffects(scene,null,state,track,true);
+      const update=raceEffects(scene,state,true);
       for(let i=0;i<80;i++)update(state,{},1/60,620,false,false,true);
       const mesh=scene.children.find(item=>item.name==='Tire debris');
       if(!mesh.visible || mesh.count>20 || mesh.count<2 || !mesh.instanceMatrix.array.every(Number.isFinite))
