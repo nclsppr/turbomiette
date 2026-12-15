@@ -446,10 +446,9 @@ export async function makeRaceRenderer(canvas) {
       car.contact.visible = car.pose.visible && !racer.falling;
       if (car.contact.visible) placeTireContact(car.contact,racer,current.trackID);
       alignVehicle(car, racer);
-      updateVehicleMotion(car, racer, dt, reduced);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
-      car.lastSpeed = racer.speed;
+      updateVehicleMotion(car, racer, dt, reduced);
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);

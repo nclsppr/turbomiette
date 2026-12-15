@@ -673,6 +673,7 @@ function flipCamera() {
 }
 function resume() {
   if (document.hidden || seats.waiting >= 0 || (duel.checked && !duelSpace.matches)) return;
+  seats.releaseBeforeDriving(connectedPads());
   syncTouch();
   closePanel(); paused=false; engine?.setPaused(false); byId('screen').focus({preventScroll:true});
 }
@@ -799,7 +800,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     priorPadCamera = false;
     const sources = duel.checked ? [byId('controls-1').value,byId('controls-2').value] : ['auto'];
     seats = new ControllerSeats(sources,connectedPads());
-  }
+  } else seats.releaseBeforeDriving(connectedPads());
   starting=true; racing=true; paused=false; lastState=null; resultKey=null;
   pauseAfterLoad = (nextRound && lostPadOnPodium) || seats.waiting >= 0 || (duel.checked && !duelSpace.matches);
   lostPadOnPodium = false;

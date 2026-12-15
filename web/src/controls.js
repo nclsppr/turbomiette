@@ -2,12 +2,24 @@
 // Identical controllers share a model ID but have distinct live indexes.
 const padKey = pad => pad.index + '/' + pad.id;
 const menusDown = pads => new Set(pads.filter(pad => pad.buttons[9]?.pressed).map(padKey));
-const driving = pad => Math.abs(pad.axes[0] || 0) > .13 || [0,1,3,14,15].some(i => pad.buttons[i]?.pressed);
+const pedals = pad => (pad.buttons[0]?.pressed ? 1 : 0) | (pad.buttons[1]?.pressed ? 2 : 0);
+const driving = (pad, blocked = 0) => Math.abs(pad.axes[0] || 0) > .13 ||
+  !!(pedals(pad) & ~blocked) || [3,14,15].some(i => pad.buttons[i]?.pressed);
 
 export class ControllerSeats {
   constructor(sources, pads) {
     this.slots = sources.map(source => ({source, key:null, lost:false}));
     this.menus = menusDown(pads);
+    this.releaseBeforeDriving(pads);
+  }
+  releaseBeforeDriving(pads) {
+    // Confirm and Back double as pedals. Wait for each physical button
+    // held at the transition to be released, independently on each pad.
+    this.blocked = new Map();
+    for (const pad of pads) {
+      const mask = pedals(pad);
+      if (mask) this.blocked.set(padKey(pad),mask);
+    }
   }
   get waiting() {
     // A lost solo pad also needs a deliberate rejoin, but its seat stays
@@ -21,6 +33,7 @@ export class ControllerSeats {
     this.slots[index] = {source:'local', key:null, lost:false};
   }
   disconnect(pad, pads) {
+    this.blocked.delete(padKey(pad));
     const slot = this.slots.find(s => s.key === padKey(pad));
     if (!slot) return false;
     this.lose(slot, pads);
@@ -32,10 +45,19 @@ export class ControllerSeats {
     this.menus = menusDown(pads);
   }
   poll(pads, canJoin = true) {
+    for (const [key,mask] of this.blocked) {
+      const pad = pads.find(p => padKey(p) === key);
+      const held = pad && (pedals(pad) & mask);
+      if (held) this.blocked.set(key,held);
+      else this.blocked.delete(key);
+    }
     const previous = this.menus;
     this.menus = menusDown(pads);
     const menuPress = pad => this.menus.has(padKey(pad)) && !previous.has(padKey(pad));
-    const assigned = this.slots.map(slot => pads.find(p => padKey(p) === slot.key));
+    const assigned = this.slots.map(slot => {
+      slot.blocked = this.blocked.get(slot.key) || 0;
+      return pads.find(p => padKey(p) === slot.key);
+    });
     let lost = false;
     this.slots.forEach((slot,i) => {
       if (slot.key && !assigned[i]) { this.lose(slot,pads); lost = true; }
@@ -54,8 +76,12 @@ export class ControllerSeats {
     }
     const first = this.slots[0];
     if (!first.key && first.source === 'auto') {
-      const pad = pads.find(p => menuPress(p) || driving(p));
-      if (pad) { first.key = padKey(pad); assigned[0] = pad; }
+      const pad = pads.find(p => menuPress(p) || driving(p, this.blocked.get(padKey(p))));
+      if (pad) {
+        first.key = padKey(pad);
+        first.blocked = this.blocked.get(first.key) || 0;
+        assigned[0] = pad;
+      }
     }
     return {assigned,menu:assigned.some(pad => pad && menuPress(pad))};
   }
@@ -79,9 +105,10 @@ export function readControls(slots, assigned, pending, padSettings) {
     const left = pressed('left') || pad?.buttons[14]?.pressed;
     const right = pressed('right') || pad?.buttons[15]?.pressed;
     const value = Number(!!left) - Number(!!right);
+    const active = pad ? pedals(pad) & ~slot.blocked : 0;
     return {steering:value || analog, padIndex:pad?.index,
-      brake:pressed('brake') || !!pad?.buttons[settings?.swap ? 0 : 1]?.pressed,
-      boost:pressed('boost') || !!pad?.buttons[settings?.swap ? 1 : 0]?.pressed};
+      brake:pressed('brake') || !!(active & (settings?.swap ? 1 : 2)),
+      boost:pressed('boost') || !!(active & (settings?.swap ? 2 : 1))};
   });
   if (commands.length > 1) commands[0].second = commands[1];
   return commands[0];

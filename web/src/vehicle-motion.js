@@ -52,9 +52,10 @@ let lastStep, steeringBlend, compressionDecay, tiltBlend, rollBlend;
 export function updateVehicleMotion(car, racer, dt, reduced) {
   const elapsed = Math.min(dt, .1);
   const airborne = racer.jumpHeight > .02;
-  if (reduced) {
+  const neutral = reduced || racer.falling;
+  if (neutral) {
     car.steering = car.tilt = car.compression = car.roll = 0;
-    // A turn or landing during reduced motion must not play on reactivation.
+    // A rescue resets the heading. Don't play that discontinuity as a turn.
     car.previousHeading = undefined;
     car.airborne = false;
   } else {
@@ -69,9 +70,7 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     const rate = elapsed > 0 ? Math.atan2(Math.sin(delta), Math.cos(delta)) / elapsed : 0;
     const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
     car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * steeringBlend;
-    if (racer.falling) {
-      car.tilt = car.compression = 0;
-    } else if (elapsed > 0) {
+    if (elapsed > 0) {
       if (car.airborne && !airborne) car.compression = -.022;
       car.compression *= compressionDecay;
       const acceleration = (racer.speed - (car.lastSpeed ?? racer.speed)) / elapsed;
@@ -79,7 +78,7 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
       car.tilt += (tilt - car.tilt) * tiltBlend;
     }
     const roll = MathUtils.clamp(-rate * racer.speed * .00014, -.095, .095);
-    car.roll = airborne || racer.falling ? 0 : MathUtils.lerp(car.roll, roll, rollBlend);
+    car.roll = airborne ? 0 : MathUtils.lerp(car.roll, roll, rollBlend);
     car.previousHeading = racer.heading;
     car.airborne = airborne;
   }
@@ -90,6 +89,9 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
   // Advance wheel travel and the one-second salute even in the cockpit.
   // A comfort change must not restart the gesture on the next visible frame.
   car.salute = racer.finished ? (reduced ? 1 : Math.min(1, (car.salute ?? 0) + elapsed)) : 0;
+  // Suspension and AI brake lamps must not compare the re-entry speed
+  // with the speed at which the car went over the edge.
+  car.lastSpeed = racer.falling ? undefined : racer.speed;
   if (car.pose?.visible === false) return;
   if (car.wheelAngle !== car.drawnAngle || car.steering !== car.drawnSteering) {
     turn.setFromAxisAngle(zAxis, -car.wheelAngle);
@@ -117,9 +119,8 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
   if (!car.heads.length) return;
   // VehicleMotion.swift: the driver looks towards the apex and Pampy
   // looks outwards. Bound the look to the native steering range.
-  const neutral = reduced || racer.falling;
-  const look = neutral ? 0 : MathUtils.clamp(car.steering, -.31, .31);
-  const pitch = neutral ? 0 : -car.tilt * .7 + car.compression * 4.1;
+  const look = MathUtils.clamp(car.steering, -.31, .31);
+  const pitch = -car.tilt * .7 + car.compression * 4.1;
   const t = car.salute;
   const nod = !neutral && t > 0 && t < 1 ? .16 * Math.sin(4 * Math.PI * t) * (1 - t) : 0;
   for (const head of car.heads) {

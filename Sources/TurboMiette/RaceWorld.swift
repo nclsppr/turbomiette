@@ -366,7 +366,8 @@ final class RaceWorld {
             if let lamps = lampReferences[racer.id] {
                 let slowing = dt > 0 && racer.speed > 10 &&
                     (previousSpeeds[racer.id] ?? racer.speed) - racer.speed > 90 * dt
-                let braking = racer.playerIndex.map { self.braking[$0] && engine.phase == .racing && !racer.isFinished } ?? slowing
+                let braking = engine.phase == .racing && !racer.isFinished && !racer.isFalling &&
+                    (racer.playerIndex.map { self.braking[$0] } ?? slowing)
                 let previous = lampStates[racer.id]
                 if previous?.brake != braking || previous?.turbo != racer.isBoosting {
                     RacingCarPolish.update(brakeLamps: lamps.brake, turboGlow: lamps.turbo,
@@ -374,7 +375,7 @@ final class RaceWorld {
                     lampStates[racer.id] = (braking, racer.isBoosting)
                 }
             }
-            previousSpeeds[racer.id] = racer.speed
+            previousSpeeds[racer.id] = racer.isFalling ? nil : racer.speed
             if let marker = roofMarkers[racer.id] {
                 let active = effectiveCameraMode == .overview && !racer.isEliminated && !racer.isFalling
                 if engine.track.id == "garage-workshop" {
