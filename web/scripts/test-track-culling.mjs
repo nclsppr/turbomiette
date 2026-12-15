@@ -777,3 +777,59 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
 }
 assert(submitted>0 && submitted<candidates/2);
 console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes');
+
+// The tilted camera can put high flakes and leaves right over a car at a
+// different ground position. Frame the entire field to keep instance order.
+for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
+  const root=new T.Group(), step=sceneryMotion(root,id,false);
+  const [field]=root.children, buffer=field.instanceMatrix;
+  const camera=new T.OrthographicCamera(-40,40,32,-32,.1,80);
+  const tilt=Math.PI/12;
+  camera.position.set(14,24,-11+24*Math.tan(tilt));
+  camera.lookAt(14,0,-11);
+  root.updateMatrixWorld(true);
+  step(.1,false,false);
+  const original=buffer.array.slice();
+  function driver(i,playerIndex,offset=0) {
+    const [x,y,z]=original.subarray(16*i+12,16*i+15);
+    const height=.25, chassisLift=.08, rescueLift=.42;
+    const north=-z+(y-height-chassisLift-rescueLift)*Math.tan(tilt)+offset/Math.cos(tilt);
+    return {playerIndex,x:100*x,y:100*north,height,chassisLift,rescueLift};
+  }
+  const racers=[driver(2,null),driver(0,0),driver(1,1)];
+  function replay() {
+    step(0,true,false);
+    assert(!field.visible);
+    step(.1,false,false,null,camera,racers);
+    assert.equal(field.count,budget);
+  }
+  replay();
+  for(const i of [0,1]) {
+    field.getMatrixAt(i,packedFrame);
+    assert.equal(packedFrame.getMaxScaleOnAxis(),0,'clear both human drivers in '+id);
+  }
+  assert.deepEqual(buffer.array.subarray(32,48),original.subarray(32,48),'leave the AI scenery intact');
+  racers[0]=driver(0,0,.925);
+  racers[1]=driver(0,1,.925);
+  racers.pop();
+  replay();
+  field.getMatrixAt(0,packedFrame);
+  const ratio=packedFrame.getMaxScaleOnAxis()/fullFrame.fromArray(original).getMaxScaleOnAxis();
+  assert(Math.abs(ratio-.5)<.00001,'one soft edge at the visible body height, even in a close duel');
+  racers[0].eliminated=racers[1].eliminated=true;
+  replay();
+  assert.deepEqual(buffer.array,original,'hidden drivers leave no holes');
+
+  // A paused quality switch must resize the draw at the same simulation time.
+  const version=buffer.version;
+  for(const low of [true,false]) {
+    const count=low ? budget/2 : budget;
+    step(0,false,low,null,camera,racers);
+    assert.equal(field.count,count);
+    assert.equal(buffer.version,version+(low?1:2));
+    assert.deepEqual(buffer.array.subarray(0,16*count),original.subarray(0,16*count));
+    assert.deepEqual(buffer.updateRanges,[{start:0,count:16*count}]);
+    step(0,false,low,null,camera,racers);
+    assert.equal(buffer.version,version+(low?1:2),'unchanged pause writes nothing');
+  }
+}
