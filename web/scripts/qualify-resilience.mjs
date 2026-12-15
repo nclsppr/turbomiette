@@ -200,6 +200,11 @@ try {
       return box.top>=panel.top-1 && box.bottom<=panel.bottom+1 && box.left>=winner.right && box.right<=panel.right+1;
     }).length;
   }),4);
+  // Opening a dialog deliberately consumes the first pad sample, lest
+  // a button held across the finish activate it. Layout and fonts can
+  // finish before that frame. Let the menu see neutral before pressing.
+  await pollInput();
+  assert.ok(await advance.evaluate(el=>el===document.activeElement));
   await podiumPress(12);
   assert.ok(await summary.evaluate(el=>el===document.activeElement));
   await podiumPress(12);
