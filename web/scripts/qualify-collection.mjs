@@ -336,12 +336,19 @@ try {
   await shortcut.focus();
   await pressPad(0);
   assert.equal(await page.inputValue('#mode'),'special');
+  const caption=page.locator('.track-caption[aria-live="polite"][aria-atomic="true"]');
+  assert.equal(await caption.count(),1,'Announce what was selected when the shortcut becomes a return button');
+  await padFocus('#switch-tracks');
+  assert.equal(await caption.locator('h2').textContent(),stages[0].title);
+  assert.doesNotMatch(await caption.ariaSnapshot(),/À deux sur cet écran/);
   assert.ok(await page.locator('#duel').isDisabled());
   assert.equal(await tracks.locator('button:enabled').count(),3);
   await trackButton(stages[1].trackID).click();
   await shortcut.press('Enter');
   assert.equal(await page.inputValue('#mode'),'freeLaps');
   assert.ok(await page.isChecked('#duel'));
+  assert.equal(await caption.locator('h2').textContent(),engine.catalog.tracks.find(t=>t.id===original).name);
+  assert.match(await caption.ariaSnapshot(),/À deux sur cet écran/);
   assert.equal(await page.inputValue('#second-driver'),partner);
   assert.equal(await decodedSource(poster),artwork(original));
   await page.uncheck('#duel');
@@ -486,6 +493,8 @@ try {
         const button=trackButton(stage.trackID);
         await button.evaluate(node=>node.click());
         const brief=tr(stage.brief,lang), laps=stage.laps+' '+tr('tours',lang);
+        const spoken=await caption.ariaSnapshot();
+        for (const part of [tr(stage.title,lang),laps,brief]) assert.ok(spoken.includes(part),spoken);
         assert.equal(await page.textContent('.stage-laps'),laps);
         if(width===320)await checkCompactStart();
         assert.equal(await page.textContent('#track-place'),brief);

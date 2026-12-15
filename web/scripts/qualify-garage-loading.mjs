@@ -23,6 +23,12 @@ try {
     assert.ok(await page.locator('#ghost-option').isVisible());
     await page.click('#switch-tracks');
     assert.equal(await page.inputValue('#mode'), 'special');
+    // The kitchen is only a loading poster. Opening it here would leave
+    // a stale, non-navigable dialog even once the catalog had arrived.
+    const zoom = page.locator('#enlarge-circuit');
+    assert.ok(await zoom.isDisabled(), 'The placeholder is not the selected special');
+    await zoom.evaluate(button => button.click());
+    assert.equal(await page.locator('#panel[open]').count(), 0);
     await page.click('#switch-tracks');
     assert.equal(await page.inputValue('#mode'), 'timeTrial');
     await page.locator('#mode').selectOption('promenadeCup');
@@ -34,6 +40,10 @@ try {
   assert.equal(await page.locator('#mode').inputValue(), 'promenadeCup');
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
   assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
+  await page.click('#enlarge-circuit');
+  assert.match(await page.textContent('#panel-title'), /Pelle Position/);
+  assert.equal(await page.locator('.map-step').count(), 2);
+  await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
   console.log('Delayed catalog: specials shortcut, selected cup and first course retained.');
 } finally { await browser.close(); }
