@@ -287,14 +287,14 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
 // Two small prints in the same spatial bin can sit at opposite ends of
 // the index buffer. A long run of other props need not connect them.
 // A nested shadow draw looking at the other print must start from scratch.
-{
+for (const length of [192,600]) {
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute([
     0,0,-5, .2,0,-5, 0,.2,-5,
     9,0,-5, 9.2,0,-5, 9,.2,-5,
     1,0,-5, 1.2,0,-5, 1,.2,-5
   ],3));
-  const middle=Array(600).fill([3,4,5]).flat();
+  const middle=Array(length).fill([3,4,5]).flat();
   geometry.setIndex([0,1,2,...middle,6,7,8]);
   geometry.computeBoundingBox();
   const prints=new T.Mesh(geometry);
@@ -356,7 +356,7 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
     assert.deepEqual(geometry.drawRange,{start:0,count:Infinity});
   }
   // The slit above the centre row misses every card, most on the same
-  // side. Count plane evaluations against Three's own box test.
+  // side. Count plane coefficient reads against Three's own box test.
   function checks(standard) {
     const view=volume(new T.OrthographicCamera(-10,10,2,1,1,20));
     let count=0;
@@ -368,7 +368,7 @@ assert(row.intersectsFrustum(driver),'a new face spans the old gap');
     assert(!cards.intersectsFrustum(view));
     return count;
   }
-  assert(checks(false)<checks(true),'adjacent spans should need fewer plane checks');
+  assert(checks(false)*2<checks(true),'reusing a plane should halve coefficient reads on this row');
 }
 
 // The packed position starts inside a strided record. Surrounding words
