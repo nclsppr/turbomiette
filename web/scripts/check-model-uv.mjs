@@ -242,6 +242,30 @@ function checkSkates(scene,points) {
   }
 }
 
+// Probe the first surface seen from the road, not just the location of
+// the fittings. An overlapping bract could otherwise hide an entire pane.
+function checkLadybirdHome(scene) {
+  const ray=new T.Raycaster();
+  function depth(angle,x,h) {
+    const normal=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+    const start=new T.Vector3(-Math.sin(angle)*x,h,-Math.cos(angle)*x);
+    ray.set(start.addScaledVector(normal,100).multiplyScalar(.001),normal.negate());
+    return 100-ray.intersectObject(scene,true)[0]?.distance*1000;
+  }
+  const front=-1.82;
+  const door=(x,h)=>depth(front,x,h);
+  assert.ok(door(0,2)>73 && door(0,9)<65,'step below door');
+  assert.ok(door(1,51)>67 && door(1,39)<65,'heart above the letter');
+  assert.ok(door(17,31)>68 && door(17,19)<64,'raised handle');
+  assert.ok(door(2,20)>door(2,25)+3 && door(2,25)>65,'letter tucked inside slot');
+  for(const angle of [front-1.42,front+1.42]) {
+    const at=(x,h)=>depth(angle,x,h);
+    assert.ok(at(0,57)>68.8 && at(6,63)<68 && at(18,57)>71,'window frame and recessed pane');
+    assert.ok(at(0,25)>68.8 && at(0,17)<67,'planter lip');
+    for(const x of [-11,0,11])assert.ok(at(x,x===0?32:31)>69,'flower centre');
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
   if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
@@ -302,6 +326,8 @@ function checkOutdoorMiniature(scene,id) {
     assert.ok(points.every(p=>p.x> -80 || p.y<430),id+' lower than the handle');
   } else {
     // Only the foliage and the fallen acorn may extend outside the cone.
+    checkLadybirdHome(scene);
+    for(const p of points)if(p.y>26)assert.ok(Math.hypot(p.x,p.z)<=75.05,id+' footprint above the acorn');
     for (const p of points) if (p.y>145) assert.ok(Math.hypot(p.x,p.z)<30,id+' perched on cone');
     const tips=points.filter(p=>p.y>174);
     assert.ok(tips.some(p=>p.x< -14) && tips.some(p=>p.x>5),id+' both antennae');
