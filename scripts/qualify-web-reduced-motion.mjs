@@ -8,6 +8,7 @@ if (!site || !destination) throw new Error('Usage: qualify-web-reduced-motion.mj
 const url = new URL(site);
 url.searchParams.delete('demo');
 const software = !!process.env.BROWSER_QA_SOFTWARE;
+const frameStepMs = software ? 50 : null;
 if (software) url.searchParams.set('quality','low');
 const browser = await chromium.launch({
   ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
@@ -18,10 +19,29 @@ try {
   await mkdir(destination, {recursive: true});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  // This test stops during the first lap. Do not request a ranked run.
+  await page.route('**/api/runs', route => route.abort());
   // Observe the existing race call and the exact buffer it returns to Three.js.
   // Forward every parameter unchanged and never call tm_step a second time.
-  await page.addInitScript(() => {
+  await page.addInitScript(stepMs => {
     window.raceObservation = [];
+    // A single slow software frame can exceed the entire steering pulse.
+    // Give all callbacks of a repaint the same timestamp. Once Lola has
+    // steered for 100 ms, wait for the real key-up before advancing again.
+    let started = false;
+    if (stepMs) {
+      const request = window.requestAnimationFrame.bind(window);
+      let previous, clock;
+      window.requestAnimationFrame = callback => request(now => {
+        if (previous !== now) {
+          previous = now;
+          const last = window.raceObservation.at(-1);
+          if (!started || clock === undefined) clock = now;
+          else if (!(last?.steering > 0 && last.time >= .08)) clock += stepMs;
+        }
+        callback(clock);
+      });
+    }
     for (const name of ['instantiateStreaming', 'instantiate']) {
       const instantiate = WebAssembly[name].bind(WebAssembly);
       WebAssembly[name] = async (...args) => {
@@ -30,6 +50,7 @@ try {
         if (!api?.tm_step) return result;
         const observed = {...api};
         observed.tm_step = (...input) => {
+          started = true;
           const ptr = api.tm_step(...input);
           const data = new Float64Array(api.memory.buffer, ptr, api.tm_frame_count());
           // The time trial contains one racer after the 24-value header.
@@ -45,7 +66,7 @@ try {
         })};
       };
     }
-  });
+  }, frameStepMs);
   await page.goto(url.href);
   const reduce = () => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   assert.ok(await reduce());
@@ -60,7 +81,8 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /^[123]$/.test(document.getElementById('signal').textContent));
   await page.keyboard.down('ArrowLeft');
-  await page.waitForFunction(() => window.raceObservation.at(-1)?.time >= .08);
+  await page.waitForFunction(() => window.raceObservation.at(-1)?.time >= .08, undefined,
+    {timeout: software ? 90000 : 30000});
   await page.keyboard.up('ArrowLeft');
   const shots = [];
   for (const status of ['Chute !', 'Retour en piste']) {
@@ -86,6 +108,8 @@ try {
   await page.waitForTimeout(140);
   assert.equal(await page.locator('#hud-time').textContent(), frozen);
   const frames = await page.evaluate(() => window.raceObservation);
+  const lastSteeringTime = frames.findLast(f=>f.steering>0)?.time;
+  if (software) assert.ok(Math.abs(lastSteeringTime - .1) < .01, 'Expected a 100 ms left turn, got ' + lastSteeringTime + ' s');
   await page.getByRole('button', {name:'Reprendre', exact:true}).focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(value => document.getElementById('hud-time').textContent !== value, frozen);
@@ -104,15 +128,17 @@ try {
   // Vite may return the application HTML for a missing revision.txt.
   const stamp = new URL('revision.txt',url);
   if (process.env.EXPECTED_REVISION) stamp.searchParams.set('run',process.env.EXPECTED_REVISION);
-  const response = await page.request.get(stamp.href);
-  const version = (await response.text()).trim();
-  const revision = response.ok() && /^[a-f0-9]{40}$/.test(version) ? version : null;
+  const version = await page.evaluate(async href => {
+    const response = await fetch(href, {cache:'no-store'});
+    return response.ok ? (await response.text()).trim() : '';
+  }, stamp.href);
+  const revision = /^[a-f0-9]{40}$/.test(version) ? version : null;
   if (process.env.EXPECTED_REVISION) assert.equal(revision,process.env.EXPECTED_REVISION);
   const report = {url:url.href,revision,
     browser:browser.version(),renderBackend:await page.locator('#race').getAttribute('data-backend'),
     mediaQueryMatches:await reduce(),track:'unicorn-bedroom',mode:'timeTrial',driver:'lola',difficulty:'espresso',
     controls:'Start with Enter; hold left during the countdown, release after the first 0.08 seconds, then drive straight. Pause and resume with the keyboard.',
-    lastSteeringTime:frames.filter(f=>f.steering>0).at(-1)?.time,
+    animationClock: software ? 'fixed software step, held for key-up' : 'browser', frameStepMs, lastSteeringTime,
     observedRaceFrames:frames.length,carScale:1,recoveryLift:0,recoveryRoll:0,stationaryMarkerIntervals:intervals,
     keyboardPause: true, keyboardResume:true,shots};
   await writeFile(join(destination,'reduced-motion.json'),JSON.stringify(report,null,2)+'\n');
