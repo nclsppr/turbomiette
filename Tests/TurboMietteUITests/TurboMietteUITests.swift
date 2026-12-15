@@ -132,15 +132,33 @@ final class TurboMietteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
                                "--race", "--demo", "--promenade-cup", "--duel"]
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        // Subscribe before launching. A previous run or another round
+        // cannot satisfy a wait on this simulator.
+        let probe = UUID().uuidString
+        app.launchEnvironment["TM_PROMENADE_PROBE"] = probe
+        let rounds = (1...3).map { round in
+            XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.promenade.\(probe).\(round)")
+        }
+        #endif
         app.launch()
         for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45), title)
             XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].exists)
             XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].exists)
-            // Wait on the actual podium action while the 3D scene is moving.
-            // Inspect the result container once the action has appeared.
+            var remaining: TimeInterval = 240
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // XCUITest queried the moving forest 87 times before a single
+            // snapshot blocked for 137 s. Share the original deadline with
+            // the engine, then check the actual UI once the race is over.
+            let start = ProcessInfo.processInfo.systemUptime
+            let result = XCTWaiter.wait(for: [rounds[index]], timeout: remaining)
+            XCTAssertEqual(result, .completed, "\(title): no end-of-round signal")
+            remaining -= ProcessInfo.processInfo.systemUptime - start
+            XCTAssertGreaterThan(remaining, 0, title)
+            #endif
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            XCTAssertTrue(action.waitForExistence(timeout: remaining), "\(title): missing podium action")
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }

@@ -293,6 +293,7 @@ final class GameSession: ObservableObject {
     #if DEBUG && os(iOS) && targetEnvironment(simulator)
     // Opt in per process. No process identifiers or payloads cross the simulator.
     private static var cameraProbe = ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"].flatMap { UUID(uuidString: $0) }
+    private static let cupProbe = ProcessInfo.processInfo.environment["TM_PROMENADE_PROBE"].flatMap { UUID(uuidString: $0) }
     #endif
 
     func tick(dt rawDT: Double) {
@@ -349,6 +350,15 @@ final class GameSession: ObservableObject {
             recordedRound = engine.roundNumber
             controllers.stopFeedback()
             if !demo && !practice { career.record(engine) }
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // Wake the simulator test once per completed round. It must
+            // still find the visible podium and operate the real controls.
+            if demo, engine.mode == .promenadeCup, let probe = Self.cupProbe {
+                let topic = "fr.pieper.turbomiette.promenade.\(probe.uuidString).\(recordedRound)"
+                let name = CFNotificationName(rawValue: topic as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            }
+            #endif
         }
         world.braking = brakeInputs
         world.sync(engine: engine, dt: dt)
