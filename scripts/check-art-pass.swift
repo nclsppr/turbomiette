@@ -125,6 +125,16 @@ import simd
                     try require(abs(mark.age - (1 - x / 5.3)) < 1e-8, "Stamp age after interpolation")
                 }
                 try require(tire.opacity(0) > 0.99 && tire.opacity(capacity - 1) <= 0.25, "Tire print fade")
+                // Breaking contact resets the spacing, not the fade of old marks.
+                var stationary = tire
+                let end = TMVector(x: 5.3, y: 2)
+                for point: TMVector? in [nil, end, .zero] {
+                    tire.step(to: point, heading: 0, dt: step)
+                    stationary.step(to: end, heading: 0, dt: step)
+                    for i in (capacity - 4)..<capacity {
+                        try require(abs(tire.opacity(i) - stationary.opacity(i)) < 1e-8, "Tire fade changed on loss or return of contact")
+                    }
+                }
                 for _ in 0..<(2 * hz) { tire.step(to: nil, heading: 0, dt: step) }
                 try require(tire.count == 0, "Tire prints did not expire")
             }

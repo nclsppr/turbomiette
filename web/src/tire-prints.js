@@ -35,7 +35,7 @@ function tread(deep,rim) {
 // rates, a drift and the inside wheel of a bend never leave the same stamp
 // over and over. A break in contact always starts a new series.
 function wheelTrail(limit) {
-  const samples=Array.from({length:limit},()=>({age:0,x:0,z:0,c:0,s:0}));
+  const samples=Array.from({length:limit},()=>({age:0,fade:1,x:0,z:0,c:0,s:0}));
   return {samples,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
 }
 function roll(wheel,x,z,heading,dt) {
@@ -53,6 +53,7 @@ function roll(wheel,x,z,heading,dt) {
         mark.x=wheel.x+dx*t; mark.z=wheel.z+dz*t;
         mark.c=Math.cos(a); mark.s=Math.sin(a);
         mark.age=(1-t)*dt;
+        mark.fade=1;
         wheel.next=(wheel.next+1)%wheel.samples.length;
         if(wheel.count<wheel.samples.length)wheel.count++;
       }
@@ -150,12 +151,15 @@ export function makeTirePrints(scene,state) {
         firstPos=Math.min(firstPos,marks);
         endPos=marks+wheel.count;
       }
+      // A gap resets spacing, not the fade. Old prints must not darken
+      // when the tire touches down again or the trail budget grows.
+      const fraction=(wheel.remaining || spacing)/spacing;
       for(let j=1;j<=wheel.count;j++) {
         const mark=pool[(wheel.next+pool.length-j)%pool.length];
         if(moved)place(mark,4*marks);
         // Ease out the oldest prints before wrapping, even in a fast duel.
-        const tail=limit-j+wheel.remaining/spacing;
-        const opacity=(1-(mark.age/life)**2)*Math.min(1,tail/4);
+        mark.fade=Math.min(mark.fade,(limit-j+fraction)/4);
+        const opacity=(1-(mark.age/life)**2)*mark.fade;
         const alpha=Math.round(opacity*255), k=marks*16+3;
         if(rgba.array[k]!==alpha) {
           for(let a=k;a<k+16;a+=4)rgba.array[a]=alpha;
