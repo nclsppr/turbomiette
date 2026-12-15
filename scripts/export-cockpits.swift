@@ -95,7 +95,7 @@ private struct CockpitExport {
             ["albedo", "normal", "roughness"].map { ["uri": "../textures/household-\(kind.rawValue)-\($0).jpg"] }
         }
         let body = mesh([.bonnet(driverID: driver.id), .dashboard(driverID: driver.id, number: driver.portraitIndex + 1)])
-        let wheel = mesh([.wheel()])
+        let wheel = mesh([.wheel(driverID: driver.id)])
         let lens = CockpitGeometry.lens()
         let pointer = mesh([lens], material: 4)
         let lamp = mesh([lens], material: 5)

@@ -124,10 +124,10 @@ enum CheckInstruments {
             let depth = frame.railRadius - 0.0275 * frame.scale
             precondition(lowerEdge - depth * (lowerEdge - 0.40) / 3 > crown)
         }
-        let wheel = CockpitGeometry.wheel()
-        verify(wheel, slots: 4, budget: 1_700, pieceLimit: 6)
+        let lola = CockpitGeometry.wheel(driverID: "lola")
         verify(CockpitGeometry.lens(), slots: 1, budget: 60, pieceLimit: 1)
-        func render(_ panel: CockpitGeometry?, _ bonnet: CockpitGeometry?, steering: Float?) -> [UInt8] {
+        func render(_ panel: CockpitGeometry?, _ bonnet: CockpitGeometry?, steering: Float?,
+                    wheel: CockpitGeometry = lola) -> [UInt8] {
             var pixels = [UInt8](repeating: 255, count: width*height*4)
             var depth = [Float](repeating: 0, count: width*height)
             if let bonnet { draw(bonnet, at: .zero, angle: 0, depth: &depth, rgba: &pixels) }
@@ -140,11 +140,23 @@ enum CheckInstruments {
         }
         let drivers = ["rita", "bob", "papi", "gigi", "prune", "baron", "lola", "malia"]
         for (i, driver) in drivers.enumerated() {
+            let wheel = CockpitGeometry.wheel(driverID: driver)
+            verify(wheel, slots: 4, budget: 1_700, pieceLimit: 6)
+            // The face of the horn must fit even at minimum FOV, with any
+            // steering angle. Rotations preserve the radius of each point.
+            let badge = wheel.positions.filter { $0.z > 0.012 }
+            precondition(!badge.isEmpty, "Missing horn on \(driver)")
+            for p in badge {
+                let center = CockpitGeometry.axle
+                let low = center.y - hypot(p.x, p.y)
+                let bottom = Float(height) / 2 + focal * low / (center.z + p.z)
+                precondition(bottom < Float(height - 2), "Clipped horn on \(driver)")
+            }
             let panel = CockpitGeometry.dashboard(driverID: driver, number: i + 1)
             let bonnet = CockpitGeometry.bonnet(driverID: driver)
             verify(panel, slots: 4, budget: 2_150, pieceLimit: 9)
             verify(bonnet, slots: 4, budget: 1_350, pieceLimit: 6)
-            verifyNumber(i + 1, rgba: render(panel, bonnet, steering: 0))
+            verifyNumber(i + 1, rgba: render(panel, bonnet, steering: 0, wheel: wheel))
         }
         let panel = CockpitGeometry.dashboard(driverID: "lola", number: 7), bonnet = CockpitGeometry.bonnet(driverID: "lola")
         precondition(!probe(render(nil, bonnet, steering: 0)).complete, "Missing dashboard not detected")

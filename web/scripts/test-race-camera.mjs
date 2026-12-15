@@ -119,6 +119,35 @@ function checkChargeRow(scene, id) {
   assert.equal(meshes(legacy),meshes(scene));
 }
 
+// Hit the actual packed geometry from the driver's eye, including the gaps
+// between the raised parts. Coordinates are millimetres in the wheel plane.
+const badges = {
+  lola:  {trim:[[0,10],[9,3],[-5,-7]], gaps:[[6,7],[0,-9]]},
+  rita:  {trim:[[0,8],[4,2],[-3,-7]], gaps:[[6,6],[-6,-4]]},
+  bob:   {trim:[[-5,-3],[4,6],[7,-5]], gaps:[[0,3],[3,-5]]},
+  papi:  {trim:[[-6,-6],[6,-6],[0,8]], gaps:[[10,-3],[0,-10]]},
+  gigi:  {trim:[[8,0],[-8,0],[0,9]], gaps:[[0,0],[8,8]]},
+  prune: {trim:[[0,8],[0,-1],[8,3]], gaps:[[0,4],[0,-6]]},
+  baron: {trim:[[0,7],[-5,-8],[5,-8]], gaps:[[-5,5],[0,-5.8]]},
+  malia: {trim:[[0,-5],[9,3],[-9,3],[-3,8],[3,8]], gaps:[[0,7],[5,4]]}
+};
+function checkBadge(scene, wheel, id) {
+  const {trim, gaps} = badges[id];
+  for (const angle of [-.65,.65,0]) {
+    wheel.rotation.z = angle;
+    scene.updateMatrixWorld(true);
+    for (const [points, raised] of [[trim,true],[gaps,false]]) {
+      for (const [x,y] of points) {
+        const ray = wheel.localToWorld(new Vector3(x/1000,y/1000,.0122));
+        const label = id + ' badge at ' + angle + ' (' + x + ',' + y + ')';
+        assert(ray.y > ray.z * Math.tan(Math.PI/5), label + ' below frame');
+        const [hit] = new Raycaster(new Vector3(),ray.normalize()).intersectObject(scene);
+        assert.equal(hit.object.material.name === 'CockpitTrim', raised, label);
+      }
+    }
+  }
+}
+
 const digits = ['bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg'];
 for (const [index, {id}] of engine.catalog.drivers.entries()) {
   const bytes = await asset('models/cockpits/' + id + '.glb');
@@ -137,6 +166,7 @@ for (const [index, {id}] of engine.catalog.drivers.entries()) {
   const gauges = cockpitParts(scene);
   const {wheel, needle, lamps, materials} = gauges;
   assert(wheel && needle && lamps.length === 6 && materials.size > 0, id);
+  checkBadge(scene, wheel, id);
   const pointer = needle.getObjectByProperty('isMesh', true);
   for (const [mesh, original] of paint) assert.equal(mesh.material, original);
   assert(pointer.material.isMeshBasicMaterial && !pointer.material.toneMapped);
