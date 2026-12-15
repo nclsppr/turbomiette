@@ -45,3 +45,5 @@ for image in "$TM_STUDIO_BUILD"/snow/*.{jpg,png} "$TM_STUDIO_BUILD"/gates/GateAp
     cp "$image" Resources/Studio/
 done
 node scripts/studio3d/manifest.mjs
+# Bake from the newly installed GLBs, including the static silhouettes on the lids.
+node web/scripts/bake-light.mjs

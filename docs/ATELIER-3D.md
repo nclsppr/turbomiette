@@ -1146,7 +1146,7 @@ Les bords en relief du papier utilisent un seul biseau et les petits rubans gard
 | Renard | 13 150 | 12 892 | 80 508 | 307 468 |
 | Manchot | 13 780 | 13 684 | 87 028 | 327 733 |
 
-Le [test des décors](../web/scripts/test-room-details.mjs) mesure l’encombrement des fichiers compressés et vise les yeux, les oreilles, le museau, le bec et le pompon. Pour revoir les cinq cadrages, lancer `node scripts/studio3d/inspect.mjs pelucheRenard pelucheManchot lutin floconBleu cadeaux`. Le chargement Web du jardin, textures et éclairage compris, passe de 3 713 861 à 3 711 793 octets.
+Le [test des décors](../web/scripts/test-room-details.mjs) mesure l’encombrement des fichiers compressés et vise les yeux, les oreilles, le museau, le bec et le pompon. Pour revoir les cinq cadrages, lancer `node scripts/studio3d/inspect.mjs pelucheRenard pelucheManchot lutin floconBleu cadeaux`. Le chargement Web du jardin, textures et éclairage compris, passe de 3 713 861 à 3 711 796 octets.
 
 - **Contacts.** En quittant la neige pour la glace, les dernières empreintes pouvaient disparaître puis foncer à nouveau. La distance jusqu’à la prochaine empreinte et l’effacement des anciennes sont désormais distincts sur [Apple](../Sources/TurboMiette/RacingVFX.swift) et sur [le Web](../web/src/tire-prints.js). Le test suit chaque roue séparément, y compris quand le budget Web remonte. La trajectoire et l’adhérence ne changent pas.
 - **Garage Web.** La loupe attend le catalogue pour ouvrir la bonne illustration. Le bouton « 3 spéciales » garde le focus. Le titre, les tours et la consigne sont regroupés pour la lecture vocale. Au retour, la légende signale la reprise du duel. Les contrôles locaux portent sur les arbres d’accessibilité français et anglais sous Chromium et WebKit Linux. La restitution vocale réelle et le rendu des peluches sur les appareils Apple, dont Apple TV, restent à confirmer.
@@ -1199,7 +1199,7 @@ Le contrôle des exports valide chaque glTF avant compression, puis chaque paque
 
 Les six réglages de lumière se trouvent dans `web/src/light-rig.js` et dans `StudioLighting.Room` pour RealityKit. Les couleurs du soleil, du remplissage et de la fenêtre sont communes aux deux moteurs. Le panorama de réflexion suit la direction du soleil. Le Web le calcule sur 256 × 128 pixels. Apple emploie 512 × 256 pixels ou 256 × 128 sur le profil allégé. Les intensités de Three.js et les lux de RealityKit se règlent séparément.
 
-Pour modifier le décor, régénérer les ombres après les modèles. Depuis la racine du dépôt avec Node 24, après `npm ci --prefix web`, exécuter les commandes suivantes.
+L’export complet `scripts/studio3d/build.sh` recalcule les ombres une fois les GLB installés. Pour un export partiel ou une modification de la lumière, exécuter aussi les deux commandes suivantes depuis la racine du dépôt avec Node 24, après `npm ci --prefix web`.
 
 ```sh
 node web/scripts/bake-light.mjs
