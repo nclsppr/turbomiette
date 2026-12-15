@@ -506,6 +506,27 @@ import simd
         return result
     }
 
+    // Compare the six book frames with the baked Web boxes in millimetres.
+    // The thin page block would disappear at one end of a sheared cover.
+    private static func checkBindings(in world: RaceWorld) throws {
+        for id in ["bedtime-books", "corner-books"] {
+            guard let stack = world.root.findEntity(named: id) else { throw Failure(description: id) }
+            for i in 0..<3 {
+                let label = "Picture book \(i + 1)"
+                guard let book = stack.findEntity(named: label) else { throw Failure(description: label) }
+                let x = book.orientation.act([book.scale.x, 0, 0]) * stack.scale * 125
+                let z = book.orientation.act([0, 0, book.scale.z]) * stack.scale * 125
+                let halfWidth: Float = i == 1 ? 110 : 109.78
+                let halfDepth: Float = i == 1 ? 81 : 81.24
+                let angle: Float = Float(i - 1) * 0.09011
+                try require(abs(simd_length(x) * 0.5 - halfWidth) < 0.1, label + " page width")
+                try require(abs(simd_length(z) * 0.45 - halfDepth) < 0.1, label + " page depth")
+                try require(abs(atan2(-x.z, x.x) - angle) < 0.0002, label + " binding angle")
+                try require(abs(simd_dot(simd_normalize(x), simd_normalize(z))) < 0.0001, label + " shear")
+            }
+        }
+    }
+
     static func run(name: String, track: BreakfastTrack, label: String, mode: RaceCameraMode,
                     duel: Bool, championship: Bool) throws -> [String: Any] {
         let context = "\(name)/\(label)"
@@ -517,6 +538,7 @@ import simd
         world.setBodyKits([kit, "sprint"])
         world.build(engine: engine)
         world.resize(size: viewport, engine: engine)
+        if track.id == "unicorn-bedroom" { try checkBindings(in: world) }
         let humans = engine.racers.filter(\.isHuman).sorted { ($0.playerIndex ?? 0) < ($1.playerIndex ?? 0) }
         let humanIDs = Set(humans.map(\.id))
         for racer in engine.racers {

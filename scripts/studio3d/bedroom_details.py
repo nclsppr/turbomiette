@@ -1,6 +1,6 @@
 """Small reliefs on the existing Dodo Rodéo props. Absolute map coordinates."""
 import json
-from math import cos, sin, sqrt, pi
+from math import cos, sin, sqrt, pi, hypot
 from pathlib import Path
 import sys
 
@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring, soft_rectangle as rect
 from dollhouse import Inlay, decorate
 from morning_train import panorama, bookshelf
+from storybooks import bind
 
 scene = Set('bedroom-details')
 catalogue = json.loads(Path(__file__).with_name('placements.json').read_text())
@@ -230,32 +231,23 @@ def train(p,u,v):
                          (18,36,17,6,5,gold)]:
         slab(col,p+u*x+v*y,u,v,a,b,h,2)
     for x in (-30,-7,18):
-        circle(coral,p+u*x-v*7+Z*3,9,3)
-        circle(butter,p+u*x-v*7+Z*6,4,1.8,steps=8)
+        hub = p+u*x-v*7
+        scene.lathe(coral,hub,[(9,0),(9,5),(7,6),(0,6)],10)
+        scene.lathe(butter,hub,[(4,5.5),(0,8)],8)
     for i in range(3):
-        scene.bead(cream,p+u*(23+i*10)+v*(47+7*i),(3+i,3+i,2),8,4)
+        scene.lathe(cream,p+u*(23+i*10)+v*(47+7*i),[(3+i,-.3),(2+i,1.4),(0,2)],8)
 
 
 def books(item,first):
     c,right,back,width,depth = frame(item)
     for layer in range(3):
         a = (layer-1)*.11
-        # The toy's width and depth are applied *after* tilting each book.
+        # The baked Web instances store orthogonal axes. Match their heading
+        # and both column lengths, as in BedroomArt.makeToy.
         u = right*cos(a)+back*(depth/width)*sin(a)
-        v = back*cos(a)-right*(width/depth)*sin(a)
+        v = Z.cross(u).normalized()*hypot(cos(a),width/depth*sin(a))
         p = c+right*(width*.05*(layer%2))+Z*width*.18*layer
-        front = p-v*depth*.45
-        for z in (.071,.092,.113):
-            scene.tile(cream,[front+u*(width*x)+Z*(width*z+h)-v for x,h in
-                              [(-.41,-1),(.44,-1),(.44,1),(-.41,1)]])
-        for x in (-.455,.46):
-            scene.cord(butter,[front+u*(width*x)+Z*width*z for z in (.025,.159)],1.58,5,right)
-        if layer==1:
-            # Fishtail ribbon pinched between two pages.
-            stem = front+u*23+Z*width*.104
-            shape = [stem+u*x-v*y+Z*z for x,y,z in
-                     [(-8,0,0),(8,0,0),(8,15,-18),(0,12,-11),(-8,15,-18)]]
-            scene.tile(pink,shape[::-1])
+        bind(scene,p,u,v,width,depth,layer,first)
 
     p += Z*width*.1945
     border(butter,p,u,v,width*.93,depth*.83,6,1.6)
@@ -279,7 +271,9 @@ def books(item,first):
             arc(col,r,0,pi,18)
         for side in (-1,1):
             for x,y,r in [(-14,0,11),(0,4,15),(14,0,10)]:
-                scene.bead(cream,p+u*(56*side+x)-v*(3-y)+Z,(r,r,4),9,5)
+                # Leave out the hidden hemisphere inside the cover.
+                cloud = p+u*(56*side+x)-v*(3-y)
+                scene.lathe(cream,cloud,[(r,-.3),(.79*r,3.8),(0,5)],10)
         for x,y,r in [(-34,-41,10),(-13,-53,7),(8,-47,9),(38,-34,6)]:
             star(blush,p+u*x+v*y+Z,u,v,r,4)
 

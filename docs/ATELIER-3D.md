@@ -1206,6 +1206,23 @@ node web/scripts/bake-light.mjs --check
 
 Les mesures locales sous Linux ne couvrent ni RealityKit sur appareil, ni la fluidité et les commandes sur Apple TV.
 
+### Les albums de Dodo Rodéo, les particules et le Grand Prix
+
+**Dans la chambre**, les pages des six livres étaient cachées dans les couvertures. Les [reliures](../scripts/studio3d/storybooks.py) en épousent les angles, avec des cahiers ivoire, des filets dorés et une, deux ou trois étoiles sur le dos de chaque volume. Le ruban rose du train porte un cœur et celui de l’arc-en-ciel une étoile. Les boîtes Web utilisent deux axes perpendiculaires. [BedroomArt](../Sources/TurboMiette/BedroomArt.swift) et Blender reprennent leur inclinaison et la longueur des deux axes pour éviter que la couverture traverse les feuillets du haut et du bas.
+
+Le [contrôle de la chambre](../web/scripts/test-room-details.mjs) compare les surfaces des livres du circuit et des reliures dans les deux GLB décodés. Il vérifie aussi les douze étoiles et les deux rubans. Le [contrôle natif](../scripts/check-art-pass.swift) mesure les six repères dans RealityKit. Les parties cachées des nuages et les petits reliefs de la locomotive ont été simplifiés. Le modèle des détails de la chambre compte 23 075 triangles sur 23 290 et un seul lot. La chambre pèse 2 957 021 octets sur le Web, éclairage compris.
+
+Sur les 23 vues WebGL 2 de référence, les poses et les nombres d’appels de rendu correspondent à la révision `4d7af42`. Seule la vue pilote de Dodo Rodéo change à l’image, avec 240 triangles de plus. Les vues de détail se reproduisent après compilation du moteur Web.
+
+```sh
+node scripts/studio3d/inspect.mjs livres reliures contesDuSoir pages locomotiveLivre
+node web/scripts/test-room-details.mjs
+```
+
+**Flocons et étincelles Web.** Les [géométries indexées](../web/src/particle-geometry.js) réutilisent les sommets communs sans normale ni UV inutiles. Les tableaux statiques du lot de neige passent de 2 640 à 408 octets et ceux de chaque lot d’étincelles de 768 à 120 octets, hors matrices d’instances. Les 24 comparaisons locales des effets isolés en WebGL 2 et WebGPU logiciels sont identiques pixel par pixel sur chaque moteur. La cadence sur appareil reste à mesurer.
+
+**Grand Prix Web.** Après le choix du chapitre, le bouton de départ pouvait recevoir le focus hors écran. À 360 × 800, il commençait à 959 px. Le [garage](../web/src/grand-prix.js) attend la traduction des objectifs puis montre le bouton avec son contour. Chaque chapitre annonce son numéro, son circuit, son titre et ses étoiles. Les 192 sélections locales ont réussi sur huit formats, dans les deux langues, sous Chromium et WebKit Linux, au clavier et à la manette simulée. Les commandes physiques et les appareils Apple, dont tvOS, restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
