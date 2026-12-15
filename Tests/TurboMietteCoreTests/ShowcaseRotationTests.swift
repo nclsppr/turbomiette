@@ -38,6 +38,7 @@ final class ShowcaseRotationTests: XCTestCase {
 
     func testReducedMotionStillAllowsEightViewsInEitherDirection() {
         var rotation = ShowcaseRotation(automatic: false)
+        XCTAssertEqual(rotation.restingDegrees, 0)
         for _ in 0..<100 { rotation.advance(dt: 0.1) }
         XCTAssertEqual(rotation.turns, 0)
         for sign in [-1, 1] {
@@ -45,8 +46,23 @@ final class ShowcaseRotationTests: XCTestCase {
                 rotation.step(right: sign > 0)
                 rotation.advance(dt: 0.1)
                 XCTAssertEqual(rotation.degrees, (360 + sign * step * 45) % 360)
+                XCTAssertEqual(rotation.restingDegrees, rotation.degrees)
                 XCTAssertFalse(rotation.isPlaying)
             }
+        }
+    }
+
+    func testOnlySettledAnglesAreAnnounced() {
+        for hz in [30, 60, 120] {
+            var rotation = ShowcaseRotation(automatic: true)
+            XCTAssertNil(rotation.restingDegrees)
+            for _ in 0..<(hz * 7) {
+                rotation.advance(dt: 1 / Double(hz))
+                if rotation.isPlaying { XCTAssertNil(rotation.restingDegrees) }
+            }
+            XCTAssertEqual(rotation.restingDegrees, 0)
+            rotation.step(right: false)
+            XCTAssertEqual(rotation.restingDegrees, 315)
         }
     }
 

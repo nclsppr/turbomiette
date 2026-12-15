@@ -958,8 +958,10 @@ private final class DisplayTurntable {
     }
 
     func advance(dt: Double) {
+        let previous = rotation.turns
         rotation.advance(dt: dt)
-        apply()
+        // The initial pause leaves the installed transform untouched.
+        if rotation.turns != previous || !rotation.isPlaying { apply() }
     }
 
     func step(right: Bool) {
@@ -1012,10 +1014,11 @@ private struct CarDisplayStage: View {
     let automatic: Bool
     @Binding var manualPose: ShowcaseRotation?
     @State private var turntable = DisplayTurntable()
+    @State private var completedAngle: Int?
 
-    // Announce deliberate gestures only during the automatic tour.
+    // Announce manual gestures and the resting view, never intermediate frames.
     private var angleDescription: String {
-        guard let angle = manualPose?.degrees ?? (automatic ? nil : 0) else { return "" }
+        guard let angle = manualPose?.degrees ?? (automatic ? completedAngle : 0) else { return "" }
         return "\(L(ShowcaseRotation.viewName(at: angle))) · \(angle)°"
     }
 
@@ -1073,9 +1076,12 @@ private struct CarDisplayStage: View {
             #if !targetEnvironment(simulator)
             if turntable.rotation.isPlaying {
                 let display = turntable
+                let completed = $completedAngle
                 display.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak display] event in
                     MainActor.assumeIsolated {
-                        if let display { display.advance(dt: event.deltaTime) }
+                        guard let display else { return }
+                        display.advance(dt: event.deltaTime)
+                        if let angle = display.rotation.restingDegrees { completed.wrappedValue = angle }
                     }
                 }
             }

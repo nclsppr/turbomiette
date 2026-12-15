@@ -42,19 +42,25 @@ try {
       for(let i=0;i<3;i++) {
         const selection=new AbortController();
         const draw=await view.showroom('malia','classic',selection.signal);
-        draw(0,320);
-        draw(45,320);
+        // Initial observer delivery, turn, resize within rounding tolerance,
+        // real resize, then two presses of the Home button.
+        const rendered=[[0,320],[0,320],[45,320],[45,321],[45,360],[0,360],[0,360]].map(([angle,width])=>{
+          const before=renderer.info.render.calls;
+          draw(angle,width);
+          return renderer.info.render.calls>before;
+        });
         const open=snapshot();
         selection.abort();
         await new Promise(requestAnimationFrame);
-        samples.push({open,closed:snapshot()});
+        samples.push({open,closed:snapshot(),rendered});
       }
       return samples;
     } finally { view.dispose(); }
   });
   assert.deepEqual(errors,[]);
   console.table(samples.map(sample=>sample.closed));
-  for(const {open,closed} of samples) {
+  for(const {open,closed,rendered} of samples) {
+    assert.deepEqual(rendered,[true,false,true,false,true,true,false],'Only redraw a new pose or drawing-buffer size');
     assert.ok(Object.values(closed).every(n=>Number.isSafeInteger(n) && n>=0),'Invalid counters');
     assert.ok(open.textures>closed.textures && open.geometries>closed.geometries,'No model released');
   }

@@ -112,16 +112,20 @@ export async function prepareShowroom(driver, kit, signal,
     renderer.toneMappingExposure = .89;
     renderer.shadowMap.enabled = !light;
     signal.addEventListener('abort',release,{once:true});
-    let width;
+    let width, angle;
     return (degrees, cssWidth) => {
       if (signal.aborted) return;
       const next = Math.min(light ? 768 : 1280, Math.max(4,4*Math.round(cssWidth*devicePixelRatio/4)));
+      // The initial ResizeObserver delivery often follows a synchronous
+      // paint. Only a new pose or drawing-buffer size needs another frame.
+      if (next === width && degrees === angle) return;
       if (next !== width) {
         width = next;
         renderer.setDrawingBufferSize(width,width*.75,1);
       }
       car.rotation.y = degrees*Math.PI/180;
       renderer.render(scene,camera);
+      angle = degrees;
     };
   } catch (error) {
     release();
