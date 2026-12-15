@@ -993,6 +993,12 @@ node web/scripts/qualify-collection.mjs 'http://127.0.0.1:8080/?renderer=webgl2'
 - **Aide agrandie.** À 560 × 320 avec des paragraphes de 20 px, le premier contrôle sélectionné pouvait sortir du cadre. À l’ouverture des commandes, le [menu](../web/src/ui.js) le fait défiler au plus près du bord en gardant la place pour le contour de sélection.
 - **Vérifications.** Le [parcours du duel](../web/scripts/qualify-duel.mjs) compare la position et la largeur des deux barres avant et après une récompense, sur grand et petit écran. Le [parcours du garage](../web/scripts/qualify-collection.mjs) vérifie que le contour reste dans la boîte de dialogue avec du texte agrandi. En local, Chromium et WebKit Linux ont passé 1 296 mesures en duel et 64 ouvertures du menu en français et en anglais. Ces essais utilisent une manette simulée. Aucun changement de règle, de modèle ou de rendu 3D.
 
+### Voir les deux bolides à travers la neige et les feuilles
+
+Dans le Jardin de Noël et la forêt, les [flocons et feuilles](../web/src/scenery-motion.js) rétrécissent à l’approche de la silhouette des pilotes en vue de dessus. La hauteur de caisse et le retour en piste comptent dans la projection. Quand les deux bolides se frôlent, seule la distance au plus proche compte. Le pare-brise conserve son propre fondu en vue pilote.
+
+Le mode économie réduit le plafond de 192 à 96 flocons et de 24 à 12 feuilles, même si la caméra et le temps restent figés. Le [test de visibilité](../web/scripts/test-track-culling.mjs) contrôle les deux places du duel, le fondu à mi-distance, les concurrents masqués et le retour à la qualité initiale sans déplacement ni envoi supplémentaire à vue et qualité constantes.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

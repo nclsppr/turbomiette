@@ -83,22 +83,23 @@ function makeWeather(track,winter) {
   const frustum=new T.Frustum(), viewA=new T.Matrix4(), viewB=new T.Matrix4();
   const bounds=new T.Sphere(), point=bounds.center, windshield=new T.Vector3();
   const depth=[4.5,9,13.5,17.4], spin=new T.Euler(), matrix=new T.Matrix4(), scale=new T.Vector3();
-  const up=new T.Vector3();
-  let lastView=null, sampled=-1, fading=false;
+  const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
+  let lastView=null, lastLimit=0, sampled=-1, fading=false;
   return (time,eye,low,camera,racers)=>{
     if(!time) { field.visible=false; sampled=-1; return; }
     // A shadow pass must not replace the camera's visible prefix.
     const cull=camera && !track.matrixWorldNeedsUpdate && !track.parent?.matrixWorldNeedsUpdate;
-    const clearCars=!winter && !eye && camera && racers;
+    const limit=low ? capacity/2 : capacity;
+    const clearCars=!eye && camera?.isOrthographicCamera && racers;
     if(cull || clearCars)camera.updateWorldMatrix(false,false);
-    if(clearCars)up.setFromMatrixColumn(camera.matrixWorld,1);
     if(cull) {
       const clip=lastView===viewA ? viewB : viewA;
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
-      if(time===sampled && lastView && clip.equals(lastView))return;
+      if(time===sampled && limit===lastLimit && lastView && clip.equals(lastView))return;
       lastView=clip;
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
     } else lastView=null;
+    lastLimit=limit;
     // A paused view change only changes the selection. Freeze the fade
     // sampled at the last simulation step, just like the positions.
     if(time!==sampled) {
@@ -106,10 +107,23 @@ function makeWeather(track,winter) {
       fading=!!eye;
       if(fading)windshield.fromArray(eye);
     }
+    // Project each human once onto the two axes of the overhead camera.
+    // Use the visible body height, including a lift back onto the track.
+    let used=0;
+    if(clearCars) {
+      right.setFromMatrixColumn(camera.matrixWorld,0);
+      up.setFromMatrixColumn(camera.matrixWorld,1);
+      for(const car of racers) {
+        if(car.playerIndex==null || (car.eliminated && !car.falling))continue;
+        point.set(car.x/100,car.height+(car.chassisLift??0)+(car.rescueLift??0),-car.y/100);
+        drivers[used++]=point.dot(right);
+        drivers[used++]=point.dot(up);
+        if(used===drivers.length)break;
+      }
+    }
     const breeze=.25*sin(time*1.1);
     const sx=sin(time*.8), cx=cos(time*.8), sz=sin(time*.73), cz=cos(time*.73);
     const t=2*Math.PI*time/7.5, flow=time/7.5+.18+.065*sin(t)-.012*sin(2*t);
-    const limit=low ? capacity/2 : capacity;
     let count=0;
     for(let i=0;i<limit;i++) {
       let size;
@@ -124,25 +138,29 @@ function makeWeather(track,winter) {
         point.set(-2+34*u,1.66+.61*sin(3*t+phase)+.28*cos(5*t-phase),
           -depth[band]+1.12*sin(2*t+phase)+.52*cos(3*t-phase));
         size=(.30+.05*cos(phase))*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
-        // Project height onto the screen's vertical axis so even a high
-        // leaf clears the car below it, including both players in a duel.
-        if(clearCars)for(const car of racers) {
-          if(car.playerIndex==null)continue;
-          const dx=point.x-car.x/100, dy=(point.y-car.height)*up.y+(point.z+car.y/100)*up.z;
-          size*=T.MathUtils.smoothstep(Math.hypot(dx,dy),.65,1.2);
-        }
-        spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
       }
       if(fading)size*=winter ? T.MathUtils.smoothstep(point.distanceToSquared(windshield),1.5,8)
         : T.MathUtils.smoothstep(point.distanceTo(windshield),2,4);
       bounds.radius=(winter?size:.51*size)+.001;
       if(cull && !frustum.intersectsSphere(bounds))continue;
+      if(used) {
+        const x=point.dot(right), y=point.dot(up);
+        let nearest=1.2*1.2;
+        for(let j=0;j<used;j+=2) {
+          const dx=x-drivers[j], dy=y-drivers[j+1];
+          nearest=Math.min(nearest,dx*dx+dy*dy);
+        }
+        // A close duel should leave one soft clearing, even side by side.
+        if(nearest<1.2*1.2)size*=T.MathUtils.smoothstep(Math.sqrt(nearest),.65,1.2);
+      }
       if(winter) {
         // Snow only scales and translates. Leave the other ten entries alone.
         const offset=count*16;
         matrices[offset]=matrices[offset+5]=matrices[offset+10]=size;
         point.toArray(matrices,offset+12);
       } else {
+        const phase=2.4*i;
+        spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
         matrix.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(point);
         field.setMatrixAt(count,matrix);
       }
