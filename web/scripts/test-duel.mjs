@@ -24,6 +24,13 @@ const {assigned}=seats.poll([...pads].reverse());
 const drive=readControls(seats.slots,assigned,new Set(['brake','p2-brake']));
 assert.deepEqual(drive,{steering:.5,brake:false,boost:false,padIndex:1,
   second:{steering:0,brake:false,boost:true,padIndex:0}});
+// Only P2 had confirm held when the menu closed. A new press on the
+// identical P1 controller is valid even if the browser reorders the pads.
+seats.releaseBeforeDriving(pads);
+pads[1].buttons[0].pressed=true;
+const resumed=readControls(seats.slots,seats.poll([...pads].reverse()).assigned,new Set());
+assert.ok(resumed.boost && !resumed.second.boost);
+pads[1].buttons[0].pressed=false;
 pads[2].buttons[9].pressed=true;
 assert.ok(seats.poll(pads.slice(1)).lost);
 assert.equal(seats.waiting,1);
@@ -74,6 +81,22 @@ assert.deepEqual(duelInput(),{steering:1,brake:true,boost:false,padIndex:7,
 for (const controller of [pad,other]) controller.buttons=[{pressed:false},{pressed:true}];
 assert.deepEqual(duelInput(),{steering:0,brake:false,boost:true,padIndex:7,
   second:{steering:1,brake:true,boost:false,padIndex:2}});
+
+// Starting from the garage must not assign a solo pad just because
+// confirm is still held. Fresh inputs keep working during the release.
+const launch={...pad,buttons:[{pressed:true},{pressed:false}]};
+const fresh=new ControllerSeats(['auto'],[launch]);
+const launchInput=(...keys)=>readControls(fresh.slots,fresh.poll([launch]).assigned,new Set(keys),profiles);
+assert.equal(launchInput().padIndex,undefined);
+launch.buttons[1].pressed=true;
+assert.deepEqual(launchInput('left'),{steering:1,brake:false,boost:true,padIndex:7});
+assert.ok(launchInput('brake').brake,'touch and keyboard remain available');
+fresh.releaseBeforeDriving([launch]);
+assert.deepEqual(launchInput(),{steering:0,brake:false,boost:false,padIndex:7});
+launch.buttons[0].pressed=false;
+launchInput();
+launch.buttons[0].pressed=true;
+assert.deepEqual(launchInput(),{steering:0,brake:true,boost:false,padIndex:7});
 
 // Losing an automatic solo pad pauses the race. Rejoining still requires
 // a neutral Menu edge, then the player can mix touch, keyboard and pad.

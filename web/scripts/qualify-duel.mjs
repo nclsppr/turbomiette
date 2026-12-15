@@ -303,10 +303,19 @@ try {
   assert.ok(await page.locator('#panel').isVisible(),'one pad cannot own both seats');
   await menu(0);
   await running();
-  await menu(1);
-  await page.getByRole('heading',{name:'En pause'}).waitFor();
-  await menu(1,0);
-  await running();
+  // A slow release of confirm or back must not brake or consume any
+  // turbo after leaving pause. Player 1 has the two pedals reversed.
+  for (const button of [0,1]) {
+    await menu(1);
+    await page.getByRole('heading',{name:'En pause'}).waitFor();
+    await page.evaluate(b=>{window.pads[1].buttons[b].pressed=true;},button);
+    await running();
+    await poll(); await poll();
+    assert.equal(await page.locator('#first-hud .braking').count(),0,'held menu button must not brake');
+    assert.equal(await charge(1),1,'held menu button must not spend turbo');
+    await page.evaluate(b=>{window.pads[1].buttons[b].pressed=false;},button);
+    await poll();
+  }
   // Same button on both controllers. P1 joined on index 1 with swapped
   // controls, P2 on index 0 with defaults. Menu confirm above is unchanged.
   await page.evaluate(()=>{for (const pad of window.pads.slice(0,2)) pad.buttons[0].pressed=true;});
