@@ -99,26 +99,97 @@ function floorShadows(scene,props,profile) {
   scene.add(shadows);
 }
 
-function gatePlates(parent,index,halfWidth,color) {
-  const end=index===3;
-  const canvas=document.createElement('canvas');
-  canvas.width=end?204:128;canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.beginPath();ctx.roundRect(4,4,canvas.width-8,120,52);
-  ctx.fillStyle='#101735';ctx.fill();
-  ctx.strokeStyle='#fff9ea';ctx.lineWidth=5;ctx.stroke();
-  ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
-  ctx.font='900 '+(end?72:100)+'px system-ui, sans-serif';
-  ctx.textAlign='center';ctx.textBaseline='middle';
+// The track GLBs keep the head-on sign separate from the top-facing number.
+// Replace only complete sets of four backs, inserts and raised labels.
+function replaceCockpitSigns(root) {
+  const parts=[];
+  let backs=0, labels=0, inserts=0;
+  root.getObjectByName('CockpitEnclosure')?.traverse(node=>{
+    if (!node.isMesh) return;
+    const tint=node.material.color.getHex();
+    // The kitchen shares a single instance batch between two signs.
+    if (tint===signInk && node.isInstancedMesh) backs+=node.count;
+    else if (tint===signInk && !node.material.map) labels++;
+    else if (palette.includes(tint)) inserts++;
+    else return;
+    parts.push(node);
+  });
+  if (backs!==8 || labels!==4 || inserts!==4) return false;
+  for (const part of parts) part.visible=false;
+  return true;
+}
+
+// One moulded plate per crossing. Local +Z reads left to right when driving
+// along +X. Only the approach face carries a number. The edge, back and stem
+// sample the solid navy inside the border, never a backwards numeral.
+function boardGeometry(width,height) {
+  const post=new T.BoxGeometry(.052,.16,.075);
+  post.translate(0,-height/2-.04,0);
+  const positions=Array.from(post.attributes.position.array), indices=Array.from(post.index.array);
+  const uv=[];
+  function back() { uv.push(.08,.5); }
+  for (let i=0;i<post.attributes.position.count;i++) back();
+  const start=positions.length/3, radius=height*.29, count=16;
+  for (let corner=0;corner<4;corner++) {
+    for (let j=0;j<4;j++) {
+      const angle=(corner+j/3)*Math.PI/2;
+      const y=(corner<2?1:-1)*(height/2-radius)+radius*Math.sin(angle);
+      const z=(corner===0||corner===3?1:-1)*(width/2-radius)+radius*Math.cos(angle);
+      positions.push(-.04,y,z, .04,y,z);
+      uv.push(.5+z/width,.5+y/height);
+      back();
+    }
+  }
+  // Duplicate the front rim for the casing so its UVs stay constant.
+  const edge=positions.length/3;
+  for (let i=0;i<count;i++) {
+    const a=start+2*i, b=start+2*((i+1)%count);
+    positions.push(-.04,positions[3*a+1],positions[3*a+2]);
+    back();
+    const next=edge+(i+1)%count;
+    indices.push(edge+i,a+1,next, next,a+1,b+1);
+    if (i>0 && i<count-1) indices.push(start,a,b, start+1,b+1,a+1);
+  }
+  return new T.BufferGeometry().setIndex(indices)
+    .setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    .setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+}
+
+function gatePlates(parent,index,color,outdoor,stageSpan) {
+  const end=index===3, special=stageSpan!==undefined;
   const finish=document.documentElement.lang==='en'?'FINISH':'FIN';
-  ctx.fillText(end?finish:String(index+1),canvas.width/2,64,canvas.width-26);
-  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+  const canvas=document.createElement('canvas');
+  canvas.width=end?(finish==='FIN'?240:320):160;
+  canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.beginPath();ctx.roundRect(3,3,canvas.width-6,122,36);
+  ctx.fillStyle='#101735';ctx.fill();
+  ctx.strokeStyle='#fff9ea';ctx.lineWidth=6;ctx.stroke();
+  ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
+  ctx.font='900 '+(end?82:106)+'px system-ui, sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(end?finish:String(index+1),canvas.width/2,66,canvas.width-38);
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.anisotropy=4;
+  // Clearance above the crown, not the posts. The special's quadratic
+  // tube and the classic sine arch reach different heights at mid-span.
+  const crown=special?1.586:outdoor?1.6955:.8455;
+  const height=outdoor?.55:.46;
+  const board=new T.Mesh(boardGeometry(height*canvas.width/128,height),
+    new T.MeshBasicMaterial({map:texture,toneMapped:false}));
+  board.name='Cockpit sign '+(index+1);
+  board.position.y=crown+.055+height/2;
+  board.visible=false;
+  parent.add(board);
+  if (!special) return cockpit=>{ board.visible=cockpit; };
   const plate=new T.Sprite(new T.SpriteMaterial({map:texture,depthWrite:false,toneMapped:false}));
-  plate.scale.set(end?.93:.61,.61,1);
+  plate.scale.set(end?1.06:.72,.61,1);
+  plate.position.set(0,1.3,stageSpan+.33);
   parent.add(plate);
   return cockpit=>{
-    plate.position.set(0,cockpit?1.78:1.3,cockpit?0:halfWidth+.33);
-    plate.updateMatrix();
+    board.visible=cockpit;
+    plate.visible=!cockpit;
   };
 }
 
@@ -130,7 +201,6 @@ function arch(parent,index,span,color,light) {
     mesh.position.set(x,y,z);group.add(mesh);
     return mesh;
   }
-  function box(x,y,z,w,h,d,c) { return add(new T.BoxGeometry(w,h,d),x,y,z,c); }
   for(const s of [-1,1]){
     const z=s*(span+.064);
     add(new T.CylinderGeometry(.13,.16,.075,14),0,.04,z,ink);
@@ -154,13 +224,15 @@ function arch(parent,index,span,color,light) {
     tube.setIndex(yellow);
   }
   add(tube,0,0,0,color);
+  // These 24 squares are flat paint. Keep their top faces at the exact
+  // old height and spend the hidden box faces on the moulded sign.
+  const square=new T.PlaneGeometry(.084,span/6).rotateX(-Math.PI/2);
   for(let j=0;j<12;j++) for(let i=0;i<2;i++) {
-    box((i-.5)*.084,.014,(j-5.5)*span/6,.084,.008,span/6,
-      (i+j)%2?white:index===3?ink:color);
+    add(square,(i-.5)*.084,.018,(j-5.5)*span/6,(i+j)%2?white:index===3?ink:color);
   }
   bakePaint(group,light);
   parent.add(group);
-  return gatePlates(parent,index,span,color);
+  return gatePlates(parent,index,color,true,span);
 }
 
 // Paint on the approach side only. The arrows point through the physics
@@ -247,6 +319,7 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
       hideOriginalGates(model);
       if (!installStageRibbon(scene,model,circuit.ribbon,light)) stageDirections(scene,circuit);
     }
+    const boards=!changes && replaceCockpitSigns(model);
     for(const [index,gate] of circuit.gateGeometry.entries()) {
       const group=new T.Group();
       group.name='Crossing '+(index+1);
@@ -254,13 +327,13 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
       group.rotation.y=Math.atan2(gate.dy,gate.dx);
       scene.add(group);
       const color=palette[index];
-      const plate=changes?arch(group,index,gate.width/200,color,light):null;
+      const plate=changes ? arch(group,index,gate.width/200,color,light)
+        : boards ? gatePlates(group,index,color,profile.outdoor) : null;
       const mark=approach(index,gate,approaches[index]);group.add(mark);
       markers.push({plate,mark});
     }
   }
-  // Keep scene order intact. Only the visuals added here are rigid, and
-  // the sprite offsets are refreshed explicitly when the view changes.
+  // Both views keep rigid artwork. Switching camera only changes visibility.
   for (const part of scene.children.slice(first)) part.traverse(node=>{
     node.updateMatrix();
     node.matrixAutoUpdate=false;

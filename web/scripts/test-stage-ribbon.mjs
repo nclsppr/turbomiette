@@ -197,8 +197,14 @@ function checkClassicArt(model, track, profile, light) {
     'sandbox-square':5, 'forest-picnic':3, 'christmas-garden':3
   }[track.id]);
   const shifts = track.cardMoves.map(() => new Set());
+  const panelParts = new Set();
+  copy.getObjectByName('CockpitEnclosure').traverse(node => {
+    if (node.isMesh && [0x102448,0xfff035,0x00dcec,0xff329b].includes(node.material.color.getHex())) panelParts.add(node);
+  });
+  assert.equal(panelParts.size,track.id==='breakfast'?11:12);
   copy.traverse(node => {
-    if (!node.visible) {
+    if (panelParts.has(node)) assert.equal(node.visible,false,track.id+' duplicate cockpit panel');
+    else if (!node.visible) {
       assert.ok(track.cardPrint && cardLayers.has(node),track.id+' unexpected hidden mesh');
       hidden.push(node.material.color.getHexString());
       checkCardShader(node.geometry,cards[0].geometry,track.id);
@@ -272,7 +278,7 @@ for (const track of engine.catalog.tracks) {
   const model = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
   engine.start({track:track.id, seed:42});
   assert.equal(engine.step(0).seasonTrack, undefined);
-  const profile = {direction:[1,1,1]};
+  const profile = {direction:[1,1,1], outdoor:!!stage};
   if (stage) assert.ok(track.cardPrint?.length,track.id+' missing outdoor print');
   else assert.equal(track.cardPrint,undefined,track.id+' keep indoor artwork');
   for (const light of [false,true]) {

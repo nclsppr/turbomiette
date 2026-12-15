@@ -65,7 +65,8 @@ for(const [i,name] of names.entries()) {
 assert.ok(total<=21050,'Approach textures exceed the original byte budget');
 
 const engine = await createEngine(await asset('runtime/race.wasm'));
-const context={beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},fillText(){}};
+const lettering=[];
+const context={beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},fillText(label){lettering.push(label);}};
 globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:()=>context})};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' != '+b);
 const tracks=[...engine.catalog.tracks,...engine.catalog.season.stages];
@@ -159,13 +160,17 @@ function checkTransforms(track,layout,light) {
     update(state,cockpit);
     checkWorld();
     for(const [i,plate] of plates.entries()) {
-      near(plate.position.y,cockpit?1.78:1.3);
-      near(plate.position.z,cockpit?0:layout.gateGeometry[i].width/200+.33);
+      const board=world.getObjectByName('Cockpit sign '+(i+1));
+      assert.equal(board.visible,cockpit);
+      assert.equal(plate.visible,!cockpit);
+      assert.equal(board.material.map,plate.material.map);
+      near(plate.position.y,1.3);
+      near(plate.position.z,layout.gateGeometry[i].width/200+.33);
     }
   }
   // Initial render and two camera switches. Keep the legacy fallback
   // separate from the nine layouts in the totals.
-  assert.equal(products,parts.length+2*plates.length);
+  assert.equal(products,parts.length);
   if (track===layout || layout.ribbon) {
     normalProducts+=products;
     comparisons+=360*parts.length;
@@ -175,7 +180,7 @@ function checkTransforms(track,layout,light) {
   world.updateMatrix();
   checkWorld();
   checkWorld(true);
-  assert.equal(products,3*parts.length+2*plates.length);
+  assert.equal(products,3*parts.length);
 }
 for (const track of engine.catalog.tracks) checkTransforms(track,track,true);
 
@@ -188,7 +193,50 @@ assert.ok(contrast(new T.Color(yellow),new T.Color(charcoal))>=9);
 // nor a quality change should colour gate 1 or split the finish batch.
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new T.Texture()}));
-for (const track of engine.catalog.tracks.filter(t=>!lighting[t.id].outdoor)) {
+// Test the seated driver's line of sight against the shipped geometry.
+function checkSigns(world,model,layout,update,outdoor,special) {
+  const finish=document.documentElement.lang==='en'?'FINISH':'FIN';
+  assert.deepEqual(lettering.splice(0),['1','2','3',finish]);
+  const crown=special?1.586:outdoor?1.6955:.8455;
+  const height=outdoor?.55:.46;
+  const plastic=[];
+  model.traverseVisible(node=>{
+    if (node.isMesh && (node.material.map?.isDataTexture || [0xfff035,0x00dcec,0xff329b,0x323441].includes(node.material.color.getHex()))) plastic.push(node);
+  });
+  update({racers:[]},true);
+  for (const [i,gate] of layout.gateGeometry.entries()) {
+    const board=world.getObjectByName('Cockpit sign '+(i+1));
+    assert.ok(board?.visible,layout.id+' missing sign '+i);
+    assert.equal(board.material.toneMapped,false);
+    assert.equal(board.geometry.index.count,72*3);
+    const group=board.parent, pos=board.getWorldPosition(new T.Vector3());
+    near(pos.x,gate.x/100); near(pos.z,-gate.y/100);
+    near(pos.y,gate.z/100+crown+.055+height/2);
+    const rails=special ? group.children.filter(c=>c.isGroup) : plastic;
+    const view=group.localToWorld(new T.Vector3(-3.35,.4,0));
+    const ray=new T.Raycaster();
+    function aim(y,z=0) {
+      const target=group.localToWorld(new T.Vector3(-.04,y,z));
+      ray.set(view,target.sub(view).normalize());
+    }
+    aim(crown-.035,.045);
+    assert.ok(ray.intersectObjects(rails,true).length,layout.id+' missing arch control '+i);
+    for (const fraction of [-.4,0,.4]) {
+      aim(board.position.y+fraction*height,.04);
+      const [face]=ray.intersectObject(board,false);
+      assert.ok(face && face.uv.x>.5,layout.id+' reversed sign');
+      near(face.uv.y,.5+fraction);
+      const [arch]=ray.intersectObjects(rails,true);
+      assert.ok(!arch || face.distance<arch.distance,layout.id+' obscured sign '+i);
+    }
+    const back=group.localToWorld(new T.Vector3(1,board.position.y,0));
+    ray.set(back,pos.clone().sub(back).normalize());
+    near(ray.intersectObject(board,false)[0].uv.x,.08);
+  }
+  update({racers:[]},false);
+  for(let i=1;i<=4;i++) assert.equal(world.getObjectByName('Cockpit sign '+i).visible,false);
+}
+for (const track of engine.catalog.tracks) {
   const bytes=await asset('models/tracks/'+track.id+'.glb');
   for (const light of [true,false]) {
     const {scene:model}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
@@ -199,8 +247,14 @@ for (const track of engine.catalog.tracks.filter(t=>!lighting[t.id].outdoor)) {
     });
     const budget=()=>rails.map(node=>[node.count,node.geometry.index.count,node.geometry.attributes.position.count]);
     const before=budget();
-    courseArt(new T.Scene(),model,track,track,lighting[track.id],light);
+    const world=new T.Scene();
+    document.documentElement.lang=light?'fr':'en';
+    lettering.length=0;
+    const update=courseArt(world,model,track,track,lighting[track.id],light);
     model.updateMatrixWorld(true);
+    world.updateMatrixWorld(true);
+    checkSigns(world,model,track,update,lighting[track.id].outdoor,false);
+    if (lighting[track.id].outdoor) continue;
     assert.deepEqual(budget(),before);
     const prints=rails.filter(node=>node.material.map);
     assert.equal(prints.length,1,track.id+' one striped rail');
@@ -236,16 +290,22 @@ for (const stage of engine.catalog.season.stages) {
   checkTransforms(track,{...circuit,ribbon:undefined},true);
   for (const light of [true,false]) {
     const world=new T.Scene();
-    courseArt(world,new T.Group(),{},circuit,{},light);
+    document.documentElement.lang=light?'fr':'en';
+    lettering.length=0;
+    const model=new T.Group();
+    const update=courseArt(world,model,{},circuit,{},light);
     world.updateMatrixWorld(true);
+    checkSigns(world,model,circuit,update,true,true);
     for (const [i,gate] of circuit.gateGeometry.entries()) {
       const crossing=world.getObjectByName('Crossing '+(i+1));
       const mark=crossing.getObjectByName('Next crossing '+(i+1)), meshes=[];
-      crossing.traverse(node=>{ if (node.isMesh && node!==mark) meshes.push(node); });
+      const board=crossing.getObjectByName('Cockpit sign '+(i+1));
+      crossing.traverse(node=>{ if (node.isMesh && node!==mark && node!==board) meshes.push(node); });
       assert.equal(meshes.length,1,'one baked arch per gate');
       const [mesh]=meshes;
       assert.ok(light ? mesh.material.isMeshPhongMaterial : mesh.material.isMeshStandardMaterial);
-      assert.equal(mesh.geometry.index.count,1680*3,'original triangle budget');
+      assert.equal(mesh.geometry.index.count,1440*3);
+      assert.ok(mesh.geometry.index.count+board.geometry.index.count<=1680*3,'original triangle budget');
       if (i!==0 && i!==3) continue;
       const radius=gate.width/200+.064;
       for (let section=0;section<24;section++) {

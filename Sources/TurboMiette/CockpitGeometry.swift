@@ -1,5 +1,22 @@
 import Foundation
 
+/// The cockpit sign sits above the highest part of the arch. Both are
+/// measured from the driving surface at the centre of the same gate.
+struct CockpitGateFrame {
+    let outdoor: Bool
+    let lift: Float = 0.008
+    var height: Float { outdoor ? 1.22 : 0.80 }
+    var postRadius: Float { outdoor ? 0.075 : 0.036 }
+    var rise: Float { outdoor ? 0.37 : 0 }
+    var railRadius: Float { outdoor ? postRadius * 1.3 : 0.0375 }
+    var crown: Float { lift + height + rise + railRadius }
+    var panelHeight: Float { outdoor ? 0.55 : 0.46 }
+    var panelCenter: Float { crown + 0.055 + panelHeight / 2 }
+    var scale: Float { panelHeight / 0.285 }
+    // The foot overlaps the rail by 0.03, without entering the opening.
+    var stem: Float { 0.085 / scale }
+}
+
 /// Positions in the original cockpit's local space. The panel and steering
 /// wheel each submit a complete shape, including all of its coloured insets.
 /// Only the wheel, needle and six charge lamps need independent transforms.

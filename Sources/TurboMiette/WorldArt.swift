@@ -812,14 +812,15 @@ enum WorldArt {
             let marker = Entity()
             marker.name = finish ? "finish-line-arch" : "checkpoint-arch-\(index + 1)"
             let angle = Float(atan2(gate.forward.y, gate.forward.x))
+            let outdoor = OutdoorArt.Setting(rawValue: track.id) != nil
+            let frame = CockpitGateFrame(outdoor: outdoor)
             let baseHeight = track.elevation(at: gate.center)
-            marker.position = [Float(gate.center.x) * 0.01, Float(baseHeight) * 0.01 + 0.008, -Float(gate.center.y) * 0.01]
+            marker.position = [Float(gate.center.x) * 0.01, Float(baseHeight) * 0.01 + frame.lift, -Float(gate.center.y) * 0.01]
             marker.orientation = simd_quatf(angle: angle, axis: [0, 1, 0])
             parent.addChild(marker)
             let width = Float(gate.width) * 0.01
-            let outdoor = OutdoorArt.Setting(rawValue: track.id) != nil
-            let height: Float = outdoor ? 1.22 : 0.80
-            let postRadius: Float = outdoor ? 0.075 : 0.036
+            let height = frame.height
+            let postRadius = frame.postRadius
             let side = TMVector(x: -gate.forward.y, y: gate.forward.x)
             for sign: Float in [-1, 1] {
                 let lateral = sign * (width / 2 + postRadius)
@@ -840,9 +841,9 @@ enum WorldArt {
                 let count = 18, span = width / 2 + postRadius
                 for segment in 0..<count {
                     let a = Float(segment) * .pi / Float(count), b = Float(segment+1) * .pi / Float(count)
-                    let start = SIMD3<Float>(0, height + 0.37 * sin(a), span * cos(a))
-                    let end = SIMD3<Float>(0, height + 0.37 * sin(b), span * cos(b))
-                    rod(marker, from: start, to: end, radius: postRadius * 1.3, color: finish && segment.isMultiple(of: 3) ? ink : color)
+                    let start = SIMD3<Float>(0, height + frame.rise * sin(a), span * cos(a))
+                    let end = SIMD3<Float>(0, height + frame.rise * sin(b), span * cos(b))
+                    rod(marker, from: start, to: end, radius: frame.railRadius, color: finish && segment.isMultiple(of: 3) ? ink : color)
                 }
             } else if finish, let beam = finishBeam {
                 let rail = ModelEntity(mesh: beam, materials: [material(color, roughness: 0.25), material(ink, roughness: 0.3)])
@@ -850,7 +851,7 @@ enum WorldArt {
                 rail.scale = [1, 1, width + postRadius * 2]
                 marker.addChild(rail)
             } else {
-                box(marker, size: [0.095, 0.075, width + postRadius * 2], at: [0, height, 0], color: color, roughness: 0.25)
+                box(marker, size: [0.095, frame.railRadius * 2, width + postRadius * 2], at: [0, height, 0], color: color, roughness: 0.25)
                 box(marker, size: [0.099, 0.015, width + postRadius * 2], at: [0, height - 0.025, 0], color: ink, roughness: 0.3)
             }
             // A top-facing number stays upright in the race camera on every

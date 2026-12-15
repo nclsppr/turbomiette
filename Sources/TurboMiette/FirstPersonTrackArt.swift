@@ -63,12 +63,12 @@ enum FirstPersonTrackArt {
         }
 
         let ink = HouseholdMaterials.material(kind: .plastic, color: 0x102448, roughness: 0.52)
+        let frame = CockpitGateFrame(outdoor: OutdoorArt.Setting(rawValue: track.id) != nil)
         for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
             let finish = index == track.checkpoints.count
             let sign = Entity(); sign.name = finish ? "Cockpit finish sign" : "Cockpit checkpoint sign \(index + 1)"
-            let outside = OutdoorArt.Setting(rawValue: track.id) != nil
-            sign.position = [Float(gate.center.x) * 0.01, Float(track.elevation(at: gate.center)) * 0.01 + (outside ? 1.67 : 1.025), -Float(gate.center.y) * 0.01]
-            if outside { sign.scale = [1.30,1.30,1.30] }
+            sign.position = [Float(gate.center.x) * 0.01, Float(track.elevation(at: gate.center)) * 0.01 + frame.panelCenter, -Float(gate.center.y) * 0.01]
+            sign.scale = SIMD3(repeating: frame.scale)
             sign.orientation = simd_quatf(angle: Float(atan2(gate.forward.y, gate.forward.x)), axis: [0, 1, 0])
             group.addChild(sign)
             let label = finish ? finishLabel : String(index + 1)
@@ -76,7 +76,7 @@ enum FirstPersonTrackArt {
             let color = GatePaint.colour(index: index, finish: finish)
             box(sign, [0.055, 0.285, panelWidth], .zero, ink)
             box(sign, [0.006, 0.245, panelWidth - 0.040], [-0.031, 0, 0],
-                HouseholdMaterials.material(kind: .plastic, color: color, roughness: 0.40))
+                UnlitMaterial(color: nativeColor(color)))
             let mesh: MeshResource
             if let existing = labels[label] { mesh = existing }
             else {
@@ -90,9 +90,7 @@ enum FirstPersonTrackArt {
             text.orientation = simd_quatf(angle: -.pi / 2, axis: [0, 1, 0])
             text.position = [-0.037, -bounds.center.y, -bounds.center.x]
             sign.addChild(text)
-            // The accepted approach reads the sign above the 0.80-high arch;
-            // the full opening below remains free, including on the raised bed.
-            box(sign, [0.035, 0.105, 0.035], [0, -0.195, 0], ink)
+            box(sign, [0.035, frame.stem, 0.035], [0, -0.1425 - frame.stem / 2, 0], ink)
         }
         configureShadows(in: group)
         group.isEnabled = false
