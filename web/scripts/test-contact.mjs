@@ -158,7 +158,7 @@ assert.equal(car.contact.rotation.z,.12);
 engine.start({track:'christmas-garden',driver:'lola',seed:42});
 const state=engine.step(0), scene=new Scene(), p=state.racers[0];
 state.phase='racing';
-const update=raceEffects(scene,null,state,null,false);
+const update=raceEffects(scene,state,false);
 const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduced,low);
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>{const c=new Color();dust.getColorAt(i,c);return c.getHex()};
@@ -271,7 +271,7 @@ for (const side of [-1,1]) {
 for(const chassisBank of [0,-.19]) {
   const world=new Scene();
   const racer={...p,height:.21,chassisLift:.027,chassisBank,drift:0,boosting:true,events:16};
-  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,false);
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,false);
   step(sample,{},1e-7,640,false,false,false);
   const debris=world.getObjectByName('Tire debris'), fan=world.getObjectByName('Drift sparks');
   const ring=world.children.find(node=>node.geometry?.type==='RingGeometry');
@@ -295,7 +295,7 @@ for(const low of [false,true]) {
   const world=new Scene();
   const racer={...p,speed:0,boosting:false,drift:0,heading:0,pitch:0,bank:0,
     rearLeftSurface:'snow',rearRightSurface:'snow'};
-  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,low);
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,low);
   const trail=world.getObjectByName('Tire debris');
   const capacity=low?20:60, stride=low?2:4;
   const frame=()=>step(sample,{},.001,640,false,false,low);
@@ -324,7 +324,7 @@ for(const low of [false,true]) {
 for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['christmas-garden',false]]) {
   for(const light of [false,true]) {
     const world=new Scene();
-    raceEffects(world,null,{...state,track},null,light);
+    raceEffects(world,{...state,track},light);
     const trails=world.children.filter(m=>m.name==='Tire debris');
     assert.equal(trails.length,1);
     const {geometry}=trails[0], rounded=liquid&&!light;
@@ -343,7 +343,7 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
   const world=new Scene();
   const racer={...p,speed:0,boosting:false,drift:0,rearLeftSurface:'jam',rearRightSurface:'jam'};
   const sample={...state,track:'breakfast',racers:[racer]};
-  const step=raceEffects(world,null,sample,null,false);
+  const step=raceEffects(world,sample,false);
   const trail=world.getObjectByName('Tire debris'), geometry=trail.geometry;
   function tick(jumpHeight,low=false) {
     racer.jumpHeight=jumpHeight;
@@ -373,7 +373,7 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
     const racer={...p,speed:220,heading:light?1.37:-2.25,pitch:.14,bank:.09,drift:0,
       boosting:false,jumpHeight:0,rearLeftSurface:kind,rearRightSurface:kind};
     const sample={...state,track:kind==='oil'?'garage-workshop':'breakfast',racers:[racer]};
-    const step=raceEffects(world,null,sample,null,light);
+    const step=raceEffects(world,sample,light);
     const drops=world.getObjectByName('Tire debris');
     const life=lifetime*(1+.12*Math.sin(2.399963));
     const frames=32, poses=[];
@@ -410,7 +410,7 @@ function dryFlight(surface,life,heading,light,pitch=0) {
   const world=new Scene();
   const racer={...p,x:0,y:0,height:0,pitch,bank:0,heading,speed:200,drift:0,boosting:false,
     jumpHeight:0,rearLeftSurface:surface,rearRightSurface:surface};
-  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,light);
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,light);
   const trail=world.getObjectByName('Tire debris');
   const duration=life*(1+.12*Math.sin(2.399963)), poses=[];
   for(let i=1;i<64;i++) {
@@ -462,7 +462,7 @@ for(const heading of [-2.7,.4]) {
   const racer={...p,heading,drift:0,boosting:true,pitch:.12,bank:.31,contactPitch:-.25};
   alignVehicle(car,racer);
   const sample={...state,racers:[racer]};
-  const step=raceEffects(world,null,sample,null,false);
+  const step=raceEffects(world,sample,false);
   const debris=world.getObjectByName('Tire debris');
   const spin=2.399963, life=.49*(1+.12*Math.sin(spin));
   const expected=new Matrix4(), actual=new Matrix4(), rotation=new Matrix4();
@@ -500,7 +500,7 @@ for(const heading of [-2.7,.4]) {
   const world=new Scene();
   const racer={...p,x:130,y:75,jumpHeight:.35,boosting:true,height:.67};
   const sample={...state,racers:[racer]};
-  const step=raceEffects(world,null,sample,null,true);
+  const step=raceEffects(world,sample,true);
   const debris=world.getObjectByName('Tire debris');
   for(const [i,side] of [-1,1].entries()) {
     Object.assign(racer,{heading:.73*side,pitch:.37*side,bank:-.2*side});
@@ -518,7 +518,7 @@ for(const heading of [-2.7,.4]) {
 // freshly emitted particles are distinct from the entire existing trail.
 function emissionCounter() {
   const world=new Scene(), racer={...p,x:0,heading:0,pitch:0,bank:0,drift:0,speed:200,boosting:true};
-  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,false);
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,false);
   const trail=world.getObjectByName('Tire debris');
   return (dt,low,paused=false)=>{
     racer.x+=100;
@@ -561,7 +561,7 @@ for(const drift of [0,.8]) {
   const racer={...p,drift,boosting:true,pitch:0,bank:0,heading:0,x:0};
   const sample={...state,racers:[racer]};
   function trail() {
-    const world=new Scene(), step=raceEffects(world,null,sample,null,false);
+    const world=new Scene(), step=raceEffects(world,sample,false);
     const debris=world.getObjectByName('Tire debris');
     return low=>{
       step(sample,{},.04,640,false,false,low);
@@ -595,7 +595,7 @@ for(const drift of [0,.8]) {
 {
   const world=new Scene(), racer={...p,boosting:true,drift:0,heading:0,pitch:0,bank:0,
     rearLeftSurface:'ruler',rearRightSurface:'ruler',events:16};
-  const sample={...state,racers:[racer]}, step=raceEffects(world,null,sample,null,true);
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,true);
   const trail=world.getObjectByName('Tire debris'), fan=world.getObjectByName('Drift sparks');
   const frame=dt=>step(sample,{},dt,640,false,false,true);
   frame(.25);
@@ -663,28 +663,3 @@ console.log('Live trails survive the light profile switch and long frames');
   assert.equal(released,2);
 }
 console.log('Turbo jets and drift sparks follow the launch pose on ramps and banked turns');
-
-// The floating cockpit badge must never lead in the opposite direction
-// from the HUD, even when the nearest gate itself lies to the right.
-const ctx={scale(){},clearRect(){},beginPath(){},roundRect(){},fill(){},stroke(){},save(){},restore(){},
-  moveTo(){},lineTo(){},translate(){},rotate(angle){this.rotation=angle;},fillText(text){this.text=text;}};
-globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:()=>ctx})};
-const camera=new Scene();
-camera.fov=65;camera.aspect=1.6;
-const sign=raceEffects(new Scene(),camera,state,{checkpoints:[{x:0,y:-100}]},true);
-const show=()=>sign(state,{},0,640,true,true,true);
-Object.assign(p,{x:0,y:0,heading:0,gates:0,guideHeading:Math.PI/2,missedCheckpoint:true,
-  returningToGate:true,falling:false,recovery:0,rescueMark:null});
-show();
-assert.equal(ctx.rotation,-Math.PI/2);
-assert.equal(ctx.text,'REVIENS');
-p.guideHeading=Math.PI;
-p.returningToGate=false;
-document.documentElement.lang='en';
-show();
-assert.equal(Math.abs(ctx.rotation),Math.PI);
-assert.equal(ctx.text,'DRIVE THROUGH');
-p.rescueMark={};
-show();
-assert(!camera.getObjectByName('Next gate').visible);
-console.log('Cockpit badge follows the guidance bearing and clears on re-entry');

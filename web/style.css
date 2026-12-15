@@ -21,6 +21,16 @@ footer a:hover{text-decoration-color:var(--yellow)}
 #race{position:fixed;inset:0;overflow:hidden;background:#112355;touch-action:none;user-select:none;-webkit-user-select:none}#screen{width:100%;height:100%;display:block;outline:none}.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:start;justify-content:space-between;pointer-events:none;color:white}.timing{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#10172de6;border-radius:10px;padding:9px 12px;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}.timing strong{font-size:24px;color:var(--yellow)}.race-actions{display:flex;gap:5px;pointer-events:auto}.race-actions button{min-height:44px;padding:7px 12px;background:#10172def}.boost-meter{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#10172ddf;color:white;border-radius:20px;display:flex;align-items:center;gap:7px;padding:7px 11px}#signal{position:absolute;top:24%;left:0;right:0;text-align:center;color:#fff9e6;font-size:clamp(28px,6vw,72px);font-weight:950;text-shadow:0 3px 2px #12162d}.touch{display:none;pointer-events:none;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));justify-content:space-between}.touch>div{display:flex;gap:6px}.touch button{pointer-events:auto;touch-action:none;border-radius:14px;border:2px solid white;color:white;background:#142143e8;min-width:50px;height:51px;font-weight:900}.touch button.boost{color:var(--ink);background:var(--yellow)}.touch button.is-held{background:var(--pink);color:white}
 dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28px));max-height:88svh;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 #0c143a;padding:25px;overscroll-behavior:contain}dialog::backdrop{background:#0b1536b8}dialog h2{font-size:32px;margin-bottom:14px}dialog p,dialog li{line-height:1.45}dialog p+p{margin-top:8px}dialog ol{padding-left:23px}#panel-actions{display:grid;gap:10px;margin-top:18px}#panel-actions .outline{background:transparent;color:var(--ink);border-color:var(--ink)}
 @media(max-width:640px){.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}}
+/* Use the existing 44px target without taking width from the race clock. */
+#camera:not([title]) {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1px; padding-block:2px; line-height:1;
+}
+#camera svg { width:19px; height:19px; color:var(--cyan); }
+#camera .accent { stroke:var(--yellow); }
+#camera[title] svg,
+#race[data-camera=overhead] #camera .cockpit,
+#race[data-camera=cockpit] #camera .overhead { display:none; }
 @media(pointer:coarse),(any-pointer:coarse){.touch{display:flex}.boost-meter{bottom:max(75px,calc(env(safe-area-inset-bottom) + 60px))}}
 #minimap{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 60px));width:clamp(100px,13vw,138px);height:auto;background:#111a35c9;border:1px solid #b4c5d470;border-radius:12px;pointer-events:none}
 
@@ -49,6 +59,55 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 }
 #race:has(:is(#coach,#grand-prix-hud):not([hidden])) #signal-reading.launch { top:max(123px,29%); }
 #race[data-camera=cockpit]:has(:is(#coach,#grand-prix-hud):not([hidden])) #signal-reading.launch { top:max(174px,38%); }
+
+
+/* Keep the enamel sign at native text resolution even when the 3D buffer
+   shrinks. Leave the road clear between the minimap and the instruments. */
+#race[data-camera=cockpit] .hud { container: dashboard / inline-size; }
+#race[data-loading] #cockpit-guide { display:none; }
+#cockpit-guide {
+  --enamel:#fff035;
+  position:absolute; top:calc(100% + 10px); left:max(202px,50% - 86px);
+  width:172px; min-height:36px; padding:4px 6px;
+  display:grid; grid-template-columns:24px 1fr 24px; align-items:center; gap:3px;
+  background:#10172df7; border:2px solid var(--paper); border-radius:13px;
+  box-shadow:0 0 0 2px var(--ink),0 3px 0 2px #080d23a6;
+  text-align:center; color:var(--paper); text-transform:uppercase;
+  font:italic 800 20px/1 var(--display); white-space:nowrap;
+}
+#cockpit-guide[data-gate="2"] { --enamel:#00dcec; }
+#cockpit-guide[data-gate="3"] { --enamel:#ff329b; }
+#cockpit-guide svg { width:24px; height:24px; color:var(--enamel); }
+#cockpit-guide b {
+  display:grid; place-items:center; background:var(--enamel); color:#090d22;
+  border-radius:50%; width:24px; height:24px; font:800 19px/1 Barlow,sans-serif;
+  box-shadow:inset 0 -2px #12153940,inset 0 2px #ffffff60;
+}
+#cockpit-guide[data-gate="0"] b {
+  border-radius:2px; height:18px;
+  background:conic-gradient(var(--paper) 25%,var(--ink) 0 50%,var(--paper) 0 75%,var(--ink) 0) 0 0 / 12px 12px;
+  box-shadow:0 0 0 1px var(--paper);
+}
+#cockpit-guide[data-action=brake] { color:#ffb271; }
+#cockpit-guide[data-action=return] { color:var(--yellow); }
+#cockpit-guide[data-action=cross] { color:var(--cyan); }
+#cockpit-guide:not([data-action=route]) svg { color:inherit; }
+#cockpit-guide[data-action=cross]:lang(en) { font-size:16px; }
+
+/* A short, wide Grand Prix normally uses the same central slot. */
+@media(max-height:480px) and (min-width:640px) {
+  #race[data-camera=cockpit] #cockpit-guide:not([hidden]) ~ #grand-prix-hud {
+    top:calc(100% + 60px); left:2px; transform:none; max-width:min(420px,65vw);
+  }
+}
+/* With less than 490px inside the safe area the row cannot also hold
+   the 192px turbo meter and the map. Give the guide a row below both. */
+@container dashboard (max-width:490px) {
+  #cockpit-guide { left:calc(50% - 86px); top:max(139px,100% + 60px); }
+  #race[data-camera=cockpit] #cockpit-guide:not([hidden]) ~ :is(#coach,#grand-prix-hud) {
+    top:max(186px,100% + 107px);
+  }
+}
 
 /* Let the timing row wrap on narrow phones without covering the lap time. */
 #race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {raceFinish} from '../src/race-finish.js';
-import {gateStep,gripWarning,makeGateCue,pauseGuide,pauseProgress} from '../src/gate-cue.js';
+import {gateStep,gripWarning,makeCockpitGuide,makeGateCue,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
 // the displayed bearing to drive back to it, including across both tables.
@@ -11,6 +11,81 @@ const starts = {
   'sandbox-square':[-.55,.6], 'forest-picnic':[.55,.4], 'christmas-garden':[.55,.4],
   'seau-express':[.55,0], 'grand-detour':[.55,.4], 'etoile-polaire':[-.55,.8]
 };
+// The cockpit sign uses the HUD's guide heading, not the direct line to
+// the gate. Small changes at the edge of a sector must not flip the arrow.
+function signFixture(catalog) {
+  const style={writes:0,set transform(value){this.value=value;this.writes++;}};
+  const label={}, badge={}, nodes={svg:{style},span:label,b:badge};
+  const root={dataset:{},hidden:true,querySelector:selector=>nodes[selector]};
+  return {draw:makeCockpitGuide(root,catalog),root,label,badge,style};
+}
+{
+  const track={id:'fixture',checkpoints:[{x:0,y:-100},{x:0,y:100},{x:100,y:0}],finish:{x:-100,y:0}};
+  const {draw,root,label,badge,style}=signFixture({tracks:[track]});
+  const p={x:0,y:0,heading:0,gates:0,nextGate:1,guideHeading:Math.PI/2,missedCheckpoint:true,
+    returningToGate:true,speed:145};
+  const state={cameraMode:'cockpit',phase:'racing',roundTime:.89,racers:[p],track:track.id};
+  draw(state,true,'fr');
+  assert.ok(root.hidden,'leave the launch cue clear');
+  state.roundTime=.9;
+  draw(state,true,'fr');
+  assert.ok(!root.hidden);
+  assert.equal(style.value,'rotate(270deg)');
+  assert.deepEqual([label.textContent,badge.textContent],['Reviens','1']);
+  p.guideHeading=Math.PI;
+  p.returningToGate=false;
+  const aim=degrees=>{p.guideHeading=degrees*Math.PI/180;draw(state,true,'en');};
+  aim(180);
+  assert.equal(style.value,'rotate(180deg)');
+  assert.deepEqual([label.textContent,badge.textContent],['Drive through','1']);
+  const rear=style.writes;
+  aim(-179);
+  assert.equal(style.writes,rear,'no switch across ±π');
+  for(const gates of [1,2]) {
+    p.gates=gates; p.nextGate=gates+1;
+    draw(state,true,'en');
+    assert.equal(badge.textContent,String(p.nextGate));
+    assert.equal(root.dataset.gate,badge.textContent);
+  }
+  p.missedCheckpoint=false;
+  draw(state,true,'en');
+  assert.deepEqual([label.textContent,badge.textContent],['Brake','3']);
+  p.gates=3; p.nextGate=0;
+  draw(state,true,'en');
+  assert.deepEqual([label.textContent,root.dataset.gate,badge.textContent],['Brake','0','']);
+  p.speed=60;
+  draw(state,true,'en');
+  assert.equal(label.textContent,'FINISH');
+  p.gates=1; p.nextGate=2;
+  aim(21);
+  const first=style.writes;
+  for(let n=0;n<40;n++) aim(n%2 ? 22 : 23);
+  assert.equal(style.writes,first);
+  assert.equal(style.value,'rotate(0deg)');
+  aim(26);
+  assert.equal(style.value,'rotate(315deg)');
+  aim(21);
+  assert.equal(style.writes,first+1);
+  aim(19);
+  assert.equal(style.writes,first+2);
+  aim(24);
+  for(const key of ['rescueMark','falling','recovery','finished','eliminated']) {
+    p[key]=1;
+    draw(state,true,'fr');
+    assert.ok(root.hidden,key);
+    delete p[key];
+    draw(state,true,'fr');
+    assert.equal(style.value,'rotate(315deg)','fresh bearing on re-entry');
+    assert.ok(!root.hidden);
+  }
+  draw(state,false,'fr');
+  assert.ok(root.hidden);
+  for(const patch of [{phase:'countdown'},{phase:'roundOver'},{duel:true},{cameraMode:'overhead'}]) {
+    draw({...state,...patch},true,'fr');
+    assert.ok(root.hidden);
+  }
+}
+
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const courses=[...engine.catalog.tracks,...engine.catalog.season.stages];
 assert.equal(courses.length,9);
@@ -20,6 +95,7 @@ for (const course of courses) {
     specialStageID:course.trackID?course.id:undefined,driver:'lola',seed:42});
   let state=engine.step(0), missed=false;
   const steps=[];
+  const sign=signFixture(engine.catalog);
   for (let tick=0;tick<365;tick++) {
     const player=state.racers[0], angle=player.guideHeading-player.heading;
     const guide=pauseGuide(player,false,'fr');
@@ -35,6 +111,13 @@ for (const course of courses) {
       : state.roundTime<delay?0:steer;
     state=engine.step(.1,{steering});
     const car=state.racers[0];
+    sign.draw({...state,cameraMode:'cockpit'},true,'fr');
+    if (!sign.root.hidden) {
+      assert.equal(sign.root.dataset.gate,String(car.nextGate),course.id);
+      const angle=parseFloat(sign.style.value.slice(7))*Math.PI/180;
+      assert.ok(Math.cos(car.guideHeading-car.heading+angle)>=Math.cos(25.5*Math.PI/180)-1e-9,course.id);
+      if (car.missedCheckpoint) assert.equal(sign.label.textContent,car.returningToGate?'Reviens':'Traverse');
+    }
     assert.ok(!car.returningToGate || car.missedCheckpoint);
     assert.ok(state.racers.slice(1).every(r=>!r.returningToGate));
     if (car.missedCheckpoint) missed=true;

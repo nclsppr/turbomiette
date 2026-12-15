@@ -34,37 +34,29 @@ const baseSurface = {
 
 // Keep high contrast against both the snow and the dark garage. Only repaint a
 // texture on a change of text. A billboard remains legible as the duel zooms out.
-function badge(parent, width, height, name) {
+function duelTag(scene,i) {
   const canvas = document.createElement('canvas');
-  canvas.width = width * 3; canvas.height = height * 3;
+  canvas.width = 46 * 3; canvas.height = 32 * 3;
   const ctx = canvas.getContext('2d');
   ctx.scale(3,3);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   const sprite = new T.Sprite(new T.SpriteMaterial({map:texture, transparent:true,
     depthTest:false, depthWrite:false, toneMapped:false}));
-  sprite.name = name;
+  sprite.name = 'J'+(i+1);
   sprite.renderOrder = 20;
   sprite.frustumCulled = false;
-  parent.add(sprite);
-  let previous, tint, direction;
-  function paint(text,color,arrow=null) {
-    if (previous === text && tint === color && direction === arrow) return;
-    previous = text; tint = color; direction = arrow;
-    ctx.clearRect(0,0,width,height);
-    ctx.beginPath(); ctx.roundRect(2,2,width-4,height-4,9);
-    ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
+  scene.add(sprite);
+  let previous;
+  function paint(text) {
+    if (previous===text) return;
+    previous=text;
+    ctx.clearRect(0,0,46,32);
+    ctx.beginPath(); ctx.roundRect(2,2,42,28,9);
+    ctx.fillStyle = colors[i]; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 ' + (height - 13) + 'px system-ui, sans-serif';
-    if (arrow!==null) {
-      ctx.save(); ctx.translate(18,height/2); ctx.rotate(arrow*Math.PI/2);
-      ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(0,-7); ctx.lineTo(7,0);
-      ctx.moveTo(0,-7); ctx.lineTo(0,8);
-      ctx.lineWidth=3.5; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
-      ctx.restore();
-    }
-    const gap=arrow===null ? 0 : 25;
-    ctx.fillText(text,(width+gap)/2,height/2+.5,width-16-gap);
+    ctx.font = '900 19px system-ui, sans-serif';
+    ctx.fillText(text,23,16.5,30);
     texture.needsUpdate = true;
   }
   return {sprite,paint};
@@ -130,7 +122,7 @@ function humanMarker(scene,i,duel) {
     color:colors[i], depthTest:false, depthWrite:false, transparent:true, opacity:.84, toneMapped:false
   }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 8; scene.add(ring);
-  const label = duel && badge(scene,46,32,'J'+(i+1));
+  const label = duel && duelTag(scene,i);
   const heading = duel && duelHeading(scene,i);
   const sparks = makeDriftSparks(scene);
   let rumbleAt = -1;
@@ -140,7 +132,7 @@ function humanMarker(scene,i,duel) {
     ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated && !p.rescueMark;
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
     if (label) {
-      label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1),colors[i]);
+      label.paint((document.documentElement.lang==='en'?'P':'J')+(i+1));
       const span = overview?.duelSpan || state.camera.height;
       const px = span / viewport;
       const tag = label.sprite;
@@ -425,51 +417,14 @@ function wheelDust(scene,state,light) {
   };
 }
 
-function gateSign(camera,track) {
-  const {sprite,paint} = badge(camera,176,34,'Next gate');
-  sprite.visible=false;
-  return (state,enabled,viewport) => {
-    const p=state.racers[0];
-    sprite.visible=enabled && state.phase==='racing' && !p.finished && !p.falling &&
-      !p.eliminated && !p.rescueMark && !(p.recovery>0);
-    if (!sprite.visible) return;
-    const target=track.checkpoints[p.gates] ?? track.finish;
-    const dx=target.x-p.x, dy=target.y-p.y;
-    // Use the same bearing as the HUD, especially around a gap or when
-    // approaching from behind. Older WASM only exposed the gate coordinates.
-    const bearing=Number.isFinite(p.guideHeading) ? p.guideHeading : Math.atan2(dy,dx);
-    const error=bearing-p.heading;
-    const turn=Math.atan2(Math.sin(error),Math.cos(error));
-    // A speed-dependent approach cue. Only suggest slowing when the target
-    // needs a significant turn. Do not prescribe a route between the gates.
-    const brake=p.speed>115 && Math.abs(turn)>.66 && Math.hypot(dx,dy)<p.speed*1.35;
-    // Eight fixed angles keep the cached badge sharp without a redraw per frame.
-    const arrow=Math.round(-turn*4/Math.PI)/2;
-    const english=document.documentElement.lang==='en';
-    const targetName=target===track.finish ? (english?'FINISH':'LIGNE') : (english?'GATE ':'PORTE ')+(p.gates+1);
-    if (p.missedCheckpoint) {
-      if (p.returningToGate) paint(english?'GO BACK':'REVIENS','#ffe43b',arrow);
-      else paint(english?'DRIVE THROUGH':'TRAVERSE','#66f5e9',arrow);
-    } else {
-      paint(brake ? targetName+(english?' · BRAKE':' · FREIN') : targetName,brake?'#ffb271':'#ffe43b',arrow);
-    }
-    const height=2*Math.tan(camera.fov*Math.PI/360);
-    const scale=height*Math.min(1/viewport, camera.aspect/218);
-    sprite.scale.set(176*scale,34*scale,1);
-    sprite.position.set(0,.18*height,-1);
-  };
-}
-
-export function raceEffects(scene,camera,state,track,light) {
+export function raceEffects(scene,state,light) {
   const humans = [humanMarker(scene,0,state.duel)];
   if (state.duel) humans.push(humanMarker(scene,1,true));
   const dust = wheelDust(scene,state,light);
-  const gate = track && !state.duel ? gateSign(camera,track) : null;
   return (state,input,dt,height,driverView,reduced,low,overview) => {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);
     humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
     dust(state,dt,reduced || driverView,low);
-    gate?.(state,driverView && preferences.gates,viewport);
   };
 }

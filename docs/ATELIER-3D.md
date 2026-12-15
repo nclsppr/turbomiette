@@ -1009,6 +1009,14 @@ Dans le garage et en course, les [ombres de contact](../web/src/tire-contact.js)
 
 En local, `node web/scripts/qualify-studio.mjs` a comparé 23 vues fixes à la révision `2236255` sur les six circuits et les trois spéciales. Les positions concordent. Aucun appel de dessin ni triangle supplémentaire sur ces vues. Un essai dans le noir sous Chromium avec rendu logiciel WebGL 2 et WebGPU a mesuré un écart maximal de 1 sur 255 par canal entre les échantillons de référence et ceux regroupés. Les appareils physiques restent à vérifier.
 
+### Un panneau lisible au volant et une commande de caméra explicite
+
+Sur le Web, le panneau de la vue pilote se superposait à « Partez ! » et perdait sa netteté quand la résolution du moteur baissait. Le [guidage](../web/src/gate-cue.js) attend désormais la fin du signal de départ et se dessine à la résolution de l’interface. Les numéros jaune, cyan et rose reprennent les couleurs des arches. Le numéro ou le damier reste visible pendant le freinage et le retour vers une porte manquée. Une marge de trois degrés stabilise la flèche aux limites des huit directions. La ligne de chronométrage reste seule à annoncer les portes au lecteur d’écran.
+
+Le bouton « Vue » indique la caméra affichée par un pictogramme et une description en français ou en anglais. Le [test de changement de caméra](../web/scripts/qualify-resilience.mjs) couvre le chargement différé, l’indisponibilité du modèle, une nouvelle tentative et les écrans compacts. Les [essais du guidage](../web/scripts/test-gate-cue.mjs) suivent aussi le cap du moteur après une porte manquée sur les neuf tracés.
+
+Par rapport à `2d6ef40`, les 23 poses locales de `qualify-studio.mjs` conservent les positions des bolides. Chacune des neuf vues pilote économise une texture de 528 × 102 pixels, un appel de dessin et deux triangles pour le panneau. Les quatorze autres captures 3D sont identiques. Ces mesures WebGL 2 sous Chromium logiciel portent sur le rendu 3D. Elles ne mesurent ni la composition de l’interface ni la cadence sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

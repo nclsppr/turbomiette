@@ -18,8 +18,20 @@ page.on('pageerror', error => errors.push(error.message));
 const click = name => page.getByRole('button', {name, exact:true}).click();
 const paused = () => page.getByRole('heading', {name:'En pause'}).waitFor();
 const waitForResume = () => page.locator('#panel').waitFor({state:'hidden'});
-const waitCamera = camera => page.waitForFunction(mode => document.querySelector('#race').dataset.camera === mode &&
-  document.querySelector('#signal').textContent !== 'Préparation du circuit…', camera);
+const waitCamera = camera => page.waitForFunction(mode =>
+  document.querySelector('#race:not([data-loading])')?.dataset.camera === mode, camera);
+const cameraName = 'Vue · Changer de caméra';
+async function checkCamera(mode,description,english=false) {
+  const button=page.getByRole('button',{name:english ? 'View · Switch camera' : cameraName,exact:true});
+  assert.equal(await button.textContent(),english ? 'View' : 'Vue');
+  assert.equal(await button.getAttribute('aria-keyshortcuts'),'C');
+  assert.equal(await button.getAttribute('aria-description'),description);
+  if (mode==='overhead') assert.ok(await page.locator('#cockpit-guide').isHidden());
+  assert.ok(await button.locator('svg .'+mode).isVisible());
+  assert.ok(await button.locator('svg g:not(.'+mode+')').isHidden());
+  const box=await button.boundingBox();
+  assert.ok(box.width>=44 && box.height===44,'camera fits its original touch target');
+}
 const pollInput = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const dashboard = '**/models/cockpits/*.glb*';
 async function hold(pattern) {
@@ -73,6 +85,7 @@ try {
   await page.locator('#mode').selectOption('houseCup');
   await click('Prendre le départ');
   await waitCamera('overhead');
+  await checkCamera('overhead','Vue aérienne');
 
   // Both controllers have the same model name. Lose the active slot while
   // another controller is holding Menu. Only a fresh, neutral press can resume.
@@ -104,14 +117,17 @@ try {
   await page.waitForFunction(() => document.querySelector('#hud-lap').textContent === 'Tour 3/3',
     null, {timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
   const failed = await hold(dashboard);
-  await click('Changer de caméra');
+  await click(cameraName);
   await failed.requested;
   assert.equal(await page.locator('#race').getAttribute('data-camera'), 'overhead');
+  await checkCamera('overhead','Vue aérienne');
   failed.release(false);
   await page.getByText('Réessayer', {exact:true}).waitFor();
+  assert.ok(await page.locator('#camera svg').isHidden());
+  assert.equal(await page.locator('#camera').getAttribute('aria-description'),'Vue aérienne · Vue pilote indisponible. Réessayer.');
   await click('Réessayer');
   await waitCamera('cockpit');
-  assert.ok(await page.getByRole('button',{name:'Changer de caméra',exact:true}).isVisible());
+  await checkCamera('cockpit','Vue pilote');
   assert.equal(await page.locator('#camera').getAttribute('title'),null);
   // The cockpit is now cached. The HUD must switch on the next race frame,
   // even when its normal update interval (75 ms) has not elapsed.
@@ -120,11 +136,11 @@ try {
     for (let i = 0; i < 3; i++) {
       document.querySelector('#camera').click();
       await new Promise(requestAnimationFrame);
-      samples.push(document.querySelector('#race').dataset.camera);
+      samples.push([document.querySelector('#race').dataset.camera,document.querySelector('#camera').getAttribute('aria-description')]);
     }
     return samples;
   });
-  assert.deepEqual(modes, ['overhead', 'cockpit', 'overhead']);
+  assert.deepEqual(modes, [['overhead','Vue aérienne'], ['cockpit','Vue pilote'], ['overhead','Vue aérienne']]);
   console.log('Cockpit failure, fallback, retry and first-frame HUD passed');
 
   // Reduced motion keeps the full finish path accessible without autoplay.
@@ -226,20 +242,42 @@ try {
     : 'Interruption during the second track load preserved the countdown');
 
   const stale = await hold(dashboard);
-  await click('Changer de caméra');
+  await click(cameraName);
   await stale.requested;
   await click('Pause');
   await click('Retour au garage');
   await page.click('#race-options summary');
   await page.locator('#view').selectOption('overhead');
-  await click('Prendre le départ');
+  await page.locator('#language').click();
+  await click('Start race');
   await waitCamera('overhead');
   const missing = page.waitForResponse(r => r.url().includes('/cockpits/') && r.status() === 404);
   stale.release(false);
   await missing;
   await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
   assert.ok(await page.locator('#race').isVisible());
-  assert.equal(await page.locator('#camera').textContent(),'Vue');
+  await checkCamera('overhead','Overhead view',true);
+  await page.keyboard.press('KeyC');
+  await waitCamera('cockpit');
+  await checkCamera('cockpit','Cockpit view',true);
+  // Check the guide in actual race layouts. A low-resolution 3D canvas
+  // must not change its size, cover the turbo meter or double the live cue.
+  const sign=page.locator('#cockpit-guide');
+  await sign.waitFor();
+  assert.equal(await sign.getAttribute('aria-hidden'),'true');
+  for(const [width,height] of [[568,320],[320,568],[844,390]]) {
+    await page.setViewportSize({width,height});
+    const hits=await sign.evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      const overlaps=selector=>{
+        const other=document.querySelector(selector).getBoundingClientRect();
+        return box.right>other.left && box.left<other.right && box.bottom>other.top && box.top<other.bottom;
+      };
+      if (box.width!==172 || box.height<36 || box.left<0 || box.right>innerWidth || box.bottom>innerHeight) return ['guide'];
+      return ['#first-hud .timing','#first-hud .boost-meter','#minimap','.race-actions'].filter(overlaps);
+    });
+    assert.deepEqual(hits,[], 'cockpit guide at '+width);
+  }
   assert.deepEqual(errors,[]);
   console.log('An old dashboard failure cannot abort a new race');
 } catch (error) {
