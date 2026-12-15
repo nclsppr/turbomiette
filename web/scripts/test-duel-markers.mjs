@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 import {duelSurround} from '../src/floor-light.js';
-import {Scene,Color} from 'three/webgpu';
+import {Scene,Color,Vector3} from 'three/webgpu';
 import {createEngine} from '../src/engine.js';
 import {OverviewCamera} from '../src/race-camera.js';
 
@@ -18,6 +18,47 @@ globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const width=560, height=320, aspect=width/height;
+for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
+  const config=course.trackID ? {mode:'special',specialStageID:course.id} : {track:course.id};
+  engine.start({...config,driver:'malia',seed:42});
+  const state=engine.step(.25,{},aspect), p=state.racers[0];
+  const scene=new Scene(), update=raceEffects(scene,state,true);
+  const ring=scene.getObjectByName('Solo heading'), map=ring.material.map;
+  const version=map.version;
+  assert.equal(ring.geometry.index.count/3,80,'reuse the annulus budget');
+  assert.equal(map.image.data.byteLength,32);
+  const vertices=ring.geometry.attributes.position, nose=new Vector3();
+  for(let i=0;i<vertices.count;i++) {
+    const v=new Vector3().fromBufferAttribute(vertices,i);
+    assert(v.length()>=.3,'keep driver visible');
+    if(v.length()>nose.length()) nose.copy(v);
+  }
+  assert(nose.length()>.5,'distinct nose');
+  const frame=(size=height,cockpit=false,reduced=false)=>update(state,{},.016,size,cockpit,reduced,true);
+  for (const heading of [p.heading,0,Math.PI/2,-Math.PI/4,Math.PI]) {
+    Object.assign(p,{heading,guideHeading:heading+Math.PI});
+    for (const reduced of [false,true]) {
+      frame(height,false,reduced);
+      assert(ring.visible && ring.scale.x>1 && ring.scale.x<=1.4,course.id);
+      const tip=ring.localToWorld(nose.clone()).sub(ring.position).normalize();
+      assert(tip.distanceTo(new Vector3(Math.cos(heading),0,-Math.sin(heading)))<1e-6,
+        'follow the chassis even when driving away from the gate');
+    }
+  }
+  frame(900);
+  assert.equal(ring.scale.x,1);
+  assert.equal(map.version,version,'no texture upload on steering or resize');
+  frame(height,true);
+  assert(!ring.visible,'cockpit');
+  for (const key of ['falling','recovery','rescueMark','eliminated','finished']) {
+    const old=p[key];
+    p[key]=1; frame(); assert(!ring.visible,key);
+    p[key]=old; frame(); assert(ring.visible,key);
+  }
+  state.camera.height=2; frame(); assert(!ring.visible,'close shot');
+}
+console.log('Solo heading follows each car on six tracks and three special stages.');
+
 const hud=73, touch=64; // Timers, Pause and both banks of touch controls at minimum size.
 const camera=new OverviewCamera();
 const box=o=>{

@@ -1027,6 +1027,16 @@ Les [couleurs des arches](../web/src/gate-palette.js) se retrouvent sur le numé
 
 Ces changements portent sur le Web. Ils réutilisent le canevas de la mini-carte et les modèles existants. Aucun nouvel objet 3D, changement de physique ou déplacement de porte. La présentation native Apple, y compris tvOS, reste inchangée.
 
+### Retrouver son bolide et lire la prochaine porte dans le peloton
+
+Dans le garage, à 9,25 s de course avec Lola au départ et la graine 42, un adversaire recouvrait le chiffre 1. La [mini-carte Web](../web/src/minimap.js) fait désormais passer les concurrents derrière les numéros et le damier. La flèche du joueur et les symboles de sauvetage restent au premier plan. Le [test en navigateur](../web/scripts/qualify-race-effects.mjs) compare les pixels avec et sans adversaire au centre de chacune des 36 portes et arrivées.
+
+Le [test de parcours](../web/scripts/test-minimap.mjs) couvre maintenant 32 tronçons fléchés sur 36, contre 28 auparavant. Sur Dodo Rodéo, Seau express, Le grand détour et Étoile polaire, un léger décalage le long du segment libère la place nécessaire. Les quatre tronçons trop courts conservent le trait jaune seul.
+
+En solo, la pointe du [cercle turquoise](../web/src/race-effects.js) indique le cap réel du bolide en vue aérienne, même à contresens. Le liseré sombre le détache de la neige et du bois clair. La géométrie garde ses 80 triangles et utilise une bande de huit pixels, soit 32 octets de couleurs. Le [test des repères](../web/scripts/test-duel-markers.mjs) contrôle le cap, le format compact, les animations réduites et la priorité du sauvetage.
+
+Par rapport à `6dd02ea`, les 23 vues de `qualify-studio.mjs` et neuf captures en course à 896 × 504 ont conservé les positions des bolides, les appels de dessin et les triangles. Ces comparaisons locales sous Chromium et WebGL 2 logiciel concernent le rendu 3D. Elles ne mesurent pas le coût du canevas de la mini-carte ni la cadence sur appareil. Les versions natives Apple, y compris tvOS, restent inchangées.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
