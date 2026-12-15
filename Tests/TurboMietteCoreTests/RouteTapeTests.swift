@@ -187,6 +187,34 @@ final class RouteTapeTests: XCTestCase {
         }
     }
 
+    func testCardEdgesAndTabsClearTheEntireRibbon() {
+        // A corner-only test misses thin strips cutting right through a sheet.
+        // Separate the actual convex patches on an edge normal of either one.
+        let margin = HouseholdScale.core(meters: 0.006)
+        func separated(_ a: [TMVector], _ b: [TMVector]) -> Bool {
+            a.indices.contains { i in
+                let edge = (a[(i + 1) % a.count] - a[i]).normalized
+                let normal = TMVector(x: -edge.y, y: edge.x)
+                let lhs = a.map { $0.dot(normal) }, rhs = b.map { $0.dot(normal) }
+                return lhs.max()! + margin <= rhs.min()! || rhs.max()! + margin <= lhs.min()!
+            }
+        }
+        for track in BreakfastTrack.allCircuits + stages {
+            var tape = [[TMVector]]()
+            track.forEachTapeMark { points, _ in tape.append(points) }
+            var index = 0
+            track.forEachRaceCard { card in
+                let center = card.local(0, 0)
+                card.forEachPatch { patch, layer in
+                    guard layer != .chevron else { return }
+                    XCTAssertFalse(tape.contains { !separated(patch, $0) && !separated($0, patch) },
+                        "\(track.artworkID) #\(index) \(layer) at \(center)")
+                }
+                index += 1
+            }
+        }
+    }
+
     func testCardsClearTheCrossingsIncludingBothFeet() {
         for track in BreakfastTrack.allCircuits + stages {
             track.forEachRaceCard { card in
@@ -217,8 +245,8 @@ final class RouteTapeTests: XCTestCase {
 
     func testClassicCardsKeepTheirBakedAnchorsAndOnlyConflictsMove() {
         let expected: [String: [Int]] = [
-            "breakfast": [], "unicorn-bedroom": [0], "garage-workshop": [0],
-            "sandbox-square": [0, 9], "forest-picnic": [18], "christmas-garden": [0]
+            "breakfast": [], "unicorn-bedroom": [0, 18], "garage-workshop": [0, 12, 18],
+            "sandbox-square": [0, 3, 9, 15, 18], "forest-picnic": [6, 12, 18], "christmas-garden": [0, 9, 21]
         ]
         var total = 0
         for track in BreakfastTrack.allCircuits {
@@ -226,13 +254,14 @@ final class RouteTapeTests: XCTestCase {
             track.forEachRaceCard { card in
                 total += 1
                 guard card.originalOrigin != card.local(0, 0) else { return }
-                // All affected cards were baked on the first verge. Even if
-                // we move to the other side the GLB needs that initial anchor.
+                // Some drawings were baked on the second verge. Keep their
+                // initial anchors even if a bend or a gate forces a shift.
                 let index = track.route.indices.first { i in
                     let point = track.route[i]
                     let forward = (track.route[(i + 1) % track.route.count] - point).normalized
                     let side = TMVector(x: -forward.y, y: forward.x)
-                    return card.originalOrigin == point + side * (track.roadWidth / 2 + HouseholdScale.core(meters: 0.071))
+                    let offset = side * (track.roadWidth / 2 + HouseholdScale.core(meters: 0.071))
+                    return card.originalOrigin == point + offset || card.originalOrigin == point - offset
                 }
                 if let index { changed.append(index) }
                 else { XCTFail("Unknown baked card on \(track.name)") }

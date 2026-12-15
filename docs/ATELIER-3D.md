@@ -1059,6 +1059,16 @@ Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux forma
 
 Le Web passe de 32 à 33 tronçons fléchés sur 36. Sur les 36 comparaisons de canevas sous Chromium, seule l’approche de la porte 3 du garage change. Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
 
+### Dégager le ruban dans les virages et raccorder le câble du garage
+
+Le coquillage sous le râteau de Pelle Position masquait la bande turquoise avant la première porte. Neuf cartes classiques et trois cartes de spéciales ont été décalées dans les axes du virage. Le [placement partagé](../Sources/TurboMietteCore/RouteTape.swift) conserve les emplacements du modèle Web d’origine, y compris le sapin sur la rive opposée dans le jardin. Les tracés, les portes, les collisions et les empreintes de course restent inchangés.
+
+Le [test Swift](../Tests/TurboMietteCoreTests/RouteTapeTests.swift) vérifie sur les neuf parcours qu’au moins 6 mm séparent chaque feuille et ses deux languettes du ruban, même lorsqu’une bande traverse la feuille sans toucher ses coins. Le [test Web](../web/scripts/test-stage-ribbon.mjs) confronte les triangles de guidage des six GLB aux cartes installées, y compris en mode de secours.
+
+Dans [Boucan au garage](../Sources/TurboMiette/GarageArt.swift), les cinq tronçons du câble orange reposent sur la résine et partagent leurs extrémités. Le coude se trouve à 5 cm du bord du pont. Seules les transformations des cinq instances changent dans le GLB. Le [contrôle du modèle décodé](../web/scripts/test-room-details.mjs) suit le câble depuis l’enrouleur dans les deux niveaux de qualité.
+
+Sur les 23 vues fixes de Chromium en WebGL 2 logiciel, les poses, appels de dessin et triangles sont identiques à ceux de `5e14eba` pour chaque vue. Les maxima restent à 192 appels et 395 542 triangles. Les vues aérienne et cockpit de la chambre, du garage, du square et du jardin ont aussi été chargées sous WebKit Linux et WebGPU logiciel. Le rendu RealityKit et la fluidité sur appareil, notamment sur Apple TV, restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
