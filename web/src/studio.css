@@ -157,6 +157,16 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage .drivers { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:5px; margin:16px 0; }
 #garage .drivers button { aspect-ratio:1; min-width:0; border-radius:10px; border:2px solid #0e2c70; }
 #garage .drivers button[aria-pressed=true] { outline:3px solid #e72487; outline-offset:1px; border-color:white; }
+/* A two-tone pointer identifies the confirmed choice independently of
+   the dashed focus ring, the player badges and the completed-stage tick. */
+.drivers .crew-pick[aria-pressed=true] { position:relative; }
+.drivers .crew-pick[aria-pressed=true]::before,
+#garage .tracks button[aria-pressed=true]::before {
+  content:''; position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:20px; height:10px; pointer-events:none; forced-color-adjust:none;
+  background:conic-gradient(from -45deg at 50% 65%,var(--yellow) 90deg,var(--ink) 90deg);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
 /* Match the seat colours in the duel HUD. Let the strip straddle the
    rim, leaving both the face and the keyboard focus ring visible. */
 .drivers .crew-pick:has(.crew-seats) { position:relative; overflow:visible; }
@@ -512,6 +522,9 @@ dialog:has(.race-podium) #panel-title {
   #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,27svh); }
   /* Cups use three labels. Keep the six image-only buttons in other modes. */
   #garage .tracks:has(> :nth-child(3):last-child) img { display:none; }
+  /* Without a thumbnail keep the pointer above the two-line caption. */
+  #garage .tracks:has(> :nth-child(3):last-child) button[aria-pressed=true] { overflow:visible; }
+  #garage .tracks:has(> :nth-child(3):last-child) button[aria-pressed=true]::before { top:-7px; }
   #garage .tracks .completed::after { position:static; align-self:center; padding:0 3px; }
   #garage .track-box:has(.stage-laps) .tracks .completed span { padding-block:1px; }
 }

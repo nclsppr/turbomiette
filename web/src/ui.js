@@ -375,13 +375,15 @@ function changeMode(preferredTrack) {
     b.disabled = fixed;
     b.dataset.id = course.trackID;
     b.dataset.course = course.id;
-    b.setAttribute('aria-label', course.name);
     b.setAttribute('aria-description', catalog.artworkDescriptions[course.id]);
     const image = new Image();
     image.alt = '';
     image.src = circuitArtwork(course.id);
     const label = document.createElement('span');
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
+    // Voice control must be able to match the printed place as well as
+    // the race title. Special stages already print their full title.
+    b.setAttribute('aria-label',label.textContent===course.name ? course.name : label.textContent+' · '+course.name);
     b.append(image, label);
     return b;
   }));

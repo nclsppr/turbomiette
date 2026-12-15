@@ -33,7 +33,7 @@ try {
   await page.getByRole('button',{name:'Prendre le départ'}).waitFor();
   assert.equal(await page.locator('#mode').inputValue(), 'promenadeCup');
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
-  assert.ok(await page.getByRole('button',{name:'Pelle Position',exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
   assert.deepEqual(errors, []);
   console.log('Delayed catalog: specials shortcut, selected cup and first course retained.');
 } finally { await browser.close(); }

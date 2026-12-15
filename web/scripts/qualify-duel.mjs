@@ -384,7 +384,7 @@ try {
   await page.goto(url.href);
   await click('Lola Pop');
   await page.locator('#mode').selectOption('championship');
-  await click('Toast on the Run');
+  await click('Kitchen · Toast on the Run');
   await page.locator('#sound').uncheck();
   await page.locator('#duel').check();
   await page.locator('#second-driver').selectOption('papi');

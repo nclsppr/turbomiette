@@ -35,7 +35,7 @@ try {
   assert.equal(await page.inputValue('#mode'),'grandPrix');
   assert.equal(await page.textContent('#go'),'Start race');
   assert.equal(await page.textContent('#track-name'),'Toast on the Run');
-  assert.equal(await page.getAttribute('#tracks button','aria-label'),'Toast on the Run');
+  assert.equal(await page.getAttribute('#tracks button','aria-label'),'Kitchen · Toast on the Run');
   assert.match(await page.textContent('#grand-prix'),/Rita’s Timer/);
   assert.match(await page.textContent('#grand-prix'),/Cross the gap on the rulers/);
   await page.click('#profile-button');
