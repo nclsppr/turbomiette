@@ -411,6 +411,10 @@ dialog:has(.race-podium) #panel-title {
   border-radius:9px; border:2px solid var(--blue); padding:10px; color:var(--blue); background:white;
 }
 .bindings summary:focus-visible { outline:3px solid var(--electric); outline-offset:2px; }
+.control-guide,.driving-tips,#panel[data-kind=help] #panel-actions button { scroll-margin-block:8px; }
+:is(.control-guide,.driving-tips):is(:focus-visible,.pad-focus:focus) {
+  outline:3px solid #135ada; outline-offset:3px; border-radius:9px;
+}
 .bindings[open] summary { margin-bottom:12px; color:white; background:var(--blue); }
 @media(max-width:480px) {
   .control-guide svg { display:block; margin:0 auto 2px; }

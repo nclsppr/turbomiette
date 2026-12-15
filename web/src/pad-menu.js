@@ -38,7 +38,8 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const padStops = 'button,select,input,summary,#panel-body > ol[tabindex="0"]';
+const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips)[tabindex="0"]';
+const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
 // returning to its trigger move focus without pressing a direction.
@@ -91,12 +92,16 @@ export function createPadMenu(onArrow) {
     const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
-    // A ranking can be taller than the scrollable recap at large text
-    // sizes. Read it in overlapping steps before leaving its top or bottom.
-    if (element?.tagName==='OL' && (command==='ArrowUp' || command==='ArrowDown')) {
-      const body = element.parentElement;
-      const box = body.getBoundingClientRect(), list = element.getBoundingClientRect();
-      const remaining = step<0 ? box.top-list.top : list.bottom-box.bottom;
+    // Read tall sections in overlapping steps. The whole help dialog
+    // scrolls, while results have a separate scroller above the actions.
+    if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
+      const body = root.dataset.kind==='help' ? root : element.parentElement;
+      const box = body.getBoundingClientRect(), section = element.getBoundingClientRect();
+      // Leave space for the help focus ring, which sits outside the text.
+      const inset = body===root ? 8 : 0;
+      const top = box.top + body.clientTop + inset;
+      const bottom = box.top + body.clientTop + body.clientHeight - inset;
+      const remaining = step<0 ? top-section.top : section.bottom-bottom;
       if (remaining>1) {
         body.scrollTop += step*Math.min(remaining,Math.ceil(body.clientHeight/2));
         markPadFocus(element);

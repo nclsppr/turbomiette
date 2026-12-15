@@ -904,20 +904,25 @@ byId('camera').onclick=event=>{
 };
 byId('help').onclick=()=>{
   const guide=byId('control-guide').content.querySelector('table').cloneNode(true);
+  guide.tabIndex=0;
   updateControlGuide(guide);
   const controls=controlsPanel(()=>{
     updateControlGuide(guide);
     if(duel.checked && catalog)syncPlayers();
   });
-  showPanel('help','Les commandes',[
-    guide,controls,
+  const tips=document.createElement('section');
+  tips.className='driving-tips';
+  tips.tabIndex=0;
+  tips.setAttribute('aria-label','Comment jouer');
+  tips.append(
     paragraph('Caméra en solo · C ou △/Y. Pause · P, Échap ou Options/Menu.'),
     paragraph('Tactile · Maintiens les boutons pour tourner et freiner ensemble. Pour diriger de la main droite en solo, mets la course en pause et ouvre « Son et confort ».'),
     paragraph('Duel · Choisis les commandes de chaque pilote au garage. Au départ, appuyez à tour de rôle sur Options ou Menu pour connecter vos manettes.'),
     paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),
     paragraph('Relâche le turbo pour le recharger. La recharge double si tu roules vite et droit sans freiner, juste derrière un rival, sur un pont ou en plein saut. Freine en tournant, puis lâche le frein et redresse pour gagner jusqu’à 15 % de turbo.'),
     paragraph('Menus · Haut et bas pour naviguer, gauche et droite pour régler, ✕ ou A pour valider, ○ ou B pour revenir.')
-  ],[['Leçon de Lola',()=>{
+  );
+  showPanel('help','Les commandes',[guide,controls,tips],[['Leçon de Lola',()=>{
     closePanel();
     if(!engine){say('Chargement…');return;}
     byId('mode').value='grandPrix';changeMode();chooseTrack('breakfast');
