@@ -15,7 +15,7 @@ function surface() {
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
     closePath(){if (this.points.length>4) this.route=this.points;},
-    arc(x,y,r){this.discs.push([x,y,r]);this.shape=['gate',x,y];this.badges.push([x,y]);},
+    arc(x,y,r){if (r===5) assert.ok(this.cut); else assert.ok(!this.cut);this.discs.push([x,y,r]);this.shape=['gate',x,y];this.badges.push([x,y]);},
     rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];this.badges.push(this.shape.slice(1));},
     fillRect(...box){this.checks++;this.blocks.push(box);},
     fillText(text){this.numbers.push(text);},
@@ -27,10 +27,17 @@ function surface() {
     },
     fill(){this.lastFill=this.fillStyle;this.fills.push(this.fillStyle);},
     translate(x,y){this.lastCenter=[x,y];},
-    rotate(a){this.lastRotation=a;},
-    drawImage(){},save(){},restore(){}
+    rotate(a){assert.ok(!this.cut);this.lastRotation=a;},
+    drawImage(){},stack:[],save(){this.stack.push(this.cut);},restore(){this.cut=this.stack.pop();},
+    clip(path,rule){assert.equal(rule,'evenodd');this.cut=path;this.latest=path;}
   };
 }
+globalThis.Path2D=class {
+  discs=[]; boxes=[];
+  moveTo(){}
+  arc(x,y,r){this.discs.push([x,y,r]);}
+  rect(...box){this.boxes.push(box);}
+};
 const canvas=surface(), bg=surface();
 globalThis.document={createElement:()=>bg};
 const draw=makeMinimap(canvas,engine.catalog);
@@ -44,9 +51,11 @@ function checkDirection(course,index) {
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   near(dist(left,right),16);
   near(dist(back,tip),8);
-  const j=bg.leg.findIndex((b,i,leg)=>i && dist(mid(leg[i-1],b),center)<1e-6);
+  const j=bg.leg.findIndex((b,i,leg)=>i &&
+    Math.abs(dist(leg[i-1],center)+dist(center,b)-dist(leg[i-1],b))<1e-6);
   assert.ok(j>0,course+' notch must be on the highlighted route');
   const a=bg.leg[j-1], b=bg.leg[j];
+  assert.ok(Math.min(dist(a,center),dist(b,center))>=5-1e-6,'clear of bends');
   for(const axis of [0,1]) near(tip[axis]-back[axis],8*(b[axis]-a[axis])/dist(a,b));
   for(const gate of bg.badges) assert.ok(dist(gate,center)>=35,course+' gate clearance');
   visible.add(course+':'+index);
@@ -60,6 +69,10 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   // Derive the projection from the first two distinct route coordinates.
   // Check the whole route, every actual gate and the player's live position.
   draw(initial,true);
+  const cut=canvas.latest;
+  assert.deepEqual(cut.discs,bg.badges.slice(0,3).map(([x,y])=>[x,y,12]));
+  const [fx,fy]=bg.badges[3];
+  assert.deepEqual(cut.boxes,[[0,0,256,176],[fx-11,fy-8.5,22,17]]);
   // Two one-pixel borders on the minimum 100 CSS px canvas.
   const fontSize=Number.parseFloat(bg.font.split(' ')[1]);
   assert.ok(fontSize*(100-2)/canvas.width>=8,'compact gate label');
@@ -122,6 +135,8 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   for (let frame=0;frame<720;frame++) {
     const state=engine.step(.25,{},1.6,true,true), player=state.racers[0];
     draw(state,true);
+    assert.equal(canvas.latest,cut,'reuse the badge mask across target changes');
+    assert.equal(canvas.stack.length,0);
     checkPoint(canvas.lastCenter,player);
     near(canvas.lastRotation,-player.heading);
     assert.equal(canvas.lastFill,'#00dcec');
@@ -177,7 +192,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.equal(bg.checks,6);
   }
 }
-assert.equal(visible.size,28,'28 of 36 legs can fit a full notch clear of the badges');
+const noSpace=[...engine.catalog.tracks,...engine.catalog.season.stages].flatMap(course=>
+  [0,1,2,3].map(i=>course.id+':'+i).filter(key=>!visible.has(key)));
+assert.deepEqual(noSpace,['breakfast:3','unicorn-bedroom:1','garage-workshop:2','garage-workshop:3']);
 // Steer off the rulers for a tenth of a second. The 3D mark disappears before the
 // fall ends, then returns on the supported surface with unchanged progress.
 for (const reduced of [false,true]) {

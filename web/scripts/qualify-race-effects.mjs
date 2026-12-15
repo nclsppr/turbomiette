@@ -40,6 +40,29 @@ try {
     race.hidden=false;
     const [engine, view] = await Promise.all([createEngine(bytes),makeRaceRenderer(screen)]);
     const drawGuide=makeCockpitGuide(guide,engine.catalog);
+
+    // A rival at the centre of a gate used to erase its number, sometimes
+    // for over a second. Compare actual canvas pixels, including the finish.
+    const {makeMinimap}=await import('/src/minimap.js');
+    const map=document.createElement('canvas');
+    const ctx=map.getContext('2d',{willReadFrequently:true});
+    const drawMap=makeMinimap(map,engine.catalog);
+    for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
+      engine.start(course.trackID ? {mode:'special',specialStageID:course.id,seed:42} : {track:course.id,seed:42});
+      const start=engine.step(0), driver=start.racers[0];
+      const player={...driver,x:10000,y:10000};
+      const snapshot=racers=>{
+        drawMap({...start,racers},true);
+        return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+      };
+      const base=snapshot([player]);
+      const changed=racers=>snapshot(racers).some((pixel,i)=>pixel!==base[i]);
+      for (const {x,y} of course.gateGeometry) {
+        const car={...driver,x,y};
+        if (changed([player,car]) || !changed([car])) throw Error('Minimap priority on '+course.id);
+      }
+      if (!changed([player,{...driver,x:-10000,y:-10000}])) throw Error('Hidden rival on '+course.id);
+    }
     const settings = raceSettings();
     function toggle(name) {
       const field = settings.querySelector('[data-setting="'+name+'"]');
