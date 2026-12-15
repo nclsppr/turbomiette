@@ -192,6 +192,31 @@ import simd
             try require(effects.activeParticleCount == expected, "\(context): sparks linger after a stalled frame")
         }
         effects.reset()
+
+        // A small burst must not evict the last four sparks while older
+        // ones from the same frame remain on screen. Count only the heads.
+        func checkOrigins(_ expected: [Int]) throws {
+            let parts = Array(effects.root.children)
+            let heads = stride(from: 0, to: parts.count, by: 2).map { parts[$0] }.filter(\.isEnabled)
+            let counts = [firstOrigin, secondOrigin, economyOrigin].map { origin in
+                heads.filter { simd_length($0.position - origin) < 0.00001 }.count
+            }
+            try require(counts == expected && effects.activeParticleCount == heads.count
+                        && heads.count == expected.reduce(0, +) && parts.filter(\.isEnabled).count == 2 * heads.count,
+                        "\(context): thermal transition changed recent bursts \(counts), expected \(expected)")
+            try require(parts.map { ObjectIdentifier($0) } == fixedIDs, "\(context): thermal transition replaced entities")
+            try inspectTrails("mixed bursts")
+        }
+        effects.burst(at: firstOrigin, tint: firstTint, count: 20, conserveEffects: false)
+        effects.burst(at: secondOrigin, tint: secondTint, count: 4, conserveEffects: false)
+        try checkOrigins([20, 4, 0])
+        effects.burst(at: economyOrigin, tint: 0xFFE339, count: 1, conserveEffects: true)
+        try checkOrigins([15, 4, 1])
+        effects.burst(at: secondOrigin, tint: secondTint, count: 1, conserveEffects: false)
+        try checkOrigins([15, 5, 1])
+        effects.burst(at: economyOrigin, tint: 0xFFE339, count: 1, conserveEffects: true)
+        try checkOrigins([13, 5, 2])
+        effects.reset()
         return ["status": "passed", "freshCount": 8, "reusedCount": 72, "economyCount": 20,
                 "fixedModels": fixedIDs.count, "liveBudgetTransition": true, "zeroDTAndPauseNoUnitMesh": true, "materialTintChecked": true,
                 "scope": "Real RacingVFX bursts before the next update, including live thermal transitions; no synthetic RaceEvent or rendering"]

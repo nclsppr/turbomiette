@@ -61,6 +61,11 @@ final class RacingVFX {
         var spin: Float = 0
         var tint: UInt32 = 0
         var bucket = -1
+
+        // The first frame starts at the current car pose, even after a stall.
+        func ageAfter(_ dt: Double) -> Double {
+            age + (age == 0 ? min(dt, 0.1) : dt)
+        }
     }
     private var sparks: [Spark] = []
     private var jets: [String: [ModelEntity]] = [:]
@@ -113,7 +118,7 @@ final class RacingVFX {
         guard !engine.paused, dt.isFinite, dt > 0 else { return }
         let step = min(dt, 0.1)
         elapsed += step
-        let limit = budget(conserveEffects)
+        let limit = budget(conserveEffects, advancingBy: dt)
         let emitNow = emission.advance(dt: dt, conserveEffects: conserveEffects)
         if emitNow { rightTrack.toggle() }
         // No exhaust needs switching off if the previous frame was dark.
@@ -161,10 +166,7 @@ final class RacingVFX {
         activeParticleCount = 0
         for index in 0..<limit {
             guard sparks[index].life > 0 else { continue }
-            // A new spark starts at the current pose, even after a stall.
-            // Subsequent frames consume real elapsed time, as on the Web.
-            let delta = sparks[index].age == 0 ? step : dt
-            sparks[index].age += delta
+            sparks[index].age = sparks[index].ageAfter(dt)
             if sparks[index].age >= sparks[index].life {
                 sparks[index].life = 0
                 sparks[index].head.isEnabled = false; sparks[index].tail.isEnabled = false
@@ -180,20 +182,21 @@ final class RacingVFX {
         emit(at: position, velocity: [0, 0.8, 0], tint: tint, count: count, limit: limit)
     }
 
-    /// Pack emission and expiry into the same active range. Upon entering
-    /// thermal economy mode, a burst must not revive the first 20 slots while
-    /// sparks from the old range are still visible.
-    private func budget(_ conserve: Bool) -> Int {
+    /// Reshape only on a thermal transition. Both a burst between frames
+    /// and the next simulation tick must retain the newest visible trail.
+    private func budget(_ conserve: Bool, advancingBy dt: Double = 0) -> Int {
         let limit = conserve ? 20 : Self.capacity
-        if limit < available {
-            for index in limit..<available where sparks[index].life > 0 {
-                sparks[index].life = 0
-                sparks[index].head.isEnabled = false
-                sparks[index].tail.isEnabled = false
-                activeParticleCount -= 1
-            }
-            cursor %= limit
+        guard limit != available else { return limit }
+        let kept = RacingParticlePool.packNewest(&sparks, limit: available, cursor: cursor, budget: limit) {
+            $0.ageAfter(dt) < $0.life
         }
+        for index in kept..<available where sparks[index].life > 0 {
+            sparks[index].life = 0
+            sparks[index].head.isEnabled = false
+            sparks[index].tail.isEnabled = false
+        }
+        activeParticleCount = kept
+        cursor = kept % limit
         available = limit
         return limit
     }
