@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu';
 import { bakePaint } from './studio-models.js';
 import { alignClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
+import { archColours as palette } from './gate-palette.js';
 
-const palette=[0xfff035,0x00dcec,0xff329b,0xfff035], ink=0x323441, white=0xf4fbff;
+const ink=0x323441, white=0xf4fbff;
 const painted=new Set([...palette,ink,white]);
 const signInk=0x102448;
 

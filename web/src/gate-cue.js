@@ -1,4 +1,5 @@
 import {tr} from './i18n.js';
+import {gateColour} from './gate-palette.js';
 import {startSignal} from './start-signal.js';
 import {driverFinish,finishWatch,pauseClock} from './race-finish.js';
 import {raceLap} from './race-lap.js';
@@ -67,6 +68,7 @@ export function makeCockpitGuide(root,catalog) {
     }
     if (root.dataset.gate!==number) {
       root.dataset.gate=number;
+      root.style.setProperty('--enamel',gateColour(number));
       badge.textContent=number==='0' ? '' : number;
     }
     if (root.dataset.action!==action) root.dataset.action=action;
@@ -172,6 +174,7 @@ export function pauseGuidance(state) {
       for (let i=0;i<total;i++) {
         const dot=document.createElement('span');
         dot.dataset.step=i<passed?'passed':i===passed?'next':'later';
+        if (i===passed) dot.style.backgroundColor=gateColour(i+1);
         dot.textContent=i<passed?'✓':String(i+1);
         strip.append(dot);
       }
@@ -224,6 +227,7 @@ const symbols={
 export function makeGateCue(root, seat) {
   const arrow=root.querySelector('svg'), glyph=arrow.querySelector('path');
   const label=root.querySelector('.gate-text'), reading=root.querySelector('.gate-reading');
+  const word=root.querySelector('.gate-word'), disc=root.querySelector('.gate-number');
   const pointer=glyph.getAttribute('d');
   return (car,cameraMode,duel,finish) => {
     const step=gateStep(car);
@@ -239,7 +243,15 @@ export function makeGateCue(root, seat) {
     }
     const spoken=who+(warning ? tr(warning.detail)+' · ' : '')+(finish?.spoken ?? text);
     if (reading.textContent!==spoken) reading.textContent=spoken;
-    if (label.textContent!==text) label.textContent=text;
+    // Leave room for the full instruction when a gate was missed. The
+    // complete, localized status above is the only live announcement.
+    const number=step==='route' && car.nextGate ? String(car.nextGate) : '';
+    const caption=number ? tr('Porte')+' ' : text;
+    if (word.textContent!==caption) word.textContent=caption;
+    if (disc.textContent!==number) {
+      disc.textContent=number;
+      disc.style.backgroundColor=number ? gateColour(number) : '';
+    }
     const marker=step==='done' ? (car.eliminated?'dnf':'finished') : step;
     if (root.dataset.step!==marker) {
       root.dataset.step=marker;

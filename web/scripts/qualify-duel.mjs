@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {gateColour} from '../src/gate-palette.js';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -70,7 +71,8 @@ try {
   assert.ok(await page.locator('#second-hud').isVisible());
   // Player colours are close to the recovery fills. Ensure seat-specific
   // selectors cannot override the contrasting text in an active warning.
-  const contrasts=await page.evaluate(()=>{
+  assert.ok(await page.locator('#minimap').isHidden());
+  const contrasts=await page.evaluate(colours=>{
     function luminance(value) {
       const [r,g,b]=value.match(/\d+/g).slice(0,3).map(x=>{
         const c=Number(x)/255;
@@ -93,10 +95,15 @@ try {
         });
         // Losing grip must leave the clock and pointer in the same place.
         sample.dataset.step='route';
-        const gate=document.createElement('span');
-        gate.className='gate-text';
-        gate.textContent='Porte 1';
+        const gate=node.querySelector('.gate-text').cloneNode(true);
+        gate.removeAttribute('id');
         sample.append(gate);
+        const disc=gate.querySelector('.gate-number');
+        if (!disc.offsetWidth) throw Error('Missing gate number');
+        for (const colour of colours) {
+          disc.style.backgroundColor=colour;
+          ratios.push(contrast(getComputedStyle(disc)));
+        }
         const {offsetWidth,offsetHeight}=sample;
         for(const badge of ['Ça glisse','Ça colle']) {
           gate.dataset.grip=badge;
@@ -109,8 +116,8 @@ try {
         return ratios;
       } finally {sample.remove();}
     });
-  });
-  assert.equal(contrasts.length,16);
+  },[1,2,3].map(gateColour));
+  assert.equal(contrasts.length,22);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
   // A 560px phone with camera insets can leave only 190px per seat.
   // Include the long tie wording without touching either player's clock.

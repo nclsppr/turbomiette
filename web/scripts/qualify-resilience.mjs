@@ -296,8 +296,18 @@ try {
     });
     assert.deepEqual(hits,[], 'cockpit guide at '+width);
   }
+  // Read all three cues in one frame, after the first real crossing.
+  const second=await page.waitForFunction(()=>{
+    const sign=document.querySelector('#cockpit-guide[data-gate="2"]:not([hidden])');
+    const label=document.querySelector('#first-hud .next-gate[data-step=route]');
+    if (!sign || !label) return;
+    const fill=node=>getComputedStyle(node).backgroundColor;
+    return [label.querySelector('.gate-text').textContent,document.querySelector('#minimap').getAttribute('aria-label'),
+      fill(label.querySelector('.gate-number')),fill(sign.querySelector('b'))];
+  });
+  assert.deepEqual(await second.jsonValue(),['Gate 2','Minimap · Gate 2','rgb(0, 220, 236)','rgb(0, 220, 236)']);
   assert.deepEqual(errors,[]);
-  console.log('An old dashboard failure cannot abort a new race');
+  console.log('An old dashboard failure cannot abort a new race, cockpit and minimap match Gate 2');
 } catch (error) {
   console.error('Page errors', errors, 'visible game text', await page.locator('body').innerText());
   throw error;

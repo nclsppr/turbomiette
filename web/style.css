@@ -72,7 +72,6 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   transform:translateX(-50%); font-size:24px;
 }
 #cockpit-guide {
-  --enamel:#fff035;
   position:absolute; top:calc(100% + 10px); left:max(202px,50% - 86px);
   width:172px; min-height:36px; padding:4px 6px;
   display:grid; grid-template-columns:24px 1fr 24px; align-items:center; gap:3px;
@@ -81,14 +80,18 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   text-align:center; color:var(--paper); text-transform:uppercase;
   font:italic 800 20px/1 var(--display); white-space:nowrap;
 }
-#cockpit-guide[data-gate="2"] { --enamel:#00dcec; }
-#cockpit-guide[data-gate="3"] { --enamel:#ff329b; }
 #cockpit-guide svg { width:24px; height:24px; color:var(--enamel); }
-#cockpit-guide b {
-  display:grid; place-items:center; background:var(--enamel); color:#090d22;
-  border-radius:50%; width:24px; height:24px; font:800 19px/1 Barlow,sans-serif;
+#cockpit-guide b, .gate-number {
+  display:grid; place-items:center; color:#090d22; border-radius:50%;
   box-shadow:inset 0 -2px #12153940,inset 0 2px #ffffff60;
 }
+#cockpit-guide b { background:var(--enamel); width:24px; height:24px; font:800 19px/1 Barlow,sans-serif; }
+.gate-number { width:1.3em; height:1.3em; font:800 1em/1 Barlow,sans-serif; }
+.gate-number:empty { display:none; }
+.next-gate[data-step=route] .gate-caption {
+  display:flex; align-items:center; gap:.22em; height:1.12em;
+}
+.gate-text[data-grip] .gate-number { transform:scale(.85); }
 #cockpit-guide[data-gate="0"] b {
   border-radius:2px; height:18px;
   background:conic-gradient(var(--paper) 25%,var(--ink) 0 50%,var(--paper) 0 75%,var(--ink) 0) 0 0 / 12px 12px;
@@ -425,7 +428,7 @@ dialog:has(.race-podium) #panel-actions {
   display:grid; place-items:center; border-radius:50%; width:1.5em; height:1.5em;
   background:#39476c; font-size:.8em; line-height:1; font-weight:900;
 }
-#pause-guidance .pause-gates [data-step=next] { background:var(--yellow); color:var(--ink); }
+#pause-guidance .pause-gates [data-step=next] { color:#090d22; }
 #pause-guidance .pause-gates [data-step=passed] { background:#a1ffe3; color:var(--ink); }
 /* Keep the two players' gate markers aligned as the positions change. */
 #pause-guidance b { color:var(--cyan); min-width:4em; }

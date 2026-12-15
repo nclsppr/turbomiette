@@ -1,3 +1,4 @@
+import {gateColour} from './gate-palette.js';
 import {gateStep,gateMessage} from './gate-cue.js';
 
 // Match RaceMinimap.swift. Positions come from Core, markers use a 176-unit
@@ -13,7 +14,8 @@ function badge(ctx, x, y, number, active, passed) {
     ctx.strokeStyle=yellow;ctx.lineWidth=10;ctx.stroke();
   }
   ctx.strokeStyle=ink;ctx.lineWidth=4;ctx.stroke();
-  ctx.fillStyle=passed ? mint : active ? yellow : paper;
+  // Keep the yellow route ring outside the dark edge of the enamel disc.
+  ctx.fillStyle=passed ? mint : active ? gateColour(number) : paper;
   ctx.fill();
   ctx.fillStyle=ink;
   if (!number) {
@@ -103,7 +105,8 @@ export function makeMinimap(canvas, catalog) {
   let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
-    canvas.hidden=!visible || !circuit?.route?.length;
+    const hidden=!visible || !circuit?.route?.length;
+    if (canvas.hidden!==hidden) canvas.hidden=hidden;
     if (canvas.hidden || !ctx || !bg) return;
     const free=state.mode==='freeLaps';
     const player=state.racers[0], count=circuit.checkpoints.length;

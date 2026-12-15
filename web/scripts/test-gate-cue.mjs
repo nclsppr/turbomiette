@@ -16,7 +16,8 @@ const starts = {
 function signFixture(catalog) {
   const style={writes:0,set transform(value){this.value=value;this.writes++;}};
   const label={}, badge={}, nodes={svg:{style},span:label,b:badge};
-  const root={dataset:{},hidden:true,querySelector:selector=>nodes[selector]};
+  const root={dataset:{},hidden:true,querySelector:selector=>nodes[selector],
+    style:{setProperty(key,value){this[key]=value;}}};
   return {draw:makeCockpitGuide(root,catalog),root,label,badge,style};
 }
 {
@@ -33,6 +34,7 @@ function signFixture(catalog) {
   assert.ok(!root.hidden);
   assert.equal(style.value,'rotate(270deg)');
   assert.deepEqual([label.textContent,badge.textContent],['Reviens','1']);
+  assert.equal(root.style['--enamel'],'#fff035');
   p.guideHeading=Math.PI;
   p.returningToGate=false;
   const aim=degrees=>{p.guideHeading=degrees*Math.PI/180;draw(state,true,'en');};
@@ -47,6 +49,7 @@ function signFixture(catalog) {
     draw(state,true,'en');
     assert.equal(badge.textContent,String(p.nextGate));
     assert.equal(root.dataset.gate,badge.textContent);
+    assert.equal(root.style['--enamel'],gates===1?'#00dcec':'#ff329b');
   }
   p.missedCheckpoint=false;
   draw(state,true,'en');
@@ -166,11 +169,13 @@ for(const course of courses) {
 function seat(index) {
   const path={getAttribute:()=>'needle', setAttribute(name,value){this[name]=value;}};
   const arrow={style:{},querySelector:()=>path};
-  const label={dataset:{},writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
+  const word={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
+  const disc={style:{},textContent:''};
+  const label={dataset:{},get value(){return word.textContent+disc.textContent;},get writes(){return word.writes;}};
   const reading={writes:0,set textContent(value){this.writes++;this.value=value;},get textContent(){return this.value;}};
-  const nodes={svg:arrow,'.gate-text':label,'.gate-reading':reading};
+  const nodes={svg:arrow,'.gate-text':label,'.gate-reading':reading,'.gate-word':word,'.gate-number':disc};
   const root={dataset:{},querySelector:selector=>nodes[selector]};
-  return {draw:makeGateCue(root,index),arrow,path,reading,label,root};
+  return {draw:makeGateCue(root,index),arrow,path,reading,label,disc,root};
 }
 const one=seat(0), two=seat(1);
 const car={nextGate:2,missedCheckpoint:true,returningToGate:true,heading:1,guideHeading:.75};
@@ -212,6 +217,18 @@ one.draw(car,'overhead',false);
 assert.equal(one.path.d,'needle');
 assert.equal(one.reading.textContent,'Porte 2 · Reviens');
 assert.equal(two.reading.writes,1);
+// The number and colour are independent of the seat, camera and player colour.
+for(const [nextGate,colour] of [[1,'#fff035'],[2,'#00dcec'],[3,'#ff329b'],[0,'']]) {
+  one.draw({...car,nextGate,missedCheckpoint:false},'overhead',true);
+  assert.equal(one.label.value,nextGate?'Porte '+nextGate:'Arrivée');
+  assert.equal(one.disc.style.backgroundColor,colour);
+  assert.equal(two.disc.textContent,'');
+}
+one.draw({...car,missedCheckpoint:false},'cockpit',false);
+one.draw(car,'cockpit',false);
+assert.equal(one.label.value,'Porte 2 · Reviens');
+assert.equal(one.disc.textContent,'');
+assert.equal(one.disc.style.backgroundColor,'');
 // Two drivers can lose grip independently. Rotating the pointer, switching
 // cameras or changing the rear spray must not retrigger either announcement.
 const first=seat(0), second=seat(1);

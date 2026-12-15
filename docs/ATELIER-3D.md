@@ -1017,6 +1017,16 @@ Le bouton « Vue » indique la caméra affichée par un pictogramme et une descr
 
 Par rapport à `2d6ef40`, les 23 poses locales de `qualify-studio.mjs` conservent les positions des bolides. Chacune des neuf vues pilote économise une texture de 528 × 102 pixels, un appel de dessin et deux triangles pour le panneau. Les quatorze autres captures 3D sont identiques. Ces mesures WebGL 2 sous Chromium logiciel portent sur le rendu 3D. Elles ne mesurent ni la composition de l’interface ni la cadence sur appareil.
 
+### Des objectifs stables et les mêmes numéros de porte dans chaque vue
+
+En Grand Prix Web avec animations réduites à 844 × 390, le texte des objectifs se déplaçait de 241 px vers la gauche et de 50 px vers le bas à la fin de « Partez ! ». Le signal et le panneau occupent maintenant le même emplacement quand le guidage est activé. La leçon et les objectifs gardent leur place pendant une chute ou un retour en piste. Le [test Grand Prix](../web/scripts/qualify-grand-prix.mjs) mesure la position du texte avant et après le départ.
+
+Deux téléchargements du cockpit refusés coup sur coup pouvaient aussi laisser « Réessayer » sans effet. Le [rendu](../web/src/scene.js) conserve la caméra demandée et applique le repli dès l’échec. Le [test de reprise](../web/scripts/qualify-resilience.mjs) simule une deuxième réponse 404 avant le rafraîchissement suivant, puis vérifie qu’un seul clic charge le cockpit.
+
+Les [couleurs des arches](../web/src/gate-palette.js) se retrouvent sur le numéro à côté du chrono, le panneau, la mini-carte et la pause. Le cercle jaune du trajet entoure le numéro actif. Les coches, les chiffres, le damier et les annonces du lecteur d’écran permettent de suivre le parcours sans distinguer les couleurs. Les flèches du duel gardent la couleur de leur joueur. Le [test du duel](../web/scripts/qualify-duel.mjs) contrôle le contraste et la largeur du repère quand l’adhérence change. Le [test de la carte](../web/scripts/test-minimap.mjs) suit les portes des six circuits et des trois spéciales, aux coordonnées fournies par le moteur.
+
+Ces changements portent sur le Web. Ils réutilisent le canevas de la mini-carte et les modèles existants. Aucun nouvel objet 3D, changement de physique ou déplacement de porte. La présentation native Apple, y compris tvOS, reste inchangée.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

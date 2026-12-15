@@ -10,7 +10,7 @@ function surface() {
   return {
     paints:0, labels:0, getContext(){return this;},
     setAttribute(name,value){assert.equal(name,'aria-label');this.labels++;this.label=value;},
-    clearRect(){this.paints++; this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
+    clearRect(){this.paints++; this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
@@ -25,7 +25,7 @@ function surface() {
       else if (this.lineWidth===5) this.chevron=this.points;
       else { assert.equal(this.lineWidth,8); this.leg=this.points; }
     },
-    fill(){this.lastFill=this.fillStyle;},
+    fill(){this.lastFill=this.fillStyle;this.fills.push(this.fillStyle);},
     translate(x,y){this.lastCenter=[x,y];},
     rotate(a){this.lastRotation=a;},
     drawImage(){},save(){},restore(){}
@@ -142,6 +142,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     const [kind,...center]=bg.halos[0];
     assert.equal(kind,state.nextGate?'gate':'finish');
     checkPoint(center,gates[player.gates]);
+    const colours=['#fff035','#00dcec','#ff329b','#fff035'];
+    assert.deepEqual(bg.fills,colours.map((paint,i)=>i===player.gates ? paint :
+      i<player.gates?'#b8ed27':'#f5f8ff'),course.id+' active enamel, checked and upcoming gates');
     assert.deepEqual(bg.numbers,['1','2','3'].slice(player.gates));
     assert.equal(canvas.label,'Mini-carte · '+(state.nextGate?'Porte '+state.nextGate:'Arrivée'));
     const paints=bg.paints, labels=canvas.labels;
