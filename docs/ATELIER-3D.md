@@ -1037,6 +1037,14 @@ En solo, la pointe du [cercle turquoise](../web/src/race-effects.js) indique le 
 
 Par rapport à `6dd02ea`, les 23 vues de `qualify-studio.mjs` et neuf captures en course à 896 × 504 ont conservé les positions des bolides, les appels de dessin et les triangles. Ces comparaisons locales sous Chromium et WebGL 2 logiciel concernent le rendu 3D. Elles ne mesurent pas le coût du canevas de la mini-carte ni la cadence sur appareil. Les versions natives Apple, y compris tvOS, restent inchangées.
 
+### Distinguer la ligne d’arrivée depuis le siège et au-dessus de la piste
+
+La porte 1 et l’arrivée avaient la même traverse jaune dans la cuisine, la chambre et le garage. Six bandes anthracite signalent désormais l’arrivée, même quand la traverse masque le damier. La [version Web](../web/src/course-art.js) utilise un motif de 16 pixels sur la traverse existante. Le [test des arches](../web/scripts/test-gate-art.mjs) échantillonne les vrais modèles, y compris la porte inclinée du lit, et vérifie que la porte 1 reste jaune. Sur Apple, la [traverse et sa bordure](../Sources/TurboMietteCore/RouteTape.swift) comptent ensemble 384 triangles pour deux matériaux, contre 1 944 triangles pour les deux pièces d’origine. Les dimensions et les plans de passage restent identiques.
+
+Sur les neuf parcours Apple, les rivaux passent derrière les chiffres et le damier de la [mini-carte](../Sources/TurboMiette/RaceMinimap.swift). Le repère du joueur et les symboles de sauvetage restent devant. Les flèches et les numéros actifs reprennent les teintes des arches. Le [calcul des chevrons](../Sources/TurboMietteCore/Minimap.swift) couvre 28 tronçons sur 36 au format compact de 100 × 58 points, contre 26 auparavant. Il en couvre 32 à 136 × 78 et au format Apple TV de 210 × 110. En vue aérienne solo, la pointe du cercle turquoise suit la voiture et laisse la place au sauvetage. Elle utilise la projection de la caméra, sans ajouter de modèle dans RealityKit.
+
+Par rapport à `ea3c2e8`, les 23 vues fixes Web et les six captures de Malia à l’approche de ces trois arrivées conservent positions, triangles et appels de dessin sous Chromium et WebGL 2 logiciel. Les mêmes arrivées ont été chargées dans les deux caméras sous WebKit Linux et WebGPU logiciel. Les tests Swift locaux contrôlent la géométrie, les chevrons et le cap. Vérifier encore le rendu natif sur appareil, notamment la lisibilité à distance sur téléviseur.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

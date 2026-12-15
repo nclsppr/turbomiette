@@ -73,7 +73,7 @@ enum FirstPersonTrackArt {
             group.addChild(sign)
             let label = finish ? finishLabel : String(index + 1)
             let panelWidth: Float = finish ? 0.70 : 0.38
-            let color: UInt32 = finish ? 0xFFF035 : [0xFFF035, 0x00DCEC, 0xFF329B][index % 3]
+            let color = GatePaint.colour(index: index, finish: finish)
             box(sign, [0.055, 0.285, panelWidth], .zero, ink)
             box(sign, [0.006, 0.245, panelWidth - 0.040], [-0.031, 0, 0],
                 HouseholdMaterials.material(kind: .plastic, color: color, roughness: 0.40))

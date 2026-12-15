@@ -65,6 +65,27 @@ def waiting_for_first_podium(operations):
     return check in polling and all(op in allowed for op in polling)
 
 
+def interrupted_pause_tap(events, capture_time):
+    # The simulator may vanish while XCTest waits for the game to idle.
+    # Require the first camera launch, both monitoring failures, then only
+    # XCTest's own retries on that same control, with no delivered tap.
+    ops = [op for _, op in events]
+    if [op for op in ops if op.startswith(("Launch ", "Terminate "))] != ["Launch fr.pieper.turbomiette"]:
+        return False
+    tap = 'Tap "pauseButton" Button'
+    idle = "Wait for fr.pieper.turbomiette to idle"
+    find = 'Find the "pauseButton" Button'
+    if ops.count(tap) != 1:
+        return False
+    start = ops.index(tap)
+    tail = [tap, idle, "Unable to monitor event loop", "Unable to monitor animations", find,
+            "Interface orientation changed to Portrait", find + " (retry 1)", find + " (retry 2)"]
+    for attempt in (2, 3):
+        tail.extend([f"Retrying `{tap}` (attempt #{attempt})", idle, find])
+    return (ops[start:] == tail and "Added attachment named 'Cockpit-cuisine'" in ops[:start]
+            and during(events, capture_time, start, start + 6))
+
+
 def interrupted_resume(events, capture_time):
     # XCTest can report an ordinary failed isHittable assertion after losing
     # the app. Require its IPS timestamp *inside* the failed lookup. The
@@ -236,6 +257,8 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     if test == LESSON and message == ('XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") '
                                       'is not equal to ("XCTWaiterResult(rawValue: 1)")'):
         return app_pid == pid and interrupted_lesson(events, capture_time)
+    if test == CAMERAS and message == "Failed to application fr.pieper.turbomiette is not running":
+        return app_pid == pid and interrupted_pause_tap(events, capture_time)
     if test == CAMERAS and message == "XCTAssertTrue failed - Button is not reachable: resumeButton":
         same_app = app_pid is not None and pid == app_pid
         during_query = interrupted_resume(events, capture_time)

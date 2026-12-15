@@ -52,6 +52,26 @@ UITests.swift:742: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : F
 # A fixed, unambiguous local time keeps sub-second boundaries deterministic
 # even when the host clock skips or repeats an hour during this test run.
 TEST_START = datetime(2025, 1, 15, 12, 0, 0, 763000)
+PAUSE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
+    t =     0.07s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     2.35s     Launch fr.pieper.turbomiette
+    t =    81.39s Added attachment named 'Cockpit-cuisine'
+    t =    86.03s Find the "pauseButton" Button
+    t =    86.59s Tap "pauseButton" Button
+    t =    86.59s     Wait for fr.pieper.turbomiette to idle
+    t =    86.91s Unable to monitor event loop
+    t =    86.91s Unable to monitor animations
+    t =    86.91s     Find the "pauseButton" Button
+    t =    87.51s         Interface orientation changed to Portrait
+    t =    88.07s         Find the "pauseButton" Button (retry 1)
+    t =    89.20s         Find the "pauseButton" Button (retry 2)
+    t =    90.27s     Retrying `Tap "pauseButton" Button` (attempt #2)
+    t =    90.27s         Wait for fr.pieper.turbomiette to idle
+    t =    90.27s         Find the "pauseButton" Button
+    t =    91.30s     Retrying `Tap "pauseButton" Button` (attempt #3)
+    t =    91.31s         Wait for fr.pieper.turbomiette to idle
+    t =    91.31s         Find the "pauseButton" Button
+UITests.swift:910: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to application fr.pieper.turbomiette is not running"""
 RESUME_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
     t =     0.04s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
     t =     1.86s     Launch fr.pieper.turbomiette
@@ -210,6 +230,30 @@ class JourneyTests(unittest.TestCase):
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_simulator_disconnect_during_pause_replays_all_six_cameras(self, _):
+        self.test, self.log, self.app_log = CAMERAS, PAUSE_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(86.91)
+        self.play()
+        self.assertEqual(len(self.attempts), 2)
+        for command, device in zip(self.attempts, [UDID, FRESH]):
+            self.assertIn(f"platform=iOS Simulator,id={device}", command)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", command)
+        self.assertTrue((check["PROOF"] / "initial" / "diagnostic.json").exists())
+
+    def test_missing_app_alone_never_excuses_a_failed_pause(self):
+        match = check["matches_xctest_failure"]
+        for when in [86.59, 88.069999]:
+            self.assertTrue(match(CAMERAS, PAUSE_LOG, 13637, 13637, resume_capture(when)))
+        for when in [None, resume_capture(86.589999), resume_capture(88.07), resume_capture(91)]:
+            self.assertFalse(match(CAMERAS, PAUSE_LOG, 13637, 13637, when))
+        for pid in [None, 123]:
+            self.assertFalse(match(CAMERAS, PAUSE_LOG, 13637, pid, resume_capture(86.91)))
+        for key in ["Unable to monitor event loop", "Unable to monitor animations", "attempt #2",
+                    "Cockpit-cuisine", "Interface orientation changed to Portrait", "pauseButton"]:
+            self.assertFalse(match(CAMERAS, PAUSE_LOG.replace(key, "Synthesize event"), 13637, 13637,
+                                   resume_capture(86.91)), key)
 
     @patch("time.time", return_value=TEST_START.timestamp())
     def test_metal_loss_during_left_input_replays_the_whole_lesson(self, _):

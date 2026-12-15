@@ -40,7 +40,7 @@ public enum RaceGateStep: Sendable {
 public struct MinimapFrame: Sendable {
     private let center, extent: TMVector
     public let legs: [[TMVector]]
-    private let directions: [Direction?]
+    private let directions: [[Direction]]
 
     // A single notch in the highlighted line marks the legal direction. Place
     // it on a real segment, away from the badges, once when the map is built.
@@ -48,31 +48,44 @@ public struct MinimapFrame: Sendable {
         let center, forward: TMVector
         let minimumScale: Double
 
-        init?(leg: [TMVector], gates: [TMVector]) {
-            var best = 0.0, middle = TMVector.zero, segment = TMVector.zero
+        static func choices(leg: [TMVector], gates: [TMVector], referenceScale: Double) -> [Direction] {
+            var middles: [(gap: Double, mark: Direction)] = []
+            var fallback: Direction?
             for (a, b) in zip(leg, leg.dropFirst()) {
-                let point = (a + b) * 0.5
-                let gap = gates.reduce(Double.infinity) { min($0, point.distance(to: $1)) }
-                if gap > best {
-                    best = gap
-                    middle = point
-                    segment = b - a
+                let segment = b - a, length = segment.length
+                guard length > 0 else { continue }
+                let forward = TMVector(x: segment.x, y: -segment.y) / length
+                func clearance(_ point: TMVector) -> Double {
+                    gates.reduce(Double.infinity) { min($0, point.distance(to: $1)) }
+                }
+                // Prefer the clearest midpoint that fits. Reserve 20 units for
+                // the finish halo, 14 for the outlined notch and one clear.
+                let middle = (a + b) * 0.5, gap = clearance(middle)
+                let mark = Direction(center: middle, forward: forward, minimumScale: max(35 / gap, 12 / length))
+                middles.append((gap, mark))
+
+                // Sample at the same one-unit interval as the 256 × 176 Web
+                // map. Keep just the alternative that fits the smallest view.
+                // Both ends need five units to keep the notch off the bend.
+                let span = length * referenceScale
+                for d in stride(from: 5.0, through: span - 5, by: 1) {
+                    let point = a + segment * (d / span)
+                    let required = max(35 / clearance(point), 12 / length,
+                                       referenceScale * (5 / min(d, span - d)))
+                    if required < (fallback?.minimumScale ?? .infinity) {
+                        fallback = Direction(center: point, forward: forward, minimumScale: required)
+                    }
                 }
             }
-            let length = segment.length
-            guard best > 0, length > 0 else { return nil }
-            center = middle
-            forward = TMVector(x: segment.x, y: -segment.y) / length
-            // Keep 20 units for the finish halo, 14 for the outlined notch and
-            // one clear. On short segments also keep the notch off the bend.
-            minimumScale = max(35 / best, 12 / length)
+            var result = middles.sorted { $0.gap > $1.gap }.map(\.mark)
+            if let fallback { result.append(fallback) }
+            return result
         }
     }
 
     public init(track: BreakfastTrack, guided: Bool) {
         legs = guided ? track.minimapLegs : []
         let gates = track.checkpoints.map(\.center) + [track.finishLine.center]
-        directions = legs.map { Direction(leg: $0, gates: gates) }
         let points = guided ? track.route + gates : [.zero, track.size]
         var lower = points[0], upper = lower
         for point in points {
@@ -83,6 +96,8 @@ public struct MinimapFrame: Sendable {
         }
         center = (lower + upper) * 0.5
         extent = upper - lower
+        let referenceScale = Self.scale(for: extent, width: 256, height: 176, unit: 1)
+        directions = legs.map { Direction.choices(leg: $0, gates: gates, referenceScale: referenceScale) }
     }
 
     public struct Projection: Sendable {
@@ -104,18 +119,23 @@ public struct MinimapFrame: Sendable {
     }
 
     public func chevron(for leg: Int, in projection: Projection) -> (left: TMVector, tip: TMVector, right: TMVector)? {
-        guard directions.indices.contains(leg), let marker = directions[leg],
-              projection.scale >= marker.minimumScale * projection.unit else { return nil }
+        guard directions.indices.contains(leg),
+              let marker = directions[leg].first(where: { projection.scale >= $0.minimumScale * projection.unit })
+        else { return nil }
         let center = projection.point(marker.center)
         let forward = marker.forward * (4 * projection.unit)
         let side = TMVector(x: forward.y, y: -forward.x) * 2
         return (center - forward + side, center + forward, center - forward - side)
     }
 
+    private static func scale(for extent: TMVector, width: Double, height: Double, unit: Double) -> Double {
+        min((width - 44 * unit) / max(1, extent.x), (height - 44 * unit) / max(1, extent.y))
+    }
+
     public func projection(width: Double, height: Double) -> Projection {
         // Retain 8 pt gate numbers at the compact phone size.
         let unit = max(8.0 / 21.0, min(width / 256, height / 176))
-        let scale = min((width - 44 * unit) / max(1, extent.x), (height - 44 * unit) / max(1, extent.y))
+        let scale = Self.scale(for: extent, width: width, height: height, unit: unit)
         return Projection(center: center, size: TMVector(x: width, y: height), scale: scale, unit: unit)
     }
 }

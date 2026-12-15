@@ -787,13 +787,28 @@ enum WorldArt {
         }
     }
 
+    // Web keeps its original instanced geometry and paints the stripes at load.
+    private static let finishBeam: MeshResource? = {
+        #if WEB_ASSET_EXPORT
+        return nil
+        #else
+        let beam = FinishBeam()
+        var mesh = MeshDescriptor(name: "Indoor finish")
+        mesh.positions = .init(beam.positions)
+        mesh.normals = .init(beam.normals)
+        mesh.primitives = .triangles(beam.indices)
+        mesh.materials = .perFace(beam.finishes)
+        return try? MeshResource.generate(from: [mesh])
+        #endif
+    }()
+
     /// These small plastic arches use the simulation's actual crossing planes.
     /// Their inner post edges mark the accepted width; they add no collisions.
     /// Keeping them in the static world also includes them in native map renders.
     private static func addCheckpointGates(to parent: Entity, track: BreakfastTrack, finishLabel: String) {
         for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
             let finish = index == track.checkpoints.count
-            let color: UInt32 = finish ? 0xFFF035 : [0xFFF035, 0x00DCEC, 0xFF329B][index % 3]
+            let color = GatePaint.colour(index: index, finish: finish)
             let marker = Entity()
             marker.name = finish ? "finish-line-arch" : "checkpoint-arch-\(index + 1)"
             let angle = Float(atan2(gate.forward.y, gate.forward.x))
@@ -829,6 +844,11 @@ enum WorldArt {
                     let end = SIMD3<Float>(0, height + 0.37 * sin(b), span * cos(b))
                     rod(marker, from: start, to: end, radius: postRadius * 1.3, color: finish && segment.isMultiple(of: 3) ? ink : color)
                 }
+            } else if finish, let beam = finishBeam {
+                let rail = ModelEntity(mesh: beam, materials: [material(color, roughness: 0.25), material(ink, roughness: 0.3)])
+                rail.position = [0, height, 0]
+                rail.scale = [1, 1, width + postRadius * 2]
+                marker.addChild(rail)
             } else {
                 box(marker, size: [0.095, 0.075, width + postRadius * 2], at: [0, height, 0], color: color, roughness: 0.25)
                 box(marker, size: [0.099, 0.015, width + postRadius * 2], at: [0, height - 0.025, 0], color: ink, roughness: 0.3)

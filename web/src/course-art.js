@@ -25,6 +25,53 @@ function hideOriginalGates(root) {
   visit(root,false);
 }
 
+// The three indoor rooms use a straight rail over the finish checks.
+// Its yellow plastic and rounded block are shared with gate 1. Match the
+// rail in world space before giving only its batch the six stage stripes.
+function stripeIndoorFinish(root,gate) {
+  if (!(gate?.width>0)) return;
+  // The rail sits .808 scene units above the deck and spans the two
+  // post centres just outside the opening. Its long axis is local Z.
+  const centre=new T.Vector3(gate.x/100,gate.z/100+.808,-gate.y/100);
+  const world=new T.Matrix4(), point=new T.Vector3();
+  root.traverse(node=>{
+    if (!node.isMesh || node.material?.color?.getHex()!==palette[3] || node.material.map) return;
+    const g=node.geometry;
+    if (g.attributes.uv) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const {min,max}=g.boundingBox, length=max.z-min.z;
+    node.updateWorldMatrix(true,false);
+    for (let i=0;i<(node.isInstancedMesh?node.count:1);i++) {
+      if (node.isInstancedMesh) node.getMatrixAt(i,world).premultiply(node.matrixWorld);
+      else world.copy(node.matrixWorld);
+      if (g.boundingBox.getCenter(point).applyMatrix4(world).distanceTo(centre)>.01) continue;
+      const span=point.setFromMatrixColumn(world,2).length()*length;
+      if (Math.abs(span-gate.width/100-.072)>.01) continue;
+      const pos=g.attributes.position, uv=new T.BufferAttribute(new Float32Array(pos.count*2),2);
+      for (let j=0;j<pos.count;j++) uv.setXY(j,6*(pos.getZ(j)-min.z)/length,.5);
+      // Filter the repeating print down to the narrow sign bracket which
+      // shares this instance batch in the kitchen and the bedroom.
+      const pixels=new Uint8Array(16*4);
+      for (let j=0;j<16;j++) {
+        const rgb=j>=4 && j<12 ? ink : palette[3];
+        pixels.set([rgb>>16,rgb>>8,rgb,255],j*4);
+      }
+      const map=new T.DataTexture(pixels,16,1);
+      map.colorSpace=T.SRGBColorSpace;
+      map.wrapS=T.RepeatWrapping;
+      map.magFilter=T.LinearFilter;
+      map.minFilter=T.LinearMipmapLinearFilter;
+      map.generateMipmaps=true;
+      map.needsUpdate=true;
+      node.geometry=g.clone().setAttribute('uv',uv);
+      node.material=node.material.clone();
+      node.material.color.setHex(0xffffff);
+      node.material.map=map;
+      break;
+    }
+  });
+}
+
 function floorShadows(scene,props,profile) {
   if (!props?.length) return;
   const pixels=new Uint8Array(64*64*4);
@@ -190,6 +237,7 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
   if (!changes) {
     tintClassicArrows(model,original?.id);
     alignClassicCards(model,original?.cardMoves);
+    if (!profile.outdoor) stripeIndoorFinish(model,original?.gateGeometry?.[3]);
   }
   const markers=[];
   if (circuit?.gateGeometry?.length===4) {

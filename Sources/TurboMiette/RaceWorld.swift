@@ -97,7 +97,9 @@ final class RaceWorld {
             lampReferences[racer.id] = (car.findEntity(named: RacingCarPolish.brakeLampsName),
                                        car.findEntity(named: RacingCarPolish.turboGlowName))
             let indicatorName = engine.track.id == "garage-workshop" ? "Garage under-bench indicator" : "Bedroom under-roof indicator"
-            if racer.isHuman, let template = table.findEntity(named: indicatorName) {
+            // The solo heading overlay stays visible through an opaque roof.
+            // Duel pointers can fade when the cars meet, so keep both locators.
+            if localPlayerCount > 1, racer.isHuman, let template = table.findEntity(named: indicatorName) {
                 let marker = template.clone(recursive: true)
                 marker.name = "Overhead position marker \(racer.id)"
                 root.addChild(marker)
@@ -1164,15 +1166,46 @@ private struct CarDisplayStage: View {
 /// Screen-space labels keep a fixed size even when the shared camera zooms out.
 struct RaceDriverBadges: View {
     let session: GameSession
+    let solo: Bool
 
     var body: some View {
         GeometryReader { geometry in
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-                ZStack { badges(in: geometry.size, insets: geometry.safeAreaInsets) }
+                if solo {
+                    soloMarker(in: geometry.size)
+                } else {
+                    ZStack { badges(in: geometry.size, insets: geometry.safeAreaInsets) }
+                }
             }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+
+    // Stroke the same path twice. An open centre leaves the driver visible
+    // and the tip points forward even when the next gate is behind the car.
+    private static let soloPath = Path { path in
+        let center = CGPoint(x: 54, y: 54)
+        path.addArc(center: center, radius: 34.4, startAngle: .degrees(18), endAngle: .degrees(342), clockwise: false)
+        path.addLine(to: CGPoint(x: 103, y: 54))
+        path.closeSubpath()
+    }
+
+    @ViewBuilder
+    private func soloMarker(in size: CGSize) -> some View {
+        let engine = session.engine
+        if let player = engine.player,
+           let badge = RaceCameraFraming.SoloBadge(racer: player, phase: RaceGateStep(for: player, in: engine),
+                                                   pointsPerUnit: size.width / engine.viewportSize.x) {
+            ZStack {
+                Self.soloPath.stroke(Palette.ink, style: StrokeStyle(lineWidth: 8.4, lineJoin: .round))
+                Self.soloPath.stroke(Color(hex: 0x62F5F2), style: StrokeStyle(lineWidth: 4.2, lineJoin: .round))
+            }
+            .frame(width: 108, height: 108)
+            .rotationEffect(.radians(badge.angle))
+            .scaleEffect(x: badge.scale, y: badge.scale * RaceCameraFraming.groundProjection)
+            .position(session.world.screenPoint(for: player, engine: engine, size: size))
+        }
     }
 
     private func badges(in size: CGSize, insets: EdgeInsets) -> some View {

@@ -4,6 +4,42 @@ import XCTest
 final class RouteTapeTests: XCTestCase {
     private let stages = SeasonChampionship.current.stages.map(\.track)
 
+    func testIndoorFinishKeepsTheOpeningAndSixDarkBands() {
+        XCTAssertEqual((0..<3).map { GatePaint.colour(index: $0) }, [0xFFF035, 0x00DCEC, 0xFF329B])
+        XCTAssertEqual(GatePaint.colour(index: 3, finish: true), 0xFFF035)
+        let beam = FinishBeam()
+        XCTAssertEqual(beam.positions.count, beam.normals.count)
+        XCTAssertEqual(beam.indices.count, beam.finishes.count * 3)
+        XCTAssertEqual(Set(beam.finishes), [0, 1])
+        XCTAssertEqual(beam.finishes.count, 384) // two moulded boxes previously took 1,944
+        let xs = beam.positions.map(\.x), ys = beam.positions.map(\.y), zs = beam.positions.map(\.z)
+        XCTAssertEqual(xs.min(), -0.0495)
+        XCTAssertEqual(xs.max(), 0.0495)
+        XCTAssertEqual(ys.min(), -0.0375)
+        XCTAssertEqual(ys.max(), 0.0375)
+        XCTAssertEqual(zs.min(), -0.5)
+        XCTAssertEqual(zs.max(), 0.5)
+        var darkArea: Float = 0, topArea: Float = 0
+        for (i, finish) in beam.finishes.enumerated() {
+            let ids = beam.indices[(3*i)..<(3*i+3)].map { Int($0) }
+            let a = beam.positions[ids[0]], b = beam.positions[ids[1]], c = beam.positions[ids[2]]
+            let u = b - a, v = c - a
+            let cross = SIMD3(u.y*v.z - u.z*v.y, u.z*v.x - u.x*v.z, u.x*v.y - u.y*v.x)
+            for index in ids {
+                let n = beam.normals[index]
+                XCTAssertGreaterThan((cross * n).sum(), 0, "outward winding, no flat triangles")
+                XCTAssertEqual((n * n).sum(), 1, accuracy: 1e-5)
+            }
+            guard min(a.y, b.y, c.y) > 0.037 else { continue }
+            let center = (a.z + b.z + c.z) / 3
+            let band = Int((center + 0.5) * 24) % 4
+            XCTAssertEqual(finish, band == 1 || band == 2 ? 1 : 0)
+            topArea += cross.y
+            if finish == 1 { darkArea += cross.y }
+        }
+        XCTAssertEqual(darkArea / topArea, 0.5, accuracy: 1e-5)
+    }
+
     func testBothVergesShareEveryCutAndCloseTheLapWithoutFolding() {
         for track in BreakfastTrack.allCircuits + stages {
             // Remove intentional breaks at obstacles, hazards and steps.

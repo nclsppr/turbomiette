@@ -50,6 +50,21 @@ public enum RaceCameraFraming {
         TMVector(x: height * aspectRatio, y: height / groundProjection)
     }
 
+    /// The solo pointer is screen artwork, independent of the target gate.
+    /// Use the Web marker's 30.2 to 38.6 unit rim and 53.2 unit nose. On
+    /// compact phones, aim for a 16 pt radius without hiding nearby drivers.
+    public struct SoloBadge {
+        public let scale: Double
+        public let angle: Double
+
+        public init?(racer: RacerState, phase: RaceGateStep, pointsPerUnit: Double) {
+            guard racer.isPlayer, phase == .route || phase == .missed,
+                  pointsPerUnit > 0, pointsPerUnit.isFinite else { return nil }
+            scale = max(pointsPerUnit, min(0.43, 1.4 * pointsPerUnit))
+            angle = -racer.heading
+        }
+    }
+
     /// Badge dimensions are in screen points. The duel camera itself is unaffected.
     public struct DuelBadge {
         public let labelOffset: Double
