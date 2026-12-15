@@ -104,5 +104,11 @@ for (const {id: track} of engine.catalog.tracks) {
   console.log(track, '·', verified.length, 'configurations verified so far');
 }
 assert.equal(verified.length, 960);
+// On the original 480 easy grids the pack spent 54% of the time in line
+// and completed 331 passes. Require both separation and real overtakes.
+const easy = verified.filter(r => r.difficulty === 'picnic');
+const total = key => easy.reduce((sum, r) => sum + r[key], 0);
+assert.ok(total('queue') < total('samples') / 2, 'Rivals should spend less than half the race in line');
+assert.ok(total('passes') >= easy.length, 'Average at least one full rival pass per easy race');
 if (process.argv[2]) await writeFile(process.argv[2], JSON.stringify({rates:[60,4], verified}) + '\n');
 console.log(verified.length, 'stable ranks from finish to podium at 60 and 4 Hz');

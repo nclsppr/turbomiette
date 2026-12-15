@@ -468,9 +468,12 @@ public final class RaceEngine {
         let exit = point(onRouteAt: racer.navigationProgress + 265)
         guard abs((exit - start).dot(side)) < 18,
               track.surface(at: exit) == track.ground else { return (fallback, false) }
-        let aim = target + side * offset
-        let clear = openLine(at: aim) && openLine(at: exit + side * offset)
-        return (clear ? aim : fallback, lift)
+        let entry = target + side * offset
+        let end = exit + side * offset
+        guard openLine(at: entry), openLine(at: end) else { return (fallback, lift) }
+        // Aim farther along the opening to change lanes gradually. A sharp
+        // change of direction costs momentum, especially on loose surfaces.
+        return ((entry + end) * 0.5, lift)
     }
 
     private func routeControls(for racer: RacerState, style: GrandPrixStyle?) -> (steering: Double, lift: Bool) {
