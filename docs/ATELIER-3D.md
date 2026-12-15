@@ -9,7 +9,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
-| Pelle Position | 3 | Seau au baleineau, bateau en papier, poisson du râteau et roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
+| Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
@@ -1240,6 +1240,24 @@ node web/scripts/bake-light.mjs --check
 **Neige Web.** Dans le jardin et sur la spéciale d’hiver, [chaque flocon](../web/src/scenery-motion.js) transmet son centre et son rayon, soit 16 octets au lieu des 64 d’une matrice. Les feuilles conservent leurs rotations. Le [test des deux parcours](../web/scripts/test-track-culling.mjs) mesure 1 272 288 octets pour 79 518 positions visibles sur 2 880 images. En local, les 144 paires de captures de neige isolée sont identiques sous Chromium WebGL 2 et WebGPU et sous WebKit Linux WebGL 2. Sur 43 mises à jour par configuration, les transferts de positions passent de 220 160 à 55 040 octets, hors allocation initiale. La cadence sur appareil reste à mesurer.
 
 **Podium Web.** Après une manche de la Coupe de la maison à 560 × 320, seule la première ligne du classement tenait en entier. La manette passait de la rediffusion aux boutons sans atteindre les points. Le podium solo reprend la disposition du duel en paysage. Le [test de fin de course](../web/scripts/qualify-resilience.mjs) vérifie les quatre lignes, le classement général au clavier et le défilement à la manette simulée avec un texte à 200 %. Cinq formats ont été essayés localement sous Chromium en français et WebKit Linux en anglais. Le matériel Apple, dont tvOS, et les commandes physiques restent à vérifier.
+
+### Une tortue dans le sable, des empreintes allégées et une aide lisible à la manette
+
+**Pelle Position et Seau express.** La [tortue du râteau](../scripts/studio3d/sandbox.py) regarde vers le seau. Depuis le bolide on distingue son sourire et ses joues roses. Du dessus, six écailles dorées entourent un petit cœur rouge. La tête du râteau garde son poisson et ses six dents. Le veinage suit les facettes du manche et les surfaces cachées sous le poisson et au pied des dents ont été retirées. Les nageoires tiennent dans la largeur du jouet. Aucun changement de collision, de porte ou de trajectoire.
+
+Deux exports Blender indépendants ont produit les mêmes GLB et USDZ, validés avec glTF Validator et OpenUSD. Le [contrôle du modèle décodé](../web/scripts/check-model-uv.mjs) vérifie le relief du cœur, des yeux et du sourire, les quatre nageoires et le vide entre elles. Le lot du bac à sable passe de 23 582 à 23 562 triangles pour deux appels de rendu. Avec la lumière recalculée, le square pèse 3 358 781 octets sur les 4 Mio autorisés. Sur les 23 vues fixes en WebGL 2 logiciel comparées à `e9aaf7a`, le nombre d’appels reste identique. Seules la vue pilote de Pelle Position et les vues carte et pilote de Seau express changent à l’image.
+
+```sh
+node scripts/studio3d/inspect.mjs tortue nage carapace duManche
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+**Empreintes Web.** Sur les six tracés extérieurs, les [pneus](../web/src/tire-prints.js) partagent un quadrilatère. Chaque empreinte garde ses quatre coins précis. Le motif et l’opacité peuvent changer sans déplacer les sommets. Le [test de contact](../web/scripts/test-contact.mjs) couvre notamment une empreinte isolée, le changement de pilote sur un même emplacement et les écritures différées. Les tableaux de géométrie passent de 5 184 à 1 820 octets, hors texture inchangée. Les limites restent de 48 empreintes en qualité normale et 24 en léger.
+
+Trois scènes locales à 640 × 400 avec anticrénelage 4× ont été comparées à `e9aaf7a` sous Chromium WebGL 2 et WebGPU et sous WebKit Linux WebGL 2. Les 228 paires d’images par moteur sont identiques, y compris en perspective oblique. Par moteur, les écritures partielles mesurées passent de 72 400 à 35 972 octets sur l’ensemble des trois scènes. La cadence réelle reste à mesurer sur appareil.
+
+**Aide Web.** À 560 × 320, Bas depuis la personnalisation des commandes sautait les conseils de caméra, de tactile et de duel. La [navigation](../web/src/pad-menu.js) permet de lire le tableau et les six conseils par portions qui se recouvrent. Haut depuis « Leçon de Lola » ramène à la fin des conseils. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie les deux sens, la visibilité du cadre et le passage au clavier avec un texte agrandi. Essais locaux sous Chromium en français et WebKit Linux en anglais, avec manette simulée. Le matériel Apple, dont tvOS, et les commandes physiques restent à vérifier.
 
 ## Reproduire les exports
 
