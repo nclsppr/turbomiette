@@ -1,9 +1,10 @@
-import { Color, StreamDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, OctahedronGeometry, Sphere, Vector3 } from 'three/webgpu';
+import { Color, StreamDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Sphere, Vector3 } from 'three/webgpu';
+import { chipGeometry } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
 // One opaque batch per player. Only the launch pose needs a world transform.
 export function makeDriftSparks(scene) {
-  const fan=new InstancedMesh(new OctahedronGeometry(1),new MeshBasicMaterial({toneMapped:false}),8);
+  const fan=new InstancedMesh(chipGeometry(),new MeshBasicMaterial({toneMapped:false}),8);
   fan.name='Drift sparks';
   // Use explicit versions so paused redraws preserve the existing GPU buffer.
   fan.instanceMatrix.setUsage(StreamDrawUsage);

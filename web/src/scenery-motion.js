@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { flakeGeometry } from './particle-geometry.js';
 
 // Rigid pivots are authored in the Blender sets. Three and RealityKit both
 // interpret them in Y-up local space. The bearings follow the two tilted pins.
@@ -50,7 +51,7 @@ function leafGeometry() {
 }
 
 function snowGeometry() {
-  const shape=new T.IcosahedronGeometry(1), p=shape.attributes.position;
+  const shape=flakeGeometry(), p=shape.attributes.position;
   // A cool edge reads against the snowbank, white against the trees.
   const colours=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
   const frost=new T.Color(0x418cce);

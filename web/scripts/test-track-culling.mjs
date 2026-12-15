@@ -690,6 +690,24 @@ function winter() {
   tightenTrackBounds(root,true);
   return {root,step,snow:root.getObjectByName('Garden snowfall')};
 }
+// Rebuild the original sixty corners to check winding, exact positions and
+// the cool lower edge. The colour is shared only at identical positions.
+{
+  const {geometry}=winter().snow;
+  assert.deepEqual(Object.keys(geometry.attributes),['position','color']);
+  assert.equal(geometry.attributes.position.count,12);
+  assert.equal(geometry.attributes.color.count,12);
+  const bytes=Object.values(geometry.attributes).reduce((n,a)=>n+a.array.byteLength,geometry.index.array.byteLength);
+  assert.equal(bytes,408);
+  const corners=geometry.toNonIndexed().attributes;
+  const original=new T.IcosahedronGeometry().attributes.position;
+  assert.deepEqual(corners.position.array,original.array);
+  const frost=new T.Color(0x418cce).toArray().map(Math.fround);
+  for(let i=0;i<original.count;i++) {
+    const tint=Array.from(corners.color.array.subarray(i*3,i*3+3));
+    assert.deepEqual(tint,original.getY(i)<.5 ? frost : [1,1,1]);
+  }
+}
 const sphere=new T.Sphere(), fullFrame=new T.Matrix4(), packedFrame=new T.Matrix4();
 let candidates=0, submitted=0;
 for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-polaire']) {

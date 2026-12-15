@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { chipGeometry, mixedGeometry } from './particle-geometry.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -220,16 +220,10 @@ function tumble(out, yaw, x, z) {
                  cx*cy*sz+sx*sy*cz, cx*cy*cz-sx*sy*sz);
 }
 
-// An unlit particle needs no UV seams or face normals. Store the two
-// silhouettes in one indexed buffer so a mixed trail stays one draw.
+// Keep the two silhouettes in one indexed buffer so a mixed trail stays one draw.
 const chipIndices=8*3, dropIndices=20*3;
 function grainGeometry(liquids) {
-  const chip=new T.OctahedronGeometry(1).getAttribute('position');
-  const positions=liquids
-    ? [...chip.array,...new T.IcosahedronGeometry(1).getAttribute('position').array]
-    : chip.array;
-  const raw=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  const geometry=mergeVertices(raw);
+  const geometry=liquids ? mixedGeometry() : chipGeometry();
   geometry.setDrawRange(0,chipIndices);
   return geometry;
 }

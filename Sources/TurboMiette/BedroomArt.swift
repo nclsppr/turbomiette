@@ -76,10 +76,11 @@ enum BedroomArt {
                 world.addChild(toy)
                 continue
             }
-            let toy = makeToy(kind: obstacle.kind, tint: rainbow[index % rainbow.count])
-            toy.name = obstacle.id
             let width = Float(obstacle.size.x) * 0.01
-            toy.scale = [width, width * (obstacle.kind == .plush ? 0.85 : 1), Float(obstacle.size.y) * 0.01]
+            let depth = Float(obstacle.size.y) * 0.01
+            let toy = makeToy(kind: obstacle.kind, tint: rainbow[index % rainbow.count], depthRatio: depth / width)
+            toy.name = obstacle.id
+            toy.scale = [width, width * (obstacle.kind == .plush ? 0.85 : 1), obstacle.kind == .bookStack ? width : depth]
             toy.position = point(obstacle.center, height: track.elevation(at: obstacle.center))
             toy.orientation = simd_quatf(angle: Float(obstacle.rotation), axis: [0, 1, 0]); world.addChild(toy)
             if obstacle.id == "rainbow-toy-chest", let train = StudioAsset.instantiate("nursery") {
@@ -279,7 +280,7 @@ enum BedroomArt {
         }
     }
 
-    private static func makeToy(kind: ObstacleKind, tint: UInt32) -> Entity {
+    private static func makeToy(kind: ObstacleKind, tint: UInt32, depthRatio: Float) -> Entity {
         let toy = Entity()
         switch kind {
         case .plush:
@@ -308,13 +309,24 @@ enum BedroomArt {
             star(toy, size: 0.20, position: [0.30, 0.154, -0.01], color: yellow, normal: [0, 1, 0])
         case .bookStack:
             for (i, color) in [pink, cyan, purple].enumerated() {
-                let book = Entity(); book.position = [Float(i % 2) * 0.05, Float(i) * 0.18, 0]
-                book.orientation = simd_quatf(angle: Float(i - 1) * 0.11, axis: [0, 1, 0]); toy.addChild(book)
+                let book = Entity()
+                book.name = "Picture book \(i + 1)"
+                book.position = [Float(i % 2) * 0.05, Float(i) * 0.18, 0]
+                // Match the orthogonal axes of the baked Web boxes and the
+                // Studio bindings. A non-uniform parent would shear the pages.
+                let angle = Float(i - 1) * 0.11
+                let c = cos(angle), s = sin(angle)
+                book.scale = [hypot(c, depthRatio * s), 1, hypot(s, depthRatio * c)]
+                book.orientation = simd_quatf(angle: atan2(depthRatio * s, c), axis: [0, 1, 0])
+                toy.addChild(book)
                 box(book, [1, 0.18, 0.90], [0, 0.09, 0], color)
                 box(book, [0.91, 0.105, 0.87], [0.022, 0.09, 0.008], white)
                 box(book, [1.02, 0.035, 0.92], [0, 0.177, 0], color)
             }
-            star(toy, size: 0.35, position: [0, 0.56, 0], color: yellow, normal: [0, 1, 0])
+            let cover = Entity()
+            cover.scale = [1, 1, depthRatio]
+            toy.addChild(cover)
+            star(cover, size: 0.35, position: [0, 0.56, 0], color: yellow, normal: [0, 1, 0])
         case .toyChest:
             box(toy, [1, 0.49, 0.94], [0, 0.25, 0], purple)
             box(toy, [1.03, 0.15, 0.97], [0, 0.55, 0], pink)

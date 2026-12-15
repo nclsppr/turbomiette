@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, LinearFilter, Matrix4, Raycaster, Sphere, Texture, Vector3} from 'three/webgpu';
+import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, LinearFilter, Matrix4, OctahedronGeometry, Raycaster, Sphere, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
@@ -684,6 +684,8 @@ for(const low of [false,true]) {
 
 // In the two rooms with puddles, rounding a drop should add no draw and
 // still transform fewer vertices than the original 24 unindexed corners.
+const chip=new OctahedronGeometry().attributes.position.array;
+const drop=new IcosahedronGeometry().attributes.position.array;
 for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['christmas-garden',false]]) {
   for(const light of [false,true]) {
     const world=new Scene();
@@ -699,6 +701,16 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
       const v=new Vector3().fromBufferAttribute(geometry.attributes.position,i);
       assert(Math.abs(v.length()-1)<1e-6);
     }
+    const corners=geometry.toNonIndexed().attributes.position.array;
+    assert.deepEqual(corners.subarray(0,chip.length),chip);
+    if(rounded)assert.deepEqual(corners.subarray(chip.length),drop);
+    const fan=world.getObjectByName('Drift sparks');
+    assert.notEqual(fan.geometry,geometry,'the chip draw range belongs to the debris alone');
+    assert.equal(fan.geometry.drawRange.count,Infinity);
+    assert.deepEqual(Object.keys(fan.geometry.attributes),['position']);
+    assert.equal(fan.geometry.attributes.position.count,6);
+    assert.equal(fan.geometry.index.array.byteLength+fan.geometry.attributes.position.array.byteLength,120);
+    assert.deepEqual(fan.geometry.toNonIndexed().attributes.position.array,chip);
   }
 }
 

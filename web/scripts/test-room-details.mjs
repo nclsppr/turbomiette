@@ -396,7 +396,55 @@ function checkMorningTrain(scene,points) {
   }
   assert(north(664,1495)<3667 && north(875,1537.5)<3702,'tunnel and clock pin');
 }
-const toys=await unpack('bedroom-details',1,23290,clearance,checkMorningTrain);
+const baseRoom=await asset('models/tracks/unicorn-bedroom.glb');
+const {scene:room}=await loader.parseAsync(baseRoom.buffer.slice(
+  baseRoom.byteOffset,baseRoom.byteOffset+baseRoom.byteLength),'');
+room.updateMatrixWorld(true);
+// Compare the embossed edges against the actual baked book boxes. Their
+// scaled axes are orthogonal even on the two tilted volumes. Sampling both
+// ends catches the wedge of cover that used to cut across the page block.
+function checkBindings(studio,base) {
+  const piles=bedroom.props.filter(p=>p.kind==='bookStack');
+  assert.equal(piles.length,2);
+  const ray=new Raycaster();
+  for(const pile of piles)for(const layer of [0,1,2]) {
+    const angle=(layer-1)*.11, w=pile.width*mm, d=pile.depth*mm;
+    const frame=new Matrix4().makeTranslation(pile.x*mm,0,-pile.y*mm)
+      .multiply(new Matrix4().makeRotationY(pile.rotation))
+      .multiply(new Matrix4().makeTranslation(w*.05*(layer%2),layer*w*.18,0))
+      .multiply(new Matrix4().makeRotationY(Math.atan2(d*Math.sin(angle),w*Math.cos(angle))));
+    const label=pile.id+' volume '+(layer+1);
+    function reach(scene,nx,nz,offset,h) {
+      const scale=scene===base ? .008 : .001;
+      const normal=new Vector3(nx,0,nz).transformDirection(frame);
+      const start=new Vector3(nz*offset,h,-nx*offset).applyMatrix4(frame).addScaledVector(normal,125);
+      ray.set(start.multiplyScalar(scale),normal.negate());
+      const hit=ray.intersectObject(scene,true)[0];
+      if (!hit) return -Infinity;
+      return 125-hit.distance/scale;
+    }
+    for(const [x,z] of [[1,0],[0,1],[0,-1],[-1,0]])for(const offset of [-58,58]) {
+      for(const height of [10,20,28]) {
+        const delta=reach(studio,x,z,offset,height)-reach(base,x,z,offset,height);
+        assert.ok(delta>.45 && delta<4,label+' buried or floating edge '+[x,z,offset,height,delta]);
+      }
+    }
+    for(let i=0;i<=layer;i++) {
+      const y=(layer/2-i)*26;
+      assert.ok(reach(studio,-1,0,-y,18)>114.8,label+' missing foil star '+i);
+    }
+    if(layer===1) {
+      const mark=pile.id==='bedtime-books'?23:-26;
+      const front=(x,h)=>reach(studio,0,1,mark+x,h);
+      assert.ok(front(0,7)>front(7,7)+.6,label+' raised bookmark emblem');
+      assert.ok(front(-8,-5)>92 && front(8,-5)>92 && front(0,-5)<88,label+' forked ribbon');
+    }
+  }
+}
+const toys=await unpack('bedroom-details',1,23290,clearance,(scene,points)=>{
+  checkMorningTrain(scene,points);
+  checkBindings(scene,room);
+});
 const house=toys.filter(p=>Math.abs(p.x-cx)<360 && Math.abs(p.y-cy)<240);
 assert(house.length>0 && house.every(p=>Math.abs(p.x-cx)<=325.1 && p.z<=606.35),
   'roof stays within original overhang and ridge');
@@ -407,10 +455,6 @@ for(const sign of [-1,1]) {
   assert(face.some(p=>p.z>562 && p.z<564),'cat clock on each gable');
 }
 const rails=await unpack('rails',1);
-const baseRoom=await asset('models/tracks/unicorn-bedroom.glb');
-const {scene:room}=await loader.parseAsync(baseRoom.buffer.slice(
-  baseRoom.byteOffset,baseRoom.byteOffset+baseRoom.byteLength),'');
-room.updateMatrixWorld(true);
 const posts=[];
 room.traverse(mesh=>{
   if(!mesh.isMesh) return;
@@ -575,4 +619,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');

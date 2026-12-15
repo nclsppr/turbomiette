@@ -21,10 +21,6 @@ function button(text, fn, className='gp-button') {
   return b;
 }
 function text(value) { return tag('p',value); }
-function scores(chapter, medals) {
-  const total = chapter.objectives.filter(o=>medals.includes(o.id)).length;
-  return '★'.repeat(total)+'☆'.repeat(3-total);
-}
 function objectives(chapter, medals) {
   const ul = tag('ul',null,'gp-objectives');
   for (const goal of chapter.objectives) {
@@ -73,7 +69,13 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     mode.value='grandPrix';
     mode.dispatchEvent(new Event('change'));
     chooseTrack(circuit);
-    byId('go').focus({preventScroll:true});
+    // Wait for the translation observer: a goal may wrap onto another
+    // line in English. Scroll just enough to reveal Start on a phone.
+    const start=byId('go');
+    start.focus({preventScroll:true});
+    queueMicrotask(()=>{
+      if (document.activeElement===start) start.scrollIntoView({block:'nearest'});
+    });
   }
   function garage(config) {
     current=config;
@@ -173,9 +175,11 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     const list=tag('div',null,'gp-courses');
     for (const [index,c] of chapters.entries()) {
       const btn=button('',()=>{drawer.close();selectChapter(c.trackID);});
-      const stars=scores(c,p.medals);
-      btn.append(tag('span',String(index+1).padStart(2,'0')+'   '+track(c.trackID).name),tag('b',stars));
-      btn.setAttribute('aria-label',c.title+' · '+(stars.split('★').length-1)+' sur 3');
+      const total=c.objectives.filter(o=>p.medals.includes(o.id)).length;
+      const label=String(index+1).padStart(2,'0')+' '+track(c.trackID).name;
+      btn.append(tag('span',label),tag('b','★'.repeat(total)+'☆'.repeat(3-total)));
+      // A voice command can use the same number and track name as the card.
+      btn.setAttribute('aria-label',label+' · '+c.title+' · '+total+(total===1?' étoile':' étoiles')+' sur 3');
       list.append(btn);
     }
     drawer.append(tag('h3','Grand Prix des Miettes'),list,challenges.menu(()=>drawer.close()));
