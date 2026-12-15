@@ -1105,6 +1105,8 @@ Dans le garage 3D, une pièce tournée remplace les quatre disques. Le [profil c
 
 Dans le garage Web, le pointeur jaune et bleu indique le choix confirmé, y compris quand le focus se déplace à la manette. Les pastilles J1 et J2 et la coche des spéciales accomplies gardent leurs rôles. Les six circuits annoncent le lieu imprimé et le titre, par exemple « Chambre · Dodo Rodéo ». Les [essais de collection](../web/scripts/qualify-collection.mjs) couvrent le changement de langue. Les vérifications locales des listes ont porté sur 240 configurations sous Chromium et WebKit Linux.
 
+Le [test des animations réduites](../scripts/qualify-web-reduced-motion.mjs) lisait le dessin de la porte, masqué au lecteur d’écran. Il vérifie dans l’arbre d’accessibilité une seule occurrence de « Chute ! » puis de « Retour en piste » après une sortie du lit. En local, sans révision publiée, le rapport conserve une valeur nulle.
+
 En course, le [rendu des empreintes](../web/src/tire-prints.js) garde les positions en place pendant le fondu. Il regroupe les plages modifiées entre deux affichages et replace la trace de droite quand la dernière empreinte de gauche disparaît. Le [test de contact](../web/scripts/test-contact.mjs) couvre ces trois cas.
 
 Les six relectures extérieures de 28 secondes (graine 42, trois duels et trois spéciales, deux qualités à 60 et 120 Hz) conservent les sommets et les couleurs sur 60 480 images. Les plages de transfert demandées par Three.js pour ces deux attributs baissent de 59 à 85 % avec les appels GPU simulés. Les 23 poses WebGL 2 conservent les positions, appels et triangles de la référence, avec des maxima de 188 appels et 394 582 triangles. Ces mesures ne donnent pas la cadence sur appareil.
