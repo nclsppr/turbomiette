@@ -18,6 +18,7 @@ import simd
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try Audit.checkGaragePlinth()
             try Audit.checkRecoveryMotion()
+            try Audit.checkTirePatterns()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
@@ -138,6 +139,39 @@ import simd
         }
     }
 
+    static func checkTirePatterns() throws {
+        for ids in [["rita"], ["gigi", "malia"], ["malia", "gigi"], ["malia", "malia-p2"]] {
+            let atlas = TirePrintAtlas(racers: ids[...])
+            let pixels = atlas.pixels(deep: 0x415884, rim: 0xF2FBFF)
+            try require(pixels.count == 1024 * 32 * 4, "One print atlas per race")
+            let split = ids.count == 2 && ids[1] != "malia-p2"
+            for wheel in 0..<(ids.count * 2) {
+                let id = ids[wheel / 2]
+                func center(row: Int, level: Float) -> Double {
+                    let (u, v) = atlas.bounds(wheel: wheel, level: level)
+                    let left = Int(u * 1024), span = Int((v - u) * 1024)
+                    var weight = 0.0, moment = 0.0
+                    for x in (span / 2)..<span {
+                        let a = max(0, Double(pixels[(row * 1024 + left + x) * 4 + 3]) - 135)
+                        weight += a
+                        moment += a * ((Double(x) + 0.5) * 2 / Double(span) - 1)
+                    }
+                    return weight == 0 ? 0 : moment / weight
+                }
+                let (u, v) = atlas.bounds(wheel: wheel, level: 15)
+                try require(v - u == (split ? 1.0 / 32 : 1.0 / 16), "Wrong width for print tile")
+                try require(center(row: 19, level: 0) == 0, "A faded print is still present")
+                let sweep = center(row: 26, level: 15) - center(row: 19, level: 15)
+                if id.hasPrefix("malia") {
+                    try require(abs(sweep) < 0.04 && center(row: 19, level: 15) - center(row: 12, level: 15) > 0.35,
+                                "Bricabrac lost its staggered blocks")
+                } else {
+                    try require(sweep > 0.06 && (sweep > 0.14) == (id == "gigi"), "Wrong pitch on \(id)")
+                }
+            }
+        }
+    }
+
     static func checkTireTrails() throws {
         for hz in [30, 60, 120] {
             for capacity in [12, 24] {
@@ -186,8 +220,8 @@ import simd
 
     static func checkOutdoorPrints() throws {
         for track in BreakfastTrack.outdoorCircuits + SeasonChampionship.current.stages.map(\.track) {
-            let other = track.specialStageID == nil ? Driver.roster[1] : nil
-            let engine = RaceEngine(player: Driver.roster[0], secondPlayer: other, seed: 42, track: track,
+            let other = track.specialStageID == nil ? Driver.roster[3] : nil
+            let engine = RaceEngine(player: Driver.roster[7], secondPlayer: other, seed: 42, track: track,
                                     mode: .freeLaps, specialStageID: track.specialStageID)
             let root = Entity(), ids = engine.racers.map(\.id)
             let cars = Dictionary(uniqueKeysWithValues: ids.map { ($0, Entity()) })

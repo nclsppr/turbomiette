@@ -420,8 +420,9 @@ console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 
 {
   const car=index=>({playerIndex:index,x:600,y:400+index*200,heading:0,jumpHeight:0,
     rearLeftSurface:'snow',rearRightSurface:'snow'});
-  function fixture(duel=false) {
+  function fixture(duel=false,drivers=[]) {
     const state={track:'christmas-garden',phase:'racing',racers:duel?[car(0),car(1)]:[car(0)],duel};
+    drivers.forEach((id,i)=>Object.assign(state.racers[i],{driverID:id,id:id+(i?'-p2':'')}));
     const scene=new Scene(),step=makeTirePrints(scene,state);
     const mesh=scene.getObjectByName('Tire prints'), {geometry}=mesh;
     const {position,color}=geometry.attributes;
@@ -433,6 +434,56 @@ console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 
     assert.equal(geometry.index.count,48*6);
     assert.equal(mesh.material.map.image.data.byteLength,64*32*4);
     return {state,step,read,mesh,position};
+  }
+  // Read the raised blocks in UV space. Viewed from below, the centre of
+  // a road V trails the shoulders. On the brick car the two rows alternate.
+  function profile(mesh,stamp) {
+    const {uv}=mesh.geometry.attributes, v=stamp*4;
+    const {width,data}=mesh.material.map.image;
+    const left=uv.getX(v)*width, span=uv.getX(v+1)*width-left;
+    const row=j=>{
+      let total=0, moment=0;
+      for(let i=span/2;i<span;i++) {
+        const a=Math.max(0,data[(j*width+left+i)*4+3]-135);
+        total+=a;
+        moment+=a*((i+.5)*2/span-1);
+      }
+      assert(total>0,'visible tread blocks');
+      return moment/total;
+    };
+    const shoulder=row(5), middle=row(12), opposite=row(19);
+    if(Math.abs(middle-opposite)>.35) {
+      assert(Math.abs(middle-shoulder)<.04,'square bricks');
+      return 'malia';
+    }
+    assert(Math.abs(middle-opposite)<.01 && shoulder>middle+.06,'contact side of the chevron');
+    return shoulder-middle>.14?'gigi':'road';
+  }
+  for(const {id} of engine.catalog.drivers) {
+    const {mesh,state,step}=fixture(false,[id]);
+    state.racers[0].x+=25;
+    step(state,.05,false,false);
+    assert.equal(profile(mesh,0),['gigi','malia'].includes(id)?id:'road',id);
+  }
+  for(const drivers of [['gigi','malia'],['malia','gigi'],['malia','malia']]) {
+    const {mesh,state,step,read}=fixture(true,drivers);
+    const [one,two]=state.racers;
+    one.x+=25; two.x+=25;
+    step(state,.05,false,false);
+    const {uv}=mesh.geometry.attributes;
+    const styles=()=>read().map((_,i)=>profile(mesh,i));
+    assert.deepEqual(styles(),[drivers[0],drivers[0],drivers[1],drivers[1]]);
+    const version=uv.version;
+    uv.clearUpdateRanges();
+    step(state,.1,false,false);
+    assert.equal(uv.version,version,'no UV upload during fading');
+    one.rearRightSurface=one.rearLeftSurface='ice';
+    two.x+=25;
+    step(state,.1,false,false);
+    step(state,1.5,false,false);
+    assert.deepEqual(styles(),[drivers[1],drivers[1]],'second trail repacked into first two slots');
+    if(drivers[0]!==drivers[1])assert.deepEqual(uv.updateRanges,[{start:0,count:16}]);
+    else assert.equal(uv.version,0,'identical tyres share the full texture');
   }
   // Two fresh prints are fully opaque. Fading in place must only touch
   // colours, and the first dirtied range must survive a deferred draw.
