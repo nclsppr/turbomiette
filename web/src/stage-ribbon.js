@@ -3,6 +3,7 @@ import * as T from 'three/webgpu';
 // Match the three inks on the classic outdoor cards only within their
 // flat-art layer. The same GLB also contains leaf litter, shadows and signs.
 const classicInks = new Set([0x447251, 0xff2fad, 0xfff9e8]);
+const outdoorInks = Array.from(classicInks, hex => new T.Color(hex));
 const specialInks = [0x164ad5, 0xffe436, 0xfff9e8].map(hex => new T.Color(hex));
 const stride = 13; // ink and four Y-up world vertices from tm_stage_ribbon
 
@@ -95,11 +96,22 @@ function hideClassicCards(root) {
 // The shared Swift layout already omitted strips crossing gaps, props,
 // the planks and the ice. Keep a single indexed draw for the whole stage.
 export function installStageRibbon(scene, model, ribbon, low) {
+  return installArtwork(scene, model, ribbon, low, specialInks, 'Stage ribbon and cards');
+}
+
+// Each paper card has one sheet, two tabs and four pieces of the stencil.
+// Fall back to the baked layer when an older engine has no complete print.
+export function installClassicCards(scene, model, print, low) {
+  if (!print?.length || print.length % (7 * stride)) return false;
+  return installArtwork(scene, model, print, low, outdoorInks, 'Classic cards');
+}
+
+function installArtwork(scene, model, ribbon, low, palette, name) {
   if (!ribbon?.length || ribbon.length % stride) return false;
   const positions = [], colors = [], indices = [];
   let hasCards = false;
   for (let i = 0; i < ribbon.length; i += stride) {
-    const ink = specialInks[ribbon[i]];
+    const ink = palette[ribbon[i]];
     if (!ink) return false;
     if (ribbon[i] === 2) hasCards = true;
     const start = positions.length / 3;
@@ -123,7 +135,7 @@ export function installStageRibbon(scene, model, ribbon, low) {
     ? new T.MeshPhongMaterial({vertexColors:true, shininess:10})
     : new T.MeshStandardMaterial({vertexColors:true, roughness:.66});
   const mesh = new T.Mesh(geometry, material);
-  mesh.name = 'Stage ribbon and cards';
+  mesh.name = name;
   mesh.receiveShadow = true;
   if (hasCards) hideClassicCards(model);
   scene.add(mesh);

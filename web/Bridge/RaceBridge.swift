@@ -103,6 +103,34 @@ private struct CardMove: Encodable {
     let from, to: TMVector
 }
 
+// Both course palettes reserve ink 2 for paper and 1 for tabs. Ink 0
+// is green on classic cards and cobalt on special-stage chevrons.
+private struct BrowserArtwork {
+    let track: BreakfastTrack
+    var quads: [Float] = []
+
+    mutating func append(_ vertices: [SIMD3<Float>], ink: Float) {
+        quads.append(ink)
+        for v in vertices {
+            quads.append(v.x)
+            quads.append(v.y)
+            quads.append(v.z)
+        }
+    }
+
+    mutating func appendCard(_ card: RaceCard) {
+        card.forEachPatch { points, layer in
+            let ink: Float = switch layer {
+            case .chevron: 0
+            case .tab: 1
+            case .paper: 2
+            }
+            append(points.map { track.decorationVertex($0, lift: layer.lift) }, ink: ink)
+        }
+        card.forEachOutdoorPrint(on: track) { append($0, ink: 0) }
+    }
+}
+
 private struct BrowserTrack: Encodable {
     let props: [BrowserProp]
     let id, name, subtitle: String
@@ -111,6 +139,7 @@ private struct BrowserTrack: Encodable {
     let route, checkpoints: [TMVector]
     let gateGeometry: [SeasonGate]
     let cardMoves: [CardMove]
+    let cardPrint: [Float]?
 
     init(_ track: BreakfastTrack) {
         id = track.id; name = track.name; subtitle = track.subtitle
@@ -118,16 +147,21 @@ private struct BrowserTrack: Encodable {
         props = track.obstacles.map { BrowserProp($0, on: track) }
         gateGeometry = (track.checkpoints + [track.finishLine]).map { SeasonGate($0, track: track) }
         route = track.route; checkpoints = track.checkpoints.map(\.center)
-        // Existing Web rooms batch the illustrated cards into the floor art.
-        // Only send the displacements, keeping the layout rules in Core.
+        // The outdoor GLBs lost thin ink strokes during simplification.
+        // Rebuild the entire card so stale paper positions never detach
+        // from the print. Keep displacements for clients with older JS.
+        let outdoor = BreakfastTrack.outdoorCircuits.contains { $0.id == track.id }
+        var artwork = BrowserArtwork(track: track)
         var moves: [CardMove] = []
         track.forEachRaceCard { card in
+            if outdoor { artwork.appendCard(card) }
             let target = card.local(0, 0)
             if target != card.originalOrigin {
                 moves.append(CardMove(from: card.originalOrigin, to: target))
             }
         }
         cardMoves = moves
+        cardPrint = artwork.quads.isEmpty ? nil : artwork.quads
     }
 }
 
@@ -161,30 +195,12 @@ func catalog() -> UnsafeMutablePointer<UInt8>? {
 @MainActor @_cdecl("tm_stage_ribbon")
 func stageRibbon() -> UnsafeMutablePointer<UInt8>? {
     guard let track = Session.engine?.track, track.specialStageID != nil else { return nil }
-    var quads = [Float]()
-    func append(_ points: [TMVector], ink: Float, lift: Double) {
-        quads.append(ink)
-        for point in points {
-            let v = track.decorationVertex(point, lift: lift)
-            quads.append(v.x)
-            quads.append(v.y)
-            quads.append(v.z)
-        }
-    }
+    var ribbon = BrowserArtwork(track: track)
     track.forEachTapeMark { points, mark in
-        append(points, ink: mark == .second ? 1 : 0, lift: mark.lift)
+        ribbon.append(points.map { track.decorationVertex($0, lift: mark.lift) }, ink: mark == .second ? 1 : 0)
     }
-    track.forEachRaceCard { card in
-        card.forEachPatch { points, layer in
-            let ink: Float = switch layer {
-            case .chevron: 0
-            case .tab: 1
-            case .paper: 2
-            }
-            append(points, ink: ink, lift: layer.lift)
-        }
-    }
-    return Session.encode(quads)
+    track.forEachRaceCard { ribbon.appendCard($0) }
+    return Session.encode(ribbon.quads)
 }
 
 @MainActor @_cdecl("tm_ghost_key")
