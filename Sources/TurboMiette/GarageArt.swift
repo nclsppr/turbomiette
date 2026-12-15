@@ -421,12 +421,17 @@ enum GarageArt {
         }
         let center = GarageLayout.bridgeCenter
         let side = TMVector(x: -sin(GarageLayout.bridgeHeading), y: cos(GarageLayout.bridgeHeading))
-        let start = center - side * HouseholdScale.core(meters: 0.38)
-        let finish = center + side * HouseholdScale.core(meters: 0.38)
-        rodWorld(world, point(start, height: 0.005), point(finish, height: 0.005), radius: m(0.005), color: orange, kind: .rubber)
-        let cable: [SIMD3<Double>] = [[3.39, 0.007, 3.47], [3.56, 0.007, 3.30], [3.53, 0.007, 3.06],
-                                    [3.31, 0.007, 2.99], [3.20, 0.007, 2.97]]
-        for index in 0..<(cable.count - 1) { rod(world, cable[index], cable[index + 1], radius: 0.005, color: orange, kind: .rubber) }
+        // One continuous lead. Turn onto the bridge axis 5 cm before the
+        // near rail, keeping the crosspiece from sticking out past the bend.
+        let radius = 0.005
+        let cable = [
+            p(3.39, radius, 3.47), p(3.56, radius, 3.30), p(3.53, radius, 3.06), p(3.31, radius, 2.99),
+            point(center + side * HouseholdScale.core(meters: 0.20), height: radius),
+            point(center - side * HouseholdScale.core(meters: 0.38), height: radius)
+        ]
+        for (a, b) in zip(cable, cable.dropFirst()) {
+            rodWorld(world, a, b, radius: m(radius), color: orange, kind: .rubber)
+        }
         // Two small supports under the deck make the low climb physically legible.
         let support = Entity(); support.position = point(center); support.orientation = simd_quatf(angle: Float(GarageLayout.bridgeHeading - .pi), axis: [0, 1, 0]); world.addChild(support)
         for z in [-0.12, 0.12] { box(support, [0.10, 0.035, 0.03], [0, 0.0175, z], wood, kind: .wood) }

@@ -80,6 +80,44 @@ function checkTread(scene,tire) {
   assert.equal(slots.size,40,'complete spare tyre');
 }
 
+// Follow the orange 10 mm lead from the reel to the far side of the bridge.
+// The GLB batches the cylinders in arbitrary order, with local Y along each one.
+function checkCable(scene,reel) {
+  const rods=[], matrix=new Matrix4();
+  scene.traverse(node=>{
+    if (!node.isMesh || node.material.color.getHex()!==0xff791a) return;
+    const g=node.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const box=g.boundingBox;
+    for (let i=0;i<(node.isInstancedMesh?node.count:1);i++) {
+      if (node.isInstancedMesh) {
+        node.getMatrixAt(i,matrix);
+        matrix.premultiply(node.matrixWorld);
+      } else matrix.copy(node.matrixWorld);
+      const size=box.getSize(new Vector3()).multiply(new Vector3().setFromMatrixScale(matrix)).multiplyScalar(125);
+      if (Math.abs(size.x-10)>.1 || Math.abs(size.z-10)>.1) continue;
+      const ends=[box.min.y,box.max.y].map(y=>
+        box.getCenter(new Vector3()).setY(y).applyMatrix4(matrix).multiplyScalar(125));
+      assert(ends.every(p=>Math.abs(p.y-5)<.2),'cable rests on resin');
+      rods.push(ends);
+    }
+  });
+  assert.equal(rods.length,5,'keep five cable sections');
+  const bridge=new Vector3(795,5,-1765), across=new Vector3(550,0,-370).normalize();
+  let tip=new Vector3(reel.x*1.25,5,-reel.y*1.25);
+  while (rods.length) {
+    if (rods.length===1) {
+      assert(tip.distanceTo(bridge.clone().addScaledVector(across,-200))<.25,'bend before the near rail');
+    }
+    const matches=rods.filter(pair=>pair.some(p=>p.distanceTo(tip)<.25));
+    assert.equal(matches.length,1,'one continuous cable at '+tip.toArray());
+    const [pair]=matches;
+    tip=pair[0].distanceTo(tip)<.25 ? pair[1] : pair[0];
+    rods.splice(rods.indexOf(pair),1);
+  }
+  assert(tip.distanceTo(bridge.clone().addScaledVector(across,380))<.25,'far cable end unchanged');
+}
+
 // Sample the actual exported floor, not an idealised plane. One room
 // is rotated through π and the other extends 2 cm beyond the play area.
 for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom','parquet',.16]]) {
@@ -89,7 +127,10 @@ for (const [id,name,border] of [['garage-workshop','resin',0],['unicorn-bedroom'
     const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
     await simplifyModel(scene,light);
     scene.updateMatrixWorld(true);
-    if (id==='garage-workshop') checkTread(scene,track.props.find(p=>p.id==='spare-tire'));
+    if (id==='garage-workshop') {
+      checkTread(scene,track.props.find(p=>p.id==='spare-tire'));
+      checkCable(scene,track.props.find(p=>p.kind==='cableReel'));
+    }
     const original=new Map(), originalUV=new Map(), released=[];
     scene.traverse(n=>{
       if (!n.isMesh) return;
@@ -477,4 +518,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');
