@@ -338,7 +338,7 @@ final class RaceWorld {
             let yaw = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
             var orientation = yaw
             if !racer.isFalling {
-                let chassis = engine.track.chassisPose(at: racer.position, forward: forward, plane: plane)
+                let chassis = engine.track.chassisPose(at: racer.position, forward: forward, plane: plane, jumpHeight: racer.jumpHeight)
                 position.y += Float(chassis.lift)
                 orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (chassis.pitch, chassis.bank))
             }
@@ -453,7 +453,7 @@ final class RaceWorld {
         let yaw = simd_quatf(angle: Float(pose.heading), axis: [0, 1, 0])
         let forward = TMVector(x: cos(pose.heading), y: sin(pose.heading))
         let plane = engine.track.tirePlane(at: pose.position, forward: forward)
-        let chassis = engine.track.chassisPose(at: pose.position, forward: forward, plane: plane)
+        let chassis = engine.track.chassisPose(at: pose.position, forward: forward, plane: plane, jumpHeight: pose.jumpHeight)
         ghostCar?.isEnabled = true
         ghostCar?.position = [Float(pose.position.x * 0.01), Float(height + chassis.lift), Float(-pose.position.y * 0.01)]
         ghostCar?.orientation = StudioLighting.contactOrientation(yaw: yaw, plane: (chassis.pitch, chassis.bank))

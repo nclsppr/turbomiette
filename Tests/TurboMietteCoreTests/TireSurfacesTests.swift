@@ -156,6 +156,36 @@ final class TireSurfacesTests: XCTestCase {
         XCTAssertEqual(track.chassisPitch(at: crest + forward * 6, forward: forward), -atan(halfGrade), accuracy: 1e-9)
     }
 
+    func testToastSupportsTheWheelsAtEntryAndReleasesThemBeforeTheApex() throws {
+        let track = BreakfastTrack.standard
+        let toast = try XCTUnwrap(track.hazards.first { $0.kind == .toast })
+        let deck = HouseholdScale.world(meters: KitchenLayout.toastContactHeight)
+        var camera = RaceCockpitCamera()
+        for heading in [toast.rotation, toast.rotation + .pi, toast.rotation + .pi / 2, toast.rotation - .pi / 2] {
+            let forward = TMVector(x: cos(heading), y: sin(heading))
+            let side = abs(forward.rotated(by: -toast.rotation).y) > 0.5
+            let edge = toast.center + forward * ((side ? toast.size.y : toast.size.x) / 2)
+            for jump in [0.0, 0.28, 0.55, 0.85, 1.0] {
+                var last: Double?
+                for distance in -4...34 {
+                    let point = edge + forward * Double(distance)
+                    let pose = track.chassisPose(at: point, forward: forward, plane: (0, 0), jumpHeight: jump)
+                    let support = track.renderedFloorHeight(at: point) + pose.lift
+                    if let last { XCTAssertLessThan(abs(last - support), 0.006) }
+                    if jump >= 0.55 || distance >= 31 { XCTAssertEqual(support, 0, accuracy: 1e-10) }
+                    if jump == 0 && distance <= 0 { XCTAssertEqual(support, deck, accuracy: 1e-10) }
+                    last = support
+                    var driver = RacerState(id: "toast", driver: Driver.roster[0], playerIndex: 0,
+                                            position: point, heading: heading)
+                    driver.surface = track.surface(at: point - forward * 6)
+                    driver.jumpHeight = jump
+                    let eye = camera.update(racer: driver, track: track, dt: 1.0 / 60, reduceMotion: true)
+                    XCTAssertEqual(eye.worldPosition.y, RaceCockpitCamera.eyeHeight + jump * 0.65 + support, accuracy: 1e-10)
+                }
+            }
+        }
+    }
+
     func testKitchenHeightFollowsCurrentPositionAtBothEdges() {
         let kitchen = BreakfastTrack.standard
         for patch in kitchen.hazards where patch.kind == .toast || patch.kind == .ruler {

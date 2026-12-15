@@ -123,12 +123,14 @@ public struct RaceCockpitCamera: Sendable {
         // Preserve the horizon and the last supported deck height for the brief
         // recovery instead of sending the driver's view through the floor.
         let elevation = racer.isFalling ? racer.fallOriginElevation : track.elevation(at: position)
+        let jump = racer.isFalling ? 0 : clamped(finite(racer.jumpHeight, or: 0), 0, 1)
         let contactHeight: Double
         if racer.isFalling { contactHeight = 0 }
+        else if let toast = track.toastSupport(at: position, jumpHeight: jump) { contactHeight = toast.body }
         else if racer.surface == .ruler { contactHeight = HouseholdScale.world(meters: KitchenLayout.rulerContactHeight) }
         else if racer.surface == .toast { contactHeight = HouseholdScale.world(meters: KitchenLayout.toastContactHeight) }
         else { contactHeight = 0 }
-        let jumpHeight = racer.isFalling ? 0 : clamped(finite(racer.jumpHeight, or: 0), 0, 1) * 0.65
+        let jumpHeight = jump * 0.65
         let fallbackHeight = previousPose?.worldPosition.y ?? Self.eyeHeight
         let height = finite(elevation / HouseholdScale.coreUnitsPerWorldUnit + contactHeight + jumpHeight + Self.eyeHeight,
                             or: fallbackHeight)

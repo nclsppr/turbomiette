@@ -434,7 +434,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     if let ghost {
         let forward = TMVector(x: cos(ghost.heading), y: sin(ghost.heading))
         let plane = e.track.tirePlane(at: ghost.position, forward: forward)
-        let chassis = e.track.chassisPose(at: ghost.position, forward: forward, plane: plane)
+        let chassis = e.track.chassisPose(at: ghost.position, forward: forward, plane: plane, jumpHeight: ghost.jumpHeight)
         out[19] = Session.elevation(ghost.position, track: e.track) + ghost.jumpHeight * 0.65 + chassis.lift
         out[ghostAngles] = chassis.pitch
         out[ghostAngles + 1] = chassis.bank
@@ -476,7 +476,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         out[planeIndex] = racer.isFalling ? 0 : plane.pitch
         out[planeIndex + 1] = racer.isFalling ? 0 : plane.bank
         let chassis = racer.isFalling ? (lift: 0.0, pitch: 0.0, bank: 0.0)
-            : e.track.chassisPose(at: racer.position, forward: forward, plane: plane)
+            : e.track.chassisPose(at: racer.position, forward: forward, plane: plane, jumpHeight: racer.jumpHeight)
         f[16] = chassis.pitch
         let chassisIndex = ghostAngles + 4 + 2 * index
         out[chassisIndex] = chassis.lift
