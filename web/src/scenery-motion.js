@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { attribute, positionLocal } from 'three/tsl';
 import { flakeGeometry } from './particle-geometry.js';
 
 // Rigid pivots are authored in the Blender sets. Three and RealityKit both
@@ -50,7 +51,7 @@ function leafGeometry() {
   return shape;
 }
 
-function snowGeometry() {
+function snowField(capacity,options) {
   const shape=flakeGeometry(), p=shape.attributes.position;
   // A cool edge reads against the snowbank, white against the trees.
   const colours=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
@@ -60,7 +61,14 @@ function snowGeometry() {
     else colours.setXYZ(i,1,1,1);
   }
   shape.setAttribute('color',colours);
-  return shape;
+  // Flakes never rotate. Stream one centre and radius instead of the
+  // four columns of a matrix. Mesh.count drives the same instanced draw
+  // on both backends of WebGPURenderer, including its WebGL 2 fallback.
+  shape.setAttribute('snowPose',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
+  const pose=attribute('snowPose','vec4');
+  const material=new T.MeshBasicNodeMaterial(options);
+  material.positionNode=positionLocal.mul(pose.w).add(pose.xyz);
+  return new T.Mesh(shape,material);
 }
 
 function makeWeather(track,winter) {
@@ -73,14 +81,15 @@ function makeWeather(track,winter) {
     return {x,y,z,radius,speed:.76+.31*(i%3),sine:sin(phase),cosine:cos(phase)};
   });
   const capacity=winter ? flakes.length : 24;
-  const field=new T.InstancedMesh(winter?snowGeometry():leafGeometry(),
-    new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}),capacity);
+  const options={vertexColors:true,side:T.DoubleSide,toneMapped:false};
+  const field=winter ? snowField(capacity,options)
+    : new T.InstancedMesh(leafGeometry(),new T.MeshBasicMaterial(options),capacity);
   field.name=winter?'Garden snowfall':'Forest leaves';
-  const buffer=field.instanceMatrix.setUsage(T.StreamDrawUsage);
+  const buffer=(winter ? field.geometry.attributes.snowPose : field.instanceMatrix).setUsage(T.StreamDrawUsage);
   field.frustumCulled=false;
   field.visible=false;
   track.add(field);
-  const matrices=buffer.array, range={start:0,count:0};
+  const range={start:0,count:0};
   const frustum=new T.Frustum(), viewA=new T.Matrix4(), viewB=new T.Matrix4();
   const bounds=new T.Sphere(), point=bounds.center, windshield=new T.Vector3();
   const depth=[4.5,9,13.5,17.4], spin=new T.Euler(), matrix=new T.Matrix4(), scale=new T.Vector3();
@@ -155,10 +164,7 @@ function makeWeather(track,winter) {
         if(nearest<1.2*1.2)size*=T.MathUtils.smoothstep(Math.sqrt(nearest),.65,1.2);
       }
       if(winter) {
-        // Snow only scales and translates. Leave the other ten entries alone.
-        const offset=count*16;
-        matrices[offset]=matrices[offset+5]=matrices[offset+10]=size;
-        point.toArray(matrices,offset+12);
+        buffer.setXYZW(count,point.x,point.y,point.z,size);
       } else {
         const phase=2.4*i;
         spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');

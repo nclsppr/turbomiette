@@ -693,11 +693,18 @@ function winter() {
 // Rebuild the original sixty corners to check winding, exact positions and
 // the cool lower edge. The colour is shared only at identical positions.
 {
-  const {geometry}=winter().snow;
-  assert.deepEqual(Object.keys(geometry.attributes),['position','color']);
+  const {geometry,material,instanceMatrix}=winter().snow;
+  assert.deepEqual(Object.keys(geometry.attributes),['position','color','snowPose']);
+  const {position,color,snowPose}=geometry.attributes;
+  assert.equal(instanceMatrix,undefined,'no second stream of matrices');
+  assert(material.positionNode && snowPose.isInstancedBufferAttribute);
+  assert.equal(snowPose.meshPerAttribute,1);
+  assert.equal(snowPose.itemSize,4);
+  assert.equal(snowPose.usage,T.StreamDrawUsage);
+  assert.equal(snowPose.array.byteLength,192*16);
   assert.equal(geometry.attributes.position.count,12);
   assert.equal(geometry.attributes.color.count,12);
-  const bytes=Object.values(geometry.attributes).reduce((n,a)=>n+a.array.byteLength,geometry.index.array.byteLength);
+  const bytes=position.array.byteLength+color.array.byteLength+geometry.index.array.byteLength;
   assert.equal(bytes,408);
   const corners=geometry.toNonIndexed().attributes;
   const original=new T.IcosahedronGeometry().attributes.position;
@@ -708,11 +715,11 @@ function winter() {
     assert.deepEqual(tint,original.getY(i)<.5 ? frost : [1,1,1]);
   }
 }
-const sphere=new T.Sphere(), fullFrame=new T.Matrix4(), packedFrame=new T.Matrix4();
+const sphere=new T.Sphere(), fullFrame=new T.Vector4(), packedFrame=new T.Vector4();
 let candidates=0, submitted=0;
 for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-polaire']) {
   let time=0, windshield;
-  const all=winter(), view=winter(), phone=winter(), buffer=view.snow.instanceMatrix;
+  const all=winter(), view=winter(), phone=winter(), buffer=view.snow.geometry.attributes.snowPose;
   const pilot=new CockpitCamera(72,aspect,.015,90), overhead=new OverviewCamera();
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:'christmas-garden',driver:'baron',seed:42,
@@ -738,15 +745,15 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     assert.equal(all.snow.count,paths.length);
     let packed=0, light=0;
     for(let i=0;i<all.snow.count;i++) {
-      all.snow.getMatrixAt(i,fullFrame);
-      const p=paths[i], r=fullFrame.elements[0];
+      fullFrame.fromBufferAttribute(all.snow.geometry.attributes.snowPose,i);
+      const p=paths[i], r=fullFrame.w;
       const x=p.x+.37*Math.sin(time*.8+p.phase)+.25*Math.sin(time*1.1);
       const y=10-(p.y+time*(.76+.31*(i%3)))%10;
       const z=p.z+.22*Math.cos(time*.73+p.phase);
       const fade=windshield ? T.MathUtils.smoothstep(
         (x-windshield[0])**2+(y-windshield[1])**2+(z-windshield[2])**2,1.5,8) : 1;
       assert.equal(r,Math.fround(p.radius*fade*Math.min(1,y*2,10-y)));
-      sphere.center.setFromMatrixPosition(fullFrame);
+      sphere.center.copy(fullFrame);
       assert.equal(sphere.center.x,Math.fround(x));
       assert.equal(sphere.center.y,Math.fround(y));
       assert.equal(sphere.center.z,Math.fround(z));
@@ -754,7 +761,7 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
       // Keep the 1 mm screen-edge margin in either direction, allowing
       // 10 micrometres for the float32 rounding of the uploaded centres.
       if(packed<view.snow.count) {
-        view.snow.getMatrixAt(packed,packedFrame);
+        packedFrame.fromBufferAttribute(buffer,packed);
         if(packedFrame.equals(fullFrame)) {
           sphere.radius=r+.00101;
           assert(frustum.intersectsSphere(sphere),'offscreen snow at '+frame+' flake '+i);
@@ -772,8 +779,8 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     // flake that does enter the frame must follow the same path on mobile.
     assert.equal(phone.snow.visible,light>0);
     assert.equal(phone.snow.count,light);
-    assert.deepEqual(phone.snow.instanceMatrix.array.subarray(0,light*16),buffer.array.subarray(0,light*16));
-    if(packed)assert.deepEqual(buffer.updateRanges,[{start:0,count:packed*16}]);
+    assert.deepEqual(phone.snow.geometry.attributes.snowPose.array.subarray(0,light*4),buffer.array.subarray(0,light*4));
+    if(packed)assert.deepEqual(buffer.updateRanges,[{start:0,count:packed*4}]);
     if(frame%3)buffer.clearUpdateRanges(); // also simulate a skipped upload
     candidates+=all.snow.count;
     submitted+=packed;
@@ -794,13 +801,15 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
   assert(view.snow.visible && view.snow.count===96 && buffer.version===version+2);
 }
 assert(submitted>0 && submitted<candidates/2);
-console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes');
+console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes,',submitted*16,'pose bytes');
 
 // The tilted camera can put high flakes and leaves right over a car at a
 // different ground position. Frame the entire field to keep instance order.
 for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   const root=new T.Group(), step=sceneryMotion(root,id,false);
-  const [field]=root.children, buffer=field.instanceMatrix;
+  const [field]=root.children, buffer=field.instanceMatrix ?? field.geometry.attributes.snowPose;
+  const stride=buffer.itemSize, matrix=new T.Matrix4();
+  const scale=(array,i)=>stride===4 ? array[4*i+3] : matrix.fromArray(array,16*i).getMaxScaleOnAxis();
   const camera=new T.OrthographicCamera(-40,40,32,-32,.1,80);
   const tilt=Math.PI/12;
   camera.position.set(14,24,-11+24*Math.tan(tilt));
@@ -809,7 +818,8 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   step(.1,false,false);
   const original=buffer.array.slice();
   function driver(i,playerIndex,offset=0) {
-    const [x,y,z]=original.subarray(16*i+12,16*i+15);
+    const start=stride*(i+1)-4;
+    const [x,y,z]=original.subarray(start,start+3);
     const height=.25, chassisLift=.08, rescueLift=.42;
     const north=-z+(y-height-chassisLift-rescueLift)*Math.tan(tilt)+offset/Math.cos(tilt);
     return {playerIndex,x:100*x,y:100*north,height,chassisLift,rescueLift};
@@ -823,16 +833,14 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   }
   replay();
   for(const i of [0,1]) {
-    field.getMatrixAt(i,packedFrame);
-    assert.equal(packedFrame.getMaxScaleOnAxis(),0,'clear both human drivers in '+id);
+    assert.equal(scale(buffer.array,i),0,'clear both human drivers in '+id);
   }
-  assert.deepEqual(buffer.array.subarray(32,48),original.subarray(32,48),'leave the AI scenery intact');
+  assert.deepEqual(buffer.array.subarray(2*stride,3*stride),original.subarray(2*stride,3*stride),'leave the AI scenery intact');
   racers[0]=driver(0,0,.925);
   racers[1]=driver(0,1,.925);
   racers.pop();
   replay();
-  field.getMatrixAt(0,packedFrame);
-  const ratio=packedFrame.getMaxScaleOnAxis()/fullFrame.fromArray(original).getMaxScaleOnAxis();
+  const ratio=scale(buffer.array,0)/scale(original,0);
   assert(Math.abs(ratio-.5)<.00001,'one soft edge at the visible body height, even in a close duel');
   racers[0].eliminated=racers[1].eliminated=true;
   replay();
@@ -845,8 +853,8 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     step(0,false,low,null,camera,racers);
     assert.equal(field.count,count);
     assert.equal(buffer.version,version+(low?1:2));
-    assert.deepEqual(buffer.array.subarray(0,16*count),original.subarray(0,16*count));
-    assert.deepEqual(buffer.updateRanges,[{start:0,count:16*count}]);
+    assert.deepEqual(buffer.array.subarray(0,stride*count),original.subarray(0,stride*count));
+    assert.deepEqual(buffer.updateRanges,[{start:0,count:stride*count}]);
     step(0,false,low,null,camera,racers);
     assert.equal(buffer.version,version+(low?1:2),'unchanged pause writes nothing');
   }
