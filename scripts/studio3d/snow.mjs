@@ -42,6 +42,7 @@ function noise(x,y) {
 }
 
 const sx=3.5, sy=2.8;
+const iceWidth=.36, iceDepth=.25; // tree-ice in OutdoorTracks, in metres
 
 // Distance to the actual contacts in OutdoorTracks.christmasGarden.
 // Gather powder against the two parcels, the trunk and the rim of tree-ice.
@@ -49,7 +50,7 @@ const sx=3.5, sy=2.8;
 function footprint(x,y) {
   const box = (cx,cy,w,h) => Math.hypot(Math.max(0,Math.abs(x-cx)-w/2), Math.max(0,Math.abs(y-cy)-h/2));
   return Math.min(box(1.44,1.39,.34,.25),box(.74,1.26,.21,.22),
-    Math.hypot(x-2.65,y-1.56)-.115, box(2.89,1.79,.30,.20));
+    Math.hypot(x-2.65,y-1.56)-.115, box(2.89,1.79,iceWidth,iceDepth));
 }
 function snowField(x,y) {
   // Bend the wind around the banks. Blend soft snow, compacted patches and
@@ -215,7 +216,18 @@ function fracture(x,y,w,h,branches=cracks) {
   return intensity;
 }
 
-// The patch occupies the same 30 x 20 cm rectangle as tree-ice in OutdoorTracks.
+// Check the compressed image, including the transparent gaps around the rim.
+async function verifyIce(bytes) {
+  const {data,info:{width,height}}=await sharp(bytes).extractChannel('alpha').raw().toBuffer({resolveWithObject:true});
+  for (let j=0;j<height;j++) for (let i=0;i<width;i++) {
+    if (data[j*width+i]) continue;
+    // Test the point in each transparent texel nearest the centre of the patch.
+    const x=Math.max(0,Math.abs(2*i+1-width)-1)/width;
+    const y=Math.max(0,Math.abs(2*j+1-height)-1)/height;
+    assert.ok(x**6+y**6>=.92**6,'Invisible ice inside the driving surface');
+  }
+}
+
 async function ice() {
   const w=384, h=256;
   const albedo = new Uint8ClampedArray(w*h*4);
@@ -240,7 +252,8 @@ async function ice() {
   }
   const color=await sharp(albedo,{raw:{width:w,height:h,channels:4}})
     .png({palette:true,colours:128,dither:0,compressionLevel:9}).toBuffer();
-  const normals=await normalMap(relief,w,h,.30/w,.20/h);
+  const normals=await normalMap(relief,w,h,iceWidth/w,iceDepth/h);
+  await verifyIce(color);
   await save('ice-color.png',color);
   await save('ice-normal.jpg',normals);
 }
@@ -341,17 +354,16 @@ async function pond() {
   await save('pond-normal.jpg',normals);
 }
 if (process.argv.includes('--check')) {
-  const layers=await Promise.all(['color','normal','roughness'].map(async layer=>{
-    const name='snow-'+layer+'.jpg';
+  async function shared(name) {
     const web=await readFile(new URL('../../web/public/studio/'+name,import.meta.url));
     const apple=await readFile(new URL('../../Resources/Studio/'+name,import.meta.url));
     assert.ok(web.equals(apple),name+' differs on Web and Apple');
     return web;
-  }));
+  }
+  const layers=await Promise.all(['color','normal','roughness'].map(layer=>shared('snow-'+layer+'.jpg')));
   await verifySnow(...layers);
-  const pondMap=await readFile(new URL('../../web/public/studio/pond-color.png',import.meta.url));
-  assert(pondMap.equals(await readFile(new URL('../../Resources/Studio/pond-color.png',import.meta.url))));
-  await verifyPond(pondMap);
+  await verifyIce(await shared('ice-color.png'));
+  await verifyPond(await shared('pond-color.png'));
 } else {
   await mkdir(output, { recursive: true });
   if (!process.argv.includes('--pond')) {

@@ -43,7 +43,7 @@ Ouvrir [le site local](http://localhost:8080). La version publique sert ces fich
 
 ## Vérifier les classements et les incidents
 
-Les contrôles de la [phase 1](PHASE-1.md) utilisent le moteur Wasm de la même révision. Pour une livraison échelonnée, mettre en service le Worker compatible V2 et V3 avant les clients Apple. Le web inclut le Worker dans sa livraison. La base conserve la version dans les clés existantes. Seul le garage ouvre une nouvelle catégorie V3. Les clients V2, leurs tickets et leurs records restent indépendants. Les vérifications après bascule interrogent le garage dans les deux versions et la cuisine en V2.
+Le garage passe de la V3 à la V4 et les cinq autres circuits de la V2 à la V3. Le Worker conserve les anciens tableaux et traite chaque ticket selon ses règles d’origine. La clé D1 inclut déjà la version. Publier le Worker avec le web avant de distribuer les clients Apple. Après la bascule, vérifier les tableaux de la cuisine en V2 et V3 et ceux du garage en V2, V3 et V4.
 
 ## Publier sur turbomiette.com
 

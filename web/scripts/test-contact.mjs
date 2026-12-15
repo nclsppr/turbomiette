@@ -64,11 +64,11 @@ for(const [track,kinds] of Object.entries(required)) {
       for(const material of [p.rearLeftSurface,p.rearRightSurface])
         assert(material===null || engine.catalog.surfaces.includes(material));
       if(track==='christmas-garden') {
-        // Reconstruct the two wheel pivots against the tree-ice rectangle in core units.
+        // Reconstruct the two wheel pivots against the rounded ice visible inside its frosted border.
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
         const atTire=side=>{
           const x=p.x-15.5*c+side*14.8*s, y=p.y-15.5*s-side*14.8*c;
-          return Math.abs(x-2312)<120 && Math.abs(y-1432)<80 ? 'ice' : 'snow';
+          return ((x-2312)/(288*.46))**6 + ((y-1432)/(200*.46))**6 < 1 ? 'ice' : 'snow';
         };
         assert.equal(p.rearLeftSurface,atTire(-1));
         assert.equal(p.rearRightSurface,atTire(1));
@@ -102,14 +102,17 @@ alignVehicle(car,{pitch:.12,heading:.27,rescueRoll:0});
 assert.equal(car.pose.rotation.x,0);
 assert.equal(car.contact.rotation.z,.12);
 
-// Lola enters the plank across its vertical side. The centre leaves
-// the sand on frame 1134. Only the body should rise ahead of the step.
+// Find the actual moment Lola drives onto the side of the plank.
+// Only the body should rise ahead of the step.
 {
   engine.start({mode:'special',specialStageID:'seau-express',driver:'lola',seed:42});
   const tick=dt=>engine.step(dt,{},1.6,false,true).racers[0];
-  let before=tick(0);
-  for(let i=0;i<1133;i++)before=tick(1/60);
-  const after=tick(1/60);
+  let before, after=tick(0);
+  for(let i=0;i<60*60;i++){
+    before=after;
+    after=tick(1/60);
+    if(before.surface==='sand' && before.height===0 && after.height>.15)break;
+  }
   assert.equal(before.height,0);
   assert(before.chassisLift>.11 && after.chassisLift<0 && after.height>.15);
   assert(Math.abs(after.height+after.chassisLift-before.chassisLift)<.03);

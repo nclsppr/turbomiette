@@ -5,13 +5,13 @@ import XCTest
 final class RaceModesTests: XCTestCase {
     let lola = Driver.roster[6]
 
-    func testOnlyGarageStartsANewGhostCategory() {
+    func testNewSurfacesKeepPreviousRecordsSeparateOnEveryCircuit() {
         for track in BreakfastTrack.allCircuits {
-            let version = track.id == "garage-workshop" ? 3 : 2
+            let oldVersion = track.id == "garage-workshop" ? 3 : 2
             let key = RaceGhost.storageKey(trackID: track.id, driverID: "lola", difficulty: .picnic)
             let previous = RaceGhost.previousStorageKey(trackID: track.id, driverID: "lola", difficulty: .picnic)
-            XCTAssertEqual(key, "turbo-miette.ghost.v\(version).\(track.id).lola.picnic")
-            XCTAssertEqual(previous, "turbo-miette.ghost.v\(version - 1).\(track.id).lola.picnic")
+            XCTAssertEqual(key, "turbo-miette.ghost.v\(oldVersion + 1).\(track.id).lola.picnic")
+            XCTAssertEqual(previous, "turbo-miette.ghost.v\(oldVersion).\(track.id).lola.picnic")
         }
     }
 
@@ -54,6 +54,9 @@ final class RaceModesTests: XCTestCase {
         XCTAssertNil(RaceEngine(player: lola, difficulty: .spicy, mode: .timeTrial, ghost: restored).referenceTime)
         XCTAssertNil(RaceEngine(player: Driver.roster[0], mode: .timeTrial, ghost: restored).referenceTime)
         XCTAssertNil(RaceEngine(player: lola, track: .garageWorkshop, mode: .timeTrial, ghost: restored).referenceTime)
+        let previous = RaceGhost.previousStorageKey(trackID: engine.track.id, driverID: lola.id, difficulty: .picnic)
+        let oldGhost = RaceGhost(key: previous, finishTime: record.finishTime, splits: record.splits, frames: record.frames)
+        XCTAssertNil(RaceEngine(player: lola, mode: .timeTrial, ghost: oldGhost).referenceTime)
     }
 
     func testSectorDeltaUsesIntervalsAndPicksTheLargestChange() throws {

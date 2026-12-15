@@ -33,36 +33,66 @@ function animate(node, t, a, b) {
   }
 }
 
-// A fixed seed keeps the snowfall independent of the racing RNG. The three
-// fall speeds share one draw call. Fade at the ground and near the windshield.
-function makeSnow(track) {
+// A folded blade with a raised midrib and a short stem. Both sides catch
+// the light as the wind rolls the leaf over, even on the mobile renderer.
+function leafGeometry() {
+  const shape=new T.BufferGeometry();
+  shape.setAttribute('position',new T.Float32BufferAttribute([
+    -.37,0,0, -.2,-.04,.2, .14,-.02,.16, .50,.04,0,
+    .08,-.03,-.21, -.18,-.05,-.18, -.03,.05,0,
+    -.50,-.04,-.016, -.50,-.04,.016, -.31,0,0
+  ],3));
+  shape.setIndex([0,1,6, 1,2,6, 2,3,6, 3,4,6, 4,5,6, 5,0,6, 7,8,9]);
+  const colours=[0xc56419,0xffb73d,0xffb73d,0xffdb77,0xb94a17,0xb94a17,0xffcf5a,
+    0x824119,0x824119,0xa95718];
+  shape.setAttribute('color',new T.Float32BufferAttribute(colours.flatMap(c=>new T.Color(c).toArray()),3));
+  return shape;
+}
+
+function snowGeometry() {
+  const shape=new T.IcosahedronGeometry(1), p=shape.attributes.position;
+  // A cool edge reads against the snowbank, white against the trees.
+  const colours=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
+  const frost=new T.Color(0x418cce);
+  for(let i=0;i<p.count;i++) {
+    if(p.getY(i)<.5)colours.setXYZ(i,frost.r,frost.g,frost.b);
+    else colours.setXYZ(i,1,1,1);
+  }
+  shape.setAttribute('color',colours);
+  return shape;
+}
+
+function makeWeather(track,winter) {
+  // A fixed seed keeps the snowfall independent of the racing RNG.
   let seed=127;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const flakes=Array.from({length:192},(_,i)=>{
-    const x=random()*36-4, y=random()*10, z=4-random()*30;
-    const radius=.013+.018*random(), phase=random()*Math.PI*2;
+  const flakes=winter && Array.from({length:192},(_,i)=>{
+    const x=random()*32-2, y=random()*10, z=2-random()*26;
+    const radius=.042+.032*random(), phase=random()*Math.PI*2;
     return {x,y,z,radius,speed:.76+.31*(i%3),sine:sin(phase),cosine:cos(phase)};
   });
-  const snow=new T.InstancedMesh(new T.OctahedronGeometry(1),
-    new T.MeshBasicMaterial({color:0xe5f5ff}),flakes.length);
-  snow.name='Garden snowfall';
-  const buffer=snow.instanceMatrix.setUsage(T.StreamDrawUsage);
-  snow.frustumCulled=false;
-  snow.visible=false;
-  track.add(snow);
+  const capacity=winter ? flakes.length : 24;
+  const field=new T.InstancedMesh(winter?snowGeometry():leafGeometry(),
+    new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}),capacity);
+  field.name=winter?'Garden snowfall':'Forest leaves';
+  const buffer=field.instanceMatrix.setUsage(T.StreamDrawUsage);
+  field.frustumCulled=false;
+  field.visible=false;
+  track.add(field);
   const matrices=buffer.array, range={start:0,count:0};
   const frustum=new T.Frustum(), viewA=new T.Matrix4(), viewB=new T.Matrix4();
-  let lastView=null;
-  const windshield=new T.Vector3();
-  let sampled=-1, fading=false;
-  const flake=new T.Sphere();
-  return (time,eye,visible,camera)=>{
-    if(!visible) { snow.visible=false; sampled=-1; return; }
-    // Use only the race view. A shadow pass must not replace this list.
-    // If the room just moved, defer to the full set until Three updates it.
+  const bounds=new T.Sphere(), point=bounds.center, windshield=new T.Vector3();
+  const depth=[4.5,9,13.5,17.4], spin=new T.Euler(), matrix=new T.Matrix4(), scale=new T.Vector3();
+  const up=new T.Vector3();
+  let lastView=null, sampled=-1, fading=false;
+  return (time,eye,low,camera,racers)=>{
+    if(!time) { field.visible=false; sampled=-1; return; }
+    // A shadow pass must not replace the camera's visible prefix.
     const cull=camera && !track.matrixWorldNeedsUpdate && !track.parent?.matrixWorldNeedsUpdate;
+    const clearCars=!winter && !eye && camera && racers;
+    if(cull || clearCars)camera.updateWorldMatrix(false,false);
+    if(clearCars)up.setFromMatrixColumn(camera.matrixWorld,1);
     if(cull) {
-      camera.updateWorldMatrix(false,false);
       const clip=lastView===viewA ? viewB : viewA;
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
       if(time===sampled && lastView && clip.equals(lastView))return;
@@ -70,53 +100,64 @@ function makeSnow(track) {
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
     } else lastView=null;
     // A paused view change only changes the selection. Freeze the fade
-    // sampled at the last simulation step, just like the flake positions.
+    // sampled at the last simulation step, just like the positions.
     if(time!==sampled) {
       sampled=time;
       fading=!!eye;
       if(fading)windshield.fromArray(eye);
     }
     const breeze=.25*sin(time*1.1);
-    // Each drift is a sum of a shared angle and a fixed random phase.
-    // Angle addition computes the sway of all 192 flakes with just
-    // four trig calls per frame in addition to the breeze above.
     const sx=sin(time*.8), cx=cos(time*.8), sz=sin(time*.73), cz=cos(time*.73);
+    const t=2*Math.PI*time/7.5, flow=time/7.5+.18+.065*sin(t)-.012*sin(2*t);
+    const limit=low ? capacity/2 : capacity;
     let count=0;
-    for(let i=0;i<flakes.length;i++) {
-      const f=flakes[i], fall=f.y+time*f.speed;
-      // Distance to the next ten-metre wrap, including a full cycle at zero.
-      const y=(Math.floor(fall/10)+1)*10-fall;
-      const x=f.x+.37*(sx*f.cosine+cx*f.sine)+breeze;
-      const z=f.z+.22*(cz*f.cosine-sz*f.sine);
-      const near=fading ? T.MathUtils.smoothstep(
-        (x-windshield.x)**2+(y-windshield.y)**2+(z-windshield.z)**2,1.5,8) : 1;
-      const r=f.radius*near*Math.min(1,y*2,10-y);
-      if(cull) {
-        // The centre already includes the sway. Leave one millimetre
-        // for rounding at the screen edge in the float32 matrices.
-        flake.center.set(x,y,z);
-        flake.radius=r+.001;
-        if(!frustum.intersectsSphere(flake)) continue;
+    for(let i=0;i<limit;i++) {
+      let size;
+      if(winter) {
+        const f=flakes[i], fall=f.y+time*f.speed, y=(Math.floor(fall/10)+1)*10-fall;
+        point.set(f.x+.37*(sx*f.cosine+cx*f.sine)+breeze,y,f.z+.22*(cz*f.cosine-sz*f.sine));
+        size=f.radius*Math.min(1,y*2,10-y);
+      } else {
+        // Four staggered gusts cross the clearing. Leaves in the same gust
+        // travel together but tumble at different phases.
+        const band=i%4, u=(flow+.25*band+.031*Math.floor(i/4))%1, phase=2.4*i;
+        point.set(-2+34*u,1.66+.61*sin(3*t+phase)+.28*cos(5*t-phase),
+          -depth[band]+1.12*sin(2*t+phase)+.52*cos(3*t-phase));
+        size=(.30+.05*cos(phase))*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
+        // Project height onto the screen's vertical axis so even a high
+        // leaf clears the car below it, including both players in a duel.
+        if(clearCars)for(const car of racers) {
+          if(car.playerIndex==null)continue;
+          const dx=point.x-car.x/100, dy=(point.y-car.height)*up.y+(point.z+car.y/100)*up.z;
+          size*=T.MathUtils.smoothstep(Math.hypot(dx,dy),.65,1.2);
+        }
+        spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
       }
-      // InstancedMesh starts at identity. Only scale and translation
-      // change, so leave the ten constant entries of each matrix alone.
-      const offset=count++*16;
-      matrices[offset]=matrices[offset+5]=matrices[offset+10]=r;
-      matrices[offset+12]=x;
-      matrices[offset+13]=y;
-      matrices[offset+14]=z;
+      if(fading)size*=winter ? T.MathUtils.smoothstep(point.distanceToSquared(windshield),1.5,8)
+        : T.MathUtils.smoothstep(point.distanceTo(windshield),2,4);
+      bounds.radius=(winter?size:.51*size)+.001;
+      if(cull && !frustum.intersectsSphere(bounds))continue;
+      if(winter) {
+        // Snow only scales and translates. Leave the other ten entries alone.
+        const offset=count*16;
+        matrices[offset]=matrices[offset+5]=matrices[offset+10]=size;
+        point.toArray(matrices,offset+12);
+      } else {
+        matrix.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(point);
+        field.setMatrixAt(count,matrix);
+      }
+      count++;
     }
-    snow.visible=count>0;
-    snow.count=count;
+    field.visible=count>0;
+    field.count=count;
     if(!count) return;
-    // A new prefix supersedes any pending one, even after a skipped render.
     range.count=count*buffer.itemSize;
     buffer.updateRanges[0]=range;
     buffer.needsUpdate=true;
   };
 }
 
-export function sceneryMotion(track,id,low) {
+export function sceneryMotion(track,id,initialLow) {
   const joints=[],bulbs=[];
   track.traverse(node=>{
     if(!node.name.startsWith('Live'))return;
@@ -131,21 +172,22 @@ export function sceneryMotion(track,id,low) {
       });
     } else joints.push(node);
   });
-  const snow=id==='christmas-garden' && !low && track.getObjectByName('winter-edge') ? makeSnow(track) : null;
+  const winter=id==='christmas-garden';
+  const weather=winter || id==='forest-picnic' ? makeWeather(track,winter) : null;
   let time=0,resting=true;
-  return (dt,reduced,low,eye,camera)=>{
+  return (dt,reduced,low=initialLow,eye,camera,racers)=>{
     if(reduced) {
       if(!resting) {
         for(const node of joints)node.quaternion.identity();
         for(const lamp of bulbs)lamp.material.emissiveIntensity=lamp.base;
-        snow?.(0,null,false);
+        weather?.(0);
         time=0;
         resting=true;
       }
       return;
     }
-    // Resize and camera switches can reveal new flakes while time is frozen.
-    if(dt===0 && !resting && camera) snow?.(time,eye,!low,camera);
+    // Resize and camera switches can reveal new particles while time is frozen.
+    if(dt===0 && !resting && camera) weather?.(time,eye,low,camera,racers);
     if(!Number.isFinite(dt) || dt<=0)return;
     resting=false;
     time+=Math.min(.1,dt);
@@ -154,6 +196,6 @@ export function sceneryMotion(track,id,low) {
     for(const node of joints)animate(node,time,a,b);
     const pulse=.14*cos(1.95*time);
     for(const lamp of bulbs)lamp.material.emissiveIntensity=lamp.base*(.86+lamp.sign*pulse);
-    snow?.(time,eye,!low,camera);
+    weather?.(time,eye,low,camera,racers);
   };
 }

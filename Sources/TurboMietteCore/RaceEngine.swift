@@ -197,6 +197,11 @@ public final class RaceEngine {
         resetGrid()
     }
 
+    // On the table each starting file points at the middle of its own ruler.
+    private var gridOffset: Double {
+        track.id == "breakfast" ? HouseholdScale.core(meters: KitchenLayout.rulerWidth / 2) : 35
+    }
+
     private func resetGrid() {
         if let chapter = campaign?.chapter { campaign = GrandPrixRun(chapter: chapter) }
         let heading = atan2(track.route[1].y - track.route[0].y, track.route[1].x - track.route[0].x)
@@ -209,7 +214,7 @@ public final class RaceEngine {
         for index in racers.indices {
             let old = racers[index]
             let slot = duel ? (index ^ rotation) : (index + roundNumber - 1) % racers.count
-            let lane = slot % 2 == 0 ? -35.0 : 35.0
+            let lane = slot % 2 == 0 ? -gridOffset : gridOffset
             let row = Double(slot / 2) * 70
             racers[index] = RacerState(id: old.id, driver: old.driver, playerIndex: old.playerIndex,
                 position: track.route[0] - forward * row + sideways * lane, heading: heading)
@@ -312,6 +317,13 @@ public final class RaceEngine {
             let racer = racers[index]
             results.append(RaceResult(racerID: racer.id, driver: racer.driver, rank: results.count + 1, finishTime: time, isDNF: false))
             emit(.finishedRacer, racerID: racer.id)
+        }
+        // Both seats see the same positions, after contacts and finish crossings.
+        // Like drift rewards, extra charge is for players. Rivals already have catch-up.
+        for index in racers.indices where racers[index].isHuman {
+            var car = racers[index]
+            car.updateRechargeBonus(among: racers, on: track, dt: dt)
+            racers[index] = car
         }
         if campaign != nil, let player = racers.first,
            !player.isFinished || arrivals.contains(where: { $0.index == 0 }) {
@@ -442,6 +454,15 @@ public final class RaceEngine {
                 target += lateral * side * (65 - abs(across)) * (1 - along / 220)
             }
         }
+        // Keep the pack two abreast on the opening straight. Cutting in before
+        // the gap used to push a driver who held a perfectly straight line off.
+        if !racer.isHuman && track.id == "breakfast" {
+            let gap = KitchenLayout.leafGap
+            let start = track.route[0]
+            if racer.navigationProgress < gap.center.x + gap.size.x / 2 - start.x {
+                target.y = start.y + (racer.position.y < start.y ? -gridOffset : gridOffset)
+            }
+        }
         let delta = target - racer.position
         let desired = atan2(delta.y, delta.x)
         return clamped(angleDifference(desired, racer.heading) * 2.3, -1, 1)
@@ -463,8 +484,9 @@ public final class RaceEngine {
         let wasBoosting = racer.isBoosting
         racer.updateBoost(input, dt: dt)
         if racer.isBoosting && !wasBoosting { emit(.boost, racerID: racer.id) }
-        let onJam = racer.surface == .jam && racer.jumpHeight < 0.15
-        let sliding = racer.surface.slippery && racer.jumpHeight < 0.15
+        let grounded = racer.jumpHeight < 0.15
+        let rolling = grounded ? racer.surface.rollingSpeedFactor(drift: racer.drift) : 1
+        let sliding = grounded && racer.surface.slippery
         let gap = max(0, (leader?.progress ?? racer.progress) - racer.progress - 180)
         let special = seasonStatus != nil
         let speed = special ? SeasonHandling.speed(racer.driver) : racer.driver.speed
@@ -472,9 +494,9 @@ public final class RaceEngine {
         let catchup = racer.isHuman ? 1 : 1 + min(special ? 0.06 : 0.14, gap / 3000)
         let rivalSpeed = difficulty == .picnic ? 320.0 : (special ? 339.0 : 333.0)
         let baseSpeed = (racer.isHuman ? 330.0 : rivalSpeed) * speed * catchup
-        let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * (onJam ? 0.48 : racer.surface.rollingSpeedFactor)
+        let maxSpeed = baseSpeed * (racer.isBoosting ? 1.48 : 1) * rolling
         let desiredSpeed = maxSpeed * clamped(input.throttle, 0, 1) * (input.brake ? 0.30 : 1)
-        let acceleration = input.brake ? 5.5 : (onJam ? 4.0 : 2.2)
+        let acceleration = input.brake ? 5.5 : (grounded && racer.surface == .jam ? 4.0 : 2.2)
         racer.speed += (desiredSpeed - racer.speed) * min(1, acceleration * dt)
         // A brief manual press must bend the path within the narrow toy roads.
         // Rivals retain their navigation tuning; analog input still scales this rate.

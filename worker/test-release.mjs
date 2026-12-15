@@ -29,10 +29,12 @@ case "$*" in
   *revision.txt*) echo sha ;;
   *api/health*) if [[ "$SCENARIO" == healthy || "$SCENARIO" == mixed ]]; then echo '{"ready":true,"version":"00000000-0000-4000-8000-000000000002"}'; else echo '{"ready":false,"version":"old"}'; fi ;;
   *api/leaderboard*track=breakfast*rules=2) echo '{"entries":[],"track":"breakfast","rules":2}' ;;
+  *api/leaderboard*track=breakfast*rules=3) echo '{"entries":[],"track":"breakfast","rules":3}' ;;
   *api/leaderboard*track=garage-workshop*rules=2) echo '{"entries":[],"track":"garage-workshop","rules":2}' ;;
-  *api/leaderboard*track=garage-workshop*rules=3)
-    if [[ "$SCENARIO" == mixed ]]; then echo '{"entries":[],"track":"garage-workshop","rules":2}';
-    else echo '{"entries":[],"track":"garage-workshop","rules":3}'; fi ;;
+  *api/leaderboard*track=garage-workshop*rules=3) echo '{"entries":[],"track":"garage-workshop","rules":3}' ;;
+  *api/leaderboard*track=garage-workshop*rules=4)
+    if [[ "$SCENARIO" == mixed ]]; then echo '{"entries":[],"track":"garage-workshop","rules":3}';
+    else echo '{"entries":[],"track":"garage-workshop","rules":4}'; fi ;;
 esac
 `);
   for (const scenario of ['healthy','unhealthy','mixed','superseded']) {

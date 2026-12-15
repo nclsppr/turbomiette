@@ -93,7 +93,7 @@ final class OnlineRecords: ObservableObject {
 
     func board(track: String, difficulty: RaceDifficulty) async -> (OnlineBoard?, cached: Bool) {
         let rules = TimeTrialAttempt.rulesVersion(for: track)
-        let key = prefix + "board." + track + "." + difficulty.rawValue + (rules == 2 ? "" : ".v\(rules)")
+        let key = prefix + "board.\(track).\(difficulty.rawValue).v\(rules)"
         func matches(_ board: OnlineBoard) -> Bool {
             board.track == track && board.difficulty == difficulty.rawValue && board.rules == rules
         }

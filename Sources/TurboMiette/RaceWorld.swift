@@ -292,8 +292,6 @@ final class RaceWorld {
         kitchenAmbience?.update(dt: dt)
         liquidAmbience?.update(dt: dt, racers: engine.racers, paused: engine.paused, reduceMotion: reduceMotion || conserveEffects)
         selectCameraMode()
-        scenery?.update(dt: dt, paused: engine.paused, reduced: reduceMotion || conserveEffects,
-                        cockpit: effectiveCameraMode == .cockpit)
         // Free laps still require checkpoints. In a duel the two players may
         // target different gates, or share one print without double blending.
         for (index, marker) in gateApproaches {
@@ -304,6 +302,8 @@ final class RaceWorld {
         }
         updateProjection(engine: engine, dt: dt)
         updateCamera(engine: engine, dt: dt)
+        scenery?.update(dt: dt, paused: engine.paused, reduced: reduceMotion || conserveEffects,
+                        eye: effectiveCameraMode == .cockpit ? camera.position : nil, subjects: cameraSubjects)
         for racer in engine.racers {
             guard let car = cars[racer.id] else { continue }
             // Closed car roofs, helmets and passengers would obscure the eye.
@@ -532,6 +532,9 @@ private final class SceneryMotion {
     private var parts: [Part] = []
     private var strings: [Garland] = []
     private var snow: [ModelEntity] = []
+    private var leaves: [ModelEntity] = []
+    private let gustDepths: [Float] = [4.5, 9, 13.5, 17.4]
+    private var leavesInCockpit = false
     private var level = -1
     private var time: Float = 0
     private var lowPower = false
@@ -546,6 +549,8 @@ private final class SceneryMotion {
         #if !targetEnvironment(simulator)
         if track.id == "christmas-garden", table.findEntity(named: "winter-edge") != nil {
             makeSnow(in: table, width: Float(track.size.x) * 0.01, depth: Float(track.size.y) * 0.01)
+        } else if track.id == "forest-picnic" {
+            makeLeaves(in: table)
         }
         #endif
     }
@@ -599,12 +604,20 @@ private final class SceneryMotion {
         for part in parts { part.entity.orientation = part.rest }
         for strand in strings { strand.entity.components.set(strand.levels[16]) }
         for layer in snow { layer.isEnabled = false }
+        for leaf in leaves { leaf.isEnabled = false }
     }
 
-    func update(dt: Double, paused: Bool, reduced: Bool, cockpit: Bool) {
+    func update(dt: Double, paused: Bool, reduced: Bool, eye: SIMD3<Float>?, subjects: [TMVector]) {
         guard !reduced, !lowPower else { reset(); return }
-        guard !paused, dt > 0, dt.isFinite else { return }
-        time += Float(min(dt, 0.1))
+        let cockpit = eye != nil
+        let moving = !paused && dt > 0 && dt.isFinite
+        if moving { time += Float(min(dt, 0.1)) }
+        // A camera switch while paused changes what could obscure the driver.
+        if !leaves.isEmpty, time > 0, moving || cockpit != leavesInCockpit {
+            leavesInCockpit = cockpit
+            updateLeaves(eye: eye, subjects: subjects)
+        }
+        guard moving else { return }
         let t = time
         let breezeA = sin(1.7 * t) + 0.32 * sin(3.43 * t)
         let breezeB = sin(1.7 * t + 1.12) + 0.32 * sin(3.43 * t + 0.7)
@@ -667,10 +680,12 @@ private final class SceneryMotion {
         }
         for (i, layer) in snow.enumerated() {
             let k = Float(i)
-            let phase = (t * (0.076 + 0.031 * k) + k / 3).truncatingRemainder(dividingBy: 1)
-            layer.position = [0.33 * sin(t * 0.74 + 2 * k), 5 - 10 * phase, 0.17 * sin(t * 0.87 + k)]
+            // Four units of descent at 0.76, 1.07 and 1.38 units per second.
+            let phase = (t * (0.76 + 0.31 * k) / 4 + k / 3).truncatingRemainder(dividingBy: 1)
+            let drift = 0.33 * sin(t * 0.74 + 2 * k) + 0.9 * (phase - 0.5)
+            layer.position = [drift, 5.85 - 4 * phase, 0.17 * sin(t * 0.87 + k)]
             // Fade each batch at its wrap so distant flakes never pop in unison.
-            let opacity = min(1, min(phase, 1 - phase) * 10) * 0.8
+            let opacity = min(1, min(phase, 1 - phase) * 10) * 0.9
             layer.components.set(OpacityComponent(opacity: opacity))
             if !layer.isEnabled { layer.isEnabled = true }
         }
@@ -683,25 +698,17 @@ private final class SceneryMotion {
             seed = 1664525 &* seed &+ 1013904223
             return Float(seed >> 8) / 16777216
         }
-        let material = UnlitMaterial(color: TMNativeColor(red: 0.91, green: 0.96, blue: 1, alpha: 1))
+        let ice = UnlitMaterial(color: nativeColor(0xB3D8FA))
+        let white = UnlitMaterial(color: .white)
         let faces: [UInt32] = [0, 2, 4, 1, 4, 2, 0, 4, 3, 1, 3, 4,
                                0, 5, 2, 1, 2, 5, 0, 3, 5, 1, 5, 3]
         for _ in 0..<3 {
-            var points: [SIMD3<Float>] = [], triangles: [UInt32] = []
-            // Keep the entire batch beyond the racing surface even at peak drift,
-            // so no flake can pass through the driver's eyes or cover a gate.
-            for i in 0..<64 {
-                let distance = 1.85 + random() * 2.15
-                let height = random() * 10
-                let center: SIMD3<Float>
-                if i.isMultiple(of: 2) {
-                    let x = i % 4 == 0 ? -distance : width + distance
-                    center = [x, height, -random() * depth]
-                } else {
-                    let z = i % 4 == 1 ? distance : -depth - distance
-                    center = [random() * (width + 8) - 4, height, z]
-                }
-                let radius = 0.013 + 0.018 * random()
+            var points: [SIMD3<Float>] = [], triangles: [UInt32] = [], shades: [UInt32] = []
+            // Spread flakes over the track. Even the lowest pass clears the
+            // driver's eye by 1.45 scene units, keeping the windshield clear.
+            for _ in 0..<64 {
+                let center: SIMD3<Float> = [random() * (width + 4) - 2, random() * 2, 2 - random() * (depth + 4)]
+                let radius = 0.028 + 0.024 * random()
                 let base = UInt32(points.count)
                 for axis in 0..<3 {
                     var offset = SIMD3<Float>.zero
@@ -710,17 +717,82 @@ private final class SceneryMotion {
                     points.append(center - offset)
                 }
                 for corner in faces { triangles.append(base + corner) }
+                shades += [0, 0, 1, 1, 0, 1, 1, 1]
             }
             var descriptor = MeshDescriptor(name: "Drifting snow")
             descriptor.positions = .init(points)
             descriptor.primitives = .triangles(triangles)
+            descriptor.materials = .perFace(shades)
             guard let mesh = try? MeshResource.generate(from: [descriptor]) else { continue }
-            let layer = ModelEntity(mesh: mesh, materials: [material])
+            let layer = ModelEntity(mesh: mesh, materials: [white, ice])
             layer.name = "Snow flurries"
             layer.isEnabled = false
             StudioLighting.disableShadows(in: layer)
             table.addChild(layer)
             snow.append(layer)
+        }
+    }
+
+    /// One shared folded blade and stem. The two sides catch the light as it turns.
+    private func makeLeaves(in table: Entity) {
+        let points: [SIMD3<Float>] = [
+            [-0.37, 0, 0], [-0.2, -0.04, 0.2], [0.14, -0.02, 0.16], [0.5, 0.04, 0],
+            [0.08, -0.03, -0.21], [-0.18, -0.05, -0.18], [-0.03, 0.05, 0],
+            [-0.5, -0.04, -0.016], [-0.5, -0.04, 0.016], [-0.31, 0, 0]
+        ]
+        var shape = MeshDescriptor(name: "Folded autumn leaf")
+        shape.positions = .init(points)
+        shape.primitives = .triangles([0,1,6, 1,2,6, 2,3,6, 3,4,6, 4,5,6, 5,0,6, 7,8,9])
+        guard let mesh = try? MeshResource.generate(from: [shape]) else { return }
+        let colors: [UInt32] = [0xFFB73D, 0xB94A17]
+        let paints = colors.map { color in
+            var paint = PhysicallyBasedMaterial()
+            paint.baseColor.tint = nativeColor(color)
+            paint.roughness = .init(floatLiteral: 0.9)
+            paint.faceCulling = .none
+            return paint
+        }
+        for i in 0..<(gustDepths.count * 6) {
+            let leaf = ModelEntity(mesh: mesh, materials: [paints[(i + i / gustDepths.count) % paints.count]])
+            leaf.name = "Autumn leaf"
+            leaf.isEnabled = false
+            StudioLighting.disableShadows(in: leaf)
+            table.addChild(leaf)
+            leaves.append(leaf)
+        }
+    }
+
+    private func updateLeaves(eye: SIMD3<Float>?, subjects: [TMVector]) {
+        // The Web renderer uses the same four gusts and 7.5-second cycle.
+        let cycle = time / 7.5
+        let t = 2 * Float.pi * cycle
+        let flow = cycle + 0.18 + 0.065 * sin(t) - 0.012 * sin(2 * t)
+        for (i, leaf) in leaves.enumerated() {
+            let band = i % gustDepths.count, slot = i / gustDepths.count
+            let phase = Float(i) * 2.4
+            let u = (flow + 0.25 * Float(band) + 0.031 * Float(slot)).truncatingRemainder(dividingBy: 1)
+            let x = -2 + 34 * u
+            let y = 1.66 + 0.61 * sin(3 * t + phase) + 0.28 * cos(5 * t - phase)
+            let z = -gustDepths[band] + 1.12 * sin(2 * t + phase) + 0.52 * cos(3 * t - phase)
+            let position = SIMD3<Float>(x, y, z)
+            var fade = min(1, min(u, 1 - u) / 0.06)
+            if let eye {
+                fade = min(fade, (simd_distance(eye, position) - 2) / 2)
+            } else {
+                // Clear both projected car silhouettes, including in a shared view.
+                let point = TMVector(x: Double(x * 100), y: Double(-z * 100))
+                let projected = RaceCameraFraming.projectedPosition(point, elevation: Double(y * 100), cameraElevation: 0)
+                for subject in subjects {
+                    fade = min(fade, (Float(subject.distance(to: projected)) - 65) / 55)
+                }
+            }
+            if leaf.isEnabled != (fade > 0) { leaf.isEnabled = fade > 0 }
+            guard fade > 0 else { continue }
+            let length = (0.30 + 0.05 * cos(phase)) * fade * fade * (3 - 2 * fade)
+            let yaw = simd_quatf(angle: 0.45 * sin(2 * t + phase), axis: [0, 1, 0])
+            let tilt = simd_quatf(angle: 0.34 * cos(3 * t + phase), axis: [0, 0, 1])
+            let roll = simd_quatf(angle: 4 * t + phase, axis: [1, 0, 0])
+            leaf.transform = Transform(scale: .init(repeating: length), rotation: yaw * tilt * roll, translation: position)
         }
     }
 }

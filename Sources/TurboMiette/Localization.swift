@@ -302,7 +302,9 @@ struct PauseGuide {
 /// Keep one on-demand reading for the gauge. A charged drift may remain
 /// armed briefly after the driver releases the brake to straighten out.
 struct TurboGaugeText {
+    static let help = "Relâche le turbo pour le recharger. La recharge double si tu roules vite et droit sans freiner, juste derrière un rival, sur un pont ou en plein saut. Freine en tournant, puis lâche le frein et redresse pour gagner jusqu’à 15 % de turbo."
     let label: String
+    let status: String
     let value: String
 
     static func driftCue(braking: Bool) -> String {
@@ -310,12 +312,14 @@ struct TurboGaugeText {
     }
 
     init(player: Int, duel: Bool, percent: Int, state: String, braking: Bool,
-         driftReady: Bool, translate: (String) -> String) {
+         driftReady: Bool, bonus: String?, translate: (String) -> String) {
         label = translate(duel ? "Réserve de turbo J\(player + 1)" : "Réserve de turbo")
+        status = translate(bonus ?? state)
         let action = driftReady ? Self.driftCue(braking: braking)
             : state == "Relâcher" ? "Relâche le turbo" : state
         let brake = braking && !driftReady ? ", " + translate("Frein") : ""
-        value = "\(percent) " + translate("pour cent") + ", " + translate(action) + brake
+        let cue = bonus == nil ? "" : status + ", "
+        value = "\(percent) " + translate("pour cent") + ", " + cue + translate(action) + brake
     }
 }
 

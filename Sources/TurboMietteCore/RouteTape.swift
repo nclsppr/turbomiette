@@ -45,7 +45,7 @@ public extension BreakfastTrack {
             if gaps.contains(where: { gap in
                 abs(point.x - gap.center.x) < gap.size.x / 2 + 5 && abs(point.y - gap.center.y) < gap.size.y / 2 + 5
             }) { return false }
-            if hazards.contains(where: { $0.contains(point, inset: -5) }) { return false }
+            if hazards.contains(where: { $0.boundsContain(point, inset: -5) }) { return false }
             if obstacles.contains(where: { obstacle in
                 let local = (point - obstacle.center).rotated(by: -obstacle.rotation)
                 return abs(local.x) < obstacle.size.x / 2 + 3 && abs(local.y) < obstacle.size.y / 2 + 3

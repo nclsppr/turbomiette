@@ -408,7 +408,7 @@ export async function makeRaceRenderer(canvas) {
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
-    // Freeze only after sceneryMotion has installed the snowfall mesh.
+    // Freeze only after sceneryMotion has installed the weather mesh.
     // During the race its instance buffer changes, its transform stays fixed.
     tightenTrackBounds(track,true);
     if (!software) {
@@ -487,7 +487,7 @@ export async function makeRaceRenderer(canvas) {
       if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
       updateCockpit(gauges, c, player, reduced, input.steering);
     }
-    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,driverView?perspective:overview);
+    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,driverView?perspective:overview,state.racers);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
     if (state.phase === 'roundOver' && current.nextTrack) {

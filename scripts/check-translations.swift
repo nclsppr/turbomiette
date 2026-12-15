@@ -82,6 +82,7 @@ struct CheckTranslations {
         struct Gauge: Decodable {
             let player, percent: Int
             let duel, braking, driftReady: Bool
+            let bonus: String?
             let language, state, label, value: String
         }
         let gauges: [Gauge]
@@ -179,7 +180,7 @@ struct CheckTranslations {
         }
         for item in fixtures.gauges {
             let gauge = TurboGaugeText(player: item.player, duel: item.duel, percent: item.percent, state: item.state,
-                                       braking: item.braking, driftReady: item.driftReady) {
+                                       braking: item.braking, driftReady: item.driftReady, bonus: item.bonus) {
                 item.language == "en" ? translations.english($0) : $0
             }
             precondition(gauge.label == item.label && gauge.value == item.value, gauge.label + " " + gauge.value)

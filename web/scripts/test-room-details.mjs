@@ -156,6 +156,26 @@ const kitchen=await unpack('kitchen-furniture',3,23380);
 const breakfast=engine.catalog.tracks.find(t=>t.id==='breakfast');
 const table=breakfast.size;
 const mm=1000/800;
+// Probe the shipped boards one millimetre either side of each edge.
+// The marks stand above the 4.8 mm deck and the tape lies below it.
+{
+  const data=await asset('models/tracks/breakfast.glb');
+  const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
+  scene.updateMatrixWorld();
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.1);
+  function raised(x,y) {
+    ray.ray.origin.set(x/125,.1,-y/125);
+    return ray.intersectObject(scene,true)[0]?.point.y*125>4.7;
+  }
+  for(const y of [210,890]) for(const side of [-1,1]) {
+    assert(raised(1410,y+59*side) && !raised(1410,y+61*side),'120 mm deck at '+y);
+    assert(raised(1420+149*side,y+30) && !raised(1420+151*side,y+30),'300 mm length at '+y);
+  }
+  for(const prop of breakfast.props.filter(p=>p.kind==='cereal')) {
+    assert(raised(prop.x*mm-6,prop.y*mm) && raised(prop.x*mm+6,prop.y*mm),
+      prop.id+' ring aligned with collision shape');
+  }
+}
 assert(kitchen.every(p=>p.x<0 || p.y<0 || p.x>table.x*mm || p.y>table.y*mm),
   'furniture must stay outside the tabletop');
 // Six crests, at the actual upright centres of the stock kitchen GLB.

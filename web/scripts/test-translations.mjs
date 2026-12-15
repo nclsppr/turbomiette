@@ -431,12 +431,17 @@ const gauges = [
   [0,true,74,'unavailable',true,true,'fr','Réserve de turbo J1','Relâche le frein','Relâche le frein'],
   [0,false,82,'ready',false,true,'fr','Réserve de turbo','Redresse','Redresse'],
   [0,false,82,'ready',false,true,'en','Turbo gauge','Straighten up','Straighten up'],
+  [0,false,18,'charging',false,false,'fr','Réserve de turbo','Aspiration ×2','Aspiration ×2, Recharge','drafting'],
+  [1,true,62,'ready',false,false,'en','P2 turbo gauge','Drafting ×2','Drafting ×2, Ready','drafting'],
+  [0,false,40,'ready',false,false,'en','Turbo gauge','Bridge ×2','Bridge ×2, Ready','bridge'],
+  [1,true,75,'ready',false,false,'fr','Réserve de turbo J2','Saut ×2','Saut ×2, Prêt','jump'],
   [0,false,51,'unavailable',false,false,'fr','Réserve de turbo','En attente','En attente']
-].map(([player,duel,percent,state,braking,driftReady,language,label,status,reading])=>{
-  const text=turboGaugeText(player,duel,percent,state,braking,driftReady,language);
+].map(([player,duel,percent,state,braking,driftReady,language,label,status,reading,bonus])=>{
+  const text=turboGaugeText(player,duel,percent,state,braking,driftReady,language,bonus);
   assert.deepEqual(text,{label,status,description:reading,value:percent+' %'});
   const value=percent+(language==='fr'?' pour cent, ':' percent, ')+reading;
   return {player,duel,percent,state:turboGaugeText(player,duel,percent,state,false,false,'fr').status,
+    bonus:bonus && turboGaugeText(player,duel,percent,state,false,false,'fr',bonus).status,
     braking,driftReady,language,label,value};
 });
 

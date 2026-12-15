@@ -200,10 +200,12 @@ dialog:has(.race-podium) #panel-actions {
 #boost-fill { display: block; height: 100%; background: var(--boost-color); transform-origin: left; }
 .boost-meter :is(meter,.boost-reward) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* The drift cue replaces the state in the same slot, including when both
-   players share a small screen. Keep it distinct without an animation. */
-#race .boost-meter.drifting :is(#boost-state,#boost-state-2) {
+/* Keep recharge cues in the existing slot when sharing a small screen. */
+#race .boost-meter:is(.drifting,.bonus) :is(#boost-state,#boost-state-2) {
   background: #79f6cc; color: var(--ink); border-radius: 4px;
+}
+#race .boost-meter.bonus :is(#boost-state,#boost-state-2) {
+  font-family: Barlow, Arial, sans-serif; font-size: 11px; text-transform: none; letter-spacing: 0;
 }
 #race:not([data-duel=true]) .boost-meter.drifting .boost-title { display: none; }
 #race:not([data-duel=true]) .boost-meter.drifting #boost-state { grid-column: 2/4; }
@@ -238,6 +240,16 @@ dialog:has(.race-podium) #panel-actions {
 /* Shared overview. J1 stays at the left edge and J2 at the right. */
 .player-hud { display: contents; }
 .player-hud .boost-meter { position: fixed; }
+.touch [data-input$=left]::before, .touch [data-input$=right]::before {
+  content: "";
+  display: block;
+  width: 15px;
+  height: 22px;
+  margin: auto;
+  background: currentColor;
+  clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%);
+}
+.touch [data-input$=left]::before { transform: scaleX(-1); }
 #touch-1 { flex: 1; }
 #race:not([data-duel=true]) [data-input=brake] { margin-left: auto; }
 #first-hud, #touch-1 { --seat: #62f5f2; }
@@ -306,7 +318,7 @@ dialog:has(.race-podium) #panel-actions {
   #race[data-duel=true] .boost-title { display: none; }
   /* Share the brake lamp's 22px height. Neither player's scale moves. */
   #race[data-duel=true] .boost-title.gained {
-    display: block; grid-area: 1 / 2; justify-self: center; align-self: start; line-height: 11px;
+    display: block; grid-area: 1 / 2; justify-self: center; align-self: start; font-size: 10px; line-height: 10px;
   }
   #race[data-duel=true] .boost-title.gained + span { grid-area: 1 / 2; align-self: end; line-height: 11px; }
   #race[data-duel=true] .boost-meter b { grid-column: 4; }

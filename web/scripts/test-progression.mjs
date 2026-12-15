@@ -93,10 +93,10 @@ memory.podium({id:'j2',owner:0,duel:true,previous:null},{mode:'houseCup',round:3
   results:[{id:'a',rank:4},{id:'b',rank:1}],racers:[{id:'a'},{id:'b'}]});
 assert.equal(memory.player(1).cups,1);
 assert.equal(memory.player(0).podiums,0);
-assert.deepEqual(parseChallenge('#defi=3.garage-workshop.lola.spicy.56789',engine.catalog),
+assert.deepEqual(parseChallenge('#defi=4.garage-workshop.lola.spicy.56789',engine.catalog),
   {driver:'lola',track:'garage-workshop',difficulty:'spicy',ms:56789});
-for(const rejected of ['2.garage-workshop.lola.spicy.56789','2.breakfast.lola.spicy.0',
-  '2.breakfast.lola.spicy.4444.extra','2.breakfast.nobody.spicy.45678','2.breakfast.lola.pro.45678']) {
+for(const rejected of ['3.garage-workshop.lola.spicy.56789','2.breakfast.lola.spicy.56789','3.breakfast.lola.spicy.0',
+  '3.breakfast.lola.spicy.4444.extra','3.breakfast.nobody.spicy.45678','3.breakfast.lola.pro.45678']) {
   assert.equal(parseChallenge('#defi='+rejected,engine.catalog),null);
 }
 console.log('6 chapters, 18 award slots, guest, titles, recovery, J2 and voluntary challenges passed.');

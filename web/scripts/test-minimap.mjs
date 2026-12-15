@@ -175,13 +175,13 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   }
 }
 assert.equal(visible.size,28,'28 of 36 legs can fit a full notch clear of the badges');
-// Drive straight into the kitchen gap. The 3D mark disappears before the
+// Steer off the rulers for a tenth of a second. The 3D mark disappears before the
 // fall ends, then returns on the supported surface with unchanged progress.
 for (const reduced of [false,true]) {
   engine.start({track:'breakfast',driver:'malia',mode:'timeTrial',seed:42});
   const phases=[];
   for (let tick=0;tick<170;tick++) {
-    const state=engine.step(.05,{},1.6,reduced), car=state.racers[0];
+    const state=engine.step(.05,{steering: tick===100 || tick===101 ? -1 : 0},1.6,reduced), car=state.racers[0];
     draw(state,true);
     const phase=car.falling ? (car.rescueMark?'drop':'wait') : car.rescueMark?'land':'drive';
     if (phase!==phases.at(-1)) phases.push(phase);

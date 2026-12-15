@@ -42,7 +42,7 @@ book.podium({id:'friend',owner:1},{...second,friendChallenge:true});
 assert.equal(book.snapshot(),pristine);
 assert.equal(parseFriendGhost('x'.repeat(maxGhostSize+1),catalog),null);
 for(const corrupt of [
-  g=>g.key=g.key.replace('.v3.','.v2.'), g=>g.identity='unexpected',
+  g=>g.key=g.key.replace('.v4.','.v3.'), g=>g.identity='unexpected',
   g=>g.frames[1].time=0, g=>g.frames[1].pose.position.x=1e40,
   g=>g.frames[1].pose.position.extra='unexpected', g=>g.frames[0].recovery=-1,
   g=>g.splits[2]=0, g=>g.finishTime=0

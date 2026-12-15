@@ -29,7 +29,9 @@ final class CupResumeTests: XCTestCase {
                 let second = engine.racers[1].position
                 let delta = second - first
                 XCTAssertEqual(delta.x * axis.x + delta.y * axis.y, 0, accuracy: 1e-6)
-                XCTAssertEqual(first.distance(to: second), 70, accuracy: 1e-6)
+                // In the kitchen each car starts in line with the centre of its own ruler.
+                let spacing = engine.track.id == "breakfast" ? 48.0 : 70.0
+                XCTAssertEqual(first.distance(to: second), spacing, accuracy: 1e-6, engine.track.id)
                 XCTAssertEqual(engine.roundNumber, round)
                 guard round < 3 else { continue }
                 driveToPodium(engine)
