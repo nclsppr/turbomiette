@@ -15,11 +15,12 @@ final class RacingVFX {
     private static let capacity = 72
     private struct Contact {
         let tints: (UInt32, UInt32)
-        let life: Double
+        var life: Double
         let rise, spread, flutter: Float
         let stretch: Float
         var size: SIMD3<Float>
         var lateral = SIMD2<Float>.zero
+        var climb: Float = 0
         var skips = false
 
         init(_ a: UInt32, _ b: UInt32, _ life: Double, _ rise: Float, _ spread: Float,
@@ -223,6 +224,26 @@ final class RacingVFX {
 
     private static let launchHeight: Float = 0.026
 
+    private static func rainbowDeck(_ p: SIMD3<Float>) -> Float {
+        let units = HouseholdScale.coreUnitsPerWorldUnit
+        let point = TMVector(x: Double(p.x), y: -Double(p.z)) * units
+        let descent = UnicornBedroomLayout.downhill, ascent = UnicornBedroomLayout.uphill
+        let deck: Float
+        if descent.contains(point) { deck = Float(descent.elevation(at: point) / units) }
+        else if ascent.contains(point) { deck = Float(ascent.elevation(at: point) / units) }
+        else { return 0 }
+        // Keep a chip below the side fascia under the ramp (BedroomArt).
+        return deck - p.y > 0.20 ? 0 : deck
+    }
+
+    /// The rearward spray travels up the incline even after the car has
+    /// levelled out. Fit the baseline once, using the full damped travel.
+    static func woodClimb(from wheel: SIMD3<Float>, velocity: SIMD3<Float>, life: Double) -> Float {
+        let travel = Float(life) * 0.68
+        let end = rainbowDeck(wheel + SIMD3(velocity.x, 0, velocity.z) * travel)
+        return max(0, (end + launchHeight - wheel.y) / travel)
+    }
+
     /// The centre of the chassis and a rear tire can be on different decks.
     /// Preserve the pose over jumps and ramps, lifting only buried origins.
     static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, trackID: String) -> Float {
@@ -233,7 +254,8 @@ final class RacingVFX {
         }
         if trackID == "unicorn-bedroom" {
             let rug = StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z)
-            return max(rug + launchHeight, wheel.y)
+            let support = kind == .wood ? max(rug, rainbowDeck(wheel)) : rug
+            return max(support + launchHeight, wheel.y)
         }
         return wheel.y
     }
@@ -283,6 +305,10 @@ final class RacingVFX {
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
             let velocity = yaw.act([-back, rise, side * spread])
+            contact.life *= 1 + 0.12 * Double(variance)
+            if kind == .wood && track.id == "unicorn-bedroom" {
+                contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life)
+            }
             emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
                  count: 1, limit: limit, contact: contact)
         }
@@ -303,7 +329,7 @@ final class RacingVFX {
                 let spin = Float(index + 1) * 2.399963
                 sparks[index].spin = spin
                 sparks[index].velocity = velocity
-                sparks[index].life = contact.life * (1 + 0.12 * Double(sin(spin)))
+                sparks[index].life = contact.life
             } else {
                 sparks[index].velocity = velocity + [cos(angle) * 0.65, Float(n % 3) * 0.12, sin(angle) * 0.65]
                 sparks[index].life = 0.5 + Double(n % 3) * 0.08
@@ -356,7 +382,8 @@ final class RacingVFX {
             let spin = sparks[index].spin
             let flutter = contact.flutter == 0 ? 0 : contact.flutter * arc * sin(spin + 8 * t)
             let v = sparks[index].velocity
-            var distance = age * (1 - 0.32 * t), height = v.y * arc
+            var distance = age * (1 - 0.32 * t)
+            var height = v.y * arc + distance * contact.climb
             if contact.skips {
                 let flight = Self.sandFlight(phase: t, rise: v.y)
                 distance = life * flight.travel

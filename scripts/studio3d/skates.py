@@ -47,6 +47,9 @@ cream = paint("Cream piping", 0xFBD891)
 knit = paint("Teal wool", 0x0CA6AD)
 teal = paint("Ocean wool", 0x046B88)
 mint = paint("Peppermint", 0x63E8CF)
+blush = paint("Rose felt", 0xFF8592)
+vanilla = paint("Vanilla plush", 0xFFF1D5)
+caramel = paint("Caramel plush", 0xDF8648)
 
 
 def oval(center, u, v, n, power=1):
@@ -135,7 +138,7 @@ def runner(part):
     part.loft([[Vector((x, y, z)) for x, z in path] for y in (.39, -.39)],
               lambda i, j: blade if not j else edge if j < 15 else steel, False)
     for x, w in [(-7.3, 2.6), (3.4, 1.85), (9.1, 1.8)]:
-        part.loft([oval(Vector((x, 0, z)), X*w*r, Y*b, 10, .55)
+        part.loft([oval(Vector((x, 0, z)), X*w*r, Y*b, 8, .55)
                    for z, r, b in [(1.08, 1.16, .43), (1.72, .9, .54), (2.12, .68, .57),
                                    (3.82, .67, .69), (4.53, 1, 1.4), (4.88, 1.07, 1.9)]],
                   lambda i, j: steel if i == 0 else blade)
@@ -158,7 +161,7 @@ BOOT = [(13, -11.2, 4.96, 5.85), (13.4, -11.55, 5.22, 6.22),
         (2.04, -11.24, 4.97, 20.46), (2.18, -11.37, 5.18, 22.56),
         (2.35, -11.5, 5.3, 23.55), (1.81, -10.78, 4.69, 24.44),
         (1.18, -10.3, 4.23, 24.27), (.69, -9.93, 3.95, 22.9),
-        (.57, -9.83, 3.77, 21.3), (.3, -9.43, 3.56, 14)]
+        (.57, -9.83, 3.77, 21.3)]
 
 
 def upper(row, angle):
@@ -237,9 +240,11 @@ def laces(part):
             p, n = at(i, side)
             u = n.cross(Y).normalized()
             v = n.cross(u)
-            part.loft([oval(p+n*h, u*r, v*r, 8) for h, r in
-                       [(-.17, .67), (.18, .67), (.33, .55), (.31, .36), (.1, .32)]],
-                      lambda j, k: brass if j < 3 else inside)
+            # The foot of each eyelet is sunk into the leather. A single
+            # bevel and recessed centre keep the gold rim at racing distance.
+            part.loft([oval(p+n*h, u*r, v*r, 7) for h, r in
+                       [(-.17, .67), (.28, .63), (.31, .36), (.1, .32)]],
+                      lambda j, k: brass if j < 2 else inside)
             if i == 15:
                 continue
             points = []
@@ -250,7 +255,7 @@ def laces(part):
                 end, n1 = at(i+1, f)
                 lift = .27 + (.60 if side == 1 else .13)*sin(pi*t)
                 points.append(start.lerp(end, t) + n0.lerp(n1, t)*lift)
-            part.rope(points, .254, melon if side == 1 else red)
+            part.rope(points, .254, melon if side == 1 else red, 5)
         part.rope([(1.28, side*3.25, 22.36), (2.37, side*2.15, 22.53),
                    (3.18, 0, 22.77), (3.35, side*2.18, 23.9),
                    (3.4, side*4.23, 24.52), (3.22, side*5, 24.2),
@@ -264,11 +269,89 @@ def laces(part):
     part.rope([(3.4, -.6, 22.51), (3.4, .6, 22.51)], .8, melon, 9)
 
 
-def skate(name, x, y, angle):
+def bunny(part, sleepy):
+    """A plush tucked inside the rolled cuff, with its paws resting over it."""
+    fur = caramel if sleepy else vanilla
+    wool, trim = (knit, mint) if sleepy else (ruby, melon)
+    ankle = Vector((-4.55, 0, 0))
+    center = ankle + Z*(29.8 if sleepy else 30.5)
+    turn = Matrix.Rotation(radians(-13 if sleepy else 6), 3, X) @ Matrix.Rotation(
+        radians(4 if sleepy else -9), 3, Y)
+
+    def face(x, y, z):
+        return center + turn @ Vector((x, y, z))
+
+    def bead(p, u, v, w, color, n=8):
+        part.loft([[p-w], oval(p-w*.65, u*.76, v*.76, n), oval(p, u, v, n),
+                   oval(p+w*.65, u*.76, v*.76, n), [p+w]], color)
+
+    # The lower end stays inside the boot. The folded scarf widens only
+    # above the shearling, continuing the colours of the knitted accessories.
+    part.loft([oval(ankle+Z*h, X*a, Y*b, 12) for h, a, b in
+               [(21.25,3.4,3.1), (25.1,4.1,3.65), (26.8,3.8,3.4), (28,3.1,2.8)]], fur)
+    part.loft([oval(ankle+Z*h, X*r, Y*(r*.92), 14) for h, r in
+               [(25.3,3.8), (25.6,4.47), (26,4.58), (26.3,4.56), (27.45,4.2)]],
+              lambda i, j: trim if i == 2 else wool)
+    # A miniature version of the star stamped into the leather toe.
+    star = ankle+Vector((4.48,0,26.57))
+    rays = [(Y*cos(k*pi/4)+(Z-X*.26)*sin(k*pi/4))*(.32 if k%2 else .94)
+            for k in range(8)]
+    part.loft([[star+p for p in rays], [star+X*.24]], snow, False)
+    a, b, c = (turn @ axis for axis in (X,Y,Z))
+    part.loft([[face(0,0,-3.82)]]+
+              [oval(face(0,0,z), a*d, b*w, 18) for z, d, w in
+               [(-3.35,2.2,2.7), (-2.35,3.53,4.29), (-.9,4.12,4.95),
+                (.6,4,4.79), (2.19,3.38,4.06), (3.39,2.09,2.61)]]+
+              [[face(0,0,3.92)]], fur)
+    for side in (-1, 1):
+        # Shift the top rings outwards to bend one ear. Pink panels are
+        # part of the shell so they cannot float above the ear at grazing angles.
+        bend = 2.45 if sleepy and side == 1 else .6
+        rings = []
+        for t, r in [(0,1.03), (.19,1.41), (.6,1.57), (.86,1.2), (.99,.61)]:
+            along = (b*(7.1-bend)-c*(side*(1+2*bend*t))).normalized()
+            p = face(-.6+.65*t*t,side*(1.72+t+bend*t*t),2.6+t*(7.1-bend))
+            rings.append(oval(p,a*(r*.64),along*r,10))
+        rings.append([p+a.cross(along)*.19])
+        part.loft(rings,lambda i,j: blush if 1 <= i <= 2 and j in (0,9) else fur)
+
+        # Stitched eyelids on the sleeping toy, shiny buttons on its neighbour.
+        y = side*2.04
+        if sleepy:
+            part.rope([face(3.76-side*t*.44, y+t, .19+.73*t*t)
+                       for t in (-.72,-.36,0,.36,.72)], .17, inside, 4)
+        else:
+            eye = face(3.64,y,.46)
+            bead(eye,b*.57,c*.73,a*.46,inside,10)
+            bead(eye+a*.4-b*.13+c*.23,b*.19,c*.19,a*.14,leather,5)
+        bead(face(3.26,side*2.99,-.87),b*.78-a*(side*.49),c*.41,a*.23,blush)
+        bead(face(3.93,side*.67,-1.13),b*1.03,c*.88,a*.54,leather)
+        part.rope([face(4.46,0,-1.07),face(4.5,.38*side,-1.37),
+                   face(4.45,.8*side,-1.18)],.095,suede,4)
+
+        if not sleepy and side == -1:
+            # Raised paw and pink pad, turned out towards the course.
+            arm = [oval(ankle+Vector(p), X*r, Y*r, 10) for p,r in
+                   [((1,-2.2,25.6),1.25), ((1.9,-4.7,26.4),1.52),
+                    ((2.1,-6,28.39),1.59), ((2.1,-6.23,29.6),1.16)]]
+            part.loft(arm+[[ankle+Vector((2.1,-6.23,30.04))]],fur)
+            pad = ankle+Vector((3.66,-6.08,28.43))
+            bead(pad,Y*.67,Z*.61,X*.25,blush)
+            for i in (-1,0,1):
+                bead(pad+Vector((-.25,i*.57,1.05-.18*abs(i))),
+                     Y*.21,Z*.26,X*.19,blush,4)
+        else:
+            bead(ankle+Vector((4.63,side*2.85,25.49)),X*2.32,Y*1.39,Z*1.52,fur,10)
+    bead(face(4.47,0,-.61),b*.58,c*.39,a*.37,suede,10)
+    part.rope([face(4.54,0,-.81),face(4.46,0,-1.1)],.095,suede,4)
+
+
+def skate(name, x, y, angle, sleepy):
     part = Piece(name, (x, y, 0), angle)
     runner(part)
     leatherwork(part)
     laces(part)
+    bunny(part, sleepy)
     return part.close()
 
 
@@ -348,8 +431,8 @@ def mitten(name, x, y, angle, side):
 
 
 def build():
-    counts = [skate("Front skate", -12.4, -7.24, -23),
-              skate("Rear skate", -7.4, 7.56, -34),
+    counts = [skate("Front skate", -12.4, -7.24, -23, sleepy=False),
+              skate("Rear skate", -7.4, 7.56, -34, sleepy=True),
               scarf(), mitten("Left mitten", 10.69, -1.32, -12, -1),
               mitten("Right mitten", 21.34, .54, 15, 1)]
     points = [p.co for ob in bpy.context.scene.objects for p in ob.data.vertices]

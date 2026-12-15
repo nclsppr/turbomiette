@@ -66,17 +66,28 @@ export function controlsPanel(onChange) {
   const heading=document.createElement('summary');
   heading.textContent='Personnaliser les commandes';
   const note=document.createElement('p');
-  note.textContent='Sélectionne une touche puis appuie sur la nouvelle. Échap annule. Les touches C et P sont réservées.';
+  const instructions='Sélectionne une touche puis appuie sur la nouvelle. Échap annule. Les touches C et P sont réservées.';
+  note.textContent=instructions;
   note.setAttribute('role','status');
   box.append(heading,note);
-  let listening;
+  let listening, pendingShift;
   const keys=[];
   function refresh() {
     keys.forEach((b,i)=>{
       b.textContent=label(shortcuts[i]);b.setAttribute('aria-pressed','false');
       b.setAttribute('aria-label','J'+(i<4?1:2)+' · '+names[i%4]+' · '+b.textContent);
     });
-    listening=null;
+    listening=pendingShift=null;
+  }
+  function announce(button,message) {
+    note.textContent=message;
+    // Text wrapping can move the focused key outside a short dialog.
+    if(document.activeElement===button)button.scrollIntoView({block:'nearest'});
+  }
+  function cancel(button) {
+    if(listening!==button)return;
+    refresh();
+    announce(button,instructions);
   }
   for(const [i,pad] of pads.entries()) {
     const group=document.createElement('fieldset');
@@ -86,20 +97,37 @@ export function controlsPanel(onChange) {
       const index=keys.length;
       const wrap=document.createElement('div');wrap.append(name);
       const b=document.createElement('button');b.type='button';
-      b.onclick=()=>{refresh();listening=b;b.setAttribute('aria-pressed','true');b.textContent='…';b.focus();};
-      b.onblur=refresh;
-      b.onkeydown=event=>{
-        if(listening!==b || event.repeat)return;
-        event.preventDefault();event.stopPropagation();
-        const code=event.code;
-        if(code==='Escape'){refresh();return;}
-        if(!usable(code)||event.ctrlKey||event.metaKey||event.altKey) {
-          note.textContent='Touche indisponible. Choisis une lettre, un chiffre, une flèche, Maj ou Espace.';return;
-        }
+      function assign(code) {
         const other=shortcuts.indexOf(code);
         if(other>=0)shortcuts[other]=shortcuts[index];
         shortcuts[index]=code;save();refresh();onChange();
-        note.textContent=other>=0 && other!==index?'Touches interverties.':'Commande modifiée.';
+        announce(b,other>=0 && other!==index?'Touches interverties.':'Commande modifiée.');
+      }
+      b.onclick=()=>{
+        if(listening===b)return cancel(b);
+        b.focus();
+        listening=b;b.setAttribute('aria-pressed','true');b.textContent='…';
+        announce(b,'Appuie sur la nouvelle touche. Échap ou ○/B pour annuler.');
+      };
+      b.onblur=()=>cancel(b);
+      b.onkeydown=event=>{
+        if(listening!==b)return;
+        if(event.key==='Tab')return cancel(b);
+        event.preventDefault();event.stopPropagation();
+        if(event.repeat)return;
+        const code=event.code;
+        pendingShift=null;
+        if(event.key==='Escape')return cancel(b);
+        if(!usable(code)||event.ctrlKey||event.metaKey||event.altKey) {
+          announce(b,'Touche indisponible. Choisis une lettre, un chiffre, une flèche, Maj ou Espace.');return;
+        }
+        // Shift is itself a valid shortcut. Wait for release so Shift+Tab
+        // can move backwards without changing either player's bindings.
+        if(event.key==='Shift')pendingShift=code;
+        else assign(code);
+      };
+      b.onkeyup=event=>{
+        if(listening===b && pendingShift===event.code)assign(event.code);
       };
       keys.push(b);wrap.append(b);grid.append(wrap);
     }

@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
-import {makeTireContact,placeTireContact} from '../src/tire-contact.js';
+import {bedroomRampHeight,makeTireContact,placeTireContact} from '../src/tire-contact.js';
 import {makeTirePrints} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
 
@@ -45,6 +45,8 @@ const engine=await createEngine(await readFile(new URL('../public/runtime/race.w
   for(const track of ['forest-picnic','christmas-garden']) assert.equal(clearance(0,0,0,0,track),.018);
   assert(Math.abs(clearance(980,1520,3.75,.6)-.009)<1e-8);
   assert(one.material.opacity<1 && two.material.opacity===1,'a jump fades only its own contact');
+  assert.equal(bedroomRampHeight(14,15.2,.026),0,'a chip under the ramp stays below it');
+  assert(Math.abs(bedroomRampHeight(14,15.2,2)-2)<1e-8);
 }
 const required={
   breakfast:['table','ruler','coffee','jam','toast'],
@@ -341,11 +343,29 @@ for (const [track,probes,inks] of [
   }
   const floor=[...supports], tint=new Color();
   const ceiling=Math.max(...floor.map(mesh=>new Box3().setFromObject(mesh).max.y));
+  // Pick the six coloured strips on each rainbow ramp halfway up the
+  // actual model. The rear wheels can still be on the slope after the
+  // car's centre reaches the parquet, and chips fly back up the incline.
+  const ramps=[];
+  if(track==='unicorn-bedroom') {
+    for(const descent of [true,false]) {
+      const strips=new Set();
+      for(let i=0;i<6;i++) {
+        const side=(i-2.5)*.24;
+        ray.ray.origin.set(descent?14:3.2+side,2.06,descent?-15.2+side:-8);
+        const [hit]=ray.intersectObject(glb.scene,true);
+        assert(hit && Math.abs(hit.point.y-2)<.001);
+        strips.add(hit.object);
+      }
+      ramps.push([...strips]);
+    }
+  }
   for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({track,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris'), m=trail.instanceMatrix.array;
     let checked=0, takeoffs=0, previous;
+    const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
@@ -367,8 +387,19 @@ for (const [track,probes,inks] of [
       frame(race,{},1/hz,640,false,false,light);
       for (let i=0;i<trail.count;i++) {
         trail.getColorAt(i,tint);
-        if (!inks.includes(tint.getHex())) continue;
         const j=16*i, bottom=m[j+13]-Math.hypot(m[j+1],m[j+5],m[j+9]);
+        if(ramps.length && [0xd89a54,0xffdaa1].includes(tint.getHex())) {
+          ray.ray.origin.set(m[j+12],4.2,m[j+14]);
+          ray.far=4.21;
+          for(const [r,strips] of ramps.entries()) {
+            const [hit]=ray.intersectObjects(strips,false);
+            if(!hit) continue;
+            crossings[r]++;
+            assert(bottom>=hit.point.y,'wood chip buried on ramp '+r+' at '+hz+' Hz, frame '+n);
+          }
+          ray.far=.12;
+        }
+        if (!inks.includes(tint.getHex())) continue;
         if (bottom>ceiling && checked>=10) continue;
         ray.ray.origin.set(m[j+12],.12,m[j+14]);
         const [hit]=ray.intersectObjects(floor,false);
@@ -378,10 +409,11 @@ for (const [track,probes,inks] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast')assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
   }
 }
-console.log('Split axles and raised ruler and rug contacts on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 60 and 120 Hz OK');
 
 // A low, fixed-frequency display and a high-refresh panel should leave the
 // same marks on the ground. Read the submitted vertices, not a trail counter.

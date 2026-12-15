@@ -28,6 +28,16 @@ export function rugContactLift(x,north) {
   return rug>0 ? .025+.029*Math.sqrt(rug) : 0;
 }
 
+// The two 1.30 m rainbow ramps in UnicornBedroomLayout, in scene units.
+// Each falls four units over 10.4. Only the 1.44-wide deck supports chips.
+export function bedroomRampHeight(x,north,y) {
+  let deck=0;
+  if(x>=8.8 && x<=19.2 && Math.abs(north-15.2)<=.72)deck=(19.2-x)/2.6;
+  else if(north>=2.8 && north<=13.2 && Math.abs(x-3.2)<=.72)deck=(north-2.8)/2.6;
+  // Chips below the 0.20-high side fascia stay under the ramp.
+  return deck-y>.20 ? 0 : deck;
+}
+
 export function placeTireContact(contact,racer,track) {
   const x=racer.x/100, north=racer.y/100;
   // RaceBridge includes the vertical jump in the model height. A jump at

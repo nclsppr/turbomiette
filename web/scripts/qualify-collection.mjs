@@ -280,6 +280,39 @@ try {
   await page.locator('#help').focus();
   await pressPad(0);
   await padFocus('.bindings summary');
+  // A player may start editing with the controller and then use a
+  // keyboard. Back cancels the edit first and leaves the same key focused.
+  await pressPad(0);
+  await pressPad(13);
+  const editKeys=page.locator('.bindings .key-grid button');
+  const shortcuts=await editKeys.allTextContents();
+  const keyInView=async()=>{
+    await padFocus('.bindings .key-grid button:focus');
+    assert.ok(await editKeys.first().evaluate(el=>{
+      const dialog=el.closest('dialog').getBoundingClientRect(), control=el.getBoundingClientRect();
+      return el===document.activeElement && control.top>=dialog.top+10 && control.bottom<=dialog.bottom-10;
+    }),'the key and its outline must fit inside the help dialog');
+  };
+  await pressPad(0);
+  assert.equal(await editKeys.first().getAttribute('aria-pressed'),'true');
+  await pressPad(1);
+  assert.ok(await page.locator('#panel').isVisible(),'Back during key capture should not close help');
+  await keyInView();
+  assert.deepEqual(await editKeys.allTextContents(),shortcuts);
+  await pressPad(0);
+  await keyInView();
+  await page.keyboard.press('KeyC');
+  assert.match(await page.locator('.bindings [role=status]').textContent(),/indisponible/);
+  await page.keyboard.press('Tab');
+  assert.ok(await editKeys.nth(1).evaluate(el=>el===document.activeElement),'Tab leaves key capture');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab');
+  await keyInView();
+  assert.deepEqual(await editKeys.allTextContents(),shortcuts,'Shift+Tab must not bind Shift');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await keyInView();
+  assert.equal(await editKeys.first().getAttribute('aria-pressed'),'false');
   await pressPad(1);
   await padFocus('#help');
   // A focused element can be in the viewport but clipped by the dialog itself.
@@ -617,6 +650,10 @@ try {
   assert.ok(await page.locator('#coach').isHidden());
   await page.locator('#help').click();
   await page.locator('.bindings summary').click();
+  // A standalone Shift remains available as a driving shortcut.
+  await left.click();
+  await page.keyboard.press('ShiftRight');
+  assert.equal(await left.textContent(),'Maj droite');
   await page.locator('.bindings > button').click();
   assert.equal(await left.textContent(),'←');
 

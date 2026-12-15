@@ -69,6 +69,7 @@ try {
   await page.click('#help');
   await page.click('.bindings summary');
   await page.locator('.key-grid button').nth(4).click();
+  assert.match(await page.textContent('.bindings [role=status]'),/Press the new key/);
   await page.keyboard.press('Space');
   const swaps=page.locator('.bindings input[type=checkbox]');
   await swaps.first().check();
