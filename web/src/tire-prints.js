@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, MeshBasicMaterial, SRGBColorSpace, StreamDrawUsage } from 'three/webgpu';
+  InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute,
+  Mesh, MeshBasicNodeMaterial, SRGBColorSpace, StreamDrawUsage } from 'three/webgpu';
+import { attribute, positionLocal, select, texture, uv, varying, vec2, vec3 } from 'three/tsl';
 
 // The soft outline, tread blocks and pale ridges share a single mipmapped
 // 64 x 32 texture. Only a duel with two different moulds needs two tiles.
@@ -80,7 +82,7 @@ function roll(wheel,x,z,heading,dt) {
 // skipped a frame, reusing the range after the backend clears its list.
 function upload(attribute,range,first,end) {
   if(first>=end)return;
-  const stride=4*attribute.itemSize;
+  const stride=attribute.stride ?? attribute.itemSize;
   let start=first*stride, stop=end*stride;
   if(attribute.updateRanges.length) {
     start=Math.min(start,range.start);
@@ -100,27 +102,39 @@ export function makeTirePrints(scene,state) {
   if(state.duel && pattern(state.racers[1])!==patterns[0])patterns.push(pattern(state.racers[1]));
   const split=patterns.length===2;
   const wheels=Array.from({length:state.duel?4:2},()=>wheelTrail(state.duel?12:24));
-  const geometry=new BufferGeometry(), indices=[], uv=[];
-  const xyz=new BufferAttribute(new Float32Array(capacity*12),3).setUsage(StreamDrawUsage);
-  const rgba=new BufferAttribute(new Uint8Array(capacity*16).fill(255),4,true).setUsage(StreamDrawUsage);
-  const positions={start:0,count:0}, colors={start:0,count:0}, tiles={start:0,count:0};
-  // Initially all slots point to the last player. The split follows the
-  // first player's live marks, even when just one rear tyre hits ice.
-  let boundary=0;
-  const u=split?.5:0;
-  for(let i=0;i<capacity*4;i+=4) {
-    indices.push(i,i+3,i+1,i+1,i+3,i+2);
-    uv.push(u,0,1,0,1,1,u,1);
+  // The same two triangles serve all tires. Keep all four corners in
+  // Float32 to preserve the exact contact patch even far from the origin.
+  // The constant height, white tint and base UVs need no per-mark upload.
+  const geometry=new BufferGeometry(), width=split?.5:1;
+  geometry.setIndex([0,3,1,1,3,2]);
+  geometry.setAttribute('position',new BufferAttribute(new Float32Array([
+    0,.004,0, 1,.004,0, 1,.004,1, 0,.004,1
+  ]),3));
+  geometry.setAttribute('uv',new BufferAttribute(new Float32Array([0,0,width,0,width,1,0,1]),2));
+  const corners=new InstancedInterleavedBuffer(new Float32Array(capacity*8),8).setUsage(StreamDrawUsage);
+  const style=new InstancedBufferAttribute(new Uint8Array(capacity*4).fill(255),4,true).setUsage(StreamDrawUsage);
+  const positions={start:0,count:0}, colors={start:0,count:0};
+  const near=new InterleavedBufferAttribute(corners,4,0), far=new InterleavedBufferAttribute(corners,4,4);
+  geometry.setAttribute('treadNear',near);
+  geometry.setAttribute('treadFar',far);
+  geometry.setAttribute('treadStyle',style);
+  const material=new MeshBasicNodeMaterial({
+    map:tread(deep,rim,patterns),transparent:true,depthWrite:false,toneMapped:false
+  });
+  const edge=select(positionLocal.z.greaterThan(0),attribute('treadFar','vec4'),attribute('treadNear','vec4'));
+  const point=select(positionLocal.x.greaterThan(0),edge.zw,edge.xy);
+  material.positionNode=vec3(point.x,positionLocal.y,point.y);
+  // RGBA8 aligns both backends. Store the tile selector alongside opacity,
+  // so repacking a player's trail never needs a separate UV update.
+  const tint=attribute('treadStyle','vec4');
+  if(split) {
+    // Shift before interpolation, as with two full sets of vertex UVs.
+    const tileUV=varying(uv().add(vec2(tint.x.mul(.5),0)));
+    material.colorNode=texture(material.map,tileUV);
   }
-  geometry.setIndex(indices);
-  geometry.setAttribute('position',xyz);
-  geometry.setAttribute('color',rgba);
-  const coords=new BufferAttribute(new Float32Array(uv),2);
-  if(split)coords.setUsage(StreamDrawUsage);
-  geometry.setAttribute('uv',coords);
-  const mesh=new Mesh(geometry,new MeshBasicMaterial({
-    map:tread(deep,rim,patterns),vertexColors:true,transparent:true,depthWrite:false,toneMapped:false
-  }));
+  material.opacityNode=tint.w;
+  const mesh=new Mesh(geometry,material);
+  mesh.count=0;
   mesh.name='Tire prints';
   mesh.frustumCulled=false;
   mesh.matrixAutoUpdate=false;
@@ -131,17 +145,15 @@ export function makeTirePrints(scene,state) {
   function place(mark,index) {
     // The opaque ribbon, cards and gate stripes stay above the marks.
     const {x,z,c,s}=mark, f=.085*c, g=.085*s, r=.045*s, q=.045*c;
-    xyz.setXYZ(index,x-f-r,.004,z+g-q);
-    xyz.setXYZ(index+1,x+f-r,.004,z-g-q);
-    xyz.setXYZ(index+2,x+f+r,.004,z-g+q);
-    xyz.setXYZ(index+3,x-f+r,.004,z+g+q);
+    near.setXYZW(index,x-f-r,z+g-q,x+f-r,z-g-q);
+    far.setXYZW(index,x-f+r,z+g+q,x+f+r,z-g+q);
   }
   let round=state.round;
   return (state,dt,hide,low)=>{
     if(hide || round!==state.round || state.phase!=='racing') {
       round=state.round;
       for(const wheel of wheels)wheel.count=wheel.remaining=0;
-      geometry.setDrawRange(0,0);
+      mesh.count=0;
       mesh.visible=false;
       return;
     }
@@ -176,34 +188,26 @@ export function makeTirePrints(scene,state) {
       // A gap resets spacing, not the fade. Old prints must not darken
       // when the tire touches down again or the trail budget grows.
       const fraction=(wheel.remaining || spacing)/spacing;
+      const tile=split && i<2 ? 0 : 255;
       for(let j=1;j<=wheel.count;j++) {
         const mark=pool[(wheel.next+pool.length-j)%pool.length];
-        if(moved)place(mark,4*marks);
+        if(moved)place(mark,marks);
         // Ease out the oldest prints before wrapping, even in a fast duel.
         mark.fade=Math.min(mark.fade,(limit-j+fraction)/4);
         const opacity=(1-(mark.age/life)**2)*mark.fade;
-        const alpha=Math.round(opacity*255), k=marks*16+3;
-        if(rgba.array[k]!==alpha) {
-          for(let a=k;a<k+16;a+=4)rgba.array[a]=alpha;
+        const alpha=Math.round(opacity*255), k=marks*4;
+        if(style.array[k+3]!==alpha || style.array[k]!==tile) {
+          style.array[k]=tile;
+          style.array[k+3]=alpha;
           firstColor=Math.min(firstColor,marks);
           endColor=marks+1;
         }
         marks++;
       }
     }
-    if(split) {
-      const next=wheels[0].count+wheels[1].count;
-      const start=Math.min(next,boundary), end=Math.max(next,boundary);
-      const u=next>boundary?0:.5;
-      for(let i=4*start;i<4*end;i+=4) {
-        coords.setX(i,u);coords.setX(i+1,u+.5);coords.setX(i+2,u+.5);coords.setX(i+3,u);
-      }
-      upload(coords,tiles,start,end);
-      boundary=next;
-    }
     mesh.visible=marks>0;
-    upload(xyz,positions,firstPos,endPos);
-    upload(rgba,colors,firstColor,endColor);
-    geometry.setDrawRange(0,marks*6);
+    upload(corners,positions,firstPos,endPos);
+    upload(style,colors,firstColor,endColor);
+    mesh.count=marks;
   };
 }
