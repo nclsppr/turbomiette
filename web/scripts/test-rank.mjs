@@ -66,16 +66,21 @@ function checkRace(config) {
 }
 for (const seed of [42, 1]) checkRace({ driver: 'lola', secondDriver: 'lola', seed });
 
-// A particular grid no longer guarantees the same winner. Exercise real
-// arrivals until J2 beats J1 for silver and check every frame on the way.
+checkRace({ track: 'forest-picnic', driver: 'papi', secondDriver: 'malia', difficulty: 'espresso', seed: 7 });
+
+// Test the exact comparison directly. Changing opponents can move the two
+// people off the podium, but the banner must still ignore the winning AI.
+const racerIDs = ['papi', 'malia', 'rita', 'bob'];
+const racers = [3, 2, 1, 4].map((rank, i) => ({
+  id: racerIDs[i], playerIndex: i < 2 ? i : null, rank, finished: true
+}));
+const results = racers.map(({ id, rank }) => ({ id, rank, finishTime: 50 + rank / 2 }))
+  .sort((a, b) => a.rank - b.rank);
+const podium = { phase: 'finishing', duel: true, rank: 3, racerIDs, racers, results };
+checkRanks(podium);
+assert.equal(finishWatch(podium, 'fr').badge, 'J2 devant J1 · 0,50 s');
+
 const grids = Array.from({ length: 10 }, (_, i) => i + 1);
-assert.ok(grids.some(seed => engine.catalog.tracks.some(({id: track}) => {
-  const race = checkRace({ track, driver: 'papi', secondDriver: 'malia', difficulty: 'espresso', seed });
-  if (race.racers[0].rank !== 3 || race.racers[1].rank !== 2) return false;
-  assert.equal(duelGap(race, 'fr').order, 'J2 devant J1');
-  console.log('Silver and bronze for the two local drivers', track, seed);
-  return true;
-})), 'AI won, banner compares the two humans');
 assert.ok(grids.some(seed => {
   const race = checkRace({ track: 'garage-workshop', driver: 'prune', seed });
   return race.results.some(r => r.isDNF);
