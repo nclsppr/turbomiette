@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {inflateSync} from 'node:zlib';
 import * as T from 'three/webgpu';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
 import {courseArt, loadGateArt} from '../src/course-art.js';
+import {lighting} from '../src/light-rig.js';
+import {compactPrimitives, simplifyModel} from '../src/studio-models.js';
 
 const asset = path=>readFile(new URL('../public/'+path,import.meta.url));
 
@@ -179,6 +183,51 @@ for (const track of engine.catalog.tracks) checkTransforms(track,track,true);
 // top face in each section, so the finish also reads without its text plate.
 const yellow=0xfff035, charcoal=0x323441;
 assert.ok(contrast(new T.Color(yellow),new T.Color(charcoal))>=9);
+// Use the packed indoor rails, including the tilted bed, the mirrored
+// garage and the kitchen's instanced sign bracket. Neither the exporter
+// nor a quality change should colour gate 1 or split the finish batch.
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+loader.register(()=>({name:'skipImages',loadTexture:async()=>new T.Texture()}));
+for (const track of engine.catalog.tracks.filter(t=>!lighting[t.id].outdoor)) {
+  const bytes=await asset('models/tracks/'+track.id+'.glb');
+  for (const light of [true,false]) {
+    const {scene:model}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+    compactPrimitives(await simplifyModel(model,light));
+    const rails=[];
+    model.traverse(node=>{
+      if (node.isMesh && !node.material.map && node.material.color.getHex()===yellow) rails.push(node);
+    });
+    const budget=()=>rails.map(node=>[node.count,node.geometry.index.count,node.geometry.attributes.position.count]);
+    const before=budget();
+    courseArt(new T.Scene(),model,track,track,lighting[track.id],light);
+    model.updateMatrixWorld(true);
+    assert.deepEqual(budget(),before);
+    const prints=rails.filter(node=>node.material.map);
+    assert.equal(prints.length,1,track.id+' one striped rail');
+    const map=prints[0].material.map;
+    assert.equal(map.colorSpace,T.SRGBColorSpace);
+    assert.equal(map.image.data.length,64);
+    for (const i of [0,3]) {
+      const gate=track.gateGeometry[i];
+      for (let section=0;section<24;section++) {
+        const t=((section+.5)/12-1)*gate.width/200;
+        const top=new T.Vector3(gate.x/100+t*gate.dy,gate.z/100+3,-gate.y/100+t*gate.dx);
+        const [hit]=new T.Raycaster(top,new T.Vector3(0,-1,0)).intersectObjects(rails,false);
+        assert.ok(hit && Math.abs(hit.point.y-gate.z/100-.845)<.01,track.id+' rail');
+        if (i===0) {
+          assert.equal(hit.object.material.map,null);
+          assert.equal(hit.object.material.color.getHex(),yellow);
+        } else {
+          assert.equal(hit.object.material.map,map);
+          const x=Math.floor(map.transformUv(hit.uv).x*map.image.width);
+          const rgb=Buffer.from(map.image.data.buffer).readUIntBE(x*4,3);
+          assert.equal(rgb,[1,2].includes(section%4)?charcoal:yellow,track.id+' section '+section);
+        }
+      }
+    }
+  }
+}
+
 for (const stage of engine.catalog.season.stages) {
   engine.start({mode:'special',specialStageID:stage.id,seed:42});
   const circuit=engine.step(0).seasonTrack;

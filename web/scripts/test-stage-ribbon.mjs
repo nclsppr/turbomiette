@@ -118,7 +118,7 @@ function checkClassicArt(model, track, profile, light) {
   });
   courseArt(scene,copy,track,track,profile,light);
   assert.equal(scene.getObjectByName('Stage ribbon and cards'),undefined);
-  let indices = 0, meshes = 0, paperCount = 0;
+  let indices = 0, meshes = 0, paperCount = 0, finishRails = 0;
   assert.equal(track.cardMoves.length, track.id === 'breakfast' ? 0 : track.id === 'sandbox-square' ? 2 : 1);
   const shifts = track.cardMoves.map(() => new Set());
   copy.traverse(node => {
@@ -126,6 +126,17 @@ function checkClassicArt(model, track, profile, light) {
     if (!node.isMesh) return;
     meshes++;
     const [geometry,material,ink] = before.get(node);
+    assert.equal(material.color.getHex(),ink,'keep the cached GLB and shared inks intact');
+    if (!material.map && node.material.map?.isDataTexture) {
+      finishRails++;
+      assert.equal(ink,0xfff035);
+      assert.equal(geometry.attributes.uv,undefined,'leave shared blocks unpainted');
+      assert.equal(node.geometry.attributes.uv.count,geometry.attributes.position.count);
+      assert.deepEqual(node.geometry.index.array,geometry.index.array);
+      assert.deepEqual(node.geometry.attributes.position.array,geometry.attributes.position.array);
+      assert.deepEqual(node.geometry.attributes.normal.array,geometry.attributes.normal.array);
+      return;
+    }
     if (!cardLayers.has(node)) assert.equal(node.geometry,geometry);
     else {
       checkCardLayout(geometry, node.geometry, track.id);
@@ -147,12 +158,12 @@ function checkClassicArt(model, track, profile, light) {
         assert(expected.distanceTo(vertex(b,i)) < .00001,track.id+' card ink detached or wrong vertex moved');
       }
     }
-    assert.equal(material.color.getHex(),ink,'keep the cached GLB and shared card material intact');
     if (arrows.has(node)) {
       indices += geometry.index.count;
       assert.equal(node.material.color.getHex(),['christmas-garden','sandbox-square'].includes(track.id) ? 0x164ad5 : ink);
-    } else assert.equal(node.material,material,'only route arrows may change');
+    } else assert.equal(node.material,material,'only route arrows and the finish rail may change');
   });
+  assert.equal(finishRails,['breakfast','unicorn-bedroom','garage-workshop'].includes(track.id)?1:0);
   assert.equal(meshes,before.size);
   for (const moved of shifts) assert(moved.size >= 3 && moved.has(0xfff9e8),track.id+' paper, drawing and tabs');
   const installed = [...cardLayers].map(n => n.geometry);

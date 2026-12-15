@@ -6,6 +6,78 @@ public enum TapeMark: Sendable {
     public var lift: Double { self == .arrow ? 0.1 : 0 }
 }
 
+/// Match the numbered arches, dashboard and mini-map on every course.
+public enum GatePaint {
+    private static let colours: [UInt32] = [0xFFF035, 0x00DCEC, 0xFF329B]
+
+    public static func colour(index: Int, finish: Bool = false) -> UInt32 {
+        finish || !colours.indices.contains(index) ? colours[0] : colours[index]
+    }
+}
+
+/// The indoor finish beam and its dark lower trim share one indexed mesh.
+/// Local Z runs from post to post. The two end bands are half-width so the
+/// yellow plastic meets both posts, like the striped arches on the Web.
+public struct FinishBeam {
+    public private(set) var positions: [SIMD3<Float>] = []
+    public private(set) var normals: [SIMD3<Float>] = []
+    public private(set) var indices: [UInt32] = []
+    public private(set) var finishes: [UInt32] = []
+
+    public init() {
+        extrude(halfWidth: 0.0475, halfHeight: 0.0375, y: 0, striped: true)
+        extrude(halfWidth: 0.0495, halfHeight: 0.0075, y: -0.025, striped: false)
+    }
+
+    private mutating func extrude(halfWidth: Float, halfHeight: Float, y: Float, striped: Bool) {
+        let diagonal: Float = 0.70710677
+        let radius = halfHeight * 0.25
+        var rim: [SIMD3<Float>] = [], directions: [SIMD3<Float>] = []
+        // Three normals per rounded corner, counterclockwise from the right.
+        for quadrant in 0..<4 {
+            let xSign: Float = quadrant == 0 || quadrant == 3 ? 1 : -1
+            let ySign: Float = quadrant < 2 ? 1 : -1
+            let center = SIMD3(xSign * (halfWidth - radius), y + ySign * (halfHeight - radius), 0)
+            let horizontal = SIMD3<Float>(xSign, 0, 0), vertical = SIMD3<Float>(0, ySign, 0)
+            let first = quadrant.isMultiple(of: 2) ? horizontal : vertical
+            let last = quadrant.isMultiple(of: 2) ? vertical : horizontal
+            for normal in [first, (first + last) * diagonal, last] {
+                directions.append(normal)
+                rim.append(center + radius * normal)
+            }
+        }
+        let steps = striped ? 13 : 1
+        let count = UInt32(rim.count)
+        for row in 0...steps {
+            let z: Float = row == 0 ? -0.5 : (row == steps ? 0.5 : Float(2 * row - 1) / 24 - 0.5)
+            let base = UInt32(positions.count)
+            for i in 0..<count {
+                positions.append(rim[Int(i)] + SIMD3(0, 0, z))
+                normals.append(directions[Int(i)])
+                if row < steps {
+                    let a = base + i, b = base + (i + 1) % count
+                    indices += [a, b, a + count, b, b + count, a + count]
+                    let finish: UInt32 = striped && row.isMultiple(of: 2) ? 0 : 1
+                    finishes += [finish, finish]
+                }
+            }
+        }
+        for sign: Float in [-1, 1] {
+            let center = UInt32(positions.count)
+            let offset = SIMD3<Float>(0, 0, sign * 0.5)
+            positions.append(SIMD3(0, y, 0) + offset)
+            normals.append(SIMD3(0, 0, sign))
+            for i in 0..<count {
+                positions.append(rim[Int(i)] + offset)
+                normals.append(SIMD3(0, 0, sign))
+                let a = center + 1 + i, b = center + 1 + (i + 1) % count
+                indices += sign > 0 ? [center, a, b] : [center, b, a]
+                finishes.append(striped ? 0 : 1)
+            }
+        }
+    }
+}
+
 /// Flat paint relative to the crossing plane, in scene units. The PNG points
 /// along the gate's forward axis. Its centre is `distance` before that plane.
 public struct GateApproach: Codable, Equatable, Sendable {
