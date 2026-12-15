@@ -156,6 +156,27 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 
 /* Let the timing row wrap on narrow phones without covering the lap time. */
 #race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}
+
+/* In portrait the wide finish plate extends behind the instruments.
+   Dock them on the bonnet, above the touch controls. */
+@media (max-width:510px) and (min-height:560px) and (max-aspect-ratio:3/4) {
+  #race[data-camera=cockpit] { --dial-bottom:max(76px,calc(env(safe-area-inset-bottom) + 62px)); }
+  #race[data-camera=cockpit] .boost-meter,
+  #race[data-camera=cockpit] #cockpit-guide {
+    position:fixed; top:auto; bottom:var(--dial-bottom);
+    left:max(10px,env(safe-area-inset-left));
+    width:clamp(112px,50vw - 48px,124px);
+  }
+  #race[data-camera=cockpit] #cockpit-guide { bottom:calc(var(--dial-bottom) + 76px); }
+  #race[data-camera=cockpit] #minimap { top:auto; bottom:var(--dial-bottom); }
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
+    top:calc(100% + 50px);
+  }
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
+    top:calc(100% + 96px);
+  }
+}
+
 .next-gate { display: inline-flex; gap: .3em; align-items: center; color: var(--yellow); }
 .next-gate svg { width:1.35em; height:1.35em; flex:none; }
 /* Keep the clock and the steering arrow fixed when grip changes. The
