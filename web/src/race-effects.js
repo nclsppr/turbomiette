@@ -3,7 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { rugContactLift } from './tire-contact.js';
+import { bedroomRampHeight, rugContactLift } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 
 const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
@@ -343,6 +343,15 @@ function wheelDust(scene,state,light) {
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
           else if(state.track==='unicorn-bedroom')g.y=Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
+          if(state.track==='unicorn-bedroom' && surface===surfaces.wood) {
+            // The axle may still be on the ramp when the chassis is level.
+            // Fit a baseline above both ends of the chip's flight at launch.
+            // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
+            const travel=.68*g.life;
+            g.y=Math.max(g.y,bedroomRampHeight(g.x,-g.z,g.y)+launchHeight);
+            const end=bedroomRampHeight(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
+            g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
+          }
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;

@@ -260,12 +260,26 @@ import simd
             ([14.1, 0.026, -9], .cloth, "unicorn-bedroom", 0.080),
             ([14.1, 0.026, -14], .wood, "unicorn-bedroom", 0.026),
             ([14.1, 4.25, -9], .cloth, "unicorn-bedroom", 4.25),
+            ([19.07, 0.026, -15.2], .wood, "unicorn-bedroom", 0.076),
+            ([3.2, 0.026, -2.93], .wood, "unicorn-bedroom", 0.076),
+            ([19.07, 0.026, -15.2], .wood, "sandbox-square", 0.026),
+            ([14, 0.026, -15.2], .wood, "unicorn-bedroom", 0.026),
             ([14.1, 0.026, -9], .cloth, "forest-picnic", 0.026),
             ([1, -0.01, -1], .sand, "sandbox-square", 0.026)
         ]
         for (point, surface, trackID, expected) in tireCases {
             let actual = RacingVFX.tireHeight(point, on: surface, trackID: trackID)
             try require(abs(actual - expected) < 0.00001, "\(context) wrong tire height on \(trackID) \(surface)")
+        }
+        let ramps: [(SIMD3<Float>, SIMD3<Float>)] = [
+            ([19.07, 0.076, -15.2], [-0.5, 0.05, 0]),
+            ([3.2, 0.076, -2.93], [0, 0.05, -0.5])
+        ]
+        for (wheel, velocity) in ramps {
+            let climb = RacingVFX.woodClimb(from: wheel, velocity: velocity, life: 0.23)
+            let reverse = RacingVFX.woodClimb(from: wheel, velocity: -velocity, life: 0.23)
+            try require(abs(climb - 0.5 / 2.6) < 0.00001 && reverse == 0,
+                        "\(context): wood spray must clear the rising ramp and stay free downhill")
         }
         let velocity = SIMD3<Float>(-0.5, 0.103, 0.38), life: Float = 0.27
         func centre(_ t: Float) -> SIMD3<Float> {
