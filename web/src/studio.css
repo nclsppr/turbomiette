@@ -241,35 +241,39 @@ dialog:has(.race-podium) #panel-title {
   dialog:has(.race-podium) #panel-title { padding:7px 10px; }
 }
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
-.race-podium:focus-visible { outline:3px solid #135ada; outline-offset:-3px; border-radius:9px; }
-/* Keep all four finishers beside the winner and the local gap. Championship
+#panel-body > ol[tabindex="0"]:is(:focus-visible,.pad-focus:focus) {
+  outline:3px solid #135ada; outline-offset:-4px; border-radius:9px;
+}
+#cup-heading + ol { scroll-margin-top:42px; }
+/* Keep all four finishers beside the winner and any local gap. Championship
    scores and the replay follow at full width in the same scrollable body. */
 @media (min-width:560px) and (max-height:540px) {
-  #panel:has(#duel-gap) {
+  #panel:has(#duel-gap,.victory-lane + .race-podium) {
     --edge:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
     width:min(736px,calc(100vw - 2 * var(--edge)));
   }
-  #panel-body:has(#duel-gap) {
+  #panel-body:has(#duel-gap,.victory-lane + .race-podium) {
     display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr);
     column-gap:12px; align-content:start;
   }
-  #panel-body:has(#duel-gap) > * { grid-column:1 / -1; }
-  #panel-body:has(#duel-gap) h3:first-child {
+  #panel-body:has(#duel-gap,.victory-lane + .race-podium) > * { grid-column:1 / -1; }
+  #panel-body:has(#duel-gap,.victory-lane + .race-podium) h3:first-child {
     grid-area:1 / 1; flex-direction:column; justify-content:center; text-align:center;
     margin:0 0 6px; padding:6px; font-size:1.25rem;
   }
-  #panel-body:has(#duel-gap) .victory-lane img { width:100%; height:clamp(60px,22svh,104px); }
+  #panel-body:has(#duel-gap,.victory-lane + .race-podium) .victory-lane img { width:100%; height:clamp(60px,22svh,104px); }
+  #panel-body :is(#duel-gap,.victory-lane) + .race-podium { grid-area:1 / 2; margin:0; }
   #panel-body #duel-gap { grid-area:2 / 1; margin:0; justify-content:center; }
   #duel-gap strong { margin-left:0; }
-  #panel-body #duel-gap + .race-podium { grid-area:1 / 2 / span 2; margin:0; }
-  #duel-gap + .race-podium li { gap:8px; padding-inline:4px; }
-  #panel:has(#duel-gap) #panel-actions button { min-height:44px; padding-block:8px; }
+  #panel-body #duel-gap + .race-podium { grid-row:1 / span 2; }
+  :is(#duel-gap,.victory-lane) + .race-podium li { gap:8px; padding-inline:4px; }
+  #panel:has(#duel-gap,.victory-lane + .race-podium) #panel-actions button { min-height:44px; padding-block:8px; }
 }
 @media (min-width:560px) and (max-height:374px) {
-  #panel:has(#duel-gap) { padding-block:8px; }
-  #duel-gap + .race-podium li { grid-template-columns:44px minmax(0,1fr); padding-block:1px; }
-  #duel-gap + .race-podium .podium-prize img { max-width:44px; max-height:44px; }
-  #panel-body #duel-gap + .race-podium + h3 { margin-top:4px; }
+  #panel:has(#duel-gap,.victory-lane + .race-podium) { padding-block:8px; }
+  :is(#duel-gap,.victory-lane) + .race-podium li { grid-template-columns:44px minmax(0,1fr); padding-block:1px; }
+  :is(#duel-gap,.victory-lane) + .race-podium .podium-prize img { max-width:44px; max-height:44px; }
+  #panel-body :is(#duel-gap,.victory-lane) + .race-podium + h3 { margin-top:4px; }
 }
 .award { padding:9px 12px; background:#0f318d; color:white; font-weight:800; border-radius:10px; }
 .honours summary,.bindings summary { cursor:pointer; padding:10px 0; font-weight:800; }

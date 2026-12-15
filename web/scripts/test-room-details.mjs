@@ -290,8 +290,47 @@ for (const side of [-1,1]) {
     'both feet must rest on the sill');
 }
 
+// Read the relief on the actual compressed triangles. Probe from the
+// outside so a flipped face or decoration buried in the pat fails here.
+function breakfastRelief(scene) {
+  for(const prop of breakfast.props.filter(p=>p.kind==='sugar' || p.kind==='butter')) {
+    const c=Math.cos(prop.rotation), s=Math.sin(prop.rotation);
+    function world(x,y,z) {
+      const dx=x*prop.width, dy=y*prop.depth;
+      return new Vector3((prop.x+c*dx-s*dy)*mm,.625+z*prop.width*mm,
+        -(prop.y+s*dx+c*dy)*mm).multiplyScalar(.001);
+    }
+    function relief(x,y,z,axis,min,max,label) {
+      const start=world(x,y,z), end=world(...[x,y,z].map((value,i)=>i===axis?0:value));
+      const line=end.sub(start), unit=line.length();
+      const [hit]=new Raycaster(start,line.normalize(),0,unit).intersectObject(scene);
+      assert(hit,prop.id+' missing '+label);
+      const depth=1-hit.distance/unit;
+      assert(depth>=min && depth<=max,prop.id+' '+label+' at '+depth);
+    }
+    if(prop.kind==='butter') {
+      // The highest knife mark on the pat reaches .2855. The panel faces
+      // the folded end, where the heart must sit proud of the gold seal.
+      relief(.243,-.026,1,2,.309,.313,'chalet roof');
+      relief(.158,.17,1,2,.298,.303,'sun');
+      relief(1,0,.164,0,.424,.428,'seal');
+      for(const sign of [-1,1]) for(const x of [.15,.231,.312]) {
+        relief(x,sign,.166,1,.369,.375,'daisy');
+      }
+    } else {
+      // Icing must project beyond the sugar (.455) within the footprint
+      // (.50). The second cube has a chocolate wink in place of a pupil.
+      for(const sign of [-1,1]) {
+        relief(sign*.257,-1,.385,1,.465,.49,'cheek');
+        relief(sign*.181,-1,sign>0 && prop.id==='sugar-two' ? .483 : .497,1,.464,.49,'eye');
+      }
+      relief(0,-1,.337,1,.467,.49,'smile');
+    }
+  }
+}
+
 // WorldArt places the oak at -0.5 mm. The feet extend 0.05 mm into it.
-const details=await unpack('breakfast-details',3,23890);
+const details=await unpack('breakfast-details',3,23890,undefined,breakfastRelief);
 const oak=-.5, tolerance=.1;
 assert(details.every(p=>p.z>=oak-tolerance),'breakfast props must not sink through the oak');
 const contacts=details.filter(p=>p.z<=oak+tolerance);
@@ -619,4 +658,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, sugar crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, folded butter wrapper, sugar smiles and crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');

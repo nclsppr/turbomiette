@@ -38,10 +38,12 @@ export function toolbarTarget(button,key) {
   }
 }
 
+const padStops = 'button,select,input,summary,#panel-body > ol[tabindex="0"]';
+
 // A pointer may have suppressed :focus-visible. Opening a dialog and
 // returning to its trigger move focus without pressing a direction.
 function markPadFocus(next) {
-  if (!next.matches('button,select,input,summary') || next.classList.contains('pad-focus')) return;
+  if (!next.matches(padStops) || next.classList.contains('pad-focus')) return;
   next.classList.add('pad-focus');
   next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});
 }
@@ -81,7 +83,7 @@ export function createPadMenu(onArrow) {
     }
     // Enter a grid at the confirmed choice and leave at its vertical edges.
     // The gallery keeps every portrait tabbable for keyboard users in 3D.
-    const controls = [...root.querySelectorAll('button,select,input,summary')].filter(el =>
+    const controls = [...root.querySelectorAll(padStops)].filter(el =>
       !el.matches('[role="toolbar"] [tabindex="-1"]') &&
       (!el.matches(galleryPick) || (onPortrait ? el===active : el.getAttribute('aria-pressed')==='true')) &&
       !el.disabled && el.getClientRects().length && (el.tagName==='SUMMARY' || !el.closest('details:not([open])')));
@@ -89,6 +91,18 @@ export function createPadMenu(onArrow) {
     const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
+    // A ranking can be taller than the scrollable recap at large text
+    // sizes. Read it in overlapping steps before leaving its top or bottom.
+    if (element?.tagName==='OL' && (command==='ArrowUp' || command==='ArrowDown')) {
+      const body = element.parentElement;
+      const box = body.getBoundingClientRect(), list = element.getBoundingClientRect();
+      const remaining = step<0 ? box.top-list.top : list.bottom-box.bottom;
+      if (remaining>1) {
+        body.scrollTop += step*Math.min(remaining,Math.ceil(body.clientHeight/2));
+        markPadFocus(element);
+        return;
+      }
+    }
     if (element && horizontal && adjust(element,step)) {
       markPadFocus(document.activeElement);
       return;

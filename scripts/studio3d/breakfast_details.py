@@ -13,7 +13,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from teatime import biscuit, heart, blush, mint as glaze
+from teatime import biscuit, heart, blush, mint as glaze, sugar_smile
+from creamery import wrapper
 from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
 
 catalog = json.loads(Path(__file__).with_name("placements.json").read_text())["breakfast"]
@@ -134,6 +135,7 @@ def tea():
 
 
 def butter_curl():
+    wrapper(table)
     # A ribbon lifted off the end of the block curls back on itself. The
     # other knife marks remain visible on the original pat of butter.
     profile = [(-341, 283), (-268, 288), (-206, 300)]
@@ -186,8 +188,23 @@ def crystals(seed, second):
         else:
             c, d = rng.uniform(-350, 350), rng.uniform(101, 746)
             center = Vector(((449 if i%2 else -449), c, d) if i%3 else (c, -449, d))
-        table.bead(rng.choice([milk, sugar, stitch]), center, (r, r*.86, r*.71), 4, 2)
+            # Leave the front clear for the piped chocolate and cheeks.
+            if center.y == -449 and 280 < d < 630:
+                center.y = 449
+        # Each grain is half an octahedron. The other four faces were
+        # inside the sugar, whose top is at 830 and sides at ±455.
+        u, v, w = X*r, Y*(r*.86), Z*(r*.71)
+        if center.z < 826:
+            if abs(center.x) == 449:
+                u, v, w = v, w, u
+            else:
+                u, v, w = w, u, v
+            if center.dot(w) < 0:
+                u, w = -u, -w
+        table.loft(rng.choice([milk, sugar, stitch]),
+                   [[center+u, center+v, center-u, center-v], [center+w]])
     heart(table, Z*836, X, Y, glaze if second else blush, 241)
+    sugar_smile(table, second)
     # Sink each little crystal 0.05 mm into the oak, just like the bases.
     floor = (-.55-table.origin.z) / table.transform[2][2]
     for i in range(6):
@@ -247,19 +264,25 @@ def napkin():
 
 def jam_lid():
     # Match the lid from KitchenScene.addJamStory. The original gold lip
-    # frames a little ceramic strawberry on a gingham ground.
+    # frames a little ceramic strawberry on a gingham ground. Bands on
+    # the jar and lid stay open where embedded. Close the fine gold
+    # bands so their rolled edges retain the same specular highlight.
     table.origin += Vector((670, -50, -300)) / 8
     table.transform = Matrix.Identity(3) * .125
     pink = (0xFB5691, .34, 0)
     table.lathe(berry, Vector(), [(312, -34), (323, -34), (329, -28),
-                (329, -23), (322, -19), (312, -20)], 40, closed=True)
+                (329, -23), (322, -19), (312, -20)], 40)
     table.lathe(pink, Vector(), [(306, 16), (324, 16), (329, 22),
-                (328, 34), (319, 42), (304, 43)], 40, closed=True)
+                (328, 34), (319, 42), (304, 43)], 40)
     # Shallow vertical flutes on the crimped edge.
     for a in angles(40):
         p = radial(a)*322
         u, v = radial(a)*9, radial(a+pi/2)*11
-        table.loft(pink, [[p-Z*27], ring(p, u*1.1, v*1.1, 6), [p+Z*27]])
+        edge = ring(p, u*1.1, v*1.1, 6)
+        # The rear facets lie inside the original lid (radius 324).
+        for i in range(-2, 2):
+            table.tile(pink, [p-Z*27, edge[i+1], edge[i]])
+            table.tile(pink, [p+Z*27, edge[i], edge[i+1]])
     # Paint right up to the rolled lip. Clipping each coloured square
     # against the circle keeps the three colours in a single opaque layer.
     count, cell = 6, 46
@@ -276,7 +299,7 @@ def jam_lid():
     # Small scallops cast a soft edge around the embossed seal.
     outline = [(195+7*cos(16*a))*radial(a) for a in angles(64)]
     for color, h, size in [(berry, 48, 1.05), (stitch, 56, 1)]:
-        table.loft(color, [[Z*36], [p*size+Z*38 for p in outline],
+        table.loft(color, [[p*size+Z*38 for p in outline],
                            [p*(size-.015)+Z*h for p in outline], [Z*h]])
     table.lathe(brass, Vector(), [(164, 55), (173, 55), (172, 60),
                 (166, 61)], 40, closed=True)
@@ -368,7 +391,7 @@ def jam_jar(cloth):
                 (317, 592), (287, 597), (281, 587)]),
         (brass, [(290, 597), (300, 598), (304, 603), (300, 610), (291, 611)]),
         (brass, [(267, -2), (268, -13), (278, -15), (286, -11), (286, -3)])]:
-        table.lathe(color, Vector(), profile, 40, Y, closed=True)
+        table.lathe(color, Vector(), profile, 40, Y, closed=color == brass)
 
     for a in angles(24):
         outward = X*cos(a)+Z*sin(a)

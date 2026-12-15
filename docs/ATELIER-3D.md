@@ -1223,6 +1223,24 @@ node web/scripts/test-room-details.mjs
 
 **Grand Prix Web.** Après le choix du chapitre, le bouton de départ pouvait recevoir le focus hors écran. À 360 × 800, il commençait à 959 px. Le [garage](../web/src/grand-prix.js) attend la traduction des objectifs puis montre le bouton avec son contour. Chaque chapitre annonce son numéro, son circuit, son titre et ses étoiles. Les 192 sélections locales ont réussi sur huit formats, dans les deux langues, sous Chromium et WebKit Linux, au clavier et à la manette simulée. Les commandes physiques et les appareils Apple, dont tvOS, restent à vérifier.
 
+### Un petit déjeuner souriant, la neige et les résultats en paysage
+
+**Tartines en cavale.** Le [papier du beurre](../scripts/studio3d/creamery.py) se replie autour du bloc existant. Un chalet et deux sommets enneigés se lisent du dessus. Les pâquerettes sur les côtés et le cœur sur la pastille dorée se découvrent au ras de la table. À côté de la cuillère, les [deux sucres](../scripts/studio3d/teatime.py) ont des joues roses et un sourire en chocolat. Celui au cœur turquoise fait un clin d’œil. Les faces enfouies dans le sucre, les bords du pot et le couvercle ont été retirés en conservant les filets dorés.
+
+Deux exports Blender indépendants donnent les mêmes fichiers GLB et USDZ, validés avec glTF Validator et OpenUSD. Le [contrôle du modèle livré](../web/scripts/test-room-details.mjs) sonde le toit, le soleil, le cachet, les six fleurs et les deux visages sur les triangles décodés. Le décor de table utilise 23 879 triangles sur 23 890, en trois lots. Après recalcul de la lumière, la cuisine pèse 4 136 340 octets sur les 4 Mio du budget Web.
+
+Sur 23 vues fixes en WebGL 2 logiciel comparées à `57ee908`, les poses et le nombre d’appels de rendu sont identiques. Seules les images de la cuisine changent, avec 179 triangles supplémentaires en vue aérienne et 723 en vue pilote.
+
+```sh
+node scripts/studio3d/inspect.mjs alpage chaletBeurre paquerettes pliage sourires malice clinOeil
+node web/scripts/test-room-details.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+**Neige Web.** Dans le jardin et sur la spéciale d’hiver, [chaque flocon](../web/src/scenery-motion.js) transmet son centre et son rayon, soit 16 octets au lieu des 64 d’une matrice. Les feuilles conservent leurs rotations. Le [test des deux parcours](../web/scripts/test-track-culling.mjs) mesure 1 272 288 octets pour 79 518 positions visibles sur 2 880 images. En local, les 144 paires de captures de neige isolée sont identiques sous Chromium WebGL 2 et WebGPU et sous WebKit Linux WebGL 2. Sur 43 mises à jour par configuration, les transferts de positions passent de 220 160 à 55 040 octets, hors allocation initiale. La cadence sur appareil reste à mesurer.
+
+**Podium Web.** Après une manche de la Coupe de la maison à 560 × 320, seule la première ligne du classement tenait en entier. La manette passait de la rediffusion aux boutons sans atteindre les points. Le podium solo reprend la disposition du duel en paysage. Le [test de fin de course](../web/scripts/qualify-resilience.mjs) vérifie les quatre lignes, le classement général au clavier et le défilement à la manette simulée avec un texte à 200 %. Cinq formats ont été essayés localement sous Chromium en français et WebKit Linux en anglais. Le matériel Apple, dont tvOS, et les commandes physiques restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

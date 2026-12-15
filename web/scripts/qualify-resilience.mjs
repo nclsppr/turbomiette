@@ -33,6 +33,12 @@ async function checkCamera(mode,description,english=false) {
   assert.ok(box.width>=44 && box.height===44,'camera fits its original touch target');
 }
 const pollInput = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+async function podiumPress(index) {
+  for (const pressed of [true,false]) {
+    await page.evaluate(([key,down])=>{window.pads[1].buttons[key].pressed=down;},[index,pressed]);
+    await pollInput();
+  }
+}
 const dashboard = '**/models/cockpits/*.glb*';
 async function hold(pattern) {
   const response = Promise.withResolvers();
@@ -179,6 +185,47 @@ try {
   assert.ok(await page.locator('#first-hud .boost-meter').isHidden());
   console.log('Official rank and clock unchanged until the podium', places[0]);
   const summary = page.getByText('Revoir mon arrivée',{exact:true});
+  // At this size the old solo panel showed only one complete podium row.
+  // The replay and the two fixed buttons used to form a loop on the pad.
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:560,height:320});
+  await page.evaluate(()=>document.fonts.ready);
+  const podium=page.locator('.race-podium');
+  const standings=page.getByRole('list',{name:'Classement général'});
+  assert.equal(await podium.evaluate(list=>{
+    const panel=list.parentElement.getBoundingClientRect();
+    const winner=list.previousElementSibling.getBoundingClientRect();
+    return [...list.children].filter(row=>{
+      const box=row.getBoundingClientRect();
+      return box.top>=panel.top-1 && box.bottom<=panel.bottom+1 && box.left>=winner.right && box.right<=panel.right+1;
+    }).length;
+  }),4);
+  // Opening a dialog deliberately consumes the first pad sample, lest
+  // a button held across the finish activate it. Layout and fonts can
+  // finish before that frame. Let the menu see neutral before pressing.
+  await pollInput();
+  assert.ok(await advance.evaluate(el=>el===document.activeElement));
+  await podiumPress(12);
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  await podiumPress(12);
+  assert.ok(await standings.evaluate(list=>{
+    const body=list.parentElement.getBoundingClientRect(), box=list.getBoundingClientRect();
+    return list.matches('.pad-focus:focus') && box.top>=body.top-1 && box.bottom<=body.bottom+1;
+  }));
+  await podiumPress(12);
+  assert.ok(await podium.evaluate(el=>el.matches('.pad-focus:focus')));
+  await page.keyboard.press('Tab');
+  assert.ok(await standings.evaluate(el=>el===document.activeElement));
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  await podiumPress(12);
+  const clipped=()=>podium.evaluate(list=>list.parentElement.getBoundingClientRect().top-list.getBoundingClientRect().top>1);
+  assert.ok(await clipped());
+  for (let n=0;n<8 && await clipped();n++) await podiumPress(12);
+  assert.ok(await podium.evaluate(el=>el.matches('.pad-focus:focus')));
+  assert.equal(await clipped(),false);
+  await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+  await page.setViewportSize(viewport);
+  console.log('Solo podium, overall standings and gamepad scrolling at 200% passed');
   await summary.click();
   const seek = page.getByRole('slider',{name:'Position dans l’extrait'});
   await seek.waitFor();

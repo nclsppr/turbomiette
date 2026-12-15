@@ -392,50 +392,50 @@ root.name='winter-edge';
 const motion=sceneryMotion(root,'christmas-garden',false);
 const snow=root.getObjectByName('Garden snowfall');
 motion(.1,false,false,[8,.34,-4]);
-assert.ok(snow.visible && snow.count===192 && snow.instanceMatrix.array.every(Number.isFinite));
-// Flakes only scale and translate. Check every column, including the
-// homogeneous row carried over from the identity at construction.
-const initial=snow.instanceMatrix.array.slice(), matrix=new T.Matrix4();
+const poses=snow.geometry.attributes.snowPose;
+assert.ok(snow.visible && snow.count===192 && poses.array.every(Number.isFinite));
+// Each instance carries its centre and its uniform radius.
+const initial=poses.array.slice();
 for(let i=0;i<snow.count;i++) {
-  snow.getMatrixAt(i,matrix);
-  const r=matrix.elements[0], {x,y,z}=new T.Vector3().setFromMatrixPosition(matrix);
+  const {x,y,z,w:r}=new T.Vector4().fromBufferAttribute(poses,i);
   assert(r>=0 && r<=.074 && x>=-3 && x<=31 && y>=0 && y<=10 && z>=-25 && z<=3);
-  assert.deepEqual(matrix,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));
 }
-const version=snow.instanceMatrix.version;
+const version=poses.version;
 motion(.1,false,true,null);
-assert.ok(snow.visible && snow.count===96 && version+1===snow.instanceMatrix.version);
+assert.ok(snow.visible && snow.count===96 && version+1===poses.version);
 motion(.1,false,false,null);
 motion(.1,true,false,null);
 assert.ok(!snow.visible);
-motion(.1,false,false,initial.subarray(12,15));
-snow.getMatrixAt(0,matrix);
-assert.equal(matrix.elements[0],0,'a flake at the windshield fades away');
+motion(.1,false,false,initial.subarray(0,3));
+assert.equal(poses.getW(0),0,'a flake at the windshield fades away');
 motion(.1,true,false,null);
 motion(.1,false,false,[8,.34,-4]);
-assert.deepEqual(snow.instanceMatrix.array,initial,'all scales recover when motion resumes');
+assert.deepEqual(poses.array,initial,'all scales recover when motion resumes');
 for(const [id,budget] of [['forest-picnic',12],['christmas-garden',96]]) {
   const scene=new T.Group(), update=sceneryMotion(scene,id,true);
-  const [field]=scene.children;
+  const [field]=scene.children, matrix=new T.Matrix4();
+  const leaves=id==='forest-picnic';
+  const buffer=leaves ? field.instanceMatrix : field.geometry.attributes.snowPose;
   assert.equal(scene.children.length,1);
-  assert(field.isInstancedMesh && !field.visible && !field.castShadow);
+  assert(buffer.isInstancedBufferAttribute && !field.visible && !field.castShadow);
   update(.1,false,true);
   assert(field.visible && field.count===budget);
-  const pose=field.instanceMatrix.array.slice(), revision=field.instanceMatrix.version;
+  const pose=buffer.array.slice(), revision=buffer.version;
   update(0,false,true);
-  assert.equal(field.instanceMatrix.version,revision);
+  assert.equal(buffer.version,revision);
   update(.1,false,true);
-  field.getMatrixAt(0,matrix);
-  if(id==='forest-picnic') {
+  if(leaves) {
+    field.getMatrixAt(0,matrix);
     assert(matrix.elements[12]>pose[12],'wind moves leaves east');
     assert.notEqual(matrix.elements[1],pose[1],'the leaf turns in flight');
-  } else assert(matrix.elements[13]<pose[13],'snow falls');
+  } else assert(buffer.getY(0)<pose[1],'snow falls');
   update(0,true,true);
   assert(!field.visible);
-  update(.1,false,true,pose.subarray(12,15));
-  field.getMatrixAt(0,matrix);
-  assert.equal(matrix.getMaxScaleOnAxis(),0,'no particles on the windshield');
-  if(id==='forest-picnic') {
+  const origin=leaves ? 12 : 0;
+  update(.1,false,true,pose.subarray(origin,origin+3));
+  if(leaves) {
+    field.getMatrixAt(0,matrix);
+    assert.equal(matrix.getMaxScaleOnAxis(),0,'no leaves on the windshield');
     const camera=new T.OrthographicCamera(-16,16,13,-13,.1,80);
     camera.position.set(14,9,-11+9*Math.tan(Math.PI/12));
     camera.lookAt(14,0,-11);
@@ -450,7 +450,7 @@ for(const [id,budget] of [['forest-picnic',12],['christmas-garden',96]]) {
       field.getMatrixAt(i,matrix);
       assert.equal(matrix.getMaxScaleOnAxis(),0,'clear both projected cars');
     }
-  }
+  } else assert.equal(buffer.getW(0),0,'no snow on the windshield');
 }
 const dry=new T.Group();
 sceneryMotion(dry,'breakfast',true)(.1,false,true);
