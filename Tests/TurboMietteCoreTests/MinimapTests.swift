@@ -31,7 +31,7 @@ final class MinimapTests: XCTestCase {
 
     func testDirectionFollowsOneRealSegmentAndLeavesRoomForGateBadges() {
         for (width, height) in [(100.0, 58.0), (136, 78), (210, 110), (256, 176)] {
-            var visible = 0
+            var hidden = Set<String>()
             for track in courses {
                 let map = MinimapFrame(track: track, guided: true)
                 let view = map.projection(width: width, height: height)
@@ -40,29 +40,45 @@ final class MinimapTests: XCTestCase {
                 XCTAssertNil(free.chevron(for: 0, in: free.projection(width: width, height: height)))
                 XCTAssertNil(map.chevron(for: -1, in: view))
                 XCTAssertNil(map.chevron(for: map.legs.count, in: view))
-                var count = 0
                 for (index, leg) in map.legs.enumerated() {
-                    guard let mark = map.chevron(for: index, in: view) else { continue }
-                    count += 1
+                    let key = "\(track.artworkID):\(index)"
+                    let path = leg.map(view.point)
+                    let segments = zip(path, path.dropFirst()).filter { $0.distance(to: $1) >= 12 * view.unit }
+                    let midpoints = segments.map { ($0 + $1) * 0.5 }.filter { point in
+                        gates.allSatisfy { point.distance(to: $0) >= 35 * view.unit }
+                    }
+                    guard let mark = map.chevron(for: index, in: view) else {
+                        XCTAssertTrue(midpoints.isEmpty, key)
+                        hidden.insert(key)
+                        continue
+                    }
                     let back = (mark.left + mark.right) * 0.5
                     let center = (back + mark.tip) * 0.5
                     let axis = mark.tip - back
                     XCTAssertEqual(axis.length, 8 * view.unit, accuracy: 1e-7)
                     XCTAssertEqual(mark.left.distance(to: mark.right), 16 * view.unit, accuracy: 1e-7)
-                    let path = leg.map(view.point)
-                    XCTAssertTrue(zip(path, path.dropFirst()).contains { a, b in
-                        ((a + b) * 0.5).distance(to: center) < 1e-7 &&
-                        (b - a).normalized.dot(axis.normalized) > 0.999999
-                    }, track.artworkID)
+                    if !midpoints.isEmpty {
+                        XCTAssertTrue(midpoints.contains { $0.distance(to: center) < 1e-7 }, key)
+                    }
+                    XCTAssertTrue(segments.contains { a, b in
+                        let distance = (center - a).dot(axis.normalized)
+                        return distance >= 5 * view.unit - 1e-7 &&
+                            a.distance(to: b) - distance >= 5 * view.unit - 1e-7 &&
+                            (a + (b - a).normalized * distance).distance(to: center) < 1e-7 &&
+                            (b - a).normalized.dot(axis.normalized) > 0.999999
+                    }, key)
                     for gate in gates {
                         XCTAssertGreaterThanOrEqual(center.distance(to: gate), 35 * view.unit, track.artworkID)
                     }
                 }
-                XCTAssertGreaterThanOrEqual(count, 2, track.artworkID)
-                visible += count
             }
-            // Same layout as the Web canvas. Eight legs have too little room.
-            if width == 256 { XCTAssertEqual(visible, 28) }
+            // Match the four short legs on the Web. The 8 pt minimum font
+            // leaves less route space on the compact phone.
+            var expected: Set<String> = ["breakfast:3", "unicorn-bedroom:1", "garage-workshop:2", "garage-workshop:3"]
+            if width == 100 {
+                expected.formUnion(["unicorn-bedroom:0", "seau-express:2", "grand-detour:0", "etoile-polaire:3"])
+            }
+            XCTAssertEqual(hidden, expected, "\(width) × \(height)")
         }
     }
 

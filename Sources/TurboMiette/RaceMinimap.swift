@@ -20,7 +20,8 @@ struct RaceMinimap: View {
             context.stroke(shape, with: .color(Palette.yellow), style: StrokeStyle(lineWidth: 10 * unit, lineJoin: .round))
         }
         context.stroke(shape, with: .color(Palette.ink), style: StrokeStyle(lineWidth: 4 * unit, lineJoin: .round))
-        let base = passed ? Palette.mint : active ? Palette.yellow : Palette.paper
+        let paint = GatePaint.colour(index: (number ?? 1) - 1, finish: number == nil)
+        let base = passed ? Palette.mint : active ? Color(hex: paint) : Palette.paper
         context.fill(shape, with: .color(base))
         if let number {
             if passed {
@@ -133,16 +134,18 @@ struct RaceMinimap: View {
                     }
                 }
             }
-            for (i, gate) in track.checkpoints.enumerated() {
-                Self.badge(&context, at: project(gate.center), unit: unit, number: i + 1, active: next == i, passed: i < next)
-            }
-            Self.badge(&context, at: project(track.finishLine.center), unit: unit, number: nil, active: next == count, passed: false)
             for racer in engine.racers where !racer.isPlayer && !racer.isEliminated {
                 let point = screenPoint(projection.marker(racer.position, player: false))
                 let dot = Path(ellipseIn: CGRect(x: point.x - 5 * unit, y: point.y - 5 * unit, width: 10 * unit, height: 10 * unit))
                 context.fill(dot, with: .color(Color(hex: racer.driver.colorHex)))
                 context.stroke(dot, with: .color(Palette.ink), lineWidth: 3 * unit)
             }
+            // Keep the numbers and flag readable as rivals cross the line.
+            // The player's arrow, fall and reentry marks always stay in front.
+            for (i, gate) in track.checkpoints.enumerated() {
+                Self.badge(&context, at: project(gate.center), unit: unit, number: i + 1, active: next == i, passed: i < next)
+            }
+            Self.badge(&context, at: project(track.finishLine.center), unit: unit, number: nil, active: next == count, passed: false)
             if let player, !player.isEliminated {
                 let point = screenPoint(projection.marker(player.position, player: true))
                 Self.playerMarker(&context, at: point, unit: unit, heading: player.heading, phase: phase)

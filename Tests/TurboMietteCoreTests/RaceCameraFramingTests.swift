@@ -90,6 +90,27 @@ final class RaceCameraFramingTests: XCTestCase {
         }
     }
 
+    func testSoloPointerSizeHeadingAndRecoveryFromPhoneToTV() throws {
+        typealias Badge = RaceCameraFraming.SoloBadge
+        for height in [220.0, 320, 390, 834, 1080] {
+            let scale = height / 840
+            for heading in [0, .pi / 4, -.pi / 2, .pi] as [Double] {
+                let car = driver(0, heading: heading)
+                for step in [RaceGateStep.route, .missed] {
+                    let badge = try XCTUnwrap(Badge(racer: car, phase: step, pointsPerUnit: scale))
+                    XCTAssertEqual(badge.angle, -heading, accuracy: 1e-9)
+                    XCTAssertEqual(badge.scale, min(scale * 1.4, max(0.43, scale)), accuracy: 1e-9)
+                    XCTAssertGreaterThan(badge.scale * 30.2, scale * 30, "pilot remains in the opening")
+                }
+            }
+        }
+        for step in [RaceGateStep.fall, .land, .done] {
+            XCTAssertNil(Badge(racer: driver(0), phase: step, pointsPerUnit: 0.5))
+        }
+        XCTAssertNil(Badge(racer: driver(nil), phase: .route, pointsPerUnit: 0.5))
+        XCTAssertNil(Badge(racer: driver(0), phase: .route, pointsPerUnit: .infinity))
+    }
+
     func testDuelPointerShowsActualHeadingAndFadesWithProjectedSize() {
         func badge(_ diameter: Double, _ heading: Double) -> RaceCameraFraming.DuelBadge {
             .init(racer: driver(0, heading: heading), pointsPerUnit: diameter / 63.4, fontSize: 11, toOpponent: nil, toSafeCenterY: 0)

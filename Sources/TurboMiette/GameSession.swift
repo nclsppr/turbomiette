@@ -501,8 +501,8 @@ struct RaceScreen: View {
                         .onChange(of: canvas.size) { _, size in session.world.resize(size: size, engine: session.engine) }
                 }
                 .overlay {
-                    if !session.supportsCockpit && !session.paused && !session.showingResults {
-                        RaceDriverBadges(session: session)
+                    if session.cameraMode == .overview && !covered && !session.showingResults {
+                        RaceDriverBadges(session: session, solo: session.supportsCockpit)
                     }
                 }
                 .ignoresSafeArea()
@@ -695,6 +695,7 @@ struct RaceScreen: View {
         let angle: Double?
         let accent: Color?
         var warning: GripWarning? = nil
+        var arrow: Color = Palette.yellow
 
         @MainActor var spoken: String {
             L(announcement) + (warning.map { ", " + $0.detail } ?? "")
@@ -728,7 +729,8 @@ struct RaceScreen: View {
         return GatePrompt(title: finish ? "Arrivée" : "Porte \(index + 1)",
                           announcement: progress + (finish ? "prochaine étape : arrivée" : "prochaine porte : \(index + 1)"),
                           angle: angle, accent: nil,
-                          warning: GripWarning(surface: racer.surface.rawValue, jumpHeight: racer.jumpHeight, translate: L))
+                          warning: GripWarning(surface: racer.surface.rawValue, jumpHeight: racer.jumpHeight, translate: L),
+                          arrow: Color(hex: GatePaint.colour(index: index, finish: finish)))
     }
 
     private func guidanceAngle(to target: TMVector, for racer: RacerState, camera: RaceCameraMode) -> Double {
@@ -760,6 +762,7 @@ struct RaceScreen: View {
         let highlighted = prompt.accent != nil
         return HStack(spacing: gap) {
             Image(systemName: prompt.angle == nil ? "arrow.down.to.line" : "location.north.fill")
+                .foregroundStyle(prompt.angle == nil ? Palette.paper : (highlighted ? Palette.ink : prompt.arrow))
                 .rotationEffect(.radians(prompt.angle ?? 0))
                 .frame(width: size + 3, height: size + 3)
             Text(L(prompt.title))
@@ -1077,7 +1080,8 @@ struct RaceScreen: View {
         HStack(spacing: 4) {
             ForEach(0..<total, id: \.self) { index in
                 ZStack {
-                    Circle().fill(index < passed ? Palette.mint : index == passed ? Palette.yellow : Palette.paper.opacity(0.18))
+                    let paint = Color(hex: GatePaint.colour(index: index))
+                    Circle().fill(index < passed ? Palette.mint : index == passed ? paint : Palette.paper.opacity(0.18))
                     if index < passed {
                         Image(systemName: "checkmark").font(.system(size: max(8, diameter * 0.45), weight: .black))
                     } else {
