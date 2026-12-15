@@ -73,13 +73,17 @@ export function createPadMenu(onArrow) {
     }
     const horizontal = command==='ArrowLeft' || command==='ArrowRight';
     const active = document.activeElement;
-    if (root.contains(active) && active.matches('[role="toolbar"] > button')) {
+    const galleryPick = '.crew-gallery .crew-pick';
+    const onPortrait = active.matches(galleryPick);
+    if (root.contains(active) && (onPortrait || active.matches('[role="toolbar"] > button'))) {
       const next = toolbarTarget(active,command);
       if (next) return focusWithPad(next);
     }
-    // At a vertical edge, leave the toolbar through its single tab stop.
+    // Enter a grid at the confirmed choice and leave at its vertical edges.
+    // The gallery keeps every portrait tabbable for keyboard users in 3D.
     const controls = [...root.querySelectorAll('button,select,input,summary')].filter(el =>
       !el.matches('[role="toolbar"] [tabindex="-1"]') &&
+      (!el.matches(galleryPick) || (onPortrait ? el===active : el.getAttribute('aria-pressed')==='true')) &&
       !el.disabled && el.getClientRects().length && (el.tagName==='SUMMARY' || !el.closest('details:not([open])')));
     if (!controls.length) return;
     const current = controls.indexOf(active);

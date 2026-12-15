@@ -259,8 +259,8 @@ function framePortrait(pick) {
   if (box.left<row.left+7 || box.right>row.right-7)
     portraits.scrollLeft+=(box.left+box.right-row.left-row.right)/2;
 }
-// Only the two garage toolbars share this navigation. The 3D gallery
-// keeps the arrow keys for rotating the model.
+// Only the two garage toolbars share this single tab stop. The gallery
+// keeps every portrait tabbable while the horizontal arrows rotate the car.
 function tabStop(bar,active) {
   for (const pick of bar.children) pick.tabIndex=pick===active && !pick.disabled ? 0 : -1;
 }
