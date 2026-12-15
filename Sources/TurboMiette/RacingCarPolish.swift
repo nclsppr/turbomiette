@@ -88,38 +88,25 @@ enum RacingCarPolish {
     /// The spokes share one mesh, as do all raised tyre blocks on one wheel.
     static func wheelDetails(on wheel: Entity, index: Int, side: Float) {
         let rimColor: UInt32 = [0xEEF8FF, 0xFFF3C8, 0xE9F9FF, 0xFF8A28, 0x57EBF7, 0xDBB650, 0xFFE43B, 0xFFAE37][index]
-        // All four wheels share the same three inserts. The native export
+        // All four wheels share the same four inserts. The native export
         // also gets the finished geometry without the legacy Web adapter.
         lazy var art = WheelArt(index: index)
         func insert(_ key: String, _ faces: @autoclosure () -> [DieCastMesh.Face],
-                    _ finish: PhysicallyBasedMaterial) {
+                    _ finish: PhysicallyBasedMaterial, sidewall: Bool = true) {
             let mesh = cachedMesh("\(key) \(index)") {
                 let data = DieCastMesh(faces())
                 return Geometry(positions: data.positions, normals: data.normals, indices: data.indices).resource(key)
             }
             let part = ModelEntity(mesh: mesh, materials: [finish])
             part.name = key
-            if side > 0 { part.orientation = simd_quatf(ix: 0, iy: 0, iz: 1, r: 0) }
+            if sidewall && side > 0 { part.orientation = simd_quatf(ix: 0, iy: 0, iz: 1, r: 0) }
             wheel.addChild(part)
         }
         insert("Turned bead", art.lip, material(rimColor, roughness: 0.21))
         insert("Forged spokes", art.spokes, paint(rimColor, roughness: 0.22, metallic: index == 7 ? 0.10 : 0.70))
         insert("Tyre ink", art.ink, material(WheelArt.color(index), roughness: 0.77))
 
-        let blocks = cachedMesh(index == 3 ? "Buggy chunky tread" : "Road tyre siping") {
-            var geometry = Geometry()
-            let count = index == 3 ? 12 : 18
-            for tread in 0..<count {
-                let angle = Float(tread) * 2 * .pi / Float(count)
-                geometry.box(at: [sin(angle) * 0.469, 0, cos(angle) * 0.469],
-                             size: index == 3 ? [0.132, 0.94, 0.085] : [0.025, 0.85, 0.067],
-                             orientation: simd_quatf(angle: angle, axis: [0, 1, 0]))
-            }
-            return geometry.resource("Batched moulded tyre pattern")
-        }
-        let tread = ModelEntity(mesh: blocks, materials: [material(0x253247, roughness: 0.94)])
-        tread.name = "Moulded tyre tread"
-        wheel.addChild(tread)
+        insert("Moulded tyre tread", art.tread, material(0x253247, roughness: 0.94), sidewall: false)
     }
 
     static func finish(_ car: Entity, driver: Driver) {

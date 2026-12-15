@@ -29,6 +29,31 @@ function geometry(faces) {
   return mesh;
 }
 
+// Two rows separated by a narrow drainage channel. The blocks sink into
+// the original cylinder (radius .5). Keep both axles pointing forward.
+function treadFaces(id) {
+  const buggy=id==='gigi', brick=id==='malia';
+  const count=buggy?10:11, radius=buggy?.5157:.5026;
+  const faces=[];
+  for (let i=0;i<count;i++) for (const side of [-1,1]) {
+    const angle=2*Math.PI*(brick && side>0 ? i+.5 : i)/count;
+    const sweep=buggy?.18:brick?0:.087;
+    const inner=buggy?.097:brick?.079:.035, outer=buggy?.126:brick?.079:.047;
+    const shoulder=buggy?.47:.425;
+    const contour=[[sweep-inner,.046],[-outer,shoulder],[outer,shoulder],[sweep+inner,.046]];
+    // At angle zero +Y cross +Z points out of the tread.
+    if (side<0) contour.reverse();
+    const row=r=>contour.map(([a,y])=>[r*Math.cos(angle+a),side*y,r*Math.sin(angle+a)]);
+    const top=row(radius), foot=row(.49);
+    faces.push(top);
+    for (let j=0;j<4;j++) {
+      const k=(j+1)%4;
+      faces.push([foot[j],foot[k],top[k],top[j]]);
+    }
+  }
+  return faces;
+}
+
 function wheelFaces(id) {
   const [count,root,waist,tip,sweep]=styles[id];
   const lip=[], spokes=[], ink=[];
@@ -44,10 +69,10 @@ function wheelFaces(id) {
   }
   // Turn only the visible bead. The recess around the cap catches light
   // independently of the hub, including Malia's larger brick button.
-  ring(lip,48,.259,.545,.266,.567);
-  ring(lip,48,.266,.567,.286,.581);
-  ring(lip,48,.286,.581,.303,.569);
-  ring(lip,48,.303,.569,.309,.533);
+  ring(lip,44,.259,.545,.266,.567);
+  ring(lip,44,.266,.567,.286,.581);
+  ring(lip,44,.286,.581,.303,.569);
+  ring(lip,44,.303,.569,.309,.533);
   if (id!=='malia') {
     ring(lip,24,.068,.568,.084,.584);
     ring(lip,24,.084,.584,.105,.561);
@@ -64,22 +89,34 @@ function wheelFaces(id) {
   }
   // Print on the crown of the rubber (peak .565), clear of the tread.
   for (let half=0;half<2;half++) {
-    const start=half*Math.PI+.24;
-    for (let i=0;i<13;i++) {
-      const a=start+i*.096, b=a+.096;
+    const start=(half-.5)*Math.PI;
+    // The TM monogram reads clockwise when viewed from outside.
+    function stroke(...points) {
+      ink.push(points.map(([x,y])=>point(.393+y/1000,start-x/393,.569)));
+    }
+    stroke([-88,17],[-12,17],[-12,40],[-88,40]);
+    stroke([-63,-40],[-37,-40],[-37,17],[-63,17]);
+    for (const side of [-1,1]) {
+      const x=43+side*34;
+      stroke([x-11,-40],[x+11,-40],[x+11,40],[x-11,40]);
+    }
+    stroke([20,5],[43,-22],[43,11],[20,40]);
+    stroke([43,-22],[66,5],[66,40],[43,11]);
+    for (let i=0;i<10;i++) {
+      const a=start+.76+i*.162, b=a+.162;
       ink.push([point(.381,a,.569),point(.407,a,.569),point(.407,b,.569),point(.381,b,.569)]);
     }
-    for (let i=0;i<3;i++) {
-      const a=start+1.34+i*.136;
+    for (const offset of [-.653,-.49,.306,.469]) {
+      const a=start+offset;
       ink.push([point(.364,a,.566),point(.422,a+.07,.566),point(.422,a+.145,.566),point(.364,a+.075,.566)]);
     }
   }
   // Small enamel cap motifs. Points are in thousandths of a wheel diameter.
   const badge=(faces,...points)=>faces.push(points.map(([x,z])=>[x/1000,-.579,z/1000]));
-  function disk(x,z,rx,rz,h) {
+  function disk(x,z,rx,rz,h,sides=12) {
     const shape=[];
-    for (let i=0;i<12;i++) {
-      const a=i*Math.PI/6;
+    for (let i=0;i<sides;i++) {
+      const a=i*2*Math.PI/sides;
       shape.push([x+rx*Math.cos(a),-h,z+rz*Math.sin(a)]);
     }
     ink.push(shape);
@@ -103,7 +140,7 @@ function wheelFaces(id) {
       ring(spokes,6,.022,.579,.047,.579);
       for (let i=0;i<10;i++) {
         const a=i*Math.PI/5;
-        disk(.283*Math.cos(a),.283*Math.sin(a),.012,.012,.586);
+        disk(.283*Math.cos(a),.283*Math.sin(a),.012,.012,.586,8);
       }
       break;
     case 'prune':
@@ -131,11 +168,11 @@ function wheelFaces(id) {
         disk(x,z,.019,.022,.589);
       }
   }
-  return [lip,spokes,ink].map(geometry);
+  return [lip,spokes,ink,treadFaces(id)].map(geometry);
 }
 
 // The GLBs predating the turned wheels have no part names. Only replace the
-// exact original set of three opaque inserts on all four wheels, before GPU
+// exact original set of four opaque inserts on all four wheels, before GPU
 // upload. A future native export, or any partial set, is left intact.
 export function installWheelArt(car,id) {
   if (!Object.hasOwn(styles,id)) return false;
@@ -143,14 +180,15 @@ export function installWheelArt(car,id) {
   car.traverse(node=>{if (node.name.startsWith('wheel-')) wheels.push(node);});
   if (wheels.length!==4) return false;
   const [count,,,,,color]=styles[id];
+  const blocks=id==='gigi'?144:216;
   const mounts=[], transform=new T.Matrix4();
   for (const wheel of wheels) {
-    const parts=[[],[],[]],side=Math.sign(wheel.position.z);
+    const parts=[[],[],[],[]],side=Math.sign(wheel.position.z);
     wheel.traverse(node=>{
       if (!node.isMesh || node.isSkinnedMesh || node.isInstancedMesh || node.children.length ||
           node.animations.length || !node.material?.isMeshStandardMaterial || node.material.transparent) return;
       const triangles=node.geometry.index?.count/3;
-      if (triangles===960 || triangles===count*12 || triangles===31) {
+      if (triangles===960 || triangles===count*12 || triangles===31 || triangles===blocks) {
         const bounds=new T.Box3().setFromBufferAttribute(node.geometry.attributes.position);
         // gltfpack can put a quantization transform on the mesh or its wrapper.
         for (let n=node;n!==wheel;n=n.parent) {
@@ -162,6 +200,9 @@ export function installWheelArt(car,id) {
         if (triangles===960 && Math.abs(y-.55)<.001 && Math.abs(bounds.max.x-.308)<.001) parts[0].push(node);
         if (triangles===count*12 && Math.abs(y-.552)<.001) parts[1].push(node);
         if (triangles===31 && Math.abs(y-.505)<.001) parts[2].push(node);
+        if (triangles===blocks && Math.abs(y)<.001 &&
+            Math.abs(bounds.max.y-(id==='gigi'?.47:.425))<.001 &&
+            node.material.color.getHex()===0x253247) parts[3].push(node);
       }
     });
     if (parts.some(group=>group.length!==1)) return false;
@@ -177,11 +218,12 @@ export function installWheelArt(car,id) {
       part.scale.setScalar(1);
       // Turn the whole insert over, keeping the top up. All four wheels
       // can now instance the same geometry without reflected normals.
-      part.quaternion.set(0,0,side>0?1:0,side>0?0:1);
+      if (i!==3 && side>0) part.quaternion.set(0,0,1,0);
+      else part.quaternion.identity();
       part.updateMatrix();
       part.geometry=inserts[i];
       if (i===2) part.material=ink;
-      part.name=['Turned bead','Forged spokes','Tyre ink'][i];
+      part.name=['Turned bead','Forged spokes','Tyre ink','Moulded tyre tread'][i];
       wheel.add(part);
     });
   }

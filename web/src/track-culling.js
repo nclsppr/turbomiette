@@ -25,8 +25,9 @@ function clusteredBounds(node, world, box) {
   // A packed mesh can visit the same cell at both ends of the index
   // buffer, e.g. a frame and a sill on the same wall. Keep their bounds
   // separate so an off-screen return doesn't pull in the entire wall.
-  // Bridge gaps of up to 512 triangles and cap each cell at 32 spans.
-  const gap=Math.max(512*3,index.count/32);
+  // A window or trim piece can return after just a few hundred triangles.
+  // Bridge 128 triangles, widening the gap to cap each cell at 96 spans.
+  const gap=Math.max(128*3,index.count/96);
   const bins=[], spans=[];
   // Extend each side once per triangle. Keep the same centroid arithmetic
   // for both the original GLB and converted (e.g. low quality) attributes.
@@ -90,21 +91,25 @@ function firstVisible(view,spans) {
     for (const span of spans) if (view.intersectsBox(span.box)) return span;
     return;
   }
-  let previous=0;
-  nextSpan: for (let i=0;i<spans.length;i++) {
-    const {min,max}=spans[i].box;
-    for (let j=0;j<6;j++) {
-      const index=j===0 ? previous : j===previous ? 0 : j;
-      const {normal,constant}=view.planes[index];
-      const {x,y,z}=normal;
+  let i=0, previous=0;
+  for (let j=0;j<6;j++) {
+    const index=j===0 ? previous : j===previous ? 0 : j;
+    const {normal,constant}=view.planes[index];
+    const {x,y,z}=normal;
+    // A single plane often excludes a whole run of adjacent spans.
+    // Reuse its coefficients until a box touches or crosses that plane.
+    for (;;) {
+      const {min,max}=spans[i].box;
       // Same farthest corner and strict comparison as Frustum.intersectsBox.
-      if (x*(x>0 ? max.x : min.x)+y*(y>0 ? max.y : min.y)+z*(z>0 ? max.z : min.z)+constant<0) {
-        previous=index;
-        continue nextSpan;
-      }
+      const distance=x*(x>0 ? max.x : min.x)+y*(y>0 ? max.y : min.y)+z*(z>0 ? max.z : min.z)+constant;
+      if (!(distance<0)) break;
+      if (++i===spans.length) return;
+      // This becomes the first plane tested for the next span.
+      previous=index;
+      j=0;
     }
-    return spans[i];
   }
+  return spans[i];
 }
 
 // Clip the two ends of one continuous index range. Meshopt groups nearby

@@ -1,4 +1,5 @@
 import {gameAssetURL} from './asset-url.js';
+import {toolbarTarget} from './pad-menu.js';
 
 const byId=id=>document.getElementById(id);
 const element=(name,value,className)=>{
@@ -270,6 +271,16 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup) {
   for (const driver of drivers) {
     row.append(driverPortrait(driver,()=>{ choose(driver.id); render(driver); },true));
   }
+  row.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Horizontal arrows and Home still rotate the car after picking a
+    // driver in 3D. Up and Down can always move between portrait rows.
+    if (request && event.key!=='ArrowUp' && event.key!=='ArrowDown') return;
+    const next=toolbarTarget(event.target,event.key);
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');
   // The keyboard and gamepad follow DOM order across the three controls.

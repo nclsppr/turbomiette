@@ -136,6 +136,13 @@ try {
   await gallery.locator('canvas[data-angle="90"]').waitFor();
   await canvas.press('Home');
   await gallery.locator('canvas[data-angle="0"]').waitFor();
+  // A portrait in the 3D gallery must still turn the car rather than
+  // moving to another driver, even though the illustration grid uses arrows.
+  await pick('malia').press('ArrowLeft');
+  await gallery.locator('canvas[data-angle="315"]').waitFor();
+  assert.ok(await pick('malia').evaluate(node=>node===document.activeElement));
+  await page.keyboard.press('Home');
+  await gallery.locator('canvas[data-angle="0"]').waitFor();
   await gallery.locator('.crew-right').tap();
   await gallery.locator('canvas[data-angle="45"]').waitFor();
   await gallery.locator('.crew-left').tap();

@@ -252,6 +252,38 @@ try {
         r.top>=0 && r.bottom<=innerHeight;
     }),selector+' should have visible gamepad focus');
   }
+  // The crew gallery has two rows of four on a short phone. Down must
+  // follow the visible column. Moving the focus does not choose a driver.
+  await page.locator('#crew-1').focus();
+  await pressPad(0);
+  const crewGrid=page.locator('.crew-gallery .drivers');
+  const portraitAt=n=>'.crew-gallery .crew-pick:nth-child('+n+')';
+  await pressPad(13);
+  await padFocus(portraitAt(1));
+  await pressPad(13);
+  await padFocus(portraitAt(5));
+  await pressPad(14);
+  await padFocus(portraitAt(8));
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.locator(portraitAt(4)+':focus').count(),1);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator(portraitAt(1)+':focus').count(),1);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator(portraitAt(5)+':focus').count(),1);
+  await checkPointer(crewGrid,await first.getAttribute('data-id'));
+  await pressPad(0);
+  await checkCrew('.crew-photo',await crewGrid.locator('button').nth(4).getAttribute('data-id'));
+  await pressPad(13);
+  await padFocus('#panel-actions .primary');
+  await pressPad(12);
+  await padFocus(portraitAt(5));
+  await pressPad(12);
+  await padFocus(portraitAt(1));
+  await pressPad(0);
+  await pressPad(12);
+  await padFocus('.crew-toggle');
+  await pressPad(1);
+  await padFocus('#crew-1');
   await page.locator('#enlarge-circuit').focus();
   await pressPad(0);
   await padFocus('#panel-actions .primary');

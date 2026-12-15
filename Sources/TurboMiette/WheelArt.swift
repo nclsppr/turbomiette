@@ -5,7 +5,7 @@ import Foundation
 /// Keep this pure so the Web test can compare the actual production vertices.
 struct WheelArt {
     typealias Face = DieCastMesh.Face
-    let lip, spokes, ink: [Face]
+    let lip, spokes, ink, tread: [Face]
 
     // Same order as Driver.portraitIndex. Angles measure the half width
     // of a spoke at its root, waist and tip, then its total sweep.
@@ -22,6 +22,38 @@ struct WheelArt {
 
     static func color(_ index: Int) -> UInt32 { styles[index].5 }
 
+    /// Both rows roll in the same direction on all four wheels. The feet sit
+    /// inside the original tyre. Only the exposed faces need triangles.
+    private static func treadFaces(_ index: Int) -> [Face] {
+        let buggy = index == 3, brick = index == 7
+        let count = buggy ? 10 : 11
+        let radius: Float = buggy ? 0.5157 : 0.5026
+        let sweep: Float = buggy ? 0.18 : brick ? 0 : 0.087
+        let inner: Float = buggy ? 0.097 : brick ? 0.079 : 0.035
+        let outer: Float = buggy ? 0.126 : brick ? 0.079 : 0.047
+        let shoulder: Float = buggy ? 0.47 : 0.425
+        var faces = [Face]()
+        for i in 0..<count {
+            for side: Float in [-1, 1] {
+                let step = brick && side > 0 ? Float(i) + 0.5 : Float(i)
+                let angle = 2 * Float.pi * step / Float(count)
+                var contour: [(Float, Float)] = [(sweep-inner, 0.046), (-outer, shoulder),
+                                                 (outer, shoulder), (sweep+inner, 0.046)]
+                if side < 0 { contour.reverse() }
+                func row(_ r: Float) -> Face {
+                    contour.map { a, y in [r * cos(angle+a), side * y, r * sin(angle+a)] }
+                }
+                let top = row(radius), foot = row(0.49)
+                faces.append(top)
+                for j in 0..<4 {
+                    let k = (j+1)%4
+                    faces.append([foot[j], foot[k], top[k], top[j]])
+                }
+            }
+        }
+        return faces
+    }
+
     init(index: Int) {
         let (count, root, waist, tip, sweep, _) = Self.styles[index]
         var lip = [Face](), spokes = [Face](), ink = [Face]()
@@ -36,10 +68,10 @@ struct WheelArt {
             }
         }
         // Only the exposed bead and the annular recess around the hub cap.
-        ring(&lip, 48, 0.259, 0.545, 0.266, 0.567)
-        ring(&lip, 48, 0.266, 0.567, 0.286, 0.581)
-        ring(&lip, 48, 0.286, 0.581, 0.303, 0.569)
-        ring(&lip, 48, 0.303, 0.569, 0.309, 0.533)
+        ring(&lip, 44, 0.259, 0.545, 0.266, 0.567)
+        ring(&lip, 44, 0.266, 0.567, 0.286, 0.581)
+        ring(&lip, 44, 0.286, 0.581, 0.303, 0.569)
+        ring(&lip, 44, 0.303, 0.569, 0.309, 0.533)
         if index != 7 {
             ring(&lip, 24, 0.068, 0.568, 0.084, 0.584)
             ring(&lip, 24, 0.084, 0.584, 0.105, 0.561)
@@ -61,13 +93,25 @@ struct WheelArt {
         }
         // The outer rubber face reaches 0.565, well beyond the old print.
         for half in 0..<2 {
-            let start = Float(half) * .pi + 0.24
-            for i in 0..<13 {
-                let a = start + Float(i) * 0.096, b = a + 0.096
+            let start = (Float(half) - 0.5) * .pi
+            // TM follows the curve of the sidewall opposite a second print.
+            func stroke(_ points: SIMD2<Float>...) {
+                ink.append(points.map { point(0.393 + $0.y/1000, start - $0.x/393, 0.569) })
+            }
+            stroke([-88,17],[-12,17],[-12,40],[-88,40])
+            stroke([-63,-40],[-37,-40],[-37,17],[-63,17])
+            for side: Float in [-1, 1] {
+                let x = 43 + side * 34
+                stroke([x-11,-40],[x+11,-40],[x+11,40],[x-11,40])
+            }
+            stroke([20,5],[43,-22],[43,11],[20,40])
+            stroke([43,-22],[66,5],[66,40],[43,11])
+            for i in 0..<10 {
+                let a = start + 0.76 + Float(i) * 0.162, b = a + 0.162
                 ink.append([point(0.381,a,0.569), point(0.407,a,0.569), point(0.407,b,0.569), point(0.381,b,0.569)])
             }
-            for i in 0..<3 {
-                let a = start + 1.34 + Float(i) * 0.136
+            for offset: Float in [-0.653,-0.49,0.306,0.469] {
+                let a = start + offset
                 ink.append([point(0.364,a,0.566), point(0.422,a+0.07,0.566), point(0.422,a+0.145,0.566), point(0.364,a+0.075,0.566)])
             }
         }
@@ -77,10 +121,10 @@ struct WheelArt {
         func badge(_ points: SIMD2<Float>...) {
             ink.append(points.map { [$0.x / 1000, -0.579, $0.y / 1000] })
         }
-        func disk(_ x: Float, _ z: Float, _ rx: Float, _ rz: Float, _ h: Float) {
+        func disk(_ x: Float, _ z: Float, _ rx: Float, _ rz: Float, _ h: Float, sides: Int = 12) {
             var shape = Face()
-            for i in 0..<12 {
-                let a = Float(i) * .pi / 6
+            for i in 0..<sides {
+                let a = Float(i) * 2 * .pi / Float(sides)
                 shape.append([x + rx * cos(a), -h, z + rz * sin(a)])
             }
             ink.append(shape)
@@ -101,7 +145,7 @@ struct WheelArt {
             ring(&spokes, 6, 0.022, 0.579, 0.047, 0.579)
             for i in 0..<10 {
                 let a = Float(i) * .pi / 5
-                disk(0.283 * cos(a), 0.283 * sin(a), 0.012, 0.012, 0.586)
+                disk(0.283 * cos(a), 0.283 * sin(a), 0.012, 0.012, 0.586, sides: 8)
             }
         case 4: // Prune
             for z: Float in [-15, 16] {
@@ -128,5 +172,6 @@ struct WheelArt {
         self.lip = lip
         self.spokes = spokes
         self.ink = ink
+        self.tread = Self.treadFaces(index)
     }
 }

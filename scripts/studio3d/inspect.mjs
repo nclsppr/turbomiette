@@ -378,6 +378,7 @@ for (const {driver} of Object.values(views)) {
   views[driver+'-prise'] = {driver,kit:'sprint',eye:[.937,.176,-.354],target:[.266,.115,0],fov:25};
   views[driver+'-jupe'] = {driver,kit:'sprint',eye:[.232,.167,-.79],target:[.043,.118,-.134],fov:24};
   views[driver+'-rim'] = {driver, eye:[.329,.134,-.614], target:[.155,.083,-.163], fov:24};
+  views[driver+'-tread'] = {driver, eye:[.593,.112,-.466], target:[.155,.088,-.148], fov:22};
   views[driver+'-wheels'] = {driver, eye:[.485,.248,driver==='malia'?.849:-.849], target:[0,.203,0], fov:30.5};
   views[driver+'-alloy'] = {driver, eye:[-.751,.337,.889], target:[-.004,.171,0], fov:26};
   views[driver+'-face'] = {driver, eye:[.94,.34,-.158], target:[0,.273,-.008], fov:17};
