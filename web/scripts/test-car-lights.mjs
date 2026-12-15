@@ -44,5 +44,11 @@ for (const {id} of catalog.drivers) {
   second.check(true,false);
   second.update(racer,null,false,1/60,200);
   second.check(false,false);
+  second.update({...racer,falling:true},{brake:true},true,1/60,200);
+  second.check(false,false);
+  second.update(racer,null,true,1/60,undefined);
+  second.check(false,false);
+  second.update(racer,{brake:true},true,1/60,undefined);
+  second.check(true,false);
 }
 console.log(catalog.drivers.length,'pairs of identical cars, independent brake and turbo lights OK');

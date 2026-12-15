@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CockpitCamera, cockpitParts } from '../src/race-camera.js';
 import { installCrew } from '../src/crew-art.js';
+import { createEngine } from '../src/engine.js';
 import { instanceWheels } from '../src/studio-models.js';
 import { makeGhost } from '../src/ghost-art.js';
 import { rescueTemplate } from '../src/rescue-art.js';
@@ -118,7 +119,6 @@ assert.equal(wheels.filter(w => w.front).length, 2);
 const car = { heads, wheels, suspension: new Group(), wheelAngle: 0, steering: 0, roll: 0, tilt: 0, compression: 0 };
 function frame(heading, speed, jumpHeight, reduced = false, dt = 1 / 60) {
   updateVehicleMotion(car, Object.freeze({ heading, speed, jumpHeight }), dt, reduced);
-  car.lastSpeed = speed;
 }
 function assertNeutral() {
   assert.equal(car.suspension.position.y, 0);
@@ -208,7 +208,34 @@ console.log('Malia and Pampy: steering, landing, zero-time comfort switch, react
   assert(car.steering>.31);
   checkHeads();
   updateVehicleMotion(car,{heading:1,speed:150,falling:true,jumpHeight:0},.05,false);
-  for(const head of heads)assert(head.node.quaternion.equals(head.rest));
+  assertNeutral();
+}
+
+// Steer Malia off the first ruler. The rescue changes both speed and heading
+// instantaneously. It must not look like a hard turn, a landing or a brake.
+const engine = await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+for (const hz of [30,60,120]) {
+  engine.start({track:'breakfast',driver:'malia',mode:'timeTrial',seed:42});
+  let previous, recovered = false;
+  for (let tick=0; tick<9*hz; tick++) {
+    const steering = tick>=5*hz && tick<5*hz+hz/10 ? -1 : 0;
+    const racer = engine.step(1/hz,{steering},1.6,false).racers[0];
+    const angle = car.wheelAngle;
+    if (previous?.falling) assert.equal(car.lastSpeed,undefined,'no braking sample during rescue');
+    updateVehicleMotion(car,racer,1/hz,false);
+    if (previous?.falling && !racer.falling) {
+      assert(Math.abs(previous.heading-racer.heading)>.2 && previous.speed-racer.speed>100);
+      assert.notEqual(car.wheelAngle,angle);
+      assertNeutral();
+      const next = engine.step(1/hz,{steering:1},1.6,false).racers[0];
+      updateVehicleMotion(car,next,1/hz,false);
+      assert(car.steering>0 && car.tilt>0,'respond immediately to real input after recovery');
+      recovered = true;
+      break;
+    }
+    previous = racer;
+  }
+  assert(recovered,`No recovery at ${hz} Hz`);
 }
 
 // Check every replacement crew as well as the fallback above. Once motion

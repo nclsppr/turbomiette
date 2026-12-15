@@ -50,7 +50,9 @@ final class VehicleMotion {
         guard dt > 0 || reduceMotion else { return }
         let elapsed = max(0, min(dt, 0.1))
         let previousSpeed = speed ?? racer.speed
-        speed = racer.speed
+        // Recovery assigns a new speed. Start a fresh acceleration sample
+        // on re-entry instead of pitching the body and crew as if braking.
+        speed = racer.isFalling ? nil : racer.speed
         let radius: Double = racer.driver.portraitIndex == 3 ? 0.078 : 0.074
         let travel = elapsed * racer.speed * 0.01
         wheelAngle = (wheelAngle + Float(travel / radius)).truncatingRemainder(dividingBy: 2 * .pi)

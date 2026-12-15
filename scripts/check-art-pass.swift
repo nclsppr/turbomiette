@@ -17,6 +17,7 @@ import simd
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try Audit.checkGaragePlinth()
+            try Audit.checkRecoveryMotion()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
@@ -105,6 +106,35 @@ import simd
             }
             let stand = GaragePedestal.make(accent: accent)
             try require(stand?.model?.materials.count == 1, "Garage pedestal missing its single enamel material")
+        }
+    }
+
+    static func checkRecoveryMotion() throws {
+        for hz in [30, 60, 120] {
+            let engine = RaceEngine(player: Driver.roster[7], mode: .timeTrial)
+            let car = Entity(), step = 1 / Double(hz)
+            let motion = VehicleMotion(car: car)
+            guard let body = car.findEntity(named: "Suspension") else {
+                throw Failure(description: "Missing vehicle suspension")
+            }
+            var recovered = false
+            for tick in 0..<(9 * hz) {
+                let previous = engine.racers[0]
+                let turning = tick >= 5 * hz && tick < 5 * hz + hz / 10
+                engine.update(dt: step, input: RaceInput(steering: turning ? -1 : 0))
+                let racer = engine.racers[0]
+                motion.update(racer: racer, dt: step, reduceMotion: false)
+                if previous.isFalling && !racer.isFalling {
+                    try require(previous.speed - racer.speed > 100, "Expected recovery speed change")
+                    try require(abs(body.orientation.imag.z) < 0.00001, "False braking pitch on re-entry at \(hz) Hz")
+                    engine.update(dt: step)
+                    motion.update(racer: engine.racers[0], dt: step, reduceMotion: false)
+                    try require(body.orientation.imag.z > 0, "Actual acceleration ignored after re-entry")
+                    recovered = true
+                    break
+                }
+            }
+            try require(recovered, "No vehicle recovery at \(hz) Hz")
         }
     }
 
