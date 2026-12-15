@@ -92,3 +92,27 @@ def biscuit(table, rabbit):
     for s in (-1, 1):
         drop(mint if rabbit else blush, s*24, -97, 32, 20, 16, 21, 9, s*.32)
     heart(table, point(0, -96, 49), u, Z, blush if rabbit else vanilla, 17)
+
+
+def sugar_smile(table, wink):
+    # The race passes in front of the spoon, along local -Y. Set the
+    # chocolate into the sugar face (455) within the original half-width.
+    def point(x, z, d=458):
+        return X*x-Y*d+Z*z
+
+    def icing(mat, p, rx, rz, rise, count):
+        table.loft(mat, [ring(p, X*rx, Z*rz, count),
+                         ring(p-Y*(rise*.76), X*(rx*.83), Z*(rz*.83), count), [p-Y*rise]])
+
+    for sign in (-1, 1):
+        x = sign*181
+        if wink and sign == 1:
+            table.cord(cocoa, [point(x+dx, z) for dx, z in
+                       [(64, 544), (9, 518), (-39, 487), (13, 482), (64, 470)]], 17, 5, Y)
+        else:
+            icing(cocoa, point(x, 497, 451), 56, 76, 24, 12)
+            icing(white, point(x-12, 525, 469), 17, 19, 9, 7)
+        icing(pink, point(sign*257, 385, 450), 68, 35, 20, 10)
+    table.cord(cocoa, [point(x, z) for x, z in
+               [(-81, 394), (-59, 359), (-29, 342), (0, 337),
+                (29, 342), (59, 359), (81, 394)]], 16, 5, Y)
