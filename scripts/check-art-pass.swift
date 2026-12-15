@@ -16,6 +16,8 @@ import simd
         var failure: String?
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try Audit.checkTireTrails()
+            try Audit.checkOutdoorPrints()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
             for (name, track) in tracks {
                 for (label, mode, duel) in [("solo-overview", RaceCameraMode.overview, false),
@@ -68,6 +70,69 @@ import simd
     private static func exposure(in world: RaceWorld) -> Float? {
         if #available(macOS 27.0, *) { return world.camera.components[ToneMappingComponent.self]?.exposure }
         return nil
+    }
+
+    static func checkTireTrails() throws {
+        for hz in [30, 60, 120] {
+            for capacity in [12, 24] {
+                var tire = TireTrail(capacity: capacity, life: 1.65)
+                let step = 1 / Double(hz)
+                for i in 0...hz {
+                    let point = TMVector(x: 5.3 * Double(i) / Double(hz), y: 2)
+                    tire.step(to: point, heading: 0, dt: step)
+                }
+                try require(tire.count == capacity, "Tire print pool did not wrap at \(hz) Hz")
+                for i in 0..<capacity {
+                    let mark = tire.stamp(i)
+                    let x = Double(26 - i) * 0.2
+                    try require(abs(mark.center.x - x) < 1e-8 && mark.center.y == 2, "Tire spacing at \(hz) Hz")
+                    try require(abs(mark.age - (1 - x / 5.3)) < 1e-8, "Stamp age after interpolation")
+                }
+                try require(tire.opacity(0) > 0.99 && tire.opacity(capacity - 1) <= 0.25, "Tire print fade")
+                for _ in 0..<(2 * hz) { tire.step(to: nil, heading: 0, dt: step) }
+                try require(tire.count == 0, "Tire prints did not expire")
+            }
+        }
+        var tire = TireTrail(capacity: 24, life: 1.05)
+        tire.step(to: .zero, heading: 3.1, dt: dt)
+        tire.step(to: TMVector(x: -0.41, y: 0), heading: -3.1, dt: dt)
+        try require(tire.count == 2 && tire.stamp(1).forward.x < -0.999, "Turn across ±π reversed the tread")
+        tire.step(to: nil, heading: 0, dt: dt)
+        tire.step(to: .zero, heading: 0, dt: dt)
+        tire.step(to: TMVector(x: 0.4, y: 0), heading: 0, dt: 0.16)
+        tire.step(to: TMVector(x: 0.8, y: 0), heading: 0, dt: dt)
+        tire.step(to: TMVector(x: 2.0, y: 0), heading: 0, dt: dt)
+        try require(tire.count == 2, "Tire marks joined across a surface change, stall or recovery")
+        tire.reset()
+        tire.step(to: TMVector(x: 2.5, y: 0), heading: 0, dt: dt)
+        try require(tire.count == 0, "New round kept a previous tire sample")
+    }
+
+    static func checkOutdoorPrints() throws {
+        for track in BreakfastTrack.outdoorCircuits + SeasonChampionship.current.stages.map(\.track) {
+            let other = track.specialStageID == nil ? Driver.roster[1] : nil
+            let engine = RaceEngine(player: Driver.roster[0], secondPlayer: other, seed: 42, track: track,
+                                    mode: .freeLaps, specialStageID: track.specialStageID)
+            let root = Entity(), ids = engine.racers.map(\.id)
+            let cars = Dictionary(uniqueKeysWithValues: ids.map { ($0, Entity()) })
+            let effects = RacingVFX(parent: root, racerIDs: ids, track: track, players: other == nil ? 1 : 2)
+            guard let prints = root.findEntity(named: "Outdoor tire prints") as? ModelEntity else {
+                throw Failure(description: "Missing tire print mesh for \(track.name)")
+            }
+            try require(!prints.isEnabled && prints.model?.materials.count == 1, "Only one shared print material")
+            for _ in 0..<900 {
+                engine.updateDemo(dt: dt)
+                effects.update(engine: engine, cars: cars, dt: dt, reduceMotion: false, conserveEffects: false)
+                if prints.isEnabled { break }
+            }
+            try require(prints.isEnabled, "No tire prints in \(track.name)")
+            engine.paused = true
+            effects.update(engine: engine, cars: cars, dt: dt, reduceMotion: false, conserveEffects: false)
+            try require(prints.isEnabled, "Pause cleared existing tire prints")
+            effects.update(engine: engine, cars: cars, dt: 0, reduceMotion: false, conserveEffects: other != nil,
+                           cockpit: other == nil)
+            try require(!prints.isEnabled, "Tire prints persisted in cockpit or power saving mode")
+        }
     }
 
     private static func checkFreshRacingBurst(engine: RaceEngine, context: String) throws -> [String: Any] {

@@ -283,17 +283,26 @@ try {
   const sign=page.locator('#cockpit-guide');
   await sign.waitFor();
   assert.equal(await sign.getAttribute('aria-hidden'),'true');
-  for(const [width,height] of [[568,320],[320,568],[844,390]]) {
+  for(const [width,height,compact=false] of [
+    [568,320],[320,568,true],[390,844,true],[480,320],[640,360],[1024,768],[844,390]
+  ]) {
     await page.setViewportSize({width,height});
-    const hits=await sign.evaluate(el=>{
+    const hits=await sign.evaluate((el,narrow)=>{
       const box=el.getBoundingClientRect();
       const overlaps=selector=>{
         const other=document.querySelector(selector).getBoundingClientRect();
         return box.right>other.left && box.left<other.right && box.bottom>other.top && box.top<other.bottom;
       };
-      if (box.width!==172 || box.height<36 || box.left<0 || box.right>innerWidth || box.bottom>innerHeight) return ['guide'];
+      const turbo=document.querySelector('#first-hud .boost-meter').getBoundingClientRect();
+      if (narrow ? box.width<112 || box.width!==turbo.width : box.width!==172) return ['guide width'];
+      if (box.height<36 || box.left<0 || box.right>innerWidth || box.bottom>innerHeight ||
+          el.scrollWidth>el.clientWidth || turbo.width<=0) return ['guide'];
+      // Protect the full width of an outdoor numeral seen head-on at
+      // 4.20 units. Even one overlap can hide it behind the 2D guide.
+      const halfSign=innerHeight*(.55*160/128)/2 / (2*(4.20-.04)*Math.tan(36*Math.PI/180));
+      if (Math.max(turbo.right,box.right)>innerWidth/2-halfSign) return ['arch number'];
       return ['#first-hud .timing','#first-hud .boost-meter','#minimap','.race-actions'].filter(overlaps);
-    });
+    },compact);
     assert.deepEqual(hits,[], 'cockpit guide at '+width);
   }
   // Read all three cues in one frame, after the first real crossing.
