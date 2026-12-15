@@ -128,32 +128,51 @@ try {
     } finally {test.remove();}
   }));
   assert.deepEqual(ties,[true,true],'both finish badges fit the compact timing strip');
-  // On a compact screen a static reward shares the label column with
-  // the state. Keep the bar at the same scale for both drivers.
-  const badges=await page.locator('.boost-meter').evaluateAll(meters=>meters.map(panel=>{
-    const title=panel.querySelector('.boost-title'), label=title.nextElementSibling;
-    const track=panel.querySelector('.boost-track'), width=track.clientWidth;
-    const initial=title.textContent, state=label.textContent, height=panel.clientHeight;
-    try {
-      title.classList.add('gained');
-      title.textContent='+15 %';
-      panel.classList.add('bonus');
-      label.textContent='Aspiration ×2';
-      const a=title.getBoundingClientRect(), b=label.getBoundingClientRect();
-      const gainFits=a.width>0 && a.bottom<=b.top && a.right<=track.getBoundingClientRect().left &&
-        title.scrollWidth<=title.clientWidth && label.scrollWidth<=label.clientWidth && width===track.clientWidth;
-      panel.classList.remove('bonus');
-      title.classList.remove('gained');
-      title.textContent=initial;
-      panel.classList.add('drifting');
-      label.textContent='Relâche le frein';
-      return gainFits && label.scrollWidth<=label.clientWidth && height===panel.clientHeight && width===track.clientWidth;
-    } finally {
-      panel.classList.remove('drifting');
-      label.textContent=state;
-    }
-  }));
-  assert.deepEqual(badges,[true,true],'drift and reward must leave both states and reserves visible');
+  // The reward and state stack on a phone and sit side by side on a wide display.
+  // Swapping either label must not change the length or origin of the reserve.
+  for (const width of [844,640]) {
+    await page.setViewportSize({width,height:390});
+    const badges=await page.locator('.boost-meter').evaluateAll(meters=>meters.map(panel=>{
+      const title=panel.querySelector('.boost-title'), label=title.nextElementSibling;
+      const track=panel.querySelector('.boost-track');
+      const {width,left}=track.getBoundingClientRect(), height=panel.clientHeight;
+      const initial=title.textContent, state=label.textContent, font=label.style.fontFamily;
+      const styles=panel.className, titleStyles=title.className;
+      function stable() {
+        const bar=track.getBoundingClientRect();
+        return height===panel.clientHeight && width===bar.width && left===bar.left &&
+          label.scrollWidth<=label.clientWidth && title.scrollWidth<=title.clientWidth;
+      }
+      try {
+        panel.classList.add('bonus');
+        title.classList.add('gained');
+        for (const family of [font,'DejaVu Sans, sans-serif']) {
+          label.style.fontFamily=family;
+          for (const [gain,bonus] of [['+15 %','Aspiration ×2'],['+<1 %','Drafting ×2']]) {
+            title.textContent=gain;
+            label.textContent=bonus;
+            const a=title.getBoundingClientRect(), b=label.getBoundingClientRect();
+            if (!stable() || !a.width || !b.width || a.right>left || b.right>left ||
+                (matchMedia('(max-width:700px)').matches ? a.bottom>b.top : a.right>b.left)) return false;
+          }
+        }
+        panel.classList.remove('bonus');
+        title.classList.remove('gained');
+        title.textContent=initial;
+        panel.classList.add('drifting');
+        label.style.fontFamily=font;
+        label.textContent='Relâche le frein';
+        return stable();
+      } finally {
+        panel.className=styles;
+        title.className=titleStyles;
+        title.textContent=initial;
+        label.style.fontFamily=font;
+        label.textContent=state;
+      }
+    }));
+    assert.deepEqual(badges,[true,true],'drift, bonuses and both reserves at '+width+'px');
+  }
   const ranks=await page.locator('.timing strong').allTextContents();
   assert.equal(new Set(ranks).size,2,'identical drivers still have distinct places');
   for (const [index,hud] of ['#first-hud','#second-hud'].entries()) {
