@@ -1045,6 +1045,20 @@ Sur les neuf parcours Apple, les rivaux passent derrière les chiffres et le dam
 
 Par rapport à `ea3c2e8`, les 23 vues fixes Web et les six captures de Malia à l’approche de ces trois arrivées conservent positions, triangles et appels de dessin sous Chromium et WebGL 2 logiciel. Les mêmes arrivées ont été chargées dans les deux caméras sous WebKit Linux et WebGPU logiciel. Les tests Swift locaux contrôlent la géométrie, les chevrons et le cap. Vérifier encore le rendu natif sur appareil, notamment la lisibilité à distance sur téléviseur.
 
+### Reconnaître les trois extérieurs aux cartes en papier
+
+Le sable reçoit six coquillages, la forêt cinq feuilles et la neige huit sapins. Les rainures du coquillage et la nervure de la feuille laissent voir le papier. Sur Web et Apple, chaque [motif](../Sources/TurboMietteCore/RouteTape.swift) tient en huit triangles, avec la même encre verte. Les trois spéciales conservent leurs doubles chevrons bleus.
+
+Les GLB allégés perdaient des faces du rameau et une feuille de papier du jardin de Noël était sur la rive opposée à celle du jeu. Le [pont Swift](../web/Bridge/RaceBridge.swift) transmet ensemble les quatre découpes, la feuille et les deux adhésifs. Le [rendu Web](../web/src/stage-ribbon.js) utilise un seul maillage coloré par circuit pour ces cartes. Le [test des décors](../web/scripts/test-stage-ribbon.mjs) contrôle la position de chaque découpe et des languettes sur leur support, les normales, les encres et le repli sur les anciens modèles si le moteur en cache ne fournit pas les cartes.
+
+Sur les 23 vues fixes de Chromium en WebGL 2 logiciel, par rapport à `60948c5`, les six vues classiques extérieures économisent chacune deux appels de dessin. Elles ajoutent 17 triangles sur le sable, 15 en forêt et 23 dans la neige. Les maxima restent à 192 appels et 395 542 triangles. Les positions des bolides sont identiques. Les deux caméras des trois circuits ont aussi été chargées sous WebKit Linux et WebGPU logiciel. Ces mesures ne donnent pas la cadence sur appareil.
+
+### Guider dans les virages courts sur la mini-carte
+
+Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux formats Apple](../Sources/TurboMietteCore/Minimap.swift) et la [mini-carte Web](../web/src/minimap.js) tiennent compte de l’orientation des deux branches du chevron. Seule la porte active porte un halo. Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) et [Web](../web/scripts/test-minimap.mjs) mesurent indépendamment la distance du bord de chaque badge aux deux traits, contour inclus. Le chevron reste sur un seul segment du tracé et disparaît pendant un sauvetage.
+
+Le Web passe de 32 à 33 tronçons fléchés sur 36. Sur les 36 comparaisons de canevas sous Chromium, seule l’approche de la porte 3 du garage change. Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -48,9 +48,9 @@ public struct MinimapFrame: Sendable {
         let center, forward: TMVector
         let minimumScale: Double
 
-        static func choices(leg: [TMVector], gates: [TMVector], referenceScale: Double) -> [Direction] {
+        static func choices(leg: [TMVector], gates: [TMVector], active: Int, referenceScale: Double) -> [Direction] {
             var middles: [(gap: Double, mark: Direction)] = []
-            var fallback: Direction?
+            var fallback: Direction?, tight: Direction?
             for (a, b) in zip(leg, leg.dropFirst()) {
                 let segment = b - a, length = segment.length
                 guard length > 0 else { continue }
@@ -65,20 +65,38 @@ public struct MinimapFrame: Sendable {
                 middles.append((gap, mark))
 
                 // Sample at the same one-unit interval as the 256 × 176 Web
-                // map. Keep just the alternative that fits the smallest view.
-                // Both ends need five units to keep the notch off the bend.
+                // map. Include points closer to bends for wider TV layouts.
+                // Require five units at both ends at the actual drawing scale.
                 let span = length * referenceScale
-                for d in stride(from: 5.0, through: span - 5, by: 1) {
+                for d in stride(from: 1.0, through: span - 1, by: 1) {
                     let point = a + segment * (d / span)
-                    let required = max(35 / clearance(point), 12 / length,
-                                       referenceScale * (5 / min(d, span - d)))
+                    let fit = max(12 / length, referenceScale * (5 / min(d, span - d)))
+                    let required = max(35 / clearance(point), fit)
                     if required < (fallback?.minimumScale ?? .infinity) {
                         fallback = Direction(center: point, forward: forward, minimumScale: required)
+                    }
+
+                    // Last resort for short legs. Project the tip and both
+                    // wings onto the line towards each badge. Allow for the
+                    // round stroke (5), one clear unit and only the active halo.
+                    var needed = fit
+                    for (index, gate) in gates.enumerated() {
+                        let delta = gate - point, distance = delta.length
+                        guard distance > 0 else { needed = .infinity; break }
+                        let axis = TMVector(x: delta.x, y: -delta.y) / distance
+                        let tip = 4 * axis.dot(forward)
+                        let wing = 8 * abs(axis.x * forward.y - axis.y * forward.x) - tip
+                        let radius = (index == gates.count - 1 ? 12.5 : 11) + (index == active ? 7.5 : 2)
+                        needed = max(needed, (radius + 6 + max(tip, wing)) / distance)
+                    }
+                    if needed < (tight?.minimumScale ?? .infinity) {
+                        tight = Direction(center: point, forward: forward, minimumScale: needed)
                     }
                 }
             }
             var result = middles.sorted { $0.gap > $1.gap }.map(\.mark)
             if let fallback { result.append(fallback) }
+            if let tight { result.append(tight) }
             return result
         }
     }
@@ -97,7 +115,9 @@ public struct MinimapFrame: Sendable {
         center = (lower + upper) * 0.5
         extent = upper - lower
         let referenceScale = Self.scale(for: extent, width: 256, height: 176, unit: 1)
-        directions = legs.map { Direction.choices(leg: $0, gates: gates, referenceScale: referenceScale) }
+        directions = legs.enumerated().map { index, leg in
+            Direction.choices(leg: leg, gates: gates, active: index, referenceScale: referenceScale)
+        }
     }
 
     public struct Projection: Sendable {
