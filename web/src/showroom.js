@@ -1,3 +1,4 @@
+import { makeTireContact } from './tire-contact.js';
 import * as T from 'three/webgpu';
 import { gameAssetURL } from './asset-url.js';
 import { installCrew } from './crew-art.js';
@@ -63,7 +64,7 @@ export function showroomCamera() {
 // The race is stopped. Borrow its renderer, never a second GPU context.
 // Only the selected car is resident and nothing animates at rest.
 export async function prepareShowroom(driver, kit, signal,
-    {renderer, loader, light, disposeTree, environment, contactMaterial}) {
+    {renderer, loader, light, disposeTree, environment}) {
   const car = await loadCrew(driver, loader, signal, disposeTree);
   const scene = new T.Scene();
   scene.add(car);
@@ -86,9 +87,7 @@ export async function prepareShowroom(driver, kit, signal,
       part.castShadow = !part.material.transparent;
       part.receiveShadow = true;
     });
-    // contactMaterial's four patches are centred 11 and 14 texels from
-    // the middle of a 64 px texture. Project them under the actual wheels.
-    const contact = new T.Mesh(new T.PlaneGeometry(.155*64/11,.148*64/14),contactMaterial());
+    const contact = makeTireContact();
     contact.rotation.x = -Math.PI/2;
     contact.position.y = .003;
     car.add(contact);

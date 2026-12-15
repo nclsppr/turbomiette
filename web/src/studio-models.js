@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { attribute } from 'three/tsl';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import kitProfiles from '../../Sources/TurboMiette/KitProfiles.json' with {type:'json'};
 
@@ -68,7 +69,7 @@ function restoreMissingUVs(root) {
 const templates=[];
 function same(a,b) {
   if(a===b) return true;
-  if(a.length!==b.length) return false;
+  if(!a || !b || a.length!==b.length) return false;
   for(let i=0;i<a.length;i++) if(a[i]!==b[i])return false;
   return true;
 }
@@ -260,7 +261,8 @@ function bakedWheelParts(wheels) {
           same(other.index.array,index.array) &&
           same(other.attributes.position.array,attributes.position.array) &&
           same(other.attributes.normal.array,attributes.normal.array) &&
-          same(other.attributes.color.array,attributes.color.array);
+          same(other.attributes.color.array,attributes.color.array) &&
+          same(other.attributes.lensGlow?.array,attributes.lensGlow?.array);
       });
       const part={node,pivot};
       if (batch) batch.push(part);
@@ -382,9 +384,17 @@ function paintBuffers(nodes) {
   const Index=vertices<=65535 ? Uint16Array : Uint32Array;
   const geometry=new T.BufferGeometry();
   geometry.setIndex(new T.BufferAttribute(new Index(indexCount),1));
-  for (const name of ['position','normal','color']) {
+  for (const name of ['position','normal']) {
     geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(vertices*3),3));
   }
+  // A lens must still glow when the shell is in shadow. Split the original
+  // 12 colour bytes into two aligned WebGPU formats, only on lit batches.
+  const lit=nodes.some(({material:m})=>m.emissiveIntensity>0 &&
+    m.emissive && (m.emissive.r || m.emissive.g || m.emissive.b));
+  if (lit) {
+    geometry.setAttribute('color',new T.BufferAttribute(new Uint16Array(vertices*4),4,true));
+    geometry.setAttribute('lensGlow',new T.BufferAttribute(new Uint8Array(vertices*4),4,true));
+  } else geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(vertices*3),3));
   return {geometry,remap};
 }
 
@@ -403,11 +413,12 @@ function paintGeometry(root,nodes,inverse,cache) {
     if (hit) return hit.geometry;
   }
   const {geometry,remap}=paintBuffers(nodes);
-  const {position,normal,color}=geometry.attributes;
+  const {position,normal,color,lensGlow}=geometry.attributes;
   let vertex=0, cursor=0;
   const v=new T.Vector3(), transform=new T.Matrix4(), normalMatrix=new T.Matrix3();
   for(const node of nodes) {
     const {geometry:g,material:m}=node;
+    const power=lensGlow && m.emissive && m.emissiveIntensity;
     remap.fill(-1,0,g.attributes.position.count);
     // Direct children are already in paint space. A round trip through
     // world space introduces axle-dependent rounding at zero, even for
@@ -427,6 +438,10 @@ function paintGeometry(root,nodes,inverse,cache) {
         v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normalMatrix);
         normal.setXYZ(vertex,v.x,v.y,v.z);
         color.setXYZ(vertex,m.color.r,m.color.g,m.color.b);
+        if (lensGlow) {
+          color.setW(vertex,1);
+          if (power) lensGlow.setXYZ(vertex,m.emissive.r*power,m.emissive.g*power,m.emissive.b*power);
+        }
         vertex++;
       }
       geometry.index.setX(cursor++,remap[i]);
@@ -434,6 +449,12 @@ function paintGeometry(root,nodes,inverse,cache) {
   }
   if (parts) cache.push({parts,geometry});
   return geometry;
+}
+
+// Keep HDR or out-of-gamut materials intact. Normalized integer attributes
+// would wrap components outside the linear 0–1 range.
+function fitsPaint({r,g,b},gain=1) {
+  return gain>=0 && Math.min(r,g,b)>=0 && Math.max(r,g,b)*gain<=1;
 }
 
 // Local-space merged paint for small independent assemblies. One draw per
@@ -447,7 +468,8 @@ export function bakePaint(root,low,exclude=new Set(),wheelCache) {
     if (node.isMesh && !node.isInstancedMesh) {
       const m=node.material, g=node.geometry;
       if (!m?.map && m?.color && !m.transparent && !m.emissiveMap &&
-          !m.vertexColors && g.attributes.normal && !g.groups.length) {
+          !m.vertexColors && g.attributes.normal && !g.groups.length &&
+          fitsPaint(m.color) && (!m.emissive || fitsPaint(m.emissive,m.emissiveIntensity))) {
         const finish=(m.roughness??m.userData.studioRoughness)>.55?'matte':'gloss';
         if (!batches.has(finish)) batches.set(finish,[]);
         batches.get(finish).push(node);
@@ -474,9 +496,13 @@ export function bakePaint(root,low,exclude=new Set(),wheelCache) {
       }
     }
     const matte=finish==='matte';
+    const lit=geometry.hasAttribute('lensGlow');
+    const Phong=lit ? T.MeshPhongNodeMaterial : T.MeshPhongMaterial;
+    const Standard=lit ? T.MeshStandardNodeMaterial : T.MeshStandardMaterial;
     const material=low
-      ? new T.MeshPhongMaterial({vertexColors:true,specular:matte?0x111222:0x787589,shininess:matte?10:42})
-      : new T.MeshStandardMaterial({vertexColors:true,metalness:matte?.04:.24,roughness:matte?.7:.24});
+      ? new Phong({vertexColors:true,specular:matte?0x111222:0x787589,shininess:matte?10:42})
+      : new Standard({vertexColors:true,metalness:matte?.04:.24,roughness:matte?.7:.24});
+    if (lit) material.emissiveNode=attribute('lensGlow','vec4').rgb;
     const mesh=new T.Mesh(geometry,material);
     mesh.castShadow=mesh.receiveShadow=true;
     root.add(mesh);

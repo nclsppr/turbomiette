@@ -64,7 +64,10 @@ function bake(car, reference, physical=false) {
   if (physical) {
     if (!reference) instancePaint(suspension,independent);
   } else {
-    bakePaint(suspension,true,independent);
+    const shell=bakePaint(suspension,true,independent);
+    const headlamps=shell.filter(mesh=>mesh.geometry.hasAttribute('lensGlow'));
+    assert.equal(headlamps.length,1,'keep the headlights in the glossy shell');
+    assert(headlamps[0].material.emissiveNode?.isNode);
     for (const pivot of pivots) bakePaint(pivot,true);
   }
 
@@ -435,8 +438,9 @@ function checkWheels(car,light=false) {
 }
 
 // Sharing a shape does not imply sharing all its paint or its offset.
-for (const change of ['colour','offset']) {
+for (const change of ['colour','offset','glow']) {
   const root=new T.Group(), geometry=new T.PlaneGeometry(), paint=new T.MeshStandardMaterial();
+  if (change==='glow') paint.emissive.setHex(0xff0000);
   const wheels=Array.from({length:4},()=>{
     const node=new T.Group();
     node.add(new T.Group().add(new T.Mesh(geometry,paint)));
@@ -447,12 +451,26 @@ for (const change of ['colour','offset']) {
   if (change==='offset') special.position.x=.02;
   else {
     special.children[0].material=paint.clone();
-    special.children[0].material.color.setHex(0xffcc00);
+    if (change==='glow') special.children[0].material.emissive.setHex(0x00ff00);
+    else special.children[0].material.color.setHex(0xffcc00);
   }
   const sync=instanceWheels(root,wheels,true);
   sync();
   assert.equal(root.children.find(n=>n.isInstancedMesh).count,3);
   assert(wheels[3].node.getObjectByProperty('isMesh',true));
+}
+
+// Emission is linear. A dim tint can have a visible result after gain.
+// Leave overbright lamps as independent meshes so they cannot wrap to black.
+{
+  const root=new T.Group(), panel=new T.PlaneGeometry();
+  const dim=new T.MeshStandardMaterial({emissiveIntensity:150});
+  dim.emissive.setRGB(.0001,.0001,0);
+  const hot=new T.Mesh(panel,new T.MeshStandardMaterial({emissive:0xffffff,emissiveIntensity:3}));
+  root.add(new T.Mesh(panel,dim),hot);
+  const [paint]=bakePaint(root,true);
+  assert.equal(hot.parent,root);
+  assert.equal(paint.geometry.attributes.lensGlow.getX(0),4/255);
 }
 
 // A matching pose at rest says nothing about which axle will turn. Share

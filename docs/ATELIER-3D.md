@@ -1001,6 +1001,14 @@ Dans le Jardin de Noël et la forêt, les [flocons et feuilles](../web/src/scene
 
 Le mode économie réduit le plafond de 192 à 96 flocons et de 24 à 12 feuilles, même si la caméra et le temps restent figés. Le [test de visibilité](../web/scripts/test-track-culling.mjs) contrôle les deux places du duel, le fondu à mi-distance, les concurrents masqués et le retour à la qualité initiale sans déplacement ni envoi supplémentaire à vue et qualité constantes.
 
+### Les optiques et les appuis des huit bolides
+
+Le garage Web perdait l’émission des vingt phares avant et des huit paires de feux arrière au [regroupement des peintures](../web/src/studio-models.js). En course, le profil léger perdait aussi les phares avant. Les lots concernés répartissent leurs douze octets par sommet entre la peinture et l’émission. Le freinage et le turbo gardent leurs commandes indépendantes. Les [tests des modèles](../web/scripts/test-showroom.mjs) comparent les teintes et le nombre de faces éclairées après simplification dans les deux profils.
+
+Dans le garage et en course, les [ombres de contact](../web/src/tire-contact.js) suivent le profil des quatre pneus et du dessous de caisse de `StudioLighting` sur Apple. Le filtrage adoucit les contours quand la caméra s’éloigne. Dans la chambre, la hauteur suit le relief du tapis et le passage sur la couette tient compte de la surface sous le saut. La texture de 64 × 64 est partagée entre bolides, avec une opacité indépendante.
+
+En local, `node web/scripts/qualify-studio.mjs` a comparé 23 vues fixes à la révision `2236255` sur les six circuits et les trois spéciales. Les positions concordent. Aucun appel de dessin ni triangle supplémentaire sur ces vues. Un essai dans le noir sous Chromium avec rendu logiciel WebGL 2 et WebGPU a mesuré un écart maximal de 1 sur 255 par canal entre les échantillons de référence et ceux regroupés. Les appareils physiques restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -8,7 +8,8 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
 import {showroomCamera} from '../src/showroom.js';
-import {bodyKit} from '../src/studio-models.js';
+import {makeTireContact} from '../src/tire-contact.js';
+import {bakePaint,bodyKit,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path,import.meta.url));
@@ -129,13 +130,62 @@ function checkFraming(root) {
   assert(peak>0 && peak<=.95, root.name+' too close to the frame '+peak);
 }
 
+// Compare the indexed faces of the actual lenses, including the separate
+// headlamp tints on Rita. A lit material alone is not proof that its light
+// survived the merge or that the surrounding paint stayed dark.
+async function checkLensPaint(car,id,low) {
+  await simplifyModel(car,low);
+  const original=new Map(), merged=new Map();
+  const byte=x=>Math.round(x*255);
+  let lamps=0;
+  car.traverse(({material:m,geometry:g})=>{
+    if (!m?.emissive || !m.emissive.getHex()) return;
+    const tint=m.emissive.toArray().map(x=>byte(x*m.emissiveIntensity)).join('/');
+    original.set(tint,(original.get(tint)??0)+(g.index?.count??g.attributes.position.count));
+    lamps++;
+  });
+  assert.equal(lamps,['rita','gigi'].includes(id)?5:3,id);
+  const paint=bakePaint(car,low);
+  assert.equal(paint.length,2,id+' keeps two finishes');
+  for (const {geometry:g,material:m} of paint) {
+    const {color,lensGlow}=g.attributes;
+    if (!lensGlow) continue;
+    assert(m.emissiveNode?.isNode && (low ? m.isMeshPhongNodeMaterial : m.isMeshStandardNodeMaterial));
+    assert.equal(color.array.byteLength+lensGlow.array.byteLength,12*g.attributes.position.count);
+    for (const i of g.index.array) {
+      assert.equal(color.getW(i),1);
+      const r=lensGlow.getX(i), green=lensGlow.getY(i), b=lensGlow.getZ(i);
+      if (r || green || b) {
+        const tint=[byte(r),byte(green),byte(b)].join('/');
+        merged.set(tint,(merged.get(tint)??0)+1);
+      }
+    }
+  }
+  assert.deepEqual(merged,original,id+' lens colours and coverage');
+}
+
 const kits=['raid','sprint'].map(kit=>bodyKit(kit,false));
+const contact=makeTireContact();
+const {width, height}=contact.geometry.parameters;
+const {data,width:size}=contact.material.map.image;
+function shadow(x,z) {
+  const u=Math.floor((.5+x/width)*size), v=Math.floor((.5+z/height)*size);
+  return data[4*(v*size+u)+3];
+}
 for (const kit of kits) checkFraming(kit);
 for (const {id} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
   checkFraming(car);
+  let hubs=0;
+  car.traverse(node=>{
+    if(!node.name.startsWith('wheel-'))return;
+    const {x,z}=node.getWorldPosition(new Vector3());
+    assert(shadow(x,z)>shadow(0,0),id+' needs a distinct patch under '+node.name);
+    hubs++;
+  });
+  assert.equal(hubs,4);
   checkTransfers(id,car,crew);
   const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
   const glow = car.getObjectByName('Car_turbo_glow') ?? car.getObjectByName('Carturboglow');
@@ -145,5 +195,10 @@ for (const {id} of catalog.drivers) {
     for (const side of [-1,1]) checkLight(id,assembly,lamps,side);
     checkLight(id,assembly,glow,0);
   }
+  // Simplification edits shared geometries. Use fresh assets for each profile.
+  await checkLensPaint(car,id,false);
+  const mobile=await model('models/cars/'+id);
+  assert(installCrew(mobile,id,await model('studio/'+id)));
+  await checkLensPaint(mobile,id,true);
 }
 console.log(catalog.drivers.length,'cars and two kits framed at every angle. Studio, Raid and Sprint keep rear lamps and turbo clear.');
