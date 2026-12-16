@@ -47,9 +47,12 @@ for i in range(10):
                (11.4,6),5,closed=True)
 # Each upright is straight. Two rings suffice between the rims.
 for j in range(0,56,2):
-    scene.cord(willow if j%6 else rush[1],
-               [list(outline(z,3))[j] for z in (9,220)],
-               (7,10),5,normal=list(outline(0,1))[j]-list(outline(0))[j])
+    # The top and bottom rims cover both cut ends.
+    radial = (list(outline(0,1))[j]-list(outline(0))[j]).normalized()
+    start,end = [list(outline(z,3))[j] for z in (9,220)]
+    axis = (end-start).normalized()
+    u = (radial-axis*axis.dot(radial)).normalized()
+    scene.loft(willow if j%6 else rush[1],[ring(p,u*7,axis.cross(u)*10,5) for p in (start,end)])
 for z,r,mat in [(9,9,mahogany),(17,5,willow),(209,7,mahogany),(220,11,rush[2])]:
     scene.cord(mat,list(outline(z,3)),r,4 if r<8 else 5,closed=True)
 
@@ -74,17 +77,78 @@ for i in range(-10,10):
         scene.tile(color,corners)
 scene.cord(linen,[cloth(i,-13) for i in range(-9,-1)],2.3,5,normal=Y)
 
-# Triple bent canes, with rolled leather anchor straps on the two faces.
-for dx,r,color in [(-9,6.8,rush[1]),(9,6.8,rush[1]),(0,8.5,willow)]:
-    path = [(dx,174*cos(i*pi/24),212+232*sin(i*pi/24)) for i in range(25)]
-    scene.cord(color,path,r,6,X)
-for side in (-1,1):
-    scene.cord(mahogany,[(0,side*(175+z*.048),z) for z in (114,158,203,220,239)],
-               (17,5),8,X)
-    for z in (126,211):
-        scene.bead(brass,(0,side*(180+z*.048),z),(6,6,3),9,4,Y)
+# The canes end inside the two rolled brass ferrules. A flattened leather
+# grip follows the bend, leaving the clearance below the handle intact.
+teal, leaf, honey = 0x07595C, 0x45AD76, 0xFFB21A
+cocoa, cream, berry = 0x391E2E, 0xFFF4CF, 0xEC1944
 
-# Satin bow and forked ribbon tails, tied just under the front anchor.
+
+def bend(i):
+    t = i*pi/24
+    point = Vector((0,174*cos(t),212+232*sin(t)))
+    outward = Vector((0,232*cos(t),174*sin(t))).normalized()
+    return point, outward
+
+
+def handle():
+    for dx,r,color in [(-9,6.8,rush[1]),(9,6.8,rush[1]),(0,8.5,willow)]:
+        for half in (range(9), range(16,25)):
+            rows = []
+            for i in half:
+                point, outward = bend(i)
+                rows.append(ring(point+dx*X,X*r,outward*r,6))
+            scene.loft(color,rows)
+
+    def section(i, w, h):
+        p,n = bend(i)
+        p -= Z*(4-abs(i-12))
+        return [p+X*x+n*y for x,y in [(w,-h*.54),(w,h*.54),(w-5,h),(-w+5,h),
+                                        (-w,h*.54),(-w,-h*.54),(-w+5,-h),(w-5,-h)]]
+
+    scene.loft(teal,[section(i,20,9.5) for i in range(8,17)])
+    for s in (-1,1):
+        rim = [section(12+s*i,w,h) for i,w,h in
+               [(3.32,19,9),(3.4,22,12),(3.91,22,12),(4.1,18,10)]]
+        scene.loft(brass,rim[::s])
+        scene.tile(brass,rim[-1][::s])
+        for j in range(9,15):
+            # Saddle stitches run along both edges of the leather.
+            stitch = []
+            for i,d in [(j+.2,-1),(j+.2,1),(j+.77,1),(j+.77,-1)]:
+                p,n = bend(i)
+                stitch.append(p+X*(20.4*s)+n*(2*d)-Z*(4-abs(i-12)))
+            scene.tile(shadow,stitch[::s])
+
+
+handle()
+
+for side in (-1,1):
+    scene.cord(mahogany,[(0,side*(175+z*.048),z) for z in (114,239)],(17,5),8,X)
+    for z in (126,211):
+        hub = Vector((0,side*(180+z*.048),z))
+        scene.lathe(brass,hub,[(6,-1),(5,2),(0,3)],9,Y*side)
+
+
+# Curved, double-sided ribbon tails. The centre of each hem turns
+# back towards the knot to form a swallowtail, edged in red piping.
+def tail(s):
+    cuts = [-15,-12,-9,0,9,12,15]
+    fabric = [linen,jam,linen,linen,jam,linen]
+    def row(x,y,z,fork=0):
+        return [Vector((s*(x+.8*u),-y,z+.6*u))+Vector((-.6*s,0,.8))*fork*(1-abs(u)/15)
+                for u in cuts]
+    rows = [row(5,191,153),row(26,195,134),row(49,191,109),row(70,183,78,18)]
+    for a,b in zip(rows,rows[1:]):
+        for i,mat in enumerate(fabric):
+            scene.tile(mat,[a[i],b[i],b[i+1],a[i+1]][::s])
+        if b is not rows[-1]:
+            scene.tile(shadow,[a[0],a[-1],b[-1],b[0]][::s])
+    a,b = rows[-2:]
+    for i,j in [(0,3),(3,6)]:
+        scene.tile(shadow,[a[i],a[j],b[j],b[i]][::s])
+
+
+# Two satin loops, each painted along the woven direction.
 for side in (-1,1):
     loop = [(0,-190,156),(25*side,-201,164),(57*side,-203,174),
             (81*side,-200,174),(87*side,-190,168),(82*side,-180,161),
@@ -96,15 +160,7 @@ for side in (-1,1):
         width = [9,15,21,24,24,24,21,13,9][j]
         sections.append(ring(p,u*width,v.cross(u)*4,8))
     scene.canopy(linen, [[Vector(loop[0])]] + sections + [[Vector(loop[-1])]])
-    scene.cord(shadow,[(side*9,-187,150),(side*27,-190,138),
-                       (side*47,-190,111),(side*67,-185,88)],(14,3.8),7,X)
-scene.bead(linen,(0,-197,155),(17,12,22),12,7)
-
-
-# Embroidered felt follows the basket's flare. Coordinates in the cutter's
-# plane run left to right and bottom to top when seen from the driving line.
-teal, leaf, honey = 0x07595C, 0x45AD76, 0xFFB21A
-cocoa, cream, berry = 0x391E2E, 0xFFF4CF, 0xEC1944
+    tail(side)
 
 
 def ellipse(x, y, a, b, angle=0, count=10):
@@ -125,6 +181,69 @@ def patch(point, mat, outline, depth, thickness=0):
     scene.tile(mat,front)
 
 
+# The little ladybird on the knot matches the two sentries on the pinecones.
+def clasp():
+    def face(u,v,d):
+        return Vector((u,-d,155+v))
+
+    patch(face,brass,ellipse(0,0,23,24,count=20),205,18)
+    patch(face,cocoa,ellipse(0,0,20,21,count=20),205.6)
+    wing = [(1,2),(7,3),(13,7),(18,1),(17,-7),(12,-14),(4,-18),(1,-17)]
+    for s in (-1,1):
+        patch(face,berry,[(s*x,y) for x,y in wing][::-s],207,2)
+        for x,y,r in [(10,-2,3.2),(7,-11,2.6)]:
+            patch(face,cocoa,ellipse(s*x,y,r,r,count=7),207.6)
+        patch(face,cream,ellipse(s*6,11,3.5,4,count=10),206)
+        patch(face,cocoa,ellipse(s*6+.45,11.2,2.3,2.9,count=8),206.8)
+        patch(face,0xFFFFFF,ellipse(s*6-.12,12.3,.85,.97,count=6),207.6)
+        patch(face,salmon,ellipse(s*10,7,2,1.2,count=6),206)
+        scene.cord(cocoa,[face(s*7,17,203),face(s*10,24,202),face(s*16,27,199)],1.5,5,Y)
+        scene.bead(honey,face(s*16,27,199),(3.5,3.5,3.5),6,3)
+    patch(face,cream,[(-2.9,8),(-1.5,5.5),(0,5),(1.5,5.5),(2.9,8)],206)
+
+
+def embroidery():
+    # Match the enamel daisies on the flask. Work on the outside of
+    # the curved grip, under its original 451 mm height limit.
+    for j in (10,12,14):
+        def top(x,y,d):
+            i = j-y/23
+            p,n = bend(i)
+            return p+X*x+n*(9.5+d)-Z*(4-abs(i-12))
+
+        for t in angles(6):
+            patch(top,cream,ellipse(7*cos(t),7*sin(t),6,3.2,t,7),.55)
+        patch(top,honey,ellipse(0,0,4,4,count=9),1.15)
+
+
+clasp()
+embroidery()
+
+
+# A rolled brass frame around the leather tie, above the fox. Depth
+# follows the same slant as the strap and stays under the rear rivet.
+def buckle():
+    def tie(u,v,d):
+        z = 167+v
+        return Vector((-u,175+.048*z+d,z))
+
+    def rim(w,h,r,d):
+        return [tie(x,y,d) for x,y in kit['soft_rectangle'](w,h,r,2)]
+
+    scene.loft(brass,[rim(22,21,6,-3),rim(22,21,6,6),rim(20,19,5,8),
+                      rim(15,14,3,8),rim(14,13,3,5),rim(14,13,3,1)])
+    heart = [(0,-10),(10,0),(10,5),(7,8),(4,8),(0,4),(-4,8),(-7,8),(-10,5),(-10,0)]
+    patch(tie,berry,heart,8.8,5)
+    patch(tie,cream,ellipse(-5,4,2.4,1.4,.35,7),9.35)
+    for s in (-1,1):
+        for y in (-36,-25,25,36,47,58):
+            patch(tie,shadow,ellipse(10*s,y,1.1,3.4,count=6),4.8)
+
+
+buckle()
+
+
+# The felt badges follow the flare of the willow.
 def panel(normal, x, z):
     right = Z.cross(normal)
     radius, flare = (213,.16) if normal.x else (143,.115)
