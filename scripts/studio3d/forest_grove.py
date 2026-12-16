@@ -12,6 +12,7 @@ from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 from foliage import tuft, frond
 from woodland import library, spectacles, storybook, twins
 from woodland_reader import reader
+from dormouse import nap
 
 scene = Set('forest-grove')
 rng = Random(9022)
@@ -45,10 +46,10 @@ def cloud(center, size, colors, level, phase, far=False):
         ray = radial(phase + turn)
         pos = center + (ray*.67 + Z*(k*.58-.26))*size
         r = size*(.61 if k else .71)
-        if far and k == 0 and ray.y > .25:
-            continue  # Lower lobes behind the second row are hidden by the crown.
+        if far and ray.y > .1:
+            continue  # Rear lobes of the distant row face away from the clearing.
         tuft(scene, colors[level+k], pos, (r, r*.96, r*.89), phase+turn+1, 5 if far else 8)
-        if far and ray.y > -.35:
+        if far and ray.y > -.78:
             continue
         d = radial(phase + turn + .32*sin(phase))
         root = pos + (d*.44 - Z*.52)*r
@@ -96,17 +97,19 @@ def trunk(p, h, color, lean, phase):
     sections = [(0,.143),(.145,.097),(.285,.069),(.54,.057),(.81,.039)]
     far = p.y >= 4100
     scene.loft(color,[ring(p+n*t*h,X*r*h,Y*r*h,8 if far else 12) for t,r in sections],paint=[(0,4,1)])
+    # Keep the random draws for distant roots and ribs so the rest of the
+    # grove, including both animation pivots, keeps its authored layout.
     for i,a in enumerate(angles(6)):
         d = radial(a+phase)
         side = Z.cross(d)
         tip = p+(d*rand(.182,.247)+side*.069)*h
         root_color = choose(wood)
-        if far and d.y > 0:
-            continue  # Rear roots lie behind the bank, outside the clearing.
+        if far:
+            continue  # The bank covers the second row of roots.
         scene.loft(root_color,[
             [p+n*h*.268+d*h*.055],
-            ring(p+n*h*.11+d*h*.108, side*h*.043,Z*h*.077,4 if far else 6),
-            ring(p+n*h*.06+d*h*.168+side*h*.019, side*h*.03,Z*h*.032,4 if far else 6),
+            ring(p+n*h*.11+d*h*.108, side*h*.043,Z*h*.077,6),
+            ring(p+n*h*.06+d*h*.168+side*h*.019, side*h*.03,Z*h*.032,6),
             [tip]
         ])
     for i,a in enumerate(angles(10)):
@@ -117,7 +120,7 @@ def trunk(p, h, color, lean, phase):
         bend = p+(n*.344+radial(a+phase+.105)*.061)*h
         end = p+(n*rand(.37,.59)+radial(a+phase+.14)*.05)*h
         stripe = choose(bark)
-        if not far or d.y < -.35:
+        if not far:
             limb(stripe,[start,mid,bend,end],[radius*.47,radius,radius*.67,0],4)
     d = radial(rand(-2.95,-.2))
     if p.x not in (150,1770,3320,3760):
@@ -227,6 +230,7 @@ def perch_branch(origin, side, color):
     else:
         acorns(perch)
         twins(scene,perch)
+        nap(scene,perch)
 
 
 # Leave two sightlines into the distant woods, between small groups of oaks.

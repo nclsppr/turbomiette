@@ -106,14 +106,14 @@
     "triangles": 23878
   },
   "forest-grove.glb": {
-    "web": "7bee059c7fa535f2c24e10b282fd51895771e348b87cfdee002529e5dcc3fa60",
-    "apple": "f6e2199934bb9ce1a745aed1c4ea9ae9a6cb1673228f60722949ec8f767a4507",
+    "web": "59f7bd774f2f0ff75b9eb5680f26b597b9289293d3e2c2ffbfa43b7ef9fac899",
+    "apple": "13f8e9b5f6914cf2e7d374accf7969e382102d2de23bd9a5ae4eef4cb4c2648f",
     "pivots": [
       "Body",
       "LiveBreezeA",
       "LiveOwl"
     ],
-    "triangles": 23753
+    "triangles": 23671
   },
   "forest-normal.jpg": {
     "web": "4c000d9fde3e569ed04efa3d3c637b9ea4e6d5afdc3d1ef3e02b13ad39766950",
