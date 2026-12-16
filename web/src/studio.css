@@ -222,6 +222,11 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #race-options summary { padding:10px 0; color:#173db2; font-weight:800; cursor:pointer; }
 #race-options select { margin-top:4px; }
 #garage #duel-setup { margin-top:6px; }
+.second-caption {
+  display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:4px;
+  font:italic 800 clamp(14px,4.5cqw,16px)/1.15 var(--display);
+}
+#second-vehicle-name { color:white; }
 #garage #duel-size {
   background:#18244b; border-left:5px solid var(--yellow); padding:6px 10px;
   border-radius:8px; line-height:1.25; font-weight:800; scroll-margin-block:6px;
