@@ -435,6 +435,31 @@ function checkLadybirdHome(scene) {
 
 // Undo the basket's fit on both sides. A probe measures the first face
 // seen from outside, including any ribbon passing over the clasp.
+function checkButterfly(scene) {
+  // Read the two faces of the folded wings in the tilted frame of the
+  // butterfly. Fit its front rim to the same scale as the hamper.
+  const ray=new T.Raycaster();
+  const normal=new T.Vector3(.6*12*1.011/13,5/13,.8*12*.884/13);
+  function relief(x,y,side=1) {
+    const r=22-5*y/13;
+    const p=new T.Vector3((167+.8*x+.6*r)*1.011,415+12*y/13-.89,(37-.6*x+.8*r)*.884);
+    ray.set(p.addScaledVector(normal,50*side).multiplyScalar(.001),normal.clone().normalize().multiplyScalar(-side));
+    const [hit]=ray.intersectObject(scene,true);
+    return hit ? side*(50-hit.distance*1000/normal.length()) : NaN;
+  }
+  assert.ok(relief(0,14)>11 && relief(0,14,-1)<-7,'rounded head above the flask');
+  for (const s of [-1,1]) {
+    assert.ok(relief(s*18,35)>2.5 && relief(s*5,15)>12,'feelers and eyes');
+    const spot=s*32;
+    assert.ok(Math.abs(relief(spot,-10)+11.31)<.12 && Math.abs(relief(spot,-10,-1)+17.55)<.12,
+      'raised eyespot on both sides of the hindwing');
+    assert.ok(Math.abs(relief(s*38,16)+10.02)<.12 && Math.abs(relief(s*38,16,-1)+14.92)<.12,
+      'gold cell on both sides of the forewing');
+    assert.ok(relief(s*54,32)>-16.5 && relief(s*20,0)-relief(s*20,0,-1)>6,
+      'dotted tip and layered wing roots');
+  }
+}
+
 function checkHamper(scene) {
   const ray=new T.Raycaster();
   function depth(x,h,rear=false) {
@@ -651,6 +676,7 @@ function checkMiniature(scene,id) {
   if (basket) {
     checkBlueTit(scene);
     checkHamper(scene);
+    checkButterfly(scene);
     // The original handle also reaches this height, but is centred on x=0.
     const ears=points.filter(p=>p.x< -80 && p.y>417 && p.z>60);
     assert.ok(ears.some(p=>p.x< -185) && ears.some(p=>p.x> -115),id+' both ear tufts');

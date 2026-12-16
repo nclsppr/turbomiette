@@ -43,8 +43,17 @@ for i in range(10):
     z = 20+i*20
     strand = list(outline(z))
     inner = list(outline(z,-4))
-    scene.cord(rush[i%5],[p+(p-inner[j])*(-1)**(j+i) for j,p in enumerate(strand)],
-               (11.4,6),5,closed=True)
+    path = [p+(p-inner[j])*(-1)**(j+i) for j,p in enumerate(strand)]
+    # Keep the full roll at the opening. Below the cloth, join the
+    # inner edge straight back to the seam against the solid lining.
+    if i == 9:
+        scene.cord(rush[i%5],path,(11.4,6),5,closed=True)
+    else:
+        rows = []
+        for j,p in enumerate(path):
+            tangent = (path[(j+1)%len(path)]-path[j-1]).normalized()
+            rows.append(ring(p,Z*11.4,tangent.cross(Z)*6,5)[:4])
+        scene.loft(rush[i%5],rows,closed=True)
 # Each upright is straight. Two rings suffice between the rims.
 for j in range(0,56,2):
     # The top and bottom rims cover both cut ends.
@@ -435,6 +444,72 @@ for i in range(4):
 # The enamel cap sits inside the rolled steel lip.
 patch(cap,teal,ellipse(0,0,28,28,count=28),240.5)
 daisy(cap,10,6,241.1,242)
+
+
+def butterfly():
+    # The two sets of wings fold back from the thorax. The hindwings
+    # sit behind the forewings and carry the same eyespot on both sides.
+    front = .6*X-.8*Y
+    right = Z.cross(front)
+    up = (12*Z-5*front)/13
+    normal = (12*front+5*Z)/13
+    origin = Vector(base)+front*22+Z*270
+    ink, orange, mango, aqua = 0x172838, 0xF34C23, 0xFFA719, 0x5DE1D5
+
+    def at(x,y,d=0):
+        return origin+right*x+up*y+normal*d
+
+    for s in (-1,1):
+        def wing(x,y,d):
+            return at(s*x,y,d-.34*(x-5))
+
+        def panel(shape, depth):
+            rim = [wing(x,y,depth) for x,y in shape[::s]]
+            back = [p-normal*2.5 for p in rim]
+            scene.loft(ink,[back,rim])
+            scene.tile(ink,rim)
+            scene.tile(ink,back[::-1])
+
+        def paint(shape, color, depth, lift=0):
+            offset = lift+.55
+            for side in (-1,1):
+                d = depth+(offset if side>0 else -2.5-offset)
+                scene.tile(color,[wing(x,y,d) for x,y in shape[::s*side]])
+
+        panel([(4,3),(10,-11),(21,-20),(30,-23),(36,-22),(40,-18),
+               (47,-16),(51,-10),(51,-3),(45,7),(20,10)],-4)
+        paint([(7,2),(15,-10),(25,-16),(35,-18),(46,-11),(45,4)],orange,-4)
+        paint(ellipse(32,-10,8,7,count=10),ink,-4,.66)
+        paint(ellipse(32,-10,5,4.4,count=9),aqua,-4,1.32)
+        panel([(4,1),(25,-2),(42,0),(53,6),(58,14),(61,27),(60,35),
+               (56,38),(48,38),(33,32),(15,21),(5,10)],0)
+        paint([(7,4),(24,2),(42,5),(48,12),(42,27),(30,26),(16,18),(8,10)],orange,0)
+        for cell in [[(10,9),(23,17),(36,22),(38,25),(30,24),(19,18)],
+                     [(11,7),(28,9),(44,13),(41,19),(31,17)],
+                     [(18,5),(39,6),(44,10),(31,8)]]:
+            paint(cell,mango,0,.65)
+        for x,y,r in [(36,30,2),(45,33,2.7),(54,32,3.6),(55,23,2.4),
+                      (53,16,1.9),(49,10,1.4),(47,-9,2),(23,-18,1.4)]:
+            paint(ellipse(x,y,r,r,count=7),cream,-4 if y<0 else 0,.32)
+
+    # Banded abdomen, toes on the metal lip and curled feelers.
+    scene.loft(ink,[[at(0,-24)]]+[ring(at(0,y),right*r,-normal*r,8)
+                    for y,r in [(-15,5),(-2,7),(8,6),(13,4)]])
+    for y,r in [(-12,5.8),(-6,6.8)]:
+        scene.lathe(honey,at(0,y),[(r,-1.3),(r+.45,1.3)],8,up)
+    scene.bead(teal,at(0,14,2),(12,11,10),12,6,normal)
+    for s in (-1,1):
+        scene.cord(ink,[at(s*3,-3),at(s*9,-12,6),
+                        at(s*8,-27,-10),at(s*13,-28,-10)],1.35,5,right)
+        scene.cord(ink,[at(s*4,21),at(s*9,31),at(s*18,35)],1.2,5,normal)
+        scene.bead(honey,at(s*18,35),(3.3,3.3,3.3),7,4)
+        scene.bead(ink,at(s*5,15,10),(3.3,4,2.2),8,4,normal)
+        patch(at,0xFFFFFF,ellipse(s*5-.7,16,1.2,1.2,count=7),12.4)
+        patch(at,salmon,ellipse(s*7,10,2.1,1.35,count=7),9.7)
+    patch(at,cream,[(-2.6,11),(-1,9),(1,9),(2.6,11)],11)
+
+
+butterfly()
 
 runpy.run_path(str(Path(__file__).with_name("squirrel.py")))["stitch"](scene, kit)
 
