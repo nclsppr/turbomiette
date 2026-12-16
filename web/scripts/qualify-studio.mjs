@@ -62,7 +62,8 @@ async function measurePoses() {
       const update=raceEffects(scene,state,true);
       for(let i=0;i<80;i++)update(state,{},1/60,620,false,false,true);
       const mesh=scene.children.find(item=>item.name==='Tire debris');
-      if(!mesh.visible || mesh.count>20 || mesh.count<2 || !mesh.instanceMatrix.array.every(Number.isFinite))
+      const poses=mesh.geometry.attributes.poseOrigin.data;
+      if(!mesh.visible || mesh.count>20 || mesh.count<2 || poses.stride!==12 || !poses.array.every(Number.isFinite))
         throw Error('Invalid tire effects on '+track.id);
       update(state,{},1/60,620,false,true,true);
       if(mesh.visible)throw Error('Reduced motion failed on '+track.id);
