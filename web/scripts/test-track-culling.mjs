@@ -894,7 +894,9 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   const all=forest(), view=forest();
   const top=new OverviewCamera(), pilot=new CockpitCamera(66,.64,.015,90);
   pilot.coordinateSystem=T.WebGPUCoordinateSystem;
-  let shown=0, hidden=0;
+  const spin=new T.Euler(), rotation=new T.Matrix4(), expected=new Float32Array(12);
+  const depth=[4.5,9,13.5,17.4], scale=new T.Vector3(), glass=new T.Vector3();
+  let shown=0, hidden=0, time=0, windshield;
   for(let frame=0;frame<360;frame++) {
     const inside=frame%60>=30, low=frame%80<40;
     const dt=frame && frame%30===0 ? 0 : 1/30;
@@ -908,9 +910,25 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     all.step(dt,false,false,eye);
     view.step(dt,false,low,eye,camera);
     const frustum=volume(camera);
+    time+=dt;
+    if(dt)windshield=eye;
+    const t=2*Math.PI*time/7.5, flow=time/7.5+.18+.065*Math.sin(t)-.012*Math.sin(2*t);
     let packed=0;
     for(let i=0;i<(low?12:24);i++) {
       const leaf=all.poses.subarray(12*i,12*i+12);
+      // Check the packed YZX axes against Three, independently of both
+      // weather draws. Use unrounded centres for the windscreen fade.
+      const phase=2.4*i, sway=Math.sin(2*t+phase), band=i%4;
+      const cycle=flow+.25*band+.031*(i>>2), u=cycle-Math.floor(cycle);
+      const px=-2+34*u, py=1.66+.61*Math.sin(3*t+phase)+.28*Math.cos(5*t-phase);
+      const pz=-depth[band]+1.12*sway+.52*Math.cos(3*t-phase);
+      let size=(.30+.05*Math.cos(phase))*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
+      if(windshield)size*=T.MathUtils.smoothstep(
+        sphere.center.set(px,py,pz).distanceTo(glass.fromArray(windshield)),2,4);
+      spin.set(4*t+phase,.45*sway,.34*Math.cos(3*t+phase),'YZX');
+      rotation.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(px,py,pz);
+      for(let j=0;j<12;j++)expected[j]=rotation.elements[j+Math.floor(j/3)];
+      assert.deepEqual(leaf,expected,'leaf '+i+' pose at frame '+frame);
       sphere.center.fromArray(leaf,9);
       const radius=.51*Math.hypot(leaf[0],leaf[1],leaf[2])+.001;
       if(packed<view.field.count && leaf[9]===view.poses[12*packed+9]) {
