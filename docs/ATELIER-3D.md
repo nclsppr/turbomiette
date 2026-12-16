@@ -6,7 +6,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
-| Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
+| Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
@@ -1392,6 +1392,22 @@ STUDIO_WIDTH=800 node scripts/studio3d/inspect.mjs malia-volant gigi-volant lola
 **Visibilité des décors Web.** La [recherche](../web/src/track-culling.js) commence par retester la dernière portion visible de chaque maillage fixe. Si elle est sortie du champ, la recherche reprend depuis le début. Le [test de visibilité](../web/scripts/test-track-culling.mjs) couvre ce changement de caméra. Sur 2 160 vues des neuf épreuves, les lectures des boîtes englobantes passent de 595 962 à 415 204, soit 30,3 % de moins. En comptant aussi le découpage des plages de triangles, elles passent de 1 025 400 à 844 642. Les 83 520 décisions et plages comparées concordent, ombres comprises. Ces mesures locales ne préjugent pas de la fréquence d’affichage sur appareil.
 
 **Réglages audio Web.** À 320 × 480 avec le texte à 200 %, le curseur recouvrait « Musique » sur 54 pixels. Dans le profil et en pause, les [réglages](../web/src/race-settings.css) passent le curseur sous le libellé et le pourcentage dès que la place manque. Le curseur dispose alors de 232 pixels au lieu de 65 dans ce cas. Le cadre bleu et la valeur sur fond jaune suivent la navigation. Le [test du profil](../web/scripts/qualify-collection.mjs) vérifie les dimensions et le défilement. Essais locaux en français et en anglais sous Chromium et WebKit Linux avec une manette simulée. Le rendu et la navigation sur appareils Apple, dont tvOS, restent à vérifier.
+
+### Les poussins de Tartines en cavale
+
+Le [poussin en meringue](../scripts/studio3d/meringue.py) du croissant a les yeux ouverts et un nœud framboise. Sur l’autre assiette, celui au nœud myrtille dort contre la tartine. Leurs pointes penchent en sens inverse. Le corps suit les cannelures d’une douille à pâtisserie et la base épouse la courbe de la porcelaine. Les deux becs, les ailes, les pieds et les yeux en chocolat sont modelés en relief.
+
+Les [miettes et les grains de la fraise](../scripts/studio3d/bakery.py) utilisent des surfaces ouvertes côté support. Les deux ensembles conservent leurs deux appels de rendu chacun et restent sous 9 000 triangles, avec 8 920 pour le croissant et 8 278 pour la tartine. Deux exports indépendants par assiette donnent les mêmes fichiers GLB et USDZ. glTF Validator et OpenUSD les valident. Les [rayons de contrôle](../web/scripts/check-model-uv.mjs) mesurent notamment le sens des pointes, les boucles des nœuds et les paupières sur les GLB décodés. Les mêmes sondes ont été vérifiées localement sur les USDZ.
+
+Après recalcul de la lumière, la cuisine pèse 4 142 316 octets sur les 4 Mio du budget Web. Sur les 23 vues fixes, seules les deux vues de la cuisine changent, sans appel de rendu supplémentaire. Les obstacles, les portes et les surfaces de conduite conservent leurs coordonnées.
+
+```sh
+STUDIO_WIDTH=950 node scripts/studio3d/inspect.mjs croissant meringueCitron tartine meringueVanille
+```
+
+**Empreintes et projections Web.** Un seul parcours des [empreintes](../web/src/tire-prints.js) suffit pour les faire vieillir et préparer leur affichage. Sur 37 800 pas simulés à 10 et 60 Hz sur neuf épreuves, les lectures passent de 1 343 306 à 675 383 pour les mêmes 672 442 empreintes affichées. Dans une seconde série en solo, les [projections](../web/src/race-effects.js) réutilisent 18 objets pour décrire 14 912 mises à jour des couleurs. Les [tests de contact](../web/scripts/test-contact.mjs) couvrent en particulier les mises à jour en attente. Les 288 paires d’images par moteur concordent au pixel près sous Chromium en WebGL 2 et WebGPU et sous WebKit Linux en WebGL 2. La cadence sur appareil reste à mesurer.
+
+**Le garage sur petit écran.** Les jauges de vitesse et de tenue, auparavant masquées, tiennent côte à côte sous le nom du bolide. Le choix du mode conserve son texte entier sous WebKit. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie les valeurs à trois chiffres de Prune et de Papi, la place de l’illustration et l’accès au départ. En championnat, contrôle local des huit pilotes dans treize formats, en français et en anglais, sous Chromium et WebKit Linux. Les essais sur appareils Apple, dont tvOS, restent distincts.
 
 ## Reproduire les exports
 

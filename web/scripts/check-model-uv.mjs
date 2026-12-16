@@ -467,8 +467,38 @@ function checkPlush(scene,points) {
   }
 }
 
+function checkChick(scene,id) {
+  // Probe the exported, quantised icing in millimetres. Each plate has
+  // its own heading, and the tips of the two swirls lean opposite ways.
+  const asleep=id==='tartine.glb';
+  const [x,z,angle]=asleep ? [71,18,-1.19] : [-22,69,-.83];
+  const origin=new T.Vector3(x,0,z);
+  const front=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+  const right=new T.Vector3(-Math.sin(angle),0,-Math.cos(angle));
+  const up=new T.Vector3(0,1,0);
+  function depth(across,height,fromAbove=false) {
+    const axis=fromAbove ? up : front;
+    const offset=fromAbove ? 45 : 20;
+    const p=origin.clone().addScaledVector(right,across).addScaledVector(up,height)
+      .addScaledVector(axis,offset).multiplyScalar(.001);
+    const [hit]=new T.Raycaster(p,axis.clone().negate()).intersectObject(scene,true);
+    return hit ? offset-hit.distance*1000 : -Infinity;
+  }
+  const tip=asleep ? -6 : 6;
+  assert.ok(depth(tip,0,true)>36.5 && depth(-tip,0,true)<32,id+' piped tip');
+  assert.ok(depth(0,21.8)>16 && depth(0,14.4)>17,id+' beak and bow knot');
+  for (const side of [-1,1]) {
+    assert.ok(depth(side*6,4.3)>17 && depth(side*16,11)>4,id+' feet and wings');
+    assert.ok(depth(side*5.3,14.4)>15.8,id+' bow loop facing outwards');
+    const lid=depth(side*5.3,23.3), brow=depth(side*5.3,25.1);
+    assert.ok(asleep ? lid>11.9 && lid<12.4 && brow<11.6 : lid>12.7 && brow>12.4,
+      id+' chocolate eyes');
+  }
+}
+
 function checkMiniature(scene,id) {
-  if (!['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
+  const pastry=id==='croissant.glb' || id==='tartine.glb';
+  if (!pastry && !['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -484,6 +514,11 @@ function checkMiniature(scene,id) {
       if (id==='fir.glb' && n.material.name==='Enamel') enamel.push(points.at(-1));
     }
   });
+  if (pastry) {
+    assert.ok(faces<9000 && draws===2,id+' pastry budget');
+    assert.ok(points.every(p=>Math.hypot(p.x,p.z)<109.1 && p.y>=-.05),id+' dish footprint');
+    return checkChick(scene,id);
+  }
   if (id==='forest-edge.glb') {
     assert.ok(faces<=23893 && draws===2,id+' previous mesh budget including the moving birch');
     return checkWoodlandPost(scene);

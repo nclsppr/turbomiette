@@ -11,6 +11,7 @@ import sys
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from meringue import chick
 from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring
 
 crust = 0xA74711
@@ -61,8 +62,9 @@ def crumbs(dish, count):
         a = rng.uniform(0, tau)
         x, y, _ = polar(a)*rng.uniform(67, 91)
         r = rng.uniform(1.05, 2.73)
-        dish.bead(rng.choice([caramel, gold, honey]), (x, y, plate(x, y)+.34*r),
-                  (r*1.41, r, r*.67), 5, 3)
+        center = Vector((x, y, plate(x, y)))
+        dish.loft(rng.choice([caramel, gold, honey]),
+                  [ring(center, X*r*1.3, Y*r, 5), [center+Z*r]])
 
 
 def blueberry(dish, x, y, r, tilt, base=0):
@@ -107,7 +109,11 @@ def strawberry(dish, x, y):
         for a in angles(count):
             center = skin(a+.41*i, z, r)
             if center.z > 3:
-                dish.bead(butter, center, (.58, .62, 1.07), 5, 3, n)
+                # Just the raised oval seed. The back is buried in the fruit.
+                a += .41*i
+                direction = u*cos(a)+v*sin(a)
+                dish.loft(butter, [ring(center-direction*.27, n.cross(direction)*.71, n*1.26, 6),
+                                   [center+direction*.65]])
     for a in angles(7):
         radial = u*cos(a)+v*sin(a)
         lateral = n.cross(radial)
@@ -178,6 +184,7 @@ def croissant():
     mint(dish, (4, -20, 12), 1.46, 22.5, 8.13, 4)
     porcelain(dish)
     crumbs(dish, 18)
+    chick(dish, -22, -69, -.83, False)
     save(dish)
 
 
@@ -270,6 +277,7 @@ def tartine():
     mint(dish, (9, 21, 33), 1.38, 18, 7.21, 4)
     porcelain(dish)
     crumbs(dish, 24)
+    chick(dish, 71, -18, -1.19, True)
     save(dish)
 
 

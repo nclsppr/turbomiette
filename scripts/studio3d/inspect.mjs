@@ -192,6 +192,8 @@ const views = {
   berges: {track:garden,eye:[26,11.8,-10.3],target:[32.96,0,-10.24],fov:51},
   etang: {track:garden, eye:[49,11,-8.25], target:[32.96,-.45,-11.55], fov:37.8},
   patins: {track:garden, eye:[29.3,4.2,-12.44], target:[31.92,.65,-19.24], fov:36},
+  meringueCitron: {track:'breakfast',eye:[5.55,.54,-2.36],target:[4.864,.185,-3.128],fov:24},
+  meringueVanille: {track:'breakfast',eye:[16.75,.52,-3.19],target:[16.408,.185,-4.096],fov:24},
   croissant: {track:'breakfast', eye:[7.2,3.35,-.3], target:[5.04,.256,-3.68], fov:29},
   tartine: {track:'breakfast', eye:[18,3.35,-.86], target:[15.84,.216,-4.24], fov:29},
   garage: {track:'garage-workshop', eye:[24.9,12.38,-21.5], target:[21.72,8.90,-32.9], fov:30},
