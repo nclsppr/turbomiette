@@ -1215,12 +1215,15 @@ console.log('Live trails survive the light profile switch and long frames');
   alignVehicle(car,launch);
   car.pose.position.set(launch.x/100,launch.height,-launch.y/100);
   car.pose.updateMatrix();
+  let age=0;
   for(let n=0;n<30;n++) {
-    burst(launch,n===0?0:.01,n===0,false);
+    const dt=n===0?0:.01;
+    burst(launch,dt,n===0,false);
+    age+=dt;
     assert(fan.visible);
     assert(fan.matrix.equals(car.pose.matrix),'the spark fan must keep its original axle pose');
     launch.bank=launch.pitch=0;
-    const t=n/30;
+    const t=age/.30;
     for(let j=0;j<8;j++){
       const i=j%4, side=j<4?-1:1;
       debrisPose(fan,j,matrix);
@@ -1229,7 +1232,9 @@ console.log('Live trails survive the light profile switch and long frames');
       const center=new Vector3(-.16-t*(.29+i*.072),.045+.15*Math.sin(t*Math.PI)*(1+i*.12),side*(.14+t*(.12+i*.045)));
       const expected=new Matrix4().makeRotationFromEuler(new Euler(0,side*(.35+i*.15),.26+i*.12))
         .scale(new Vector3(.048+i*.007,.012,.011).multiplyScalar(1-t)).setPosition(center);
-      assert(matrix.elements.every((x,k)=>Math.abs(x-expected.elements[k])<1e-7),'spark orientation, size and position');
+      // Rebuild each side independently, preserving all signs and the exact
+      // Float32 values sent to the GPU when the pairs are mirrored.
+      assert.deepEqual(matrix.elements,expected.elements.map(Math.fround),'spark orientation, size and position');
       bounds.copy(fan.geometry.boundingSphere).applyMatrix4(matrix);
       assert(bounds.center.distanceTo(center)<1e-6);
       assert(bounds.center.distanceTo(fan.boundingSphere.center)+bounds.radius<fan.boundingSphere.radius);
