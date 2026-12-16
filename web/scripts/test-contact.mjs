@@ -231,6 +231,7 @@ assert.deepEqual(matrices.updateRanges,[{start:0,count:4*12}]);
 matrices.clearUpdateRanges();
 const rgb=dust.geometry.attributes.color, uploaded=rgb.array.slice();
 assert.notEqual(rgb.usage,DynamicDrawUsage);
+const colorRange=rgb.updateRanges[0];
 rgb.clearUpdateRanges();
 const still=rgb.version, moving=matrices.version;
 draw(.001);
@@ -243,6 +244,7 @@ assert.equal(tone(0),first,'existing snow keeps its launch material');
 assert([0xb8edff,0xeaffff].includes(tone(4)));
 assert.deepEqual(rgb.updateRanges,[{start:12,count:3}],'only the fifth grain changed colour');
 assert.equal(rgb.version,still+1);
+assert.equal(rgb.updateRanges[0],colorRange,'reuse the colour range after the backend consumes it');
 const before=matrices.array.slice(), version=matrices.version;
 draw(0);
 state.paused=true;
@@ -259,6 +261,7 @@ for(let i=0;i<120;i++) {
   assert(matrices.array.every(Number.isFinite));
   // Defer some draws across pool wraparound, expiry and the switch to low.
   assert(rgb.updateRanges.length<=1);
+  if(rgb.updateRanges.length)assert.equal(rgb.updateRanges[0],colorRange);
   assert.deepEqual(matrices.updateRanges,[{start:0,count:12*dust.count}]);
   if(i%5===4) {
     assert(matrices.version>poseVersion);
@@ -604,6 +607,33 @@ function treadCenter(mesh,stamp) {
     assert.equal(read().length,1);
     assert.deepEqual(read()[0].slice(0,2),right.slice(0,2));
     assert.deepEqual(position.updateRanges,[{start:0,count:24}],'unsubmitted right trail plus new slot');
+  }
+  // Three new snow prints cross the end of a 12-slot duel ring as
+  // quality drops. One old print survives and its neighbour expires.
+  {
+    const {state,step,mesh,position,read}=fixture(true,['malia','gigi']);
+    const tire=state.racers[0];
+    tire.rearRightSurface='ice';
+    for(let i=0;i<11;i++) {
+      tire.x+=20.5;
+      step(state,.1,false,false);
+    }
+    step(state,1.44,false,false);
+    step(state,.01,false,false);
+    assert.equal(mesh.count,2);
+    position.clearUpdateRanges();
+    tire.x+=65;
+    step(state,.14,false,true);
+    assert.deepEqual(read().map(stamp=>stamp[0]),[8.7,8.5,8.3,8.045]);
+    assert.deepEqual(position.updateRanges,[{start:0,count:32}]);
+    // The car stopped 5.5 cm beyond its last mark, then 5 cm beyond
+    // the new one. The final 15 cm to the next print is 3/4 of a pitch.
+    const opacity=(age,fade=1)=>Math.round(255*(1-(age/1.65)**2)*fade);
+    const alpha=mesh.geometry.attributes.treadStyle.array;
+    assert.deepEqual([alpha[3],alpha[7],alpha[11],alpha[15]],[
+      opacity(.14*5/65),opacity(.14*25/65),opacity(.14*45/65,(3+.75)/4),
+      opacity(1.59+.1*5.5/20.5,(2+.75)/4)
+    ],'age new prints from their exact contact time and old prints by the whole step');
   }
   // Fill both trails, then let only the left wheel lose contact. Existing
   // marks must age just like the right track, even on resuming the trail.

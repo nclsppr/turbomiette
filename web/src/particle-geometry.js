@@ -40,6 +40,22 @@ export function particleBatch(shape,capacity,side) {
   return mesh;
 }
 
+// One upload per changed attribute at most. Preserve edits if the renderer
+// skipped a frame, reusing the range after the backend clears its list.
+export function uploadRange(attribute,range,first,end) {
+  if(first>=end)return;
+  const stride=attribute.stride ?? attribute.itemSize;
+  let start=first*stride, stop=end*stride;
+  if(attribute.updateRanges.length) {
+    start=Math.min(start,range.start);
+    stop=Math.max(stop,range.start+range.count);
+  }
+  range.start=start;
+  range.count=stop-start;
+  attribute.updateRanges[0]=range;
+  attribute.needsUpdate=true;
+}
+
 // Scale an existing orientation directly into the packed columns. The
 // sparks keep their original axes for the whole burst, even on a bend.
 export function writePose(buffer,index,position,rotation,scale) {
