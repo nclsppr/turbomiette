@@ -367,11 +367,7 @@ export function instanceWheels(root,wheels,light=false) {
     }
   }
   if (!moving.length) return;
-  // Fully batched hubs no longer carry any visible children. Their local
-  // matrix is composed here, so don't compose it again in updateMatrixWorld.
-  for (const {node} of wheels) if (!node.children.length) node.matrixAutoUpdate=false;
-  return ()=>{
-    for (const {node} of wheels) node.updateMatrix();
+  function writeInstances() {
     for (const {mesh,matrices,locals} of moving) {
       if (locals) {
         const out=mesh.instanceMatrix.array;
@@ -381,7 +377,16 @@ export function instanceWheels(root,wheels,light=false) {
       }
       mesh.instanceMatrix.needsUpdate=true;
     }
-  };
+  }
+  function sync() {
+    for (const {node} of wheels) node.updateMatrix();
+    writeInstances();
+  }
+  // In a fully instanced set the race can supply local matrices directly.
+  // Keep the regular node path if even one hub still carries a part.
+  for (const {node} of wheels) if (!node.children.length) node.matrixAutoUpdate=false;
+  if (wheels.every(({node})=>!node.children.length)) sync.fromMatrices=writeInstances;
+  return sync;
 }
 
 export function instancePaint(root,exclude) {

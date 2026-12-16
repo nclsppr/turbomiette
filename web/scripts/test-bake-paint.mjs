@@ -394,6 +394,8 @@ function checkWheels(car,light=false) {
     assert.equal(reads*2,complete,'each side should be baked only once');
   }
   assert.equal(typeof sync,'function');
+  assert(grouped.every(({node})=>!node.children.length && !node.matrixAutoUpdate),
+    'no empty quantization wrappers left on the four stock hubs');
   // Even a motionless grid needs one initial write. Later redraws should
   // leave the instance buffers untouched until travel or steering changes.
   const paint=root.children.filter(n=>n.isInstancedMesh);
@@ -422,6 +424,18 @@ function checkWheels(car,light=false) {
   root.visible=true;
   frame(.2,100,0);
   assert(versions().every((v,i)=>v===steering[i]+1));
+  // The first frame back must match Three's ordinary quaternion path,
+  // including the front steering angle and distance covered out of view.
+  const direct=streams.map(s=>s.array.slice());
+  const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-vehicle.wheelAngle);
+  const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),vehicle.steering);
+  for (const {node,rest,front} of vehicle.wheels) {
+    assert(node.quaternion.equals(rest),'empty hubs skip Euler conversion');
+    node.quaternion.multiplyQuaternions(turn,rest);
+    if (front) node.quaternion.premultiply(yaw);
+  }
+  sync();
+  assert.deepEqual(streams.map(s=>s.array),direct);
   for (const {node,rest} of vehicle.wheels) node.quaternion.copy(rest);
   for (const steer of [0,.48,-.48]) {
     for (const {node} of [...original,...grouped]) {
@@ -483,9 +497,16 @@ for (const change of ['colour','offset','glow']) {
     else special.children[0].material.color.setHex(0xffcc00);
   }
   const sync=instanceWheels(root,wheels,true);
-  sync();
-  assert.equal(root.children.find(n=>n.isInstancedMesh).count,3);
+  const vehicle={wheels:wheels.map(({node})=>({node,rest:node.quaternion.clone()})),
+    updateWheels:sync, heads:[], suspension:new T.Group(), pose:root, wheelAngle:0};
+  updateVehicleMotion(vehicle,{speed:180,jumpHeight:0},1/60,true);
+  const batch=root.children.find(n=>n.isInstancedMesh);
+  assert.equal(batch.count,3);
   assert(wheels[3].node.getObjectByProperty('isMesh',true));
+  const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-vehicle.wheelAngle);
+  assert(wheels[3].node.quaternion.equals(turn),'the unbatched fourth wheel still turns');
+  assert.deepEqual(batch.instanceMatrix.array.slice(0,16),
+    new Float32Array(wheels[3].node.matrix.elements),'all four wheels turn together');
 }
 
 // Emission is linear. A dim tint can have a visible result after gain.

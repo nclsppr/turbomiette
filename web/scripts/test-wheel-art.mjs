@@ -150,6 +150,24 @@ for (const [index,{id}] of catalog.drivers.entries()) {
   assert.equal(installWheelArt(partial,id),false);
   assert.equal(partial.getObjectByName(parts[0]),undefined);
   assert.ok(rubber.matrix.equals(fixed),'partial model must keep its manual matrix');
+  if (index===0) {
+    // Keep authored or shared mounts even after the tread moves to its hub.
+    const custom=car.clone(true);
+    const mounts=wheels.map(w=>{
+      const tread=custom.getObjectByName(w.name).getObjectsByProperty('isMesh',true)
+        .find(n=>n.material.color.getHex()===0x253247);
+      const mount=new T.Object3D();
+      tread.parent.add(mount);
+      mount.add(tread);
+      return mount;
+    });
+    mounts[0].name='Authored pivot';
+    mounts[1].userData.socket=true;
+    mounts[2].animations.push(new T.AnimationClip('Hub',1,[]));
+    mounts[3].add(new T.Group());
+    assert(installWheelArt(custom,id));
+    for (const mount of mounts) assert.equal(custom.getObjectById(mount.id),mount);
+  }
   assert.ok(installCrew(car,id,await model('studio/'+id)));
   assert.equal(installWheelArt(car,id),false,'already fitted');
   car.updateMatrixWorld(true);
