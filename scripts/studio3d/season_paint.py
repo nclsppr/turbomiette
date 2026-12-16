@@ -77,15 +77,16 @@ def beach(key, rgb, x, y, grain):
     if key == 0x1957C4:
         # Each quarter of the bucket frames one of the modelled animals
         # or sailing boats. Let the water lap below their silhouettes.
-        wave = 46+2.1*sin(tau*x/40)+1.15*sin(tau*x/24)
+        wave = 50+1.55*sin(tau*x/40)+.85*sin(tau*x/24)
         u = min(x,PERIOD-x)
         color = shade(rgb, 14*cos(tau*x/60)+6-y*.28)
         color = mix(color, (11,159,204), (y-wave+2)/7)
         color = mix(color, (12,94,177), (y-55)/7)
         color = mix(color, (141,249,238), line(y-wave,1.1))
-        for dx,dy,r in [(9,20,2.1),(15,25,1.4),(7,29,1),(11,40,1.8)]:
-            color = mix(color, (176,239,255), line(hypot(u-dx,y-dy)-r,.63))
-        color = mix(color, (255,217,86), line(abs(u-6)+abs(y-12)*.83,2.9))
+        # The seam runs under the mast and the animals' faces. Keep the
+        # small flecks out in the gaps between neighbouring emblems.
+        color = mix(color, (97,209,232), line(hypot(u-50,y-30),1.4))
+        color = mix(color, (255,217,86), line(abs(u-44)+abs(y-17)*.78,2.35))
         return mix(color, (146,228,222), line(x%10-5,2.9)*line(y-57,.8))
     if key == 0xF8BA61:
         # Turned beech, with the grain running along the handle.

@@ -27,11 +27,11 @@ O = Vector((0,0,0))
 
 # Flared double-wall pail. Raised toe and lip pick up highlights at wheel height.
 # Skip the base against the ground and stop the inner wall under the sand.
-scene.lathe(blue,O,[(99,0),(103,0),(106,3),(107,6),(107,12),
-                   (134,234),(136,244),(141,249),(142,258),(140,261),
-                   (133,261),(131,257),(129,243),(118,150)],40,paint=[(4,5,4)])
+scene.lathe(blue,O,[(103,0),(106,3),(107,6),(107,12),
+                   (134,234),(136,244),(141,249),(139,261),
+                   (133,261),(131,257),(129,243),(118,150)],40,paint=[(3,4,4)])
 scene.lathe(sky,O,[(134,249),(144,249),(148,252),(149,257),(148,261),(144,264),
-                  (138,264),(134,261)],40,closed=True)
+                  (138,264),(134,261)],40)
 for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
     # Only the exposed arc needs geometry, the back lies inside the pail.
     scene.lathe(color,O,[(r-1.3,z-1.9),(r+2.25,z),(r-1.3,z+1.9)],40)
@@ -43,8 +43,8 @@ for t in angles(24):
 
 # Swinging handle with two snap pivots and a ribbed sleeve.
 for side in [-1,1]:
-    scene.lathe(navy,Z*222,[(21,128),(21,136),(19,139),(0,139)],16,X*side)
-    scene.lathe(sun,Z*222,[(17,138),(17,143),(15,145),(0,145)],16,X*side)
+    scene.lathe(navy,Z*222,[(21,128),(21,136),(19,139),(0,139)],12,X*side)
+    scene.lathe(sun,Z*222,[(17,138),(17,143),(15,145),(0,145)],12,X*side)
     scene.lathe(yolk,Z*222,[(8,144),(9,148),(6,150),(0,150)],12,X*side)
 
 def handle(t):
@@ -52,30 +52,71 @@ def handle(t):
 
 
 scene.cord(sun,[handle(i*pi/32) for i in range(33)],(5.5,4.2),8,X)
-scene.cord(yolk,[handle(pi/2+i*.05) for i in range(-7,8)],10,10,Y)
+scene.cord(yolk,[handle(pi/2+i*.07) for i in range(-5,6)],9.25,8,Y)
 for i in range(-5,6):
     t = pi/2+i*.059
-    scene.cord(sun,[handle(t-.012),handle(t+.012)],11,10,Y)
+    # Model just the ridged edge. Its two shoulders disappear into the sleeve.
+    scene.loft(sun,[ring(handle(t+dt),Y*r,-Z*r,8)
+                    for dt,r in [(-.018,8.5), (0,10.4), (.018,8.5)]])
 
 # Twin nautical emblems wrap around the curved surface like printed enamel.
-def decal(side, u, h, extra=0):
+def decal(side, u, h, extra):
     r = 106.3+.122*h+extra
     return Vector((side*r*sin(u/121),-side*r*cos(u/121),h))
 
 
-def stripe(side, color, points):
-    for (x1,a,b),(x2,c,d) in zip(points,points[1:]):
-        scene.tile(color,[decal(side,x1,a),decal(side,x2,c),decal(side,x2,d),decal(side,x1,b)])
+def sailboat(side):
+    """A rolled hull and two billowing sails, curved around the tapered pail."""
+    def at(u, z, depth):
+        return decal(side,u,z,depth)
+
+    def panel(color, stations, depth):
+        # Each station gives the lower and upper edges along the arc.
+        # Both shoulders enter the wall, even at the narrow sail tips.
+        rows = [[] for _ in range(6)]
+        for x,low,high in stations:
+            bevel = min(1.7,(high-low)*.28)
+            for row,(z,d) in zip(rows,[(low,-1),(low,depth-1.5),(low+bevel,depth),
+                                       (high-bevel,depth),(high,depth-1.5),(high,-1)]):
+                row.append(at(x,z,d))
+        scene.loft(color,rows)
+        for end,sign in ((0,1),(-1,-1)):
+            scene.tile(color,[r[end] for r in rows[::sign]])
+
+    hull = [(-75,105,108),(-59,84,102),(-42,75,99),(-22,72,98),
+            (0,71,98),(22,72,98),(42,75,99),(59,84,102),(75,105,108)]
+    panel(white,hull,4.8)
+    scene.loft(red,[[at(x,z-h,5.1) for x,_,z in hull[1:-1]] for h in (6.7,2.6)])
+
+    for x in (-26,0,26):
+        # A brass bezel, dark glass and a glint on the port side.
+        axis = Vector((side*sin(x/121),-side*cos(x/121),0))
+        center = at(x,84,4)
+        scene.lathe(yolk,center,[(6.9,-1),(7.5,1.6),(6.4,3.3),(4.6,3.3)],10,axis)
+        scene.lathe(navy,center,[(5,3.1),(0,3.6)],10,axis)
+        scene.bead(white,at(x-1.6,86,7.6),(1.5,1.5,1),5,2,axis)
+
+    scene.lathe(yolk,at(0,93,1.6),[(2.6,0),(2.1,96),(0,97)],8,(Z-side*.122*Y).normalized())
+    panel(sun,[(-63,112,114),(-51,108,124),(-36,106,138),
+               (-20,105,155),(-7,105,171)],4.7)
+    panel(white,[(7,105,171),(21,105,164),(39,107,150),
+                 (53,110,134),(60,115,117)],5.5)
+
+    def jewel(color, outline, center, depth):
+        rim = [at(x,z,depth) for x,z in outline]
+        scene.loft(color,[[at(x,z,depth-2.6) for x,z in outline],rim,[at(*center,depth+1.8)]])
+
+    heart = [(30,119),(41,131),(41,136),(38,139),(34,139),(30,135),
+             (26,139),(22,139),(19,136),(19,131)]
+    jewel(red,heart,(30,131),7)
+    panel(red,[(0,173,190),(13,176,191),(24,175,188),(36,180,182)],4.5)
+    jewel(sun,[(0,194),(-3,187),(-9,185),(-3,182),(0,175),
+               (3,182),(9,185),(3,187)],(0,185),6)
 
 
 for s in (-1,1):
-    stripe(s,white,[(-74,104,105),(-58,83,98),(-44,76,95),(-30,74,93),(-15,73,92),
-                    (0,73,92),(15,73,92),(30,74,93),(44,76,95),(58,83,98),(74,104,105)])
-    stripe(s,sun,[(-57,110,111),(-44,108,124),(-29,106,141),(-14,105,159),(-6,105,169)])
-    stripe(s,white,[(2,105,167),(19,105,153),(35,106,137),(49,110,121),(54,113,114)])
-    stripe(s,red,[(-6,177,190),(6,181,189),(23,184,185)])
-    for u in (-26,0,26):
-        scene.bead(blue,decal(s,u,83,1),(3.8,3.8,2),8,4,Y)
+    sailboat(s)
+
 
 # Two embossed panels below the handle pivots. Measure the artwork along
 # the arc so the eye spacing and smiles follow the taper of the pail.
@@ -133,7 +174,7 @@ def bubbles(side, locations):
 
 
 # One continuous wave under the four scenes, with rounded bevels.
-scene.loft(sky, [[enamel(1,t*121,58+offset-3.5*cos(16*t),rise) for t in angles(128)]
+scene.loft(sky, [[enamel(1,t*121,58+offset-3.5*cos(16*t),rise) for t in angles(112)]
                  for offset,rise in ((-2.8,-.9),(-2,2.25),(2,2.25),(2.8,-.9))])
 
 # A laughing crab, jointed legs, open pincers and cheeks.
@@ -212,6 +253,33 @@ for s in (-1,1):
         folded(paper if end<0 else cream,[e,f,d,c])
         folded(cream if end<0 else fold,
                [boat(52*end,0,12),boat(0,s*24,7),boat(0,0,91)])
+
+# A paper pennant echoes the flags on the outside of the bucket.
+# The stick pierces the central fold and stops below the handle.
+mast = boat(0,0,62)
+scene.lathe(wood,mast,[(1.7,0),(1.45,68)],7)
+scene.bead(sun,mast+Z*68,(3.4,3.4,3.6),7,3)
+
+
+# Front and back follow the same two creases. Wind the flag away from
+# the pole, with its top edge almost level as on the painted sailboat.
+def pennant(u,v,h):
+    return boat(-u,v,h-.06*u)
+
+
+cloth = [(0,0,100,127),(17,0,104,128),(29,4,105,124),(46,1,112,114)]
+rims = [[pennant(u,y+v,z) for v,z in [(-.65,low),(-.65,high),(.65,high),(.65,low)]]
+        for u,y,low,high in cloth]
+scene.loft(red,rims)
+scene.tile(red,rims[0][::-1])
+scene.tile(red,rims[-1])
+for sign in (-1,1):
+    # Inset on the first fold, visible from both sides of the paper.
+    outline = [(9,107),(15,114),(15,118),(12,120),(9,117),
+               (6,120),(3,118),(3,114)]
+    scene.loft(cream,[[pennant(u,sign*.62,h) for u,h in outline[::sign]],
+                      [pennant(9,sign*1.6,114)]])
+
 
 # Turn the wooden shaft between two moulded collars. The painted grain
 # follows the exposed length. Both ends disappear into the collars.
@@ -559,7 +627,8 @@ for i in range(72):
     s = (-1 if i%4<2 else 1)
     p = C + u*rand.uniform(-53,53) + v*(s*rand.uniform(76 if i%2 else 67,85 if i%2 else 76))
     a = rand.uniform(.85,3.2)
-    scene.bead(rand.choice([dune,sugar,sandstone]),p+Z*(a*.44),(a,a*.9,a*.44),4,2)
+    # Each grain meets the ground along its rim, with no underside in the sand.
+    scene.loft(rand.choice([dune,sugar,sandstone]),[ring(p,X*a,Y*(a*.9),4),[p+Z*(a*.88)]])
 
 # The ornaments and their supports use the same finish as the bucket.
 toys = runpy.run_path(str(Path(__file__).with_name('beach_toys.py')))

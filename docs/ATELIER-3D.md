@@ -9,7 +9,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
-| Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
+| Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
@@ -1440,6 +1440,24 @@ Deux exports Blender indépendants donnent des fichiers identiques pour chaque f
 **Chargement des huit équipages.** Pendant la [préparation des peintures Web](../web/src/studio-models.js), les pièces qui partagent un même index ne le parcourent qu’une fois pour compter les sommets. La numérotation de chaque pièce permet de réutiliser la table de correspondance sans la remettre à zéro. Le [test d’assemblage](../web/scripts/test-bake-paint.mjs) combine des pièces en miroir et une pièce sans index. Sur les huit équipages Studio en course légère, les lectures d’indices passent de 1 644 750 à 1 446 426. Les tampons des 48 assemblages comparés localement restent identiques octet par octet. La cadence sur appareil reste à mesurer.
 
 **Pause Web et texte agrandi.** Les trois actions suivent la taille du texte et passent sur plusieurs lignes au besoin. Les réglages et le guidage défilent séparément des boutons. Le [test de commandes](../web/scripts/qualify-input.mjs) vérifie les zones tactiles et le texte à 200 % à 320 × 480 et 500 × 320. Contrôle local sur quatorze formats en français et en anglais, à 100 et 200 %, sous Chromium et WebKit Linux. Safari et les appareils Apple restent à vérifier.
+
+### Les voiliers de Pelle Position et de Seau express
+
+Sur chaque face du [seau bleu](../scripts/studio3d/sandbox.py), la coque à trois hublots et les voiles suivent la courbure et la pente de la paroi. Le cœur rouge de la grand-voile se retrouve en blanc sur le fanion du bateau en papier. Les [motifs imprimés](../scripts/studio3d/season_paint.py) laissent le mât dégagé. Les trois obstacles conservent leurs dimensions et leurs appuis.
+
+Les [sondes de relief](../web/scripts/check-model-uv.mjs) échouent sur les anciens hublots. Elles vérifient les deux coques, le jour de chaque côté du mât, les deux lobes du cœur et les plis du fanion. Deux exports Blender indépendants ont produit des fichiers identiques pour chaque format, validés par glTF Validator et OpenUSD. Les mêmes sondes passent aussi localement sur le USDZ.
+
+Les faces cachées sous le seau et sa bordure, les nervures de la poignée et les bases des grains de sable ont été simplifiées. L’ensemble passe de 23 535 à 23 525 triangles sur 23 562 et garde ses deux matériaux. Avec le nouvel éclairage, le circuit pèse 3 364 303 octets sur 4 Mio côté Web. Comparées à `1075034` sous WebGL 2 logiciel, les 23 vues fixes conservent leurs appels de rendu. Seules les trois images de Seau express changent. Chacune affiche dix triangles de moins. La vue pilote de Pelle Position en affiche 58 de plus, sans différence visible sur la capture.
+
+```sh
+STUDIO_WIDTH=1080 node scripts/studio3d/inspect.mjs petitPort grandVoile tribord autreBord bateauPapier origami flamme
+```
+
+**Empreintes dans le sable, la terre et la neige.** Le [rendu Web](../web/src/tire-prints.js) calcule les quatre coins de chaque empreinte au contact. Il garde la précision du tampon graphique pour leurs positions et la double précision pour leur durée et leur fondu. Le [test](../web/scripts/test-contact.mjs) couvre l’expiration d’une trace quand l’autre roue en crée une, ainsi que les 765 valeurs autour des seuils d’opacité.
+
+Sur 25 200 pas de simulation WebAssembly avec Lola, graine 42, en duel sur les trois pistes extérieures et en solo sur leurs spéciales, les 665 915 empreintes comparées sont identiques octet par octet. Les calculs de géométrie passent de 254 205 à 25 866. Chaque essai couvre 30 secondes à 10 et 60 Hz dans les deux profils de qualité. La cadence sur appareil reste à mesurer.
+
+**Classement Web.** Le [Top 10 du garage](../web/src/studio.css) suit le grossissement du texte. À 320 × 480 avec le texte à 200 %, le rang reste à côté du chrono et la ligne suivante réserve toute la largeur au pseudo et au pilote. Le premier résultat tient sous la date. Après rotation, fermer le classement ramène le [bouton du Top 10](../web/src/ui.js) dans le champ de vision. Le [parcours de collection](../web/scripts/qualify-collection.mjs) vérifie la lecture jusqu’au dixième chrono avec une manette simulée. Contrôles locaux sur 15 formats en français et en anglais, à 100 et 200 %, sous Chromium et WebKit Linux. Les essais sur appareil et manette physique restent distincts.
 
 ## Reproduire les exports
 
