@@ -796,7 +796,15 @@ function leave() {
   school.reset();
   racing=false; starting=false; paused=false;
   clearInput(); engine?.stop(); closePanel(); race.hidden=true; garage.hidden=false;
-  updateDuel(); byId('go').textContent='Prendre le départ'; byId('go').focus({preventScroll:true});
+  updateDuel();
+  const go=byId('go');
+  go.textContent='Prendre le départ';
+  // Hiding the garage reset its scroll position. After rotating a duel
+  // into portrait, Start is disabled and cannot receive focus at all.
+  const target=go.disabled ? duel : go;
+  target.focus({preventScroll:true});
+  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+  target.scrollIntoView({block:'nearest'});
 }
 function raceError(error) {
   if (racing) leave();

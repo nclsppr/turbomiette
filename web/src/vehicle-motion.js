@@ -98,7 +98,10 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
       rollBlend = 1 - Math.exp(-elapsed * 10);
     }
     const delta = racer.heading - (car.previousHeading ?? racer.heading);
-    const rate = elapsed > 0 ? Math.atan2(Math.sin(delta), Math.cos(delta)) / elapsed : 0;
+    // Between adjacent samples the heading change is usually the short arc
+    // already. Wrap only when crossing the seam or returning after a gap.
+    const arc = Math.abs(delta) <= Math.PI ? delta : Math.atan2(Math.sin(delta), Math.cos(delta));
+    const rate = elapsed > 0 ? arc / elapsed : 0;
     const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
     car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * steeringBlend;
     if (elapsed > 0) {
