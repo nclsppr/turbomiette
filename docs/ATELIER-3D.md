@@ -1601,6 +1601,18 @@ Le [contrôle Swift](../scripts/check-cockpit-geometry.swift) lit les grandes po
 
 **Braquage et retour au garage sur le Web.** Le [mouvement des roues](../web/src/vehicle-motion.js) utilise directement les petites variations de cap. Le [test des moyeux](../web/scripts/test-bake-paint.mjs) compare les rotations à la formule circulaire, y compris au passage de ±π dans les deux sens. Après un [duel](../web/scripts/qualify-duel.mjs), le départ et son contour de focus reviennent à l’écran. Si l’écran a pivoté en portrait, la case de duel et le message de rotation réapparaissent ensemble et la case reçoit le focus.
 
+## Dodo Rodéo · le sommeil de Pampy
+
+Sur le lit, regardez vers la rampe en vue pilote. Un avion en papier marqué d’un cœur fait une boucle sous l’arc-en-ciel. À droite, trois empreintes remontent la porte jusqu’à Pampy endormi dans la lune. Son foulard reprend le vert menthe de la nacelle du ballon. Le [décor en relief](../scripts/studio3d/bedtime_sky.py) appartient au mur est, visible en vue pilote. Les rideaux et le mobile gardent leurs pivots.
+
+Les [moulures de la porte](../scripts/studio3d/bedroom_walls.py) s’appuient sur le panneau bleu. Les appliques peu profondes gardent leur profil et leur face avant avec un anneau de moins au dos. Le GLB et l’USDZ passent chacun de 23 791 à 23 268 triangles en quatre maillages. Le GLB gagne 2 436 octets et l’USDZ 40 971 octets. Sur les 23 vues Web des neuf parcours, 22 images restent identiques. La vue pilote de la chambre dessine 459 triangles de moins, à nombre d’appels constant.
+
+Les [sondes du modèle compressé](../web/scripts/test-room-details.mjs) vérifient les six bandes, les deux nuages, les plis de l’avion, le museau, le bonnet, les pattes et le dégagement de la poignée. Pour examiner le décor depuis le lit et de près, lancer `STUDIO_WIDTH=1080 node scripts/studio3d/inspect.mjs envolDuLit arcEnCiel porteDesReves nuitDePampy petitsPas`. Sur Apple TV et sur téléphone, vérifier en mouvement la séparation des couches de papier et la visibilité de la rampe.
+
+**Roues et garage Web.** À l’assemblage, les [inserts de roue](../web/src/studio-models.js) dont la transformation locale préserve l’axe X utilisent 24 multiplications par matrice au lieu de 48. Une seule pièce inclinée conserve le produit complet pour le groupe. Le [test des matrices](../web/scripts/test-vehicle-motion.mjs) compare les trois montages à Three.js. La cadence sur appareil reste à mesurer.
+
+La [galerie des équipages](../web/scripts/qualify-collection.mjs) rend le focus au deuxième siège quand le téléphone passe en portrait pendant le choix du pilote. La commande et son contour restent entièrement visibles à la fermeture, même si le départ à deux est temporairement indisponible.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -41,15 +41,15 @@
     "triangles": 23257
   },
   "bedroom-walls.glb": {
-    "web": "be3cde3762307b3c2684f6a08f29382d621d8a4c437d2eb71206f613e9cd27e8",
-    "apple": "8d64569b884dcaa0b5a8a681153dc505e50067b8a9908ce606d9588a7e294842",
+    "web": "1880012612fab232e4feaadd82f51b2c88a35a590a94193aa467f76cd38ae15c",
+    "apple": "01092c167db880c2ac14ae50fcf0e5d6c948606d1763086235aa2761f2b6f42c",
     "pivots": [
       "Body",
       "LiveCurtainA",
       "LiveCurtainB",
       "LiveMobile"
     ],
-    "triangles": 23791
+    "triangles": 23268
   },
   "bicycle.glb": {
     "web": "67c641a493b275203b19bf4b15c52d79923e385acfcbc49ed4f8aed8f0f9a966",

@@ -3,8 +3,12 @@ from contextlib import nullcontext
 from math import cos, sin, pi
 from pathlib import Path
 import runpy
+import sys
 
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).parent))
+from bedtime_sky import bedtime_sky
 
 kit = runpy.run_path(str(Path(__file__).with_name('outdoor_mesh.py')))
 scene = kit['Set']('bedroom-walls')
@@ -30,7 +34,7 @@ class Wall:
     def panel(self, color, s, h, depth, width, height, radius, thickness, bevel=2):
         def layer(d, inset):
             return [self(s+x, h+y, d) for x,y in
-                    rect(width/2-inset, height/2-inset, radius-inset, 4)]
+                    rect(width/2-inset, height/2-inset, radius-inset, 2 if radius < 26 else 4)]
         scene.loft(color, [[self(s,h,depth-thickness)], layer(depth-thickness,0),
                            layer(depth-bevel,0), layer(depth,bevel),
                            [self(s,h,depth)]])
@@ -39,8 +43,11 @@ class Wall:
         u = self.u*cos(tilt) + Z*sin(tilt)
         v = self.n.cross(u)
         p = self(s,h,d)
+        # Shallow appliqués sit against a backing. Retain the front dome
+        # and the equator but spend fewer rings on the buried cap.
+        rear = (4,) if depth < min(a,b) else (5,4)
         rows = [ring(p+self.n*(depth*cos(t)),u*(a*sin(t)),v*(b*sin(t)),steps)
-                for t in (5*pi/6, 4*pi/6, pi/2, pi/3, pi/6)]
+                for t in (i*pi/6 for i in (*rear,3,2,1))]
         scene.loft(color, [[p-self.n*depth]]+rows+[[p+self.n*depth]])
 
     def flat(self, color, d, points):
@@ -292,13 +299,15 @@ def door_lining(w,s):
         w.panel(white,x,1012,26,13,2019,6,9,3)
     w.panel(cream,s,2013,25,852,49,11,23,6)
     for z in (515,1490):
-        scene.cord(0x5478EE,[w(s+x,z+y,16) for x,y in rect(284,370,61,6)],
-                   10,7,w.n,True)
-        scene.cord(0x143898,[w(s+x,z+y,14) for x,y in rect(269,355,50,5)],
-                   6,5,w.n,True)
+        # The door skin closes the back of both mouldings.
+        def rim(offset,depth):
+            return [w(s+x,z+y,depth) for x,y in rect(284+offset,370+offset,61+offset,5)]
+        scene.loft(0x5478EE,[rim(10,10),rim(9,20),rim(0,26),rim(-9,19)])
+        scene.loft(0x143898,[rim(-9,19),rim(-16,20),rim(-21,10)])
 
 
 door_lining(east,3070)
+bedtime_sky(scene, east)
 
 
 def cloud_mobile(w,s,z):

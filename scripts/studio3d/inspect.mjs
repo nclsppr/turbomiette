@@ -26,6 +26,11 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  porteDesReves: {track:room,walls:true,eye:[19.2,11.8,-5.2],target:[27.04,11.8,-5.84],fov:46},
+  nuitDePampy: {track:room,walls:true,eye:[22.37,11.67,-4.48],target:[27,11.92,-5.84],fov:53},
+  arcEnCiel: {track:room,walls:true,eye:[15.7,7.45,-17.2],target:[27.2,7.45,-17.2],fov:50},
+  envolDuLit: {track:room,walls:true,eye:[5.5,4.31,-13.55],target:[27.2,8.7,-12.9],fov:44},
+  petitsPas: {track:room,walls:true,eye:[20.95,2.31,-7.04],target:[27.12,4.1,-5.84],fov:47},
   gare: {track:room,eye:[6,12.7,-27.36],target:[5.33,12.36,-29.75],fov:34},
   depuisLeQuai: {track:room,eye:[4.26,11.97,-27.61],target:[5.69,12.1,-29.86],fov:33},
   viaducRouge: {track:room,eye:[22.23,9.7,-26.07],target:[22.89,9.61,-30.07],fov:32},
@@ -733,7 +738,8 @@ async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,h
   }
   // Show wall details normally hidden by the overhead cutaway.
   if (walls && !before) {
-    const enclosureName=track==='breakfast'?'kitchen-walls':'workshop-walls';
+    const enclosureName = {breakfast:'kitchen-walls', 'garage-workshop':'workshop-walls',
+      'unicorn-bedroom':'bedroom-walls'}[track];
     if (!scene.getObjectByName('CockpitEnclosure-'+enclosureName)) throw new Error('Missing '+enclosureName);
     for (const enclosure of enclosures) enclosure.visible=true;
   }

@@ -388,6 +388,34 @@ for(const prop of breakfast.props) {
 // Audit the real supports, including instances split between tiles in the
 // packed track. The new sleeves have to sit on the same 20 mm uprights.
 const bedroom=engine.catalog.tracks.find(t=>t.id==='unicorn-bedroom');
+// The wall facing the starting grid is visible only in the driver's view.
+// Probe the static relief independently of the three suspended decorations.
+await unpack('bedroom-walls',4,23791,undefined,scene=>{
+  const wall=scene.getObjectByName('Body');
+  const ray=new Raycaster(), east=new Vector3(1,0,0);
+  function layer(s,h) {
+    ray.set(new Vector3(3150,h,s-3800).multiplyScalar(.001),east);
+    const hit=ray.intersectObject(wall,true)[0];
+    return hit ? 250-1000*hit.distance : 0;
+  }
+  const near=(s,h,d)=>Math.abs(layer(s,h)-d)<.16;
+  for (let i=0;i<6;i++) {
+    assert(near(1650,1176-39*i,6),'paper arch strip '+i);
+  }
+  assert(near(928,487,25) && near(2372,487,25),'two raised clouds over the ends');
+  assert(near(1810,730,10) && near(1880,603,14),'both folds of the paper plane');
+  const door=(x,y,d)=>near(3070+x,1490+y,d);
+  assert(door(34,22,42) && door(26,28,44),'Pampy’s nose and highlight');
+  assert(door(34,110,40) && door(34,146,32),'cream brim above the cap');
+  assert(door(-31,-45,54) && door(99,-91,54),'both paws rest on the moon');
+  assert(door(0,-121,46) && layer(3086,1332)>54,'raised heart on the crescent');
+  for (const [x,y] of [[-96,284],[72,411],[-58,559]]) {
+    assert(near(3070+x,y,18),'paw print at '+y);
+  }
+  assert(layer(3360,990)===0,'leave the stock doorknob clear');
+});
+console.log('Bedroom cockpit wall: rainbow, letter, sleeping Pampy and three paw prints passed.');
+
 // Check whole decoded triangles. A ribbon spanning the tunnel could pass
 // a vertex-only check with both endpoints on the walls. Use metres, Y up.
 const [left,right]=['left','right'].map(side=>bedroom.props.find(p=>p.id==='dollhouse-'+side+'-rooms'));
