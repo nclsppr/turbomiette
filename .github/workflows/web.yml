@@ -20,10 +20,27 @@ concurrency:
 
 jobs:
   qualify:
-    runs-on: ubuntu-latest
-    container: swift:6.4.3
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Select Swift 6.4.3 for the WebAssembly SDK
+        shell: bash
+        run: |
+          # Use the runner toolchain while it matches. When the image moves
+          # on, install the same Swift.org release without requiring Docker Hub.
+          version='Swift version 6.4.3 (swift-6.4.3-RELEASE)'
+          if ! swift --version | grep -F "$version"; then
+            package=swift-6.4.3-RELEASE-ubuntu24.04
+            archive="$RUNNER_TEMP/$package.tar.gz"
+            curl --fail --location --retry 3 --max-time 300 --output "$archive" \
+              "https://download.swift.org/swift-6.4.3-release/ubuntu2404/swift-6.4.3-RELEASE/$package.tar.gz"
+            echo "9456e95bcbf73849dde44c90e94c6e4f747f72b35f70891eb7ea8562a2aea202  $archive" | sha256sum --check -
+            tar -xzf "$archive" -C "$RUNNER_TEMP"
+            export PATH="$RUNNER_TEMP/$package/usr/bin:$PATH"
+            echo "$RUNNER_TEMP/$package/usr/bin" >> "$GITHUB_PATH"
+            swift --version | grep -F "$version"
+          fi
+          swiftc --version | grep -F "$version"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
