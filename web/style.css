@@ -51,8 +51,8 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   background:var(--yellow);
   box-shadow:.69em 0 var(--second,var(--yellow)),1.38em 0 var(--third,var(--yellow));
 }
-#signal[data-lights="1"] { --second:#48577b; }
-#signal:is([data-lights="1"],[data-lights="2"]) { --third:#48577b; }
+#signal[data-lights="1"] { --second:var(--unlit,#48577b); }
+#signal:is([data-lights="1"],[data-lights="2"]) { --third:var(--unlit,#48577b); }
 #signal-reading.launch {
   position:fixed; color:var(--ink); background:#b8ed27; border-color:var(--ink); text-transform:uppercase;
   font-size:clamp(23px,6vmin,52px); padding:.12em .5em .17em;
@@ -406,6 +406,26 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   .touch button { border-color:ButtonText; }
   .touch button.is-held { border:4px double Highlight; }
   .touch button:focus-visible { outline-color:Highlight; }
+  #race :is(.touch,#camera) svg { color:ButtonText; }
+  #camera .accent { stroke:currentColor; }
+  #race #cockpit-guide svg, #race .brake-light { color:CanvasText; }
+  #race :is(.gate-number,#cockpit-guide b) { outline:1px solid CanvasText; outline-offset:-1px; }
+
+  /* The browser removes shadows and gradients, and maps both parts of
+     a painted gauge to Canvas. Repaint just these shapes in system inks. */
+  #signal[data-lights] { --unlit:Canvas; }
+  #signal[data-lights]::after {
+    forced-color-adjust:none; background:CanvasText;
+    box-shadow:.69em 0 0 -2px var(--second,CanvasText),1.38em 0 0 -2px var(--third,CanvasText),
+      .69em 0 CanvasText,1.38em 0 CanvasText;
+  }
+  #race .boost-track { forced-color-adjust:none; background:Canvas; outline:1px solid CanvasText; }
+  #race .boost-track > span { background:CanvasText; }
+  #race .boost-track::after { background:CanvasText; box-shadow:0 0 0 1px Canvas; }
+  #race :is(.lap-badge[data-final=true],.finish-watch,#cockpit-guide[data-gate="0"] b) {
+    forced-color-adjust:none; --paper:Canvas; --ink:CanvasText;
+    color:CanvasText; background-color:Canvas; box-shadow:none;
+  }
 }
 #race[data-duel=true] .hud {
   display: grid;

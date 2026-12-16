@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint, compactPrimitives, instancePaint, instanceWheels, simplifyModel} from '../src/studio-models.js';
+import {bakePaint, compactPrimitives, instancePaint, instanceWheels, shareTrackTextures, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 import {cacheRigidTransforms, updateVehicleMotion} from '../src/vehicle-motion.js';
 
@@ -185,11 +185,34 @@ function checkPacked(parts) {
 
 const tracks=(await readdir(new URL('../public/models/tracks/',import.meta.url))).filter(f=>f.endsWith('.glb'));
 assert(tracks.length>=6);
+function checkTrackTextures(root,name,light) {
+  const slots=light ? ['map','normalMap'] : ['map','normalMap','roughnessMap','metalnessMap'];
+  const refs=[];
+  root.traverse(node=>{
+    for(const slot of slots) {
+      const t=node.material?.[slot];
+      if(t) refs.push({material:node.material,slot,t});
+    }
+  });
+  const before=new Set(refs.map(r=>r.t));
+  shareTrackTextures(root);
+  const after=new Set();
+  for (const {material,slot,t} of refs) {
+    const kept=material[slot];
+    after.add(kept);
+    assert.equal(kept.source,t.source);
+    assert.equal(kept.colorSpace,t.colorSpace);
+    assert(kept.repeat.equals(t.repeat) && kept.offset.equals(t.offset));
+  }
+  assert(after.size<before.size,name+' reuses identical glTF texture transforms');
+}
 for(const light of [false,true]) {
   for(const [folder,names] of [['tracks',tracks],['cars',files]]) {
     let before=0, after=0;
     for(const name of names) {
-      const parts=await simplifyModel(await model('models/'+folder+'/'+name),light);
+      const root=await model('models/'+folder+'/'+name);
+      const parts=await simplifyModel(root,light);
+      if(folder==='tracks') checkTrackTextures(root,name,light);
       before+=vertexBytes(parts);
       checkPacked(parts);
       after+=vertexBytes(parts);

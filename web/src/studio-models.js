@@ -3,6 +3,40 @@ import { attribute } from 'three/tsl';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import kitProfiles from '../../Sources/TurboMiette/KitProfiles.json' with {type:'json'};
 
+// GLTFLoader clones a texture for every KHR_texture_transform, even when
+// several props have the exact same transform. Three's common renderer
+// uploads each clone separately. Share only static images in this room,
+// after Studio has finished fitting the UVs and before the first upload.
+const sampling=['channel','mapping','rotation','colorSpace','wrapS','wrapT',
+  'magFilter','minFilter','anisotropy','generateMipmaps','mipmapsAutoUpdate',
+  'flipY','premultiplyAlpha','unpackAlignment','type','format','internalFormat','normalized'];
+export function shareTrackTextures(root) {
+  const variants=new Map(), seen=new Set();
+  function visit(material) {
+    if (seen.has(material)) return;
+    seen.add(material);
+    // Preserve the separate emissive binding of the winter lights, even
+    // where the glow and the base colour sample the same palette entry.
+    for (const slot of ['map','normalMap','roughnessMap','metalnessMap']) {
+      const t=material[slot];
+      if (t?.constructor!==T.Texture || !t.matrixAutoUpdate || t.mipmaps.length ||
+          t.isRenderTargetTexture || t.onUpdate) continue;
+      const group=variants.get(t.source);
+      if (!group) { variants.set(t.source,[t]); continue; }
+      const match=group.find(other=>other===t ||
+        (other.offset.equals(t.offset) && other.repeat.equals(t.repeat) &&
+         other.center.equals(t.center) && sampling.every(k=>other[k]===t[k])));
+      if (match) material[slot]=match;
+      else group.push(t);
+    }
+  }
+  root.traverse(node=>{
+    if (!node.isMesh) return;
+    if (Array.isArray(node.material)) node.material.forEach(visit);
+    else visit(node.material);
+  });
+}
+
 // Some of the original prop and dashboard primitives have a texture but
 // no TEXCOORD_0. Box-project each triangle along its strongest normal. Use
 // local coordinates so that instances and moving parts keep their grain.

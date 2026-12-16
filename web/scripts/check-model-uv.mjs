@@ -341,8 +341,30 @@ function checkBlueTit(scene) {
   }
 }
 
-function checkOutdoorMiniature(scene,id) {
-  if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
+function checkPlush(scene,points) {
+  const body=scene.getObjectByName('Body'), head=scene.getObjectByName('Head');
+  assert.ok(head.position.distanceTo(new T.Vector3(.037605,.123457,0))<.00005,'keep the head joint');
+  assert.ok(points.every(p=>Math.abs(p.x)<150.05 && Math.abs(p.z)<92.25 &&
+    p.y>-.05 && p.y<280),'stay inside the original plush bounds');
+  const ray=new T.Raycaster();
+  for (const side of [-1,1]) {
+    // The feathers and fastening must stay on the body in either pose.
+    function relief(x,y) {
+      ray.set(new T.Vector3(x,y,side*120).multiplyScalar(.001),new T.Vector3(0,0,-side));
+      const hit=ray.intersectObject(body,true)[0];
+      return hit ? 120-hit.distance*1000 : 0;
+    }
+    const fan=[relief(-37,181),relief(-49,157),relief(-33,134)];
+    assert.ok(fan[0]>74 && fan[1]>fan[0]+3 && fan[2]>fan[1]+2,'three overlapping feathers');
+    const notch=relief(12,126);
+    assert.ok(notch>68 && Math.min(relief(6,122),relief(18,122))>notch+6 &&
+      relief(12,108)>83,'two lobes and the point of the padded heart');
+    assert.ok(Math.abs(relief(-42,94)-73.4)<1,'exposed gold star');
+  }
+}
+
+function checkMiniature(scene,id) {
+  if (!['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
   const points=[],enamel=[],p=new T.Vector3();
   let faces=0,draws=0;
@@ -361,6 +383,10 @@ function checkOutdoorMiniature(scene,id) {
   if (id==='forest-edge.glb') {
     assert.ok(faces<=23893 && draws===2,id+' previous mesh budget including the moving birch');
     return checkWoodlandPost(scene);
+  }
+  if (id==='plush.glb') {
+    assert.ok(faces<=11892 && draws===4,id+' original budget including the moving head');
+    return checkPlush(scene,points);
   }
   if (id==='park-edge.glb') {
     assert.ok(faces<=23936 && draws===5,id+' existing mesh budget including tree and pinwheels');
@@ -612,7 +638,7 @@ for(const folder of ['models/cockpits','models/tracks','models/cars','studio']){
   const b=await readFile(new URL(id,dir));
   const {scene}=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
   if(folder==='studio'){
-    checkOutdoorMiniature(scene,id);
+    checkMiniature(scene,id);
     checkPaintUV(scene,b,id);
     checkClearance(scene,id.slice(0,-4));
     checkMotion(scene,id.slice(0,-4),checkClearance);
