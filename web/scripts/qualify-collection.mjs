@@ -69,6 +69,30 @@ try {
         });
     }),'Compact start, track buttons or 3D preview obscured at '+JSON.stringify(page.viewportSize()));
   }
+  // Prune reaches 100 in speed, Papi in grip. Both three-digit
+  // readings must fit next to their labels without covering the car.
+  const originalDriver=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+  for (const [width,height] of [[320,480],[540,320]]) {
+    await page.setViewportSize({width,height});
+    for (const [id,maximum] of [['prune','speed'],['papi','grip']]) {
+      await page.locator('#drivers [data-id="'+id+'"]').press('Enter');
+      await checkCompactStart();
+      assert.ok(await page.locator('.pilot-info').evaluate((info,maximum)=>{
+        const box=node=>node.getBoundingClientRect();
+        const photo=box(document.querySelector('#vehicle-image'));
+        const workshop=box(document.querySelector('#workshop'));
+        const meters=[...info.querySelectorAll('meter')];
+        return meters.length===2 && info.querySelector('#'+maximum).value===100 && meters.every(meter=>{
+          const label=box(meter.previousElementSibling),value=box(meter.nextElementSibling),bar=box(meter);
+          return label.width>0 && label.right<=value.left && value.width>0 && value.right<=bar.right+1 &&
+            meter.nextElementSibling.textContent===String(meter.value) && bar.width>=44 && bar.height>=3 &&
+            bar.top>=Math.max(label.bottom,value.bottom) && bar.bottom<=workshop.top && bar.right<=photo.left;
+        });
+      },maximum),'Hidden or overlapping ratings for '+id+' at '+width);
+    }
+  }
+  await page.locator('#drivers [data-id="'+originalDriver+'"]').press('Enter');
+  await page.evaluate(()=>scrollTo(0,0));
   for (const [width,height] of [[320,480],[320,568],[320,761],[390,844],[540,320],[560,320],[633,320],[634,320],[844,390],[768,1024],[1280,720],[1366,768],[1920,1080]]) {
     await page.setViewportSize({width,height});
     if(width<=700 || height<=390)await checkCompactStart();
