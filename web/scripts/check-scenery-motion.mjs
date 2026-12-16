@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
 import {sceneryMotion} from '../src/scenery-motion.js';
+import {checkSugarBee} from './check-sugar-bee.mjs';
 
 const pivots={
   'bedroom-walls':['CurtainA','CurtainB','Mobile'],
@@ -343,6 +344,7 @@ function checkKitchen(root,update) {
   root.traverse(n=>{if(n.isMesh)draws++;});
   assert.equal(draws,3,'wall material budget');
   root.updateMatrixWorld(true);
+  checkSugarBee(body,'kitchen-walls.glb');
   // Keep the original 185 mm markers and both hands clear of the apple.
   for(let i=0;i<12;i++) {
     const t=i*Math.PI/6;
