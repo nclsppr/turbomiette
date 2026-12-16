@@ -37,7 +37,9 @@ for r,z,color in [(107.5,15,navy),(110,36,sky),(130,199,sun),(131,205,sun)]:
     scene.lathe(color,O,[(r-1.3,z-1.9),(r+2.25,z),(r-1.3,z+1.9)],40)
 for t in angles(24):
     axis = Vector((cos(t),sin(t),0))
-    scene.bead(sun,axis*133+Z*221,(5.1,4,2),5,3,axis)
+    # The back of each brass stud is buried in the plastic.
+    hub = axis*133+Z*221
+    scene.loft(sun,[ring(hub-axis,Z.cross(axis)*4,Z*4.5,7),[hub+axis*2]])
 
 # Swinging handle with two snap pivots and a ribbed sleeve.
 for side in [-1,1]:
@@ -298,11 +300,15 @@ def block(mat, center, width, depth, height, radius, angle=0, edge=2, steps=2, e
             length.append(length[-1]+(b-a).length)
         for i in range(len(rim)):
             a,b = length[i]/length[-1],length[i+1]/length[-1]
-            chart[len(faces)+2*len(rim)+i] = [(a,1),(b,1),(b,0),(a,0)]
+            chart[len(faces)+len(rim)+i] = [(a,1),(b,1),(b,0),(a,0)]
     # Merlons and the fish plaque sit inside their supports. Omit the
     # buried end cap and lower bevel, keep the bevel on the crown.
     if embedded:
         rings=[[p-(edge+embedded)*Z for p in rings[2]],*rings[3:]]
+    elif center.z==0:
+        # Omit the cap against the sand. Keep the two visible bevels and
+        # the chart indices of the long walls in sync.
+        rings.pop(0)
     scene.loft(mat,rings+[[center+height*Z]])
 
 
@@ -346,14 +352,26 @@ def turret_window(c, h, side):
                 for x,z in contour]
 
     scene.loft(sugar,[jamb(7.7,-.8),jamb(7.1,1.5),jamb(5.1,1.7),jamb(4.6,.3)])
-    scene.loft(umber,[jamb(4.9,.6),[c+side*20+Z*69]])
+    scene.loft(umber,[jamb(4.9,.6),[c+side*19.36+Z*69]])
+
+    # Panes sit just inside the curved surround, above its old dark inset.
+    # Each tower has a warm lantern on one side and a sea-blue one on the other.
+    def point(x,z,d):
+        return c + side*(21-3*(z-16)/(h-32)+d) + along*x + Z*z
+    tint = sky if side.x else yolk
+    pane = [(-4.35,63),(4.35,63),(4.35,77),(3,80),(0,81.28),(-3,80),(-4.35,77)]
+    scene.tile(tint,[point(x,z,.72) for x,z in pane])
+    scene.tile(mint if side.x else sun,[point(x,z,.89) for x,z in
+               [(-4.3,63.5),(4.3,63.5),(4.3,71),(-4.3,75)]])
+    for x0,x1,z0,z1,d in [(-.6,.6,62,81.5,1.34),(-4.7,4.7,71,72.35,1.1)]:
+        scene.tile(sugar,[point(x,z,d) for x,z in [(x0,z0),(x1,z0),(x1,z1),(x0,z1)]])
 
 
 for i,(sx,sy) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
     c = C+X*(58*sx)+Y*(68*sy)
     h = [113,111,109,112][i]
-    scene.lathe(sand,c,[(0,0),(20,0),(22,2),(22,12),(21,16),(18,h-16),
-                        (20,h-11),(20,h-6),(19,h),(16,h),(14,h-3),(0,h-4)],16,paint=[(4,5,1)])
+    scene.lathe(sand,c,[(20,0),(22,2),(22,12),(21,16),(18,h-16),
+                        (20,h-11),(20,h-6),(19,h),(16,h),(14,h-3),(0,h-4)],16,paint=[(3,4,1)])
     scene.lathe(dune,c,[(17.5,h-17),(21,h-14),(21,h-11),(18,h-9)],16)
     for j,t in enumerate(angles(6)):
         pos = c+Vector((14*cos(t),14*sin(t),h-2))
@@ -388,7 +406,7 @@ for side in (-1,1):
 # Colour them on all sides so oblique views pick up the relief.
 def brick(p, normal, width, tint):
     side = Z.cross(normal)
-    profile = [(-1,width,4.5),(.9,width,4.5),(1.5,width-1.7,3.2)]
+    profile = [(-.45,width,4.5),(1.5,width-1.7,3.2)]
     rings = [[p + normal*d + side*x + Z*z
               for x,z in rect(w/2,h/2,.95,1)] for d,w,h in profile]
     scene.loft(tint,rings+[[p+normal*1.6]])
@@ -399,6 +417,96 @@ for normal in (-X,X,Y):
     for offset,z,w,tint in [(-23,38,13,sand),(-8,38,14,sugar),(-18,44,16,sandstone),
                             (21,24,14,sugar),(28,30,12,sand)]:
         brick(p + Z.cross(normal)*offset + Z*z,normal,w,tint)
+
+
+# Little seafaring coats of arms. Keep the face of each badge proud of
+# its brass binding and the embroidered hem above the tallest brick.
+def standard(normal, colour, emblem):
+    across = Z.cross(normal)
+    base = C+normal*(75.5 if normal.y else 66.5)
+
+    def p(u,v,d):
+        return base+across*u+Z*v+normal*d
+
+    def shape(mat, outline, d):
+        scene.tile(mat,[p(u,v,d) for u,v in outline])
+
+    def dot(mat,u,v,w,h,d,n=8):
+        scene.tile(mat,ring(p(u,v,d),across*w,Z*h,n))
+
+    def pennon(inset, d):
+        return [p(u,v,d) for u,v in [(-19+inset,56),(-19+inset,21+inset*.6),
+                                      (0,9+inset),(19-inset,21+inset*.6),(19-inset,56)]]
+
+    # The folded top hangs from a turned spindle sunk into the wall.
+    scene.lathe(yolk,p(0,56,1.45),[(0,-24),(2.1,-24),(2.1,24),(0,24)],8,across)
+    for s in (-1,1):
+        scene.lathe(sun,p(22*s,56,1.45),[(2,-2),(3,-1),(3,1),(2,2)],6,across)
+    scene.loft(sun,[pennon(0,1.7),pennon(0,2.6),pennon(2,2.9)])
+    scene.tile(colour,pennon(2,2.9))
+    for s in (-1,1):
+        u = 12*s
+        shape(white,[(u,46),(u+2,49),(u,52),(u-2,49)],3.2)
+    if emblem == 'star':
+        star = [(r*cos(a+pi/2),34+r*sin(a+pi/2)) for a,r in zip(angles(10),(16,8)*5)]
+        shape(yolk,star,3.35)
+        shape(sun,[(u*.93,35+(v-34)*.91) for u,v in star],3.75)
+    elif emblem == 'shell':
+        # Fluted scallop, with each pleat rising to a rounded tip.
+        foot = p(0,23,3.3)
+        for j in range(7):
+            t = (j-3)*.35
+            def rim(a,r,d):
+                return p(-r*sin(a),23+r*cos(a),d)
+            r = 23-abs(j-3)*2.25
+            a,b = (rim(t+q,r-2,3.25) for q in (-.175,.175))
+            tip = rim(t,r,3.7)
+            ridge = rim(t,r*.62,5)
+            scene.tile(white,[foot,a,ridge])
+            scene.tile(blush,[a,tip,ridge])
+            scene.tile(blush,[ridge,tip,b])
+            scene.tile(blush,[foot,ridge,b])
+        dot(yolk,0,26,7,7,5.05,12)
+        dot(white,0,26,6,6,5.35,12)
+        dot(blush,-1.75,29.15,1.24,.9,5.65)
+        for s in (-1,1):
+            dot(ink,2.35*s,26,.8,1,5.82,6)
+        shape(ink,[(-1.25,25),(-.5,23.8),(.5,23.8),(1.25,25)],5.82)
+        return
+    else:
+        # Repeat the little whale from the bucket, seen from behind the castle.
+        shape(aqua,[(2,29),(9,30),(14,36),(15,42),(12,39),(7,42),(8,35),(1,35)],3.4)
+        dot(aqua,-3,34,11.5,9.4,3.65,16)
+        shape(white,[(-13,30),(-8,25),(-3,24),(4,26),(8,31),(0,28),(-7,28)],3.9)
+        dot(mint,-6,46,1.8,2.6,3.5)
+        dot(mint,-1,49,1.5,2,3.5)
+    offset = -3 if emblem=='whale' else 0
+    for s in (-1,1):
+        x = offset+4.4*s
+        dot(ink,x,35,1.6,2.1,4.1)
+        dot(white,x-.45,35.8,.6,.7,4.45,6)
+        dot(blush,offset+6*s,32.1,1.65,.85,4.1,6)
+    shape(ink,[(offset-2.5,33),(offset-1,30),(offset+1,30),(offset+2.5,33)],4.2)
+    dot(blush,offset,30.94,1.1,.54,4.44,6)
+
+
+standard(X,blue,'star')
+standard(-X,navy,'shell')
+standard(Y,cherry,'whale')
+
+# A heart-shaped keystone at the entrance. Its point stops on the top
+# arch stone, never extending into the opening.
+def keystone():
+    origin = arch-Y*13+Z*53
+    heart = [(0,-7),(8,1),(8,4),(6,6),(3,6),(0,3),(-3,6),(-6,6),(-8,4),(-8,1)]
+    def cut(s,d):
+        return [origin+X*(s*u)+Z*(s*v)-Y*d for u,v in heart]
+    scene.loft(yolk,[cut(1,-3),cut(1,1),cut(.76,1.5)])
+    scene.loft(aqua,[cut(.76,1.5),[origin-Y*3]])
+    scene.tile(white,ring(origin-X*3+Z*3-Y*2.65,X*1.3,Z*.75,7))
+
+
+keystone()
 
 
 def starfish(c, normal, rotation):
@@ -413,7 +521,8 @@ def starfish(c, normal, rotation):
              for scale,d in ((.98,-.9),(1,.67),(.81,1.16))]
     scene.loft(0xF06D3E,rings+[[point(0,0,1.65)]])
     for t in angles(5):
-        scene.bead(sugar,point(6*cos(t+rotation),6*sin(t+rotation),1.2),(1.45,1.45,.35),5,2,normal)
+        u, v = 6*cos(t+rotation), 6*sin(t+rotation)
+        scene.loft(sugar,[ring(point(u,v,1.06),Z.cross(normal)*1.6,Z*1.6,5),[point(u,v,1.59)]])
 
 
 starfish(C+X*58-Y*68,-Y,.58)
@@ -424,14 +533,27 @@ starfish(C-X*58+Y*68,-X,.11)
 mast = C+Vector((-58,68,99))
 scene.lathe(wood,mast,[(0,0),(1.6,0),(1.6,73),(0,73)],8)
 scene.bead(sun,mast+Z*73,(3.4,3.4,3.4),8,5)
+
+
+# Both faces share the same wavy outline. Cut the chequers directly
+# into the fabric to avoid seams and stacked coplanar patches.
+def flag(i, t, side):
+    return mast+Vector((i*7,4*sin(i*.88)+side*.38,70+2*sin(i*.68)-t*4*(8-i)))
+
+
 for j in range(8):
-    def flag(i, high):
-        return mast+Vector((i*7,4*sin(i*.88),70+2*sin(i*.68)-(0 if high else 4*(8-i))))
-    corners = [flag(j,False),flag(j+1,False),flag(j+1,True),flag(j,True)]
-    if j==7:
-        corners.pop(1)
-    color = sun if j==1 else red
-    folded(color,corners)
+    rows = 4 if j in (1,2,3) else 1
+    for i in range(rows):
+        shade = red if rows==1 else white if (i+j)%2 else navy
+        for side in (-1,1):
+            points = [flag(x,y/rows,side) for x,y in [(j,i),(j+1,i),(j+1,i+1),(j,i+1)]]
+            if j==7:
+                points.pop(2)
+            scene.tile(shade,points[::side])
+    for t in (0,1):
+        rim = [flag(x,t,s) for x,s in [(j,-1),(j+1,-1),(j+1,1),(j,1)]]
+        scene.tile(sun,rim[::-1] if t else rim)
+
 for i in range(72):
     u,v = (X,Y) if i%2 else (Y,X)
     s = (-1 if i%4<2 else 1)
