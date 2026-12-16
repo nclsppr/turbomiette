@@ -139,9 +139,18 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage #crew-1 { grid-area:1/2/3/3; margin:0 -7px 0 -8px; }
 #garage #vehicle-image { mask-image:linear-gradient(90deg,transparent,black 8% 94%,transparent),
   linear-gradient(0deg,transparent,black 10% 91%,transparent); mask-composite:intersect; }
-#garage #crew-2 { width:min(43%,100% - 140px); flex:none; border-radius:12px; overflow:hidden; }
-#garage #crew-2 span { top:4px; right:4px; padding:3px 6px; font-size:14px; }
+/* Keep the gallery badge off the second driver's face and car. */
+#garage #crew-2 {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  width:min(48%,100% - 140px); flex:none; border-radius:12px; overflow:hidden;
+}
+#garage #crew-2 span { position:static; padding:3px 6px; font-size:14px; }
 #garage #crew-2 svg { display:none; }
+@container setup (width < 320px) {
+  #garage #crew-2 { grid-template-columns:1fr; justify-items:center; }
+  #garage #crew-2 span { width:100%; border-radius:0; border:0; padding:3px 0; justify-content:center; }
+  #garage #crew-2 span svg { display:block; width:14px; height:14px; padding:0; }
+}
 #garage .pilot-info { grid-area:1/1; align-self:end; min-width:0; padding-left:var(--gutter); position:relative; pointer-events:none; }
 #garage #pilot-name { font-size:clamp(18px,6.3cqw,36px); margin:0; text-shadow:1px 3px 0 #031344; line-height:1; }
 #garage #vehicle-name { margin:6px 0 12px; color:var(--cyan); font-size:clamp(14px,3.8cqw,17px); font-weight:800; }
@@ -197,8 +206,30 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #go, #race-options :is(summary,select,button), .bindings :is(summary,select,button,input) { scroll-margin-block:8px; }
 #race-options summary { padding:10px 0; color:#173db2; font-weight:800; cursor:pointer; }
 #race-options select { margin-top:4px; }
-#garage #duel-setup .selects label { color:#fff; }
 #garage #duel-setup { margin-top:6px; }
+#garage #duel-size {
+  background:#18244b; border-left:5px solid var(--yellow); padding:6px 10px;
+  border-radius:8px; line-height:1.25; font-weight:800; scroll-margin-block:6px;
+}
+@media (min-width:560px) and (max-height:460px) {
+  /* The player, both controls and Start fit in a single short view. */
+  #garage #duel-setup { padding:6px 8px; margin-bottom:3px; }
+  #duel-setup legend { line-height:1; padding-bottom:4px; }
+  #duel-setup .second-head { margin-bottom:5px; gap:6px; }
+  #garage #crew-2 { max-width:118px; }
+  #garage #second-ratings { margin-top:3px; line-height:1.1; }
+  #garage #duel-setup select { height:44px; }
+  #garage #duel-setup .selects { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  #garage #duel-help { margin-top:4px; line-height:1.2; }
+  @container setup (width < 300px) {
+    #garage #crew-2 { max-width:94px; }
+    #garage #duel-setup .selects { grid-template-columns:1fr; }
+    #garage #duel-setup .selects label {
+      display:grid; grid-template-columns:68px 1fr; align-items:center;
+    }
+    #garage #duel-setup .selects select { margin-top:0; }
+  }
+}
 #garage #go,.primary { border-radius:13px; font:italic 800 25px/1 var(--display); padding:13px; color:var(--ink); letter-spacing:.005em; }
 #garage #go { margin-top:3px; background:linear-gradient(#ffed5f,var(--yellow) 65%,#ffd42a); text-transform:uppercase;
   box-shadow:0 4px 0 #b46608,0 6px 0 #0b1542; position:relative; overflow:hidden; }
