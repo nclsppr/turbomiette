@@ -11,7 +11,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -1364,6 +1364,20 @@ Sur les 23 vues fixes à 960 × 620 en WebGL 2 logiciel, la vue pilote de la for
 Sur 31 répétitions alternées de 32 400 mises à jour à 60 Hz, la durée médiane du calcul des effets passe de 127,8 à 119,4 ms sous Chromium et de 164 à 144 ms sous WebKit Linux. Cette mesure locale exclut le rendu GPU. La fluidité, les commandes et le rendu sur appareils Apple, dont tvOS, restent à vérifier.
 
 **Duel Web sur téléphone.** En portrait, la case du duel indique pourquoi le départ est bloqué et renvoie au message pour les lecteurs d’écran. En paysage, le badge 3D dégage la voiture du second pilote. À 560 × 320, une fois le bloc de réglages atteint, les deux sélecteurs clavier ou tactile et le départ tiennent dans la hauteur de l’écran. Les consignes plus longues des manettes restent accessibles par défilement. Le [test de rotation](../web/scripts/qualify-collection.mjs) couvre l’avertissement, le rétablissement du départ, la place de la voiture et la taille des commandes. Vérifications ciblées en français et en anglais sous Chromium et WebKit Linux.
+
+### Deux bonshommes de neige sur les moufles
+
+Sur la berge de **Mon beau dérapage** et d’**Étoile polaire**, les [moufles](../scripts/studio3d/skates.py) reprennent les expressions des lapins des patins. Le bonhomme au bonnet turquoise ouvre les yeux. Son voisin en bleu dort. Les nez en carotte pointent l’un vers l’autre et les écharpes rayées suivent la laine vers les pouces. Les quatre étoiles des bottines sourient des deux côtés de la paire.
+
+Les faces enfouies dans le cuir et le tricot laissent de la place aux reliefs. L’ensemble passe de 17 994 à 17 928 triangles sur 18 000, toujours en trois appels de rendu. Deux exports Blender 4.3.2 ont donné des fichiers GLB et USDZ identiques entre les passes, contrôlés par glTF Validator et OpenUSD. Le circuit Web pèse 3 726 229 octets, dont 146 692 pour les patins. L’éclairage recalculé est identique. Les [rayons de contrôle](../web/scripts/check-model-uv.mjs) mesurent les visages, les pompons et le sens des écharpes sur le GLB décodé. L’ancien modèle échoue dès la première étoile.
+
+```sh
+STUDIO_WIDTH=1280 node scripts/studio3d/inspect.mjs patins flocons bonnetNeige tricot etoileDuPatin paire
+```
+
+**Projections des roues et du turbo sur le Web.** La [boucle de mise à jour](../web/src/race-effects.js) conserve les indices actifs dans l’ordre de dessin. Sur 37 800 pas simulés à 10 et 60 Hz sur neuf parcours, elle visite 207 392 emplacements au lieu de 1 339 460. Le [test de contact](../web/scripts/test-contact.mjs) couvre la saturation, le passage de 60 à 20 emplacements, le retour à 60 et la reprise après masquage. Les 256 paires d’images d’effets par moteur concordent au pixel près sous Chromium en WebGL 2 et WebGPU et sous WebKit Linux en WebGL 2. Ces mesures locales ne donnent pas la fréquence d’affichage sur appareil.
+
+**Succès du profil Web.** Les flèches de la manette faisaient sauter la liste ouverte. Le [parcours des menus](../web/src/pad-menu.js) permet de la lire dans les deux sens, puis d’atteindre les réglages. Au clavier, Tab donne accès à la liste. Les huit récompenses précisent leur état aux lecteurs d’écran et passent sur une colonne en grand texte. Le [scénario de collection](../web/scripts/qualify-collection.mjs) couvre la navigation et les libellés à 200 %. Vérifications ciblées en français et en anglais sous Chromium et WebKit Linux avec manette simulée. À contrôler sur appareils Apple, notamment sur grand écran avec une manette physique.
 
 ## Reproduire les exports
 

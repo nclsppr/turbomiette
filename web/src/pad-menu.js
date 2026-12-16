@@ -38,7 +38,7 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board';
+const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
@@ -93,12 +93,12 @@ export function createPadMenu(onArrow) {
     const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
-    // Read tall sections in overlapping steps. The whole help dialog
-    // scrolls, while results have a separate scroller above the actions.
+    // Help and profile dialogs scroll as a whole. Results have a separate
+    // scroller above the actions. Read tall sections in overlapping steps.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
-      const body = root.dataset.kind==='help' ? root : element.closest('#panel-body');
+      const body = root.dataset.kind==='help' ? root : element.closest('#panel-body,.gp-drawer');
       const box = body.getBoundingClientRect(), section = element.getBoundingClientRect();
-      // Leave space for the help focus ring, which sits outside the text.
+      // Leave space for the dialog focus ring, which sits outside the text.
       const inset = body===root ? 8 : 0;
       const top = box.top + body.clientTop + inset;
       const bottom = box.top + body.clientTop + body.clientHeight - inset;

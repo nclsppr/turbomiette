@@ -316,15 +316,21 @@ export function unlocks(p) {
 export function honours(player) {
   const list=achievements(player);
   const group=element('details',null,'honours');
-  group.append(element('summary','Succès · '+list.filter(([,got])=>got).length+' / '+list.length));
+  const summary=element('summary','Succès · '+list.filter(([,got])=>got).length+' / '+list.length);
+  summary.id='honours-title';
   const grid=element('ul');
+  grid.tabIndex=0;
+  // Keep the list semantics in Safari when the stars replace the bullets.
+  grid.setAttribute('role','list');
+  grid.setAttribute('aria-labelledby',summary.id);
   for(const [label,got] of list) {
     const row=element('li',null,got?'unlocked':'');
     const award=element('span',got?'★':'☆');
+    award.setAttribute('role','img');
     award.setAttribute('aria-label',got?'Obtenu':'À gagner');
     row.append(award,label); grid.append(row);
   }
-  group.append(grid);
+  group.append(summary,grid);
   return group;
 }
 export function vehicleKits() {

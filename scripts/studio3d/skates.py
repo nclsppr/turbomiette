@@ -66,7 +66,7 @@ class Piece:
         self.vertices, self.faces, self.finish = [], [], []
         self.patterns = {}
 
-    def loft(self, rings, color, smooth=True, loop=False, paint=()):
+    def loft(self, rings, color, smooth=True, loop=False, paint=(), caps=(True, True)):
         """Sweep oriented sections, optionally painting each span separately."""
         def emit(indices, i, j, soft):
             self.faces.append(tuple(dict.fromkeys(indices)))
@@ -74,7 +74,7 @@ class Piece:
 
         if paint:
             # This builder adds a flat polygon before open-ended sweeps.
-            cap = int(not loop and len(rings[0]) > 1)
+            cap = int(caps[0] and not loop and len(rings[0]) > 1)
             kit['paint_spans'](self.patterns, len(self.faces)+cap, rings, paint)
         last = []
         for i, ring in enumerate(rings):
@@ -87,14 +87,14 @@ class Piece:
                           current[(j+1) % len(current)], current[j % len(current)]), i-1, j, smooth)
             elif loop:
                 initial = current
-            elif len(current) > 1:
+            elif caps[0] and len(current) > 1:
                 emit(current[::-1], 0, 0, False)
             last = current
         if loop:
             for j in range(len(last)):
                 k = (j+1) % len(last)
                 emit((last[j], last[k], initial[k], initial[j]), i, j, smooth)
-        elif len(last) > 1:
+        elif caps[1] and len(last) > 1:
             emit(last, i-1, 0, False)
 
     def rope(self, points, radius, color, sides=6):
@@ -205,23 +205,34 @@ def leatherwork(part):
                    for r,h in [(1,-.12),(1,.09),(.76,.14)]]+[[toe(offset,6.13)+X*.22]],
                   lambda i,j: marine if i<2 else brass, False)
 
-    # Padded rolled cuff, with an undulating edge on each tuft.
+    # The first and last rings disappear inside the leather. Leave
+    # buried faces out to spend the triangles on the felt appliqués.
     part.loft([[Vector((-4.55 + r*cos(t), .81*r*sin(t), z + .12*cos(16*t)))
                 for t in (tau*k/64 for k in range(64))]
                for z, r in [(21.83, 6.35), (22.36, 7.11), (23.48, 7.28),
                              (24.47, 6.67), (24.70, 5.92), (24.22, 5.32),
-                             (23.18, 5.15), (22.36, 5.48)]], snow, loop=True, paint=[(0,6,4)])
+                             (23.18, 5.15)]], snow, caps=(False, False), paint=[(0,6,4)])
     for s in (-1, 1):
         # Star badge on each side so the pair reads from either bank.
         mid = Vector((-6, s*4.49, 16.78))
         u, v, n = X, Z*(-s), Y*s
         part.loft([oval(mid+n*h, u*r, v*r, 16) for h, r in
                    [(-.22, 3.12), (.55, 3.12), (.8, 2.84), (.84, 2.52), (.76, 2.42)]],
-                  lambda i, j: red if i == 3 else brass)
+                  lambda i, j: red if i == 3 else brass, caps=(False, True))
         star = [(-u*sin(k*pi/5) + v*cos(k*pi/5))*((2.26 if k % 2 == 0 else 1.05)*-s)
                 for k in range(10)]
         part.loft([[mid+n*h+p*r for p in star] for h, r in [(.74, 1), (.96, .91)]] +
-                  [[mid+n*1.1]], snow, False)
+                  [[mid+n*1.1]], snow, False, caps=(False, False))
+        # Little enamel faces on the stars, visible from either bank.
+        for sign in (-1, 1):
+            eye = mid + n*1.04 + u*(sign*.46) + Z*.19
+            part.loft([oval(eye, u*.16, v*.23, 8), [eye+n*.1]], inside, False,
+                      caps=(False, False))
+            cheek = mid + n*1.02 + u*(sign*.7) - Z*.21
+            part.loft([oval(cheek, u*.18, v*.1, 6), [cheek+n*.06]], blush, False,
+                      caps=(False, False))
+        part.rope([mid+n*1.096+u*t+Z*z for t, z in [(-.23,-.12), (0,-.28), (.23,-.12)]],
+                  .065, inside, 4)
 
     part.rope([(-10.68, 0, 20.92), (-12.44, 0, 22.14), (-12.58, 0, 24.7),
                (-12.11, 0, 25.57), (-11.26, 0, 25.6), (-10.43, 0, 24.06)], .43, ruby)
@@ -244,7 +255,7 @@ def laces(part):
             # bevel and recessed centre keep the gold rim at racing distance.
             part.loft([oval(p+n*h, u*r, v*r, 7) for h, r in
                        [(-.17, .67), (.28, .63), (.31, .36), (.1, .32)]],
-                      lambda j, k: brass if j < 2 else inside)
+                      lambda j, k: brass if j < 2 else inside, caps=(False, True))
             if i == 15:
                 continue
             points = []
@@ -410,23 +421,69 @@ def mitten(name, x, y, angle, side):
                                  (4.62, 4.54, 2.48), (6.77, 4.54, 2.43),
                                  (7.21, 4.1, 2.14), (7.23, 3.24, 1.64),
                                  (6.42, 3.14, 1.5)]], lambda i, j: cream if i == 5 else snow,
-              paint=[(0,5,3)])
-    # Raised six-point snowflake, fitted to the convex back of the hand.
-    def embroidery(p):
-        y = p.y-1.42
+              paint=[(0,5,3)], caps=(False, False))
+    # Two felt snowmen, awake and asleep like the rabbits in the boots.
+    # Fit every layer to the knitted shell, including the sloping fingertips.
+    def stitch(x, y, lift):
         for a, b in zip(profile, profile[1:]):
             if a[0] <= y <= b[0]:
                 t = (y-a[0])/(b[0]-a[0])
                 z, w, h = [lo*(1-t) + hi*t for lo, hi in zip(a[1:], b[1:])]
-                top = z + h*(1 - abs(p.x/w)**(2/.86))**(.86/2)
-                return Vector((p.x, y, top+.01))
-        raise ValueError("Snowflake outside the mitten")
-    for k in range(6):
-        u = X*cos(tau*k/6)+Y*sin(tau*k/6)
-        v = Z.cross(u)
-        part.rope([embroidery(u*d) for d in [0, .89, 1.66, 2.84]], .215, snow, 5)
-        part.rope([embroidery(u*2.35+v*.84), embroidery(u*1.46),
-                   embroidery(u*2.35-v*.84)], .16, snow, 5)
+                top = z + h*(1 - abs(x/w)**(2/.86))**(.86/2)
+                return Vector((x, y, top+lift))
+        raise ValueError("Stitch outside the mitten")
+
+    def felt(x, y, rx, ry, levels, color, count=12, power=1, tilt=0):
+        shape = oval(Vector((0, 0, 0)), X*rx, Y*ry, count, power)
+        rings = [[stitch(x+p.x*r, y+(p.y+p.x*tilt)*r, h) for p in shape]
+                 if r else [stitch(x, y, h)] for r, h in levels]
+        part.loft(rings, color, caps=(False, False))
+
+    # A dark stitched outline, ivory felt and two turned-up, striped hats.
+    felt(0, -2.64, 2.25, 1.95, [(1, -.06), (1, .11), (.92, .2), (.62, .3), (0, .39)],
+         lambda i, j: teal if i < 2 else snow, 20)
+    tilt = side*.105
+    wool, stripe = (knit, mint) if side < 0 else (marine, ice)
+    felt(side*.14, -.48, 1.89, 1.28, [(1, -.05), (1, .18), (.78, .29), (0, .4)],
+         wool, 14, .8, tilt)
+    felt(0, -1.38, 2.29, .46, [(1, .02), (1, .39), (.77, .48), (0, .56)],
+         lambda i, j: teal if i == 0 else stripe, 16, .44, tilt)
+    felt(side*.6, .88, .68, .67, [(1, 0), (1, .23), (.72, .54), (0, .67)], snow, 12)
+    # One end of each scarf trails towards the thumb. The contrasting
+    # bands share the same vertices as the wool even along the fold.
+    tail = []
+    for d, y, w in [(1.2, -4.16, .29), (1.56, -4.65, .38), (1.96, -4.98, .4),
+                    (2.25, -5.07, .41), (2.48, -5.1, .43), (2.82, -5.09, .46)]:
+        rim = oval(Vector((0, 0, 0)), Y*(side*w), Z*.19, 8, .64)
+        tail.append([stitch(side*d+p.y*(2.8-d)*.42, y+p.y, .16+p.z) for p in rim])
+    part.loft(tail, lambda i, j: stripe if i in (1, 3) else wool, caps=(False, True))
+    felt(0, -4.25, 1.82, .37, [(1, .01), (1, .36), (.82, .4), (0, .46)],
+         lambda i, j: wool if i == 0 else stripe, 12, .58, -tilt)
+
+    for sign in (-1, 1):
+        felt(sign*1.45, -3.09, .42, .26, [(1, .27), (.82, .37), (0, .41)], blush, 8)
+        x = sign*.96
+        if side < 0:
+            felt(x, -2.49, .26, .34, [(1, .24), (.92, .46), (0, .54)], inside, 10)
+            felt(x-.065, -2.39, .087, .094, [(1, .53), (0, .56)], snow, 6)
+        else:
+            part.rope([stitch(x+t, y, .39) for t, y in
+                       [(-.36,-2.43), (-.17,-2.62), (.12,-2.65), (.34,-2.45)]], .09, inside, 5)
+        # A pair of four-point snow crystals at the sides of the hat.
+        star = []
+        for k in range(8):
+            t, r = k*pi/4, .16 if k%2 else .56
+            star.append(stitch(sign*2.99+cos(t)*r, -.88+sin(t)*r*1.35, .01))
+        part.loft([star, [stitch(sign*2.99, -.88, .27)]], snow, False, caps=(False, False))
+
+    # Carrot tips turn towards each other.
+    part.loft([oval(stitch(0, -2.92, .31), X*.33, Y*.29, 9),
+               oval(stitch(0, -2.92, .59), X*.34, Y*.31, 9),
+               [stitch(-side*.65, -3.03, .86)]],
+              lambda i, j: honey if i == 0 else brass, caps=(False, False))
+    part.rope([stitch(t, y, .38) for t, y in
+               [(-.54,-3.39), (-.29,-3.6), (.07,-3.66), (.37,-3.55), (.52,-3.4)]],
+              .074, inside, 5)
     return part.close()
 
 

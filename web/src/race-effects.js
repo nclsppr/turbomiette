@@ -257,12 +257,29 @@ function wheelDust(scene,state,light) {
   const rotation = new T.Quaternion(), angles = new T.Euler();
   const launchHeight=.026;
   let next=0, untilEmission=0, side=1, limit=capacity;
+  // Keep the original slot order (including across wraparound), so the
+  // packed colours and draw order stay stable. Most slots are idle.
+  const active=new Uint8Array(capacity);
+  let total=0;
+  function emit() {
+    const slot=next++ % limit, g=pool[slot];
+    // A burst can wrap onto a still-live slot. It is already indexed.
+    if(g.age>=g.life) {
+      let index=total++;
+      while(index>0 && active[index-1]>slot) {
+        active[index]=active[index-1];
+        index--;
+      }
+      active[index]=slot;
+    }
+    return g;
+  }
   return (state,dt,hide,low) => {
     if (hide) {
       if (mesh.visible) for (const grain of pool) grain.life=0;
       for(const axle of axles) { axle.airborne=false; axle.speed=null; }
       mesh.visible=false;
-      mesh.count=untilEmission=0;
+      mesh.count=untilEmission=total=0;
       return;
     }
     if (!(dt>0) || !Number.isFinite(dt) || state.paused) return;
@@ -280,6 +297,8 @@ function wheelDust(scene,state,light) {
         const slot=i<budget ? (next+budget-1-i)%budget : i;
         pool[slot]=ordered[i];
       }
+      total=0;
+      for(let i=0;i<budget;i++) if(pool[i].life>0) active[total++]=i;
     }
     limit=budget;
     // Start immediately, then carry the fraction of a tick left at each
@@ -317,7 +336,7 @@ function wheelDust(scene,state,light) {
           const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
           if(material===null)continue;
           const surface=surfaces[material??p.surface]??ground;
-          const g=pool[next++ % limit];
+          const g=emit();
           const spin=next*2.399963, variance=Math.sin(spin);
           const spread=surface.spread*(1+force*.65+.16*variance);
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
@@ -353,7 +372,7 @@ function wheelDust(scene,state,light) {
         }
       }
       if(jet) {
-        const g=pool[next++ % limit];
+        const g=emit();
         g.age=0;g.life=.22;g.power=true;
         // The nozzle and thrust follow the smoothed chassis pose across
         // crests. Keep that pose once the car has moved on.
@@ -369,14 +388,15 @@ function wheelDust(scene,state,light) {
     // detect a landing between emission ticks, or a boost in mid-air.
     if (!mesh.visible && next===previous) { mesh.count=0; return; }
     let count=0, first=limit, last=-1, hasDrop=false;
-    for(let i=0;i<limit;i++) {
-      const g=pool[i];
-      if(g.age>=g.life) continue;
+    for(let i=0;i<total;i++) {
+      const slot=active[i], g=pool[slot];
       // A fresh particle belongs to the current car pose, even after
       // a stall. Bound its first step like RacingVFX, then age normally.
       g.age+=g.age===0 ? Math.min(dt,.1) : dt;
       const t=g.age/g.life;
       if(t>=1)continue;
+      // Compact in place, in step with the packed vertex data.
+      active[count]=slot;
       const arc=4*t*(1-t);
       let distance=g.age*(g.power?1:1-.32*t), height=arc*g.h, flutter=0;
       if(!g.power && g.surface===surfaces.sand) {
@@ -427,6 +447,7 @@ function wheelDust(scene,state,light) {
       }
       composePose(matrices,count++,position,g.power ? g.launch : rotation,scale);
     }
+    total=count;
     mesh.count=count; mesh.visible=count>0;
     if(count) {
       // Never exceed the original 8 triangles per pool slot. Keep the

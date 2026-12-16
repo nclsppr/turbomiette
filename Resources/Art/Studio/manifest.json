@@ -352,12 +352,12 @@
     "triangles": 23535
   },
   "skates.glb": {
-    "web": "bd577b6de3beb16733c9083dde7489ee11b24d8101ec8f40e32db943d4682ce2",
-    "apple": "04333da222f9b41738da6a74a980217f51b1138aa5830de6d06ebd3263dd0c38",
+    "web": "7fa9596b9ed9eabd842c9351f9994e18da507cbdf3bb61b9f9ce3c7c4f1403a7",
+    "apple": "35244870d6329b66f5f294309f9d60780267140058e55fc86edbb446f27c9764",
     "pivots": [
       "Body"
     ],
-    "triangles": 17994
+    "triangles": 17928
   },
   "snow-color.jpg": {
     "web": "0437d72cc4b186431a399faca54902be63df0087eb9efd07d04fa4e0e69b0c38",
