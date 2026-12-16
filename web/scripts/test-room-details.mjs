@@ -480,13 +480,58 @@ function checkBindings(studio,base) {
     }
   }
 }
+// Both passengers are cut from the same wardrobe panel. Follow the actual
+// obstacle and measure the *frontmost* layer of the packed mesh, in mm.
+function checkBalloonRiders(scene) {
+  const wardrobe=bedroom.props.find(p=>p.id==='bedroom-wardrobe');
+  const panel=(wardrobe.y-wardrobe.depth/2)*mm-13;
+  const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1),0,.04);
+  for (const [name,side,offset,height] of [['Malia',-1,43,815],['Pampy',1,-39,755]]) {
+    const x=(wardrobe.x+side*wardrobe.width/4)*mm+offset;
+    function relief(u,z,expected,feature) {
+      ray.ray.origin.set(x+u,height-122+z,40-panel).multiplyScalar(.001);
+      const [hit]=ray.intersectObject(scene,true);
+      const depth=hit && 40-1000*hit.distance;
+      assert(hit && Math.abs(depth-expected)<.4,name+' '+feature+' depth '+depth);
+    }
+    const eye=name==='Malia' ? 2 : 5;
+    for(const sign of [-1,1]) {
+      relief(10*sign,eye-1,13,'eye');
+      relief(10*sign-1,eye+2,14,'catchlight');
+      relief(18*sign,-28,14,'hands or paws on basket');
+      if(name==='Malia') relief(10*sign,eye+8.7,14.6,'glasses');
+      else relief(28*sign,1,9,'ear');
+    }
+    if(name==='Malia') {
+      relief(0,2,14,'bridge');
+      relief(0,-12,12,'smile');
+    } else {
+      relief(0,-3,17,'nose');
+      relief(6,-7,15,'muzzle');
+      relief(0,-16,13,'tongue');
+    }
+    relief(0,-48,10,'heart');
+    relief(20,-48,7,'basket');
+  }
+}
+
 const toys=await unpack('bedroom-details',1,23290,clearance,(scene,points)=>{
   checkMorningTrain(scene,points);
+  checkBalloonRiders(scene);
   checkBindings(scene,room);
 });
 const house=toys.filter(p=>Math.abs(p.x-cx)<360 && Math.abs(p.y-cy)<240);
 assert(house.length>0 && house.every(p=>Math.abs(p.x-cx)<=325.1 && p.z<=606.35),
   'roof stays within original overhang and ridge');
+// Each tieback meets the gathered waist, nine millimetres below the
+// window centre. Check all sixteen after packing, including the back wall.
+for(const wing of [left,right]) for(const floor of [105,315]) {
+  for(const face of [-1,1]) for(const side of [-1,1]) {
+    const x=wing.x*mm+side*43, y=cy+face*(wing.depth*mm/2+21.5);
+    assert(house.some(p=>Math.hypot(p.x-x,p.y-y,p.z-(floor-9))<.2),
+      'curtain tieback at '+[x,y,floor-9]);
+  }
+}
 for(const sign of [-1,1]) {
   const wall=house.filter(p=>(p.x-cx)*sign>310 && p.z<400);
   assert(wall.some(p=>p.z>330) && wall.some(p=>p.z<80),'arched night window and sill on each side');
@@ -694,4 +739,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, folded butter wrapper, sugar smiles and crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint badges, toolbox pin, lid grip and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, Malia and Pampy in the balloons, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, folded butter wrapper, sugar smiles and crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint badges, toolbox pin, lid grip and both bicycle contact patches passed.');

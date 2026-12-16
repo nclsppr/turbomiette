@@ -11,6 +11,7 @@ from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring, soft_rectangle 
 from dollhouse import Inlay, decorate
 from morning_train import panorama, bookshelf
 from storybooks import bind
+from balloon_riders import passenger
 
 scene = Set('bedroom-details')
 catalogue = json.loads(Path(__file__).with_name('placements.json').read_text())
@@ -243,7 +244,15 @@ scene.cord(mauve,[p+u*.5*w*cos(a)+v*.49*d*sin(a)+Z*.07*w for a in angles(48)],
            3.9,6,closed=True)
 for j in range(27):
     a = pi+(j+.1)*pi/27
-    scene.cord(blush,[cotton(.474*w*cos(t),.46*d*sin(t)) for t in (a,a+.058)],1.9,5)
+    # The stitches emerge through the cotton. Keep only the visible arch.
+    def thread(t, offset=0, rise=0):
+        return cotton((.474*w+offset)*cos(t),(.46*d+offset)*sin(t))+Z*rise
+    edges = [[thread(t, offset, rise) for offset,rise in
+              [(-2,-.6),(-1,1.8),(1,1.8),(2,-.6)]] for t in (a,a+.058)]
+    for i in range(3):
+        scene.tile(blush,[edges[0][i],edges[0][i+1],edges[1][i+1],edges[1][i]])
+    scene.tile(blush,edges[0])
+    scene.tile(blush,edges[1][::-1])
 for x,y,r,color in [(-177,4,19,blush),(-208,34,11,butter),(-213,-19,8,mint)]:
     star(color,cotton(x,y)+Z,u,v,r,4)
 
@@ -338,14 +347,19 @@ def window(p,u,n,first,floor,front):
     for sign in (-1,1):
         color = blush if first else mint
         # The curtain pulls in at the waist, then opens over the sill.
-        path = [p+sign*u*x+Z*z+n*5 for x,z in [(34,48),(36,33),(40,13),(43,-9),(38,-38)]]
+        path = [p+sign*u*x+Z*z+n*5 for x,z in [(34,48),(40,13),(43,-9),(38,-38)]]
         scene.cord(color,path,(9,3.4),6,u)
-        clasp = path[3]+n*2
+        clasp = path[-2]+n*2
         scene.loft(gold,[ring(clasp,u*8,Z*3,7),
                          ring(clasp+n*2.4,u*5.6,Z*2.1,7),[clasp+n*3.5]])
         if front:
-            border(cream,p+sign*u*69+n*(-8),u,Z,24,106,4,1.8)
-            slab(plum if first else lagoon,p+sign*u*69-n*10,u,Z,22,101,2,3)
+            # Share the inset panel's rim with the rolled shutter frame.
+            def edge(r, depth):
+                return [p+u*(sign*69+x)+Z*z+n*depth
+                        for x,z in rect(12+r,53+r,4+r,1)]
+            inset = edge(-1.8,-8)
+            scene.loft(cream,[edge(1.8,-10),edge(1.8,-8),edge(0,-6.2),inset])
+            scene.tile(plum if first else lagoon,inset)
             for i in (-2,-1,0,1,2):
                 q = p+sign*u*69-n*7+Z*i*16
                 scene.tile(mauve if first else sky,[q+u*x+Z*z for x,z in
@@ -435,15 +449,16 @@ for s in (-1,1):
             scene.tile(butter,crescent)
         star(cream,center+u*32-Z*9,u,Z,22)
     # Two hot air balloons cresting different layers of clouds.
-    x,z = ((43,765) if s<0 else (-39,703))
+    x,z = ((43,815) if s<0 else (-39,755))
     balloon = q+u*x+Z*z
     for j in (-1,1):
-        scene.cord(plum,[balloon+u*j*42-Z*45,balloon+u*j*21-Z*121],2.8,5,u)
+        scene.cord(plum,[balloon+u*j*52-Z*45,balloon+u*j*30-Z*158],2.8,5,u)
     dome(pink if s<0 else lagoon,balloon,78,89,13,14,u,v)
     dome(blush if s<0 else sky,balloon,43,88,18,14,u,v)
     star(cream,balloon+n*19,u,Z,26)
-    slab(0xB97146,balloon-Z*129,u,Z,54,39,7,7)
-    scene.cord(gold,[balloon-u*30-Z*111+n*6,balloon+u*30-Z*111+n*6],5,6,n)
+    slab(0xB97146,balloon-Z*168,u,Z,68,39,7,7)
+    scene.cord(gold,[balloon-u*36-Z*150+n*6,balloon+u*36-Z*150+n*6],5,6,n)
+    passenger(scene, balloon, n, s < 0)
     for x,z,sc in [(-87,516,.72),(64,430,.91),(-19,412,.88)]:
         for i in (-1,0,1):
             r = 43 if i==0 else 32

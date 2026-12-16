@@ -64,13 +64,24 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   grid-template-rows:max-content minmax(100px,1fr);
   width:min(1300px,calc(100vw - 12px),max(540px,98dvh * 1.6)); max-height:98dvh; max-width:98vw;
   margin:auto; padding:6px; background:#031033; color:white; border:2px solid #6389ff; }
-#panel[data-kind=circuit] #panel-title { margin:0 0 0 4px; font-size:clamp(17px,3.3vw,30px); line-height:1.1; overflow-wrap:anywhere; }
-#panel[data-kind=circuit] #panel-title small { display:block; font:800 clamp(13px,2vw,16px)/1.15 Barlow,sans-serif; color:var(--yellow); text-transform:none; letter-spacing:normal; text-wrap:balance; }
+#panel[data-kind=circuit] #panel-title { margin:0 0 0 4px; font-size:clamp(1.0625rem,3.3vw,1.875rem); line-height:1.1; overflow-wrap:anywhere; }
+#panel[data-kind=circuit] #panel-title small { display:block; font:800 clamp(.8125rem,2vw,1rem)/1.15 Barlow,sans-serif; color:var(--yellow); text-transform:none; letter-spacing:normal; text-wrap:balance; }
 #panel[data-kind=circuit] #panel-actions { grid-area:1/2; display:flex; gap:6px; margin:0; }
 #panel[data-kind=circuit] #panel-actions button { min-width:44px; min-height:44px; padding:0 8px; border-radius:12px; }
-#panel[data-kind=circuit] #panel-actions:has(.map-step) button { width:44px; font:700 28px/1 sans-serif; }
-#panel[data-kind=circuit] .map-step { color:white; background:#1d3266; border:1px solid #91bfff; }
-#panel[data-kind=circuit] .map-step:hover { background:#264899; }
+#panel[data-kind=circuit] #panel-actions:has(.map-step) button:not(.map-choose) { width:44px; font:700 28px/1 sans-serif; }
+#panel[data-kind=circuit] :is(.map-step,.map-choose + .primary) { color:white; background:#1d3266; border:1px solid #91bfff; }
+#panel[data-kind=circuit] :is(.map-step,.map-choose + .primary):hover { background:#264899; }
+#panel[data-kind=circuit] #panel-actions .map-choose {
+  flex:1; min-width:min(106px,100% - 150px); font:italic 800 max(21px,.94rem)/1 var(--display);
+  background:var(--yellow); color:var(--ink); text-transform:uppercase; border:2px solid var(--ink); box-shadow:0 3px var(--ink);
+}
+#panel[data-kind=circuit] #panel-actions .map-choose:hover { background:#ffe97a; }
+/* Keep the whole map visible and put the controls under it on phones. */
+@media (max-width:450px) {
+  #panel[data-kind=circuit][open] { grid-template-rows:max-content minmax(100px,1fr) max-content; }
+  #panel[data-kind=circuit] #panel-title { grid-column:1/-1; }
+  #panel[data-kind=circuit] #panel-actions { grid-area:3/1/4/-1; justify-content:space-between; }
+}
 #panel[data-kind=circuit] #panel-body { grid-column:1/-1; justify-self:center; height:100%; max-width:100%;
   aspect-ratio:8/5; overflow:auto; border-radius:12px; }
 .map-zoom { display:block; width:100%; cursor:zoom-in; padding:0; border:none; box-shadow:none; }
