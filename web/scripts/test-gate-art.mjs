@@ -127,6 +127,13 @@ assert.ok(scene.getObjectByName('Next crossing 1').material.map.isCanvasTexture)
 assert.deepEqual(await loadGateArt({},()=>assert.fail('No geometry')),[]);
 courseArt(new T.Scene(),new T.Group(),null,null,{},true)({});
 
+// The former white RGBA texture supplied only its alpha. Keep every
+// byte at its texel centre, including the mirrored rows on WebKit.
+const shadowAlpha=Uint8Array.from({length:4096},(_,i)=>{
+  const r=Math.hypot((i%64-31.5)/32,(Math.floor(i/64)-31.5)/32);
+  return 232*Math.max(0,1-r*r)**1.85;
+});
+const shadowMaps=new Set();
 // Count only products on the course artwork, including hidden marks. Check
 // every world matrix against a fresh composition without dirtying the cache.
 let normalProducts=0, comparisons=0;
@@ -136,7 +143,17 @@ function checkTransforms(track,layout,light) {
   world.matrixAutoUpdate=false;
   const update=courseArt(world,new T.Group(),track,layout,{direction:[1,1,1]},light);
   assert.ok(live.matrixAutoUpdate);
-  assert.ok(world.getObjectByName('Ground contact'));
+  const ground=world.getObjectByName('Ground contact');
+  assert.equal(ground.count,track.props.length);
+  const {alphaMap,opacityNode,opacity}=ground.material;
+  assert.ok(opacityNode && alphaMap?.isDataTexture);
+  assert.equal(opacity,.76);
+  assert.equal(alphaMap.format,T.RedFormat);
+  assert.equal(alphaMap.minFilter,T.NearestFilter);
+  assert.equal(alphaMap.magFilter,T.LinearFilter);
+  assert.deepEqual(alphaMap.image.data,shadowAlpha);
+  assert(!shadowMaps.has(alphaMap),'dispose ground masks with their own scenes');
+  shadowMaps.add(alphaMap);
   let products=0;
   world.traverse(node=>{
     if (node===world || node===live) return;

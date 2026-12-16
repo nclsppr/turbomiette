@@ -87,6 +87,23 @@ try {
     if(revision)expected.searchParams.set('v',revision);
     return expected.href;
   }
+  // A focused thumbnail should identify its course before the player
+  // confirms. The shortcut must not cover a gate on the map behind it.
+  async function checkPhonePicker() {
+    assert.ok(await page.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      const shortcut=box('#switch-tracks'), poster=box('#track-image');
+      return shortcut.right<=poster.left+1 && poster.width>0 &&
+        box('#tracks').bottom+scrollY<=innerHeight &&
+        [...document.querySelectorAll('#tracks button')].every(button=>{
+          const label=button.querySelector('span'), image=button.querySelector('img');
+          const bounds=label.getBoundingClientRect();
+          return image.offsetHeight>0 && label.offsetHeight>0 &&
+            label.scrollWidth<=label.clientWidth+1 && bounds.top>=image.getBoundingClientRect().bottom-1 &&
+            bounds.bottom<=button.getBoundingClientRect().bottom;
+        });
+    }),'Track name hidden or illustration obscured at '+JSON.stringify(page.viewportSize()));
+  }
   // The pointer stays on the confirmed choice when focus moves, even on
   // a completed special or when both seats have chosen the same driver.
   async function checkPointer(row,id) {
@@ -656,12 +673,18 @@ try {
     assert.ok(await page.locator('#go').evaluate(el=>el===document.activeElement &&
       el.getBoundingClientRect().bottom+6<=innerHeight),'Chapter start is out of view in '+lang);
     for(const mode of ['championship','houseCup','promenadeCup','timeTrial','freeLaps']){
+      await page.setViewportSize({width:320,height:480});
       await page.selectOption('#mode',mode);
       await checkCompactStart();
       if (mode==='championship') for (const {id,name} of engine.catalog.tracks) {
         const place=await trackButton(id).locator('span').textContent();
         const pick=tracks.getByRole('button',{name:place+' · '+tr(name,lang),exact:true});
         assert.equal(await pick.getAttribute('data-course'),id);
+      }
+      if (mode==='championship') for (const [width,height] of [[540,320],[667,375],[320,568],[390,761],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await checkPhonePicker();
+        await checkCompactStart();
       }
     }
     // The last Outdoor Cup title wraps in English and stretches the setup
@@ -685,6 +708,7 @@ try {
         const brief=tr(stage.brief,lang), laps=stage.laps+' '+tr('tours',lang);
         const spoken=await caption.ariaSnapshot();
         for (const part of [tr(stage.title,lang),laps,brief]) assert.ok(spoken.includes(part),spoken);
+        if (width>=390) await checkPhonePicker();
         assert.equal(await page.textContent('.stage-laps'),laps);
         if(width===320)await checkCompactStart();
         assert.equal(await page.textContent('#track-place'),brief);

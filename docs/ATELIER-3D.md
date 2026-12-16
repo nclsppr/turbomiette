@@ -9,7 +9,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
-| Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
+| Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé, mésange à la cerise, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
@@ -1328,6 +1328,24 @@ STUDIO_WIDTH=1280 node scripts/studio3d/inspect.mjs duoPeinture goutteOrange gou
 Sur les neuf épreuves à décor constant, 72 comparaisons de vues aériennes et pilote sous Chromium logiciel en WebGL 2 et WebGPU donnent les mêmes pixels. Sur 4 059 états de simulation en démonstration avec alternance de caméras, les appels à `updateMatrixWorld` dans les groupes de bolides passent de 674 001 à 564 028 (−16,3 %). Cette mesure porte uniquement sur ces opérations.
 
 **Lancement iOS.** Le [test des caméras sur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/49706604570/job/153116666777) a dépassé le délai de lancement dans la cuisine, avant la première vérification de caméra. L’argument `--track` présente directement le circuit demandé, sans transition depuis l’accueil. Le test vérifie la sélection avant le départ. Le diagnostic du simulateur relève les indices des menus effectivement actifs et conserve les critères d’échec. Le lancement normal et la navigation tvOS restent inchangés. La cause exacte du blocage et la correction restent à vérifier sur simulateur. Rendu Apple, fluidité et commandes sur appareil à contrôler.
+
+### Le château du roi crabe et le choix des circuits sur téléphone
+
+Dans **Pelle Position** et **Seau express**, le [château de sable](../scripts/studio3d/sandbox.py) porte les couleurs du square. Une étoile, une perle dans son coquillage et la baleine du seau occupent les trois remparts. Les tours ont huit fenêtres, miel de face et bleu lagon sur les côtés. Un petit cœur turquoise orne la clé de voûte. Le damier suit les plis des deux faces du fanion.
+
+Le [contrôle du GLB décodé](../web/scripts/check-model-uv.mjs) vérifie les reliefs, les carreaux de chaque fenêtre, l’ouverture de la porte et les deux faces du fanion. Deux exports Blender 4.3.2 ont produit des GLB et USDZ reproductibles, validés avec glTF Validator et OpenUSD. La suppression de faces cachées ramène le lot de 23 562 à 23 535 triangles, avec deux appels de rendu et 29 teintes. Le GLB pèse 193 428 octets et l’éclairage recalculé 209 707, sur les 3 362 133 octets du square. Le tracé, les portes et la physique restent inchangés.
+
+**Vues de contrôle.** Depuis le changement de caméra dans `a6d1cc9`, le [script de capture](../scripts/studio3d/inspect.mjs) ne trouvait plus le dernier appel de rendu. Il accepte maintenant les deux écritures et masque l’anneau du pilote en même temps que son bolide. La suite Web vérifie que le script peut toujours placer la caméra.
+
+```sh
+STUDIO_WIDTH=1280 node scripts/studio3d/inspect.mjs faceDuRoi baieDuNord tourCoquille vigie souffleMarin portePerle feuxDeMer fanionSable flancDuRoi
+```
+
+Sur les 23 vues fixes en WebGL 2 logiciel à 960 × 620, seuls les pixels de la vue pilote du square et des trois vues de Seau express changent par rapport à `a6d1cc9`. Avec le GLB et l’éclairage précédents, les 23 vues redeviennent identiques. Le nombre d’appels de rendu reste stable. La vue pilote du square affiche 85 triangles de moins et chaque vue de la spéciale 27 de moins.
+
+**Ombres de contact Web.** Pour les neuf épreuves, le [masque au sol](../web/src/course-art.js) utilise un seul canal et réplique par symétrie 528 valeurs pour ses 4 096 texels. Les données passent de 16 384 à 4 096 octets par texture. Le [test](../web/scripts/test-gate-art.mjs) compare chaque valeur et vérifie que les scènes possèdent des textures distinctes. À décor constant, les 45 comparaisons par moteur ont donné des pixels identiques sous Chromium en WebGL 2 et WebGPU et sous WebKit Linux.
+
+**Sélection Web.** Le raccourci des spéciales empiétait sur la carte à 540 × 320. Sur téléphone, le [sélecteur](../web/src/studio.css) réserve de la place au raccourci et affiche les noms sous les six vignettes. Les écrans à une colonne de 560 px de haut ou moins gardent les images seules pour laisser le départ accessible. Le [scénario de collection](../web/scripts/qualify-collection.mjs) vérifie la lisibilité des noms et le dégagement de la carte. Parcours ciblé en français et en anglais sous Chromium et WebKit Linux. Le rendu et les commandes sur appareils Apple, dont l’Apple TV, restent à valider.
 
 ## Reproduire les exports
 

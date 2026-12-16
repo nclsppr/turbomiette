@@ -551,19 +551,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
   }
   #garage #crew-1 span { position:static; }
   #garage #crew-1 svg { display:none; }
-  /* Six 44px targets, five 4px gaps and two 7px margins need 298px.
-     Below this width, keep the circuit order in two rows. */
   #garage .tracks { padding:7px; gap:4px; }
-  @container (width < 298px) {
-    #garage .tracks:has(> :nth-child(6)) {
-      grid-auto-flow:row; grid-template-columns:repeat(3,1fr);
-    }
-    #garage .tracks:has(> :nth-child(6)) img { max-height:40px; }
-    /* Make room for the second row (48px) on the 8:5 poster. */
-    #garage .poster:has(+ .tracks > :nth-child(6)) .map-preview {
-      width:min(100%, max(150px, 81svh - 77px));
-    }
-  }
   #garage .drivers { gap:4px; margin:8px 0; }
   #garage .pilot-head { padding:5px 0; gap:3px; }
   #garage .crew-preview svg { width:24px; height:24px; padding:4px; top:5px; }
@@ -650,6 +638,12 @@ dialog:has(.race-podium,.online-board) #panel-title {
 /* On short phones let the map and the driving hint share a row. The
    number of laps stays with the title, clear of the map's zoom button. */
 @media (max-width:539px) and (max-height:560px) {
+  /* Six 44px targets, five 4px gaps and two 7px margins need 298px. */
+  @container (width < 298px) {
+    #garage .tracks:has(> :nth-child(6)) {
+      grid-auto-flow:row; grid-template-columns:repeat(3,1fr);
+    }
+  }
   #garage .poster {
     display:grid; grid-template-columns:42% 1fr; align-items:center;
   }
@@ -683,8 +677,40 @@ dialog:has(.race-podium,.online-board) #panel-title {
     & #grand-prix { order:1; }
   }
 }
-@media (min-width:540px) and (max-height:460px) {
-  #garage .track-box:has(.stage-laps) .map-preview { width:min(100%,clamp(152px,130svh - 244px,81svh)); }
+/* Players can read the place before changing the selection. Only very
+   short single-column phones keep the image-only layout. */
+@media (min-width:540px) and (max-height:600px), (max-width:700px) and (min-height:561px) {
+  #garage .tracks:has(> :nth-child(6)) span {
+    display:block; font:italic 800 13px/1 var(--display); padding:1px 0 2px;
+  }
+  @container (width < 420px) {
+    #garage .tracks:has(> :nth-child(6)) {
+      grid-auto-flow:row; grid-template-columns:repeat(3,1fr);
+    }
+    #garage .tracks:has(> :nth-child(6)) img { max-height:min(10svh,34px); }
+  }
+}
+/* Put the switch beside the illustration, clear of the route and zoom.
+   The caption keeps the full width for the special stage instructions. */
+@media (min-width:540px) and (max-height:460px),
+       (max-width:700px) and (orientation:portrait) and (min-height:561px) {
+  #garage .poster { display:grid; grid-template-columns:minmax(104px,34%) 1fr; align-items:center; }
+  #garage .poster .stage-label { position:static; grid-area:1/1; justify-self:center; }
+  #garage .poster .map-preview { grid-area:1/2; width:min(100%,max(145px,135svh - 280px)); }
+  #garage .poster .track-caption { grid-area:2/1/3/-1; }
+}
+@media (max-width:700px) and (orientation:portrait) and (min-height:561px) {
+  #garage .poster:has(+ .tracks > :nth-child(6)) {
+    & .map-preview { width:min(100%,58svh - 255px); }
+    @media (max-height:760px) {
+      grid-template-columns:1fr 48%;
+      & .map-preview { grid-area:1/2/3; width:min(100%,80svh - 322px); }
+      & .track-caption { grid-area:2/1; background:none; }
+    }
+  }
+  @media (min-height:601px) and (max-height:660px) {
+    #garage #crew-1 { width:min(100%,18svh + 65px); }
+  }
 }
 
 /* Keep the HUD's measured space while the shared camera is being fitted.

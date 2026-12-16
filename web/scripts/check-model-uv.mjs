@@ -37,6 +37,49 @@ function checkClearance(scene,id) {
 }
 
 // Check the decoded models in millimetres, after meshopt quantisation.
+// Shoot inwards from each elevation so hidden or back-facing panels cannot pass the test.
+function checkCastle(scene) {
+  const up=new T.Vector3(0,1,0), east=new T.Vector3(1,0,0), north=new T.Vector3(0,0,-1);
+  const centre=new T.Vector3(-570,0,-190), ray=new T.Raycaster();
+  function elevation(base,normal) {
+    const across=up.clone().cross(normal);
+    return (x,h)=>{
+      const eye=base.clone().addScaledVector(across,x).addScaledVector(up,h).addScaledVector(normal,40);
+      ray.set(eye.multiplyScalar(.001),normal.clone().negate());
+      return 40-ray.intersectObject(scene,true)[0]?.distance*1000;
+    };
+  }
+  const eastWall=elevation(centre.clone().addScaledVector(east,66.5),east);
+  const westWall=elevation(centre.clone().addScaledVector(east,-66.5),east.clone().negate());
+  const back=elevation(centre.clone().addScaledVector(north,75.5),north);
+  const gate=elevation(centre.clone().addScaledVector(north,-78),north.clone().negate());
+  assert.ok(eastWall(4.4,35)>4 && eastWall(0,34)>3.6,'sea star and eye');
+  assert.ok(westWall(0,26)>5.2 && westWall(0,38)>4.3,'pearl and scallop');
+  assert.ok(back(-7.4,35)>4 && back(13,38)>3.2,'whale and tail');
+  for (const face of [eastWall,westWall,back]) {
+    assert.ok(face(12,49)>3.15 && face(-12,49)>3.15,'diamond stitching');
+    assert.ok(Math.abs(face(0,56)-3.55)<.15 && face(0,13)>2.8,'spindle and pointed hem');
+  }
+  assert.ok(gate(0,53)>2.9 && gate(0,18)<-24,'heart above open arch');
+  const mast=centre.clone().addScaledVector(east,-58).addScaledVector(north,68);
+  const front=elevation(mast,north.clone().negate()), rear=elevation(mast,north);
+  for (const x of [10,17,25,37]) {
+    assert.ok(Math.abs(rear(-x,162)+front(x,162)-.76)<.06,'continuous double-sided pennant');
+  }
+  const towers=[[1,1,113],[-1,1,111],[-1,-1,109],[1,-1,112]];
+  for (const [x,z,h] of towers) {
+    const tower=centre.clone().addScaledVector(east,58*x).addScaledVector(north,68*z);
+    for (const n of [east.clone().multiplyScalar(x),north.clone().multiplyScalar(z)]) {
+      const face=elevation(tower,n);
+      const pane=(u,v)=>face(u,v)-(21-3*(v-16)/(h-32));
+      for (const u of [-2,2]) {
+        assert.ok(Math.abs(pane(u,66)-.89)<.05 && Math.abs(pane(u,76)-.72)<.05,'both panes clear the recess');
+        assert.ok(pane(u,71.6)>1.04 && pane(0,71.6)>1.28,'raised window cross');
+      }
+    }
+  }
+}
+
 // The WebGL convention is X east, Y up, Z south. Use the same footprints
 // as the source script, with 0.05 mm of tolerance for compression.
 function checkSandToys(scene,points) {
@@ -414,7 +457,8 @@ function checkMiniature(scene,id) {
     return checkFir(points,enamel);
   }
   if (id==='sandbox.glb') {
-    assert.ok(faces<=23664 && draws<=2,id+' previous mesh budget');
+    assert.ok(faces<=23562 && draws<=2,id+' previous mesh budget');
+    checkCastle(scene);
     return checkSandToys(scene,points);
   }
   assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
