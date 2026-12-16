@@ -47,6 +47,11 @@ try {
   await page.keyboard.press('Escape');
   await page.click('#workshop');
   assert.match(await dialog.textContent(),/Applause required/);
+  for (const [kit,description] of [['raid','Tangerine orange · rally lights'],['sprint','Cobalt blue · track spoiler']]) {
+    const row=dialog.locator('.kit-choice[data-kit='+kit+']');
+    assert.ok(await row.isDisabled());
+    assert.equal(await row.getAttribute('aria-description'),description);
+  }
   await page.keyboard.press('Escape');
   await chooseMode(page,'special');
   assert.match(await page.textContent('#track-name'),/Bucket Express/);

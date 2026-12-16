@@ -1547,6 +1547,18 @@ STUDIO_WIDTH=1100 node scripts/studio3d/inspect.mjs bancDuSquare biplan aviateur
 
 **Neige en vue pilote.** Le [rendu Web](../web/src/scenery-motion.js) écarte les flocons dont toute la chute reste hors champ, en tenant compte du vent et de l’inclinaison de la caméra. Le [test de visibilité](../web/scripts/test-track-culling.mjs) couvre les deux bords en portrait. Sur 2 880 images simulées de Mon beau dérapage et Étoile polaire, le nombre de calculs détaillés passe de 333 432 à 145 510 en profil complet et de 170 696 à 76 255 en profil léger. Les poses visibles restent identiques à l’octet près. Ces mesures locales sous Node portent sur les calculs de neige, sans mesure de cadence sur appareil.
 
+## Les trois carrosseries de chaque équipage
+
+**Atelier Web.** Sélectionner un pilote puis ouvrir **Atelier** pour comparer les versions Série, Raid et Sprint, y compris avant leur déblocage. Le portrait indique le nom du bolide et garde les deux membres de l’équipage de la Bricabrac. Les phares de rallye et l’aileron sont aussi décrits aux lecteurs d’écran. Les conditions de déblocage, la sauvegarde et les performances des bolides restent identiques.
+
+Le [générateur](../web/scripts/bake-kit-previews.mjs) emprunte la caméra, les modèles et les pièces du [présentoir 3D](../web/src/showroom.js). Il assemble une planche WebP de 720 × 180 par pilote, en trois vues de 240 × 180. Depuis `web/`, une fois le moteur WebAssembly construit, exécuter `node scripts/bake-kit-previews.mjs` après toute modification des carrosseries ou des équipages. Deux exports successifs sur le même Chromium Linux ont donné les mêmes octets.
+
+Seul l’équipage choisi est téléchargé à l’ouverture, entre 18 286 et 19 908 octets pour les trois vues, avec un plafond de 32 Kio. L’atelier ne sollicite aucun rendu 3D en direct. Les aplats rayés restent disponibles en cas de fichier indisponible. Le [contrôle du garage](../web/scripts/qualify-collection.mjs) vérifie le chargement à la demande, le cadrage des 24 vignettes, le choix à la manette et le maintien des verrous.
+
+**Collection Apple.** Le [parcours anglais de la PR 122](https://github.com/nclsppr/turbomiette/actions/runs/49879401819/job/153710624053) avait trouvé le bouton de lancement de la saison, puis dépassé le délai de lecture de son libellé avant le départ de la leçon. Le [test iOS](../Tests/TurboMietteUITests/TurboMietteUITests.swift) lit les huit intitulés dans un seul instantané de l’arbre d’accessibilité, en exigeant la présence et l’unicité de chaque bouton. Le geste de conduite et la vérification de l’étape suivante restent réels. Le [test de diagnostic](../scripts/test-ios-journey.py) refuse toujours ce dépassement de délai.
+
+La [collection](../Sources/TurboMiette/SeasonCollection.swift) conserve les commandes et les 200 points du présentoir. Sur iOS et macOS, sa scène RealityKit se construit à la première apparition dans la zone visible, puis reste disponible pendant la visite. Sur tvOS, le chargement immédiat préserve la navigation par le focus. Le rôle de cette charge dans le délai du simulateur reste à confirmer avec Xcode.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
