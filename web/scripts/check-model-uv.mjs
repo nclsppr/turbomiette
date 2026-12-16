@@ -107,6 +107,40 @@ function checkSandToys(scene,points) {
 
 // Coordinates are relative to the fir, in millimetres. The six hangers
 // sit between existing bulbs. Only the trunk enters the driving space.
+function checkFirNeighbours(scene) {
+  const ray=new T.Raycaster();
+  // Millimetres from the trunk axis. Check the first surface visible
+  // from outside, even if a bough or a cap would hide the detail.
+  function probe(angle,x,h,finish,minDepth,start=120) {
+    const normal=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+    const right=new T.Vector3(normal.z,0,-normal.x);
+    const origin=new T.Vector3(0,h,0).addScaledVector(normal,start).addScaledVector(right,x);
+    ray.set(origin.multiplyScalar(.001),normal.negate());
+    const first=ray.intersectObject(scene,true)[0];
+    const label='fir detail at '+[angle,x,h];
+    assert.equal(first?.object.material.name,finish,label);
+    assert.ok(start-first.distance*1000>minDepth,label+' relief');
+  }
+  probe(-.77,0,102,'Glow',108);       // Door star
+  probe(-.77,24,82,'Metal',111);      // Knob
+  probe(-.77,0,66,'Soft',107);        // Letter slot
+  probe(3.28,0,86,'Soft',106);        // Sash
+  probe(3.28,-12,71,'Soft',103.4);    // Kitten
+  probe(3.28,-10,72,'Glow',103.8);    // Eye
+  probe(3.28,16,99,'Glow',102.9);     // Unobstructed pane
+  // Robin, penguin and fox. Their noses should project beyond the
+  // globe and the two enamel eyes should face the same part of the road.
+  for(const [animal,angle,h,r,depth] of [
+    ['robin',-.5946,235.64,24,379],['penguin',1.6875,332.91,28.95,368],['fox',3.9697,449.42,27.98,344]
+  ]) {
+    probe(angle,0,h-r*(animal==='fox' ? .19 : .13),'Soft',depth,390);
+    for(const s of [-1,1]){
+      probe(angle,s*.4*r,h+.15*r,'Enamel',depth-.46*r,390);
+      if(animal==='fox')probe(angle,s*.65*r,h+.85*r,'Soft',325,390);
+    }
+  }
+}
+
 function checkFir(points,enamel) {
   assert.ok(points.every(p=>Math.hypot(p.x,p.z)<=380.05 && (p.y>=105 || Math.hypot(p.x,p.z)<=115.05)),
             'fir must clear the road and stay within the former canopy');
@@ -350,6 +384,7 @@ function checkOutdoorMiniature(scene,id) {
   }
   if (id==='fir.glb') {
     assert.ok(faces<=23706 && draws===4,id+' previous mesh budget');
+    checkFirNeighbours(scene);
     return checkFir(points,enamel);
   }
   if (id==='sandbox.glb') {
@@ -425,7 +460,7 @@ function checkPaintUV(scene,b,id) {
   const tileWidth=helmet?256:128, tileHeight=helmet?192:64;
   const patterns=new Set(), enamel=new Set(), foliage=new Set();
   const expected=surfacePaint[id], painted={Soft:new Map(),Enamel:new Map()};
-  let enamelFaces=0, skirtFaces=0;
+  let enamelFaces=0, portraitFaces=0, skirtFaces=0;
   const roofTiles=id==='bedroom-details.glb' ? new Map() : null;
   const pastry=id==='croissant.glb'||id==='tartine.glb';
   const rim=pastry ? new Uint8Array(96) : null;
@@ -491,6 +526,7 @@ function checkPaintUV(scene,b,id) {
         }
         if(metal)enamelFaces++;
         const u=[0,1,2].map(k=>azimuth[index.getX(i+k)]);
+        if(metal && u.every(x=>x>=44-.02 && x<=84+.02)) portraitFaces++;
         const width=Math.max(...u)-Math.min(...u);
         if(pastry && n.material.name==='Enamel') {
           // Every 30° repeat spans eight quads on the sloped rim of the
@@ -553,6 +589,7 @@ function checkPaintUV(scene,b,id) {
     assert.equal(foliage.size,3,'three painted fir greens');
     assert.equal(enamel.size,3,'three painted ornament colours');
     assert.equal(enamelFaces,24*9*10,'24 complete ornaments');
+    assert.equal(portraitFaces,3*3*10,'only three baubles wear a portrait');
   }
   if(roofTiles) {
     assert.equal(skirtFaces,2*20*2*2,'two complete printed skirts');

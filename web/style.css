@@ -481,10 +481,14 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 }
 #pause-guidance {
   background:var(--ink); color:var(--paper); border-radius:12px;
-  padding:3px 12px; font-weight:800;
+  padding:0 12px 3px; font-weight:800;
 }
-#pause-guidance header { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin-top:5px; }
-#pause-guidance h3 { margin:0; font-size:.875rem; color:#bdccef; }
+#pause-guidance header {
+  display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px;
+  margin-inline:-12px; padding:5px 12px; border-radius:12px 12px 0 0;
+  background:linear-gradient(105deg,#113cac,#112367);
+}
+#pause-guidance h3 { margin:0; font-size:.875rem; color:white; }
 #pause-guidance .finish-watch { margin-left:auto; font-size:.9em; }
 #pause-guidance .pause-clock, #pause-guidance .pause-finish { font-variant-numeric:tabular-nums; }
 #pause-guidance .pause-finish { color:var(--yellow); }
@@ -512,9 +516,12 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 #pause-guidance .pause-gates [data-step=next] { color:#090d22; }
 #pause-guidance .pause-gates [data-step=passed] { background:#a1ffe3; color:var(--ink); }
 /* Keep the two players' gate markers aligned as the positions change. */
-#pause-guidance b { color:var(--cyan); min-width:4em; }
+#pause-guidance b {
+  min-width:4.6em; background:#62f5f2; color:var(--ink); text-align:center;
+  border-radius:5px; padding:1px 6px; font-size:.9em;
+}
 #pause-guidance .pause-progress:has(.pause-gates) b + small { min-width:6.8em; text-align:center; }
-#pause-guidance > div + div b { color:#a1ffe3; }
+#pause-guidance > div + div b { background:var(--yellow); }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
 #pause-guidance .grip-detail { margin-left:auto; color:#ffbf68; font-size:.9em; }
 #pause-guidance i {
@@ -525,6 +532,22 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 #panel[open]:has(.race-settings) { display: flex; flex-direction: column; }
 #panel:has(.race-settings) #panel-body { min-height: 0; overflow-y: auto; }
 #panel:has(.race-settings) #panel-actions { flex-shrink: 0; }
+/* The scroll port clips an outside outline on all four sides. Show the
+   whole setting, including the label and volume, as a single focus target. */
+#pause-guidance:is(:focus-visible,.pad-focus:focus) { outline:3px solid var(--cyan); outline-offset:-3px; }
+#panel .race-settings summary:is(:focus-visible,.pad-focus:focus),
+#panel .race-settings label:focus-within {
+  background:#e2ebff; outline:3px solid #135ada; outline-offset:-3px;
+}
+#panel .race-settings :is(summary,label) { padding-inline:8px; border-radius:8px; }
+#panel .race-settings input { scroll-margin-block:1.25em; }
+#panel .race-settings label:focus-within input { outline:none !important; }
+/* Keep the slider clear of its name at large text sizes. */
+#panel .race-settings > div { container:mix / inline-size; }
+@container mix (max-width:17em) {
+  #panel .mix-level { grid-template-columns:minmax(0,1fr) auto; padding-block:6px; row-gap:2px; }
+  #panel .mix-level input { grid-area:2/1/3/-1; scroll-margin-block:3.25em .5em; }
+}
 @media (max-height: 540px) {
   #panel:has(.race-settings) { max-height: 95svh; padding: 14px; }
   #panel:has(.race-settings) #panel-title { font-size: 26px; margin-bottom: 4px; }

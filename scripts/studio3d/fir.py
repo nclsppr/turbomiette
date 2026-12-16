@@ -14,6 +14,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fir_sweets import decorate
+from fir_village import lodge, animal
 
 OUT = Path(os.environ.get("TM_STUDIO_BUILD", "/tmp/tm3d")) / "fir"
 UP = Vector((0, 0, 1))
@@ -97,7 +98,8 @@ class Part:
         bpy.context.scene.collection.objects.link(obj)
         return len(mesh.loop_triangles)
 
-    def skin(self, rows, color, smooth=True, wrap=False, lid=None):
+    def skin(self, rows, color, smooth=True, wrap=False, lid=None,
+             open_base=False, open_top=False):
         rings = [[self.vertex(p) for p in row] for row in rows]
         for j, (a, b) in enumerate(zip(rings, rings[1:])):
             n = max(len(a), len(b))
@@ -111,14 +113,17 @@ class Part:
                 if wrap:
                     # Each segment owns its two sides of the longitude cut.
                     # Keep the ends at the midpoint of the adjacent fan.
-                    left, right, mid = i/n, (i+1)/n, (i+.5)/n
+                    # Ordinary baubles repeat the same three-facet band.
+                    # The centre third of each strip is reserved for a face.
+                    sector = i%3 if wrap == 'band' else i
+                    left, right, mid = sector/n, (sector+1)/n, (sector+.5)/n
                     lo, hi = j/(len(rows)-1), (j+1)/(len(rows)-1)
                     lower = [(mid, lo)] if len(a) == 1 else [(left, lo), (right, lo)]
                     upper = [(mid, hi)] if len(b) == 1 else [(right, hi), (left, hi)]
                     self.patterns[len(self.faces)] = lower + upper
                 self.face(ids, color(j, i) if callable(color) else color, smooth)
-        for cap in (rings[0][::-1], rings[-1]):
-            if len(cap) > 1:
+        for cap, omit in ((rings[0][::-1], open_base), (rings[-1], open_top)):
+            if not omit and len(cap) > 1:
                 self.face(cap, lid or (color(0, 0) if callable(color) else color), False)
 
     def lathe(self, base, shape, n, color, smooth=True):
@@ -159,11 +164,13 @@ def trunk():
             depth = .058*sin(4*phase) - (.095 if i%2 else 0)
             row.append(UP*z + polar(phase+twist)*(r*(1+depth if z else 1)))
         rings.append(row)
-    o.skin(rings, lambda j, i: wood if i%5 == 2 else bark, False)
+    o.skin(rings, lambda j, i: wood if i%5 == 2 else bark, False, open_base=True, open_top=True)
 
     # Long split flakes catch the warm light on one side, with the darkest
     # folds at the join. Their points melt into the narrower core above.
     for i in range(12):
+        if i in (6, 10, 11):
+            continue  # Now covered by the little house.
         angle = i*tau/12
         def ridge(z, r, w, twist):
             u = polar(angle+twist)
@@ -171,16 +178,15 @@ def trunk():
         turn = .085*sin(3.7*i)
         o.skin([ridge(.006,.098,.009,0), ridge(.053,.099,.014,turn),
                 ridge(.124,.087,.011,-turn), ridge(.223+.07*sin(i*8),.073,0,.094)],
-               lambda j, f: cedar if f == 0 else wood if f == 3 else bark)
+               lambda j, f: cedar if f == 0 else wood if f == 3 else bark, open_base=True)
 
-    # Raised oval knots are inset in the bark. The growth rings face out
-    # radially, so the opposite side reads on the reverse course as well.
-    for angle, height in ((-.77,.087), (1.21,.122), (3.28,.084)):
-        u = polar(angle)
-        v = UP.cross(u)
-        o.skin([ring(u*(r-(height-.084)*.17)+UP*height, v*w, (UP+u*.13)*w*1.47, 10)
-                for r,w in [(.080,.029),(.101,.022),(.105,.015),(.107,.009),(.104,0)]],
-               lambda j, f: (wood, cedar, amber, wood)[j])
+    # Keep the knot on the north face, set a door and a window into the others.
+    u = polar(1.21)
+    v = UP.cross(u)
+    o.skin([ring(u*(r-.038*.17)+UP*.122, v*w, (UP+u*.13)*w*1.47, 10)
+            for r,w in [(.080,.029),(.101,.022),(.105,.015),(.107,.009),(.104,0)]],
+           lambda j, f: (wood, cedar, amber, wood)[j], open_base=True)
+    lodge(o, polar, UP, ring, (wood, cedar, gold, scarlet, teal, white, snow))
 
     # The snow collar lives within the physical footprint. Vary both
     # contour and crest height to break the join with the ground.
@@ -188,7 +194,7 @@ def trunk():
         return [polar(a)*(r+.002*cos(7*a)) + UP*z*(1+.29*sin(3*a)+.21*sin(7*a))
                 for a in (tau*i/32 for i in range(32))]
     o.skin([collar(.113,0),collar(.113,.023),collar(.109,.038),collar(.087,.053)],
-           lambda j, i: frost if j == 0 else snow)
+           lambda j, i: frost if j == 0 else snow, open_base=True)
     assert .11499 <= max(hypot(px,py) for px,py,_ in o.points) <= .11501
     return o.close()
 
@@ -302,6 +308,7 @@ def bow(o, p, a, scale):
 
 def ornaments():
     out = Part("Ribbon and lights")
+    ink = paint("Midnight", 0x1D1531, .32)
 
     def cord(t):
         theta = 3.39*tau*t - .80
@@ -322,11 +329,22 @@ def ornaments():
         if i in (1, 7, 15, 21):
             bow(out,p,a,1-.28*t)
             continue
-        r = .030 - .009*t
+        # Leave room for the robin's beak in the outermost 38 cm.
+        r = .024 if i==0 else .030 - .009*t
         color = [ruby, gold, ruby, teal, ruby][i % 5]
         center = p-UP*(r+.010)
-        out.lathe(p, [(-.013,.009),(-.003,.009),(.001,.004)], 6, gold)
-        out.pearl(center, r, r*1.02, color, 9, 6, wrap=True)
+        # One end is embedded in the globe, the other inside the wire.
+        out.skin([ring(p+UP*h,x*w,y*w,6) for h,w in
+                  [(-.013,.009),(-.003,.009),(0,.002)]], gold, open_base=True, open_top=True)
+        if i in (0,3,6):
+            # Centre the face on the outward facet. The two side panels
+            # carry the same gilt border as the neighbouring ornaments.
+            radial = polar(a)
+            out.skin([ring(center-UP*r*1.02*cos(pi*j/6), -radial*r*sin(pi*j/6),
+                           -UP.cross(radial)*r*sin(pi*j/6), 9) for j in range(7)],color,wrap=True)
+            animal(out, i, center, r, radial, UP, ring, (gold,wood,snow,cedar,ink,white))
+            continue
+        out.pearl(center, r, r*1.02, color, 9, 6, wrap='band')
         # Embed a glint in the enamel instead of adding a full second sphere.
         normal = (polar(a+.48)*.84+UP*.51).normalized()
         tangent = UP.cross(normal).normalized()

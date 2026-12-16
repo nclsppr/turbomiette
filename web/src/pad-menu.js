@@ -38,7 +38,7 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips)[tabindex="0"],#panel-body .online-board';
+const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
@@ -51,7 +51,8 @@ function markPadFocus(next) {
 
 function focusWithPad(next) {
   next.focus({preventScroll:true});
-  next.scrollIntoView({block:'nearest'});
+  // The checkbox can be visible while its text or the focus ring is cut off.
+  (next.closest('.race-settings label') ?? next).scrollIntoView({block:'nearest'});
   markPadFocus(next);
 }
 
