@@ -89,9 +89,26 @@ function makeWeather(track,winter) {
   field.frustumCulled=false;
   field.visible=false;
   track.add(field);
+  const phaseStep=2.4;
+  const leafRadii=!winter && Array.from({length:capacity},(_,i)=>.30+.05*cos(phaseStep*i));
   const range={start:0,count:0};
   const frustum=new T.Frustum(), viewA=new T.Matrix4(), viewB=new T.Matrix4();
-  const bounds=new T.Sphere(), point=bounds.center, windshield=new T.Vector3();
+  const point=new T.Vector3(), windshield=new T.Vector3();
+  // Try the last rejecting plane first, indexed by the seeded particle,
+  // not its packed draw slot. A camera cut only changes the test order.
+  const rejected=new Uint8Array(capacity);
+  function outside(i,radius) {
+    const planes=frustum.planes, first=rejected[i];
+    if(planes[first].distanceToPoint(point)<-radius)return true;
+    for(let j=1;j<6;j++) {
+      const k=j===first ? 0 : j;
+      if(planes[k].distanceToPoint(point)<-radius) {
+        rejected[i]=k;
+        return true;
+      }
+    }
+    return false;
+  }
   const depth=[4.5,9,13.5,17.4], spin=new T.Euler(), matrix=new T.Matrix4(), scale=new T.Vector3();
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
   let lastView=null, lastLimit=0, sampled=-1, fading=false;
@@ -131,28 +148,51 @@ function makeWeather(track,winter) {
         if(used===drivers.length)break;
       }
     }
-    const breeze=.25*sin(time*1.1);
-    const sx=sin(time*.8), cx=cos(time*.8), sz=sin(time*.73), cz=cos(time*.73);
-    const t=2*Math.PI*time/7.5, flow=time/7.5+.18+.065*sin(t)-.012*sin(2*t);
+    let breeze,sx,cx,sz,cz,t,flow;
+    if(winter) {
+      breeze=.25*sin(time*1.1);
+      sx=sin(time*.8); cx=cos(time*.8); sz=sin(time*.73); cz=cos(time*.73);
+    } else {
+      t=2*Math.PI*time/7.5;
+      flow=time/7.5+.18+.065*sin(t)-.012*sin(2*t);
+    }
+    // The overhead camera tilts without yaw or roll. Its two side
+    // planes can exclude a whole column before we compute fall or spin.
+    // Include all lateral sway and the widest sphere plus the 1 mm margin
+    // (.37 + .074 + .001 for snow, .35 * .51 + .001 for leaves).
+    let west=-Infinity,east=Infinity;
+    if(cull && camera.isOrthographicCamera) {
+      const [r,l]=frustum.planes;
+      if(r.normal.x===-1 && l.normal.x===1 && r.normal.y===0 && r.normal.z===0 &&
+         l.normal.y===0 && l.normal.z===0) {
+        const pad=winter ? .45 : .18, shift=winter ? breeze : 0;
+        west=-l.constant-pad-shift;
+        east=r.constant+pad-shift;
+      }
+    }
     let count=0;
     for(let i=0;i<limit;i++) {
-      let size;
+      let size,sway;
       if(winter) {
-        const f=flakes[i], fall=f.y+time*f.speed, y=(Math.floor(fall/10)+1)*10-fall;
+        const f=flakes[i];
+        if(f.x<west || f.x>east)continue;
+        const fall=f.y+time*f.speed, y=(Math.floor(fall/10)+1)*10-fall;
         point.set(f.x+.37*(sx*f.cosine+cx*f.sine)+breeze,y,f.z+.22*(cz*f.cosine-sz*f.sine));
         size=f.radius*Math.min(1,y*2,10-y);
       } else {
         // Four staggered gusts cross the clearing. Leaves in the same gust
         // travel together but tumble at different phases.
-        const band=i%4, u=(flow+.25*band+.031*Math.floor(i/4))%1, phase=2.4*i;
-        point.set(-2+34*u,1.66+.61*sin(3*t+phase)+.28*cos(5*t-phase),
-          -depth[band]+1.12*sin(2*t+phase)+.52*cos(3*t-phase));
-        size=(.30+.05*cos(phase))*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
+        const band=i%4, u=(flow+.25*band+.031*Math.floor(i/4))%1, phase=phaseStep*i;
+        const x=-2+34*u;
+        if(x<west || x>east)continue;
+        sway=sin(2*t+phase);
+        point.set(x,1.66+.61*sin(3*t+phase)+.28*cos(5*t-phase),
+          -depth[band]+1.12*sway+.52*cos(3*t-phase));
+        size=leafRadii[i]*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
       }
       if(fading)size*=winter ? T.MathUtils.smoothstep(point.distanceToSquared(windshield),1.5,8)
         : T.MathUtils.smoothstep(point.distanceTo(windshield),2,4);
-      bounds.radius=(winter?size:.51*size)+.001;
-      if(cull && !frustum.intersectsSphere(bounds))continue;
+      if(cull && outside(i,(winter?size:.51*size)+.001))continue;
       if(used) {
         const x=point.dot(right), y=point.dot(up);
         let nearest=1.2*1.2;
@@ -166,8 +206,8 @@ function makeWeather(track,winter) {
       if(winter) {
         buffer.setXYZW(count,point.x,point.y,point.z,size);
       } else {
-        const phase=2.4*i;
-        spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
+        const phase=phaseStep*i;
+        spin.set(4*t+phase,.45*sway,.34*cos(3*t+phase),'YZX');
         writePose(buffer,count,point,matrix.makeRotationFromEuler(spin),scale.setScalar(size));
       }
       count++;

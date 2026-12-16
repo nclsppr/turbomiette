@@ -819,6 +819,46 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
 assert(submitted>0 && submitted<candidates/2);
 console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes,',submitted*16,'pose bytes');
 
+// All particles fall below this slit. The next frame should need just
+// that plane. Cut to an empty view on the left, then to the whole field
+// while paused: the hint must never stand in for testing the current view.
+for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
+  const root=new T.Group(), step=sceneryMotion(root,id,false);
+  const camera=new T.OrthographicCamera(-100,100,80,60,.1,150);
+  camera.position.z=10;
+  root.updateMatrixWorld(true);
+  const [field]=root.children;
+  const distance=T.Plane.prototype.distanceToPoint;
+  let checks=0;
+  try {
+    T.Plane.prototype.distanceToPoint=function(point) {
+      checks++;
+      return distance.call(this,point);
+    };
+    step(1/60,false,false,null,camera);
+    assert(!field.visible && checks>budget);
+    checks=0;
+    step(1/60,false,false,null,camera);
+    assert(!field.visible);
+    assert.equal(checks,budget,'one plane per particle outside the same edge');
+    camera.position.set(-200,-70,10);
+    checks=0;
+    step(0,false,false,null,camera);
+    assert(!field.visible);
+    assert.equal(checks,0,'discard whole columns before testing each sphere');
+    // A roll breaks X alignment. Now plane zero, displaced by the
+    // previous vertical hint, is the only one excluding the whole set.
+    camera.rotation.z=.001;
+    step(0,false,false,null,camera);
+    assert(!field.visible && checks>=budget,'fall back to testing the actual planes');
+  } finally {
+    T.Plane.prototype.distanceToPoint=distance;
+  }
+  camera.position.x=0;
+  step(0,false,false,null,camera);
+  assert(field.visible && field.count===budget,'recover the whole field on a paused cut');
+}
+
 // The tilted camera can put high flakes and leaves right over a car at a
 // different ground position. Frame the entire field to keep instance order.
 for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
