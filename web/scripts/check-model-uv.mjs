@@ -496,6 +496,33 @@ function checkChick(scene,id) {
   }
 }
 
+// In the exported Y-up frame, shoot from the front of the train or
+// the dolls. Stop before the next row of toys in this shared mesh.
+function checkBedroom(scene,id) {
+  const depth=(x,y,z=0)=>{
+    const p=new T.Vector3(x,y,z+60).multiplyScalar(.001);
+    const [hit]=new T.Raycaster(p,new T.Vector3(0,0,-1),0,.08).intersectObject(scene,true);
+    return hit ? 60-hit.distance*1000 : -Infinity;
+  };
+  if(id==='nursery.glb') {
+    assert(depth(169,157)>6 && depth(161,164)>8,'cotton seated in the chimney');
+    assert(depth(149,174)>6 && depth(129,200)>6 && depth(149,209)>-2,
+      'large heart, point and both lobes');
+    assert(depth(138,205)===-Infinity && depth(164,181)===-Infinity,
+      'notch and gap between the two hearts');
+    assert(depth(176,181)>4 && depth(185,181)>2 && depth(173,174)>5,
+      'smaller heart leaning forwards');
+    return;
+  }
+  // The original shoe ends 40 mm in front of the doll. The trim wraps
+  // around it, with the knot standing proud of the two bow loops.
+  for(const [cx,z] of [[962.5,-612.5],[2025,-2250]])for(const foot of [-32,32]) {
+    const x=cx+foot;
+    assert(depth(x,11,z)>40 && depth(x,29,z)>37,'rounded sole and heart clasp');
+    for(const edge of [-9,9])assert(depth(x+edge,26,z)>34,'both loops of the bow');
+  }
+}
+
 function checkMiniature(scene,id) {
   const pastry=id==='croissant.glb' || id==='tartine.glb';
   if (!pastry && !['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
@@ -633,6 +660,7 @@ function checkPaintUV(scene,b,id) {
   const rim=pastry ? new Uint8Array(96) : null;
   const contacts=id==='nursery.glb' ? new Set() : null;
   if(pastry || contacts || roofTiles)scene.updateMatrixWorld(true);
+  if(contacts || roofTiles)checkBedroom(scene,id);
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
   let gradient=false;
   scene.traverse(n=>{

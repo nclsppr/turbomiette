@@ -143,6 +143,41 @@ def crest(boiler,side):
     heart(p+n*34.25,u,Z,9.5)
 
 
+def heart_steam(stack):
+    # A pair of blown-sugar hearts on a cotton puff. The smaller one
+    # leans forwards. The large one curves back over the steam dome.
+    # A continuous shoulder on both sides reads even from behind the train.
+    rim = [(0,-1),(.29,-.76),(.66,-.40),(.90,-.10),(1,.20),(.97,.45),
+           (.82,.68),(.59,.81),(.34,.79),(.14,.68),(0,.5)]
+    rim += [(-x,y) for x,y in rim[-2:0:-1]]
+    face = Vector((.19,-1,.35)).normalized()
+    across = Z.cross(face).normalized()
+    up = face.cross(across)
+
+    def puff(mat, offset, r, angle):
+        p = stack + Vector(offset)
+        u = across*cos(angle) + up*sin(angle)
+        v = up*cos(angle) - across*sin(angle)
+        rows = [[p-face*(r*.44)]]
+        for size, depth in ((.51,-.38),(.87,-.24),(1,0),(.87,.24),(.51,.38)):
+            rows.append([p+(u*x+v*y)*(size*r)+face*(depth*r) for x,y in rim])
+        toy.loft(mat, rows + [[p+face*(r*.44)]])
+        # Seat the point inside a puff, including the upward tilt.
+        tip = p - v*r - stack
+        assert any((tip-Vector((x,y,h))).length < .94*radius
+                   for x,y,h,radius in cloud)
+        for side in (-1,1):
+            spot = p - u*(side*.54*r) + v*(.47*r) + face*(side*.30*r)
+            toy.bead(white,spot,(.115*r,.17*r,.075*r),8,4,face*side-u*side*.5+v*.55)
+
+    cloud = ((0,0,45,10),(-6,0,54,10),(5,-2,55,9),
+             (-16,4,60,10),(-6,-5,59,7))
+    for x,y,h,r in cloud:
+        toy.bead(white,stack+Vector((x,y,h)),(r,r*.94,r),12,6)
+    puff(berry,(-25,1,82),24,.36)
+    puff(melon,(9,-1,69),12,-.34)
+
+
 def engine():
     truck(129,182,[63,124,186],red,driven=True)
     board(blue,(129,0,48),(185,80,19))
@@ -206,6 +241,7 @@ def engine():
     toy.lathe(butter,stack,[(18.5,35),(20,36),(21,38)],16)
     toy.lathe(red,stack,[(21,38),(22,40),(22,44),(20,46),(16,46),(15,44)],16)
     toy.lathe(dark,stack,[(15,44),(11,33),(0,33)],16)
+    heart_steam(stack)
     dome = Vector((134,0,107))
     toy.lathe(yellow,dome,[(12,-2),(14,4)],16)
     toy.lathe(butter,dome,[(14,4),(15,5),(15,7),(13.5,8)],16)

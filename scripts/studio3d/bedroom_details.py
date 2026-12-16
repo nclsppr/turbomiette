@@ -53,6 +53,30 @@ def circle(mat, p, r, h=2, n=Z, steps=12):
     scene.lathe(mat,p,[(r,-1),(r,h*.7),(.87*r,h),(0,h)],steps,n)
 
 
+def slipper(center, accent):
+    # Keep the gold toe and the original contact at z=0. Both edges of
+    # the stripe tuck into the 20 x 29 x 17 mm ellipsoid from BedroomArt.
+    def edge(h, scale):
+        return ring(center+Z*h, X*(20*scale), Y*(29*scale), 16)
+
+    seam = edge(-10,.93)
+    scene.loft(cream,[edge(-13,.58),seam])
+    scene.loft(accent,[seam,edge(-5,1.045),edge(-4,.94)])
+
+    # Two folded satin loops and a raised enamel heart on the instep.
+    front = Vector((0,-.6,.8))
+    up = front.cross(X)
+    knot = center - Y*22 + Z*12
+    for s in (-1,1):
+        rim = [(1,-2),(9,-5),(12,-4),(13,2),(12,5),(8,5),(1,2)]
+        border = [knot+X*(s*x)+up*z-front*(.026*x*x) for x,z in rim[::s]]
+        scene.loft(accent,[[knot+X*(s*7)-front*5],border,[knot+X*(s*7)+front*2]])
+    heart = [(0,-6),(5,-1),(5.5,2),(4,4),(2,4.5),(0,3)]
+    heart += [(-x,y) for x,y in heart[-2:0:-1]]
+    scene.loft(pink,[[knot-front*2],[knot+X*x+up*y+front*2.5 for x,y in heart],
+                     [knot+front*5]])
+
+
 def dress_doll(x, z, accent, side):
     # Match BedroomArt.addRoomDetails and the baked Web scene. The 1.6x dolls
     # have 200 mm per local unit. Their original shoes are the only contacts.
@@ -66,19 +90,20 @@ def dress_doll(x, z, accent, side):
 
     for s in (-1,1):
         # Check both ends against the original shoe and body ellipsoids.
+        slipper(at(s*32,-11,17),accent)
         leg = at(s*29,-6,0)
         low, high = 18,63
         assert inside(leg+Z*low,at(s*32,-11,17),(20,29,17))
         assert inside(leg+Z*high,at(0,0,98),(51,44,64))
-        scene.lathe(cream,leg,[(11,low),(13,high)],10)
-        scene.lathe(accent,leg,[(11,34),(13,35),(13,39),(11,40)],10)
+        scene.lathe(cream,leg,[(11,low),(13,high)],8)
+        scene.lathe(accent,leg,[(11,34),(13,35),(13,39),(11,40)],8)
         shoulder, wrist = at(s*46,0,138), at(s*70,-20,84)
         arm = (wrist-shoulder).normalized()
-        scene.bead(accent,shoulder+arm*6,(20,20,24),10,5,arm)
-        scene.lathe(cream,shoulder,[(17,17),(19,18),(17,22),(14,23)],10,arm)
-        scene.lathe(accent,wrist,[(15,-10),(18,-9),(18,0),(15,2)],10,arm)
-        scene.bead(cream,wrist+arm*5,(17,17,18),10,5,arm)
-        scene.bead(cream,wrist+arm*6-Y*12-X*s*7,(8,8,10),7,4,arm)
+        scene.bead(accent,shoulder+arm*6,(20,20,24),8,5,arm)
+        scene.lathe(cream,shoulder,[(17,17),(19,18),(17,22),(14,23)],8,arm)
+        scene.lathe(accent,wrist,[(15,-10),(18,-9),(18,0),(15,2)],8,arm)
+        scene.bead(cream,wrist+arm*5,(17,17,18),9,5,arm)
+        scene.bead(cream,wrist+arm*6-Y*12-X*s*7,(8,8,10),7,3,arm)
 
     # A fluted skirt, its contrast edging and a little star at the collar.
     def pleats(r,h,wave):
@@ -89,7 +114,7 @@ def dress_doll(x, z, accent, side):
     scene.loft(cream,[[at(0,0,33)],pleats(16,34,0),pleats(36,43,1),pleats(58,50,3),hem])
     scene.canopy(accent,[hem,pleats(54,80,1),pleats(51,102,0)],turn=3,repeats=5)
     scene.loft(butter,[pleats(51,97,0),pleats(53,98,0),pleats(52,104,0),pleats(49,105,0)])
-    scene.lathe(cream,origin,[(25,149),(34,150),(37,155),(24,162),(19,162)],16)
+    scene.lathe(cream,origin,[(25,149),(34,150),(37,155),(24,162),(19,162)],12)
     collar = Inlay(scene,at(0,-36,154),-Y)
     for s in (-1,1):
         collar.patch(accent,[(s*x,z) for x,z in [(2,3),(14,8),(16,5),(15,-5),(11,-7),(2,-3)]],2,7)
