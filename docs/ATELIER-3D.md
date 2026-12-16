@@ -25,7 +25,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 | --- | --- | --- |
 | Tartines en cavale | `kitchen-walls` | Vaisselier, pot de miel à bouton en forme d’abeille, bocaux, basilic, ustensiles et affiche de la tartine |
 | Chambre | `bedroom-walls` | Frise de collines, affiche de baleine, sac lapin, toise girafe et mobile |
-| Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et bidons sur tablette |
+| Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et trois petits robots sur les bidons de la tablette |
 | Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
 | Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
 | Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin au tambour à l’ouest, guirlande à l’est et rouge-gorge sur le chalet au nord |
@@ -1518,6 +1518,20 @@ STUDIO_WIDTH=1024 node scripts/studio3d/inspect.mjs escapade duoAuCiel nacelleRo
 **Carte du garage Web.** Le bouton **Choisir** de la [carte agrandie](../web/src/ui.js) confirme le circuit affiché ou la spéciale affichée. Les flèches permettent de parcourir les cartes sans changer le départ. Fermer conserve la sélection. Les trois coupes restent en consultation. La [qualification du garage](../web/scripts/qualify-collection.mjs) couvre la manette simulée, le retour du focus, les sélections distinctes des spéciales et des circuits classiques et le texte à 200 %. Les liens directs ont aussi été vérifiés sous Chromium et WebKit Linux.
 
 **Feuilles en forêt.** Le [calcul de visibilité](../web/src/scenery-motion.js) vérifie si le vent peut amener une feuille dans le champ avant de calculer ses oscillations. Un [test](../web/scripts/test-track-culling.mjs) compare les deux caméras au rendu complet. Sur 21 600 images simulées de la forêt et du Grand détour à 60 Hz, les tests fins de distance aux plans passent de 658 834 à 489 181. Les 78 114 poses visibles sont identiques à l’octet près. Ces mesures sous Node ne donnent pas la cadence sur appareil.
+
+## Boucan au garage · la petite équipe du stand
+
+À la hauteur du radiateur rayé, les [trois bidons de lustreur](../scripts/studio3d/workshop_walls.py) deviennent des jouets à remonter. Le bleu fait un clin d’œil, le rouge lève la main et le vert dort sous son casque à oreilles de chat. Leurs pictogrammes restent visibles. Chaque casque repose sur le couvercle d’origine.
+
+La visserie biseautée, les petites équerres et les panneaux adossés au mur libèrent assez de triangles pour les casques et leurs moufles. `workshop-walls` passe de 23 776 à 22 998 triangles sur 24 000. Le modèle conserve ses trois maillages et le pivot de l’aiguille. Le [contrôle du GLB](../web/scripts/check-scenery-motion.mjs) vérifie notamment le relief de chaque reflet, les paupières, la clé à remonter, l’antenne et les deux oreilles. Dans la vue pilote de référence, le garage garde ses 79 appels de rendu. La vue aérienne reste identique.
+
+```sh
+STUDIO_WIDTH=1220 node scripts/studio3d/inspect.mjs equipeStand lustreurs collectionGarage virageGarage
+```
+
+**Choix à deux sur le Web.** Le nom du bolide de J2 figure au-dessus du sélecteur, à côté de « Pilote J2 ». La description vocale contient déjà ce nom. Le [test du garage](../web/scripts/qualify-collection.mjs) parcourt les huit équipages en français et en anglais, y compris sur un écran de 560 × 320 pixels en paysage.
+
+**Projections des roues.** Pour les débris secs, [le rendu Web](../web/src/race-effects.js) mémorise le cap au lancement et écrit les trois axes directement dans le tampon des particules. Le [test de contact](../web/scripts/test-contact.mjs) compare chaque axe au calcul par quaternion de Three.js pendant que le bolide vire à cheval sur la nappe et la terre. Une comparaison locale sur les neuf parcours, deux niveaux de qualité et cinq cadences simulées a retrouvé les mêmes poses et couleurs sur 1 245 022 particules visibles. La cadence sur appareil reste à mesurer.
 
 ## Reproduire les exports
 
