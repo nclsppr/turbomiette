@@ -291,7 +291,12 @@ try {
   assert.equal(await page.locator('#panel-actions button:focus').textContent(),'Reprendre');
   await click('Reprendre');
   await page.locator('#pause').press('Space');
-  await click('Retour au garage');
+  await page.getByRole('button',{name:'Retour au garage',exact:true}).press('Enter');
+  await poll();
+  assert.ok(await page.locator('#go').evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return el===document.activeElement && box.top>=7 && box.bottom+7<=innerHeight;
+  }),'Start and its focus ring should be visible after leaving a duel');
   console.log('Duel · two identical drivers, independent keyboards, four touches, resize and overhead lock passed');
 
   await page.locator('#controls-1').selectOption('pad');
@@ -377,7 +382,19 @@ try {
     document.querySelector('#pause').click();
     return [pressed,document.querySelectorAll('.is-held').length];
   }),[['p2-left'],0],'only the local seat accepts a pulse, and pause clears it immediately');
-  await click('Retour au garage');
+  // Rotating while paused leaves just one action on the controller.
+  // Return without a click that could scroll the garage or move focus.
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Reprendre',exact:true}).waitFor({state:'hidden'});
+  await menu(1,0);
+  assert.ok(await page.locator('#duel').evaluate(el=>{
+    const option=el.closest('label').getBoundingClientRect();
+    const hint=document.getElementById(el.getAttribute('aria-describedby'))?.getBoundingClientRect();
+    return el===document.activeElement && el.checked && document.querySelector('#go').disabled &&
+      option.top>=0 && hint?.height>0 && hint.bottom<=innerHeight;
+  }),'Return focus to the duel checkbox and show the portrait warning');
+  await page.setViewportSize({width:640,height:390});
+  await page.waitForFunction(()=>!document.querySelector('#go').disabled);
   for (const mode of ['timeTrial','grandPrix']) {
     await chooseMode(page,mode);
     assert.ok(await page.locator('#duel').isDisabled());
