@@ -10,7 +10,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, compactPrimitives, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
+import { simplifyModel, compactPrimitives, shareTrackTextures, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -181,6 +181,7 @@ async function raceAssets(state, cameraMode, light, track, loader) {
         baked ? optional(baked) : null
       ]);
       compactPrimitives(simplified);
+      if (name==='track') shareTrackTextures(scene);
       if(complete) addFloorLight(scene,state.track,map,light);
       else map?.dispose();
       return scene;
