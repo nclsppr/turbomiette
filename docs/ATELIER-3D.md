@@ -1379,6 +1379,20 @@ STUDIO_WIDTH=1280 node scripts/studio3d/inspect.mjs patins flocons bonnetNeige t
 
 **Succès du profil Web.** Les flèches de la manette faisaient sauter la liste ouverte. Le [parcours des menus](../web/src/pad-menu.js) permet de la lire dans les deux sens, puis d’atteindre les réglages. Au clavier, Tab donne accès à la liste. Les huit récompenses précisent leur état aux lecteurs d’écran et passent sur une colonne en grand texte. Le [scénario de collection](../web/scripts/qualify-collection.mjs) couvre la navigation et les libellés à 200 %. Vérifications ciblées en français et en anglais sous Chromium et WebKit Linux avec manette simulée. À contrôler sur appareils Apple, notamment sur grand écran avec une manette physique.
 
+### Les huit volants des miniatures
+
+Les [volants vus de l’extérieur](../scripts/studio3d/steering.py) reprennent les couleurs et les emblèmes de la [vue pilote](../Sources/TurboMiette/CockpitGeometry.swift). La patte de Pampy accompagne Malia. Gigi tient un écrou, Lola une étoile, Papi un téléphone, Baron une couronne, Bob des bulles, Prune deux chevrons et Rita un éclair. Les bandes colorées suivent les poignées sous les pouces. Le rebord du tableau de bord de Papi est aminci pour dégager le téléphone. Les mains, sièges et pivots gardent leur place.
+
+Les huit équipages passent de 120 386 à 120 132 triangles au total, avec un maximum de 17 970 sur 18 000 pour Malia et Pampy. La taille totale augmente de 6 708 octets sur le Web et de 31 157 sur Apple. Sur 23 vues de référence, le nombre d’appels de rendu reste stable. Avec les anciens équipages, les 23 images sont identiques au pixel près. Deux exports Blender par modèle ont donné des fichiers identiques pour chaque format, validés par glTF Validator et OpenUSD. Le [test des volants](../web/scripts/test-race-camera.mjs) vérifie les poignées et mesure le relief des motifs et leurs creux dans les GLB aux mêmes points que dans les habitacles. Les mêmes sondes ont aussi été passées localement sur les maillages USDZ décodés avec OpenUSD.
+
+```sh
+STUDIO_WIDTH=800 node scripts/studio3d/inspect.mjs malia-volant gigi-volant lola-volant papi-volant baron-volant bob-volant prune-volant rita-volant
+```
+
+**Visibilité des décors Web.** La [recherche](../web/src/track-culling.js) commence par retester la dernière portion visible de chaque maillage fixe. Si elle est sortie du champ, la recherche reprend depuis le début. Le [test de visibilité](../web/scripts/test-track-culling.mjs) couvre ce changement de caméra. Sur 2 160 vues des neuf épreuves, les lectures des boîtes englobantes passent de 595 962 à 415 204, soit 30,3 % de moins. En comptant aussi le découpage des plages de triangles, elles passent de 1 025 400 à 844 642. Les 83 520 décisions et plages comparées concordent, ombres comprises. Ces mesures locales ne préjugent pas de la fréquence d’affichage sur appareil.
+
+**Réglages audio Web.** À 320 × 480 avec le texte à 200 %, le curseur recouvrait « Musique » sur 54 pixels. Dans le profil et en pause, les [réglages](../web/src/race-settings.css) passent le curseur sous le libellé et le pourcentage dès que la place manque. Le curseur dispose alors de 232 pixels au lieu de 65 dans ce cas. Le cadre bleu et la valeur sur fond jaune suivent la navigation. Le [test du profil](../web/scripts/qualify-collection.mjs) vérifie les dimensions et le défilement. Essais locaux en français et en anglais sous Chromium et WebKit Linux avec une manette simulée. Le rendu et la navigation sur appareils Apple, dont tvOS, restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

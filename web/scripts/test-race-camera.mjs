@@ -129,7 +129,7 @@ const badges = {
   gigi:  {trim:[[8,0],[-8,0],[0,9]], gaps:[[0,0],[8,8]]},
   prune: {trim:[[0,8],[0,-1],[8,3]], gaps:[[0,4],[0,-6]]},
   baron: {trim:[[0,7],[-5,-8],[5,-8]], gaps:[[-5,5],[0,-5.8]]},
-  malia: {trim:[[0,-5],[9,3],[-9,3],[-3,8],[3,8]], gaps:[[0,7],[5,4]]}
+  malia: {trim:[[0,-5],[-5,-8],[9,3],[-9,3],[-3,8],[3,8]], gaps:[[0,7],[5,4]]}
 };
 function checkBadge(scene, wheel, id) {
   const {trim, gaps} = badges[id];
@@ -148,8 +148,42 @@ function checkBadge(scene, wheel, id) {
   }
 }
 
+// The small wheel held by the 3D driver uses helmet widths, not metres.
+// Probe the packed mesh on the same pattern as the full-size cockpit.
+// Start inside the windshield so neither pillars nor glass can pass as trim.
+async function checkCrewBadge(id) {
+  const model = await asset('studio/' + id + '.glb');
+  const {scene} = await loader.parseAsync(new Uint8Array(model).buffer, '');
+  scene.updateMatrixWorld(true);
+  const height = {lola:.34, papi:.44, baron:.35, bob:.40, gigi:.38, malia:.35, prune:.39, rita:.38};
+  const center = new Vector3(id === 'papi' ? .88 : .83, height[id], 0);
+  const up = new Vector3(-.120,.275,0).normalize();
+  const right = new Vector3(0,0,-1);
+  const front = right.clone().cross(up);
+  const ray = new Raycaster();
+  const body = scene.getObjectByName('Body');
+  function depth(x,y) {
+    const start = center.clone().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(front,.09);
+    ray.set(start,front.clone().negate());
+    const [hit] = ray.intersectObject(body);
+    assert.ok(hit, id+' missing steering wheel at '+x+','+y);
+    return .09-hit.distance;
+  }
+  for (const [label,relief] of [['trim',.074],['gaps',.070]]) {
+    for (const [x,y] of badges[id][label]) {
+      const actual = depth(x*.0065,y*.0065);
+      assert.ok(Math.abs(actual-relief)<.001, id+' '+label+' at '+x+','+y+' depth '+actual);
+    }
+  }
+  for (const sign of [-1,1]) {
+    const grip = depth(sign*.30,0);
+    assert.ok(grip>.030 && grip<.085, id+' grip beside thumb');
+  }
+}
+
 const digits = ['bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg'];
 for (const [index, {id}] of engine.catalog.drivers.entries()) {
+  await checkCrewBadge(id);
   const bytes = await asset('models/cockpits/' + id + '.glb');
   const {scene} = await loader.parseAsync(new Uint8Array(bytes).buffer, '');
   const paint = new Map();
