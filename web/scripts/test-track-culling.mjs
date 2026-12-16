@@ -851,24 +851,22 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     camera.rotation.z=.001;
     step(0,false,false,null,camera);
     assert(!field.visible && checks>=budget,'fall back to testing the actual planes');
-    if(id==='christmas-garden') {
-      // Keep the X interval wide open. At this tilt all flake paths project
-      // between -3 and 27 on the vertical axis, even at their highest point.
-      const tilted=new T.OrthographicCamera(-40,40,40,30,.1,100);
-      tilted.position.set(0,20,5);
-      tilted.lookAt(0,0,0);
-      const south=tilted.clone();
-      south.top=-10;
-      south.bottom=-20;
-      south.updateProjectionMatrix();
-      const away=new CockpitCamera(72,1.6,.015,90);
-      away.position.set(14,2,-25); // Looks north with all snow behind it.
-      for(const cut of [tilted,south,away]) {
-        checks=0;
-        step(0,false,false,null,cut);
-        assert(!field.visible && !field.count);
-        assert.equal(checks,0,'discard whole snow paths before per-flake sphere tests');
-      }
+    // Keep X wide open. At this tilt the complete gusts and all snow
+    // paths project between -3 and 27, even at their highest point.
+    const tilted=new T.OrthographicCamera(-40,40,40,30,.1,100);
+    tilted.position.set(0,20,5);
+    tilted.lookAt(0,0,0);
+    const south=tilted.clone();
+    south.top=-10;
+    south.bottom=-20;
+    south.updateProjectionMatrix();
+    const away=new CockpitCamera(72,1.6,.015,90);
+    away.position.set(14,2,-25); // Looks north with all particles behind it.
+    for(const cut of [tilted,south,away]) {
+      checks=0;
+      step(0,false,false,null,cut);
+      assert(!field.visible && !field.count);
+      assert.equal(checks,0,'discard whole paths before sphere tests in '+id);
     }
   } finally {
     T.Plane.prototype.distanceToPoint=distance;
@@ -876,6 +874,56 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   camera.position.x=0;
   step(0,false,false,null,camera);
   assert(field.visible && field.count===budget,'recover the whole field on a paused cut');
+}
+
+// Sweep across all four gusts and through the cockpit's side planes.
+// Compare the packed draw against the unculled leaves, including rotation
+// and the windscreen fade. Allow for Float32 upload at each clipping edge.
+{
+  function forest() {
+    const root=new T.Group(), step=sceneryMotion(root,'forest-picnic',false);
+    root.updateMatrixWorld(true);
+    const [field]=root.children;
+    return {step,field,poses:field.geometry.attributes.poseOrigin.data.array};
+  }
+  const all=forest(), view=forest();
+  const top=new OverviewCamera(), pilot=new CockpitCamera(66,.64,.015,90);
+  pilot.coordinateSystem=T.WebGPUCoordinateSystem;
+  let shown=0, hidden=0;
+  for(let frame=0;frame<360;frame++) {
+    const inside=frame%60>=30, low=frame%80<40;
+    const dt=frame && frame%30===0 ? 0 : 1/30;
+    const x=14+10*Math.sin(frame*.04), z=-11+9*Math.cos(frame*.07);
+    const eye=inside ? [x,1.2,z] : null;
+    if(inside) {
+      pilot.position.fromArray(eye);
+      pilot.rotation.set(.12,frame*.16,.05);
+    } else top.follow({x,y:0,z,height:6},1.6,dt,false,false);
+    const camera=inside ? pilot : top;
+    all.step(dt,false,false,eye);
+    view.step(dt,false,low,eye,camera);
+    const frustum=volume(camera);
+    let packed=0;
+    for(let i=0;i<(low?12:24);i++) {
+      const leaf=all.poses.subarray(12*i,12*i+12);
+      sphere.center.fromArray(leaf,9);
+      const radius=.51*Math.hypot(leaf[0],leaf[1],leaf[2])+.001;
+      if(packed<view.field.count && leaf[9]===view.poses[12*packed+9]) {
+        sphere.radius=radius+.00001;
+        assert(frustum.intersectsSphere(sphere),'offscreen leaf');
+        assert.deepEqual(view.poses.subarray(12*packed,12*packed+12),leaf);
+        packed++;
+        shown++;
+      } else {
+        sphere.radius=radius-.00001;
+        assert(!frustum.intersectsSphere(sphere),'missing visible leaf');
+        hidden++;
+      }
+    }
+    assert.equal(view.field.count,packed);
+    assert.equal(view.field.visible,packed>0);
+  }
+  assert(shown>0 && hidden>0);
 }
 
 // The tilted camera can put high flakes and leaves right over a car at a
