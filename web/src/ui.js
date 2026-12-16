@@ -114,9 +114,12 @@ function closePanel() {
   if (panel.open) panel.close();
   if (modalKind === 'help' && duel.checked) updateDuel();
   modalKind = null;
-  if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
-  // Rotating a phone with the leaderboard open may hide its launcher.
-  if (focusTrigger===byId('online-board')) focusTrigger.scrollIntoView({block:'nearest'});
+  if (focusTrigger?.isConnected) {
+    focusTrigger.focus({preventScroll:true});
+    // After a rotation the garage can stack the two seats below the map.
+    if (garage.contains(focusTrigger)) focusTrigger.scrollIntoView({block:'nearest'});
+  }
+  focusTrigger=null;
 }
 byId('hearts').addEventListener('click', event => {
   const note = byId('dedication');

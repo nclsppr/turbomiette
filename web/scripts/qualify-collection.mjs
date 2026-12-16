@@ -792,7 +792,8 @@ try {
   assert.deepEqual(await page.locator(badges).allTextContents(),['J2','J1']);
   assert.equal(await driverButton('rita').getAttribute('aria-pressed'),'false');
   await checkCrew('#second-image','rita');
-  await page.locator('#crew-2').click();
+  await page.evaluate(()=>scrollTo(0,0));
+  await page.locator('#crew-2').press('Enter');
   const gallery=page.locator('.crew-gallery .drivers');
   await gallery.locator('[data-id=bob]').click();
   assert.equal(await gallery.locator('[aria-pressed=true]').getAttribute('data-id'),'bob');
@@ -803,7 +804,16 @@ try {
   assert.equal(await driverButton('malia').getAttribute('aria-pressed'),'true');
   assert.equal(await driverButton('bob').locator('.crew-seats').textContent(),'J2');
   await checkCrew('.crew-photo','bob');
+  // Narrowing the garage behind the gallery puts the second seat below the fold.
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.querySelector('#go').disabled);
   await page.locator('#panel-actions button').click();
+  assert.ok(await page.locator('#crew-2').evaluate(button=>{
+    const box=button.getBoundingClientRect();
+    return button===document.activeElement && box.top>=7 && box.bottom+7<=innerHeight;
+  }),'The second seat and its focus ring should be visible on return');
+  await page.setViewportSize({width:1366,height:850});
+  await page.waitForFunction(()=>!document.querySelector('#go').disabled);
   assert.equal(await page.inputValue('#second-driver'),'bob');
   await checkCrew('#second-image','bob');
   await checkCrew('#vehicle-image','malia');
