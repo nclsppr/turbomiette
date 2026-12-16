@@ -648,6 +648,11 @@ const lagoonViews = {
   couvee: {track:'sandbox-square',eye:[9.86,2.1,1.64],target:[15.27,0.52,6.94],fov:34},
 };
 const woodlandViews = {
+  sieste: {track:'forest-picnic',eye:[19.89,4.16,-23.5],target:[19.14,3.7,-27.51],fov:46},
+  loir: {track:'forest-picnic',eye:[19.48,4.66,-24.44],target:[19.17,4.31,-27.41],fov:37},
+  reve: {track:'forest-picnic',eye:[19.38,4.19,-24.87],target:[18.98,4.22,-27.18],fov:40},
+  panacheDuLoir: {track:'forest-picnic',eye:[21.62,5.05,-25.75],target:[19.45,4.23,-27.41],fov:37},
+  depuisLaPiste: {track:'forest-picnic',eye:[25.22,.64,-15.42],target:[19.14,4.21,-27.5],fov:24},
   motsDoux: {track:'forest-picnic',eye:[14.33,3.54,-21.29],target:[13.3,3.07,-25.33],fov:38},
   herisson: {track:'forest-picnic',eye:[13.16,3.42,-21.92],target:[13.3,3.04,-25.4],fov:42},
   piquants: {track:'forest-picnic',eye:[16.17,3.46,-23.54],target:[13.3,3.03,-25.46],fov:38},

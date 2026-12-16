@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
+import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps'];
 const cups=['houseCup','promenadeCup','season'];
@@ -139,6 +140,28 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await card('promenadeCup').tap();
     await garage();
     assert.deepEqual(await state(),{mode:'promenadeCup',saved:'promenadeCup',duel:true,courses:routes.promenadeCup});
+    // Going back via Modes > Cups should restore the same duel as the map shortcut.
+    await page.selectOption('#second-driver','rita');
+    await chooseMode(page,'special');
+    assert.ok(await page.isDisabled('#duel'));
+    await page.locator('#drivers [data-id=malia]').press('Enter');
+    await chooseMode(page,'promenadeCup');
+    assert.ok(await page.isChecked('#duel'));
+    assert.equal(await page.inputValue('#second-driver'),'rita');
+    assert.equal(await page.textContent('#drivers [data-id=malia] .crew-seats'),'J1');
+    assert.equal(await page.textContent('#drivers [data-id=rita] .crew-seats'),'J2');
+    assert.match(await page.locator('.track-caption').ariaSnapshot(),/À deux sur cet écran/);
+    await chooseMode(page,'special');
+    await chooseMode(page,'houseCup');
+    assert.ok(!await page.isChecked('#duel'),'another cup must not inherit the old duel');
+    await chooseMode(page,'promenadeCup');
+    assert.ok(!await page.isChecked('#duel'),'the former duel has expired');
+    await page.check('#duel');
+    await page.uncheck('#duel');
+    await chooseMode(page,'special');
+    await chooseMode(page,'promenadeCup');
+    assert.ok(!await page.isChecked('#duel'),'respect the explicit switch to solo');
+    await page.check('#duel');
     await page.addStyleTag({content:'html {font-size:200%}'});
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');

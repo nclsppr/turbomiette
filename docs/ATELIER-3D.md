@@ -1559,6 +1559,20 @@ Seul l’équipage choisi est téléchargé à l’ouverture, entre 18 286 et 19
 
 La [collection](../Sources/TurboMiette/SeasonCollection.swift) conserve les commandes et les 200 points du présentoir. Sur iOS et macOS, sa scène RealityKit se construit à la première apparition dans la zone visible, puis reste disponible pendant la visite. Sur tvOS, le chargement immédiat préserve la navigation par le focus. Le rôle de cette charge dans le délai du simulateur reste à confirmer avec Xcode.
 
+## Le loir de la clairière
+
+Dans **Miettes en sous-bois**, regardez à droite avant la porte 2 en vue pilote. Dans **Le grand détour**, regardez au-dessus des deux glands en passant la porte 1. Le [loir](../scripts/studio3d/dormouse.py) s’est endormi en serrant une étoile contre lui. Elle reprend le motif du livre de la chouette et le cœur de la lettre du hérisson.
+
+Les chênes du second rang gardent leur écorce peinte. Leurs racines, les nervures en relief et une partie du feuillage à l’arrière ont laissé la place au loir. Le bosquet passe de 23 753 à 23 671 triangles sur 23 809, avec trois maillages et les deux mêmes pivots. Les [contrôles du modèle compressé](../web/scripts/check-scenery-motion.mjs) vérifient les appuis du menton et du ventre, le relief du museau, des pattes et du cœur ainsi que la courbure de la queue.
+
+```sh
+STUDIO_WIDTH=1100 node scripts/studio3d/inspect.mjs sieste loir reve panacheDuLoir depuisLaPiste bois
+```
+
+Sur le Web, les [feuilles](../web/src/scenery-motion.js) écrivent leurs trois axes directement dans le tampon de rendu. Le [test de visibilité](../web/scripts/test-track-culling.mjs) compare les 6 240 poses de 360 images à la rotation YZX de Three.js, y compris pendant les pauses et les changements de caméra. Sur les vues de référence, les deux parcours gardent le même nombre d’appels de rendu et les vues aériennes sont identiques. Ces mesures ne donnent pas la cadence sur appareil.
+
+**Retour en duel.** Après une spéciale en solo, le menu Modes → Coupes rétablit le deuxième joueur au retour dans la même coupe, comme le raccourci Ma coupe. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie aussi le changement de pilote, le choix d’une autre coupe et la désactivation volontaire du duel.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

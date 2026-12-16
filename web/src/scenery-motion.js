@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { attribute, positionLocal } from 'three/tsl';
-import { flakeGeometry, particleBatch, writePose } from './particle-geometry.js';
+import { flakeGeometry, particleBatch } from './particle-geometry.js';
 
 // Rigid pivots are authored in the Blender sets. Three and RealityKit both
 // interpret them in Y-up local space. The bearings follow the two tilted pins.
@@ -49,6 +49,24 @@ function leafGeometry() {
     0x824119,0x824119,0xa95718];
   shape.setAttribute('color',new T.Float32BufferAttribute(colours.flatMap(c=>new T.Color(c).toArray()),3));
   return shape;
+}
+
+// The leaves always roll in YZX order at a uniform scale. Write the
+// three scaled basis vectors directly into the draw, skipping a temporary
+// Euler, 4x4 matrix and scale vector for each visible leaf.
+function writeLeafPose(poses,index,point,size,x,y,z) {
+  const cx=cos(x), sx=sin(x), cy=cos(y), sy=sin(y), cz=cos(z), sz=sin(z);
+  const i=12*index;
+  poses[i]=cy*cz*size;
+  poses[i+1]=sz*size;
+  poses[i+2]=-sy*cz*size;
+  poses[i+3]=(sx*sy-cx*cy*sz)*size;
+  poses[i+4]=cx*cz*size;
+  poses[i+5]=(cx*sy*sz+sx*cy)*size;
+  poses[i+6]=(sx*cy*sz+cx*sy)*size;
+  poses[i+7]=-sx*cz*size;
+  poses[i+8]=(cx*cy-sx*sy*sz)*size;
+  poses[i+9]=point.x; poses[i+10]=point.y; poses[i+11]=point.z;
 }
 
 function snowField(capacity,options) {
@@ -125,7 +143,7 @@ function makeWeather(track,winter) {
     }
     return false;
   }
-  const depth=[4.5,9,13.5,17.4], spin=new T.Euler(), matrix=new T.Matrix4(), scale=new T.Vector3();
+  const depth=[4.5,9,13.5,17.4];
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
   let lastView=null, lastLimit=0, sampled=-1, fading=false;
   return (time,eye,low,camera,racers)=>{
@@ -246,8 +264,7 @@ function makeWeather(track,winter) {
         buffer.setXYZW(count,point.x,point.y,point.z,size);
       } else {
         const phase=phaseStep*i;
-        spin.set(4*t+phase,.45*sway,.34*cos(3*t+phase),'YZX');
-        writePose(buffer,count,point,matrix.makeRotationFromEuler(spin),scale.setScalar(size));
+        writeLeafPose(buffer.array,count,point,size,4*t+phase,.45*sway,.34*cos(3*t+phase));
       }
       count++;
     }

@@ -240,6 +240,20 @@ function checkLibrary(root,owl,update) {
   });
   assert(draws===3 && triangles<=23809,'oak grove mesh budget');
   const up=down.clone().negate(), front=(x,h)=>first(1663+x,243+h,2900);
+  // On the opposite oak, cast from inside the wood and inside the plush.
+  // The two surfaces must overlap slightly at the chin and at the belly.
+  for(const [x,z] of [[2330,3450],[2418,3472]]) {
+    const underside=first(x,430,z,up), branch=first(x,500,z,down);
+    assert(underside>460 && branch>underside && branch-underside<20,'dormouse resting on the branch');
+  }
+  const heart=first(2424,501,3200);
+  for(const side of [-1,1]) {
+    const cushion=first(2424+side*20,501,3200), paw=first(2424+side*35,493,3200);
+    assert(heart<3363 && heart+7<cushion && paw+7<cushion && cushion<3373,
+      'felt heart and both paws stand out from the star');
+  }
+  assert(first(2348,524,3200)+6<first(2318,523,3200),'dormouse nose above the cheek');
+  assert(first(2480,597,3200)<3410,'brush curls over the back');
   const seal=front(0,44), flap=front(0,64), nose=front(0,138);
   assert(seal<flap-1 && flap<3109,'wax heart stands proud of the folded letter');
   for(const side of [-1,1]) {

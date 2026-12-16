@@ -366,7 +366,6 @@ function visitSpecials() {
 switchTracks.addEventListener('click', () => {
   if (isSeasonal(byId('mode').value)) {
     byId('mode').value = previousRace?.mode ?? 'championship';
-    duel.checked = previousRace?.duel ?? false;
   } else {
     visitSpecials();
   }
@@ -959,6 +958,9 @@ byId('help').onclick=()=>{
 byId('mode').addEventListener('change', () => {
   clearStageLink();
   const returning = byId('mode').value === previousRace?.mode;
+  // The mode picker and the map shortcut both return from a solo special.
+  // Restore the second seat only for the event we left, keeping any new pilot.
+  if (returning) duel.checked = previousRace.duel;
   changeMode(returning ? previousRace.track : undefined);
 });
 const savedMode = pref('mode',modeTrigger.value);
