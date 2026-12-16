@@ -1068,6 +1068,36 @@ for(const drift of [0,.8]) {
   assert.deepEqual(economy(false),[],'discarded particles never return');
 }
 
+// A burst on landing writes both sides of the axle. Label each burst by
+// its launch X and check the *draw order* as the pool fills and wraps.
+{
+  const world=new Scene(), racer={...p,speed:0,boosting:false,drift:0,heading:0,
+    pitch:0,bank:0,rearLeftSurface:'snow',rearRightSurface:'snow'};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,false);
+  const trail=world.getObjectByName('Tire debris');
+  function land(n,low=false) {
+    racer.x=n*100;
+    for(const height of [.1,0]) {
+      racer.jumpHeight=height;
+      step(sample,{},.001,640,false,false,low);
+    }
+  }
+  function bursts() {
+    return Array.from({length:trail.count},(_,i)=>Math.round(originAt(trail,i).x));
+  }
+  for(let n=1;n<=16;n++)land(n);
+  assert.deepEqual(bursts(),[16,2,3,4,5,6,7,8,9,10,11,12,13,14,15].flatMap(n=>[n,n,n,n]));
+  // The cursor is back inside the occupied slots when quality rises.
+  // Overwriting one must never insert a second copy of its particles.
+  land(17,true);
+  land(18);
+  assert.deepEqual(bursts(),[16,16,16,16,17,17,18,18,18,18,13,13,14,14,14,14,15,15,15,15]);
+  step(sample,{},.001,640,false,true,false);
+  assert.deepEqual(bursts(),[]);
+  land(19);
+  assert.deepEqual(bursts(),[19,19,19,19]);
+}
+
 // A long frame ends with a newly sampled car pose. The new puff should
 // still be visible even if the previous frame lasted longer than its life.
 {
