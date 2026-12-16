@@ -415,6 +415,17 @@ for (const [track,probes,inks] of [
 }
 console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 60 and 120 Hz OK');
 
+// Decode the same edge and endpoint as the instanced tread vertex shader.
+function treadCorner(mesh,stamp,vertex) {
+  const {position,treadNear,treadFar}=mesh.geometry.attributes;
+  const edge=position.getZ(vertex)>0?treadFar:treadNear;
+  const right=position.getX(vertex)>0;
+  return new Vector3(right?edge.getZ(stamp):edge.getX(stamp),position.getY(vertex),
+                     right?edge.getW(stamp):edge.getY(stamp));
+}
+function treadCenter(mesh,stamp) {
+  return treadCorner(mesh,stamp,0).lerp(treadCorner(mesh,stamp,2),.5);
+}
 // A low, fixed-frequency display and a high-refresh panel should leave the
 // same marks on the ground. Read the submitted vertices, not a trail counter.
 {
@@ -425,22 +436,31 @@ console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 
     drivers.forEach((id,i)=>Object.assign(state.racers[i],{driverID:id,id:id+(i?'-p2':'')}));
     const scene=new Scene(),step=makeTirePrints(scene,state);
     const mesh=scene.getObjectByName('Tire prints'), {geometry}=mesh;
-    const {position,color}=geometry.attributes;
-    const stamp=i=>[position.getX(i*4)+position.getX(i*4+2),position.getZ(i*4)+position.getZ(i*4+2)]
-      .map(x=>Math.round(x*5000)/10000);
-    const read=()=>Array.from({length:geometry.drawRange.count/6},(_,i)=>[...stamp(i),color.getW(i*4)]);
+    const {treadNear,treadFar,treadStyle,uv}=geometry.attributes, position=treadNear.data;
+    const read=()=>Array.from({length:mesh.count},(_,i)=>{
+      const {x,z}=treadCenter(mesh,i);
+      return [Math.round(x*10000)/10000,Math.round(z*10000)/10000,treadStyle.getW(i)];
+    });
     step(state,1/60,false,false);
     assert.equal(mesh.visible,false);
-    assert.equal(geometry.index.count,48*6);
+    assert.equal(mesh.count,0);
+    assert.equal(geometry.index.count,6);
+    assert.equal(treadFar.data,position);
+    assert(position.isInstancedInterleavedBuffer && treadStyle.isInstancedBufferAttribute);
+    assert.equal(position.array.byteLength,48*32);
+    assert.equal(treadStyle.array.byteLength,48*4);
+    assert.equal(uv.count,4);
+    assert(mesh.material.positionNode && mesh.material.opacityNode);
     assert.equal(mesh.material.map.image.data.byteLength,64*32*4);
     return {state,step,read,mesh,position};
   }
   // Read the raised blocks in UV space. Viewed from below, the centre of
   // a road V trails the shoulders. On the brick car the two rows alternate.
   function profile(mesh,stamp) {
-    const {uv}=mesh.geometry.attributes, v=stamp*4;
+    const {uv,treadStyle}=mesh.geometry.attributes;
     const {width,data}=mesh.material.map.image;
-    const left=uv.getX(v)*width, span=uv.getX(v+1)*width-left;
+    const span=uv.getX(1)*width;
+    const left=mesh.material.colorNode?treadStyle.getX(stamp)*width/2:0;
     const row=j=>{
       let total=0, moment=0;
       for(let i=span/2;i<span;i++) {
@@ -470,49 +490,74 @@ console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 
     const [one,two]=state.racers;
     one.x+=25; two.x+=25;
     step(state,.05,false,false);
-    const {uv}=mesh.geometry.attributes;
+    const {uv,treadStyle}=mesh.geometry.attributes;
     const styles=()=>read().map((_,i)=>profile(mesh,i));
     assert.deepEqual(styles(),[drivers[0],drivers[0],drivers[1],drivers[1]]);
-    const version=uv.version;
-    uv.clearUpdateRanges();
+    assert.equal(!!mesh.material.colorNode,drivers[0]!==drivers[1]);
+    treadStyle.clearUpdateRanges();
     step(state,.1,false,false);
-    assert.equal(uv.version,version,'no UV upload during fading');
     one.rearRightSurface=one.rearLeftSurface='ice';
     two.x+=25;
     step(state,.1,false,false);
     step(state,1.5,false,false);
     assert.deepEqual(styles(),[drivers[1],drivers[1]],'second trail repacked into first two slots');
-    if(drivers[0]!==drivers[1])assert.deepEqual(uv.updateRanges,[{start:0,count:16}]);
-    else assert.equal(uv.version,0,'identical tyres share the full texture');
+    assert.equal(uv.version,0,'repacking the second trail never uploads UVs');
+    assert.deepEqual(treadStyle.updateRanges,[{start:0,count:24}],'one merged style range for six prints');
+  }
+  // Check every corner of an isolated impression, then reuse the only live
+  // slot for a different tire. Both stamps start opaque, so only the atlas
+  // selector can trigger the second style upload.
+  {
+    const {mesh,state,step}=fixture(true,['malia','gigi']);
+    const [one,two]=state.racers, {treadStyle}=mesh.geometry.attributes;
+    one.rearRightSurface=two.rearRightSurface='ice';
+    one.x+=25;
+    step(state,.03,false,false);
+    assert.equal(mesh.count,1);
+    const corners=[[5.96,-4.193],[6.13,-4.193],[6.13,-4.103],[5.96,-4.103]];
+    corners.forEach(([x,z],vertex)=>{
+      assert.deepEqual(treadCorner(mesh,0,vertex).toArray(),[x,.004,z].map(Math.fround));
+    });
+    assert.equal(profile(mesh,0),'malia');
+    assert.equal(treadStyle.getW(0),1);
+    treadStyle.clearUpdateRanges();
+    step(state,.03,true,false);
+    step(state,.03,false,false);
+    two.x+=25;
+    step(state,.03,false,false);
+    assert.equal(mesh.count,1);
+    assert.equal(profile(mesh,0),'gigi');
+    assert.equal(treadStyle.getW(0),1);
+    assert.deepEqual(treadStyle.updateRanges,[{start:0,count:4}]);
   }
   // Two fresh prints are fully opaque. Fading in place must only touch
   // colours, and the first dirtied range must survive a deferred draw.
   {
     const {state,step,mesh,position,read}=fixture();
-    const {color}=mesh.geometry.attributes;
+    const {treadStyle:color}=mesh.geometry.attributes;
     const tire=state.racers[0];
     tire.x+=25;
     step(state,.03,false,false);
-    assert.deepEqual(position.updateRanges,[{start:0,count:24}]);
+    assert.deepEqual(position.updateRanges,[{start:0,count:16}]);
     assert.equal(color.version,0);
     const initial=read(), version=position.version;
     position.clearUpdateRanges();
     step(state,.1,false,false);
     assert.equal(position.version,version);
-    assert.deepEqual(color.updateRanges,[{start:0,count:32}]);
+    assert.deepEqual(color.updateRanges,[{start:0,count:8}]);
     assert(read()[0][2]<initial[0][2]);
     // The left wheel stops printing. Keep its last mark until expiry,
     // then move the right trail into the vacated slot.
     tire.rearLeftSurface='ice';
     tire.x+=25;
     step(state,.1,false,false);
-    assert.deepEqual(position.updateRanges,[{start:12,count:24}]);
-    assert.deepEqual(color.updateRanges,[{start:0,count:48}]);
+    assert.deepEqual(position.updateRanges,[{start:8,count:16}]);
+    assert.deepEqual(color.updateRanges,[{start:0,count:12}]);
     const right=read()[1];
     step(state,1.5,false,false);
     assert.equal(read().length,1);
     assert.deepEqual(read()[0].slice(0,2),right.slice(0,2));
-    assert.deepEqual(position.updateRanges,[{start:0,count:36}],'unsubmitted right trail plus new slot');
+    assert.deepEqual(position.updateRanges,[{start:0,count:24}],'unsubmitted right trail plus new slot');
   }
   // Fill both trails, then let only the left wheel lose contact. Existing
   // marks must age just like the right track, even on resuming the trail.
@@ -552,10 +597,13 @@ console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 
     assert.ok(stamps[0][2]>stamps[14][2] && stamps[14][2]>0);
     reference??=stamps;
     assert.deepEqual(stamps,reference,'tread pitch and fade at '+hz+' Hz');
-    assert.equal(mesh.geometry.attributes.position,position);
-    assert(Math.abs(position.getY(0)-.004)<1e-6);
+    assert.equal(mesh.geometry.attributes.treadNear.data,position);
+    assert(Math.abs(treadCorner(mesh,0,0).y-.004)<1e-6);
     const ray=new Raycaster(new Vector3(8.845,1,-4.148),new Vector3(0,-1,0));
-    assert.ok(ray.intersectObject(mesh).length,'printed face points up');
+    // Raycaster only sees the template quad, so intersect the submitted triangles.
+    const vertices=Array.from(mesh.geometry.index.array,v=>treadCorner(mesh,0,v));
+    assert([0,3].some(i=>ray.ray.intersectTriangle(vertices[i],vertices[i+1],vertices[i+2],true,new Vector3())),
+      'printed face points up');
     state.paused=true;
     step(state,1,false,false);
     assert.deepEqual(read(),stamps);
@@ -623,13 +671,12 @@ for(const course of [...outdoor,...engine.catalog.season.stages]) {
   for(let i=0;i<280;i++) {
     const state=engine.step(.1,{},1.6,false,true);
     draw(state);
-    const n=mesh.geometry.drawRange.count/6;
+    const n=mesh.count;
     peak=Math.max(peak,n);
     if(n)printed++;
     assert.equal(mesh.visible,n>0);
-    const pos=mesh.geometry.attributes.position;
-    for(let j=0;j<4*n;j+=4) {
-      const x=(pos.getX(j)+pos.getX(j+2))/2, north=-(pos.getZ(j)+pos.getZ(j+2))/2;
+    for(let j=0;j<n;j++) {
+      const {x,z}=treadCenter(mesh,j), north=-z;
       function onDeck(cx,cy,w,h) { return Math.abs(x-cx*8)<w*4 && Math.abs(north-cy*8)<h*4; }
       if(track==='sandbox-square')assert(!onDeck(1.55,1.99,.84,.36),'sand on plank');
       if(track==='forest-picnic') {

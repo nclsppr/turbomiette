@@ -355,6 +355,36 @@ try {
     const dialog=el.closest('dialog').getBoundingClientRect(), control=el.getBoundingClientRect();
     return control.top>=dialog.top+8 && control.bottom<=dialog.bottom-8;
   }),'the gamepad outline must fit inside the help dialog with large text');
+  // On a short screen, going straight to Lola's lesson skips the advice
+  // between the key editor and the actions. Read it in both directions.
+  await pressPad(12);
+  await padFocus('.control-guide');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('.bindings summary:focus').count(),1);
+  const tips=page.getByRole('region',{name:'Comment jouer'});
+  const adviceView=()=>tips.evaluate(el=>{
+    const panel=el.closest('dialog'), box=panel.getBoundingClientRect(), text=el.getBoundingClientRect();
+    return {focused:el===document.activeElement && getComputedStyle(el).outlineStyle!=='none',
+      top:text.top-box.top,bottom:box.bottom-text.bottom,scroll:panel.scrollTop,height:panel.clientHeight};
+  });
+  await pressPad(13);
+  let view=await adviceView();
+  assert.ok(view.focused && view.top>=8 && view.bottom<0,'start at the first tip');
+  while(view.bottom<0){
+    const prior=view;
+    await pressPad(13);
+    view=await adviceView();
+    assert.ok(view.focused && view.scroll>prior.scroll && view.scroll-prior.scroll<view.height,
+      'each press reveals more advice without skipping any lines');
+  }
+  assert.ok(view.bottom>=8,'last tip and outline fit');
+  await pressPad(13);
+  await padFocus('#panel-actions .primary');
+  await pressPad(12);
+  view=await adviceView();
+  assert.ok(view.focused && view.bottom>=8,'return at the last tip');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('.bindings summary:focus').count(),1);
   await pressPad(1);
   await largeText.evaluate(el=>el.remove());
   await padFocus('#help');

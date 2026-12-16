@@ -39,7 +39,7 @@ function checkClearance(scene,id) {
 // Check the decoded models in millimetres, after meshopt quantisation.
 // The WebGL convention is X east, Y up, Z south. Use the same footprints
 // as the source script, with 0.05 mm of tolerance for compression.
-function checkSandToys(points) {
+function checkSandToys(scene,points) {
   const castle=[],pail=[],rake=[],pier=[];
   const deck=x=>45*(1-Math.abs(x-100)/420);
   for (const p of points) {
@@ -82,6 +82,27 @@ function checkSandToys(points) {
   assert.ok(pail.some(p=>p.y>340 && p.z>45 && p.x<0),'whale spout');
   assert.ok(pail.some(p=>p.y>313 && p.x>87 && p.z>0),'tail fluke');
   assert.ok(rake.some(p=>p.y>34 && Math.abs(p.x-796)<4 && p.z<430),'fish bubbles');
+
+  // Probe the visible relief on the packaged turtle, not hidden vertices
+  // inside the wooden grip. Its nose points west towards the pail.
+  const ray=new T.Raycaster();
+  function top(x,offset) {
+    ray.set(new T.Vector3(x,40,460+offset).multiplyScalar(.001),new T.Vector3(0,-1,0));
+    return 40-ray.intersectObject(scene,true)[0]?.distance*1000;
+  }
+  function face(y,offset) {
+    ray.set(new T.Vector3(450,y,460+offset).multiplyScalar(.001),new T.Vector3(1,0,0));
+    return 450+ray.intersectObject(scene,true)[0]?.distance*1000;
+  }
+  assert.ok(top(540,0)>35.5 && top(549,0)<35,'heart above the shell');
+  assert.ok(face(20.4,0)<470.7,'raised smile');
+  for(const sign of [-1,1]) {
+    assert.ok(face(27,sign*11)<face(27,sign*8),'raised eye');
+    for(const x of [511,569]) {
+      assert.ok(top(x,sign*36)>8,'paddle');
+    }
+    assert.ok(Number.isNaN(top(540,sign*36)),'clear gap between paddles');
+  }
 }
 
 // Coordinates are relative to the fir, in millimetres. The six hangers
@@ -313,7 +334,7 @@ function checkOutdoorMiniature(scene,id) {
   }
   if (id==='sandbox.glb') {
     assert.ok(faces<=23664 && draws<=2,id+' previous mesh budget');
-    return checkSandToys(points);
+    return checkSandToys(scene,points);
   }
   assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
   const extent=basket ? new T.Box3(new T.Vector3(-265,-.05,-185),new T.Vector3(265,451,185))
