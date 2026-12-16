@@ -86,12 +86,16 @@ function clusteredBounds(node, world, box) {
 // Meshopt usually puts neighbours together. Try the plane that excluded
 // the preceding box first. Swap its index with zero locally so every plane
 // still gets checked and each camera and shadow pass starts fresh.
-function firstVisible(view,spans) {
+function firstVisible(view,spans,hint) {
   if (view.intersectsBox!==Frustum.prototype.intersectsBox) {
     for (const span of spans) if (view.intersectsBox(span.box)) return span;
     return;
   }
+  // For a visibility query any span will do. Start with the one seen
+  // last time, then reuse the rejecting plane if the camera moved away.
+  // Ordered draw trimming passes no hint and always starts at zero.
   let i=0, previous=0;
+  let span=hint ?? spans[i++];
   for (let j=0;j<6;j++) {
     const index=j===0 ? previous : j===previous ? 0 : j;
     const {normal,constant}=view.planes[index];
@@ -99,17 +103,18 @@ function firstVisible(view,spans) {
     // A single plane often excludes a whole run of adjacent spans.
     // Reuse its coefficients until a box touches or crosses that plane.
     for (;;) {
-      const {min,max}=spans[i].box;
+      const {min,max}=span.box;
       // Same farthest corner and strict comparison as Frustum.intersectsBox.
       const distance=x*(x>0 ? max.x : min.x)+y*(y>0 ? max.y : min.y)+z*(z>0 ? max.z : min.z)+constant;
       if (!(distance<0)) break;
-      if (++i===spans.length) return;
+      if (i===spans.length) return;
+      span=spans[i++];
       // This becomes the first plane tested for the next span.
       previous=index;
       j=0;
     }
   }
-  return spans[i];
+  return span;
 }
 
 // Clip the two ends of one continuous index range. Meshopt groups nearby
@@ -242,13 +247,18 @@ export function tightenTrackBounds(track, fixed=false) {
       } else if (clusters && free && !node.geometry.groups.length && owners.get(node.geometry)===1) {
         clipTriangles(node,clusters,current,viewFor);
       }
+      let hint;
       node.intersectsFrustum = frustum => {
         // If a prop ever moves, retain Three's usual visibility decision.
         if (!current() || (clusters && !clusters.valid())) {
           return frustum.intersectsObject(node);
         }
         if (!(sphere ? frustum.intersectsSphere(sphere) : frustum.intersectsObject(node))) return false;
-        if (clusters) return frustum.intersectsBox(boxes[0]) && !!firstVisible(frustum,clusters.spans);
+        if (clusters) {
+          if (!frustum.intersectsBox(boxes[0])) return false;
+          hint=firstVisible(frustum,clusters.spans,hint);
+          return !!hint;
+        }
         for (const box of boxes) if (frustum.intersectsBox(box)) return true;
         return false;
       };
