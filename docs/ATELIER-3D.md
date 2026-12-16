@@ -6,7 +6,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
-| Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
+| Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Abeilles près de la tartine et le pot de miel. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
@@ -23,7 +23,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 
 | Circuit | Ensembles Blender | Repères depuis le volant |
 | --- | --- | --- |
-| Tartines en cavale | `kitchen-walls` | Vaisselier, bocaux, basilic, ustensiles et affiche de la tartine |
+| Tartines en cavale | `kitchen-walls` | Vaisselier, pot de miel à bouton en forme d’abeille, bocaux, basilic, ustensiles et affiche de la tartine |
 | Chambre | `bedroom-walls` | Frise de collines, affiche de baleine, sac lapin, toise girafe et mobile |
 | Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et bidons sur tablette |
 | Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
@@ -1490,6 +1490,20 @@ STUDIO_WIDTH=1120 node scripts/studio3d/inspect.mjs faon boisDuFaon facade belve
 **Neige Web.** Le [calcul de visibilité](../web/src/scenery-motion.js) écarte les trajectoires entièrement hors champ, en tenant compte du vent et de toute la hauteur de chute. Sur 54 000 images simulées, les 1 061 556 positions visibles sont identiques à l’octet près. Les tests de plans passent de 10 584 900 à 8 140 278. Ces mesures sous Node ne donnent pas la cadence sur appareil.
 
 **Garage Web.** Le [choix du mode](../web/src/mode-menu.js) regroupe les huit épreuves derrière six entrées. Seule l’entrée **Coupes** ouvre les trois itinéraires illustrés. L’ordre des images vient du catalogue de course. Le [test de navigation](../web/scripts/qualify-mode-menu.mjs) vérifie les neuf images, le retour sans perdre le duel, le clavier, le tactile et une manette simulée. Le [chargement différé](../web/scripts/qualify-garage-loading.mjs) couvre aussi l’arrivée des illustrations pendant le choix. La [galerie des équipages](../web/scripts/qualify-showroom.mjs) agrandit le nom du bolide et les notes avec le texte et sépare les commandes de rotation sur les petits écrans. Vérifier sur téléphone et à la manette physique.
+
+### Du pot de miel à l’assiette
+
+**Tartines en cavale.** Le médaillon du pot de miel a inspiré une [abeille en relief](../scripts/studio3d/sweet_bee.py) qui sert de poignée. Une seconde abeille, en pâte d’amande, replie ses ailes près de la tartine. Son envergure mesure 29,5 mm contre 118 mm sur le pot. Les [40 sondes des deux GLB](../web/scripts/check-sugar-bee.mjs) contrôlent entre autres les bandes, les yeux, les deux paires d’ailes et les antennes. Les deux exports Blender donnent des fichiers identiques par format. OpenUSD confirme les 556 triangles de chaque abeille dans les USDZ.
+
+Le vaisselier atteint 23 993 triangles sur 24 000 et l’assiette 8 834 sur 9 000. Les deux modèles et les ombres ajoutent 6 460 octets au circuit Web, qui totalise 4 148 776 octets. Sur 23 vues WebGL 2 logicielles comparées à `f5290ff`, seule la vue pilote de la cuisine change, sans appel de rendu en plus.
+
+```sh
+STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs cuisineVaisselle cuisineRuche abeilleMiel tartine abeilleSucre
+```
+
+**Garage Web.** Dans le [choix du mode et des coupes](../web/src/mode-menu.js), Haut et Bas rejoignent le bouton d’en-tête en bout de colonne. La flèche inverse revient dans la même colonne. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) couvre ces trajets au clavier et à la manette simulée. À 320 pixels de large avec le texte à 200 %, le retour « Modes de jeu » tient sur deux lignes et le titre « Choisis ta coupe » garde ses mots entiers. Vérifié sous Chromium et WebKit Linux.
+
+**Dérapages Web.** Les [huit étincelles](../web/src/drift-effect.js) partagent quatre rotations. Le [test des effets](../web/scripts/test-contact.mjs) reconstruit les deux côtés séparément et compare chaque valeur envoyée au GPU. Sur les six circuits en solo et en duel et les trois spéciales, de 4 à 144 Hz, les 493 920 poses visibles et leurs couleurs restent identiques à l’octet près à celles de `f5290ff`. Ce contrôle local ne mesure pas la fluidité sur appareil.
 
 ## Reproduire les exports
 

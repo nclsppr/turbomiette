@@ -12,6 +12,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from meringue import chick
+from sweet_bee import bee
 from outdoor_mesh import Set, X, Y, Z, angles, axis_frame, ring
 
 crust = 0xA74711
@@ -278,6 +279,7 @@ def tartine():
     porcelain(dish)
     crumbs(dish, 24)
     chick(dish, 71, -18, -1.19, True)
+    bee(dish, Vector((-68, -31, 0)), polar(-1.04), .25, sugar=True)
     save(dish)
 
 

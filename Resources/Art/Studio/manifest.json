@@ -165,14 +165,14 @@
     "triangles": 23321
   },
   "kitchen-walls.glb": {
-    "web": "0032053630f19e5a2ea9afd4f8654d65e6d383fdc128ace16cd4757d90ec5423",
-    "apple": "1ff0a189540e11d210d433f4cfcd817622233acccdcb5098f9a4c7495cc5e64d",
+    "web": "260f103029911acbb12bd4772ecccc07c54f2197ccca0d69e0ae814fa8a576c7",
+    "apple": "f3dfe4d4ed3488df554526052ec4d72ff48c555681d59024f85a741807834b51",
     "pivots": [
       "Body",
       "LivePendulum",
       "LiveTowel"
     ],
-    "triangles": 23437
+    "triangles": 23993
   },
   "lola.glb": {
     "web": "d0dda8101eaa792071bf767490e9f8892ccf81c52cdd8c3204ae0435384f3fae",
@@ -380,12 +380,12 @@
     "triangles": 13684
   },
   "tartine.glb": {
-    "web": "eb9c27a5dead5cf71f1262d3b7abc18a1229fcce7fd3b9c4450ad464b06df94c",
-    "apple": "8a7f962da6e2f3a605d121dcbe2e2817d1875780d580e86915e297880c50a9d6",
+    "web": "5d30335569788f1a336a16778949e76073fb927881cfc8002c677e91e6cb12ee",
+    "apple": "3c36048e59a7160fe56434dcdd9fd868b26796f1ee177c3698d9176540234caf",
     "pivots": [
       "Body"
     ],
-    "triangles": 8278
+    "triangles": 8834
   },
   "winter-cottage.glb": {
     "web": "ae8c1c828ed3f51cf72007588599d03a646c634413a0f430167a35f72433b0bc",

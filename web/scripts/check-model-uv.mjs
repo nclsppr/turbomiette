@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {readFile,readdir} from 'node:fs/promises';
 import {checkMotion} from './check-scenery-motion.mjs';
+import {checkSugarBee} from './check-sugar-bee.mjs';
 import {simplifyModel} from '../src/studio-models.js';
 import assert from 'node:assert/strict';
 // The material still needs its texture transform but this test never
@@ -629,6 +630,7 @@ function checkMiniature(scene,id) {
   if (pastry) {
     assert.ok(faces<9000 && draws===2,id+' pastry budget');
     assert.ok(points.every(p=>Math.hypot(p.x,p.z)<109.1 && p.y>=-.05),id+' dish footprint');
+    if(id==='tartine.glb')checkSugarBee(scene,id);
     return checkChick(scene,id);
   }
   if (id==='forest-edge.glb') {

@@ -6,6 +6,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
+from sweet_bee import bee
 
 scene = Set('kitchen-walls')
 ink, navy, blue, teal, mint, mist = 0x392740, 0x133E69, 0x2257BA, 0x258A97, 0x79CFCC, 0xC5EBE3
@@ -522,6 +523,7 @@ def honey_pot(w):
     scene.lathe(amber,p,[(87,24),(88,118),(84,141)],20)
     scene.lathe(wood,p,[(60,180),(64,190),(64,202),(57,207),(0,207)],16)
     scene.lathe(oat,p,[(56,207),(0,209)],16)
+    bee(scene, p+Z*208, w.front)
     # A cloth cap with alternating petals and a narrow band of red twine.
     edge = [p+76*(w.right*cos(t)+w.front*sin(t))+Z*(159 if i%2 else 146)
             for i,t in enumerate(angles(24))]
