@@ -24,7 +24,7 @@ export function makeDriftSparks(scene) {
   }
   fan.count=sparks.length;
   fan.visible=false;scene.add(fan);
-  const transform=new Matrix4(), scale=new Vector3();
+  const position=new Vector3(), scale=new Vector3();
   let age=1;
   return (player,dt,rewarded,reduced)=>{
     if(reduced) {fan.visible=false;age=1;return;}
@@ -45,9 +45,8 @@ export function makeDriftSparks(scene) {
     for(let n=0;n<sparks.length;n++) {
       const {rotation,side,i}=sparks[n];
       scale.set(size*(.048+i*.007),size*.012,size*.011);
-      transform.copy(rotation).scale(scale);
-      transform.setPosition(-.16-t*(.29+i*.072),.045+rise*(1+i*.12),side*(.14+t*(.12+i*.045)));
-      writePose(poses,n,transform);
+      position.set(-.16-t*(.29+i*.072),.045+rise*(1+i*.12),side*(.14+t*(.12+i*.045)));
+      writePose(poses,n,position,rotation,scale);
     }
     poses.needsUpdate=true;
   };

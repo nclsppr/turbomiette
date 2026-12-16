@@ -104,6 +104,37 @@ try {
         });
     }),'Track name hidden or illustration obscured at '+JSON.stringify(page.viewportSize()));
   }
+  // Rotate after choosing two players. The size hint belongs beside
+  // the checkbox, and the second driver's car must stay clear of the badge.
+  async function checkPhoneDuel(lang) {
+    const duel=page.locator('#duel'), warning=page.locator('#duel-size');
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>scrollTo(0,0));
+    await duel.press('Space');
+    await warning.waitFor();
+    assert.ok(await page.isChecked('#duel') && await page.isDisabled('#go'));
+    assert.ok(await warning.evaluate(node=>{
+      const hint=node.getBoundingClientRect(), option=document.querySelector('#duel');
+      return option===document.activeElement && option.getAttribute('aria-describedby')===node.id &&
+        hint.top>=option.getBoundingClientRect().bottom && hint.height>0 && hint.bottom<=innerHeight;
+    }),'Duel size warning out of reach in '+lang);
+    assert.match(await warning.textContent(),lang==='en'?/landscape/:/paysage/);
+    for (const [width,height] of [[560,320],[844,390]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>!document.querySelector('#go').disabled);
+      assert.ok(await warning.isHidden());
+      assert.equal(await duel.getAttribute('aria-describedby'),null);
+      assert.ok(await page.evaluate(()=>{
+        const box=selector=>document.querySelector(selector).getBoundingClientRect();
+        document.querySelector('#go').scrollIntoView({block:'end'});
+        const badge=box('#crew-2 span'), image=box('#second-image');
+        return box('#duel-setup').top>=0 && box('#go').bottom+7<=innerHeight &&
+          image.width>0 && badge.width>0 && (badge.left>=image.right-1 || badge.top>=image.bottom-1) &&
+          [...document.querySelectorAll('#duel-setup select')].every(el=>el.offsetHeight>=44);
+      }),'Second driver or Start cut off at '+width+' in '+lang);
+    }
+    await duel.uncheck();
+  }
   // The pointer stays on the confirmed choice when focus moves, even on
   // a completed special or when both seats have chosen the same driver.
   async function checkPointer(row,id) {
@@ -687,6 +718,7 @@ try {
         await checkCompactStart();
       }
     }
+    await checkPhoneDuel(lang);
     // The last Outdoor Cup title wraps in English and stretches the setup
     // panel. Keep the Start button's focus ring inside the short viewport.
     await page.setViewportSize({width:634,height:320});

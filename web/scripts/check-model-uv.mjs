@@ -364,6 +364,34 @@ function checkLadybirdHome(scene) {
   }
 }
 
+// Undo the basket's fit on both sides. A probe measures the first face
+// seen from outside, including any ribbon passing over the clasp.
+function checkHamper(scene) {
+  const ray=new T.Raycaster();
+  function depth(x,h,rear=false) {
+    const fit=rear ? -.957 : .884;
+    const eye=new T.Vector3(x*1.011,h-.89,250*fit);
+    ray.set(eye.multiplyScalar(.001),new T.Vector3(0,0,rear ? 1 : -1));
+    return 250-ray.intersectObject(scene,true)[0]?.distance*1000/Math.abs(fit);
+  }
+  function height(x,y) {
+    const eye=new T.Vector3(x*1.011,500-.89,-y*(y>0 ? .957 : .884));
+    ray.set(eye.multiplyScalar(.001),new T.Vector3(0,-1,0));
+    return 500-ray.intersectObject(scene,true)[0]?.distance*1000;
+  }
+  const tie=(x,h)=>depth(x,h,true)-175-.048*h;
+  for (const s of [-1,1]) {
+    assert.ok(depth(s*10,153)>207.4 && depth(s*7,144)>207.4,'ladybird spots');
+    assert.ok(depth(s*6,166)>206.5 && depth(s*16,182)>201,'eyes and antennae');
+    assert.ok(Math.abs(depth(s*21,155)-205)<.08,'brass rim clear of the loops');
+    assert.ok(depth(s*56,78)>182 && depth(s*73,90)>182 && depth(s*70,78)<179,'forked ribbon');
+    assert.ok(tie(s*18,167)>7.8 && tie(s*11,167)<5,'buckle and leather inset');
+    assert.ok(height(0,s*48.6)>443.7 && height(s*18,0)>444,'daisy on the wide grip');
+  }
+  assert.ok(tie(0,167)>8.6 && tie(0,178)<5.2,'heart inside the frame');
+  assert.ok(height(0,0)>450.4 && height(0,0)<451,'central daisy under the original crown');
+}
+
 // Look towards the bird from the far corner of the hamper. Undo the
 // fitted width and depth of the basket so the probes read in workshop mm.
 function checkBlueTit(scene) {
@@ -461,12 +489,13 @@ function checkMiniature(scene,id) {
     checkCastle(scene);
     return checkSandToys(scene,points);
   }
-  assert.ok(faces<=(basket?23656:5810) && draws<=(basket?3:2),id+' previous mesh budget');
+  assert.ok(faces<=(basket?23564:5810) && draws<=(basket?3:2),id+' previous mesh budget');
   const extent=basket ? new T.Box3(new T.Vector3(-265,-.05,-185),new T.Vector3(265,451,185))
                       : new T.Box3(new T.Vector3(-92,-.05,-96),new T.Vector3(105,175,75));
   assert.ok(extent.containsBox(bounds),id+' scenery limits');
   if (basket) {
     checkBlueTit(scene);
+    checkHamper(scene);
     // The original handle also reaches this height, but is centred on x=0.
     const ears=points.filter(p=>p.x< -80 && p.y>417 && p.z>60);
     assert.ok(ears.some(p=>p.x< -185) && ears.some(p=>p.x> -115),id+' both ear tufts');

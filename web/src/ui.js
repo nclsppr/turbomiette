@@ -46,7 +46,7 @@ let courses = [];
 byId('track-image').src = circuitArtwork(trackID);
 byId('vehicle-image').src = crewArtwork(driverID);
 let campaign, seats, priorPadCamera = false;
-const duel = byId('duel'), secondDriver = byId('second-driver');
+const duel = byId('duel'), duelSize = byId('duel-size'), secondDriver = byId('second-driver');
 const duelSpace = matchMedia('(min-width: 560px) and (min-height: 320px)');
 const secondHud = byId('first-hud').cloneNode(true);
 secondHud.id = 'second-hud';
@@ -227,7 +227,9 @@ function syncPlayers() {
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
     (byId('controls-'+(i+1)).value === 'pad' ? padSummary(i)+' · Options ou Menu pour rejoindre au départ' : keys));
   byId('duel-help').textContent = instructions.join('\n');
-  byId('duel-size').hidden = duelSpace.matches;
+  duelSize.hidden = !duel.checked || duelSpace.matches;
+  if (duelSize.hidden) duel.removeAttribute('aria-describedby');
+  else duel.setAttribute('aria-describedby',duelSize.id);
   if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
 }
 function updateDuel() {
@@ -697,7 +699,7 @@ function showPause() {
   const content = [], actions = [];
   const waiting = seats.waiting;
   if (duel.checked && !duelSpace.matches) {
-    content.push(paragraph(byId('duel-size').textContent));
+    content.push(paragraph(duelSize.textContent));
   } else if (waiting >= 0) {
     const player = 'J' + (waiting+1);
     const reason = seats.slots[waiting].lost ? 'Manette déconnectée. ' : '';
@@ -938,7 +940,11 @@ byId('mode').addEventListener('change', () => {
 for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 changeMode();
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
-duel.addEventListener('change',updateDuel);
+duel.addEventListener('change',()=>{
+  updateDuel();
+  // Keep the reason for a disabled start beside the focused checkbox.
+  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+});
 secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});
 for (const id of ['controls-1','controls-2']) {
   byId(id).value = pref(id,'local') === 'pad' ? 'pad' : 'local';

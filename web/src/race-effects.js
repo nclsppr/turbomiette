@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { chipGeometry, mixedGeometry, particleBatch, writePose } from './particle-geometry.js';
+import { chipGeometry, mixedGeometry, particleBatch, composePose } from './particle-geometry.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -254,7 +254,7 @@ function wheelDust(scene,state,light) {
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
-  const rotation = new T.Quaternion(), angles = new T.Euler(), matrix = new T.Matrix4();
+  const rotation = new T.Quaternion(), angles = new T.Euler();
   const launchHeight=.026;
   let next=0, untilEmission=0, side=1, limit=capacity;
   return (state,dt,hide,low) => {
@@ -425,8 +425,7 @@ function wheelDust(scene,state,light) {
         first=Math.min(first,count);
         last=count;
       }
-      matrix.compose(position,g.power ? g.launch : rotation,scale);
-      writePose(matrices,count++,matrix);
+      composePose(matrices,count++,position,g.power ? g.launch : rotation,scale);
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {
