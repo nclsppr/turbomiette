@@ -6,8 +6,8 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
-| Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Abeilles près de la tartine et le pot de miel. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
-| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
+| Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Abeilles près de la tartine et sur le pot de miel. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
+| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Malia et Pampy dans les montgolfières de l’armoire. Détails du coussin, des livres et des cubes. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
@@ -1504,6 +1504,20 @@ STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs cuisineVaisselle cuisineRuche
 **Garage Web.** Dans le [choix du mode et des coupes](../web/src/mode-menu.js), Haut et Bas rejoignent le bouton d’en-tête en bout de colonne. La flèche inverse revient dans la même colonne. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) couvre ces trajets au clavier et à la manette simulée. À 320 pixels de large avec le texte à 200 %, le retour « Modes de jeu » tient sur deux lignes et le titre « Choisis ta coupe » garde ses mots entiers. Vérifié sous Chromium et WebKit Linux.
 
 **Dérapages Web.** Les [huit étincelles](../web/src/drift-effect.js) partagent quatre rotations. Le [test des effets](../web/scripts/test-contact.mjs) reconstruit les deux côtés séparément et compare chaque valeur envoyée au GPU. Sur les six circuits en solo et en duel et les trois spéciales, de 4 à 144 Hz, les 493 920 poses visibles et leurs couleurs restent identiques à l’octet près à celles de `f5290ff`. Ce contrôle local ne mesure pas la fluidité sur appareil.
+
+### Malia et Pampy dans les nuages
+
+**Dodo Rodéo.** Les [deux nacelles de l’armoire](../scripts/studio3d/balloon_riders.py) accueillent Malia avec ses lunettes couleur miel et Pampy avec son foulard menthe. Leurs mains et leurs pattes reposent sur les rebords dorés. Chaque cœur reprend la couleur de son passager. Les volets de la maison partagent leur contour avec le cadre. Sur le coussin, seule la partie visible du fil est modélisée.
+
+Le modèle passe de 23 275 à 23 257 triangles en un seul appel de rendu. Le circuit Web occupe 2 971 291 octets, soit 4 052 de plus. Deux exports Blender ont produit les mêmes GLB et USDZ à l’octet près. Les [sondes du GLB](../web/scripts/test-room-details.mjs) vérifient le relief des deux passagers et la position des seize attaches de rideaux. Sur l’USDZ, 44 sondes locales ont vérifié les couleurs et les profondeurs des nacelles. Sur 23 vues WebGL 2 logicielles comparées à `1a559bf`, seule la vue pilote de la chambre change. Aucun appel de rendu supplémentaire.
+
+```sh
+STUDIO_WIDTH=1024 node scripts/studio3d/inspect.mjs escapade duoAuCiel nacelleRose nacelleBleue volDeNuit maison nuage
+```
+
+**Carte du garage Web.** Le bouton **Choisir** de la [carte agrandie](../web/src/ui.js) confirme le circuit affiché ou la spéciale affichée. Les flèches permettent de parcourir les cartes sans changer le départ. Fermer conserve la sélection. Les trois coupes restent en consultation. La [qualification du garage](../web/scripts/qualify-collection.mjs) couvre la manette simulée, le retour du focus, les sélections distinctes des spéciales et des circuits classiques et le texte à 200 %. Les liens directs ont aussi été vérifiés sous Chromium et WebKit Linux.
+
+**Feuilles en forêt.** Le [calcul de visibilité](../web/src/scenery-motion.js) vérifie si le vent peut amener une feuille dans le champ avant de calculer ses oscillations. Un [test](../web/scripts/test-track-culling.mjs) compare les deux caméras au rendu complet. Sur 21 600 images simulées de la forêt et du Grand détour à 60 Hz, les tests fins de distance aux plans passent de 658 834 à 489 181. Les 78 114 poses visibles sont identiques à l’octet près. Ces mesures sous Node ne donnent pas la cadence sur appareil.
 
 ## Reproduire les exports
 
