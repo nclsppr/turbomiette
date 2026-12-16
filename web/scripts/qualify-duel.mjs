@@ -482,6 +482,22 @@ try {
   await snapshot('duel-podium');
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
   assert.equal(await page.locator('#panel-body h3 + ol:not(.race-podium) li').count(),4);
+  // A readable name alone isn't enough if the stopwatch, margin and points
+  // stay at 16px. The narrow podium should put the clock below the driver.
+  assert.ok(await podium.evaluate(list=>{
+    const body=list.parentElement;
+    const size=parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const large=el=>parseFloat(getComputedStyle(el).fontSize)>=size;
+    return body.scrollWidth<=body.clientWidth && large(body.querySelector('#duel-gap strong')) &&
+      large(body.querySelector('#cup-heading + ol li')) && [...list.children].every(row=>{
+        const name=row.querySelector('strong'), time=row.querySelector('.podium-time');
+        const clock=time.getBoundingClientRect(), bounds=row.getBoundingClientRect();
+        return large(time) && time.scrollWidth<=time.clientWidth &&
+          clock.top>=name.getBoundingClientRect().bottom-1 &&
+          clock.left>=bounds.left && clock.right<=bounds.right && clock.bottom<=bounds.bottom;
+      });
+  }),'times, margins and points must follow text enlargement without clipping');
+  await snapshot('duel-podium-large');
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));
   assert.ok(await page.locator('#panel-body').evaluate(body=>{

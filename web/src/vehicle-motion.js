@@ -129,6 +129,7 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     yaw.setFromAxisAngle(yAxis, car.steering);
     // Stock hubs share one rest orientation. Reuse the two axle rotations
     // only while the authored orientation matches, even on a mirrored model.
+    const writeInstances = car.updateWheels?.fromMatrices;
     let rest;
     for (const wheel of car.wheels) {
       if (!rest || !rest.equals(wheel.rest)) {
@@ -136,9 +137,16 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
         spin.multiplyQuaternions(turn, rest);
         steered.multiplyQuaternions(yaw, spin);
       }
-      wheel.node.quaternion.copy(wheel.front ? steered : spin);
+      const node = wheel.node, pose = wheel.front ? steered : spin;
+      if (writeInstances) {
+        // Empty, manual hubs need just the matrix. Copying the quaternion
+        // to Object3D would also derive unused Euler angles for each tyre.
+        node.matrix.compose(node.position, pose, node.scale);
+        node.matrixWorldNeedsUpdate = true;
+      } else node.quaternion.copy(pose);
     }
-    car.updateWheels?.();
+    if (writeInstances) writeInstances();
+    else car.updateWheels?.();
     car.drawnAngle = car.wheelAngle;
     car.drawnSteering = car.steering;
   }

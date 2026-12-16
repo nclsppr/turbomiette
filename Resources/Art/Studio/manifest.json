@@ -244,12 +244,12 @@
     "apple": "a511b45f611f6d6d3952f9a6844a64f6c57d5a0e97a1e661a45442c4af696c53"
   },
   "picnic.glb": {
-    "web": "5eac06ddeaea06626b1dd6c7c8602fe1b9e7041cd22f1013716d4c32d0ca2661",
-    "apple": "36a9fc7a8fcb790b47dd9cadb0e2d7004bb27865e34a3d8d40405f1f0b832224",
+    "web": "edc2a0bcc34e9a77c0275914b71eb9608290793ee64290856b2e3b46a7af1f38",
+    "apple": "c45bbc8a9e49b5869ff12bb247991c38be3a062bd100bc2f6201c3e30dff5d24",
     "pivots": [
       "Body"
     ],
-    "triangles": 23547
+    "triangles": 23553
   },
   "pinecone.glb": {
     "web": "4211d595199e8d3eacabbd4a5f42b09025701b4252fbcc7e84afed76d58c7697",

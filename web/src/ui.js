@@ -489,7 +489,7 @@ function racePodium(state, circuit) {
     const finishTime = document.createElement('span');
     finishTime.className = 'podium-time';
     finishTime.textContent = time;
-    details.append(driver, ' · ', finishTime);
+    details.append(driver, ' ', finishTime);
     item.append(prize, details);
     list.append(item);
   }

@@ -213,7 +213,14 @@ export function installWheelArt(car,id) {
   ink.color.setHex(color);
   for (const {wheel,side,parts} of mounts) {
     parts.forEach((part,i)=>{
+      // The original quantization wrapper no longer moves anything once
+      // this insert is mounted directly. Preserve authored pivots and siblings.
+      const wrapper=part.parent;
       part.removeFromParent();
+      if (wrapper!==wheel && wrapper.constructor===T.Object3D && !wrapper.children.length &&
+          !wrapper.name && !wrapper.animations.length && !Object.keys(wrapper.userData).length) {
+        wrapper.removeFromParent();
+      }
       part.position.setScalar(0);
       part.scale.setScalar(1);
       // Turn the whole insert over, keeping the top up. All four wheels
