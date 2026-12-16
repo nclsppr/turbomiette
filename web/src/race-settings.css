@@ -1,12 +1,34 @@
 .race-settings { margin-block: 8px; color: inherit; font-size: .925rem; }
-.race-settings summary { cursor: pointer; font-weight: 850; padding: 9px 0; }
-.race-settings summary:focus-visible { outline: 3px solid #009fff; outline-offset: 2px; }
-.race-settings label { display: flex; align-items: center; gap: .55rem; min-height: 38px; cursor: pointer; }
-.race-settings input { margin: 0; accent-color: #1754bd; cursor: pointer; }
+.race-settings summary { cursor: pointer; font-weight: 850; padding: 9px 8px; border-radius: 8px; }
+.race-settings label {
+  display: flex; align-items: center; gap: .55rem; min-height: 38px; cursor: pointer;
+  padding: 4px 8px; border-radius: 8px; overflow-wrap: anywhere;
+}
+.race-settings input { margin: 0; accent-color: #1754bd; cursor: pointer; scroll-margin-block: 1.25em; }
 .race-settings input[type=checkbox] { width: 1.15rem; height: 1.15rem; flex: none; }
-.race-settings .mix-level { display:grid; grid-template-columns: minmax(0, 1fr) minmax(65px, 1.1fr) 3.75em; }
-.race-settings .mix-level span { text-align: end; font-variant-numeric: tabular-nums; }
-.race-settings input[type=range] { width: 100%; }
+.race-settings input[type=range] { width: 100%; min-height: 24px; }
+.race-settings .mix-level {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(65px, 1.1fr) 3.5em; font-weight: 700;
+}
+.race-settings .mix-level span {
+  min-width: 3.5em; padding-block: .15em; border-radius: .5em; white-space: nowrap;
+  text-align: center; font-variant-numeric: tabular-nums; font-weight: 800;
+  background: var(--blue); color: white;
+}
+.race-settings .mix-level:focus-within span { background: var(--yellow); color: var(--ink); }
+
+/* The scroll port clips an outside outline. Keep the name, control and
+   percentage together when navigating either the profile or pause dialog. */
+.race-settings summary:is(:focus-visible,.pad-focus:focus),
+.race-settings label:focus-within {
+  background: #e2ebff; outline: 3px solid #135ada; outline-offset: -3px;
+}
+.race-settings label:focus-within input { outline: none !important; }
+.race-settings > div { container: mix / inline-size; }
+@container mix (max-width: 18em) {
+  .race-settings .mix-level { grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; gap: 2px 6px; }
+  .race-settings .mix-level input { grid-area: 2/1/3/-1; scroll-margin-block: 3.25em .5em; }
+}
 @media (pointer:coarse) {
   .race-settings label { min-height: 44px; }
 }
