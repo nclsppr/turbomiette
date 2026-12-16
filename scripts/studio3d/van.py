@@ -85,7 +85,8 @@ box('Cabin lining', black, (61, 0, 266), (9, 225, 118), 4)
 box('Bench', leather, (78, 0, 237), (25, 211, 72), 10)
 for side in [-1, 1]:
     box('Head rest', leather, (75, side*56, 277), (22, 74, 38), 10)
-box('Dashboard', black, (248, 0, 205), (21, 210, 20), 6)
+# Keep the padded lip clear of the lower spoke and horn, up to x=244.
+box('Dashboard', black, (252, 0, 205), (13, 210, 20), 6)
 
 # Raked, gently bowed windscreen. The glass is a single skin with outward
 # normals. No centre post in front of Papi's face.

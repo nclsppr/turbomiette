@@ -718,6 +718,27 @@ try {
     assert.ok(await awards.getByRole('img',{name:tr('À gagner',lang)}).count());
     assert.ok(await awards.evaluate(el=>el===document.activeElement &&
       [...el.children].every(row=>row.clientWidth>=row.scrollWidth)),'readable achievement names in '+lang);
+    // The profile and pause dialogs share the same sliders. At 200% the
+    // music control used to cover half the word in the narrow profile.
+    const mixer=page.locator('.gp-drawer .race-settings');
+    await mixer.locator('summary').press('Enter');
+    for(const title of ['Musique','Effets et moteurs']) {
+      await page.keyboard.press('Tab');
+      const level=mixer.getByRole('slider',{name:tr(title,lang)});
+      assert.ok(await level.evaluate(input=>{
+        const label=input.closest('label'), value=label.querySelector('span');
+        const text=document.createRange();
+        text.selectNodeContents(label.firstChild);
+        const name=text.getBoundingClientRect(), percent=value.getBoundingClientRect();
+        const row=label.getBoundingClientRect(), slider=input.getBoundingClientRect();
+        const dialog=input.closest('dialog').getBoundingClientRect();
+        return input===document.activeElement && getComputedStyle(label).outlineStyle!=='none' &&
+          row.top>=dialog.top && row.bottom<=dialog.bottom && label.scrollWidth<=label.clientWidth &&
+          name.right<=percent.left && Math.max(name.bottom,percent.bottom)<=slider.top &&
+          slider.width>=row.width*.9 && input.getAttribute('aria-valuetext')===value.textContent;
+      }),title+' and percentage clear of the slider in '+lang);
+    }
+    await mixer.locator('summary').press('Enter');
     await textZoom.evaluate(el=>el.remove());
     const chapterButtons=page.locator('.gp-courses button');
     for (const [index,chapter] of engine.catalog.grandPrix.entries()) {

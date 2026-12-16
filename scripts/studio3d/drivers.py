@@ -13,6 +13,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from helmet_paint import lip
+import steering
 
 OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'drivers'
 OUT.mkdir(exist_ok=True, parents=True)
@@ -564,12 +565,7 @@ def suit():
     wheel_x=.88 if papi else .83
     def wheel(t):
         return wheel_x-.120*cos(t), .30*sin(t), z+.275*cos(t)
-    rail('black',28,lambda t:(*wheel(t*tau),.035),7,True)
-    for t in (pi/2,pi,3*pi/2):
-        x,y,h=wheel(t)
-        cord('chrome',[(wheel_x,0,z,.035),(x,y,h,.025)],7)
-    bead('black',(wheel_x,0,z),(.054,.092,.093),10,6)
-    cord('navy',[(wheel_x,0,z,.053),(wheel_x+.134,0,z-.229,.063)],8)
+    steering.build(driver, wheel_x, z, surface, rings, cord)
     for s in (-1,1):
         # Seated hands wrap around the rim, thumbs against its inner surface.
         glove = {'papi':'butter','lola':'yellow'}.get(driver,'skin')

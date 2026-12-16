@@ -437,6 +437,8 @@ for (const {driver} of Object.values(views)) {
   views[driver+'-tread'] = {driver, eye:[.593,.112,-.466], target:[.155,.088,-.148], fov:22};
   views[driver+'-wheels'] = {driver, eye:[.485,.248,driver==='malia'?.849:-.849], target:[0,.203,0], fov:30.5};
   views[driver+'-alloy'] = {driver, eye:[-.751,.337,.889], target:[-.004,.171,0], fov:26};
+  views[driver+'-volant'] = {driver,eye:[x+.68,y+(closed ? .075 : driver === 'rita' ? .54 : .17),z-.065],
+                            target:[x+.09,y-.032,z],fov:closed ? 13 : 15};
   views[driver+'-face'] = {driver, eye:[.94,.34,-.158], target:[0,.273,-.008], fov:17};
   views[driver+'-profile'] = {driver, eye:[.364,.328,-.912], target:[0,.26,0], fov:17};
   views[driver+'-rear'] = {driver, eye:[-1.08,.71,.88], target:[0,.168,0], fov:22.8};

@@ -357,18 +357,34 @@ for (const length of [192,600]) {
   }
   // The slit above the centre row misses every card, most on the same
   // side. Count plane coefficient reads against Three's own box test.
-  function checks(standard) {
-    const view=volume(new T.OrthographicCamera(-10,10,2,1,1,20));
+  function checks(camera, visible, standard=false) {
+    const view=volume(camera);
     let count=0;
     for (const plane of view.planes) {
       const value=plane.constant;
       Object.defineProperty(plane,'constant',{get() { count++; return value; }});
     }
     if (standard) view.intersectsBox=view.intersectsBox.bind(view);
-    assert(!cards.intersectsFrustum(view));
+    assert.equal(cards.intersectsFrustum(view),visible);
     return count;
   }
-  assert(checks(false)*2<checks(true),'reusing a plane should halve coefficient reads on this row');
+  const slit=new T.OrthographicCamera(-10,10,2,1,1,20);
+  assert(checks(slit,false)*2<checks(slit,false,true),'reuse a plane across the row');
+
+  // Consecutive views see the same centre card. Widening the view keeps
+  // it visible but adds earlier and later cards to the submitted range.
+  const narrow=new T.OrthographicCamera(-1,1,1,-1,8,12);
+  const first=checks(narrow,true);
+  narrow.position.x=.2;
+  assert(checks(narrow,true)<first,'try the previous visible span before rescanning');
+  const wide=new T.OrthographicCamera(-7,7,7,-7,1,20);
+  assert(cards.intersectsFrustum(volume(wide)));
+  cards.onBeforeRender(null,room,wide);
+  assert.deepEqual(geometry.drawRange,{start:0,count:indices.length});
+  // The shadow camera misses the entire batch even with a warm hint.
+  assert(!cards.intersectsFrustum(volume(slit)));
+  cards.onAfterRender();
+  assert.deepEqual(geometry.drawRange,{start:0,count:Infinity});
 }
 
 // The packed position starts inside a strided record. Surrounding words
