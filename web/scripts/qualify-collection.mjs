@@ -179,12 +179,16 @@ try {
     // Activate without giving the trigger focus, as some touch browsers do.
     await page.locator('#mode').focus();
     await trigger.evaluate(button=>button.click());
+    const canChoose=await selected.isEnabled();
+    const choose=page.locator('.map-choose');
+    assert.equal(await choose.count(),canChoose ? 1 : 0,'Only selectable courses can change the start from the preview');
     async function checkPage(index) {
       const id = ids[index];
       assert.equal(await decodedSource(zoom.locator('img')),artwork(id));
       assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]);
       assert.equal(await zoom.getAttribute('aria-pressed'),'false');
       assert.equal(await page.textContent('#panel-title small'),'Aperçu '+(index+1)+'/'+ids.length+' · Départ inchangé');
+      if (canChoose) assert.equal(await choose.getAttribute('aria-label'),'Choisir · '+engine.catalog.tracks.find(t=>t.id===id).name);
     }
     for(let i=0;i<ids.length;i++) {
       await checkPage((start+i)%ids.length);
@@ -429,6 +433,22 @@ try {
   await mapText.evaluate(el=>el.remove());
   await pressPad(1);
   await padFocus('#enlarge-circuit');
+  assert.equal(await decodedSource(poster),artwork('christmas-garden'));
+  // The preview is non-destructive until its explicit choice is confirmed.
+  await pressPad(0);
+  await pressPad(15);
+  await pressPad(12);
+  await padFocus('.map-choose');
+  assert.equal(await decodedSource(poster),artwork('christmas-garden'));
+  await pressPad(0);
+  await padFocus('#enlarge-circuit');
+  assert.equal(await decodedSource(poster),artwork('breakfast'));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-track')),'breakfast');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('.map-choose:focus').count(),1);
+  await page.keyboard.press('Enter');
   assert.equal(await decodedSource(poster),artwork('christmas-garden'));
   await page.locator('#help').focus();
   await pressPad(0);
@@ -879,7 +899,27 @@ try {
     assert.equal(await decodedSource(page.locator('.map-zoom img')),artwork(stages[0].id));
     assert.equal(await page.getAttribute('.map-zoom','aria-description'),await trackButton(stages[0].trackID).getAttribute('aria-description'));
     assert.ok(await page.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+    const choice=page.getByRole('button',{name:(lang==='fr'?'Choisir':'Choose')+' · '+tr(stages[0].title,lang),exact:true});
+    const mapZoom=await page.addStyleTag({content:'html {font-size:200%}'});
+    assert.ok(await choice.evaluate(el=>{
+      const title=document.querySelector('#panel-title');
+      return parseFloat(getComputedStyle(title).fontSize)>=32 &&
+        [el,el.parentElement,el.closest('dialog'),document.querySelector('#panel-body')].every(node=>
+          node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1);
+    }),'Map, heading and choice should fit together at 200%');
+    await mapZoom.evaluate(el=>el.remove());
     await page.getByRole('button',{name:lang==='fr'?'Fermer':'Close',exact:true}).click();
+    assert.equal(await decodedSource(poster),artwork(stages.at(-1).id));
+    const classic=await page.evaluate(()=>localStorage.getItem('turbo-ui-track'));
+    await page.click('#enlarge-circuit');
+    await page.keyboard.press('ArrowRight');
+    await choice.click();
+    assert.equal(await decodedSource(poster),artwork(stages[0].id));
+    assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-special-track')),stages[0].trackID);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-track')),classic);
+    await page.click('#enlarge-circuit');
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('.map-choose').click();
     assert.equal(await decodedSource(poster),artwork(stages.at(-1).id));
     await hearts.press('Enter');
     assert.equal(await hearts.getAttribute('aria-expanded'),'true');

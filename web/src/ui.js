@@ -158,12 +158,20 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   caption.setAttribute('aria-live','polite');
   caption.setAttribute('aria-atomic','true');
   byId('panel-title').replaceChildren(caption);
+  // The thumbnails own the route, its lock and the distinct storage keys
+  // for classic and special courses. Only an explicit choice activates one.
+  const picks = byId('tracks').children;
+  const choose = picks[index].disabled ? null : makeButton('Choisir', () => {
+    picks[index].click();
+    closePanel();
+  }, 'map-choose');
   function preview(step) {
     index = (index + step + route.length) % route.length;
     const course = route[index];
     const position = document.createElement('small');
     position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
     caption.replaceChildren(position, tr(course.name));
+    choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
     zoom.setAttribute('aria-pressed','false');
     map.src = circuitArtwork(course.id);
     map.alt = tr(catalog.artworkDescriptions[course.id]);
@@ -182,6 +190,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   close.setAttribute('aria-label',tr('Fermer'));
   close.title = tr('Fermer');
   actions.prepend(arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
+  if (choose) close.before(choose);
   preview(0);
 });
 function browseCircuit(key, pad=false) {
