@@ -11,7 +11,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé, mésange à la cerise, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -1276,6 +1276,24 @@ node web/scripts/bake-light.mjs --check
 Sur les neuf tracés, 28 secondes de simulation WASM à 10 et 60 Hz en qualité normale et légère ont donné 320 223 transformations et couleurs identiques à `5cf6c27` sans filtrage caméra. Sur les scènes locales de contrôle des effets, les 224 paires d’images par moteur sont identiques sous Chromium WebGL 2, Chromium WebGPU et WebKit Linux WebGL 2. Par moteur, les écritures partielles mesurées, couleurs comprises et hors allocation, passent de 244 820 à 189 588 octets. La cadence sur appareil reste à mesurer.
 
 **Classement Web.** À 560 × 320, le Top 10 laissait les quatre derniers chronos et le retour hors champ. Les rangs se lisent de gauche à droite sur cinq lignes. En grands caractères, une colonne défile au clavier et à la manette. Après une course, le focus suit le bouton remplacé par le classement, sans attendre la réponse du serveur. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie notamment le dernier rang, la durée annoncée et le retour à la sélection. Vérifications locales sous Chromium en français et WebKit Linux en anglais avec des classements simulés. Le matériel Apple, dont tvOS, les lecteurs d’écran et les manettes physiques restent à vérifier.
+
+### Les habitants du sapin, les ombres des pneus et le guidage en pause
+
+**Mon beau dérapage et Étoile polaire.** Parmi les 24 boules du [sapin](../scripts/studio3d/fir.py), trois reprennent le rouge-gorge de la cheminée, le manchot et le renard des cadeaux. Leurs joues et leurs plastrons tiennent dans les bandes existantes de [l’atlas](../scripts/studio3d/winter_paint.py). Les becs, les yeux et le museau sont en relief. Au ras de la neige, une [porte à étoile](../scripts/studio3d/fir_village.py) s’arrondit dans le tronc. De l’autre côté, un petit chat regarde la piste derrière la vitre. Le pied reste dans son rayon de 115 mm. Le bec du rouge-gorge reste dans les 380 mm de la couronne. Les portes de course et la physique sont inchangées.
+
+Deux exports Blender identiques ont passé glTF Validator et les vérifications OpenUSD. Le [test des maillages décodés](../web/scripts/check-model-uv.mjs) contrôle les trois portraits, leur orientation, les yeux, le chat et la menuiserie. Le sapin passe de 23 460 à 23 672 triangles sur 23 706 autorisés, pour quatre appels de rendu. Le jardin occupe 3 725 593 octets sur 4 Mio, éclairage recalculé compris. Sur les 23 poses fixes sous WebGL 2 logiciel comparées à `116965e`, les changements d’image concernent la vue pilote du jardin et les trois vues de la spéciale. Aucun appel supplémentaire. En conservant le sapin et l’éclairage précédents, les 23 images sont identiques.
+
+```sh
+node scripts/studio3d/inspect.mjs bouleRouge bouleAzur bouleOr rouge portillon croisillon
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+**Contacts et dérapages Web.** Le [masque commun des ombres](../web/src/tire-contact.js) conserve ses 4 096 échantillons avec un canal au lieu de quatre. Le calcul porte sur un quart du masque. Le jeu recopie les trois autres quarts par symétrie avant l’envoi pour préserver le filtrage sur WebKit. La texture passe de 16 384 à 4 096 octets. Les huit [étincelles](../web/src/drift-effect.js) d’un pilote transmettent 384 octets de transformations au lieu de 512. Le [test du contact](../web/scripts/test-contact.mjs) vérifie chaque échantillon et la suspension des mises à jour pendant la pause.
+
+Sur les neuf tracés, 30 secondes de simulation WASM à 10 et 60 Hz en qualité normale et légère ont permis de comparer 37 800 états d’ombre et 82 080 transformations et couleurs d’étincelles avec `116965e`. Le test déclenche un bonus de dérapage par seconde. Les 240 paires d’images par moteur sont identiques sous Chromium WebGL 2, Chromium WebGPU et WebKit Linux WebGL 2. Pour 181 écritures d’étincelles par moteur, le volume mesuré hors allocation passe de 92 672 à 69 504 octets. La cadence sur appareil reste à mesurer.
+
+**Pause Web.** À 560 × 320, remonter depuis « Son et confort » sautait le guidage et sélectionnait le retour au garage. La [manette](../web/src/pad-menu.js) permet désormais de retrouver le chrono, les rangs et les portes des deux pilotes. Le cadre de sélection entoure le réglage entier. En portrait étroit et grands caractères, les curseurs passent sous les libellés. Le [test du duel](../web/scripts/qualify-duel.mjs) couvre le retour au guidage, son défilement et le passage au clavier. Contrôles locaux avec manettes simulées et 32 configurations solo sous Chromium en français et WebKit Linux en anglais. Matériel Apple, tvOS et manettes physiques à vérifier.
 
 ## Reproduire les exports
 

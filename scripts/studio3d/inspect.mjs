@@ -449,6 +449,12 @@ const beachViews = {
   capitaine:{track:'sandbox-square',eye:[13.54,2.01,-6.55],target:[11.6,1.48,-10.4],fov:42},
 };
 const firViews = {
+  portillon: {track:garden,eye:[23.13,.59,-10.37],target:[21.82,.72,-11.91],fov:37},
+  croisillon: {track:garden,eye:[18.15,.57,-12.76],target:[20.39,.68,-12.37],fov:32},
+  bouleRouge: {track:garden,eye:[24.72,1.95,-10.17],target:[23.51,1.84,-10.918],fov:35},
+  bouleAzur: {track:garden,eye:[20.38,2.76,-16.5],target:[20.891,2.66,-15.114],fov:35},
+  bouleOr: {track:garden,eye:[18.51,3.84,-9.45],target:[19.513,3.63,-10.642],fov:34},
+  troisGrelots: {track:garden,eye:[17.83,3.45,-7.1],target:[20.28,3.1,-10.52],fov:32},
   frimousse: {track:garden,eye:[21.648,12.64,-9.514],target:[21.2,10.66,-12.48],fov:38},
   rouge: {track:garden,eye:[22.961,2.902,-17.913],target:[22.014,2.351,-15.405],fov:37},
   menthe: {track:garden,eye:[25.806,3.998,-10.384],target:[23.667,3.833,-11.358],fov:37},

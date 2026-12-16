@@ -23,6 +23,33 @@ def ink(rgb):
     return bytes(max(0, min(255, round(c))) for c in rgb)
 
 
+def portrait(kind, u, v):
+    """One third of the equator. Positive V points towards the hanger."""
+    cream, navy, blush = (255,248,213), (22,25,53), (252,105,92)
+    a = abs(u)
+    if hypot(a-12, 1.45*(v+2))<2.8:
+        return blush
+    if kind == CRANBERRY:
+        # Robin in a woolly hat, with a white ribbed turn-up.
+        if v>11:
+            return cream if v<14.5 and a<18 else (199,26,47)
+        if hypot(a*.85,v)<15:
+            return (255,137,45) if v> -10 else cream
+    elif kind == PEACOCK:
+        # Penguin's two cream eyebrows meet above the beak.
+        if hypot(a-6.5,(v+1)*.83)<9.5 or (a<10 and -12<v<0):
+            return cream
+        if hypot(a*.75,v)<14:
+            return navy
+    else:
+        # A fox with an ivory bib and a copper blaze.
+        if v<0 and a<16 and v<.67*a-7:
+            return cream
+        if hypot(a*.81,v)<14:
+            return (250,104,34)
+    return None
+
+
 def enamel(rgb):
     # A gold border and a different inlay on each of the three baubles.
     # Nine sides put three facets under each repeat of the large motif.
@@ -49,7 +76,13 @@ def enamel(rgb):
         if kind == GILT and edge >= 1.5:
             trim = (185,26,48)
         glaze = .93 + .07*sin(.09*t) - .085*clamp((d-9)/2)
-        return ink(c*glaze*(1-coverage)+k*coverage for c,k in zip(rgb, trim))
+        ground = ink(c*glaze*(1-coverage)+k*coverage for c,k in zip(rgb, trim))
+        if 40<=x<80 and d<16:
+            # Filter the cheeks and white bibs at atlas resolution.
+            samples = [portrait(kind, x+.5-60+dx, t+dy) or ground
+                       for dx in (-.35,0,.35) for dy in (-.35,0,.35)]
+            return ink(sum(c)/len(c) for c in zip(*samples))
+        return ground
 
     return paint
 

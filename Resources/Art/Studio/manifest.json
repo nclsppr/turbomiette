@@ -85,12 +85,12 @@
     "triangles": 8956
   },
   "fir.glb": {
-    "web": "2b5efa25c378aea1fbbf87721019142b1cc65227833c9c24660e22501dd5f587",
-    "apple": "2ee6d6ae9bbd3d8cfa7aaadb93f086dc8631224a8e703e730f15804a262fe1d5",
+    "web": "9a1b2162c2070b11266494405f133f112c895cb7aac6128618d662734fb95f4f",
+    "apple": "018b25e5c634080a0818827783d04ed204ea7a78c9a83534deb47154b5648597",
     "pivots": [
       "Body"
     ],
-    "triangles": 23460
+    "triangles": 23672
   },
   "forest-color.jpg": {
     "web": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220",
