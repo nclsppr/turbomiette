@@ -225,10 +225,10 @@ async function checkLensPaint(car,id,low) {
 const kits=['raid','sprint'].map(kit=>bodyKit(kit,false));
 const contact=makeTireContact();
 const {width, height}=contact.geometry.parameters;
-const {data,width:size}=contact.material.map.image;
+const {data,width:size}=contact.material.alphaMap.image;
 function shadow(x,z) {
   const u=Math.floor((.5+x/width)*size), v=Math.floor((.5+z/height)*size);
-  return data[4*(v*size+u)+3];
+  return data[v*size+u];
 }
 for (const kit of kits) checkFraming(kit);
 for (const {id} of catalog.drivers) {

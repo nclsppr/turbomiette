@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, LinearFilter, Matrix4, OctahedronGeometry, Raycaster, Sphere, Texture, Vector3} from 'three/webgpu';
+import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, LinearFilter, Matrix4, OctahedronGeometry, Raycaster, RedFormat, Sphere, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
@@ -21,15 +21,23 @@ css.deregister();
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 {
   const one=makeTireContact(), two=makeTireContact(one);
-  const map=one.material.map;
+  const map=one.material.alphaMap;
   assert.equal(two.geometry,one.geometry);
-  assert.equal(two.material.map,map);
+  assert.equal(two.material.alphaMap,map);
+  assert.equal(map.format,RedFormat);
+  assert(one.material.opacityNode && two.material.opacityNode);
   assert.equal(map.minFilter,LinearFilter);
   assert.equal(map.magFilter,LinearFilter);
-  assert.equal(map.image.data.byteLength,64*64*4);
+  assert.equal(map.image.data.byteLength,64*64);
   assert.equal(one.geometry.index.count,6);
-  for(let i=0;i<64;i++) {
-    for(const edge of [i,63*64+i,64*i,64*i+63]) assert.equal(map.image.data[4*edge+3],0);
+  // Compare every mirrored sample with the full original alpha channel.
+  for(let y=0;y<64;y++) for(let x=0;x<64;x++) {
+    const u=Math.abs((x+.5)/32-1),v=Math.abs((y+.5)/32-1);
+    const dx=(u*.36-.155)/.105,dz=(v*.26-.148)/.08;
+    const wheel=Math.max(0,1-dx*dx-dz*dz), body=Math.max(0,1-u*u-v*v);
+    const alpha=map.image.data[y*64+x];
+    assert.equal(alpha,Math.round(118*body*body+126*wheel*wheel));
+    if(x===0 || x===63 || y===0 || y===63) assert.equal(alpha,0);
   }
   // Check the same floor clearances as StudioLighting.contactLift. The
   // woven rug is thinner at its rim and a jump does not raise the shadow.
@@ -779,7 +787,8 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
     const fan=world.getObjectByName('Drift sparks');
     assert.notEqual(fan.geometry,geometry,'the chip draw range belongs to the debris alone');
     assert.equal(fan.geometry.drawRange.count,Infinity);
-    assert.deepEqual(Object.keys(fan.geometry.attributes),['position']);
+    assert.deepEqual(Object.keys(fan.geometry.attributes).filter(k=>!fan.geometry.attributes[k].isInterleavedBufferAttribute),
+      ['position','color']);
     assert.equal(fan.geometry.attributes.position.count,6);
     assert.equal(fan.geometry.index.array.byteLength+fan.geometry.attributes.position.array.byteLength,120);
     assert.deepEqual(fan.geometry.toNonIndexed().attributes.position.array,chip);
@@ -1047,14 +1056,15 @@ for(const drift of [0,.8]) {
   const frame=dt=>step(sample,{},dt,640,false,false,true);
   frame(.25);
   assert.equal(trail.count,2,'chips and turbo visible at 4 Hz');
-  assert(fan.visible && fan.instanceMatrix.array[0]>.02,'sparks still visible at launch');
-  assert.notEqual(fan.instanceMatrix.usage,DynamicDrawUsage);
-  const version=fan.instanceMatrix.version;
+  const poses=fan.geometry.attributes.poseOrigin.data;
+  assert(fan.visible && poses.array[0]>.02,'sparks still visible at launch');
+  assert.notEqual(poses.usage,DynamicDrawUsage);
+  const version=poses.version;
   racer.events=0;
   frame(0);
   sample.paused=true;
   frame(.25);
-  assert.equal(fan.instanceMatrix.version,version,'no spark uploads during pause or a zero-time redraw');
+  assert.equal(poses.version,version,'no spark uploads during pause or a zero-time redraw');
   sample.paused=false;
   racer.boosting=false;
   racer.speed=0;
@@ -1069,7 +1079,12 @@ console.log('Live trails survive the light profile switch and long frames');
   const world=new Scene(), burst=makeDriftSparks(world);
   const [fan]=world.children;
   assert.equal(world.children.length,1);
-  assert(fan.isInstancedMesh && !fan.visible && fan.count===8 && fan.frustumCulled);
+  const {color,poseOrigin}=fan.geometry.attributes, poses=poseOrigin.data;
+  assert(!fan.visible && fan.count===8 && fan.frustumCulled);
+  assert.equal(fan.instanceMatrix,undefined);
+  assert(fan.material.positionNode && poses.isInstancedInterleavedBuffer && color.isInstancedBufferAttribute);
+  assert.equal(poses.array.byteLength,8*48);
+  assert.equal(color.array.byteLength,8*12);
   assert(!fan.material.transparent && fan.material.depthWrite && !fan.material.toneMapped);
   fan.geometry.computeBoundingSphere();
   const matrix=new Matrix4(), bounds=new Sphere(), tint=new Color();
@@ -1085,10 +1100,13 @@ console.log('Live trails survive the light profile switch and long frames');
     const t=n/30;
     for(let j=0;j<8;j++){
       const i=j%4, side=j<4?-1:1;
-      fan.getMatrixAt(j,matrix);
-      fan.getColorAt(j,tint);
+      debrisPose(fan,j,matrix);
+      tint.fromBufferAttribute(color,j);
       assert.equal(tint.getHex(),i%2?0xffcb43:0xfff0a1);
       const center=new Vector3(-.16-t*(.29+i*.072),.045+.15*Math.sin(t*Math.PI)*(1+i*.12),side*(.14+t*(.12+i*.045)));
+      const expected=new Matrix4().makeRotationFromEuler(new Euler(0,side*(.35+i*.15),.26+i*.12))
+        .scale(new Vector3(.048+i*.007,.012,.011).multiplyScalar(1-t)).setPosition(center);
+      assert(matrix.elements.every((x,k)=>Math.abs(x-expected.elements[k])<1e-7),'spark orientation, size and position');
       bounds.copy(fan.geometry.boundingSphere).applyMatrix4(matrix);
       assert(bounds.center.distanceTo(center)<1e-6);
       assert(bounds.center.distanceTo(fan.boundingSphere.center)+bounds.radius<fan.boundingSphere.radius);
@@ -1096,17 +1114,16 @@ console.log('Live trails survive the light profile switch and long frames');
   }
   burst(launch,.02,false,false);
   assert(!fan.visible);
-  const version=fan.instanceMatrix.version;
+  const version=poses.version;
   burst(launch,.02,true,true);
   burst(launch,.02,false,false);
-  assert(!fan.visible && fan.instanceMatrix.version===version,'no uploads while resting');
+  assert(!fan.visible && poses.version===version,'no uploads while resting');
   burst({x:0,y:0,height:0,heading:.9},.02,true,false);
   assert(fan.rotation.x===0 && fan.rotation.y===.9 && fan.rotation.z===0,
     'the next launch resets both slopes for older frames');
-  // Scene teardown disposes every instanced mesh before releasing the geometry.
-  let released=0;
-  for(const buffer of [fan.instanceMatrix,fan.instanceColor])buffer.addEventListener('dispose',()=>released++);
-  fan.dispose();
-  assert.equal(released,2);
+  // The geometry owns the static colours and every column of the dynamic
+  // stream. Disposing that geometry releases them together.
+  for(const name of ['poseX','poseY','poseZ','poseOrigin']) assert.equal(fan.geometry.attributes[name].data,poses);
+  assert.equal(color.version,0,'no colour transfers after initialization');
 }
 console.log('Turbo jets and drift sparks follow the launch pose on ramps and banked turns');

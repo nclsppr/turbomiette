@@ -1,13 +1,14 @@
-import { Color, StreamDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Sphere, Vector3 } from 'three/webgpu';
-import { chipGeometry } from './particle-geometry.js';
+import { Color, Euler, FrontSide, InstancedBufferAttribute, Matrix4, Sphere, Vector3 } from 'three/webgpu';
+import { chipGeometry, particleBatch, writePose } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
 // One opaque batch per player. Only the launch pose needs a world transform.
 export function makeDriftSparks(scene) {
-  const fan=new InstancedMesh(chipGeometry(),new MeshBasicMaterial({toneMapped:false}),8);
+  const fan=particleBatch(chipGeometry(),8,FrontSide);
+  const poses=fan.geometry.attributes.poseOrigin.data;
+  const colors=new InstancedBufferAttribute(new Float32Array(8*3),3);
+  fan.geometry.setAttribute('color',colors);
   fan.name='Drift sparks';
-  // Use explicit versions so paused redraws preserve the existing GPU buffer.
-  fan.instanceMatrix.setUsage(StreamDrawUsage);
   fan.matrixAutoUpdate=false;
   // The local centres stay within x=[-.666,-.16], y=[.045,.283],
   // z=[-.395,.395]. Include the longest tip (.069) even on the first frame.
@@ -17,10 +18,11 @@ export function makeDriftSparks(scene) {
   for(const side of [-1,1]) {
     for(let i=0;i<4;i++) {
       const axis=new Euler(0,side*(.35+i*.15),.26+i*.12);
-      fan.setColorAt(sparks.length,i%2 ? gold : ivory);
+      (i%2 ? gold : ivory).toArray(colors.array,sparks.length*3);
       sparks.push({rotation:new Matrix4().makeRotationFromEuler(axis),side,i});
     }
   }
+  fan.count=sparks.length;
   fan.visible=false;scene.add(fan);
   const transform=new Matrix4(), scale=new Vector3();
   let age=1;
@@ -45,8 +47,8 @@ export function makeDriftSparks(scene) {
       scale.set(size*(.048+i*.007),size*.012,size*.011);
       transform.copy(rotation).scale(scale);
       transform.setPosition(-.16-t*(.29+i*.072),.045+rise*(1+i*.12),side*(.14+t*(.12+i*.045)));
-      fan.setMatrixAt(n,transform);
+      writePose(poses,n,transform);
     }
-    fan.instanceMatrix.needsUpdate=true;
+    poses.needsUpdate=true;
   };
 }

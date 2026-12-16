@@ -1,24 +1,32 @@
-import { DataTexture, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three/webgpu';
+import { DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
+import { materialReference, texture } from 'three/tsl';
 
 // Same four tire patches and soft underbody as StudioLighting.contactMaterial.
 // Sample at texel centres in model space. The wheel hubs are identical on all
 // eight cars, including when the optional Studio body is unavailable.
 export function makeTireContact(template) {
   if (template) return new Mesh(template.geometry,template.material.clone());
-  const size=64, pixels=new Uint8Array(size*size*4);
-  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-    const u=Math.abs((x+.5)*2/size-1), v=Math.abs((y+.5)*2/size-1);
-    const dx=(u*.36-.155)/.105, dz=(v*.26-.148)/.08;
-    const wheel=Math.max(0,1-dx*dx-dz*dz), body=Math.max(0,1-u*u-v*v);
-    const i=4*(y*size+x);
-    pixels.fill(255,i,i+3);
-    pixels[i+3]=Math.round(118*body*body+126*wheel*wheel);
+  // Evaluate one quadrant. Mirror the bytes before upload so all backends
+  // still interpolate the full 64 × 64 mask in the original direction.
+  const half=32, size=half*2, pixels=new Uint8Array(size*size);
+  for (let y=0;y<half;y++) {
+    const v=1-(y+.5)/half, dz=(v*.26-.148)/.08;
+    const row=y*size;
+    for (let x=0;x<half;x++) {
+      const u=1-(x+.5)/half, dx=(u*.36-.155)/.105;
+      const wheel=Math.max(0,1-dx*dx-dz*dz), body=Math.max(0,1-u*u-v*v);
+      pixels[row+x]=pixels[row+size-1-x]=Math.round(118*body*body+126*wheel*wheel);
+    }
+    pixels.copyWithin((size-1-y)*size,row,row+size);
   }
-  const map=new DataTexture(pixels,size,size);
+  const map=new DataTexture(pixels,size,size,RedFormat);
   map.minFilter=map.magFilter=LinearFilter;
   map.needsUpdate=true;
-  return new Mesh(new PlaneGeometry(.72,.52),
-    new MeshBasicMaterial({color:'#231950',map,transparent:true,depthWrite:false}));
+  // Share only the single-channel silhouette. Each car fades independently
+  // while jumping. Keep the map on the material for scene disposal.
+  const material=new MeshBasicNodeMaterial({color:'#231950',alphaMap:map,transparent:true,depthWrite:false});
+  material.opacityNode=materialReference('opacity','float').mul(texture(map).r);
+  return new Mesh(new PlaneGeometry(.72,.52),material);
 }
 
 // Top of the two woven layers, including the same small clearance used
