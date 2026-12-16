@@ -40,10 +40,26 @@ export function particleBatch(shape,capacity,side) {
   return mesh;
 }
 
-export function writePose(buffer,index,matrix) {
-  const a=buffer.array, m=matrix.elements, j=index*12;
-  a[j]=m[0]; a[j+1]=m[1]; a[j+2]=m[2];
-  a[j+3]=m[4]; a[j+4]=m[5]; a[j+5]=m[6];
-  a[j+6]=m[8]; a[j+7]=m[9]; a[j+8]=m[10];
-  a[j+9]=m[12]; a[j+10]=m[13]; a[j+11]=m[14];
+// Scale an existing orientation directly into the packed columns. The
+// sparks keep their original axes for the whole burst, even on a bend.
+export function writePose(buffer,index,position,rotation,scale) {
+  const a=buffer.array, m=rotation.elements, j=index*12;
+  const {x,y,z}=scale;
+  a[j]=m[0]*x; a[j+1]=m[1]*x; a[j+2]=m[2]*x;
+  a[j+3]=m[4]*y; a[j+4]=m[5]*y; a[j+5]=m[6]*y;
+  a[j+6]=m[8]*z; a[j+7]=m[9]*z; a[j+8]=m[10]*z;
+  a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
+}
+
+// Wheel spray rotates every frame. Match Matrix4.compose's column order
+// and precision without writing a 4x4 scratch matrix for each grain.
+export function composePose(buffer,index,position,rotation,scale) {
+  const a=buffer.array, j=index*12;
+  const {x,y,z,w}=rotation, x2=x+x, y2=y+y, z2=z+z;
+  const xx=x*x2, xy=x*y2, xz=x*z2, yy=y*y2, yz=y*z2, zz=z*z2;
+  const wx=w*x2, wy=w*y2, wz=w*z2;
+  a[j]=(1-(yy+zz))*scale.x; a[j+1]=(xy+wz)*scale.x; a[j+2]=(xz-wy)*scale.x;
+  a[j+3]=(xy-wz)*scale.y; a[j+4]=(1-(xx+zz))*scale.y; a[j+5]=(yz+wx)*scale.y;
+  a[j+6]=(xz+wy)*scale.z; a[j+7]=(yz-wx)*scale.z; a[j+8]=(1-(xx+yy))*scale.z;
+  a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
 }

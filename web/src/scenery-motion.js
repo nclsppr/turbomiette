@@ -168,8 +168,7 @@ function makeWeather(track,winter) {
       } else {
         const phase=2.4*i;
         spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
-        matrix.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(point);
-        writePose(buffer,count,matrix);
+        writePose(buffer,count,point,matrix.makeRotationFromEuler(spin),scale.setScalar(size));
       }
       count++;
     }

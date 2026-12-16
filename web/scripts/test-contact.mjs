@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, LinearFilter, Matrix4, OctahedronGeometry, Raycaster, RedFormat, Sphere, Texture, Vector3} from 'three/webgpu';
+import {Scene, Box3, Color, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, LinearFilter, Matrix4, OctahedronGeometry, Quaternion, Raycaster, RedFormat, Sphere, Texture, Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
+import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle} from '../src/vehicle-motion.js';
 import {bedroomRampHeight,makeTireContact,placeTireContact} from '../src/tire-contact.js';
@@ -185,6 +186,27 @@ function debrisPose(mesh,i,matrix) {
     x.getY(i),y.getY(i),z.getY(i),p.getY(i),
     x.getZ(i),y.getZ(i),z.getZ(i),p.getZ(i),
     0,0,0,1);
+}
+// The direct writers must match the four XYZ columns of the former
+// Matrix4 path bit for bit, including signs of zero and neighbouring slots.
+{
+  const packed={array:new Float32Array(12*3).fill(-1)};
+  const expected=packed.array.slice();
+  for(const order of ['XYZ','YZX']) for(let i=0;i<32;i++) {
+    const spin=new Euler(i*.7,i*.17,i*-.31,order);
+    const q=new Quaternion().setFromEuler(spin);
+    const basis=new Matrix4().makeRotationFromEuler(spin);
+    const position=new Vector3(i*.31,-i*.008,7-i*.57);
+    const scale=new Vector3(.03*i,.015,.047*i);
+    const reference=[new Matrix4().compose(position,q,scale),basis.clone().scale(scale).setPosition(position)];
+    composePose(packed,1,position,q,scale);
+    writePose(packed,2,position,basis,scale);
+    for(const [slot,matrix] of reference.entries()) {
+      expected.set(matrix.elements.filter((_,k)=>k%4!==3),(slot+1)*12);
+    }
+    assert.deepEqual(packed.array,expected);
+    assert(basis.equals(new Matrix4().makeRotationFromEuler(spin)));
+  }
 }
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
