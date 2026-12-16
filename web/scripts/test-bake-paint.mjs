@@ -437,6 +437,24 @@ function checkWheels(car,light=false) {
   sync();
   assert.deepEqual(streams.map(s=>s.array),direct);
   for (const {node,rest} of vehicle.wheels) node.quaternion.copy(rest);
+  // Compare ordinary turns and both crossings of the heading seam with
+  // the circular reference. Only the front wheels should pick up the yaw.
+  let expectedSteer=vehicle.steering;
+  for (const heading of [.22,.19,3.13,-3.14,3.14,3.13,3.13+4*Math.PI+.01]) {
+    const delta=heading-vehicle.previousHeading;
+    const rate=Math.atan2(Math.sin(delta),Math.cos(delta))*60;
+    const target=T.MathUtils.clamp(Math.atan2(.31*rate,2),-.48,.48);
+    expectedSteer+=(target-expectedSteer)*(1-Math.exp(-18/60));
+    frame(heading,200);
+    assert.ok(Math.abs(vehicle.steering-expectedSteer)<1e-14,'steer by the short arc');
+    turn.setFromAxisAngle(new T.Vector3(0,0,1),-vehicle.wheelAngle);
+    yaw.setFromAxisAngle(new T.Vector3(0,1,0),expectedSteer);
+    for (const {node,rest,front} of vehicle.wheels) {
+      const spin=turn.clone().multiply(rest);
+      const pose=new T.Matrix4().compose(node.position,front?spin.premultiply(yaw):spin,node.scale);
+      assert.ok(pose.elements.every((v,i)=>Math.abs(v-node.matrix.elements[i])<1e-14),'hub pose through a bend');
+    }
+  }
   for (const steer of [0,.48,-.48]) {
     for (const {node} of [...original,...grouped]) {
       node.rotateOnWorldAxis(new T.Vector3(0,0,1),1.1);
