@@ -10,7 +10,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
-| Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
+| Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -1458,6 +1458,24 @@ STUDIO_WIDTH=1080 node scripts/studio3d/inspect.mjs petitPort grandVoile tribord
 Sur 25 200 pas de simulation WebAssembly avec Lola, graine 42, en duel sur les trois pistes extérieures et en solo sur leurs spéciales, les 665 915 empreintes comparées sont identiques octet par octet. Les calculs de géométrie passent de 254 205 à 25 866. Chaque essai couvre 30 secondes à 10 et 60 Hz dans les deux profils de qualité. La cadence sur appareil reste à mesurer.
 
 **Classement Web.** Le [Top 10 du garage](../web/src/studio.css) suit le grossissement du texte. À 320 × 480 avec le texte à 200 %, le rang reste à côté du chrono et la ligne suivante réserve toute la largeur au pseudo et au pilote. Le premier résultat tient sous la date. Après rotation, fermer le classement ramène le [bouton du Top 10](../web/src/ui.js) dans le champ de vision. Le [parcours de collection](../web/scripts/qualify-collection.mjs) vérifie la lecture jusqu’au dixième chrono avec une manette simulée. Contrôles locaux sur 15 formats en français et en anglais, à 100 et 200 %, sous Chromium et WebKit Linux. Les essais sur appareil et manette physique restent distincts.
+
+### Un papillon à la table de l’écureuil
+
+Sur **Miettes en sous-bois** et **Le grand détour**, un [papillon](../scripts/studio3d/picnic.py) se pose sur la marguerite du bouchon, en face de la mésange. Les ailes supérieures se replient au-dessus des ailes à ocelles turquoise. Les nervures dorées et les points crème restent visibles de l’autre côté du panier.
+
+Sous la nappe, neuf rangs d’osier rejoignent directement la doublure sur leur face intérieure. Le bord supérieur garde son arrondi complet. Cette économie de 1 008 triangles permet d’en ajouter 1 014 au papillon. Le panier passe de 23 547 à 23 553 triangles sur 23 564, avec les mêmes trois groupes de matériaux. Le parcours Web avec son éclairage recalculé occupe 4 008 177 octets sur 4 Mio.
+
+Les [sondes](../web/scripts/check-model-uv.mjs) vérifient la tête, les antennes, le relief des deux faces et la superposition des ailes. Elles échouent sur l’ancien panier et passent sur le GLB et, en contrôle local, sur le USDZ. Deux exports Blender indépendants donnent des fichiers identiques par format, validés par glTF Validator et OpenUSD. Sur 23 vues WebGL 2 logicielles comparées à `122f3b6`, les appels de rendu restent identiques. Seules la vue pilote de la forêt et deux vues du Grand détour changent à l’image.
+
+```sh
+STUDIO_WIDTH=1120 node scripts/studio3d/inspect.mjs monarque envolDuPanier reversAiles nomade recolte gourmand
+```
+
+**Roues des huit équipages.** Le [montage](../web/src/wheel-art.js) retire les supports de quantification vides et anonymes. Quand les quatre moyeux sont entièrement regroupés, le [rendu Web](../web/src/vehicle-motion.js) écrit directement les matrices sans recalculer les angles d’Euler. Le [test](../web/scripts/test-bake-paint.mjs) couvre aussi le retour dans le champ de la caméra et une quatrième roue indépendante.
+
+Sur 1 800 images simulées par configuration, les 1 180 800 matrices comparées à `122f3b6` sont identiques à l’octet, avec et sans les modèles Studio, dans les deux qualités. Sous Node 24, sur 31 répétitions alternées de 28 800 mises à jour du mouvement des huit bolides Studio, le temps médian passe de 50,49 à 36,97 ms en qualité complète et de 23,06 à 14,72 ms en légère. Cette mesure exclut le rendu GPU. La cadence sur appareil reste à vérifier.
+
+**Podium Web.** À 200 % de texte, les chronos, les écarts et les points du championnat suivent le grossissement des noms. Quand la place manque, le temps passe sous le pilote. Le [test du duel](../web/scripts/qualify-duel.mjs) vérifie les quatre temps, leur taille et leurs limites après l’arrivée. Vérifier aussi le défilement sur appareil avec une manette physique.
 
 ## Reproduire les exports
 
