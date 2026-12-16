@@ -1003,6 +1003,37 @@ for(const light of [false,true]) {
 }
 console.log('Sand skips once and slows, light debris flutters across the original wake');
 
+// Compare the complete scaled basis against Three's quaternion path.
+// One axle straddles the picnic blanket. Each side keeps its own size,
+// flutter and launch yaw after the car has turned away.
+for(const light of [false,true]) {
+  const world=new Scene(), heading=light?-2.17:.53;
+  const racer={...p,heading,speed:0,drift:0,boosting:false,jumpHeight:.1,
+    rearLeftSurface:'earth',rearRightSurface:'cloth'};
+  const sample={...state,track:'forest-picnic',racers:[racer]}, frame=raceEffects(world,sample,light);
+  const trail=world.getObjectByName('Tire debris');
+  const dt=1/100;
+  frame(sample,{},dt,640,false,false,light);
+  racer.jumpHeight=0;
+  for(let n=1,age=0;n<=32;n++) {
+    frame(sample,{},dt,640,false,false,light);
+    racer.heading+=.19;
+    age+=dt;
+    assert.equal(trail.count,light?2:4);
+    for(let i=0;i<trail.count;i++) {
+      const [life,radius,length,thickness,sway]=i%2 ? [.41,.020,2.1,.42,.025] : [.42,.036,1.6,.24,.048];
+      const spin=(i+1)*2.399963, variance=Math.sin(spin), t=age/(life*(1+.12*variance));
+      const flutter=sway*4*t*(1-t)*Math.sin(spin+8*t);
+      const size=radius*(.9+.18*variance+.16)*(1-t*t);
+      const angles=new Euler(spin+t*4,heading+spin,t*3+12*flutter);
+      const basis=new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(angles))
+        .scale(new Vector3(size*length,size*thickness,size));
+      const actual=debrisPose(trail,i,new Matrix4());
+      assert.deepEqual(actual.elements.slice(0,12),basis.elements.slice(0,12).map(Math.fround));
+    }
+  }
+}
+
 // Rotate the car away from a fresh launch. The snow keeps tumbling
 // around its original heading and the jet follows the original chassis
 // axis, including its pitch and bank, even when the car leaves the ramp.

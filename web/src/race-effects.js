@@ -211,13 +211,19 @@ function humanMarker(scene,i,duel) {
   };
 }
 
-// Debris spins about X and Z, but its heading never changes after launch.
-// Reuse the Y half-angle in the same XYZ order as Quaternion.setFromEuler.
-function tumble(out, yaw, x, z) {
-  const cx=Math.cos(x/2), sx=Math.sin(x/2), cy=yaw.w, sy=yaw.y;
-  const cz=Math.cos(z/2), sz=Math.sin(z/2);
-  return out.set(sx*cy*cz+cx*sy*sz, cx*sy*cz-sx*cy*sz,
-                 cx*cy*sz+sx*sy*cz, cx*cy*cz-sx*sy*sz);
+// Debris keeps the same yaw throughout its flight. Write the three
+// scaled XYZ Euler columns directly, in Matrix4.makeRotationFromEuler order.
+function writeTumble(buffer,index,position,g,t,flutter,size) {
+  const x=g.spin+t*4, z=t*3+12*flutter;
+  const cx=Math.cos(x), sx=Math.sin(x), cy=g.cosYaw, sy=g.sinYaw;
+  const cz=Math.cos(z), sz=Math.sin(z);
+  const cc=cx*cz, cs=cx*sz, sc=sx*cz, ss=sx*sz;
+  const length=size*g.surface.length, thickness=size*g.surface.thickness;
+  const a=buffer.array, j=index*12;
+  a[j]=cy*cz*length; a[j+1]=(cs+sc*sy)*length; a[j+2]=(ss-cc*sy)*length;
+  a[j+3]=-cy*sz*thickness; a[j+4]=(cc-ss*sy)*thickness; a[j+5]=(sc+cs*sy)*thickness;
+  a[j+6]=sy*size; a[j+7]=-sx*cy*size; a[j+8]=cx*cy*size;
+  a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
 }
 
 // Keep the two silhouettes in one indexed buffer so a mixed trail stays one draw.
@@ -368,7 +374,10 @@ function wheelDust(scene,state,light) {
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
           if(surface.flutter) { g.rightX=s; g.rightZ=c; }
-          if(!surface.stretch)g.launch.setFromAxisAngle(up,p.heading+spin);
+          if(!surface.stretch) {
+            const yaw=p.heading+spin;
+            g.cosYaw=Math.cos(yaw); g.sinYaw=Math.sin(yaw);
+          }
         }
       }
       if(jet) {
@@ -420,6 +429,7 @@ function wheelDust(scene,state,light) {
       }
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
+        composePose(matrices,count,position,g.launch,scale);
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {
@@ -432,9 +442,9 @@ function wheelDust(scene,state,light) {
           const length=1+g.surface.stretch*vertical*vertical;
           const radius=size/Math.sqrt(length);
           scale.set(radius,size*length,radius);
+          composePose(matrices,count,position,rotation,scale);
         } else {
-          tumble(rotation,g.launch,g.spin+t*4,t*3+12*flutter);
-          scale.set(size*g.surface.length,size*g.surface.thickness,size);
+          writeTumble(matrices,count,position,g,t,flutter,size);
         }
       }
       // Expired particles leave gaps in the pool. Compare colours at the
@@ -445,7 +455,7 @@ function wheelDust(scene,state,light) {
         first=Math.min(first,count);
         last=count;
       }
-      composePose(matrices,count++,position,g.power ? g.launch : rotation,scale);
+      count++;
     }
     total=count;
     mesh.count=count; mesh.visible=count>0;
