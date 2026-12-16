@@ -2,7 +2,7 @@
 // node scripts/studio3d/inspect.mjs [--before] [view names, e.g. lola virage]
 // STUDIO_WIDTH=800 for proofs. Full frames go to /tmp/tm3d/views/{before,after}/.
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,15 @@ const web = fileURLToPath(new URL('../../web/',import.meta.url));
 const require = createRequire(web+'package.json');
 const { chromium } = require('playwright');
 const { createServer } = require('vite');
-const {values:{before},positionals} = parseArgs({options:{before:{type:'boolean'}},allowPositionals:true});
+const {values:{before,check},positionals} = parseArgs({options:{before:{type:'boolean'},check:{type:'boolean'}},allowPositionals:true});
+// Exercise the same hook as the Vite transform without needing a GPU or a browser.
+if (check) {
+  const file = web+'src/scene.js';
+  const code = instrument(readFileSync(file,'utf8'), file);
+  if (!code?.includes('return { T, renderer, ...current };')) throw Error('Inspection hook missing');
+  console.log('Studio inspection camera hook verified');
+  process.exit(0);
+}
 const width = Number(process.env.STUDIO_WIDTH || 1600), height = Math.round(width/1.6);
 const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'before':'after');
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
@@ -450,6 +458,15 @@ const beachViews = {
   peche:{track:'sandbox-square',eye:[18.71,.55,-6.17],target:[17.98,.23,-6.71],fov:35},
   roi:{track:'sandbox-square',eye:[7.04,1.1,-10.14],target:[7.04,.83,-12.02],fov:32},
   donjon:{track:'sandbox-square',eye:[8.4,1.34,-10.1],target:[7.04,.69,-11.92],fov:38},
+  souffleMarin:{track:'sandbox-square',eye:[7.16,.46,-13.44],target:[7.04,.35,-12.53],fov:39},
+  feuxDeMer:{track:'sandbox-square',eye:[8.38,.73,-10.72],target:[7.5,.54,-11.44],fov:29},
+  faceDuRoi:{track:'sandbox-square',eye:[7.14,.93,-9.09],target:[7.04,.71,-11.92],fov:38},
+  tourCoquille:{track:'sandbox-square',eye:[8.37,.53,-12.21],target:[7.56,.35,-11.94],fov:38},
+  baieDuNord:{track:'sandbox-square',eye:[6.17,1.35,-14.77],target:[7.04,.69,-12.16],fov:39},
+  vigie:{track:'sandbox-square',eye:[5.51,.67,-12.21],target:[6.41,.42,-11.98],fov:38},
+  fanionSable:{track:'sandbox-square',eye:[6.23,1.96,-10.34],target:[6.79,1.16,-12.15],fov:34},
+  portePerle:{track:'sandbox-square',eye:[7.24,.46,-10.41],target:[7.05,.33,-11.36],fov:38},
+  flancDuRoi:{track:'sandbox-square',eye:[4.35,1.32,-12.16],target:[7.04,.68,-11.92],fov:39},
   remparts:{track:'sandbox-square',eye:[5.02,1.16,-10.22],target:[7.04,.7,-11.92],fov:34},
   pincesRoyales:{track:'sandbox-square',eye:[7.24,1.46,-10.52],target:[7.04,.91,-11.78],fov:32},
   diademe:{track:'sandbox-square',eye:[6.78,2.77,-11.05],target:[7.04,.75,-11.92],fov:42},
@@ -624,8 +641,9 @@ const work = await mkdtemp(folder+'/.inspect-');
 // path on SwiftShader. Intercept only the final draw to position the inspection camera.
 function instrument(code,id) {
   if (!id.endsWith('/src/scene.js')) return;
-  const draw = 'renderer.render(scene, driverView ? perspective : overview);';
-  if (!code.includes(draw) || !code.includes('const software =')) throw new Error('Update the scene.js capture hook');
+  // --before uses the older inline camera choice from 485273b.
+  const draw = /renderer\.render\(scene,\s*(?:camera|driverView \? perspective : overview)\);/g;
+  if (code.match(draw)?.length!==1 || !code.includes('const software =')) throw new Error('Update the scene.js capture hook');
   return code.replace(/const software =[^;]*;/,'const software = false;')
     .replace(draw,'return { T, renderer, ...current };');
 }
@@ -657,6 +675,10 @@ async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,h
     if (!scene.getObjectByName('CockpitEnclosure-'+enclosureName)) throw new Error('Missing '+enclosureName);
     for (const enclosure of enclosures) enclosure.visible=true;
   }
+  // The overhead HUD is independent of the car groups. Its depth-free
+  // ring otherwise cuts through the subject in side and rear close-ups.
+  const heading = scene.getObjectByName('Solo heading');
+  if (heading) heading.visible=false;
   const ratio = width/height;
   const camera = span ? new T.OrthographicCamera(-span/2,span/2,span/ratio/2,-span/ratio/2,.01,160)
     : new T.PerspectiveCamera(fov,ratio,.01,160);
