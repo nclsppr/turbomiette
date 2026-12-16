@@ -21,7 +21,7 @@ teal, pine = (0x079D98, .28, 0), (0x075055, .39, 0)
 rubber, navy, leather = 0x1B2737, 0x102034, 0x713226
 
 
-def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3, paint=()):
+def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3, paint=(), embedded=False):
     """Rounded case in a right-handed local frame, with a fillet on each face."""
     a, b, d = (s / 2 for s in size)
     n = u.cross(v)
@@ -30,8 +30,63 @@ def block(mat, center, size, u=X, v=Y, radius=4, bevel=1.5, steps=3, paint=()):
     def edge(z, inset):
         return [center + u*x + v*y + n*z
                 for x,y in soft_rectangle(a-inset, b-inset, radius-inset, steps)]
-    bench.loft(mat, [[center-n*d], edge(-d,bevel), edge(-d+bevel,0),
-                     edge(d-bevel,0), edge(d,bevel), [center+n*d]], paint=paint)
+    # Omit the hidden back of a plate sunk into a solid support.
+    back = [] if embedded else [[center-n*d], edge(-d,bevel)]
+    bench.loft(mat, back + [edge(-d if embedded else -d+bevel,0), edge(d-bevel,0),
+                            edge(d,bevel), [center+n*d]], paint=paint)
+
+
+def radio_cat(anchor, right, front):
+    """Clip-on tabby wearing a pair of studio headphones, in the radio frame."""
+    ginger, cinnamon, rose = (0xFF9C38,.46,0), (0xBB4820,.47,0), (0xF97776,.36,0)
+    ink = (0x20162C,.19,0)
+
+    # Sit slightly left of centre, away from the shade of the desk lamp.
+    def at(x,z,d):
+        return anchor(x-32,z,d)
+
+    def oval(mat,x,z,d,rx,rz,rd,steps=10,rows=4):
+        bench.bead(mat,at(x,z,d),(rx,rz,rd),steps,rows,front)
+
+    # Pear-shaped head. Keep the widest section below the ears.
+    profile = [(267,19,16),(274,40,29),(289,53,40),(307,56,44),
+               (328,52,41),(344,41,34),(355,25,22)]
+    bench.loft(ginger, [[at(0,265,5)]] + [
+        ring(at(0,z,5),right*w,-front*d,16) for z,w,d in profile] + [[at(0,360,5)]])
+    band = [at(60*cos(t*pi/14),313+60*sin(t*pi/14),-9) for t in range(15)]
+    bench.cord(navy,band,(9,5),6,front)
+    for s in (-1,1):
+        ear = [(30,330,22,16),(37,352,15,10),(44,373,5,5)]
+        bench.loft(ginger, [ring(at(s*x,z,11),right*w,-front*d,8)
+                           for x,z,w,d in ear] + [[at(s*46,378,11)]])
+        oval(rose,s*37,351,19,8,14,5,8)
+        # A velvet cushion, enamel shell and brass pin on each ear.
+        base = at(s*45,310,0)
+        axis = s*right*.94+front*.34
+        bench.lathe(navy,base,[(14,-3),(23,5),(24,12),(19,17),(0,17)],12,axis)
+        bench.lathe(teal,base,[(21,13),(22,19),(19,24),(13,26),(0,26)],12,axis)
+        bench.lathe(gilt,base,[(13,25),(13,27),(10,29),(0,29)],12,axis)
+        side = Z.cross(axis).normalized()
+        bench.tile(pine,[base+axis.normalized()*29.5+side*x+Z*z for x,z in
+                         [(-1,7),(-5,-1),(-1,-1),(-3,-7),(5,2),(1,2),(4,7)]])
+        oval(ink,s*22,312,43,8.3,10.5,5.5,12,6)
+        oval(warm,s*22-2,316,48,2.6,2.8,1.8,8,4)
+        oval(rose,s*33,298,39,6,3,2.5,8,3)
+        oval(warm,s*22+2,309,48,1.15,1.15,1.1,6,3)
+        oval(warm,s*8,293,46,13,10,5)
+        bench.cord(ink,[at(s*x,z,51) for x,z in [(0,297),(2,292),(6,291),(10,294)]],1.25,5,front)
+        oval(warm,s*27,268,17,13,11,14)
+        for x in (23,31):
+            bench.cord(cinnamon,[at(s*x,262,28),at(s*x,268,30)],.85,4,front)
+
+    oval(rose,0,300,51,5.5,3.8,3,8)
+    for x in (-13,0,13):
+        # Taper the stripes and follow the rounded brow, including the crown.
+        stripe = [(331,43,1),(338,40,3.6),(345,36,4.6),(351,29,4.4),
+                  (354,21,3.5),(354,13,1)] if x else [
+                  (326,45,1),(334,43,3.6),(345,38,4.6),(353,29,4.4),
+                  (356,21,3.5),(357,13,1)]
+        bench.loft(cinnamon, [ring(at(x,z,d),right*r,-front*r,6) for z,d,r in stripe])
 
 
 def radio():
@@ -42,10 +97,10 @@ def radio():
     def at(x, z, depth=0):
         return Vector((450,170,z)) + right*x + front*depth
 
-    def panel(mat,x,z,depth,w,h,d,r,bev=1.5,steps=3,paint=()):
-        block(mat, at(x,z,depth), (w,h,d), right,Z,r,bev,steps,paint)
+    def panel(mat,x,z,depth,w,h,d,r,bev=1.5,steps=3,paint=(),embedded=False):
+        block(mat, at(x,z,depth), (w,h,d), right,Z,r,bev,steps,paint,embedded)
 
-    def dial(mat,x,z,depth,profile,sides=20):
+    def dial(mat,x,z,depth,profile,sides=16):
         bench.lathe(mat, at(x,z,depth), profile, sides, front)
 
     for x in (-117,117):
@@ -53,23 +108,23 @@ def radio():
             bench.lathe(rubber, at(x,0,depth), [(0,0),(12,0),(14,13),(0,13)], 10)
     panel(ruby,0,110,-6,350,202,106,38,19,6)
     panel(cherry,0,110,24,352,204,69,39,14,6,paint=[(1,4,1)])
-    panel(gilt,0,110,57,330,183,12,32,5,5)
-    panel(warm,0,110,62,320,174,10,27,4,5)
+    panel(gilt,0,110,57,330,183,12,32,5,5,embedded=True)
+    panel(warm,0,110,62,320,174,10,27,4,5,embedded=True)
 
     # Recessed fabric behind thirteen ivory louvers. Shorter outer slats
     # leave room for the radiused moulding in the four corners.
-    panel(navy,-53,110,67,191,149,5,21,2,4)
+    panel(navy,-53,110,67,191,149,5,21,2,4,embedded=True)
     for i in range(-6,7):
         width = 196 - max(0, abs(i)-4)**2 * 3.8
-        panel(warm,-53,110+i*11,71,width,7,6,3,1.9,1)
+        panel(warm,-53,110+i*11,71,width,7,7,3,1.9,1,embedded=True)
     dial(gilt,-88,110,72,[(0,0),(27,0),(27,3),(25,5),(0,5)])
     dial(teal,-88,110,77,[(0,0),(22,0),(22,1),(20,2),(0,2)])
     # Lightning badge with a pointed end, wound toward the listener.
     outline=[(-2,16),(-12,-2),(-2,-2),(-7,-16),(12,5),(2,5),(9,16)]
     bench.tile(warm,[at(-88+x,110+z,80) for x,z in outline])
 
-    panel(ruby,99,110,67,95,148,5,18,2,4)
-    panel(navy,99,150,70,83,39,6,7,2,2)
+    panel(ruby,99,110,67,95,148,5,18,2,4,embedded=True)
+    panel(navy,99,150,70,83,39,6,7,2,2,embedded=True)
     for i in range(17):
         height = 15 if i % 4 == 0 else 8
         x = 65+i*4.25
@@ -82,7 +137,7 @@ def radio():
         dial(navy,x,104,75,[(0,0),(14,0),(16,4),(16,14),(14,16),(0,16)])
         dial(warm,x,104,90,[(0,0),(12,0),(12,2),(10,4),(0,4)])
         bench.cord(ruby, [at(x,104,94.3),at(x+(4 if x==78 else -4),112,94.3)],1.2,5,front)
-    panel(rubber,99,62,69,80,23,5,7,2,1)
+    panel(rubber,99,62,69,80,23,5,7,2,1,embedded=True)
     for i in range(5):
         panel(amber if i == 1 else warm,69+15*i,62,75,12,15,12 if i != 1 else 6,3,2,1)
 
@@ -96,6 +151,7 @@ def radio():
     bench.cord(leather,strap,(13,6),10,front,paint=[(1,len(strap),1)])
     for side in (-1,1):
         dial(gilt,side*107,231,15,[(0,0),(5,0),(5,2),(0,3)],10)
+    radio_cat(at,right,front)
     socket = at(-112,210,-28)
     bench.bead(gilt,socket,(11,11,13),12,5)
     axis = (-.74*right+.69*Z).normalized()
@@ -134,11 +190,11 @@ def lamp():
         for pin in (start,end):
             bench.lathe(gilt,pin,[(4,-15),(4,4),(0,4)],8,hinge)
         spring = [start]
-        for j in range(89):
-            a = tau*j/8
-            spring.append(start.lerp(end,(j+3)/94) + (across*cos(a)+hinge*sin(a))*6)
+        for j in range(67):
+            a = tau*j/6
+            spring.append(start.lerp(end,(j+2)/70) + (across*cos(a)+hinge*sin(a))*6)
         spring.append(end)
-        bench.cord(chrome,spring,1.35,5,hinge)
+        bench.cord(chrome,spring,1.35,4,hinge)
     for p in (foot,elbow,head):
         bench.lathe(pine,p,[(0,-14),(22,-14),(25,-11),(25,11),(22,14),(0,14)],18,hinge)
         for side in (-1,1):
@@ -161,7 +217,7 @@ def lamp():
     lead = [foot-hinge*9, foot+horizontal*37, elbow+horizontal*55,
             elbow+horizontal*48+Z*54, elbow+horizontal*7+Z*65,
             head+Z*35, head-horizontal*36+Z*29, head+axis*43]
-    bench.cord(rubber,rounded(lead),3.7,7,hinge)
+    bench.cord(rubber,rounded(lead),3.7,6,hinge)
 
 
 def rounded(points):
@@ -217,7 +273,7 @@ def gauge():
     bench.lathe(gilt,p+Z*19,[(10,63),(10,87),(6,88)],8,-Y)
     pipe = [p-Y*86+Z*19,Vector((-162,-104,6)),Vector((-3,-119,6)),
             Vector((46,-101,6)),Vector((57,-34,6)),Vector((23,17,6))]
-    bench.cord(rubber,rounded(pipe),6,7)
+    bench.cord(rubber,rounded(pipe),6,6)
     tip = pipe[-1]+Z*3
     axis = (pipe[-1]-pipe[-2]).normalized()
     bench.lathe(gilt,tip,[(7,-12),(7,-6),(9,-5),(9,18),(7,23),(0,23)],10,axis)
@@ -247,7 +303,7 @@ def pit_board():
             bench.tile(grid,[p+direction*(a*length)+side*(b*.6) for a,b in
                              ((-1,-1),(1,-1),(1,1),(-1,1))])
     route = [at(x,y) for x,y in plan['route']]
-    bench.cord(chalk,route,3.4,8,-Y,closed=True)
+    bench.cord(chalk,route,3.4,6,-Y,closed=True)
     colors = (0xFFF035,0x00DCEC,0xFF329B)
     figures = [[(-4,4),(1,8),(1,-8)], [(-5,5),(-2,8),(4,8),(6,4),(4,1),(-6,-8),(6,-8)],
                [(-6,8),(5,8),(0,1),(5,0),(6,-4),(3,-8),(-6,-8)]]
@@ -300,8 +356,8 @@ def pegboard():
         # Keep the original open ends and add a shallow stamped face.
         mid = Vector((x,556,580-length/2))
         block(chrome,mid,(30,length-21,23),X,Z,12,4)
-        block(steel,mid-Y*12,(21,length-42,4),X,Z,9,1.5,2)
-        block(color,mid-Y*14,(13,length-54,3),X,Z,6,1,2)
+        block(steel,mid-Y*12,(21,length-42,4),X,Z,9,1.5,1,embedded=True)
+        block(color,mid-Y*14,(13,length-54,3),X,Z,6,1,2,embedded=True)
         for dz,r in ((600,22),(570-length,17)):
             bench.lathe(chrome,Vector((x,556,dz)),[(r-6,4),(r,4),(r+2,6),(r,9),(r-6,9)],
                         16,-Y)
@@ -312,7 +368,7 @@ def pegboard():
     h = Vector((60,555,280))
     bench.lathe(blue,h,[(0,-5),(19,-5),(23,0),(23,11),(18,28),(18,114),(21,124),(21,136),(0,138)],16,paint=[(4,5,2)])
     for z in (8,33,46,59,72,85,98,128):
-        bench.lathe(gilt if z in (8,128) else navy,h,[(18,z-3),(22,z),(22,z+3),(18,z+5)],12)
+        bench.lathe(gilt if z in (8,128) else navy,h,[(18,z-3),(22,z),(22,z+3),(18,z+5)],9)
     bench.lathe(gilt,h,[(16,255),(22,263),(23,281),(20,288)],16)
     for side in (-1,1):
         bench.lathe(steel,h+Z*310,[(18,44),(26,57),(26,68),(23,73),(0,73)],18,X*side)

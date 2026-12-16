@@ -523,7 +523,31 @@ function checkBedroom(scene,id) {
   }
 }
 
+function checkRadio(scene) {
+  scene.updateMatrixWorld(true);
+  // In the handle's local frame (mm), facing the front of the radio.
+  const a=-.11,front=new T.Vector3(Math.sin(a),0,Math.cos(a));
+  const depth=(x,z)=>{
+    x-=32; // Clip offset along the handle.
+    const origin=new T.Vector3(450+x*Math.cos(a),z,-170-x*Math.sin(a));
+    origin.addScaledVector(front,95).multiplyScalar(.001);
+    const [hit]=new T.Raycaster(origin,front.clone().negate(),0,.18).intersectObject(scene,true);
+    return hit ? 95-hit.distance*1000 : -Infinity;
+  };
+  assert(depth(0,261)>14 && depth(0,300)>52,'handle and pink nose');
+  assert(depth(0,338)>43 && depth(0,363)===-Infinity && depth(0,373)>-2,
+    'raised centre stripe, space over the crown and padded headband');
+  for(const s of [-1,1]) {
+    assert(depth(s*25,261)>25 && depth(s*26,268)>28,'paw curled around the strap');
+    assert(depth(s*37,351)>22 && depth(s*44,371)>14,'ear lining and pointed tip');
+    assert(depth(s*22,312)>47 && depth(s*7,294)>49,'eye and muzzle');
+    assert(depth(s*67,310)>18 && depth(s*60,330)>11 && depth(s*83,310)===-Infinity,
+      'earpiece, cushion and clearance at the side');
+  }
+}
+
 function checkMiniature(scene,id) {
+  if(id==='garage.glb')return checkRadio(scene);
   const pastry=id==='croissant.glb' || id==='tartine.glb';
   if (!pastry && !['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';

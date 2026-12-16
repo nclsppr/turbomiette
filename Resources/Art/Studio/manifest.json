@@ -132,12 +132,12 @@
     "triangles": 23551
   },
   "garage.glb": {
-    "web": "5bcc5e2413b081dda2c1439e1dc8ef534559f08a0dba684c397614a221712a61",
-    "apple": "c9b20675b44c0f81a190cb086f96ad7e567ee8fa7c575805022be3d2e8df2292",
+    "web": "beb7debb15485070f3db6e34cfb6d1bbaa10e6359b6d12efcbd69bc6a17d3133",
+    "apple": "050f6f236197aaa57551eea6a86edeaf3292c4f8d1bf9a2ae6b599b746f2213c",
     "pivots": [
       "Body"
     ],
-    "triangles": 23837
+    "triangles": 23763
   },
   "gigi.glb": {
     "web": "b4632536a73ce0d130225abef8ee82025bd8949dad0b2dcff66c2a3751e2d551",
