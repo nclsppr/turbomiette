@@ -295,6 +295,21 @@ UITests.swift:273: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : F
             self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
         self.assertTrue((check["PROOF"] / "initial" / "diagnostic.json").exists())
 
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_collection_snapshot_timeout_before_the_lesson_is_fatal(self, _):
+        self.test, self.app_log = check["LESSON"], APP_LINE
+        # Even an incident for the same PID cannot excuse a slow UI query.
+        self.crash["captureTime"] = resume_capture(307.47)
+        self.log = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {self.test}]' started.
+    t =     0.01s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     2.23s Launch fr.pieper.turbomiette
+    t =   199.66s Find the "startSeason" Button
+    t =   233.12s Find the "startSeason" Button (retry 1)
+    t =   266.08s Find the "startSeason" Button (retry 2)
+    t =   307.47s Requesting snapshot of accessibility hierarchy for app with pid 13637
+UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : Failed to get matching snapshot: Timed out while evaluating UI query."""
+        self.reject()
+
     def test_lesson_timeout_requires_one_process_and_a_crash_during_the_gesture(self):
         match = check["matches_xctest_failure"]
         for when in [resume_capture(68.49), resume_capture(71.299999)]:
