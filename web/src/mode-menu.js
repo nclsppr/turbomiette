@@ -1,0 +1,122 @@
+import './mode-menu.css';
+import {circuitArtwork} from './studio.js';
+import {toolbarTarget} from './pad-menu.js';
+
+// Keep the garage usable during the Wasm download. Only the illustrations
+// need the catalog, which remains the source of truth for the race order.
+const modes = {
+  championship:['Championnat','Gagne trois manches sur le circuit de ton choix.'],
+  grandPrix:['Grand Prix','Relève trois défis par circuit et gagne des étoiles.'],
+  cups:['Coupes','Choisis une coupe et enchaîne trois courses.'],
+  special:['Épreuve spéciale','Deux tours sur un tracé inédit.'],
+  timeTrial:['Contre-la-montre','Défie ton fantôme et bats ton record.'],
+  freeLaps:['Tours libres','Trace ton chemin entre les portes.']
+};
+const cups = {
+  houseCup:['Coupe de la maison','Cuisine, chambre et garage'],
+  promenadeCup:['Coupe en promenade','Square, forêt et jardin de Noël'],
+  season:['Coupe des flocons','Les trois spéciales à la suite']
+};
+const isCup = id => Object.hasOwn(cups,id);
+
+function text(tag,label) {
+  const node = document.createElement(tag);
+  node.textContent = label;
+  return node;
+}
+
+function emblem(id) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const use = document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href','#event-'+id);
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('viewBox','0 0 64 64');
+  svg.append(use);
+  return svg;
+}
+
+export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
+  let catalog;
+  const icon = trigger.querySelector('svg use');
+  const current = trigger.querySelector('strong');
+
+  function update() {
+    const id = trigger.value;
+    current.textContent = (isCup(id) ? cups : modes)[id][0];
+    icon.setAttribute('href','#event-'+(isCup(id) ? 'cups' : id));
+  }
+
+  function illustrations(row) {
+    if (!catalog) return;
+    const id = row.dataset.mode;
+    const courses = id==='season' ? catalog.season.stages.map(stage=>stage.id) : catalog.cups[id];
+    const strip = document.createElement('span');
+    strip.className = 'cup-itinerary';
+    for (const course of courses) {
+      const img = new Image();
+      img.alt = '';
+      img.src = circuitArtwork(course);
+      strip.append(img);
+    }
+    row.append(strip);
+  }
+
+  function open(level='modes',returning=false) {
+    const choosingCup = level==='cups';
+    const group = document.createElement('div');
+    group.className = 'event-list';
+    const selected = !choosingCup && isCup(trigger.value) ? 'cups' : trigger.value;
+    for (const [id,[name,description]] of Object.entries(choosingCup ? cups : modes)) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.dataset.mode = id;
+      row.setAttribute('aria-pressed', String(id===selected));
+      const copy = document.createElement('span');
+      copy.append(text('strong',name),text('span',description));
+      if (id!=='cups') copy.append(text('small',supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
+      row.append(emblem(id),copy);
+      if (choosingCup) illustrations(row);
+      row.onclick = () => {
+        if (id==='cups') return open('cups');
+        closePanel();
+        if (id!==trigger.value) choose(id);
+        trigger.scrollIntoView({block:'nearest'});
+      };
+      group.append(row);
+    }
+    const title = choosingCup ? 'Choisis ta coupe' : 'Choisis ton mode';
+    const back = choosingCup ? ['Modes de jeu',()=>open('modes',true)] : ['Fermer',closePanel];
+    showPanel(level,title,[group],[back]);
+    const target = returning ? group.querySelector('[data-mode=cups]') :
+      group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest'});
+  }
+
+  trigger.onclick = () => {
+    // Safari does not necessarily focus a tapped button before the dialog opens.
+    trigger.focus({preventScroll:true});
+    open();
+  };
+  return {
+    update,
+    ready(data) {
+      catalog = data;
+      const list = document.querySelector('#panel[open][data-kind=cups] .event-list');
+      if (list) {
+        for (const row of list.children) illustrations(row);
+        if (list.contains(document.activeElement)) document.activeElement.scrollIntoView({block:'nearest'});
+      }
+    },
+    back:()=>open('modes',true),
+    move(key) {
+      const active = document.activeElement;
+      if (!active.matches('.event-list > button')) return false;
+      const next = toolbarTarget(active,key);
+      if (!next) return false;
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest'});
+      return true;
+    }
+  };
+}

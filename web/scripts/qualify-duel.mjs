@@ -1,3 +1,4 @@
+import { chooseMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {gateColour} from '../src/gate-palette.js';
 import assert from 'node:assert/strict';
@@ -378,13 +379,13 @@ try {
   }),[['p2-left'],0],'only the local seat accepts a pulse, and pause clears it immediately');
   await click('Retour au garage');
   for (const mode of ['timeTrial','grandPrix']) {
-    await page.locator('#mode').selectOption(mode);
+    await chooseMode(page,mode);
     assert.ok(await page.locator('#duel').isDisabled());
     assert.equal(await page.locator('#view').inputValue(),'cockpit');
   }
   // In solo the same seat accepts touch, keyboard and a controller. A
   // replacement controller must not make the other two inputs inert.
-  await page.locator('#mode').selectOption('timeTrial');
+  await chooseMode(page,'timeTrial');
   await click('Prendre le départ');
   await running();
   assert.equal(await page.locator('#meter').getAttribute('aria-label'),'Réserve de turbo');
@@ -453,7 +454,7 @@ try {
   await page.setViewportSize({width:560,height:320});
   await page.goto(url.href);
   await click('Lola Pop');
-  await page.locator('#mode').selectOption('championship');
+  await chooseMode(page,'championship');
   await click('Kitchen · Toast on the Run');
   await page.locator('#sound').uncheck();
   await page.locator('#duel').check();

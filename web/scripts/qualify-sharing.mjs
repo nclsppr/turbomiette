@@ -1,3 +1,4 @@
+import { readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -84,7 +85,7 @@ try {
   await page.getByText('Ce fantôme est illisible',{exact:false}).waitFor();
   await picker.setInputFiles({name:'ami.tmghost',mimeType:'application/json',buffer:Buffer.from(ghost)});
   await click('Préparer le défi');
-  assert.equal(await page.locator('#mode').inputValue(),'timeTrial');
+  assert.equal(await readMode(page),'timeTrial');
   await page.getByText('Défi hors classement',{exact:false}).waitFor();
   assert.ok(await page.locator('#ghost-option').isHidden());
   await capture('ami');

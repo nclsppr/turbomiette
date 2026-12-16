@@ -71,6 +71,14 @@ function snowField(capacity,options) {
   return new T.Mesh(shape,material);
 }
 
+// Largest possible signed distance of a flake path from a plane,
+// excluding its seeded X and Z. Allow the full fall, both oscillations
+// and .08 for the radius (at most .074) plus the .001 clipping margin.
+const swayX=.37, swayZ=.22;
+function snowReach({normal:{x,y,z},constant},breeze) {
+  return constant+x*breeze+swayX*Math.abs(x)+swayZ*Math.abs(z)+Math.max(0,10*y)+.08;
+}
+
 function makeWeather(track,winter) {
   // A fixed seed keeps the snowfall independent of the racing RNG.
   let seed=127;
@@ -156,18 +164,30 @@ function makeWeather(track,winter) {
       t=2*Math.PI*time/7.5;
       flow=time/7.5+.18+.065*sin(t)-.012*sin(2*t);
     }
-    // The overhead camera tilts without yaw or roll. Its two side
-    // planes can exclude a whole column before we compute fall or spin.
-    // Include all lateral sway and the widest sphere plus the 1 mm margin
-    // (.37 + .074 + .001 for snow, .35 * .51 + .001 for leaves).
-    let west=-Infinity,east=Infinity;
-    if(cull && camera.isOrthographicCamera) {
-      const [r,l]=frustum.planes;
+    // Reject whole columns before computing the fall or spin. The cockpit
+    // can point away from much of the field, even on a wide display.
+    let midX=0,halfX=Infinity,midZ=0,halfZ=Infinity;
+    let near,reach;
+    if(cull && winter && camera.isPerspectiveCamera) {
+      near=frustum.planes[5].normal;
+      reach=snowReach(frustum.planes[5],breeze);
+    } else if(cull && camera.isOrthographicCamera) {
+      // The overhead camera tilts without yaw or roll. Allow all lateral
+      // sway plus the widest sphere and margin (.35 * .51 + .001 for leaves).
+      const [r,l,bottom,top]=frustum.planes;
       if(r.normal.x===-1 && l.normal.x===1 && r.normal.y===0 && r.normal.z===0 &&
          l.normal.y===0 && l.normal.z===0) {
-        const pad=winter ? .45 : .18, shift=winter ? breeze : 0;
-        west=-l.constant-pad-shift;
-        east=r.constant+pad-shift;
+        const pad=winter ? swayX+.08 : .18, shift=winter ? breeze : 0;
+        midX=(r.constant-l.constant)/2-shift;
+        halfX=(r.constant+l.constant)/2+pad;
+        // At this tilt the top and bottom planes also bound the Z interval.
+        if(winter && bottom.normal.x===0 && top.normal.x===0 &&
+           bottom.normal.z<-.5 && top.normal.z>.5) {
+          const north=-snowReach(top,breeze)/top.normal.z;
+          const south=-snowReach(bottom,breeze)/bottom.normal.z;
+          midZ=(south+north)/2;
+          halfZ=(south-north)/2;
+        }
       }
     }
     let count=0;
@@ -175,16 +195,17 @@ function makeWeather(track,winter) {
       let size,sway;
       if(winter) {
         const f=flakes[i];
-        if(f.x<west || f.x>east)continue;
+        if(near ? f.x*near.x+f.z*near.z+reach<0 :
+          Math.abs(f.x-midX)>halfX || Math.abs(f.z-midZ)>halfZ)continue;
         const fall=f.y+time*f.speed, y=(Math.floor(fall/10)+1)*10-fall;
-        point.set(f.x+.37*(sx*f.cosine+cx*f.sine)+breeze,y,f.z+.22*(cz*f.cosine-sz*f.sine));
+        point.set(f.x+swayX*(sx*f.cosine+cx*f.sine)+breeze,y,f.z+swayZ*(cz*f.cosine-sz*f.sine));
         size=f.radius*Math.min(1,y*2,10-y);
       } else {
         // Four staggered gusts cross the clearing. Leaves in the same gust
         // travel together but tumble at different phases.
         const band=i%4, u=(flow+.25*band+.031*Math.floor(i/4))%1, phase=phaseStep*i;
         const x=-2+34*u;
-        if(x<west || x>east)continue;
+        if(Math.abs(x-midX)>halfX)continue;
         sway=sin(2*t+phase);
         point.set(x,1.66+.61*sin(3*t+phase)+.28*cos(5*t-phase),
           -depth[band]+1.12*sway+.52*cos(3*t-phase));

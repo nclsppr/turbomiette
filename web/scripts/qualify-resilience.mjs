@@ -1,3 +1,4 @@
+import { chooseMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -88,7 +89,7 @@ try {
   });
   await page.goto(url.href);
   await page.locator('#sound').uncheck();
-  await page.locator('#mode').selectOption('houseCup');
+  await chooseMode(page,'houseCup');
   await click('Prendre le départ');
   await waitCamera('overhead');
   await checkCamera('overhead','Vue aérienne');

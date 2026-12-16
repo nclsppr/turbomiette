@@ -1,4 +1,5 @@
 // Run repeated House Cups on the published game and measure the browser's own processes.
+import { chooseMode } from '../web/scripts/choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -36,7 +37,7 @@ const report = {url: url.href, revision: revision.trim(), version: browser.versi
 try {
   await page.goto(url.href);
   await page.getByRole('button', {name:'Lola Pop', exact:true}).click();
-  await page.locator('#mode').selectOption('houseCup');
+  await chooseMode(page,'houseCup');
   await page.locator('#sound').uncheck();
   await page.getByRole('button', {name:'Prendre le départ'}).click();
   await page.waitForFunction(() => document.getElementById('race').dataset.backend);

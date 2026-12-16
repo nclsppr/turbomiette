@@ -10,14 +10,19 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select, WebDriverWait
+from selenium.webdriver.support.ui import WebDriverWait
 
 
 def check_tabs(driver, report):
     driver.get(report["url"])
     wait = WebDriverWait(driver, 90)
     go = wait.until(EC.element_to_be_clickable((By.ID, "go")))
-    Select(driver.find_element(By.ID, "mode")).select_by_value("timeTrial")
+    driver.find_element(By.ID, "mode").click()
+    wait.until(EC.element_to_be_clickable(
+        (By.CSS_SELECTOR, '#panel[open] [data-mode="timeTrial"]')
+    )).click()
+    wait.until(EC.invisibility_of_element_located((By.CSS_SELECTOR, '#panel[open]')))
+    assert driver.find_element(By.ID, "mode").get_property("value") == "timeTrial"
     go.click()
     wait.until(lambda wd: wd.find_element(By.ID, "hud-time").text not in ("", "0:00.0"))
     driver.execute_script("""

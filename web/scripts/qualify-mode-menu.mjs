@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import {chromium,webkit} from 'playwright';
+import {createEngine} from '../src/engine.js';
+
+const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps'];
+const cups=['houseCup','promenadeCup','season'];
+
+// Run in a fresh browser context so the language, two seats and stored cup
+// leave the collection's own career and controls unchanged.
+export async function qualifyModeMenu(browser,site,catalog) {
+  const url=new URL(site);
+  url.searchParams.delete('special');
+  url.searchParams.delete('demo');
+  url.searchParams.set('lang','fr');
+  url.searchParams.set('quality','low');
+  catalog??=(await createEngine(await fetch(new URL('./runtime/race.wasm',url)))).catalog;
+  const routes={...catalog.cups,season:catalog.season.stages.map(stage=>stage.id)};
+  const page=await browser.newPage({viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const trigger=page.locator('button#mode');
+  const panel=page.locator('#panel[open]');
+  const card=id=>panel.locator('button[data-mode="'+id+'"]');
+  const focus=id=>card(id).evaluate(el=>el===document.activeElement);
+  async function menu(kind,active) {
+    assert.equal(await panel.getAttribute('data-kind'),kind);
+    assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
+      choices.map(el=>[el.dataset.mode,el.getAttribute('aria-pressed')])),
+      (kind==='modes'?modes:cups).map(id=>[id,String(id===active)]));
+    assert.ok(await panel.evaluate(el=>[el,el.querySelector('#panel-body'),...el.querySelectorAll('[data-mode]')]
+      .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
+  }
+  const state=()=>page.evaluate(()=>({
+    mode:document.querySelector('#mode').value,saved:localStorage.getItem('turbo-ui-mode'),
+    duel:document.querySelector('#duel').checked,
+    courses:Array.from(document.querySelectorAll('#tracks [data-course]'),button=>button.dataset.course)
+  }));
+  async function garage() {
+    assert.equal(await panel.count(),0);
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement),'return focus to the mode button');
+  }
+  const pressPad=button=>page.evaluate(async button=>{
+    const pad=navigator.getGamepads()[0];
+    const poll=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    // Let the pad loop observe any keyboard-driven change of dialog first.
+    await poll();
+    pad.buttons[button]={pressed:true};
+    await poll();
+    pad.buttons=[];
+    await poll();
+  },button);
+
+  try {
+    await page.goto(url.href,{waitUntil:'domcontentloaded'});
+    await page.locator('#go:enabled').waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    await page.check('#duel');
+    const original=await state();
+    await trigger.press('Enter');
+    await menu('modes','championship');
+    assert.ok(await focus('championship'));
+    assert.match(await card('championship').textContent(),/Championnat/i);
+    await card('cups').click();
+    await menu('cups',null);
+    assert.ok(await focus('houseCup'));
+    for (const id of cups) {
+      const art=await card(id).locator('img').evaluateAll(images=>Promise.all(images.map(async image=>{
+        await image.decode();
+        return new URL(image.currentSrc).pathname;
+      })));
+      assert.deepEqual(art,routes[id].map(track=>new URL('./art/'+track+'.webp',url).pathname),id);
+    }
+    // Follow the displayed rows, including the one-column phone layout.
+    const key=await card('promenadeCup').evaluate(el=>
+      el.offsetTop===document.querySelector('[data-mode="houseCup"]').offsetTop?'ArrowRight':'ArrowDown');
+    await page.keyboard.press(key);
+    assert.ok(await focus('promenadeCup'));
+    await page.keyboard.press('Escape');
+    await menu('modes','championship');
+    assert.ok(await focus('cups'));
+    await page.keyboard.press('Enter');
+    await panel.locator('#panel-actions button').click();
+    assert.ok(await focus('cups'));
+    await page.keyboard.press('Escape');
+    await garage();
+    assert.deepEqual(await state(),original);
+
+    await page.evaluate(()=>{
+      const pad={buttons:[],axes:[0,0]};
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+    });
+    await pressPad(0);
+    await menu('modes','championship');
+    await card('cups').focus();
+    await pressPad(0);
+    await pressPad(key==='ArrowRight'?15:13);
+    assert.ok(await focus('promenadeCup'));
+    await pressPad(1);
+    await menu('modes','championship');
+    assert.ok(await focus('cups'));
+    await pressPad(1);
+    await garage();
+    assert.deepEqual(await state(),original,'backing out must preserve the duel and selected mode');
+
+    await trigger.tap();
+    await card('cups').tap();
+    await card('promenadeCup').tap();
+    await garage();
+    assert.deepEqual(await state(),{mode:'promenadeCup',saved:'promenadeCup',duel:true,courses:routes.promenadeCup});
+    await page.click('#language');
+    await page.setViewportSize({width:320,height:480});
+    await page.addStyleTag({content:'html {font-size:200%}'});
+    await trigger.press('Enter');
+    await menu('modes','cups');
+    assert.ok(await focus('cups'));
+    assert.match(await card('championship').textContent(),/Championship/i);
+    await page.keyboard.press('Enter');
+    await menu('cups','promenadeCup');
+    assert.ok(await focus('promenadeCup'));
+    assert.match(await card('season').textContent(),/Snowflake Cup/i);
+    await card('season').tap();
+    await garage();
+    assert.deepEqual(await state(),{mode:'season',saved:'season',duel:false,courses:routes.season});
+    assert.deepEqual(errors,[]);
+    console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
+  } finally {await page.close();}
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const [site,engine='chrome']=process.argv.slice(2);
+  if (!site || !['chrome','webkit'].includes(engine)) throw new Error('Expected garage URL [chrome|webkit]');
+  const browser=engine==='webkit' ? await webkit.launch() : await chromium.launch({
+    ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+  });
+  try {await qualifyModeMenu(browser,site);} finally {await browser.close();}
+}

@@ -1,3 +1,4 @@
+import { chooseMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
@@ -16,7 +17,7 @@ try {
   await page.goto(url.href);
   await page.getByRole('button',{name:'Malia Doux',exact:true}).click();
   await page.getByRole('button',{name:'Chambre · Dodo Rodéo',exact:true}).click();
-  await page.locator('#mode').selectOption('timeTrial');
+  await chooseMode(page,'timeTrial');
   await page.locator('#sound').uncheck();
   // Check the idle HUD before the clock owns the lamps. Forced colours
   // normally erase the two shadow lamps and flatten the charge to its rail.

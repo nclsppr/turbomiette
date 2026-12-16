@@ -1,3 +1,5 @@
+import {qualifyModeMenu} from './qualify-mode-menu.mjs';
+import { chooseMode, readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -38,6 +40,7 @@ async function decodedSource(locator) {
   return locator.evaluate(async image=>{await image.decode();return image.currentSrc;});
 }
 try {
+  await qualifyModeMenu(browser,url,engine.catalog);
   await page.addInitScript(saved=>{
     for(const [k,v] of Object.entries(saved))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
   },storage);
@@ -270,7 +273,7 @@ try {
 
   // Exercise the game's actual polling loop. Horizontal motion wraps
   // inside the toolbar, vertical motion returns to the chosen driver.
-  const modeBefore=await page.inputValue('#mode');
+  const modeBefore=await readMode(page);
   await page.evaluate(()=>{
     const pad={axes:[0,0],buttons:[]};
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
@@ -278,6 +281,8 @@ try {
   const pressPad=button=>page.evaluate(async button=>{
     const pad=navigator.getGamepads()[0];
     const poll=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    // After closing a dialog the garage must see neutral input before a new press.
+    await poll();
     pad.buttons[button]={pressed:true};
     await poll();
     pad.buttons=[];
@@ -294,7 +299,7 @@ try {
   await pressPad(15);
   await pressPad(13);
   assert.ok(await page.locator('#mode').evaluate(b=>b===document.activeElement));
-  assert.equal(await page.inputValue('#mode'),modeBefore);
+  assert.equal(await readMode(page),modeBefore);
   await visiblePortrait('[aria-pressed=true]');
   await pressPad(12); // up, no change until confirmed
   assert.ok(await last.evaluate(b=>b===document.activeElement));
@@ -612,12 +617,12 @@ try {
   assert.equal(await focusedCourse(),'garage-workshop');
   await trackButton(original).click();
   const shortcut=page.locator('#switch-tracks');
-  await page.selectOption('#mode','freeLaps');
+  await chooseMode(page,'freeLaps');
   await page.check('#duel');
   const partner=await page.inputValue('#second-driver');
   await shortcut.focus();
   await pressPad(0);
-  assert.equal(await page.inputValue('#mode'),'special');
+  assert.equal(await readMode(page),'special');
   const caption=page.locator('.track-caption[aria-live="polite"][aria-atomic="true"]');
   assert.equal(await caption.count(),1,'Announce what was selected when the shortcut becomes a return button');
   await padFocus('#switch-tracks');
@@ -627,7 +632,7 @@ try {
   assert.equal(await tracks.locator('button:enabled').count(),3);
   await trackButton(stages[1].trackID).click();
   await shortcut.press('Enter');
-  assert.equal(await page.inputValue('#mode'),'freeLaps');
+  assert.equal(await readMode(page),'freeLaps');
   assert.ok(await page.isChecked('#duel'));
   assert.equal(await caption.locator('h2').textContent(),engine.catalog.tracks.find(t=>t.id===original).name);
   assert.match(await caption.ariaSnapshot(),/À deux sur cet écran/);
@@ -644,7 +649,7 @@ try {
   assert.equal(await focusedCourse(),stages[0].id);
   await page.keyboard.press('Enter');
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
-  await page.selectOption('#mode','season');
+  await chooseMode(page,'season');
   await page.locator('#enlarge-circuit').focus();
   await pressPad(13);
   assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
@@ -670,10 +675,10 @@ try {
   await pressPad(0);
   await padFocus('#go');
   assert.ok(await page.locator('#go').evaluate(el=>el.getBoundingClientRect().bottom+7<=innerHeight));
-  assert.equal(await page.inputValue('#mode'),'grandPrix');
+  assert.equal(await readMode(page),'grandPrix');
   assert.equal(await tracks.locator('[aria-pressed=true]').getAttribute('data-id'),engine.catalog.grandPrix.at(-1).trackID);
   await page.setViewportSize({width:1366,height:850});
-  await page.selectOption('#mode',modeBefore);
+  await chooseMode(page,modeBefore);
   await page.evaluate(()=>{delete navigator.getGamepads;});
   await driverButton(selectedDriver).click();
   for (const {id} of engine.catalog.drivers) {
@@ -735,10 +740,10 @@ try {
   }
   await checkMaps(engine.catalog.tracks.map(track=>track.id),engine.catalog.tracks.length-1);
   await trackButton(initialTrack).click();
-  await page.selectOption('#mode','houseCup');
+  await chooseMode(page,'houseCup');
   await checkMaps(engine.catalog.cups.houseCup);
-  await page.selectOption('#mode','season');
-  assert.equal(await page.inputValue('#mode'),'season');
+  await chooseMode(page,'season');
+  assert.equal(await readMode(page),'season');
   assert.equal(await page.locator('#tracks .completed').count(),1);
   assert.equal(await page.locator('#tracks button:disabled').count(),3);
   await page.click('#profile-button');
@@ -753,12 +758,12 @@ try {
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
   await checkMaps(stages.map(stage=>stage.id));
-  await page.selectOption('#mode','promenadeCup');
+  await chooseMode(page,'promenadeCup');
   await checkMaps(engine.catalog.cups.promenadeCup);
   await checkStageThumbnails(false);
   assert.equal(await page.locator('.stage-laps,.stage-brief').count(),0);
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
-  await page.selectOption('#mode','special');
+  await chooseMode(page,'special');
   await checkStageThumbnails(true);
   for(const [index,stage] of stages.entries()) {
     await page.locator('#tracks button').nth(index).click();
@@ -816,7 +821,7 @@ try {
       el.getBoundingClientRect().bottom+6<=innerHeight),'Chapter start is out of view in '+lang);
     for(const mode of ['championship','houseCup','promenadeCup','timeTrial','freeLaps']){
       await page.setViewportSize({width:320,height:480});
-      await page.selectOption('#mode',mode);
+      await chooseMode(page,mode);
       await checkCompactStart();
       if (mode==='championship') for (const {id,name} of engine.catalog.tracks) {
         const place=await trackButton(id).locator('span').textContent();
@@ -833,16 +838,16 @@ try {
     // The last Outdoor Cup title wraps in English and stretches the setup
     // panel. Keep the Start button's focus ring inside the short viewport.
     await page.setViewportSize({width:634,height:320});
-    await page.selectOption('#mode','promenadeCup');
+    await chooseMode(page,'promenadeCup');
     await checkCompactStart();
     await page.setViewportSize({width:320,height:480});
-    await page.selectOption('#mode','season');
+    await chooseMode(page,'season');
     await checkPointer(tracks,stages[0].trackID);
     await checkCompactStart();
     await page.locator('#race-options summary').focus();
     await page.keyboard.press('Tab');
     assert.ok(await page.locator('#go').evaluate(node=>node===document.activeElement));
-    await page.selectOption('#mode','special');
+    await chooseMode(page,'special');
     for (const [width,height] of [[320,480],[320,568],[540,601],[560,320],[390,761],[390,844]]) {
       await page.setViewportSize({width,height});
       for (const [index,stage] of stages.entries()) {
@@ -995,12 +1000,12 @@ try {
     link.searchParams.set('special',stage?.id ?? 'invalid');
     await linked.goto(link.href);
     await linked.locator('#go:enabled').waitFor();
-    assert.equal(await linked.inputValue('#mode'),stage?'special':'timeTrial');
+    assert.equal(await readMode(linked),stage?'special':'timeTrial');
     assert.equal(await linked.getAttribute('#tracks [aria-pressed=true]','data-course'),stage?.id ?? 'garage-workshop');
     assert.deepEqual(await linked.evaluate(()=>[localStorage.getItem('turbo-ui-mode'),localStorage.getItem('turbo-ui-special-track')]),['timeTrial',null]);
     if (!stage) continue;
     await linked.click('#switch-tracks');
-    assert.equal(await linked.inputValue('#mode'),'timeTrial');
+    assert.equal(await readMode(linked),'timeTrial');
     assert.equal(await linked.getAttribute('#tracks [aria-pressed=true]','data-course'),'garage-workshop');
     const returned=new URL(linked.url());
     assert.equal(returned.searchParams.has('special'),false);

@@ -117,6 +117,27 @@ try {
   await photo.evaluate(image=>image.decode());
   assert.match(await photo.getAttribute('alt'),/Pampy/);
   assert.deepEqual(models,[],'The illustration must not request a 3D model');
+  // A large-text player should be able to compare the two scores before
+  // loading any 3D models, even on a compact phone turned sideways.
+  const zoom=await page.addStyleTag({content:'html {font-size:200%}'});
+  for (const [width,height] of [[320,480],[568,320]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await gallery.evaluate(el=>{
+      const panel=el.closest('dialog');
+      const size=selector=>parseFloat(getComputedStyle(panel.querySelector(selector)).fontSize);
+      const header=panel.querySelector('#panel-title').getBoundingClientRect();
+      const toggle=el.querySelector('.crew-toggle').getBoundingClientRect();
+      return panel.scrollWidth<=panel.clientWidth && (header.right<=toggle.left || header.bottom<=toggle.top) &&
+        size('.crew-toggle')>=32 && size('.crew-caption strong')>=32 && size('.crew-caption > span')>=32 &&
+        [...el.querySelectorAll('.crew-ratings b')].every(score=>{
+          const box=score.getBoundingClientRect(), card=panel.getBoundingClientRect();
+          return parseFloat(getComputedStyle(score).fontSize)>=26 && score.getClientRects().length===1 &&
+            box.left>=card.left && box.right<=card.right;
+        });
+    }),'Large driver, vehicle and ratings without clipping at '+width);
+  }
+  await zoom.evaluate(style=>style.remove());
+  await page.setViewportSize({width:1024,height:720});
   await toggle.press('Enter');
   await ready('malia');
   assert.match(await canvas.getAttribute('aria-label'),/Pampy/);
@@ -189,7 +210,7 @@ try {
     await toggle.click();
     await ready('malia','classic');
     assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
-    for(const [width,height] of [[320,480],[320,568],[568,320],[640,390]]) {
+    for(const [width,height] of [[320,480],[320,568],[452,320],[568,320],[640,390]]) {
       await page.setViewportSize({width,height});
       const box=await canvas.boundingBox();
       assert.ok(box.x>=0 && box.x+box.width<=width && Math.abs(box.width*.75-box.height)<2,'Clipped preview at '+width);

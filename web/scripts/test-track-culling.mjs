@@ -851,6 +851,25 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     camera.rotation.z=.001;
     step(0,false,false,null,camera);
     assert(!field.visible && checks>=budget,'fall back to testing the actual planes');
+    if(id==='christmas-garden') {
+      // Keep the X interval wide open. At this tilt all flake paths project
+      // between -3 and 27 on the vertical axis, even at their highest point.
+      const tilted=new T.OrthographicCamera(-40,40,40,30,.1,100);
+      tilted.position.set(0,20,5);
+      tilted.lookAt(0,0,0);
+      const south=tilted.clone();
+      south.top=-10;
+      south.bottom=-20;
+      south.updateProjectionMatrix();
+      const away=new CockpitCamera(72,1.6,.015,90);
+      away.position.set(14,2,-25); // Looks north with all snow behind it.
+      for(const cut of [tilted,south,away]) {
+        checks=0;
+        step(0,false,false,null,cut);
+        assert(!field.visible && !field.count);
+        assert.equal(checks,0,'discard whole snow paths before per-flake sphere tests');
+      }
+    }
   } finally {
     T.Plane.prototype.distanceToPoint=distance;
   }
