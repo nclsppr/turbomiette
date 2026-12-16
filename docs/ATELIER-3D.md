@@ -10,7 +10,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
-| Miettes en sous-bois | 3 | Panier tressé, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
+| Miettes en sous-bois | 3 | Panier tressé, mésange à la cerise, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, une étoile souriante et six friandises, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins, écharpe et moufles à l'est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -1258,6 +1258,24 @@ node web/scripts/bake-light.mjs --check
 Trois scènes locales à 640 × 400 avec anticrénelage 4× ont été comparées à `e9aaf7a` sous Chromium WebGL 2 et WebGPU et sous WebKit Linux WebGL 2. Les 228 paires d’images par moteur sont identiques, y compris en perspective oblique. Par moteur, les écritures partielles mesurées passent de 72 400 à 35 972 octets sur l’ensemble des trois scènes. La cadence réelle reste à mesurer sur appareil.
 
 **Aide Web.** À 560 × 320, Bas depuis la personnalisation des commandes sautait les conseils de caméra, de tactile et de duel. La [navigation](../web/src/pad-menu.js) permet de lire le tableau et les six conseils par portions qui se recouvrent. Haut depuis « Leçon de Lola » ramène à la fin des conseils. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie les deux sens, la visibilité du cadre et le passage au clavier avec un texte agrandi. Essais locaux sous Chromium en français et WebKit Linux en anglais, avec manette simulée. Le matériel Apple, dont tvOS, et les commandes physiques restent à vérifier.
+
+### Une mésange au pique-nique, des particules allégées et dix chronos lisibles
+
+**Miettes en sous-bois et Le grand détour.** Une [mésange bleue](../scripts/studio3d/blue_tit.py) s’est posée sur le bord du panier, à l’opposé de l’écureuil. Elle tient une cerise par la tige. Les cinq entailles de la baguette s’effilent dans la croûte. Les anneaux de la gourde suivent ses 28 facettes. La suppression de surfaces cachées laisse de la place à l’oiseau dans les trois appels de rendu du panier. Ni la boîte de collision ni les portes ne changent.
+
+Deux exports Blender ont produit les mêmes GLB et USDZ, contrôlés avec glTF Validator et OpenUSD. Le [test du modèle décodé](../web/scripts/check-model-uv.mjs) sonde le bec, le fruit, la feuille, les yeux, les ailes et les pattes. Le panier passe de 23 158 à 23 564 triangles sur 23 656 autorisés. La forêt occupe 4 001 453 octets avec son éclairage recalculé, sous la limite de 4 Mio. Sur les 23 vues WebGL 2 logiciel comparées à `5cf6c27`, les appels de rendu sont inchangés. Seules la vue pilote de la forêt et les trois vues de la spéciale changent à l’image.
+
+```sh
+node scripts/studio3d/inspect.mjs mesange cueillette plumage panierRetour sousAnse auPiedDuPanier croute
+node web/scripts/check-model-uv.mjs
+node web/scripts/bake-light.mjs --check
+```
+
+**Effets Web.** Pour les [projections des pneus](../web/src/race-effects.js) et les [feuilles](../web/src/scenery-motion.js), le processeur graphique reconstitue la dernière ligne constante des matrices. Chaque transformation occupe 48 octets au lieu de 64. Les [tests de contact](../web/scripts/test-contact.mjs) et de [décor](../web/scripts/check-scenery-motion.mjs) vérifient les positions, les couleurs et les plages d’écriture.
+
+Sur les neuf tracés, 28 secondes de simulation WASM à 10 et 60 Hz en qualité normale et légère ont donné 320 223 transformations et couleurs identiques à `5cf6c27` sans filtrage caméra. Sur les scènes locales de contrôle des effets, les 224 paires d’images par moteur sont identiques sous Chromium WebGL 2, Chromium WebGPU et WebKit Linux WebGL 2. Par moteur, les écritures partielles mesurées, couleurs comprises et hors allocation, passent de 244 820 à 189 588 octets. La cadence sur appareil reste à mesurer.
+
+**Classement Web.** À 560 × 320, le Top 10 laissait les quatre derniers chronos et le retour hors champ. Les rangs se lisent de gauche à droite sur cinq lignes. En grands caractères, une colonne défile au clavier et à la manette. Après une course, le focus suit le bouton remplacé par le classement, sans attendre la réponse du serveur. Le [test du garage](../web/scripts/qualify-collection.mjs) vérifie notamment le dernier rang, la durée annoncée et le retour à la sélection. Vérifications locales sous Chromium en français et WebKit Linux en anglais avec des classements simulés. Le matériel Apple, dont tvOS, les lecteurs d’écran et les manettes physiques restent à vérifier.
 
 ## Reproduire les exports
 
