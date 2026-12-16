@@ -23,6 +23,18 @@ CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
 
 
+def camera_menu_indices(directory):
+    # A rotation during app.launch() is not evidence that the menu appeared.
+    # Report only observed indices, never infer success or replay eligibility.
+    indices = set()
+    for path in directory.rglob("StandardOutputAndStandardError-fr.pieper.turbomiette.txt"):
+        with path.open(errors="replace") as stream:
+            for line in stream:
+                if match := re.fullmatch(r"TM_CAMERA_MENU_ACTIVE=([0-5])\n?", line):
+                    indices.add(int(match[1]))
+    return sorted(indices)
+
+
 def captured_app_pid(directory, camera_log=""):
     # Only the app stream exported from this xcresult can supply a PID
     # when XCTest omits it. Never search the host log or publish the stream.
@@ -361,6 +373,8 @@ def journey(udid, build, retry=False):
     exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
                                "--output-path", build / "ui-diagnostics"]).returncode == 0
     report, incidents = collect(build, udid, started)
+    if test == CAMERAS and exported:
+        report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
     details = json.dumps(report, indent=2)
     (PROOF / "diagnostic.json").write_text(details + "\n")
     print(details, flush=True)
