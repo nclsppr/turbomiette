@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { materialReference, texture } from 'three/tsl';
 import { bakePaint } from './studio-models.js';
 import { alignClassicCards, installClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
 import { archColours as palette } from './gate-palette.js';
@@ -72,18 +73,32 @@ function stripeIndoorFinish(root,gate) {
   });
 }
 
+// All nine layouts use the same radial falloff. Evaluate one octant,
+// then mirror the bytes before upload to keep the original filtering.
+function groundMask() {
+  const pixels=new Uint8Array(64*64);
+  for(let y=0;y<32;y++) {
+    const v=(y-31.5)/32;
+    for(let x=0;x<=y;x++) {
+      const u=(x-31.5)/32;
+      pixels[y*64+x]=pixels[x*64+y]=232*Math.max(0,1-u*u-v*v)**1.85;
+    }
+  }
+  for(let row=0;row<32*64;row+=64) {
+    for(let x=0;x<32;x++) pixels[row+63-x]=pixels[row+x];
+    pixels.copyWithin(63*64-row,row,row+64);
+  }
+  return pixels;
+}
+const groundAlpha=groundMask();
+
 function floorShadows(scene,props,profile) {
   if (!props?.length) return;
-  const pixels=new Uint8Array(64*64*4);
-  for(let i=0;i<4096;i++){
-    const u=((i%64)-31.5)/32, v=(Math.floor(i/64)-31.5)/32;
-    const r=Math.hypot(u,v);
-    pixels.fill(255,i*4,i*4+3);
-    pixels[i*4+3]=232*Math.max(0,1-r*r)**1.85;
-  }
-  const map=new T.DataTexture(pixels,64,64);
+  // Share immutable pixels, not the texture disposed with each track.
+  const map=new T.DataTexture(groundAlpha,64,64,T.RedFormat);
   map.needsUpdate=true;map.magFilter=T.LinearFilter;
-  const material=new T.MeshBasicMaterial({color:0x2a2058,map,transparent:true,opacity:.76,depthWrite:false});
+  const material=new T.MeshBasicNodeMaterial({color:0x2a2058,alphaMap:map,transparent:true,opacity:.76,depthWrite:false});
+  material.opacityNode=materialReference('opacity','float').mul(texture(map).r);
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,props.length);
   const pose=new T.Object3D();
   for(const [i,p] of props.entries()) {
