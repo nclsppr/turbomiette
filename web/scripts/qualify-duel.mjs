@@ -303,6 +303,42 @@ try {
   assert.ok(await page.locator('#panel').isVisible(),'one pad cannot own both seats');
   await menu(0);
   await running();
+  // Once the settings fill a short phone, going back up must reach the
+  // two drivers' directions before wrapping to "Retour au garage".
+  await page.setViewportSize({width:560,height:320});
+  await menu(1);
+  const guidance=page.getByRole('group',{name:'Guidage au volant'});
+  await guidance.waitFor();
+  const insidePause=node=>node.evaluate(el=>{
+    const body=el.closest('#panel-body').getBoundingClientRect(), row=el.getBoundingClientRect();
+    return row.top>=body.top-1 && row.bottom<=body.bottom+1 && row.height>0;
+  });
+  assert.ok(await insidePause(guidance));
+  await menu(1,12);
+  await menu(1,0);
+  const settings=page.locator('#panel .race-settings[open]');
+  await settings.waitFor();
+  for (const key of ['music','effects','night','haptics']) {
+    await menu(1,13);
+    const row=settings.locator('label:has([data-setting="'+key+'"]:focus)');
+    assert.ok(await insidePause(row),'full focus ring for '+key);
+  }
+  assert.ok(!await insidePause(guidance));
+  for(let i=0;i<5;i++) await menu(1,12);
+  assert.ok(await guidance.evaluate(el=>el===document.activeElement));
+  assert.ok(await insidePause(guidance));
+  const zoom=await page.addStyleTag({content:'#pause-guidance {font-size:32px}'});
+  assert.ok(!await insidePause(guidance));
+  await menu(1,13);
+  assert.ok(await guidance.evaluate(el=>el===document.activeElement && el.parentElement.scrollTop>0));
+  await menu(1,12);
+  assert.ok(await guidance.evaluate(el=>el.parentElement.scrollTop===0));
+  await zoom.evaluate(el=>el.remove());
+  await page.keyboard.press('Tab');
+  assert.ok(await settings.locator('summary').evaluate(el=>el===document.activeElement));
+  await menu(1,1);
+  await running();
+  await page.setViewportSize({width:640,height:390});
   // A slow release of confirm or back must not brake or consume any
   // turbo after leaving pause. Player 1 has the two pedals reversed.
   for (const button of [0,1]) {
@@ -394,6 +430,18 @@ try {
     ['KeyL',{ctrlKey:true}], ['KeyP',{metaKey:true}], ['ArrowRight',{ctrlKey:true,altKey:true}]
   ].every(([code,keys])=>document.activeElement.dispatchEvent(
     new KeyboardEvent('keydown',{code,...keys,bubbles:true,cancelable:true})))));
+  // A large font used to run directly into the music slider in portrait.
+  await page.setViewportSize({width:320,height:480});
+  await page.locator('#pause').click();
+  await page.addStyleTag({content:'html {font-size:22px}'});
+  await page.locator('#panel .race-settings summary').click();
+  for (const name of ['music','effects']) {
+    await page.keyboard.press('Tab');
+    const level=page.locator('#panel .mix-level:has([data-setting="'+name+'"]:focus)');
+    assert.ok(await insidePause(level));
+    assert.ok(await level.evaluate(el=>el.querySelector('input').getBoundingClientRect().top>=
+      el.querySelector('span').getBoundingClientRect().bottom));
+  }
   assert.deepEqual(errors,[]);
   console.log('Duel · pad ownership, pause, reassignment, keyboard fallback and solo modes passed');
 

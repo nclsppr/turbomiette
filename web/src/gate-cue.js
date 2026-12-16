@@ -128,9 +128,13 @@ export function pauseProgress(state,car,language) {
 export function pauseGuidance(state) {
   const group=document.createElement('div');
   group.id='pause-guidance';
+  group.tabIndex=0;
+  group.setAttribute('role','group');
   const language=document.documentElement.lang;
   const header=document.createElement('header');
   const caption=document.createElement('h3');
+  caption.id='pause-guidance-title';
+  group.setAttribute('aria-labelledby',caption.id);
   caption.textContent=tr('Guidage au volant');
   header.append(caption);
   const clock=pauseClock(state,language);
