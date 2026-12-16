@@ -103,14 +103,14 @@ def tube(mat, sections, normal=Y, steps=9, wrap=False):
     loft(mat, rings, wrap)
 
 
-def tuft(mat, controls, normal=Y):
+def tuft(mat, controls, normal=Y, steps=10):
     # Catmull-Rom interpolation preserves the rounded crown and tapered tip.
     rows = []
     knots = [controls[0]] + controls + [controls[-1]]
     for j in range(len(controls)-1):
         a, b, c, d = knots[j:j+4]
         rows.extend((b, [(9*(q+r)-p-s)/16 for p, q, r, s in zip(a,b,c,d)]))
-    tube(mat, rows + [controls[-1]], normal, 10, wrap=True)
+    tube(mat, rows + [controls[-1]], normal, steps, wrap=True)
 
 
 # Rounded haunches, a sagging belly, and a raised chest under the jaw.
@@ -165,7 +165,35 @@ def patch(x, z, side, radius, mat, height, rays):
     loft(mat, rings + [[flank(x,z,side,height+1.5)]])
 
 
+def wing(side):
+    # Each feather tucks under the next. The fan opens behind the neck
+    # without crossing the moving Head pivot or covering the star below.
+    for mat, rows in [
+        (mint, [(17,50,114,0,0),(13,60,126,8,11),(3,65,140,10,18),
+                (-15,68,155,11,20),(-32,71,168,10,17),(-41,75,185,8,13),
+                (-44,77,196,5,8),(-46,77,202,0,0)]),
+        (aqua, [(20,57,113,0,0),(13,68,123,8,12),(-3,74,136,11,16),
+                (-24,77,144,11,16),(-41,80,154,10,15),(-54,81,166,8,12),
+                (-60,81,177,6,8),(-64,81,182,0,0)]),
+        (iris, [(17,60,108,0,0),(11,70,118,8,11),(-2,78,128,10,13),
+                (-18,81,135,10,13),(-36,83,139,9,12),(-51,84,146,8,11),
+                (-60,84,153,5,7),(-66,84,156,0,0)])]:
+        tube(mat, [(x,side*y,z,w,h) for x,y,z,w,h in rows], Y,8,wrap=True)
+
+    # A little heart-shaped fastening, with a padded cream border.
+    half = [(3,9),(7,11),(11,10.8),(14.5,9),(16.5,6),
+            (17,2),(15.5,-2.5),(12,-7),(6,-12)]
+    outline = [(0,6)] + half + [(0,-16)] + [(-x,z) for x,z in reversed(half)]
+    def pin(x, y, z):
+        return Vector((8+side*x,side*y-.21*x,124+z))
+    for mat,r,y in [(milk,1,86),(rose,.76,89)]:
+        loft(mat, [[pin(0,66,0)]] +
+             [[pin(x*r*s,y+d,z*r*s) for x,z in outline] for s,d in [(1,-3),(.93,1)]] +
+             [[pin(0,y+4,0)]])
+
+
 for side in (-1,1):
+    wing(side)
     patch(-48,100,side,22,raspberry,.9,5)
     patch(-48,100,side,17,honey,2.4,5)
     patch(-22,98,side,6,aqua,.8,4)
@@ -181,7 +209,7 @@ for side in (-1, 1):
                (61,side*30,83,5,15),(60,side*33,83,3,12),(59,side*35,83,0,0)], X,10,wrap=True)
     tube(mint,[(65,side*5,80,0,0),(67,side*8,74,3,6),
                (61,side*15,61,3,9),(59,side*18,57,0,0)], X,8)
-button(rose,(73,0,81),(9,10,7),X,10,6)
+button(rose,(73,0,81),(9,10,7),X,10,5)
 button(honey,(79,0,81),(5,5,2.5),X,8,4)
 
 # The head is one continuous silhouette. The last panels turn pink to form
@@ -233,14 +261,14 @@ for side in (-1, 1):
     eye = face(44,50.7*side,10)
     up = (Z - Z.dot(n)*n).normalized()
     across = up.cross(n)
-    button(plum,eye,(13.5,15,4.2),n,16,8)
-    button(ink,eye+1.6*n+up,(12.7,14,4.4),n,16,8)
-    button(shine,eye+n*5.7+up*5+across*3.4,(4.1,4.1,1.6),n,9,5)
-    button(shine,eye+n*5.4-up*4.7-across*4.1,(1.8,1.8,1),n,7,4)
+    button(plum,eye,(13.5,15,4.2),n,16,6)
+    button(ink,eye+1.6*n+up,(12.7,14,4.4),n,16,6)
+    button(shine,eye+n*5.7+up*5+across*3.4,(4.1,4.1,1.6),n,9,4)
+    button(shine,eye+n*5.4-up*4.7-across*4.1,(1.8,1.8,1),n,7,3)
     button(rose,face(39,53*side,-10),(5,10,1.95),
-           turn @ Vector((.51,side,-.22)),12,5)
+           turn @ Vector((.51,side,-.22)),12,4)
     button(plum,snout(side*15,-7,.05),(3,3.7,1.4),
-           turn @ Vector((1,.32*side,.25)),10,5)
+           turn @ Vector((1,.32*side,.25)),10,4)
     # Infant ears with pink panels on their inward-facing folds.
     sections = [(36,-19,36,0,0),(42,-20,41,13,16),(50,-22,46,16,18),
                 (61,-23,54,15,17),(72,-24,61,12,14),
@@ -286,14 +314,14 @@ tuft(iris,[(*face(x,y,z),w,h) for x,y,z,w,h in [
 group = 'Body'
 for x,z,mat in [(11,206,aqua),(-4,193,mint),(-16,177,honey),(-30,163,peach),(-43,150,rose)]:
     tuft(mat,[(x+14,0,z-21,0,0),(x+3,0,z,29,18),(x-12,-3,z+1,36,16),
-              (x-19,-4,z-6,32,14),(x-22,-5,z-17,25,12),(x-22,-6,z-36,0,0)])
+              (x-19,-4,z-6,32,14),(x-22,-5,z-17,25,12),(x-22,-6,z-36,0,0)],steps=8)
 
 # Side locks fan out over the neck, leaving the shoulder seams visible.
 for side in (-1,1):
     for x,z,mat in [(0,203,aqua),(-13,189,mint),(-27,173,honey),(-39,158,peach)]:
         tuft(mat,[(x+14,11*side,z-9,0,0),(x+3,22*side,z,11,11),
                   (x-4,33*side,z-4,12,10),(x-5,41*side,z-15,11,9),
-                  (x,46*side,z-25,7,5),(x+9,48*side,z-31,0,0)],X)
+                  (x,46*side,z-25,7,5),(x+9,48*side,z-31,0,0)],X,8)
 
 # A fan of raised curls leaves a clean margin around the back feet.
 for mat,yo,zoff in [(iris,14,-11),(aqua,0,-12),(peach,-15,-10),(rose,-6,5)]:

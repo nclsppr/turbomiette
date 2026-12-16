@@ -260,8 +260,8 @@
     "triangles": 5769
   },
   "plush.glb": {
-    "web": "cfd805549b6e325885eb0069f501379ada990e0c1ea625ec19fe53296dbb20db",
-    "apple": "77e20f15c5e7edece1d663addb16347d1801f7307ee0379ae99ca87ff68ccd65",
+    "web": "31e7d0ed8d02f4d1318d755cde8419cefbd74345ba252bec99811337b6ee0140",
+    "apple": "8ab4a1072f4669571eb7bc97ae8357d2de775b35ce9e22bbdbf721d93df995f5",
     "pivots": [
       "Body",
       "Head"

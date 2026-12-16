@@ -7,7 +7,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Circuit | Objets du catalogue | Traitement |
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
-| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
+| Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours et robot Volt sur l’enrouleur. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe au château. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé, mésange à la cerise, écureuil, gourde fleurie et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
@@ -1294,6 +1294,22 @@ node web/scripts/bake-light.mjs --check
 Sur les neuf tracés, 30 secondes de simulation WASM à 10 et 60 Hz en qualité normale et légère ont permis de comparer 37 800 états d’ombre et 82 080 transformations et couleurs d’étincelles avec `116965e`. Le test déclenche un bonus de dérapage par seconde. Les 240 paires d’images par moteur sont identiques sous Chromium WebGL 2, Chromium WebGPU et WebKit Linux WebGL 2. Pour 181 écritures d’étincelles par moteur, le volume mesuré hors allocation passe de 92 672 à 69 504 octets. La cadence sur appareil reste à mesurer.
 
 **Pause Web.** À 560 × 320, remonter depuis « Son et confort » sautait le guidage et sélectionnait le retour au garage. La [manette](../web/src/pad-menu.js) permet désormais de retrouver le chrono, les rangs et les portes des deux pilotes. Le cadre de sélection entoure le réglage entier. En portrait étroit et grands caractères, les curseurs passent sous les libellés. Le [test du duel](../web/scripts/qualify-duel.mjs) couvre le retour au guidage, son défilement et le passage au clavier. Contrôles locaux avec manettes simulées et 32 configurations solo sous Chromium en français et WebKit Linux en anglais. Matériel Apple, tvOS et manettes physiques à vérifier.
+
+### Des ailes dans la chambre et des repères en contraste élevé
+
+**Dodo Rodéo.** Sur le tapis et sur le lit, les [deux licornes](../scripts/studio3d/plush.py) portent un cœur rose bordé de crème à la base de chaque aile. Les trois plumes reprennent les mèches menthe, turquoise et violette de la crinière. Elles se soulèvent au-dessus de l’étoile et des points de couture. La tête garde sa pose propre à chaque jouet.
+
+Le maillage de la crinière et des petits boutons a été allégé pour conserver 11 892 triangles, quatre appels de rendu et les huit motifs de tissu. Les deux exports Blender reproduisent les mêmes GLB et USDZ, vérifiés avec glTF Validator et OpenUSD. Le [contrôle du GLB décodé](../web/scripts/check-model-uv.mjs) sonde le relief des deux ailes, les cœurs, les étoiles, les limites du jouet et le pivot. Le budget de la chambre atteint 2 959 711 octets, dont 98 236 pour l’éclairage recalculé. Les 23 poses de référence sous WebGL 2 logiciel restent identiques à `ad88659`. Les plans rapprochés suivants montrent les peluches à l’écart de ces vues de départ.
+
+```sh
+STUDIO_WIDTH=1280 node scripts/studio3d/inspect.mjs reveAile coeurDeFeutre surLaCouette auGalop lesDeuxAiles
+```
+
+**Chargement Web.** Au sein de chaque décor, les [textures statiques](../web/src/studio-models.js) de même source, transformation et échantillonnage peuvent partager une seule copie. Les textures d’émission des guirlandes restent indépendantes. Les tests couvrent les [variantes incompatibles](../web/scripts/test-track-loading.mjs) et les [six décors](../web/scripts/test-bake-paint.mjs) dans les deux profils de qualité.
+
+À modèles identiques, les neuf chargements cumulés en profil léger passent de 438 à 337 envois d’images par moteur sous Chromium logiciel, en WebGL 2 et WebGPU. Le volume RGBA de base estimé passe de 372 725 916 à 286 849 180 octets hors niveaux de détail. Les 54 paires de vues à 0, 6 et 12 secondes et les six paires en profil complet WebGL 2 au garage et dans le jardin sont identiques pixel par pixel. La mémoire réellement occupée et la cadence sur appareil restent à mesurer.
+
+**Contraste élevé.** Les couleurs forcées faisaient disparaître les feux de départ, la charge et le seuil du turbo. Les couleurs système dessinent désormais les feux pleins ou creux, les deux jauges, les flèches, les pictogrammes et les damiers. Le [test des commandes](../web/scripts/qualify-input.mjs) reproduit le défaut sur la version précédente et contrôle les thèmes clair et sombre sous Chromium. Disposition vérifiée en mode normal sur quatre formats tactiles sous Chromium et WebKit Linux. Essais Apple et tvOS sur appareil à faire.
 
 ## Reproduire les exports
 
