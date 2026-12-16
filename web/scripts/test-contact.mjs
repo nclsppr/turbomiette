@@ -1037,7 +1037,7 @@ for(const light of [false,true]) {
 // Rotate the car away from a fresh launch. The snow keeps tumbling
 // around its original heading and the jet follows the original chassis
 // axis, including its pitch and bank, even when the car leaves the ramp.
-for(const heading of [-2.7,.4]) {
+for(const heading of [-2.7,.4]) for(const hz of [60,120]) {
   const world=new Scene();
   const racer={...p,heading,drift:0,boosting:true,pitch:.12,bank:.31,contactPitch:-.25};
   alignVehicle(car,racer);
@@ -1045,6 +1045,8 @@ for(const heading of [-2.7,.4]) {
   const step=raceEffects(world,sample,false);
   const debris=world.getObjectByName('Tire debris');
   const spin=2.399963, life=.49*(1+.12*Math.sin(spin));
+  const nozzle=new Vector3(-.32,.09,-.08).applyQuaternion(car.pose.quaternion);
+  const thrust=new Vector3(-.67,0,0).applyQuaternion(car.pose.quaternion);
   const expected=new Matrix4(), actual=new Matrix4(), rotation=new Matrix4();
   function check(i,angles) {
     debrisPose(debris,i,actual);
@@ -1053,23 +1055,27 @@ for(const heading of [-2.7,.4]) {
     assert(rotation.elements.every((v,j)=>Math.abs(v-expected.elements[j])<1e-6));
   }
   let age=0;
-  for(let frame=0;frame<30;frame++) {
-    step(sample,{},1/60,640,false,false,false);
+  for(let frame=0;frame<hz/2;frame++) {
+    step(sample,{},1/hz,640,false,false,false);
     racer.heading=heading+1.4;
     racer.pitch=racer.bank=0;
     racer.boosting=false;
     racer.speed=0;
-    age+=1/60;
+    age+=1/hz;
     const t=age/life;
     const flutter=.021*4*t*(1-t)*Math.sin(spin+8*t);
     assert.equal(debris.count,age<.22 ? 2 : 1);
     check(0,new Euler(spin+t*4,heading+spin,t*3+12*flutter));
     if(age<.22) {
-      check(1,car.pose.rotation);
-      const ageRatio=age/.22;
-      const jet=new Vector3(-.32-.67*age,.09,-.08).applyQuaternion(car.pose.quaternion);
-      jet.y+=.022*4*ageRatio*(1-ageRatio);
-      assert(jet.distanceTo(new Vector3().setFromMatrixPosition(actual))<1e-6);
+      // Compare every packed column to the original quaternion composition,
+      // including the shrinking non-uniform axes and the launch trajectory.
+      const u=age/.22;
+      const jet=nozzle.clone().addScaledVector(thrust,age);
+      jet.y+=4*u*(1-u)*.022;
+      const size=new Vector3(.18*(1-u),.032*(1-u*u),.023*(1-u));
+      expected.compose(jet,car.pose.quaternion,size);
+      debrisPose(debris,1,actual);
+      assert.deepEqual(actual.elements,expected.elements.map(Math.fround));
     }
   }
 }

@@ -163,6 +163,10 @@ const views = {
   papi: {driver:'papi', eye:[1.15,.49,-.95], target:[0,.15,0], fov:22.3},
   virage: {track:garden, eye:[30,19,4.5], target:[18.9,4.7,-12.1], fov:31.7},
   glace: {track:garden, eye:[26,3,-17], target:[22.9,0,-13.6], fov:40},
+  verglas: {track:garden, eye:[23.12,1.17,-14.31], target:[23.12,0,-14.32], fov:86},
+  auRasDuGivre: {track:garden, eye:[25.56,.78,-13.45], target:[23.56,0,-14.32], fov:32},
+  virageDuSapin: {track:garden, eye:[24.98,1.92,-10.93], target:[23.49,.18,-14.47], fov:38},
+  sousLesBranches: {track:garden, eye:[21.82,1.05,-16.37], target:[23,.03,-14.5], fov:39},
   licorne: {track:room, eye:[15,4.1,-3.3], target:[10.5,1.16,-6.95], fov:30},
   reveAile: {track:room,eye:[12.64,2.12,-2.47],target:[10.46,1.07,-6.93],fov:33.5},
   coeurDeFeutre: {track:room,eye:[10.13,1.31,-4.31],target:[10.2,1.02,-6.57],fov:33},
@@ -529,6 +533,9 @@ const beachViews = {
   capitaine:{track:'sandbox-square',eye:[13.54,2.01,-6.55],target:[11.6,1.48,-10.4],fov:42},
 };
 const firViews = {
+  hulotteDesNeiges: {track:garden,eye:[21.98,1.04,-14.55],target:[21.5,.98,-13.26],fov:36},
+  cachette: {track:garden,eye:[22.51,.66,-14.14],target:[21.5,.94,-13.29],fov:32},
+  hiverAuCreux: {track:garden,eye:[22.74,.48,-15.78],target:[21.5,.93,-13.3],fov:39},
   portillon: {track:garden,eye:[23.13,.59,-10.37],target:[21.82,.72,-11.91],fov:37},
   croisillon: {track:garden,eye:[18.15,.57,-12.76],target:[20.39,.68,-12.37],fov:32},
   bouleRouge: {track:garden,eye:[24.72,1.95,-10.17],target:[23.51,1.84,-10.918],fov:35},

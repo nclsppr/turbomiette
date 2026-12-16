@@ -85,12 +85,12 @@
     "triangles": 8920
   },
   "fir.glb": {
-    "web": "9a1b2162c2070b11266494405f133f112c895cb7aac6128618d662734fb95f4f",
-    "apple": "018b25e5c634080a0818827783d04ed204ea7a78c9a83534deb47154b5648597",
+    "web": "48010666000b9c7e931afcd6ee30280aca07df5943769d44fa52dbc0e22a0e2f",
+    "apple": "4fe2053f0ee05aabe774e1aa81479bd3777441f614dbd3989407f073f716a0c8",
     "pivots": [
       "Body"
     ],
-    "triangles": 23672
+    "triangles": 23660
   },
   "forest-color.jpg": {
     "web": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220",
@@ -149,12 +149,12 @@
     "triangles": 14060
   },
   "ice-color.png": {
-    "web": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8",
-    "apple": "c025e26d6af5e8018a5b4d02ea9d68f669394e9c95ac068e30cdc479004f2de8"
+    "web": "e0400359bc763facb04aa1a9bf96469997722c7113ab67a9a533bbf2c7821199",
+    "apple": "e0400359bc763facb04aa1a9bf96469997722c7113ab67a9a533bbf2c7821199"
   },
   "ice-normal.jpg": {
-    "web": "8a58eb2a731455ce1447ee93dd348186086c3b6107e7d3466b4240033b211430",
-    "apple": "8a58eb2a731455ce1447ee93dd348186086c3b6107e7d3466b4240033b211430"
+    "web": "eb84f14a6af970ef103a6b9f54e8ae494b666f0540fb3ff50175f07eb2a290ba",
+    "apple": "eb84f14a6af970ef103a6b9f54e8ae494b666f0540fb3ff50175f07eb2a290ba"
   },
   "kitchen-furniture.glb": {
     "web": "93b5363a8bc2b96f6a50127fc2936428b8a64873d9636a13115f0d6aea6fb7de",

@@ -216,9 +216,38 @@ function fracture(x,y,w,h,branches=cracks) {
   return intensity;
 }
 
+// Last leaves of autumn trapped between two freezes. Air pockets and
+// folded leaves are below the cracks, so they never perturb the normals.
+async function inclusions(w,h) {
+  const leaf='M0 24 Q-6 19 -26 21 L-23 15 -39 3 -32 0 -35 -11 -21 -8 -19 -16 -10 -9 -12 -31 -5 -27 0 -42 8 -26 14 -29 11 -8 21 -17 21 -10 34 -14 31 -2 38 1 21 14 24 19 Q10 18 0 24Z';
+  const maple=(pose,dark,light)=>`
+    <g transform="${pose}">
+      <path d="${leaf}" transform="translate(3 6)" fill="#124e86" opacity=".53"/>
+      <path d="${leaf}" fill="${light}" stroke="#ffe097" stroke-width="1.6"/>
+      <path d="M0 24L-23 15 -39 3 -10 11 -19 -16 -5 3 0 -42 0 13 21 -17 9 11 38 1 21 14 24 19Z" fill="${dark}"/>
+      <path d="M-6 39 Q1 30 0 17 L0 -30 M-30 4L0 17 29 4 M-17 -7L0 17 16 -7"
+        fill="none" stroke="#ffefaf" stroke-linecap="round" stroke-width="2.1"/>
+    </g>`;
+  const air=[[66,64,6],[82,56,3],[74,79,2],[112,186,4],[121,194,2],[143,203,6],
+    [166,46,4],[179,40,2],[283,170,7],[299,164,3],[274,185,2],[244,207,4],[321,127,3]];
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${2*w}" height="${2*h}" viewBox="0 0 384 256">
+    ${maple('translate(81 141) rotate(-32) scale(.91)','#cb3c21','#ff9a27')}
+    ${maple('translate(298 78) rotate(58) scale(.67)','#ef7114','#ffd245')}
+    ${air.map(([x,y,r])=>`<g transform="translate(${x} ${y}) scale(${r})">
+      <circle cy=".32" r="1" fill="#143f8c" opacity=".45"/>
+      <circle r="1" fill="#76e5ff" stroke="#ccfaff" stroke-width=".24"/>
+      <circle cx="-.29" cy="-.35" r=".35" fill="white"/>
+    </g>`).join('')}
+  </svg>`;
+  return sharp(Buffer.from(svg)).resize(w,h).raw().toBuffer();
+}
+
 // Check the compressed image, including the transparent gaps around the rim.
-async function verifyIce(bytes) {
+async function verifyIce(bytes,normals) {
+  assert.ok(bytes.length+normals.length<=55486,'Exceeded previous ice texture budget');
   const {data,info:{width,height}}=await sharp(bytes).extractChannel('alpha').raw().toBuffer({resolveWithObject:true});
+  const normal=await sharp(normals).metadata();
+  assert.deepEqual([width,height,normal.width,normal.height],[384,256,384,256]);
   for (let j=0;j<height;j++) for (let i=0;i<width;i++) {
     if (data[j*width+i]) continue;
     // Test the point in each transparent texel nearest the centre of the patch.
@@ -226,10 +255,22 @@ async function verifyIce(bytes) {
     const y=Math.max(0,Math.abs(2*j+1-height)-1)/height;
     assert.ok(x**6+y**6>=.92**6,'Invisible ice inside the driving surface');
   }
+  // At one eighth scale both leaves must still read, without painting
+  // over the broad cold centre that signals a slippery surface.
+  const small=await sharp(bytes).resize(48,32).raw().toBuffer();
+  let red=0,gold=0,blue=0;
+  for(let y=3;y<29;y++) for(let x=4;x<44;x++){
+    const k=4*(y*48+x),r=small[k],g=small[k+1],b=small[k+2];
+    if (r>b+20 && x<18 && y>9) red++;
+    if (r>b+20 && x>30 && y<16) gold++;
+    if (b>r+95 && b>g+35) blue++;
+  }
+  assert.ok(red>=22 && gold>=11 && blue>=850,'Frozen leaves or blue ice lost at racing scale');
 }
 
 async function ice() {
   const w=384, h=256;
+  const trapped=await inclusions(w,h);
   const albedo = new Uint8ClampedArray(w*h*4);
   const relief = new Float32Array(w*h);
   for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
@@ -242,18 +283,25 @@ async function ice() {
     const rim=smooth(.14,.02,edge+.035*flakes);
     const depth=smooth(-.62,.76,noise(3*x,3*y)+veins*.29);
     const crack=fracture(x+.005*veins+.001*flakes,y+.006*noise(17*x,13*y)+.002*flakes,w,h);
-    const bubbles=smooth(.74,1,flakes)*smooth(.14,.7,depth);
-    const frost=clamp(.84*rim+.25*rim*flakes+.92*crack+.58*bubbles);
-    albedo[4*k]   = mix(81+56*depth+9*veins,239,frost);
-    albedo[4*k+1] = mix(157+53*depth+7*veins,254,frost);
-    albedo[4*k+2] = mix(225+21*depth+3*veins,255,frost);
+    const bubbles=smooth(.61,.93,flakes)*smooth(.14,.7,depth);
+    const frost=clamp(.88*rim+.27*rim*flakes+.96*crack+.65*bubbles);
+    // Pale shallows and a deeper blue centre, like the nearby skating pond.
+    const shallow=smooth(.43,.08,edge+.1*veins);
+    const water=[24+51*depth+21*shallow,109+61*depth+67*shallow,198+36*depth+26*shallow];
+    const warp=veins+.24*flakes;
+    const offset=4*(j*w+Math.max(0,Math.min(w-1,Math.round(i+warp*1.5))));
+    const clarity=(.86+.12*warp)*trapped[offset+3]/255;
+    for(let c=0;c<3;c++){
+      const layer=mix(water[c],trapped[offset+c],clarity);
+      albedo[4*k+c]=mix(layer,c===0?237:255,frost);
+    }
     albedo[4*k+3] = opacity*(221+26*frost);
-    relief[k] = opacity*(.00032*depth+.00005*veins+.0005*rim-.00019*crack+.00005*flakes*rim);
+    relief[k] = opacity*(.00042*depth+.00009*veins+.00063*rim-.00026*crack+.00012*flakes*rim);
   }
   const color=await sharp(albedo,{raw:{width:w,height:h,channels:4}})
     .png({palette:true,colours:128,dither:0,compressionLevel:9}).toBuffer();
   const normals=await normalMap(relief,w,h,iceWidth/w,iceDepth/h);
-  await verifyIce(color);
+  await verifyIce(color,normals);
   await save('ice-color.png',color);
   await save('ice-normal.jpg',normals);
 }
@@ -362,13 +410,13 @@ if (process.argv.includes('--check')) {
   }
   const layers=await Promise.all(['color','normal','roughness'].map(layer=>shared('snow-'+layer+'.jpg')));
   await verifySnow(...layers);
-  await verifyIce(await shared('ice-color.png'));
+  await verifyIce(await shared('ice-color.png'),await shared('ice-normal.jpg'));
   await verifyPond(await shared('pond-color.png'));
 } else {
   await mkdir(output, { recursive: true });
-  if (!process.argv.includes('--pond')) {
-    await snow();
-    await ice();
-  }
-  await pond();
+  const onlyIce=process.argv.includes('--ice'), onlyPond=process.argv.includes('--pond');
+  assert.ok(!(onlyIce && onlyPond),'Choose a single ice surface or bake the whole garden');
+  if (!onlyIce && !onlyPond) await snow();
+  if (!onlyPond) await ice();
+  if (!onlyIce) await pond();
 }

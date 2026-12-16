@@ -2,6 +2,45 @@
 from math import cos, sin, pi
 
 
+def owlet(part, front, up, ring, paints):
+    """A tiny lookout tucked into the north knot, facing the ice."""
+    wood, cedar, amber, ink, snow, scarlet, gold = paints
+    right = up.cross(front)
+
+    def at(x, z, d):
+        return (right*x + up*(122+z) + front*d)*.001
+
+    def pad(x, z, w, h, profile, colour, n=8):
+        part.skin([ring(at(x,z,d),right*(w*r*.001),up*(h*r*.001),n)
+                   for d,r in profile], colour, open_base=True)
+
+    # Rolled bark, a light inner bevel and a pocket of shadow.
+    pad(0,0,32,39,[(74,1),(98,.92),(105,.78),(103,.71),(101,0)],
+        lambda j,i: (wood,cedar,amber,ink)[j],12)
+    # A little drift straddles the sill and meets the two feet at -22 mm.
+    part.skin([ring(at(x,-26,103),front*(r*.007),-up*(r*.0046),6)
+               for x,r in [(-17,0),(-9,.94),(7,1),(17,0)]],snow)
+    pad(0,-6,14,16,[(101,1),(107,.83),(109,0)],snow,10)
+    pad(0,5,18,15,[(100,1),(107,.91),(109,0)],amber,12)
+    for s in (-1,1):
+        # The two facial discs form a heart beneath the brow.
+        pad(s*7.2,5,9.1,9.9,[(106,1),(109,.82),(110,0)],snow,10)
+        pad(s*7.2,6,3.6,4.7,[(109,1),(111,.84),(111.7,0)],ink)
+        pad(s*7.2-1,7.8,1.12,1.25,[(111.35,1),(111.9,0)],snow,6)
+        pad(s*11.4,.8,2.25,1.45,[(109.4,1),(110.2,0)],scarlet,7)
+        pad(s*12.5,-10,4.5,7,[(101,1),(107,.8),(109,0)],cedar,7)
+        pad(s*6,-20,4.2,3.1,[(101,1),(106,.84),(109,0)],gold,7)
+        part.skin([ring(at(s*12,14,103),right*.005,-front*.0038,7),
+                   [at(s*16.5,22,103)]],amber,open_base=True)
+    # Creased beak and a folded cherry-red scarf.
+    part.skin([[at(x,z,109) for x,z in [(0,5),(-3,2),(0,-2),(3,2)]],
+               [at(0,2,114)]],gold,False,open_base=True)
+    pad(0,-6,13,3.2,[(105,1),(109,.93),(110,0)],scarlet,10)
+    star = [at(6+r*cos(a*pi/5),-6+r*sin(a*pi/5),110)
+            for a in range(10) for r in [1.2 if a%2 else 2.8]]
+    part.skin([star,[at(6,-6,111.5)]],gold,False,open_base=True)
+
+
 def lodge(part, polar, up, ring, paints):
     wood, cedar, gilt, scarlet, teal, lamp, snow = paints
     # The original snow collar ends at 115 mm. Let the mouldings follow

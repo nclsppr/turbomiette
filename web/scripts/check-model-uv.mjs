@@ -208,6 +208,19 @@ function checkFirNeighbours(scene) {
   probe(3.28,-12,71,'Soft',103.4);    // Kitten
   probe(3.28,-10,72,'Glow',103.8);    // Eye
   probe(3.28,16,99,'Glow',102.9);     // Unobstructed pane
+  // The little owl looks out over the ice. At each foot the gold must
+  // meet the snow, without a strip of dark hollow visible between them.
+  probe(1.21,0,124,'Metal',113.7);    // Beak
+  probe(1.21,6,116,'Metal',111.2);    // Scarf star
+  for(const s of [-1,1]) {
+    probe(1.21,s*7.2,128,'Enamel',111.5);
+    probe(1.21,s*7.2-1,129.8,'Soft',111.7); // Catchlight
+    probe(1.21,s*11.4,122.8,'Enamel',110);
+    probe(1.21,s*12.5,112,'Soft',108.7);
+    probe(1.21,s*6,102,'Metal',108.7);
+    probe(1.21,s*6,100,'Metal',106);
+    probe(1.21,s*6,99,'Soft',106.5);
+  }
   // Robin, penguin and fox. Their noses should project beyond the
   // globe and the two enamel eyes should face the same part of the road.
   for(const [animal,angle,h,r,depth] of [

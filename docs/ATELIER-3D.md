@@ -1573,6 +1573,24 @@ Sur le Web, les [feuilles](../web/src/scenery-motion.js) écrivent leurs trois a
 
 **Retour en duel.** Après une spéciale en solo, le menu Modes → Coupes rétablit le deuxième joueur au retour dans la même coupe, comme le raccourci Ma coupe. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie aussi le changement de pilote, le choix d’une autre coupe et la désactivation volontaire du duel.
 
+## La chouette du virage glacé
+
+Dans **Étoile polaire**, juste avant la porte 1, regardez à droite en vue pilote. Une [petite chouette](../scripts/studio3d/fir_village.py) guette les voitures depuis le nœud du sapin. Ses pattes reposent sur la neige et son écharpe porte la même étoile que la porte du tronc. Dans **Mon beau dérapage**, on voit d’abord une feuille rousse sous la glace en approchant du virage.
+
+Le [sapin](../scripts/studio3d/fir.py) passe de 23 672 à 23 660 triangles avec quatre groupes de rendu. Les économies viennent des boucles du ruban, du bas de l’écorce, du fil et des attaches des boules. La position des lampes reste indépendante du découpage du fil. Les [sondes sur le GLB](../web/scripts/check-model-uv.mjs) contrôlent le bec, les reflets des yeux, l’écharpe, les ailes et le contact des pattes avec la neige.
+
+Sur les deux parcours, la [glace](../scripts/studio3d/snow.mjs) de 36 × 25 cm reprend les bleus du bassin. Les bulles et les deux feuilles apparaissent sous les fissures sans modifier le relief de surface ni la zone de glisse. Les deux textures totalisent 50 374 octets contre 55 486 auparavant, avec les mêmes fichiers pour le Web et Apple. La vérification compare les fichiers des deux plateformes, la transparence du contour et la lisibilité des feuilles à 48 × 32 pixels.
+
+```sh
+node scripts/studio3d/snow.mjs --ice
+node scripts/studio3d/snow.mjs --check
+STUDIO_WIDTH=1080 node scripts/studio3d/inspect.mjs hulotteDesNeiges cachette hiverAuCreux glace verglas auRasDuGivre virageDuSapin sousLesBranches
+```
+
+**Fluidité et duel Web.** Les [jets de turbo](../web/src/race-effects.js) conservent leurs axes dès la sortie de la tuyère. Une matrice remplace le quaternion de chaque emplacement de la réserve. Le [test de contact](../web/scripts/test-contact.mjs) compare les matrices envoyées au rendu à 60 et 120 Hz. Les 23 vues de référence des neuf parcours gardent leurs nombres d’appels de rendu. La cadence sur appareil reste à mesurer.
+
+Dans le garage, cocher « À deux sur cet écran » ramène le départ à l’écran dans la limite de l’espace disponible sous la case. Sur un écran très court, la case conserve le focus et la touche Tab permet d’atteindre le départ. Le [contrôle du menu](../web/scripts/qualify-collection.mjs) couvre les deux langues et l’aide agrandie. Sur matériel Apple, vérifier la lecture de la glace en mouvement et le liseré de neige au creux du tronc, notamment sur Apple TV.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
