@@ -18,6 +18,44 @@ try {
   await page.getByRole('button',{name:'Chambre · Dodo Rodéo',exact:true}).click();
   await page.locator('#mode').selectOption('timeTrial');
   await page.locator('#sound').uncheck();
+  // Check the idle HUD before the clock owns the lamps. Forced colours
+  // normally erase the two shadow lamps and flatten the charge to its rail.
+  for (const colorScheme of ['light','dark']) {
+    await page.emulateMedia({forcedColors:'active',colorScheme});
+    const cues=await page.evaluate(()=>{
+      const signal=document.querySelector('#signal'), guide=document.querySelector('#cockpit-guide');
+      const lamps=['3','2','1'].map(count=>{
+        signal.dataset.lights=count;
+        return getComputedStyle(signal,'::after').boxShadow;
+      });
+      delete signal.dataset.lights;
+      const gauges=[...document.querySelectorAll('.boost-track')].map(track=>{
+        const tick=getComputedStyle(track,'::after');
+        return {rail:getComputedStyle(track).backgroundColor,fill:getComputedStyle(track.firstElementChild).backgroundColor,
+          threshold:tick.backgroundColor,edge:tick.boxShadow};
+      });
+      // A route arrow normally takes the enamel colour of its gate.
+      guide.dataset.action='route';
+      guide.style.setProperty('--enamel','#ffe43b');
+      const arrow=getComputedStyle(guide.querySelector('svg')).color;
+      guide.dataset.gate='0';
+      const flag=getComputedStyle(guide.querySelector('b')).backgroundImage;
+      delete guide.dataset.action;
+      delete guide.dataset.gate;
+      guide.style.removeProperty('--enamel');
+      return {lamps,gauges,arrow,flag,text:getComputedStyle(guide).color};
+    });
+    assert.equal(new Set(cues.lamps).size,3,'three distinct lamp patterns in '+colorScheme);
+    assert.equal(cues.arrow,cues.text,'guide uses the system text colour');
+    assert.notEqual(cues.flag,'none','chequered finish marker');
+    assert.equal(cues.gauges.length,2);
+    for (const {rail,fill,threshold,edge} of cues.gauges) {
+      assert.notEqual(fill,rail,'visible turbo charge in '+colorScheme);
+      assert.notEqual(threshold,rail,'threshold visible on empty rail');
+      assert.ok(edge.includes(rail),'threshold outlined over charge');
+    }
+  }
+  await page.emulateMedia({forcedColors:null,colorScheme:null});
   await page.getByRole('button',{name:'Prendre le départ'}).click();
   await page.waitForFunction(()=>document.querySelector('#hud-time')?.textContent==='0:01.0' || Number(document.querySelector('#hud-time')?.textContent?.split(':')[1])>1,null,{timeout:90000});
   const session=await page.context().newCDPSession(page);
