@@ -15,6 +15,31 @@ const pivots={
   'winter-edge':['LightsA','LightsB','Rabbit','Drummer','Mitten']
 };
 
+// Look towards the chalet at post five. Coordinates
+// relative to the fawn's head are in workshop millimetres.
+function checkFawn(body) {
+  const ray=new T.Raycaster();
+  const origin=new T.Vector3(5*3500/17,724,-2976);
+  const north=new T.Vector3(0,0,-1), down=new T.Vector3(0,-1,0), up=new T.Vector3(0,1,0);
+  function cast(x,h,d,axis) {
+    ray.set(new T.Vector3(x,h,d).add(origin).multiplyScalar(.001),axis);
+    return ray.intersectObject(body,true);
+  }
+  const relief=(x,h)=>200-cast(x,h,200,north)[0]?.distance*1000;
+  assert(relief(0,-24)>108 && relief(0,-44)>93,'glazed nose above the muzzle');
+  assert(relief(0,-95)>71 && relief(0,-86)>64,'bell and rim above the scarf');
+  for(const s of [-1,1]) {
+    assert(relief(s*45,1)>83 && relief(s*45-3,6)>85,'eye and catchlight');
+    assert(relief(s*74,113)>8 && relief(s*99,87)>8,'both tines of the antler');
+    assert(relief(s*126,41)>16,'velvet ear inset');
+    // At this depth the rounded toe must partly sink into the snow cap.
+    const [toe,snow]=cast(s*44,-74,22,down);
+    const [sole]=cast(s*44,-156,22,up);
+    assert(toe && snow && sole && toe.point.y>snow.point.y && snow.point.y>sole.point.y &&
+      snow.point.y-sole.point.y<.006,'hoof on the snowy post');
+  }
+}
+
 // Probe the compressed static meshes, not the Blender source. Positions
 // below are millimetres in Three's Y-up frame, before placing each model.
 function checkWinterSet(root,id) {
@@ -79,6 +104,7 @@ function checkWinterSet(root,id) {
     });
     return;
   }
+  checkFawn(body);
   // Sample both roof slopes, the overlap and the lips in the shipped GLB.
   // The upper corners of OutdoorArt's angled slabs cross the ridge by 45 mm.
   let triangles=0;

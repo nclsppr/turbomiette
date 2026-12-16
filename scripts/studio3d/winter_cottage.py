@@ -225,7 +225,7 @@ def festival():
                            [[base],ring(mid,up*23,front*14,6),[tip]])
             for dx,h,r,mat in [(87,339,15,ruby),(112,351,12,scarlet),(112,327,11,ruby)]:
                 p = point(x+s*dx,2901,h)
-                parts.bead(mat,p,(r,r,r),6,3)
+                parts.bead(mat,p,(r,r,r),5,3)
             base = point(x+s*10,2892,361)
             for j in (-1,1):
                 end = point(x+s*(42+j*18),2895,239+j*11)
@@ -244,7 +244,7 @@ def festival():
             parts.loft(scarlet,rows[2:4])
             parts.loft(berry,rows[3:])
         center = point(x,2866,360)
-        parts.bead(gold,center,(31,22,30),10,6)
+        parts.bead(gold,center,(31,22,30),9,5)
         star(center+front*19,23,candle)
 
 
@@ -277,14 +277,14 @@ def door():
 
 def wreath():
     center = point(0,3040,400)
-    parts.cord(spruce,ring(center,X*62,Z*62,21),17,8,front,closed=True)
+    parts.cord(spruce,ring(center,X*62,Z*62,18),17,6,front,closed=True)
     for i,a in enumerate(angles(15)):
         radial = X*cos(a)+Z*sin(a)
         tangent = Z*cos(a)-X*sin(a)
         p = center+radial*62+front*6
-        parts.bead(wintergreen if i%2 else sage,p,(15,18,24),7,4,tangent+radial*.53)
+        parts.bead(wintergreen if i%2 else sage,p,(15,18,24),6,4,tangent+radial*.53)
         if i%2:
-            parts.bead(gold if i%3 else ruby,p+front*14,(9,9,9),7,4)
+            parts.bead(gold if i%3 else ruby,p+front*14,(9,9,9),6,3)
     bow = center-Z*61+front*23
     for sign in sides:
         axis = X*sign+Z*.22
@@ -305,7 +305,7 @@ def lights():
             break
         points = [point(x+j*33.5,3028-j*(10-j)*.46,896-j*(10-j)*1.69)
                   for j in range(11)]
-        parts.cord(spruce,points,4,6)
+        parts.cord(spruce,points,4,4)
         for j in range(1,10,2):
             p = points[j]
             parts.lathe(brass,p,[(9,-19),(11,-13),(7,1),(0,3)],6)
@@ -386,8 +386,10 @@ def palisade():
         x = i*3500/17-980
         post_cap(x)
         for h in (360,110):
-            nail(point(x,2928,h),10,iron)
-            nail(point(x,2923,h),6,nails)
+            # The bright head closes the iron socket. Share their hexagonal rim.
+            pin = point(x,2928,h)
+            parts.lathe(iron,pin,[(10,-2),(8,2)],6,front)
+            parts.lathe(nails,pin,[(8,2),(0,9)],6,front)
 
 
 shell()
@@ -402,5 +404,84 @@ palisade()
 christmas_window(-420)
 christmas_window(420)
 festival()
+
+
+def fawn():
+    """A carved fawn, with its front hooves over the drift on post five."""
+    cinnamon, caramel, vanilla = 0xAA4825, 0xEB883B, 0xFFF1C5
+    pink, turquoise, mint = 0xFF8276, 0x008A91, 0x6BE5C1
+    ink = (0x26132C,.26,0)
+    middle = point(5*3500/17-980,2976,724)
+
+    def at(x,h,d=0):
+        return middle+X*x+Z*h+front*d
+
+    def oval(mat,x,h,d,w,r,steps=9):
+        parts.tile(mat,ring(at(x,h,d),X*w,Z*r,steps))
+
+    def cut(mat,path,d,thick=0):
+        rim = [at(x,h,d) for x,h in path]
+        if thick:
+            back = [p+Y*thick for p in rim]
+            parts.loft(mat,[back,rim])
+            parts.tile(mat,back[::-1])
+        parts.tile(mat,rim)
+
+    # Sink both hooves into the snow. Match the rabbit's knitted stripes.
+    parts.bead(cinnamon,at(0,-100),(54,46,48),10,5)
+    for s in sides:
+        parts.bead(caramel,at(s*44,-98,13),(20,22,33),7,4)
+        parts.bead(walnut,at(s*44,-119,27),(21,22,19),8,4)
+    c = at(0,-93)
+    parts.lathe(turquoise,c,[(43,-8),(58,-6),(59,4)],14)
+    parts.lathe(mint,c,[(59,4),(59,11)],14)
+    parts.lathe(turquoise,c,[(59,11),(57,18),(42,21)],14)
+    parts.bead(gold,at(0,-95,57),(15,12,14),9,4)
+    oval(walnut,0,-100,68.6,4,3)
+    parts.lathe(brass,at(0,-95,57),[(13,-2),(16,0),(13,2)],10)
+
+    # Broad cheeks taper into a softly squared forehead.
+    rows = [ring(at(0,h,d),X*w,Y*r,20) for h,w,r,d in [
+        (-81,38,37,0),(-68,69,57,3),(-43,99,73,6),(-20,106,81,6),
+        (9,102,78,3),(40,90,68,0),(63,65,49,-2),(73,32,28,-4)]]
+    parts.loft(caramel,[[at(0,-84)]]+rows+[[at(0,76,-4)]])
+    for s in sides:
+        # Flat velvet inside swept ears, with a darker rolled edge.
+        def mirror(path):
+            return [(x*s,h) for x,h in path[::s]]
+
+        ear = [(68,13),(108,15),(132,25),(147,44),(150,62),
+               (143,67),(117,68),(95,63),(76,48)]
+        cut(cinnamon,mirror(ear),15,27)
+        cut(pink,mirror([(85,24),(113,28),(133,42),(140,58),
+                         (118,57),(99,51)]),16.5)
+        horn = [(42,50),(58,46),(76,69),(104,80),(107,87),(103,94),
+                (94,95),(80,90),(84,113),(80,120),(72,121),(66,115),
+                (62,95),(52,106),(44,106),(39,101),(40,93),(58,74)]
+        # A light maple face on a darker edge keeps the fork visible against the wood.
+        back = [at(x,h,-15) for x,h in mirror(horn)]
+        rim = [at(x,h,5) for x,h in mirror(horn)]
+        face = [at(x*.94+4*s,h*.94+5,9) for x,h in mirror(horn)]
+        parts.tile(walnut,back[::-1])
+        parts.loft(cinnamon,[back,rim])
+        parts.loft(pinewood,[rim,face])
+        parts.tile(0xFFCC72,face)
+        parts.bead(snow,at(s*75,118,-2),(11,13,7),7,3)
+        # Glazed eyes, cheeks and little cream spots above each brow.
+        parts.bead(ink,at(s*45,1,73),(14,19,11),9,5,front)
+        parts.bead(snow,at(s*45-3,6,82),(5,5,3.5),6,3,front)
+        parts.bead(snow,at(s*45+5,-5,82),(2.5,2.5,2.4),5,3,front)
+        parts.bead(pink,at(s*69,-22,66),(7,14,5),8,3,front+X*(s*.68))
+        for x,h,d in [(23,40,64),(36,31,66),(12,28,71)]:
+            parts.bead(vanilla,at(s*x,h,d),(5,6,4),6,3,front+Z*.4+X*(s*x/110))
+
+    parts.bead(vanilla,at(0,-37,73),(53,33,23),14,5,front)
+    parts.bead(ink,at(0,-24,96),(22,14,13),10,5,front)
+    parts.bead(snow,at(-7,-20,106),(5,3,3.5),6,3,front)
+    parts.cord(walnut,[at(x,h,94) for x,h in
+                       [(-16,-43),(-10,-49),(0,-51),(10,-49),(16,-43)]],2.6,5,Y)
+
+
+fawn()
 
 parts.save(emissive=(honey, candle))
