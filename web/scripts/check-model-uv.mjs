@@ -337,6 +337,39 @@ function checkSkates(scene,points) {
     assert.ok(depth(head,0,62)===-Infinity,'space between ears '+angle);
     assert.ok(depth(boot,28.5,255)>20,'paw over cuff '+angle);
     if(!sleeping)assert.ok(depth(boot,-61,284)>-8,'raised paw above the left side of the cuff');
+    // Start just outside the badge so the other boot cannot hide it.
+    for (const side of [-1,1]) {
+      const normal=new T.Vector3(0,-side,0).transformDirection(boot);
+      function relief(u,v) {
+        const origin=new T.Vector3(-60+u,67*side,167.8+v).applyMatrix4(boot).multiplyScalar(.001);
+        const [hit]=new T.Raycaster(origin,normal).intersectObject(scene,true);
+        return hit ? 67-hit.distance*1000 : -Infinity;
+      }
+      for (const x of [-4.6,4.6]) assert.ok(relief(x,1.9)>56,'star eye '+angle+' / '+side);
+      assert.ok(relief(0,-2.8)>56,'star smile '+angle+' / '+side);
+    }
+  }
+  // Vertical probes in each mitten's own frame (mm), through the
+  // front-facing triangles of the packed appliqué, not its bounding box.
+  for (const [x,y,angle,side] of [[106.9,-13.2,-12,-1],[213.4,5.4,15,1]]) {
+    const frame=new T.Matrix4().makeRotationX(-Math.PI/2)
+      .multiply(new T.Matrix4().makeTranslation(x,y,0))
+      .multiply(new T.Matrix4().makeRotationZ(rad(angle)));
+    function height(u,v) {
+      const origin=new T.Vector3(u,v,130).applyMatrix4(frame).multiplyScalar(.001);
+      const [hit]=new T.Raycaster(origin,new T.Vector3(0,-1,0)).intersectObject(scene,true);
+      return hit ? 130-hit.distance*1000 : -Infinity;
+    }
+    assert.ok(height(6*side,8.8)>80 && height(0,-13.8)>78,'pom-pom and hat brim '+side);
+    assert.ok(height(-5.6*side,-30)>76 && height(5.6*side,-30)<73,'inward carrot '+side);
+    for (const sign of [-1,1]) {
+      const eye=height(9.6*sign,-24.9);
+      assert.ok(side<0 ? eye>75 : eye>73 && eye<74 && height(9.6*sign,-26.3)>74,
+        'awake and sleeping snowmen '+side);
+      assert.ok(height(29.9*sign,-8.8)>72,'snow crystal '+side);
+    }
+    assert.ok(height(0,-42.5)>66 && height(0,-50)<59,'scarf above the patterned hem '+side);
+    assert.ok(height(26*side,-51)>57 && height(-26*side,-51)<55,'scarf towards thumb '+side);
   }
 }
 
