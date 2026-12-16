@@ -164,7 +164,8 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     if(warning()) drawer.append(text(warning()));
     const score=tag('div',null,'gp-score');
     score.append(tag('strong',titleOf(p.medals.length)),
-      text('★ '+p.medals.length+'/18   ·   '+p.podiums+' podiums   ·   '+p.cups+' coupes'));
+      text('★ '+p.medals.length+'/18   ·   '+p.podiums+(p.podiums===1?' podium':' podiums')+
+        '   ·   '+p.cups+(p.cups===1?' coupe':' coupes')));
     const next=titles.find(([n])=>n>p.medals.length);
     if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
     score.append(text('Coupe des flocons · '+p.stages.length+' / '+catalog.season.stages.length));

@@ -434,27 +434,30 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('.bindings summary:focus').count(),1);
   const tips=page.getByRole('region',{name:'Comment jouer'});
-  const adviceView=()=>tips.evaluate(el=>{
-    const panel=el.closest('dialog'), box=panel.getBoundingClientRect(), text=el.getBoundingClientRect();
-    return {focused:el===document.activeElement && getComputedStyle(el).outlineStyle!=='none',
-      top:text.top-box.top,bottom:box.bottom-text.bottom,scroll:panel.scrollTop,height:panel.clientHeight};
-  });
-  await pressPad(13);
-  let view=await adviceView();
-  assert.ok(view.focused && view.top>=8 && view.bottom<0,'start at the first tip');
-  while(view.bottom<0){
-    const prior=view;
+  async function readTallSection(section,next) {
+    const bounds=()=>section.evaluate(el=>{
+      const panel=el.closest('dialog'), box=panel.getBoundingClientRect(), text=el.getBoundingClientRect();
+      return {focused:el===document.activeElement && getComputedStyle(el).outlineStyle!=='none',
+        top:text.top-box.top,bottom:box.bottom-text.bottom,scroll:panel.scrollTop,height:panel.clientHeight};
+    });
     await pressPad(13);
-    view=await adviceView();
-    assert.ok(view.focused && view.scroll>prior.scroll && view.scroll-prior.scroll<view.height,
-      'each press reveals more advice without skipping any lines');
+    let view=await bounds();
+    assert.ok(view.focused && view.top>=8 && view.bottom<0,'start at the first row');
+    while(view.bottom<8){
+      const prior=view;
+      await pressPad(13);
+      view=await bounds();
+      assert.ok(view.focused && view.scroll>prior.scroll && view.scroll-prior.scroll<view.height,
+        'each press reveals more text without skipping any lines');
+    }
+    assert.ok(view.bottom>=8,'last row and outline fit');
+    await pressPad(13);
+    await padFocus(next);
+    await pressPad(12);
+    view=await bounds();
+    assert.ok(view.focused && view.bottom>=8,'return at the last row');
   }
-  assert.ok(view.bottom>=8,'last tip and outline fit');
-  await pressPad(13);
-  await padFocus('#panel-actions .primary');
-  await pressPad(12);
-  view=await adviceView();
-  assert.ok(view.focused && view.bottom>=8,'return at the last tip');
+  await readTallSection(tips,'#panel-actions .primary');
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.locator('.bindings summary:focus').count(),1);
   await pressPad(1);
@@ -586,6 +589,19 @@ try {
   await page.setViewportSize({width:560,height:320});
   await page.locator('#profile-button').focus();
   await pressPad(0);
+  // A closed trophy case has no reading stop. Once expanded, even on a
+  // short screen each row must be reachable before Sound and comfort.
+  const honoursZoom=await page.addStyleTag({content:'html {font-size:200%}'});
+  await page.locator('.honours summary').focus();
+  await pressPad(13);
+  await padFocus('.gp-drawer .race-settings summary');
+  await pressPad(12);
+  await padFocus('.honours summary');
+  await pressPad(0);
+  await readTallSection(page.locator('.honours ul'),'.gp-drawer .race-settings summary');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('.honours summary:focus').count(),1);
+  await honoursZoom.evaluate(el=>el.remove());
   await page.locator('.gp-courses button').last().focus();
   await pressPad(0);
   await padFocus('#go');
@@ -693,6 +709,16 @@ try {
     if(lang==='en')await page.locator('#language').click();
     await page.setViewportSize({width:320,height:480});
     await page.locator('#profile-button').press('Enter');
+    const textZoom=await page.addStyleTag({content:'html {font-size:200%}'});
+    await page.locator('.honours summary').press('Enter');
+    await page.keyboard.press('Tab');
+    const awards=page.getByRole('list',{name:lang==='fr'?/^Succès · /:/^Achievements · /});
+    assert.equal(await awards.getByRole('listitem').count(),8);
+    assert.ok(await awards.getByRole('img',{name:tr('Obtenu',lang)}).count());
+    assert.ok(await awards.getByRole('img',{name:tr('À gagner',lang)}).count());
+    assert.ok(await awards.evaluate(el=>el===document.activeElement &&
+      [...el.children].every(row=>row.clientWidth>=row.scrollWidth)),'readable achievement names in '+lang);
+    await textZoom.evaluate(el=>el.remove());
     const chapterButtons=page.locator('.gp-courses button');
     for (const [index,chapter] of engine.catalog.grandPrix.entries()) {
       const card=chapterButtons.nth(index);

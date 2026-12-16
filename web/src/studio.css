@@ -340,9 +340,15 @@ dialog:has(.race-podium,.online-board) #panel-title {
 }
 .award { padding:9px 12px; background:#0f318d; color:white; font-weight:800; border-radius:10px; }
 .honours summary,.bindings summary { cursor:pointer; padding:10px 0; font-weight:800; }
-.honours ul { list-style:none; padding:0; display:grid; gap:5px; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
-.honours li { background:#e4e9f8; padding:7px; border-radius:7px; font-size:.88rem; display:flex; gap:5px; }
-.honours .unlocked { background:#ffeb86; }
+.gp-drawer summary,.honours ul { scroll-margin-block:8px; }
+.honours ul { list-style:none; padding:0; margin:0; display:grid; gap:6px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr)); }
+.honours li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px;
+  background:#e4e9f8; padding:7px; border-radius:9px; font-size:.925rem; line-height:1.2; overflow-wrap:anywhere; }
+.honours li span { display:grid; place-items:center; width:1.65em; aspect-ratio:1; border-radius:50%;
+  background:white; color:var(--blue); }
+.honours .unlocked { background:#ffeb86; font-weight:800; }
+.honours .unlocked span { background:var(--blue); color:var(--yellow); }
 #panel[data-kind=crew][open] { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center;
   width:min(880px,calc(100vw - 16px),max(300px,calc(108dvh - 168px))); max-width:98vw; max-height:96dvh;
   padding:12px; background:#061747; color:white; border:2px solid #689aff; }
@@ -494,7 +500,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
 }
 .bindings summary:focus-visible { outline:3px solid var(--electric); outline-offset:2px; }
 .control-guide,.driving-tips,#panel[data-kind=help] #panel-actions button { scroll-margin-block:8px; }
-:is(.control-guide,.driving-tips):is(:focus-visible,.pad-focus:focus) {
+:is(.control-guide,.driving-tips,.honours ul):is(:focus-visible,.pad-focus:focus) {
   outline:3px solid #135ada; outline-offset:3px; border-radius:9px;
 }
 .bindings[open] summary { margin-bottom:12px; color:white; background:var(--blue); }
