@@ -1,3 +1,4 @@
+import { chooseMode, readMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {build, preview} from 'vite';
@@ -29,10 +30,10 @@ try {
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Prendre le départ');
   assert.deepEqual(runtime,['/runtime/race.wasm.gz']);
-  await page.selectOption('#mode','grandPrix');
+  await chooseMode(page,'grandPrix');
   await page.click('#language');
   assert.equal(await page.getAttribute('html','lang'),'en');
-  assert.equal(await page.inputValue('#mode'),'grandPrix');
+  assert.equal(await readMode(page),'grandPrix');
   assert.equal(await page.textContent('#go'),'Start race');
   assert.equal(await page.textContent('#track-name'),'Toast on the Run');
   assert.equal(await page.getAttribute('#tracks button','aria-label'),'Kitchen · Toast on the Run');
@@ -47,11 +48,11 @@ try {
   await page.click('#workshop');
   assert.match(await dialog.textContent(),/Applause required/);
   await page.keyboard.press('Escape');
-  await page.selectOption('#mode','special');
+  await chooseMode(page,'special');
   assert.match(await page.textContent('#track-name'),/Bucket Express/);
   await page.click('#language');
   assert.equal(await page.textContent('#go'),'Prendre le départ');
-  assert.equal(await page.inputValue('#mode'),'special');
+  assert.equal(await readMode(page),'special');
   assert.match(await page.textContent('#track-name'),/Seau express/);
   await page.click('#language');
   // Exercise the original nodes before a reload can hide a stale translation.
@@ -61,7 +62,7 @@ try {
   await page.reload();
   await page.waitForSelector('#go:enabled');
   assert.equal(await page.textContent('#go'),'Start race');
-  await page.selectOption('#mode','championship');
+  await chooseMode(page,'championship');
   // One binding can move between seats. Both summaries must refresh while
   // the dialog stays open, without remapping the menu buttons.
   await page.check('#duel');

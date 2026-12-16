@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+
+export async function readMode(page) {
+  return page.locator('#mode').evaluate(button=>button.value);
+}
+
+// Exercise the same two levels as a player, including while Wasm is loading.
+export async function chooseMode(page,id) {
+  const panel=page.locator('#panel[open]');
+  await page.locator('#mode').click();
+  if (['houseCup','promenadeCup','season'].includes(id)) {
+    await panel.locator('[data-mode="cups"]').click();
+  }
+  await panel.locator(`[data-mode="${id}"]`).click();
+  await panel.waitFor({state:'hidden'});
+  assert.equal(await readMode(page),id);
+}

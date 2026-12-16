@@ -11,6 +11,56 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <svg class="event-symbols" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="event-championship" viewBox="0 0 64 64">
+      <path fill="#fff" d="M19 9c15-8 22 8 39 1l-7 29c-15 7-23-9-39-1Z"/>
+      <path class="checks" d="m19 9 10-2-2 10-10 2zm18 2 10 1-2 10-10-1zM27 17l8 4-2 10-8-4zm18 5 10-2-2 10-10 2zM15 29l10-2-2 9-11 2zm18 2 10 1-2 9-10-1z"/>
+      <path fill="#ffad20" d="m15 5 5 1L9 58l-6-1z"/>
+    </symbol>
+    <symbol id="event-grandPrix" viewBox="0 0 64 64">
+      <path fill="#ff426b" d="M6 6h16l15 22-10 10zm52 0H42L27 28l10 10z"/>
+      <circle fill="#ffb321" cx="32" cy="39" r="20"/>
+      <path fill="#fff6ac" d="m32 23 5 10 11 2-8 8 2 10-10-5-10 5 2-10-8-8 11-2Z"/>
+    </symbol>
+    <symbol id="cup-base" viewBox="0 0 64 64">
+      <path fill="none" d="M20 16H5q1 17 17 17m22-17h15q-1 17-17 17" style="stroke-width:7"/>
+      <path d="M20 16H5q1 17 17 17m22-17h15q-1 17-17 17" style="stroke:#ffba28;fill:none;stroke-width:3"/>
+      <path fill="var(--cup,#ffb321)" d="M14 8h36q-1 26-14 31v8l10 4v6H18v-6l10-4v-8Q15 34 14 8Z"/>
+      <path fill="var(--rim,#ffe352)" d="M13 7h38v6H13zm5 43h28v7H18z"/>
+    </symbol>
+    <symbol id="event-houseCup" viewBox="0 0 64 64">
+      <use href="#cup-base"/>
+      <path fill="#fffad8" d="m22 25 10-9 10 9h-3v8h-5v-6h-4v6h-5v-8Z" style="stroke-width:2"/>
+    </symbol>
+    <symbol id="event-promenadeCup" viewBox="0 0 64 64">
+      <use href="#cup-base"/>
+      <path fill="#fffad8" d="M24 31Q19 17 42 17Q41 36 24 31l10-8" style="stroke-width:2"/>
+    </symbol>
+    <symbol id="event-season" viewBox="0 0 64 64">
+      <use href="#cup-base"/>
+      <path d="M32 16v18m-8-14 16 10m0-10L24 30" style="stroke-width:2.5"/>
+    </symbol>
+    <symbol id="event-cups" viewBox="0 0 64 64">
+      <use href="#cup-base"/>
+      <path fill="#fffad8" d="m32 16 3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" style="stroke-width:1.5"/>
+    </symbol>
+    <symbol id="event-special" viewBox="0 0 64 64">
+      <path fill="#83edff" d="m38 4 4 12 13-3-4 13 10 8-12 6 1 13-13-4-8 11-6-13-13 1 5-12-11-9 12-5V9l12 5Z"/>
+      <path fill="#fff" d="m33 16 3 10 11-2-6 9 6 8-11-1-4 10-4-11-11 1 7-9-5-9 10 3Z"/>
+    </symbol>
+    <symbol id="event-timeTrial" viewBox="0 0 64 64">
+      <path fill="#ffb321" d="M24 4h16v8H24zm20 14 8-8 6 6-8 8Z"/>
+      <circle fill="#57edfd" cx="32" cy="36" r="23"/>
+      <circle fill="#fff" cx="32" cy="36" r="17"/>
+      <path fill="#ff426b" d="M32 19v17l12-12Z"/>
+      <path d="m32 36 10-10" style="stroke-width:4"/>
+      <circle fill="#ff426b" cx="32" cy="36" r="3"/>
+    </symbol>
+    <symbol id="event-freeLaps" viewBox="0 0 64 64">
+      <path fill="#b1ed68" fill-rule="evenodd" d="M4 34C4 16 19 11 32 26 45 11 60 16 60 34 60 51 45 56 32 41 19 56 4 51 4 34Zm10 0q0 11 12 0-12-12-12 0Zm36 0q0-12-12 0 12 11 12 0Z"/>
+      <path fill="#fff" d="m19 38 10-7-9-8Z"/>
+    </symbol>
+  </svg>
   <main id="garage">
     <header class="mast">
       <img class="brand" src="./art/title.webp" alt="Turbo Miette" width="640" height="480">
@@ -62,8 +112,11 @@
         <div id="drivers" class="drivers" aria-label="Choisir le pilote"></div>
         <form id="config">
           <div class="event">
-            <label for="mode">Épreuve</label>
-            <select id="mode"><option value="championship">Championnat</option><option value="grandPrix">Grand Prix</option><option value="season">Coupe des flocons</option><option value="special">Épreuve spéciale</option><option value="houseCup">Coupe de la maison</option><option value="promenadeCup">Coupe en promenade</option><option value="timeTrial">Contre-la-montre</option><option value="freeLaps">Tours libres</option></select>
+            <button type="button" id="mode" value="championship" aria-haspopup="dialog" aria-controls="panel" aria-describedby="mode-rule">
+              <svg aria-hidden="true" viewBox="0 0 64 64"><use href="#event-championship"/></svg>
+              <span>Mode de jeu</span>
+              <strong>Championnat</strong>
+            </button>
           </div>
           <p id="mode-rule">Remporte trois manches pour gagner la coupe.</p>
           <div class="options"><label id="duel-option"><input id="duel" type="checkbox"> À deux sur cet écran</label><label><input id="sound" type="checkbox" checked> Son</label><label id="ghost-option" hidden><input id="ghost" type="checkbox" checked> Fantôme du record</label></div>

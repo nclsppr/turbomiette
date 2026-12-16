@@ -1,3 +1,4 @@
+import { chooseMode, readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -62,7 +63,7 @@ try {
   await click('Invité');
   assert.equal(await page.locator('.gp-drawer .resume-cup').count(),0);
   await page.locator('.gp-week button').last().click();
-  assert.equal(await page.locator('#mode').inputValue(),'timeTrial');
+  assert.equal(await readMode(page),'timeTrial');
   assert.equal(await page.locator('#difficulty').inputValue(),'espresso');
   assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),'rita');
   assert.equal(await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id'),'garage-workshop');
@@ -74,7 +75,7 @@ try {
   await click('Profils et options');
   await click('J2');
   await page.locator('.gp-courses button').first().click();
-  assert.equal(await page.locator('#mode').inputValue(),'grandPrix');
+  assert.equal(await readMode(page),'grandPrix');
   assert.equal(await page.locator('.gp-objectives li').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await capture('chapitre-mobile');
@@ -87,7 +88,7 @@ try {
   assert.ok(requests.some(r=>r.includes('/tracks/unicorn-bedroom.glb')));
   await capture('reprise');
   await back();
-  await page.selectOption('#mode','grandPrix');
+  await chooseMode(page,'grandPrix');
   await page.setViewportSize({width:844,height:390});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#race-options summary').click();

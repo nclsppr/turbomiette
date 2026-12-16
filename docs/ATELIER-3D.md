@@ -11,7 +11,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
-| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
+| Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, faon sur la palissade du chalet, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
 
@@ -1476,6 +1476,20 @@ STUDIO_WIDTH=1120 node scripts/studio3d/inspect.mjs monarque envolDuPanier rever
 Sur 1 800 images simulées par configuration, les 1 180 800 matrices comparées à `122f3b6` sont identiques à l’octet, avec et sans les modèles Studio, dans les deux qualités. Sous Node 24, sur 31 répétitions alternées de 28 800 mises à jour du mouvement des huit bolides Studio, le temps médian passe de 50,49 à 36,97 ms en qualité complète et de 23,06 à 14,72 ms en légère. Cette mesure exclut le rendu GPU. La cadence sur appareil reste à vérifier.
 
 **Podium Web.** À 200 % de texte, les chronos, les écarts et les points du championnat suivent le grossissement des noms. Quand la place manque, le temps passe sous le pilote. Le [test du duel](../web/scripts/qualify-duel.mjs) vérifie les quatre temps, leur taille et leurs limites après l’arrivée. Vérifier aussi le défilement sur appareil avec une manette physique.
+
+### Le faon du chalet et le choix des coupes
+
+Sur **Mon beau dérapage** et **Étoile polaire**, un [faon miniature](../scripts/studio3d/winter_cottage.py) pose ses sabots dans la neige de la palissade. Un grelot doré ferme son écharpe turquoise. Les yeux, le museau et les bois sont sculptés. Les [sondes du chalet](../web/scripts/check-scenery-motion.mjs) vérifient le relief et l’appui des deux sabots sur le poteau.
+
+Le chalet passe de 23 331 à 23 882 triangles sur 23 893, avec les mêmes quatre matériaux fixes et deux animés. Deux exports Blender donnent des GLB et des USDZ identiques par format, contrôlés avec glTF Validator et OpenUSD. Le jardin Web avec ses ombres recalculées occupe 3 730 629 octets. Sur 23 vues WebGL 2 logicielles comparées à `c5421a5`, seuls le cockpit du jardin et la vue aérienne de la spéciale changent à l’image. Aucun appel de rendu supplémentaire.
+
+```sh
+STUDIO_WIDTH=1120 node scripts/studio3d/inspect.mjs faon boisDuFaon facade belvedere
+```
+
+**Neige Web.** Le [calcul de visibilité](../web/src/scenery-motion.js) écarte les trajectoires entièrement hors champ, en tenant compte du vent et de toute la hauteur de chute. Sur 54 000 images simulées, les 1 061 556 positions visibles sont identiques à l’octet près. Les tests de plans passent de 10 584 900 à 8 140 278. Ces mesures sous Node ne donnent pas la cadence sur appareil.
+
+**Garage Web.** Le [choix du mode](../web/src/mode-menu.js) regroupe les huit épreuves derrière six entrées. Seule l’entrée **Coupes** ouvre les trois itinéraires illustrés. L’ordre des images vient du catalogue de course. Le [test de navigation](../web/scripts/qualify-mode-menu.mjs) vérifie les neuf images, le retour sans perdre le duel, le clavier, le tactile et une manette simulée. Le [chargement différé](../web/scripts/qualify-garage-loading.mjs) couvre aussi l’arrivée des illustrations pendant le choix. La [galerie des équipages](../web/scripts/qualify-showroom.mjs) agrandit le nom du bolide et les notes avec le texte et sépare les commandes de rotation sur les petits écrans. Vérifier sur téléphone et à la manette physique.
 
 ## Reproduire les exports
 

@@ -1,3 +1,4 @@
+import { chooseMode } from '../web/scripts/choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -72,7 +73,7 @@ try {
   assert.ok(await reduce());
   await page.getByRole('button', {name:'Lola Pop', exact:true}).click();
   await page.getByRole('button', {name:'Chambre · Dodo Rodéo', exact:true}).click();
-  await page.locator('#mode').selectOption('timeTrial');
+  await chooseMode(page,'timeTrial');
   await page.click('#race-options summary');
   await page.locator('#difficulty').selectOption('espresso');
   await page.locator('#view').selectOption('overhead');

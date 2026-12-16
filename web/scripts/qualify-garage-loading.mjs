@@ -1,3 +1,4 @@
+import { chooseMode, readMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -19,10 +20,10 @@ try {
   try {
     await page.goto(site, {waitUntil:'domcontentloaded'});
     await requested;
-    await page.locator('#mode').selectOption('timeTrial');
+    await chooseMode(page,'timeTrial');
     assert.ok(await page.locator('#ghost-option').isVisible());
     await page.click('#switch-tracks');
-    assert.equal(await page.inputValue('#mode'), 'special');
+    assert.equal(await readMode(page), 'special');
     // The kitchen is only a loading poster. Opening it here would leave
     // a stale, non-navigable dialog even once the catalog had arrived.
     const zoom = page.locator('#enlarge-circuit');
@@ -30,14 +31,22 @@ try {
     await zoom.evaluate(button => button.click());
     assert.equal(await page.locator('#panel[open]').count(), 0);
     await page.click('#switch-tracks');
-    assert.equal(await page.inputValue('#mode'), 'timeTrial');
-    await page.locator('#mode').selectOption('promenadeCup');
+    assert.equal(await readMode(page), 'timeTrial');
+    await chooseMode(page,'promenadeCup');
     assert.ok(await page.locator('#ghost-option').isHidden());
     assert.ok(await page.locator('#go').isDisabled());
+    await page.click('#mode');
+    await page.click('[data-mode=cups]');
+    assert.equal(await page.locator('.cup-itinerary img').count(),0);
     assert.deepEqual(errors, []);
   } finally { resumeDownload(); }
+  await page.locator('#go:enabled').waitFor();
+  assert.equal(await page.locator('.cup-itinerary img').count(),9);
+  assert.ok(await page.locator('[data-mode=promenadeCup]').evaluate(node=>document.activeElement===node));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Prendre le départ'}).waitFor();
-  assert.equal(await page.locator('#mode').inputValue(), 'promenadeCup');
+  assert.equal(await readMode(page), 'promenadeCup');
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
   assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
   await page.click('#enlarge-circuit');

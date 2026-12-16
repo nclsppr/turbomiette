@@ -1,4 +1,5 @@
 import {supportsDuel} from './engine.js';
+import {modeMenu} from './mode-menu.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance} from './gate-cue.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
@@ -205,7 +206,7 @@ function browseCircuit(key, pad=false) {
 panel.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey) return;
-  if (browseCircuit(event.key)) event.preventDefault();
+  if (browseCircuit(event.key) || picker.move(event.key)) event.preventDefault();
 });
 function config() {
   return {mode:byId('mode').value, track:trackID, driver:driverID, difficulty:byId('difficulty').value,
@@ -330,6 +331,12 @@ function chooseDriver(id) {
 }
 const switchTracks = byId('switch-tracks');
 const isSeasonal = mode => mode === 'season' || mode === 'special';
+const modeTrigger = byId('mode');
+const picker = modeMenu(modeTrigger,showPanel,closePanel,id=>{
+  if (id==='special' && !isSeasonal(modeTrigger.value)) visitSpecials();
+  else modeTrigger.value = id;
+  modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
+},supportsDuel);
 let previousRace;
 let requestedStage = new URL(location.href).searchParams.get('special');
 
@@ -358,6 +365,7 @@ switchTracks.addEventListener('click', () => {
 });
 
 function changeMode(preferredTrack) {
+  picker.update();
   const mode = byId('mode').value;
   const seasonal = isSeasonal(mode);
   if (mode !== 'special') previousRace = undefined;
@@ -651,7 +659,7 @@ function updateInput(pads = connectedPads()) {
   if (c && !priorPadCamera) flipCamera();
   priorPadCamera=c;
 }
-const navigate = createPadMenu(key=>browseCircuit(key,true));
+const navigate = createPadMenu(key=>browseCircuit(key,true) || picker.move(key));
 const options=byId('race-options');
 function closeOptions() {
   if (!options.open || !options.contains(document.activeElement)) return;
@@ -663,6 +671,7 @@ options.addEventListener('keydown',event=>{
       !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) closeOptions();
 });
 function back(root) {
+  if (root===panel && modalKind==='cups') return picker.back();
   if (root === garage) return closeOptions();
   // Toggle off a pending key edit before leaving the controls dialog.
   if (modalKind === 'help' && document.activeElement.matches('.key-grid [aria-pressed=true]'))
@@ -903,7 +912,7 @@ for (const [action,b] of driveButtons) {
     holdInput(b,action);
   });
 }
-panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
+panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='cups')picker.back();else if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
 byId('pause').onclick=pauseRace;
 byId('camera').onclick=event=>{
   flipCamera();
@@ -943,7 +952,10 @@ byId('mode').addEventListener('change', () => {
   const returning = byId('mode').value === previousRace?.mode;
   changeMode(returning ? previousRace.track : undefined);
 });
-for(const id of ['difficulty','view','mode']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
+const savedMode = pref('mode',modeTrigger.value);
+if (Object.hasOwn(rules,savedMode)) modeTrigger.value = savedMode;
+modeTrigger.addEventListener('change',()=>store('mode',modeTrigger.value));
+for(const id of ['difficulty','view']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 changeMode();
 for(const id of ['sound','ghost']) { byId(id).checked=pref(id,'true')==='true'; byId(id).onchange=()=>{store(id,String(byId(id).checked)); if(id==='sound') engine?.setSound(byId(id).checked);else engine?.setGhost(byId(id).checked);};}
 duel.addEventListener('change',()=>{
@@ -969,6 +981,7 @@ async function initialize() {
     const {initializeGame}=await import('./game.js');
     engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid});
     catalog=engine.catalog;
+    picker.ready(catalog);
     drawMinimap=makeMinimap(byId('minimap'),catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate(); pollPad();

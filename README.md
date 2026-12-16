@@ -29,6 +29,8 @@ Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque
 
 ## Choisir une épreuve
 
+Dans le garage Web, touche le bouton bleu sous les portraits pour choisir ton mode. Ouvre **Coupes** pour voir les trois itinéraires en images. **Modes de jeu** te ramène au premier écran sans changer ta sélection. Pour une seule spéciale, choisis **Épreuve spéciale** ou utilise le raccourci **3 spéciales** sur la carte.
+
 - **Grand Prix des Miettes.** Choisis l’un des six chapitres en solo. Lola t’aide à préparer le passage difficile. Termine la course pour conserver les étoiles gagnées. Un chapitre se rejoue librement pour compléter ses trois objectifs.
 - **Coupe des flocons.** Dispute trois manches solo de deux tours dans le square, la forêt et le jardin d’hiver. Termine la saison dans la même session pour décrocher la coupe.
 - **Épreuve spéciale.** Choisis l’un de ces trois tracés à la carte. Termine une spéciale pour gagner la carrosserie Raid.

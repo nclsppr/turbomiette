@@ -1,3 +1,4 @@
+import { chooseMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ try {
   await page.goto(url.href);
   await page.getByRole('button', {name:'Prendre le départ'}).waitFor();
   await page.locator('#sound').check();
-  await page.locator('#mode').selectOption('promenadeCup');
+  await chooseMode(page,'promenadeCup');
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
   for (const [index, track] of tracks.entries()) {

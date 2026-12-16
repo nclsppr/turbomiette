@@ -1,4 +1,5 @@
 // Check scene lifetimes in one tab. Counters do not measure GPU memory.
+import { chooseMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -44,7 +45,7 @@ try {
   };
   await page.goto(server.resolvedUrls.local[0]+'?renderer=webgl2&quality=low&lang=fr');
   await page.locator('#go:enabled').waitFor();
-  await page.selectOption('#mode','special');
+  await chooseMode(page,'special');
   data.stages=await page.locator('#tracks button span').allTextContents();
   data.initial=await snap();
   await save();
