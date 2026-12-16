@@ -276,6 +276,24 @@ dialog:has(.race-podium,.online-board) #panel-title {
   dialog:has(.race-podium,.online-board) #panel-title { padding:7px 10px; }
 }
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
+/* Keep the clock and points at the player's text size, even when the
+   podium shares the available width with the winner's portrait. */
+#panel-body :is(.race-podium,#duel-gap,#cup-heading,#cup-heading + ol) {
+  font-size:1rem; overflow-wrap:anywhere;
+}
+#panel-body #cup-heading + ol { padding-inline-start:1.5em; }
+#panel-body .race-podium { container:podium / inline-size; }
+.podium-time::before { content:'· '; }
+@container podium (max-width:15em) {
+  .race-podium li { line-height:1.18; }
+  .podium-time { display:block; color:var(--blue); }
+  .podium-time::before { content:none; }
+}
+@container podium (max-width:10em) {
+  .race-podium li { grid-template-columns:44px minmax(0,1fr); gap:6px; padding-inline:5px; }
+  .race-podium .podium-prize img { max-width:44px; max-height:44px; }
+}
+
 #panel-body > ol[tabindex="0"]:is(:focus-visible,.pad-focus:focus),
 .online-board:is(:focus-visible,.pad-focus:focus) {
   outline:3px solid #135ada; outline-offset:-4px; border-radius:9px;
@@ -335,7 +353,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
   }
   #panel-body:has(#duel-gap,.victory-lane + .race-podium) > * { grid-column:1 / -1; }
   #panel-body:has(#duel-gap,.victory-lane + .race-podium) h3:first-child {
-    grid-area:1 / 1; flex-direction:column; justify-content:center; text-align:center;
+    grid-area:1 / 1; flex-direction:column; justify-content:center; text-align:center; overflow-wrap:anywhere;
     margin:0 0 6px; padding:6px; font-size:1.25rem;
   }
   #panel-body:has(#duel-gap,.victory-lane + .race-podium) .victory-lane img { width:100%; height:clamp(60px,22svh,104px); }
