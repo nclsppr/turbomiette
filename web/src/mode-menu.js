@@ -36,7 +36,7 @@ function emblem(id) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog;
+  let catalog, lastMode;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
 
@@ -76,6 +76,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       if (id!=='cups') copy.append(text('small',supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
       row.append(emblem(id),copy);
       if (choosingCup) illustrations(row);
+      row.onfocus = () => { lastMode = id; };
       row.onclick = () => {
         if (id==='cups') return open('cups');
         closePanel();
@@ -111,8 +112,21 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     back:()=>open('modes',true),
     move(key) {
       const active = document.activeElement;
-      if (!active.matches('.event-list > button')) return false;
-      const next = toolbarTarget(active,key);
+      const panel = active.closest('#panel[open]');
+      const list = panel?.querySelector('.event-list');
+      if (!list) return false;
+      const vertical = key==='ArrowUp' || key==='ArrowDown';
+      let next;
+      if (active.parentElement===list) {
+        next = toolbarTarget(active,key);
+        // At a vertical edge the generic pad order could move sideways.
+        if (!next && vertical) next = panel.querySelector('#panel-actions button');
+      } else if (vertical && active.matches('#panel-actions button')) {
+        // Read the column again after rotation or a change of text size.
+        const anchor = list.querySelector('[data-mode="'+lastMode+'"]') ?? list.firstElementChild;
+        const column = [...list.children].filter(row=>row.offsetLeft===anchor.offsetLeft);
+        next = key==='ArrowUp' ? column.at(-1) : column[0];
+      }
       if (!next) return false;
       next.focus({preventScroll:true});
       next.scrollIntoView({block:'nearest'});

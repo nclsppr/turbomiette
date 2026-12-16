@@ -23,6 +23,17 @@ export async function qualifyModeMenu(browser,site,catalog) {
   const panel=page.locator('#panel[open]');
   const card=id=>panel.locator('button[data-mode="'+id+'"]');
   const focus=id=>card(id).evaluate(el=>el===document.activeElement);
+  const onAction=()=>panel.locator('#panel-actions button').evaluate(el=>el===document.activeElement);
+  async function wholeWords(selector) {
+    assert.ok(await panel.locator(selector).evaluate(el=>{
+      const range=document.createRange();
+      return [...el.textContent.matchAll(/\S+/g)].every(word=>{
+        range.setStart(el.firstChild,word.index);
+        range.setEnd(el.firstChild,word.index+word[0].length);
+        return range.getClientRects().length===1;
+      });
+    }),selector+' should wrap between words, not split them');
+  }
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
     assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
@@ -61,6 +72,14 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await menu('modes','championship');
     assert.ok(await focus('championship'));
     assert.match(await card('championship').textContent(),/Championnat/i);
+    // Leaving either column at a vertical edge must reach the header,
+    // then the opposite arrow must return to that same column.
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await focus('grandPrix'));
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await onAction());
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await focus('grandPrix'));
     await card('cups').click();
     await menu('cups',null);
     assert.ok(await focus('houseCup'));
@@ -92,8 +111,20 @@ export async function qualifyModeMenu(browser,site,catalog) {
     });
     await pressPad(0);
     await menu('modes','championship');
-    await card('cups').focus();
+    await pressPad(13);
+    await pressPad(13);
+    assert.ok(await focus('timeTrial'));
+    await pressPad(13);
+    assert.ok(await onAction());
+    await pressPad(12);
+    assert.ok(await focus('timeTrial'));
+    await pressPad(12);
+    assert.ok(await focus('cups'));
     await pressPad(0);
+    await pressPad(12);
+    assert.ok(await onAction());
+    await pressPad(13);
+    assert.ok(await focus('houseCup'));
     await pressPad(key==='ArrowRight'?15:13);
     assert.ok(await focus('promenadeCup'));
     await pressPad(1);
@@ -108,9 +139,20 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await card('promenadeCup').tap();
     await garage();
     assert.deepEqual(await state(),{mode:'promenadeCup',saved:'promenadeCup',duel:true,courses:routes.promenadeCup});
-    await page.click('#language');
-    await page.setViewportSize({width:320,height:480});
     await page.addStyleTag({content:'html {font-size:200%}'});
+    await trigger.press('Enter');
+    await wholeWords('[data-mode=championship] strong');
+    await page.keyboard.press('Enter');
+    await page.setViewportSize({width:320,height:480});
+    await wholeWords('#panel-title');
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await focus('houseCup'));
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await onAction());
+    await page.keyboard.press('Enter');
+    assert.ok(await focus('cups'));
+    await page.keyboard.press('Escape');
+    await page.click('#language');
     await trigger.press('Enter');
     await menu('modes','cups');
     assert.ok(await focus('cups'));
