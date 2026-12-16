@@ -254,7 +254,7 @@ function checkFir(points,enamel) {
 // In millimetres relative to the veneer on OutdoorArt's four bench boards.
 // Check both ends of each tyre's flat contact, not just the bounding box
 // of the plane. A ten-sided tyre left an air gap under the main gear.
-function checkParkBench(points) {
+function checkParkBench(scene,points) {
   const seat = points.map(p=>[p.x-960, -p.z-2890, p.y-353.25]);
   function near(x,y,z,r) {
     return seat.some(([a,b,c])=>Math.abs(a-x)<r && Math.abs(b-y)<r && Math.abs(c-z)<.08);
@@ -268,7 +268,26 @@ function checkParkBench(points) {
     assert.ok(tread.length>12 && near(x+4.8,y-3.6,2*r,.1),'missing round tyre at '+x);
   }
   assert.ok(near(176,9,0,.1),'schoolbag base');
+  // Pampy faces the sand, while the fuselage is diagonal. Probe the
+  // silhouette from the front in mm, just behind the upper wing.
+  const ray=new T.Raycaster();
+  function front(x,h,depth,label) {
+    ray.set(new T.Vector3(816.4+x,560.25+h,-2855).multiplyScalar(.001),new T.Vector3(0,0,-1));
+    const hit=ray.intersectObject(scene,true)[0];
+    assert.ok(hit && Math.abs(2910.2+hit.point.z*1000-depth)<.5,'Pampy '+label);
+  }
+  front(0,0,54,'nose');
+  front(0,-23,45,'tongue');
+  front(-5.4,-47,38.7,'heart above scarf');
   for (const s of [-1,1]) {
+    front(15*s,9,35,'eye');
+    front(15*s-1.7,12,35.6,'catchlight');
+    front(33*s,0,14.5,'ear');
+    // Both paws must protrude from the cockpit, 125 mm above the bench.
+    ray.set(new T.Vector3(802.6+80*s,478.25,-2891.8+60*s).multiplyScalar(.001),
+      new T.Vector3(-.8*s,0,-.6*s));
+    const paw=ray.intersectObject(scene,true)[0];
+    assert.ok(paw && Math.abs(100-paw.distance*1000-30.2)<.5,'Pampy paw over rim');
     assert.ok(near(176+126*s,-17,387,.1),'fox ear');
     assert.ok(seat.some(([x,y,z])=>
       Math.abs(x-420*s)<20 && Math.abs(y-130)<20 && z>447 && z<460),'bench finial');
@@ -647,7 +666,7 @@ function checkMiniature(scene,id) {
   }
   if (id==='park-grove.glb') {
     assert.ok(faces<=23298 && draws===3,id+' previous mesh budget including bird and breeze');
-    return checkParkBench(points);
+    return checkParkBench(scene,points);
   }
   if (id==='winter-edge.glb') {
     assert.ok(faces<=23743 && draws===7,id+' previous mesh budget including moving parts');
