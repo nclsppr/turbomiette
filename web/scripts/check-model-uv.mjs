@@ -82,7 +82,43 @@ function checkCastle(scene) {
 
 // The WebGL convention is X east, Y up, Z south. Use the same footprints
 // as the source script, with 0.05 mm of tolerance for compression.
+function checkSailboats(scene) {
+  scene.updateMatrixWorld(true);
+  for(const side of [-1,1]) {
+    // Distance above the tapered wall, along a radial ray. Work in mm.
+    function relief(u,h) {
+      const normal=new T.Vector3(side*Math.sin(u/121),0,side*Math.cos(u/121));
+      const origin=normal.clone().multiplyScalar(.16);
+      origin.y=h*.001;
+      const [hit]=new T.Raycaster(origin,normal.negate(),0,.07).intersectObject(scene,true);
+      return hit ? 160-hit.distance*1000-(106.3+.122*h) : -Infinity;
+    }
+    for(const x of [-26,0,26])assert(relief(x,84)>7,'raised porthole');
+    assert(relief(-58,88)>4 && relief(58,88)>4 && relief(0,66)<0,'curved hull above the water');
+    assert(relief(0,140)>3 && relief(0,184)>7 && relief(18,184)>4,'mast, star and flag');
+    assert(relief(-15,145)>4 && relief(16,149)>5 && relief(-4,130)<0 && relief(4,130)<0,
+      'a gap between each sail and the mast');
+    assert(relief(25,137)>7 && relief(35,137)>7 && relief(30,137)<6 && relief(30,131)>8,
+      'two lobes and a notch above the heart on the sail');
+
+    // Look along the local normal of the paper boat, under the grip.
+    function cloth(u,h) {
+      const normal=new T.Vector3(.14,0,-.98).normalize().multiplyScalar(side);
+      const origin=new T.Vector3(-4-.98*u,190+h,-46-.14*u);
+      origin.addScaledVector(normal,14).multiplyScalar(.001);
+      const [hit]=new T.Raycaster(origin,normal.negate(),0,.028).intersectObject(scene,true);
+      return hit ? 14-hit.distance*1000 : -Infinity;
+    }
+    assert(cloth(0,95)>1 && cloth(0,130)>2,'toothpick and golden finial');
+    assert(cloth(9,114)>1.3 && cloth(9,119)<.8 && cloth(9,119)>.4,
+      'raised heart on each side of the pennant');
+    assert(side*cloth(34,114)>2 && Number.isFinite(cloth(42,114)) && cloth(48,114)===-Infinity,
+      'fold and pointed tip of the pennant');
+  }
+}
+
 function checkSandToys(scene,points) {
+  checkSailboats(scene);
   const castle=[],pail=[],rake=[],pier=[];
   const deck=x=>45*(1-Math.abs(x-100)/420);
   for (const p of points) {

@@ -608,6 +608,47 @@ function treadCenter(mesh,stamp) {
     assert.deepEqual(read()[0].slice(0,2),right.slice(0,2));
     assert.deepEqual(position.updateRanges,[{start:0,count:24}],'unsubmitted right trail plus new slot');
   }
+  // The left stamp expires just as the right wheel adds one. Its new
+  // neighbour takes slot 0, so the original right stamp stays in slot 1.
+  {
+    const {state,step,mesh,position}=fixture();
+    const tire=state.racers[0];
+    tire.rearRightSurface='ice';
+    tire.x+=25;
+    step(state,.1,false,false);
+    tire.rearLeftSurface='ice';
+    tire.rearRightSurface='snow';
+    tire.heading=.31;
+    step(state,.1,false,false);
+    tire.x+=25;
+    step(state,.1,false,false);
+    assert.equal(mesh.count,2);
+    const right=position.array.slice(8,16);
+    step(state,1.35,false,false);
+    step(state,.01,false,false);
+    position.clearUpdateRanges();
+    tire.x+=25;
+    step(state,.1,false,false);
+    assert.equal(mesh.count,2);
+    assert.deepEqual(position.array.slice(8,16),right,'all four angled corners stay fixed');
+    assert.deepEqual(position.updateRanges,[{start:0,count:8}],'only upload the new print');
+  }
+  // Probe both sides of every half-step in the 8-bit alpha during a fade.
+  {
+    const {state,step,mesh}=fixture();
+    const tire=state.racers[0];
+    tire.rearRightSurface='ice';
+    tire.x+=25;
+    step(state,.1,false,false);
+    let age=(1-.20/.25)*.1;
+    for(let level=254;level>=0;level--)for(const delta of [1e-10,0,-1e-10]) {
+      const dt=1.65*Math.sqrt(1-(level+.5+delta)/255)-age;
+      step(state,dt,false,false);
+      age+=dt;
+      assert.equal(mesh.geometry.attributes.treadStyle.array[3],
+        Math.round(255*(1-(age/1.65)**2)),'fade at '+(level+.5+delta));
+    }
+  }
   // Three new snow prints cross the end of a 12-slot duel ring as
   // quality drops. One old print survives and its neighbour expires.
   {

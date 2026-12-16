@@ -540,6 +540,26 @@ try {
   await padFocus('#panel-actions .primary');
   await pressPad(12);
   assert.ok(await board.evaluate(el=>el===document.activeElement));
+  // At twice the root font size a single row left only 39px for both names.
+  // Keep the rank beside the time and give the names room underneath.
+  await boardZoom.evaluate(style=>{style.textContent='html {font-size:32px}';});
+  await page.setViewportSize({width:320,height:480});
+  assert.ok(await board.evaluate(section=>{
+    const body=section.closest('#panel-body');
+    return body.scrollWidth<=body.clientWidth && [...section.querySelectorAll('li')].every(row=>{
+      const names=row.querySelector('span'), box=names.getBoundingClientRect();
+      const rank=row.querySelector('b').getBoundingClientRect(), time=row.querySelector('strong').getBoundingClientRect();
+      return parseFloat(getComputedStyle(names).fontSize)>=32 && row.scrollWidth<=row.clientWidth &&
+        rank.right<=time.left && box.top>=Math.max(rank.bottom,time.bottom) && box.height<=3*32;
+    });
+  }),'large ranking names and times fit on a narrow phone');
+  await board.evaluate(el=>{el.closest('#panel-body').scrollTop=0;});
+  assert.ok(await rowVisible(board.locator('li').first()),'first rank fits below the update time');
+  for(let step=0;step<16 && !await rowVisible(board.locator('li').last());step++) await pressPad(13);
+  assert.ok(await rowVisible(board.locator('li').last()),'read the last card with a gamepad');
+  await pressPad(13);
+  await padFocus('#panel-actions .primary');
+  await page.setViewportSize({width:560,height:320});
   await pressPad(1);
   await boardZoom.evaluate(el=>el.remove());
   await padFocus('#online-board');
