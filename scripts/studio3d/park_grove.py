@@ -31,10 +31,10 @@ def shoot(p, direction, length, tint):
     d = direction.normalized()
     t = d.cross(Y if abs(d.y) < .93 else X).normalized()
     n = d.cross(t)
-    # A single folded diamond keeps the ridge and the point at race scale.
+    # A triangular section keeps the ridge and both points at race scale.
     q = p + (d*.52 + n*.115)*length
     parts.loft(tint, [[p], [q+t*.24*length, q+n*.091*length,
-                            q-t*.24*length, q-n*.041*length], [p+d*length]])
+                            q-t*.24*length], [p+d*length]])
 
 
 def lobe(p, r, h, shade, steps):
@@ -62,10 +62,21 @@ def lobe(p, r, h, shade, steps):
     return rows[0]
 
 
+def stalk(path, radius, guide):
+    # Each stalk starts inside a branch and ends at the heart of a flower
+    # or inside a cherry. Neither cut end needs a cap.
+    rows = []
+    for i,center in enumerate(path):
+        axis = (path[min(i+1,len(path)-1)] - path[max(i-1,0)]).normalized()
+        across = axis.cross(guide).normalized()
+        rows.append(ring(center,across*radius,axis.cross(across)*radius,4))
+    parts.loft(hazel,rows)
+
+
 def blossom(base, center, normal, size):
     """A cup of five blush petals with a raised honey-coloured heart."""
     u, v, n = axis_frame(normal)
-    parts.cord(hazel, (base,center), 2.7, 5, u)
+    stalk((base,center),2.7,u)
     for a in angles(5):
         d = (u*cos(a)+v*sin(a))*size
         rib = n.cross(d)
@@ -73,7 +84,7 @@ def blossom(base, center, normal, size):
         parts.loft(0xFFBCCB, [[center],
                              ring(center+d*.61+n*size*.08,rib*.42,n*size*.129,3),
                              [tip]])
-    parts.bead(yolk, center+n*size*.13, (size*.35,size*.35,size*.23), 5,3,n)
+    parts.lathe(yolk,center,[(0,-size*.1),(size*.34,size*.15),(0,size*.36)],5,n)
 
 
 def cherry_pair(stem, facing, tangent, scale):
@@ -87,10 +98,11 @@ def cherry_pair(stem, facing, tangent, scale):
         drop = detail.uniform(.59,.87)
         q = stem + (tangent*sign*.135 + facing*.27 - Z*drop)*scale
         radius = detail.uniform(28,37)
-        parts.cord(hazel, (base, base.lerp(q,.42)+tangent*sign*17, q), 4, 6, tangent)
+        stalk((base, base.lerp(q,.42)+tangent*sign*17, q),4,tangent)
         profile = ((0,-1),(.65,-.86),(.97,-.33),(1,.39),(.65,.93),(.35,.98),(0,.75))
         parts.lathe(red if sign == -1 else cherry, q, [(r*radius,h*radius) for r,h in profile], 8)
-        parts.bead(cream, q+(facing*.83+Z*.60)*radius, (4,4,6), 5, 3)
+        glint = (facing*.83+Z*.60).normalized()
+        parts.lathe(cream,q,[(0,radius-7),(4,radius),(0,radius+5)],5,glint)
         shoot(q+Z*24, tangent*sign+Z*.49, 82, greens[4])
 
 
@@ -168,9 +180,11 @@ def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
     out = polar(-.94+phase*.14)
     aim = (out+Z*.63).normalized()
     knot = at(309)
-    parts.lathe(bark, knot, [(39,45),(34,114),(30,124),(0,124)],10,aim)
-    parts.lathe(cut, knot, [(26,123),(25,126),(0,126)],10,aim)
-    parts.lathe(hazel, knot, [(14,125),(14,127),(0,127)],9,aim)
+    # The two lighter inlays seal the end grain. Taper each band to
+    # the next instead of closing three disks behind one another.
+    parts.lathe(bark,knot,[(39,45),(34,114),(30,124),(26,124)],8,aim)
+    parts.lathe(cut,knot,[(26,124),(25,126),(14,126)],8,aim)
+    parts.lathe(hazel,knot,[(14,126),(12,127),(0,127)],8,aim)
     for sign in (-1,1):
         shoot(knot+aim*92+Z*23, Z+out*sign*.76, 80, greens[4])
 
@@ -185,7 +199,7 @@ def sapling(x, y, scale, spread, phase, lean, tone, pivot=None):
         end = q + d*reach + Z*scale*506
         bend = q + d*reach*.77 + Z*scale*258
         parts.loft(pick((chestnut,hazel)),
-                   [ring(p, X*r*scale, Y*r*scale, 7) for p,r in (
+                   [ring(p, X*r*scale, Y*r*scale, 6) for p,r in (
                        (q,59), (q+d*reach*.35+Z*scale*165,52), (bend,41),
                        (end-d*32-Z*126,33), (end,19))])
         # Tuck the fork into the core so its tip cannot poke through the

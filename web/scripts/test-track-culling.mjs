@@ -862,7 +862,12 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     south.updateProjectionMatrix();
     const away=new CockpitCamera(72,1.6,.015,90);
     away.position.set(14,2,-25); // Looks north with all particles behind it.
-    for(const cut of [tilted,south,away]) {
+    // All particles are in front of both portrait cameras. Even at the
+    // farthest depth (under 29) the half-width stays below 13.
+    const west=new CockpitCamera(72,.6,.015,90), east=west.clone();
+    west.position.set(-16,2,4);
+    east.position.set(44,2,4);
+    for(const cut of [tilted,south,away,west,east]) {
       checks=0;
       step(0,false,false,null,cut);
       assert(!field.visible && !field.count);

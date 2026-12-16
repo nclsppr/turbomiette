@@ -868,6 +868,28 @@ try {
         await checkCompactStart();
       }
     }
+    // With large text, a longer title used to move Next by 19px between
+    // taps. Keep the same target through all six maps in landscape.
+    await page.setViewportSize({width:480,height:320});
+    await page.click('#enlarge-circuit');
+    await page.locator('#panel').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+    const landscapeZoom=await page.addStyleTag({content:'html {font-size:200%}'});
+    const nextMap=page.getByRole('button',{name:tr('Carte suivante',lang)});
+    let target;
+    for (let i=0;i<engine.catalog.tracks.length;i++) {
+      await nextMap.click();
+      const box=await nextMap.boundingBox();
+      target??=box;
+      assert.deepEqual(box,target,'Next map must stay under the finger in '+lang);
+      assert.ok(await nextMap.evaluate(next=>{
+        const panel=next.closest('dialog'), map=panel.querySelector('#panel-body');
+        return map.clientWidth>=300 && parseFloat(getComputedStyle(panel.querySelector('h2')).fontSize)>=32 &&
+          [...panel.querySelectorAll('#panel-actions button')].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44) &&
+          [panel,map].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1);
+      }),'Full circuit and controls at 200% in '+lang);
+    }
+    await page.keyboard.press('Escape');
+    await landscapeZoom.evaluate(el=>el.remove());
     await checkPhoneDuel(lang);
     // The last Outdoor Cup title wraps in English and stretches the setup
     // panel. Keep the Start button's focus ring inside the short viewport.

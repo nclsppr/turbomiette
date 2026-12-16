@@ -26,7 +26,7 @@ Les accessoires des murs se trouvent dans le groupe de la vue pilote. Leur dispa
 | Tartines en cavale | `kitchen-walls` | Vaisselier, pot de miel à bouton en forme d’abeille, bocaux, basilic, ustensiles et affiche de la tartine |
 | Chambre | `bedroom-walls` | Frise de collines, affiche de baleine, sac lapin, toise girafe et mobile |
 | Boucan au garage | `workshop-walls` | Porte articulée, manomètre, affiche de rallye, radiateur rayé, écusson et trois petits robots sur les bidons de la tablette |
-| Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir et mésange |
+| Pelle Position | `park-edge`, `park-grove` | Massifs, moulins à vent, pas japonais, cerisiers, nichoir, mésange et biplan de Pampy |
 | Miettes en sous-bois | `forest-edge`, `forest-grove` | Talus, fougères, champignons, bouleaux, chênes et chouette |
 | Mon beau dérapage | `winter-edge`, `winter-cottage` | Congères et sapins, bonhomme de neige et lapin au tambour à l’ouest, guirlande à l’est et rouge-gorge sur le chalet au nord |
 
@@ -1532,6 +1532,20 @@ STUDIO_WIDTH=1220 node scripts/studio3d/inspect.mjs equipeStand lustreurs collec
 **Choix à deux sur le Web.** Le nom du bolide de J2 figure au-dessus du sélecteur, à côté de « Pilote J2 ». La description vocale contient déjà ce nom. Le [test du garage](../web/scripts/qualify-collection.mjs) parcourt les huit équipages en français et en anglais, y compris sur un écran de 560 × 320 pixels en paysage.
 
 **Projections des roues.** Pour les débris secs, [le rendu Web](../web/src/race-effects.js) mémorise le cap au lancement et écrit les trois axes directement dans le tampon des particules. Le [test de contact](../web/scripts/test-contact.mjs) compare chaque axe au calcul par quaternion de Three.js pendant que le bolide vire à cheval sur la nappe et la terre. Une comparaison locale sur les neuf parcours, deux niveaux de qualité et cinq cadences simulées a retrouvé les mêmes poses et couleurs sur 1 245 022 particules visibles. La cadence sur appareil reste à mesurer.
+
+## Le biplan de Pampy au square
+
+Entre les portes 2 et 3 de **Pelle Position**, regardez à droite en vue pilote. Sur le banc, à côté du cartable renard, une [figurine de Pampy](../scripts/studio3d/park_bench.py) tient le bord du cockpit. Ses oreilles retombent de chaque côté du museau. Un petit cœur rose ferme son foulard menthe. **Seau express** partage le même décor. Malia et Pampy gardent la Bricabrac en course.
+
+Les branches, les petites fleurs et les tiges des [cerisiers](../scripts/studio3d/park_grove.py) libèrent de la place pour les 1 312 triangles de la figurine. `park-grove` passe de 23 204 à 23 163 triangles sur 23 298, avec trois maillages et les deux pivots de la mésange et du feuillage. Le [test du GLB](../web/scripts/check-model-uv.mjs) vérifie les reliefs du visage, le cœur et les pattes après compression. La vue pilote de référence garde ses 63 appels de rendu. La vue aérienne reste identique.
+
+```sh
+STUDIO_WIDTH=1100 node scripts/studio3d/inspect.mjs bancDuSquare biplan aviateur museau foulard cerises
+```
+
+**Lecture des cartes sur le Web.** En paysage à 480 × 320 avec le texte à 200 %, la carte de Tartines en cavale passe de 200 à 337 pixels de large sous Chromium. Le titre occupe toute la première ligne. Les commandes restent à droite, à la même place d’un circuit à l’autre. La [qualification du garage](../web/scripts/qualify-collection.mjs) vérifie les six cartes en français et en anglais, leur cadrage, la taille des boutons et la position de la flèche suivante.
+
+**Neige en vue pilote.** Le [rendu Web](../web/src/scenery-motion.js) écarte les flocons dont toute la chute reste hors champ, en tenant compte du vent et de l’inclinaison de la caméra. Le [test de visibilité](../web/scripts/test-track-culling.mjs) couvre les deux bords en portrait. Sur 2 880 images simulées de Mon beau dérapage et Étoile polaire, le nombre de calculs détaillés passe de 333 432 à 145 510 en profil complet et de 170 696 à 76 255 en profil léger. Les poses visibles restent identiques à l’octet près. Ces mesures locales sous Node portent sur les calculs de neige, sans mesure de cadence sur appareil.
 
 ## Reproduire les exports
 

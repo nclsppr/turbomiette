@@ -175,15 +175,14 @@ function makeWeather(track,winter) {
     // Reject whole columns before computing the fall or spin. The cockpit
     // can point away from much of the field, even on a wide display.
     let midX=0,halfX=Infinity,midZ=0,halfZ=Infinity;
-    let near,reach,rightPlane,leftPlane,rightReach,leftReach;
-    if(cull && winter && camera.isPerspectiveCamera) {
-      near=frustum.planes[5].normal;
-      reach=snowReach(frustum.planes[5],breeze);
-    } else if(cull && camera.isPerspectiveCamera) {
-      // The cockpit can see only a slice of each horizontal gust.
+    let rightPlane,leftPlane,rightReach,leftReach;
+    if(cull && camera.isPerspectiveCamera) {
+      // The side planes narrow towards the cockpit. Allow the entire
+      // fall on both sides, including when the camera pitches or rolls.
       const [r,l]=frustum.planes;
       rightPlane=r.normal; leftPlane=l.normal;
-      rightReach=leafReach(r); leftReach=leafReach(l);
+      rightReach=winter ? snowReach(r,breeze) : leafReach(r);
+      leftReach=winter ? snowReach(l,breeze) : leafReach(l);
     } else if(cull && camera.isOrthographicCamera) {
       // The overhead camera tilts without yaw or roll. Allow all lateral
       // sway plus the widest sphere and margin.
@@ -208,8 +207,9 @@ function makeWeather(track,winter) {
       let size,sway;
       if(winter) {
         const f=flakes[i];
-        if(near ? f.x*near.x+f.z*near.z+reach<0 :
-          Math.abs(f.x-midX)>halfX || Math.abs(f.z-midZ)>halfZ)continue;
+        if(rightPlane ? f.x*rightPlane.x+f.z*rightPlane.z+rightReach<0 ||
+                        f.x*leftPlane.x+f.z*leftPlane.z+leftReach<0 :
+                        Math.abs(f.x-midX)>halfX || Math.abs(f.z-midZ)>halfZ)continue;
         const fall=f.y+time*f.speed, y=(Math.floor(fall/10)+1)*10-fall;
         point.set(f.x+swayX*(sx*f.cosine+cx*f.sine)+breeze,y,f.z+swayZ*(cz*f.cosine-sz*f.sine));
         size=f.radius*Math.min(1,y*2,10-y);

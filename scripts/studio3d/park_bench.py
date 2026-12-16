@@ -137,6 +137,48 @@ def satchel(parts):
     panel(mint, [(19,85),(33,92),(48,86),(38,80)], -132)
 
 
+def pampy(parts, p, nose, side):
+    """A little wooden copy of Malia's passenger, looking out towards the sand."""
+    amber, caramel, biscuit = 0xFF801B, 0xDF5309, 0xFFC16E
+    kerchief, tongue, cocoa = 0x29EDB0, 0xFB6570, 0x251329
+    # Anchor the chest in the original seat. Both paws curl over its rim.
+    parts.lathe(amber,p(-40,0,0),[(17,116),(24,133),(22,171),(13,180)],10)
+    for s in (-1,1):
+        parts.bead(biscuit,p(-26,21*s,125),(10,10,16),8,4,nose-Z*.32)
+    parts.lathe(kerchief,p(-40,0,0),[(21,151),(29,155),(28,165),(19,170)],12)
+    # Folded scarf trails on the open side of the biplane, clear of its fin.
+    parts.loft(kerchief,[ring(p(x,y,z),-side*r,Z*h,6) for x,y,z,r,h in [
+        (-48,16,157,6,7),(-63,30,162,5,9),(-83,37,150,4,10),(-99,42,158,3,8)]]
+        + [[p(-115,47,167)]])
+
+    # Keep the smile and the two floppy ears visible over the top wing.
+    head = p(-49,0,207)
+    def at(x,y,z):
+        return head + X*x - Y*y + Z*z
+
+    parts.bead(amber,head,(35,34,37),14,8)
+    for s in (-1,1):
+        parts.bead(caramel,at(33*s,-5,-5),(12,20,28),10,5,Z-X*.18*s-Y*.27)
+        parts.bead(biscuit,at(15*s,25,20),(7,3,4),7,3,-Y)
+        parts.bead(cocoa,at(15*s,29,9),(6,8,6),9,5,-Y)
+        parts.bead(cream,at(15*s-1.7,34,12),(2.5,2.5,1.6),6,3,-Y)
+    parts.bead(cocoa,at(0,34,-17),(14,13,9),10,4,-Y)
+    parts.bead(tongue,at(0,41,-23),(8,8,4),8,4,-Y)
+    for s in (-1,1):
+        parts.bead(biscuit,at(9*s,35,-7),(12,10,13),10,5,-Y)
+    parts.bead(cocoa,at(0,47,0),(10,7,7),10,5,-Y)
+    parts.bead(cream,at(-3,53,2),(3,1.6,1.5),6,3,-Y)
+    # A swept fringe and the pink enamel heart on his mint scarf.
+    for s in (-1,0,1):
+        root = at(s*9,13,30-abs(s)*2)
+        parts.loft(0xFFA02D,[[root-Z*4],
+            ring(root-X*3-Y*7+Z*5,X*7,Y*10,7),[root-X*13-Y*14+Z*13]])
+    heart = [(0,-6),(6,1),(5,5),(2,5),(0,3),(-2,5),(-5,5),(-6,1)]
+    knot = p(-40,0,160)-Y*30
+    parts.loft(tongue,[[knot+X*x+Z*z+Y*depth for x,z in heart]
+                        for depth in (4,0)]+[[knot-Y*1.5]])
+
+
 def aeroplane(parts):
     """Painted wooden biplane resting on three tyres, each above a board."""
     nose = X*-.6 - Y*.8
@@ -151,6 +193,8 @@ def aeroplane(parts):
     parts.lathe(cream, p(0,0,94), [(44,85),(45,86),(45,91),(44,93)],12,nose)
     parts.bead(ink,p(-30,0,121),(29,11,20),10,4,side)
     parts.bead(leather,p(-47,0,126),(10,16,19),8,4,side)
+
+    pampy(parts,p,nose,side)
 
     # Rounded leading edge, slim trailing edge and a red band around each tip.
     def rib(x, y, z, width):
