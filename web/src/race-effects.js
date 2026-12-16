@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { chipGeometry, mixedGeometry, particleBatch, composePose } from './particle-geometry.js';
+import { chipGeometry, mixedGeometry, particleBatch, composePose, uploadRange } from './particle-geometry.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -242,7 +242,7 @@ function wheelDust(scene,state,light) {
   // particles, keeping the same range object after the backend clears it.
   mesh.matrixAutoUpdate = false;
   const matrices=geometry.attributes.poseOrigin.data;
-  const live={start:0,count:0};
+  const live={start:0,count:0}, rgb={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
@@ -462,17 +462,7 @@ function wheelDust(scene,state,light) {
       matrices.updateRanges[0]=live;
       matrices.needsUpdate=true;
     }
-    if(last>=0) {
-      // Use a single RGB range, also covering any writes not yet rendered.
-      const pending=colors.updateRanges[0];
-      const start=first*3, end=(last+1)*3;
-      if(pending) {
-        const previousEnd=pending.start+pending.count;
-        pending.start=Math.min(start,pending.start);
-        pending.count=Math.max(end,previousEnd)-pending.start;
-      } else colors.addUpdateRange(start,end-start);
-      colors.needsUpdate=true;
-    }
+    uploadRange(colors,rgb,first,last+1);
   };
 }
 

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipma
   InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute,
   Mesh, MeshBasicNodeMaterial, SRGBColorSpace, StreamDrawUsage } from 'three/webgpu';
 import { attribute, positionLocal, select, texture, uv, varying, vec2, vec3 } from 'three/tsl';
+import { uploadRange } from './particle-geometry.js';
 
 // The soft outline, tread blocks and pale ridges share a single mipmapped
 // 64 x 32 texture. Only a duel with two different moulds needs two tiles.
@@ -54,6 +55,7 @@ function wheelTrail(limit) {
   return {samples,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
 }
 function roll(wheel,x,z,heading,dt) {
+  let added=0;
   const dx=x-wheel.x, dz=z-wheel.z, length=Math.hypot(dx,dz);
   if(!wheel.remaining || length>.9) {
     wheel.remaining=spacing;
@@ -69,29 +71,14 @@ function roll(wheel,x,z,heading,dt) {
         mark.c=Math.cos(a); mark.s=Math.sin(a);
         mark.age=(1-t)*dt;
         mark.fade=1;
+        added++;
         wheel.next=(wheel.next+1)%wheel.samples.length;
-        if(wheel.count<wheel.samples.length)wheel.count++;
       }
     }
     wheel.remaining=at-length;
   }
   wheel.x=x; wheel.z=z; wheel.heading=heading;
-}
-
-// One upload per changed attribute at most. Preserve edits if the renderer
-// skipped a frame, reusing the range after the backend clears its list.
-function upload(attribute,range,first,end) {
-  if(first>=end)return;
-  const stride=attribute.stride ?? attribute.itemSize;
-  let start=first*stride, stop=end*stride;
-  if(attribute.updateRanges.length) {
-    start=Math.min(start,range.start);
-    stop=Math.max(stop,range.start+range.count);
-  }
-  range.start=start;
-  range.count=stop-start;
-  attribute.updateRanges[0]=range;
-  attribute.needsUpdate=true;
+  return added;
 }
 
 export function makeTirePrints(scene,state) {
@@ -145,8 +132,9 @@ export function makeTirePrints(scene,state) {
   function place(mark,index) {
     // The opaque ribbon, cards and gate stripes stay above the marks.
     const {x,z,c,s}=mark, f=.085*c, g=.085*s, r=.045*s, q=.045*c;
-    near.setXYZW(index,x-f-r,z+g-q,x+f-r,z-g-q);
-    far.setXYZW(index,x-f+r,z+g+q,x+f+r,z-g+q);
+    const k=index*corners.stride, a=corners.array;
+    a[k]=x-f-r; a[k+1]=z+g-q; a[k+2]=x+f-r; a[k+3]=z-g-q;
+    a[k+4]=x-f+r; a[k+5]=z+g+q; a[k+6]=x+f+r; a[k+7]=z-g+q;
   }
   let round=state.round;
   return (state,dt,hide,low)=>{
@@ -162,38 +150,37 @@ export function makeTirePrints(scene,state) {
     for(let i=0;i<wheels.length;i++) {
       const wheel=wheels[i], pool=wheel.samples, p=state.racers[i>>1];
       const limit=low?pool.length/2:pool.length;
-      wheel.count=Math.min(wheel.count,limit);
-      for(let j=1;j<=wheel.count;j++) {
-        const mark=pool[(wheel.next+pool.length-j)%pool.length];
-        mark.age+=dt;
-        if(mark.age>=life){wheel.count=j-1;break;}
-      }
-      const right=i%2===1, previous=wheel.next;
+      const right=i%2===1;
+      let added=0;
       if(dt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
           p.jumpHeight>=.02 || p.rescueLift>0 || (right?p.rearRightSurface:p.rearLeftSurface)!==surface) {
         wheel.remaining=0;
       } else {
         const c=Math.cos(p.heading),s=Math.sin(p.heading),side=right ? .148 : -.148;
-        roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,p.heading,dt);
+        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,p.heading,dt);
       }
       // Marks stay on the ground. Only repack positions if a new mark
       // arrived or a preceding wheel's trail changed length.
-      wheel.count=Math.min(wheel.count,limit);
-      const moved=previous!==wheel.next || wheel.offset!==marks;
+      wheel.count=Math.min(wheel.count+added,limit);
+      const moved=added>0 || wheel.offset!==marks;
       wheel.offset=marks;
-      if(moved && wheel.count) {
-        firstPos=Math.min(firstPos,marks);
-        endPos=marks+wheel.count;
-      }
       // A gap resets spacing, not the fade. Old prints must not darken
       // when the tire touches down again or the trail budget grows.
       const fraction=(wheel.remaining || spacing)/spacing;
       const tile=split && i<2 ? 0 : 255;
+      // Walk newest to oldest once. New marks already include the
+      // fraction of this step since contact. An expired mark ends the trail.
+      let slot=wheel.next;
       for(let j=1;j<=wheel.count;j++) {
-        const mark=pool[(wheel.next+pool.length-j)%pool.length];
+        if(!slot)slot=pool.length;
+        const mark=pool[--slot];
+        if(j>added) {
+          mark.age+=dt;
+          if(mark.age>=life){wheel.count=j-1;break;}
+        }
         if(moved)place(mark,marks);
-        // Ease out the oldest prints before wrapping, even in a fast duel.
-        mark.fade=Math.min(mark.fade,(limit-j+fraction)/4);
+        // The wraparound fade can only decrease in the last four slots.
+        if(j>limit-4) mark.fade=Math.min(mark.fade,(limit-j+fraction)/4);
         const opacity=(1-(mark.age/life)**2)*mark.fade;
         const alpha=Math.round(opacity*255), k=marks*4;
         if(style.array[k+3]!==alpha || style.array[k]!==tile) {
@@ -204,10 +191,14 @@ export function makeTirePrints(scene,state) {
         }
         marks++;
       }
+      if(moved && wheel.count) {
+        firstPos=Math.min(firstPos,wheel.offset);
+        endPos=marks;
+      }
     }
     mesh.visible=marks>0;
-    upload(corners,positions,firstPos,endPos);
-    upload(style,colors,firstColor,endColor);
+    uploadRange(corners,positions,firstPos,endPos);
+    uploadRange(style,colors,firstColor,endColor);
     mesh.count=marks;
   };
 }
