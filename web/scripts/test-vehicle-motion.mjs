@@ -9,7 +9,7 @@ import { createEngine } from '../src/engine.js';
 import { instanceWheels } from '../src/studio-models.js';
 import { makeGhost } from '../src/ghost-art.js';
 import { rescueTemplate } from '../src/rescue-art.js';
-import { VehicleGroup, cacheRigidTransforms, crewPivot, updateVehicleMotion } from '../src/vehicle-motion.js';
+import { VehicleGroup, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius } from '../src/vehicle-motion.js';
 
 // Never overwrite manually authored matrices or freeze an animation's targets.
 const manual = new Group(), animated = new Group(), target = new Group();
@@ -20,6 +20,29 @@ animated.add(target);
 cacheRigidTransforms(new Group().add(manual, animated), new Set());
 assert.equal(target.matrixAutoUpdate, true);
 assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(1,2,3));
+assert.equal(vehicleRadius(animated),Infinity,'unknown movement disables whole-car culling');
+
+// The fixed tip points inwards at assembly. Steering, suspension travel and
+// the driver's nod can all extend it beyond that initial silhouette.
+{
+  const body=new Group(), suspension=new Group(), pivot=new Group();
+  const tip=new Mesh(new BoxGeometry(.1,.1,.1));
+  body.add(suspension.add(pivot.add(tip)));
+  pivot.position.set(.4,0,0);
+  pivot.scale.set(-1,.6,.9);
+  tip.matrixAutoUpdate=false;
+  tip.matrix.makeTranslation(.3,0,0);
+  const limit=vehicleRadius(body,suspension);
+  assert(limit>.8 && limit<.82);
+  pivot.rotation.y=Math.PI;
+  suspension.rotation.z=-Math.PI/2;
+  suspension.position.y=-.022;
+  body.updateMatrixWorld();
+  const outer=new Vector3(.05,0,0).applyMatrix4(tip.matrixWorld);
+  assert(outer.length()>.77 && outer.length()<limit);
+  tip.frustumCulled=false;
+  assert.equal(vehicleRadius(body,suspension),Infinity);
+}
 
 // Check that each hub keeps its authored orientation when sharing a rotation.
 // Interleave both axles and give the last model a reversed mounting on one side.
@@ -87,6 +110,7 @@ assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(
   const batch = root.children.find(child => child.isInstancedMesh);
   assert.equal(batch.count,4);
   const expected = new Float32Array(4*16);
+  const limit=vehicleRadius(root);
   for (const angle of [0, .03, 2.7, -1.84, 2*Math.PI, 0]) {
     for (const [i,{node}] of hubs.entries()) {
       node.rotation.set(Math.PI/2, i < 2 ? 0 : Math.sin(angle)*.48, angle, 'YZX');
@@ -96,6 +120,10 @@ assert.deepEqual(new Vector3().setFromMatrixPosition(manual.matrix),new Vector3(
       new Matrix4().multiplyMatrices(node.matrix,local).toArray(expected,i*16);
     }
     assert.deepEqual(batch.instanceMatrix.array,expected);
+    for (const {node,local} of hubs) {
+      const sphere=geometry.boundingSphere.clone().applyMatrix4(local).applyMatrix4(node.matrix);
+      assert(sphere.center.length()+sphere.radius <= limit,'rotating hub stays inside vehicle bound');
+    }
   }
 }
 
@@ -250,8 +278,21 @@ for (const file of await readdir(new URL('../public/models/cars/',import.meta.ur
   assert.equal(heads.filter(h=>!h.dog).length,1,id);
   assert.equal(heads.filter(h=>h.dog).length,id==='malia'?1:0,id);
   const vehicle={heads,wheels:[],suspension:new Group(),wheelAngle:0,tilt:0,roll:0,steering:0,compression:0};
+  cacheRigidTransforms(body,new Set(heads.map(part=>part.node)));
+  const limit=vehicleRadius(body);
+  assert(Number.isFinite(limit) && limit>0,id+' usable vehicle bound');
   const racer={speed:150,heading:0,jumpHeight:0,finished:true};
   updateVehicleMotion(vehicle,racer,.1,false);
+  body.updateMatrixWorld();
+  const point=new Vector3();
+  body.traverse(node=>{
+    if (!node.isMesh) return;
+    const {position}=node.geometry.attributes;
+    for (let i=0;i<position.count;i++) {
+      point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
+      assert(point.length()<=limit,id+' articulated pose within bounds');
+    }
+  });
   for(const head of heads)assert(!head.node.quaternion.equals(head.rest));
   updateVehicleMotion(vehicle,racer,0,true);
   for(const head of heads) {

@@ -210,17 +210,18 @@ class JourneyTests(unittest.TestCase):
         if args[1:3] == ["xcresulttool", "export"]:
             directory = args[-1]
             directory.mkdir()
-            if args[3] == "diagnostics" and self.status and self.crash is not None:
-                self.crash.setdefault("captureTime", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f %z"))
+            if args[3] == "diagnostics" and self.status:
                 if self.app_log is not None:
                     (directory / "StandardOutputAndStandardError-fr.pieper.turbomiette.txt").write_text(self.app_log)
-                (directory / "app.ips").write_text("{}\n" + json.dumps(self.crash))
+                if self.crash is not None:
+                    self.crash.setdefault("captureTime", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f %z"))
+                    (directory / "app.ips").write_text("{}\n" + json.dumps(self.crash))
             if args[3] == "attachments" and (not self.status or self.crash is not None):
                 (directory / "scene.png").write_text(str(len(self.attempts)))
         return subprocess.CompletedProcess(args, 0)
 
-    def play(self):
-        env = {"IOS_RUNTIME": "27.2", "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
+    def play(self, runtime="27.2"):
+        env = {"IOS_RUNTIME": runtime, "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
                "TEST_NAME": self.test, "GITHUB_SHA": "fixture"}
         # Isolate both the user and system diagnostic roots. An unrelated
         # report on a shared Mac must not enter a synthetic time window.
@@ -230,6 +231,34 @@ class JourneyTests(unittest.TestCase):
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    def test_first_camera_launch_timeout_stays_fatal_even_if_menu_was_active(self):
+        self.test, self.crash = CAMERAS, None
+        self.log = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.
+TM_SIMULATOR_METAL=Apple iOS simulator GPU
+TM_COCKPIT track=cuisine step=launch
+    t =     4.41s Open fr.pieper.turbomiette
+    t =     4.41s     Launch fr.pieper.turbomiette
+    t =   125.94s         Interface orientation changed to Landscape Right
+UITests.swift:273: error: -[TurboMietteUITests.TurboMietteUITests {CAMERAS}] : Failed to launch <XCUIApplicationImpl: 0x1 fr.pieper.turbomiette at /app/TurboMiette.app> via Xcode: Timed out while launching application via Xcode.
+    t =   283.12s Tear Down"""
+        self.app_log = f"{APP_LINE}\nTM_CAMERA_MENU_ACTIVE=0\n"
+        with self.assertRaises(SystemExit):
+            self.play(runtime="27.0")
+        self.assertEqual(len(self.attempts), 1)
+        report = json.loads((check["PROOF"] / "diagnostic.json").read_text())
+        self.assertEqual(report["cameraMenuIndices"], [0])
+        self.assertNotIn(APP_LINE, str(report))
+
+    def test_camera_menu_signals_are_filtered_across_launches(self):
+        self.assertEqual(check["camera_menu_indices"](Path.cwd()), [])
+        for folder, text in [("A", "TM_CAMERA_MENU_ACTIVE=2\nTM_CAMERA_MENU_ACTIVE=0\n"),
+                             ("B", "TM_CAMERA_MENU_ACTIVE=2\nTM_CAMERA_MENU_ACTIVE=6\n"
+                                   "TM_CAMERA_MENU_ACTIVE=1 extra\nother TM_CAMERA_MENU_ACTIVE=3")]:
+            Path(folder).mkdir()
+            (Path(folder) / "StandardOutputAndStandardError-fr.pieper.turbomiette.txt").write_text(text)
+        Path("unrelated.txt").write_text("TM_CAMERA_MENU_ACTIVE=4")
+        self.assertEqual(check["camera_menu_indices"](Path.cwd()), [0, 2])
 
     @patch("time.time", return_value=TEST_START.timestamp())
     def test_simulator_disconnect_during_pause_replays_all_six_cameras(self, _):

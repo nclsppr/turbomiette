@@ -109,6 +109,18 @@ struct MainMenu: View {
     private let tracks = BreakfastTrack.allCircuits
     private var chosenTrack: BreakfastTrack { tracks[selectedTrack] }
 
+    init() {
+        #if !os(tvOS)
+        // A direct circuit launch should build the requested menu on the
+        // first frame, without laying out the home screen and animating away.
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--track") && !args.contains("--race") {
+            _selectedTrack = State(initialValue: launchTrack(args) ?? 0)
+            _page = State(initialValue: 2)
+        }
+        #endif
+    }
+
     var body: some View {
         Group {
             if let session {
@@ -187,13 +199,20 @@ struct MainMenu: View {
         #endif
     }
 
+    private func launchTrack(_ args: [String]) -> Int? {
+        if args.contains("--promenade-cup") { return tracks.firstIndex { $0.id == BreakfastTrack.sandboxSquare.id } }
+        if let index = tracks.firstIndex(where: { args.contains("--" + $0.id) }) { return index }
+        if args.contains("--house-cup") { return 0 }
+        if args.contains("--workshop") { return 2 }
+        if args.contains("--bedroom") { return 1 }
+        return nil
+    }
+
     private func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("--bedroom") { selectedTrack = 1 }
-        if args.contains("--workshop") { selectedTrack = 2 }
-        if args.contains("--house-cup") { raceMode = .houseCup; selectedTrack = 0 }
-        if let index = tracks.firstIndex(where: { args.contains("--" + $0.id) }) { selectedTrack = index }
-        if args.contains("--promenade-cup") { raceMode = .promenadeCup; selectedTrack = tracks.firstIndex { $0.id == BreakfastTrack.sandboxSquare.id }! }
+        if let index = launchTrack(args) { selectedTrack = index }
+        if args.contains("--house-cup") { raceMode = .houseCup }
+        if args.contains("--promenade-cup") { raceMode = .promenadeCup }
         if args.contains("--free-laps") { raceMode = .freeLaps }
         if args.contains("--time-trial") { raceMode = .timeTrial }
         if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
@@ -597,6 +616,12 @@ struct MainMenu: View {
             } else if page == 2 {
                 Button { startRace() } label: { Label(L("ON ENVOIE LES MIETTES"), systemImage: "flag.checkered") }
                     .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("startRaceButton")
+                    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+                    .onChange(of: scenePhase, initial: true) { _, phase in
+                        guard phase == .active, ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"] != nil else { return }
+                        FileHandle.standardOutput.write(Data("TM_CAMERA_MENU_ACTIVE=\(selectedTrack)\n".utf8))
+                    }
+                    #endif
             } else {
                 Text(L(wins > 0 ? "\(wins) COUPE\(wins > 1 ? "S" : "") À LA MAISON" : "ON REFAIT UNE COURSE."))
                     .font(.system(.caption2, design: .rounded).weight(.black)).foregroundStyle(Palette.yellow)

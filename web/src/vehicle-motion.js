@@ -1,7 +1,38 @@
-import { Group, MathUtils, Quaternion, Vector3 } from 'three/webgpu';
+import { Group, MathUtils, Quaternion, Sphere, Vector3 } from 'three/webgpu';
 
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
 const turn = new Quaternion(), yaw = new Quaternion(), spin = new Quaternion(), steered = new Quaternion();
+const suspensionTravel = .022;
+
+// Bound the assembled car once, in the pose group's local coordinates.
+// Each part can rotate around its pivot without leaving a sphere centred
+// on that pivot. Only the suspension also translates. Batched wheels
+// already include the full hub rotation in their instance bounds.
+export function vehicleRadius(model, suspension) {
+  const ball = new Sphere();
+  let radius = 0;
+  model.traverse(node => {
+    if (node.isSkinnedMesh || node.morphTargetInfluences || node.animations.length || !node.frustumCulled) {
+      radius = Infinity;
+      return;
+    }
+    if (!node.isMesh) return;
+    const source = node.isInstancedMesh ? node : node.geometry;
+    if (!source.boundingSphere) source.computeBoundingSphere();
+    ball.copy(source.boundingSphere);
+    for (let part = node; part !== model.parent; part = part.parent) {
+      if (!part.matrixAutoUpdate) ball.applyMatrix4(part.matrix);
+      else {
+        const {x,y,z} = part.scale;
+        ball.radius = (ball.radius + ball.center.length()) * Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+        ball.center.copy(part.position);
+        if (part === suspension) ball.radius += suspensionTravel;
+      }
+    }
+    radius = Math.max(radius, ball.center.length() + ball.radius);
+  });
+  return radius;
+}
 
 // Three normally propagates world matrices even below invisible roots.
 // These race models have no consumers outside the render passes. Keep
@@ -71,7 +102,7 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
     car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * steeringBlend;
     if (elapsed > 0) {
-      if (car.airborne && !airborne) car.compression = -.022;
+      if (car.airborne && !airborne) car.compression = -suspensionTravel;
       car.compression *= compressionDecay;
       const acceleration = (racer.speed - (car.lastSpeed ?? racer.speed)) / elapsed;
       const tilt = MathUtils.clamp(acceleration * .00022, -.10, .08) + (racer.jumpHeight || 0) * .07;

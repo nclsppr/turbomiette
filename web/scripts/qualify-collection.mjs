@@ -284,6 +284,30 @@ try {
   await padFocus('.crew-toggle');
   await pressPad(1);
   await padFocus('#crew-1');
+  // At large text sizes the last goal can be below the fold. It must be
+  // readable with the pad and keyboard even though it can't be equipped.
+  await page.locator('#workshop').focus();
+  await pressPad(0);
+  const workshopZoom=await page.addStyleTag({content:'.workshop :is(small,p) {font-size:22px}'});
+  for (const kit of ['classic','raid','sprint']) {
+    await pressPad(13);
+    await padFocus('.kit-choice[data-kit='+kit+']');
+  }
+  const sprint=page.locator('.kit-choice[data-kit=sprint]');
+  assert.ok(await sprint.evaluate(el=>{
+    const box=el.closest('dialog').getBoundingClientRect(),row=el.getBoundingClientRect();
+    return row.top>=box.top+8 && row.bottom<=box.bottom-8 && el.clientWidth===el.scrollWidth;
+  }),'Sprint goal and focus ring should fit within the workshop');
+  await pressPad(0);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('.kit-choice[data-kit=raid]:focus').count(),1);
+  await page.keyboard.press('Tab');
+  assert.ok(await sprint.evaluate(el=>document.activeElement===el));
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.workshop[open] [aria-pressed=true]').getAttribute('data-kit'),'classic');
+  await pressPad(1);
+  await workshopZoom.evaluate(el=>el.remove());
+  await padFocus('#workshop');
   await page.locator('#enlarge-circuit').focus();
   await pressPad(0);
   await padFocus('#panel-actions .primary');
@@ -728,6 +752,7 @@ try {
   await capture('atelier');
   await page.locator('.kit-choice[data-kit=raid]').click();
   assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
+  assert.equal(await page.getByRole('button',{name:'Raid Atelier des bolides',exact:true}).count(),1);
   await page.reload();
   await page.locator('#go:enabled').waitFor();
   assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');

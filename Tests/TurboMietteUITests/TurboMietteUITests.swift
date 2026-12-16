@@ -256,7 +256,8 @@ final class TurboMietteUITests: XCTestCase {
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
-        for trackArgument in ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"] {
+        let circuits = ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"]
+        for (index, trackArgument) in circuits.enumerated() {
             let app = XCUIApplication()
             // Register the menu's accessibility tree before building the
             // RealityKit room, as in a normal start from track selection.
@@ -271,6 +272,7 @@ final class TurboMietteUITests: XCTestCase {
             let ready = XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
             #endif
             app.launch()
+            XCTAssertTrue(app.buttons["track-\(index)"].wait(for: \.isSelected, toEqual: true, timeout: 5), track)
             print("TM_COCKPIT track=\(track) step=start")
             tap("startRaceButton", in: app)
             var remaining: TimeInterval = 40

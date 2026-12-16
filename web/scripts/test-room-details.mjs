@@ -568,7 +568,7 @@ const {scene:workshop}=await loader.parseAsync(detailsData.buffer.slice(
 workshop.updateMatrixWorld(true);
 // Probe the exported parts in millimetres, with the turn applied by GarageArt.
 const spare=garage.props.find(p=>p.id==='spare-tire');
-const trim=await unpack('garage-details',3,23772);
+const trim=await unpack('garage-details',3,23620);
 // The waving robot is part of the reel. Check its attachment and clear
 // space on the compressed model, including the open poles of the magnet.
 const reel=garage.props.find(p=>p.kind==='cableReel');
@@ -608,6 +608,12 @@ function spanner(x) {
     .intersectObject(workshop,true).length;
 }
 assert(spanner(-18)>0 && spanner(18)>0 && spanner(0)===0,'both tips and open end of the spanner');
+// Depth of the visible surface above a reference plane, in millimetres.
+function relief(point, outward) {
+  const eye=point.clone().addScaledVector(outward,30).multiplyScalar(.001);
+  const hit=new Raycaster(eye,outward.clone().negate(),0,.031).intersectObject(workshop,true)[0];
+  return hit && 30-hit.distance*1000;
+}
 for (const tin of garage.props.filter(p=>p.kind==='paintCan')) {
   const radius=tin.width*mm/2, height=2.16*radius;
   const handle=trim.filter(p=>Math.hypot(p.x-tin.x*mm,p.y-tin.y*mm)<radius && p.z>height+45);
@@ -617,6 +623,36 @@ for (const tin of garage.props.filter(p=>p.kind==='paintCan')) {
   const paint=new Raycaster(sample,new Vector3(0,-1,0),0,.004);
   assert(paint.intersectObject(workshop,true).length,tin.id+' covers the old wire');
   assert(handle.every(p=>tin.y*mm-p.y>6),tin.id+' brush clear of bail');
+  // The old paper reached .54r across and .22h up from its centre.
+  // The plate must cover all four corners and return into the curved can.
+  const label=new Vector3(tin.x*mm,.53*height,-tin.y*mm+radius);
+  const face=(x,z)=>relief(label.clone().add(new Vector3(x, z, 0)),new Vector3(0,0,1));
+  for(const sign of [-1,1]) {
+    for(const z of [-.22,.22]) assert(face(sign*.54*radius,z*height)>4,tin.id+' covers paper');
+    const side=label.clone().add(new Vector3(sign*.62*radius,0,-5));
+    assert(Math.abs(relief(side,new Vector3(sign,0,0)))<.1,tin.id+' closed sidewall');
+  }
+  assert(Math.abs(face(0,.04*radius)-7.95)<.1,tin.id+' raised paint drop');
+  assert(face(-.129*radius,.061*radius)>8.6,tin.id+' eye glint');
+  assert(face(0,-.086*radius)>8.7,tin.id+' smile');
+}
+{
+  const box=garage.props.find(p=>p.kind==='toolbox');
+  const c=Math.cos(box.rotation), s=Math.sin(box.rotation);
+  const x=new Vector3(c,0,-s), y=new Vector3(-s,0,-c), up=new Vector3(0,1,0);
+  const lift=up.clone().add(y).normalize(), normal=up.clone().sub(y).normalize();
+  const depth=box.depth*mm;
+  const hinge=new Vector3(box.x*mm,160,-box.y*mm).addScaledVector(y,10-depth/2);
+  const pin=hinge.clone().addScaledVector(lift,depth*.574).addScaledVector(normal,-11);
+  const badge=(u,v)=>relief(pin.clone().addScaledVector(x,-u).addScaledVector(lift,v),normal.clone().negate());
+  assert(Math.abs(badge(0,-6)-9.7)<.1,'Pampy nose');
+  for(const sign of [-1,1]) {
+    assert(Math.abs(badge(sign*17-2,13)-8.6)<.1,'Pampy eye glint');
+    assert(Math.abs(badge(sign*100,14)-1.3)<.1,'chequered ribbon');
+    const foot=hinge.clone().addScaledVector(lift,depth/2).addScaledVector(x,80*sign);
+    // The original support starts 25 mm out, leaving 14 mm of air above the lid.
+    assert(Math.abs(relief(foot,normal)-28)<.1,'grip post meets its socket');
+  }
 }
 const shoes=garage.props.filter(p=>p.kind==='shoe');
 assert.equal(shoes.length,2);
@@ -658,4 +694,4 @@ for(const wheel of wheels) {
     assert(bike.some(p=>Math.hypot(p.x-wheel.x*mm,p.y-y,p.z-z)<.1),wheel.id+' lug '+i);
   }
 }
-console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, folded butter wrapper, sugar smiles and crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint tins and both bicycle contact patches passed.');
+console.log('Both room floors, twelve ramp posts, dollhouse tunnel, morning train, six book bindings, bookshelf, bedroom fittings, six chair backs, portrait, toaster, songbird, window, tabletop clearance, cup biscuits, folded butter wrapper, sugar smiles and crystals, breakfast supports, shoe panels, forty tread blocks, mechanic, reel robot, continuous cable, paint badges, toolbox pin, lid grip and both bicycle contact patches passed.');

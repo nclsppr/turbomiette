@@ -13,7 +13,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from pit_crew import mechanic
 from signal_bot import signal_bot
-from outdoor_mesh import Set, X, Y, Z, ring, angles
+from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
 from bicycle_fittings import enamel
 
 parts = Set('garage-details')
@@ -46,7 +46,7 @@ def strip(mat,c,u,v):
 
 
 def bolt(p,n,r=7):
-    parts.lathe(steel,p,[(r*1.35,-1),(r*1.35,1),(r,2),(0,2)],7,n)
+    parts.lathe(steel,p,[(r*1.35,-1),(r*1.35,1),(0,1)],6,n)
     parts.lathe(graphite,p,[(r,1),(r,5),(0,5)],6,n)
 
 
@@ -99,6 +99,57 @@ def tyre(item):
     parts.bead(yellow,(-42,270,190),(9,9,1.3),12,3)
 
 
+def paint_badge(r, h, liquid, drip):
+    # The flat swatch in GarageArt overhangs the curved can by up to
+    # 14 mm. Roll a metal escutcheon around it and return the lip into
+    # the cylinder. Its stepped edge clears all four corners of the card.
+    origin = Y*(r+1.25)+Z*(h*.53)
+    def plate(inset, d):
+        row = []
+        for x,z in soft_rectangle(.62*r-inset,.255*h-inset,.125*r-inset,2):
+            depth = d if d is not None else sqrt(r*r-x*x)-3-origin.y
+            row.append(origin-X*x+Z*z+Y*depth)
+        return row
+    parts.loft(navy,[plate(0,None),plate(0,1.6)])
+    parts.loft(brass,[plate(0,1.6),plate(1.6,3.3),plate(3,3.3)])
+    parts.tile(ivory,plate(3,3.3))
+    # Keep the barcode below the enamel paint drop.
+    code = origin+Y*3.85-Z*(r*.37)
+    for j in range(12):
+        strip(navy,code+X*((j-5.5)*r*.049),-X*(.5 if j%3 else .96),Z*(r*.045))
+
+    # Two different expressions facing the racing line. The front of
+    # the droplet covers the existing colour sample in both engines.
+    center = origin+Z*(.04*r)
+    def at(x,z,d):
+        return center-X*(r*x)+Z*(r*z)+Y*d
+    side = [(.06,.32),(.17,.21),(.265,.09),(.30,-.02),(.28,-.13),
+            (.22,-.21),(.12,-.265)]
+    contour = [(0,.45)] + side + [(0,-.29)] + [(-x,z) for x,z in reversed(side)]
+    def edge(s,d):
+        return [at(x*s,z*s,d) for x,z in reversed(contour)]
+    parts.loft(navy,[edge(1.08,3.6),edge(1.04,4.8)])
+    parts.loft(liquid,[edge(1.04,4.8),edge(.91,6.7)])
+    parts.tile(liquid,edge(.91,6.7))
+    def dot(mat,x,z,a,b,d=7.1):
+        parts.tile(mat,ring(at(x,z,d),-X*(r*a),Z*(r*b),8))
+    for sign in sides:
+        x = sign*.119
+        if sign>0 and r<70:
+            patch(ivory,at(x,.006,7.1),-X*r,Z*r,
+                  [(-.061,-.009),(0,-.042),(.056,-.01),(.05,.019),(0,-.001),(-.05,.02)])
+        else:
+            dot(navy,x,0,.044,.061)
+            dot(0xFFFFFF,x-.01,.021,.017,.021,7.5)
+        dot(0xFF8191,x*1.38,-.082,.049,.023)
+        patch(drip,at(sign*.43,.07,3.9),-X*r,Z*r,[(0,.105),(-.058,0),(0,-.105),(.058,0)])
+    dot(0xFFFFFF,-.085,.19,.043,.049)
+    dot(ivory,-.019,.269,.022,.029)
+    patch(navy,at(0,-.078,7.2),-X*r,Z*r,
+          [(-.073,.014),(-.059,-.04),(-.025,-.073),(.025,-.073),(.059,-.04),(.073,.014),(0,.001)])
+    dot(0xFF8191,0,-.126,.033,.019,7.6)
+
+
 def tin(item):
     r = item['width']*mm/2
     h = 2.16*r
@@ -115,18 +166,11 @@ def tin(item):
 
     parts.lathe(ivory,Vector(),[(r+.65,h*.35),(r+.65,h*.70)],36,paint=[(0,1,3)])
     parts.lathe(yellow,Vector(),[(r+.9,h*.35),(r+.9,h*.39)],36)
-    # Print the existing rectangular label, leaving its central paint swatch.
-    label = Y*(r+2.35)+Z*(h*.395)
-    strip(navy,label,-X*r*.37,Z*2)
-    for j in range(12):
-        strip(navy,label+Z*7+X*((j-5.5)*r*.044),
-              -X*(.5 if j%3 else .96),Z*2.7)
-    for j in range(3):
-        strip(ivory,Y*(r+4.4)+Z*(h*.56+(j-1)*5),-X*(r*(.13-.018*j)),Z*1.1)
 
     # The old wire arc crests 4 mm above the flat paint at the centre.
     # Crown the liquid below the rolled rim, covering the buried handle.
     liquid = (0xFF851E,.28,0) if r>70 else (0x1A64E9,.28,0)
+    paint_badge(r,h,liquid,drip)
     parts.lathe(liquid,Vector(),[(r-2.8,h+1.2),(.39*r,h+5.4),(0,h+5.4)],24)
     def arc(a, width):
         return (X*cos(a)-Y*sin(a))*(r*.56+width)+Z*(h+5.1)
@@ -185,6 +229,47 @@ def winged_badge(c, across, up, normal):
           [(-4,26),(-18,-3),(-3,-3),(-11,-27),(19,6),(4,6),(15,26)])
 
 
+def pampy_pin(center, lift, front):
+    # Die-cut souvenir on the inside of the lid, facing the two tins.
+    # Use the same coat, muzzle and ears as the passenger in pampy.py.
+    amber, caramel, biscuit = 0xFF801B, 0xDF5309, 0xFFC16E
+    ink, pink = 0x251329, 0xFF8191
+    def at(x,z,d):
+        return center-X*x+lift*z+front*d
+    def disc(mat,x,z,a,b,d,n=12):
+        parts.tile(mat,ring(at(x,z,d),-X*a,lift*b,n))
+    # A little racing rosette with two chequered ribbons.
+    for sign in sides:
+        base = at(sign*51,4,.7)
+        u = (-X*sign+lift*.19)*14
+        v = lift*14
+        corners = [(0,-1.65),(5.4,-1.65),(5.4,1.65),(0,1.65)][::sign]
+        patch(navy,base,u,v,corners)
+        for j in range(5):
+            for i in range(3):
+                if (i+j)%2==0:
+                    strip(ivory,base+u*(.6+j)+v*(i-1)+front*.6,u*(sign*.5),v*.5)
+    parts.lathe(brass,center,[(70,1),(70,3),(67,5),(0,5)],24,front)
+    disc(navy,0,0,63,63,5.6,24)
+    disc(teal,0,0,58,58,6,24)
+    disc(amber,0,5,41,40,6.4,20)
+    disc(biscuit,0,-21,26,21,6.9)
+    disc(ink,0,-25,18,15,7.3)
+    disc(pink,0,-35,10,12,7.7)
+    strip(caramel,at(0,-32,8),-X*.85,lift*6)
+    for side in sides:
+        edge = [(29,32),(36,33),(47,25),(56,6),(55,-3),(48,-9),(38,-6),(31,16)]
+        patch(caramel,at(0,0,7),-X*side,lift,edge[::-side])
+        disc(caramel,side*17,10,8,11,7.5)
+        disc(ink,side*17,10,6.5,9,8)
+        disc(0xFFFFFF,side*17-2,13,2.5,3,8.6,8)
+        disc(biscuit,side*10,-13,15,12,8.7)
+        for x,z in [(13,-12),(18,-15),(13,-18)]:
+            disc(caramel,side*x,z,1.5,1.5,9.2,6)
+    disc(ink,0,-6,11,8,9.7)
+    disc(0xFFFFFF,-3,-3,3,1.6,10.3,8)
+
+
 def box(item):
     w,d = item['width']*mm,item['depth']*mm
     lift,normal = (Y+Z).normalized(), (Z-Y).normalized()
@@ -207,12 +292,26 @@ def box(item):
         parts.cord(steel,[clasp+X*x+Z*z+Y*y for x,y,z in
                           [(-11,0,9),(-11,4,-6),(-9,6,-9),(9,6,-9),(11,4,-6),(11,0,9)]],2,5,Y)
     # Ribbed lid grip and corner reinforcement.
+    pampy_pin(hinge+lift*(d*.574)-normal*11, lift, -normal)
     handle = hinge+normal*58+lift*(d/2)
+    # Bridge the air gap between the case skin and the grip posts.
+    for sign in sides:
+        parts.lathe(steel,handle+X*(80*sign),[(16,-48),(16,-43),(10,-39),(10,-30),(0,-30)],8,normal)
     for x in (-70,-62,62,70):
         parts.lathe(graphite,handle+X*x,[(8,-2),(11,-1),(11,1),(8,2)],10,X)
     for i in range(4):
         socket = Vector((-130+34*i,55,198.8))
-        parts.lathe(navy,socket,[(8+i,0),(0,0)],6)
+        # Stepped chrome collars around the four hexagonal sockets.
+        radius = 11+i
+        parts.lathe(steel,socket,[(radius+.9,-6),(radius+.9,-1),(radius,1),(0,1)],10)
+        parts.lathe(navy,socket,[(8+i,1.4),(0,1.4)],6)
+    # The yellow handle on the liner has a short magnetic bit and a rubber cap.
+    stem = Vector((35,30,177))
+    axis = Vector((145,10,0)).normalized()
+    parts.lathe(steel,stem,[(0,-31),(4,-31),(5,-10),(11,-8),(11,1)],8,axis)
+    parts.lathe(navy,stem,[(11,-5),(15.5,-3),(15.5,7),(13,9)],10,axis)
+    parts.lathe(navy,stem,[(13,117),(15.5,119),(15.5,123),(13,125)],10,axis)
+    parts.lathe(navy,stem,[(13,133),(15.5,135),(15.5,145),(11,149),(0,149)],10,axis)
     # A short ratchet behind the four sockets on the rubber tray.
     ratchet = Vector((-151,-24,173))
     parts.cord(steel,[ratchet,ratchet+X*175],(6,10),8)
@@ -256,18 +355,18 @@ def shoe(item):
     for i in range(5):
         cx = -14.5+17*i
         row,reverse = [],[]
-        for j in range(7):
-            x = cx+5.5-j*11/6
-            y = width*.23*(j-3)/3
+        for j in range(5):
+            x = cx+5.5-j*11/4
+            y = width*.23*(j-2)/2
             top = 58+40*sqrt(1-((x+2)/(.47*length))**2-(y/(.465*width))**2)
-            z = max(top+1.5,96-3*i) + 2.8*sin(pi*j/6)
+            z = max(top+1.5,96-3*i) + 2.8*sin(pi*j/4)
             p = Vector((x,y,z))
             row.append(p)
             reverse.append(Vector((2*cx-x,y,max(top+.8,95-3*i))))
-            if j in (0,6):
-                parts.lathe(brass,p,[(6,-7),(6,-1),(5,.5),(2,.5)],8)
-        parts.cord(ivory,row,2.4,5)
-        parts.cord(ivory,reverse,2.3,5)
+            if j in (0,4):
+                parts.lathe(brass,p,[(6,-7),(6,-1),(5,.5),(2,.5)],6)
+        parts.cord(ivory,row,2.4,4)
+        parts.cord(ivory,reverse,2.3,4)
     # Rolled heel padding, contrasting lining, loops and two lace ends.
     heel = -X*(length*.25)+Z*110
     rim = ring(heel,X*(length*.175),Y*(width*.32),20)
@@ -277,7 +376,7 @@ def shoe(item):
                  (-68,99,57,43),(-70,108,52,39)]]
     parts.canopy(leather,quarters+[rim])
     parts.cord(leather,rim,5,6,closed=True)
-    parts.cord(0xE79761,ring(heel+Z*3,X*(length*.16),Y*(width*.30),20),2.5,5,closed=True)
+    parts.cord(0xE79761,ring(heel+Z*3,X*(length*.16),Y*(width*.30),20),2.5,4,closed=True)
     parts.loft(0x302E2C,[rim,ring(heel-Z*12,X*38,Y*28,20),[heel-Z*12]])
     knot = Vector((-5,0,104))
     parts.bead(ivory,knot,(6,6,5),8,4)
@@ -287,7 +386,7 @@ def shoe(item):
         reach = 1.08 if sign == outer else .90
         curve = [knot+Vector((x,y*sign*reach,z)) for x,y,z in loop]
         assert min(p.x for p in curve)-2.3 > max(p.x for p in rim)+5
-        parts.cord(ivory,[a.lerp(b,t) for a,b in zip(curve,curve[1:]) for t in (.20,.8)],2.3,6)
+        parts.cord(ivory,[a.lerp(b,t) for a,b in zip(curve,curve[1:]) for t in (.20,.8)],2.3,5)
         tip = [knot+Vector((x,y*sign,z)) for x,y,z in
                [(2,1,-1),(4,14,-3),(0,34,-9),(-7,45,-17),(-14,51,-29),(-20,55,-39)]]
         parts.cord(ivory,tip,2.1,5)

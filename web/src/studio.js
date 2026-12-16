@@ -344,7 +344,11 @@ export function vehicleKits() {
     const selected=chosen(owner,p);
     const trigger=byId('workshop');
     trigger.dataset.kit=selected;
-    trigger.querySelector('span').textContent=selected==='classic'?'Atelier':lines.find(([id])=>id===selected)[1];
+    byId('workshop-kit').textContent=selected==='classic'?'Atelier':lines.find(([id])=>id===selected)[1];
+    // Include the visible kit name for voice control. Keep the workshop
+    // name and the kit in separate nodes for live language changes.
+    if (selected==='classic') trigger.removeAttribute('aria-labelledby');
+    else trigger.setAttribute('aria-labelledby','workshop-kit workshop');
     trigger.onclick=()=>{
       const heading=element('div',null,'gp-heading');
       const title=element('h2','Atelier des bolides');title.id='workshop-title';
@@ -354,7 +358,9 @@ export function vehicleKits() {
       const bio=element('div');
       bio.append(element('strong',d.name),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
-      panel.replaceChildren(heading,hero,element('p','Personnalise le bolide de J1. Les performances restent identiques.'));
+      const note=owner===2?'Choisis un profil pour débloquer les carrosseries.':
+        'Personnalise le bolide de J1. Les performances restent identiques.';
+      panel.replaceChildren(heading,hero,element('p',note));
       for(const [id,label,rule] of lines) {
         const open=unlocks(p)[id];
         const control=button('',()=>{
@@ -365,15 +371,15 @@ export function vehicleKits() {
           panel.close();
         },'kit-choice');
         control.dataset.kit=id;
-        control.disabled=!open;
+        // Locked cards contain the unlock goals. Keep them in the keyboard
+        // and controller reading order, with activation guarded above.
+        if (!open || owner===2) control.setAttribute('aria-disabled','true');
         control.setAttribute('aria-pressed',String(selected===id));
-        const text=element('span');
         const detail=id==='raid'?'Orange mandarine · phares de rallye':id==='sprint'?'Bleu cobalt · aileron de piste':rule;
-        text.append(element('strong',label),element('small',open?detail:rule));
-        control.append(element('i'),text,element('b',!open?'Verrouillé':selected===id?'Équipé':'Équiper'));
+        control.append(element('i'),element('strong',label),element('small',open?detail:rule),
+          element('b',!open?'Verrouillé':selected===id?'Équipé':'Équiper'));
         panel.append(control);
       }
-      if(owner===2) panel.append(element('p','Choisis un profil pour débloquer les carrosseries.'));
       panel.showModal();
     };
   }
