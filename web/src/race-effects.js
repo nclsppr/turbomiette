@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { chipGeometry, mixedGeometry, particleBatch, composePose, uploadRange } from './particle-geometry.js';
+import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, uploadRange } from './particle-geometry.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -255,7 +255,7 @@ function wheelDust(scene,state,light) {
   // positions change. These palette entries are shared and immutable.
   const tones=new Array(capacity);
   scene.add(mesh);
-  const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Quaternion()}));
+  const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Matrix4()}));
   const ordered=light ? null : new Array(capacity);
   const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
@@ -384,8 +384,8 @@ function wheelDust(scene,state,light) {
         const g=emit();
         g.age=0;g.life=.22;g.power=true;
         // The nozzle and thrust follow the smoothed chassis pose across
-        // crests. Keep that pose once the car has moved on.
-        g.launch.copy(rotation);
+        // crests. Build the axes just once, before the car moves on.
+        g.launch.makeRotationFromQuaternion(rotation);
         origin.set(-.32,.09,side*.08).applyQuaternion(rotation);
         g.x=p.x/100+origin.x; g.y=chassisHeight+origin.y; g.z=-p.y/100+origin.z;
         position.set(-.67,0,0).applyQuaternion(rotation);
@@ -429,7 +429,7 @@ function wheelDust(scene,state,light) {
       }
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
-        composePose(matrices,count,position,g.launch,scale);
+        writePose(matrices,count,position,g.launch,scale);
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {
