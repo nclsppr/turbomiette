@@ -61,7 +61,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 /* Keep the complete 8:5 map below a heading that can wrap at large
    text sizes. Only an explicitly zoomed map should need panning. */
 #panel[data-kind=circuit][open] { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px;
-  grid-template-rows:max-content minmax(100px,1fr);
+  container:map / inline-size; grid-template-rows:max-content minmax(100px,1fr);
   width:min(1300px,calc(100vw - 12px),max(540px,98dvh * 1.6)); max-height:98dvh; max-width:98vw;
   margin:auto; padding:6px; background:#031033; color:white; border:2px solid #6389ff; }
 #panel[data-kind=circuit] #panel-title { margin:0 0 0 4px; font-size:clamp(1.0625rem,3.3vw,1.875rem); line-height:1.1; overflow-wrap:anywhere; }
@@ -84,6 +84,21 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 }
 #panel[data-kind=circuit] #panel-body { grid-column:1/-1; justify-self:center; height:100%; max-width:100%;
   aspect-ratio:8/5; overflow:auto; border-radius:12px; }
+/* At large text sizes, let the title use the whole row. The arrows beside
+   the map stay under the player's thumb as the circuit name changes. */
+@media (width > 450px) and (max-height:414px) {
+  /* Resize the query container too when text grows in an open dialog. */
+  #panel[data-kind=circuit][open] { padding-inline:calc(4px + .125rem); }
+  @container map (width < 19rem) {
+    #panel[data-kind=circuit] #panel-title { grid-column:1/-1; }
+    #panel[data-kind=circuit] #panel-body { grid-column:1; }
+    #panel[data-kind=circuit] #panel-actions {
+      grid-area:2/2; display:grid; grid-template-columns:repeat(2,1fr);
+      & button:not(.map-step) { grid-column:1/-1; }
+      &:has(.map-step) button:not(.map-choose) { width:auto; }
+    }
+  }
+}
 .map-zoom { display:block; width:100%; cursor:zoom-in; padding:0; border:none; box-shadow:none; }
 .map-zoom[aria-pressed=true] { width:max(200%,900px); cursor:zoom-out; }
 /* A button outline inside the scroll area gets clipped, especially at 2×. */
