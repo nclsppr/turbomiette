@@ -320,6 +320,26 @@ function writeWheelPose(out,offset,hub,local) {
   }
 }
 
+// Stock wheel inserts only scale or flip the local X axis. Keep the
+// complete YZ block, including any residuals from the inverse hub matrix.
+// Check the fixed transform once at assembly, never the steering angle.
+function preservesWheelX({elements:b}) {
+  return b[1]===0 && b[2]===0 && b[3]===0 && b[4]===0 && b[7]===0 &&
+    b[8]===0 && b[11]===0 && b[15]===1;
+}
+
+function writeWheelX(out,offset,hub,local) {
+  const a=hub.elements, b=local.elements;
+  for (let row=0;row<3;row++) {
+    const x=a[row], y=a[4+row], z=a[8+row], i=offset+row;
+    // Keep the stock buffers' positive zero when a spoke is axis-aligned.
+    out[i]    = x*b[0] + 0;
+    out[i+4]  = y*b[5] + z*b[6] + 0;
+    out[i+8]  = y*b[9] + z*b[10] + 0;
+    out[i+12] = x*b[12] + y*b[13] + z*b[14] + a[12+row];
+  }
+}
+
 // Keep all four pivots independent. The bounding sphere covers the full
 // steering arc and spin around each fixed hub, including in the shadow pass.
 export function instanceWheels(root,wheels,light=false) {
@@ -363,15 +383,20 @@ export function instanceWheels(root,wheels,light=false) {
       mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
       const matrices=parts.map(({pivot})=>pivot.matrix);
       const locals=light ? null : parts.map(({local})=>local);
-      moving.push({mesh,matrices,locals});
+      const axial=locals?.every(preservesWheelX);
+      moving.push({mesh,matrices,locals,axial});
     }
   }
   if (!moving.length) return;
   function writeInstances() {
-    for (const {mesh,matrices,locals} of moving) {
+    for (const {mesh,matrices,locals,axial} of moving) {
       if (locals) {
         const out=mesh.instanceMatrix.array;
-        for (let i=0;i<matrices.length;i++) writeWheelPose(out,i*16,matrices[i],locals[i]);
+        if (axial) {
+          for (let i=0;i<matrices.length;i++) writeWheelX(out,i*16,matrices[i],locals[i]);
+        } else {
+          for (let i=0;i<matrices.length;i++) writeWheelPose(out,i*16,matrices[i],locals[i]);
+        }
       } else {
         for (let i=0;i<matrices.length;i++) mesh.setMatrixAt(i,matrices[i]);
       }

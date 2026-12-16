@@ -91,15 +91,17 @@ assert.equal(vehicleRadius(animated),Infinity,'unknown movement disables whole-c
 }
 
 // Compare the complete Float32 instance stream to Three's full products.
-// Different poses and scales exercise every column and every hub offset.
-{
+// The stock local X axis is isolated, but the YZ plane can still rotate
+// and scale. One tilted insert must restore full products for its batch.
+for (const mounting of ['axial','mixed','tilted']) {
   const root = new Group(), geometry = new BoxGeometry(), finish = new MeshStandardMaterial();
   const hubs = Array.from({length:4}, (_,i) => {
     const node = new Group(), rim = new Mesh(geometry,finish);
     node.position.set(i < 2 ? -.15 : .15, .08, i%2 ? .14 : -.14);
-    node.rotation.x = Math.PI/2;
+    node.rotation.x = mounting==='tilted' ? Math.PI/2 : 0;
     rim.position.set(.01*i, -.025, .007);
-    rim.rotation.set(.23, .13*i, -.37);
+    if (mounting==='tilted' || (mounting==='mixed' && i===3)) rim.rotation.set(.23, .13*i, -.37);
+    else rim.rotation.x=.23+.13*i;
     rim.scale.set(.08, .04, .07);
     root.add(node.add(rim));
     node.updateWorldMatrix(true,true);
@@ -119,7 +121,7 @@ assert.equal(vehicleRadius(animated),Infinity,'unknown movement disables whole-c
     for (const [i,{node,local}] of hubs.entries()) {
       new Matrix4().multiplyMatrices(node.matrix,local).toArray(expected,i*16);
     }
-    assert.deepEqual(batch.instanceMatrix.array,expected);
+    assert.deepEqual(batch.instanceMatrix.array,expected,mounting+' wheel matrices');
     for (const {node,local} of hubs) {
       const sphere=geometry.boundingSphere.clone().applyMatrix4(local).applyMatrix4(node.matrix);
       assert(sphere.center.length()+sphere.radius <= limit,'rotating hub stays inside vehicle bound');
