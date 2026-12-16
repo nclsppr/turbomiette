@@ -58,7 +58,7 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    func testEnglishCollectionOffersAnInteractiveSoloLesson() {
+    func testEnglishCollectionOffersAnInteractiveSoloLesson() throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -70,14 +70,27 @@ final class TurboMietteUITests: XCTestCase {
         XCTAssertEqual(app.buttons["seasonMenu"].label, "3 specials")
         tap("seasonMenu", in: app)
         XCTAssertTrue(app.buttons["stage-seau-express"].wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertTrue(app.buttons["startSeason"].waitForExistence(timeout: 10))
+
+        // One accessibility snapshot for all eight titles. Resolving each live
+        // button separately can stall the simulator before the lesson begins.
+        var pending = [try app.snapshot()]
+        var titles = [String: [String]]()
+        while let item = pending.popLast() {
+            pending.append(contentsOf: item.children)
+            guard item.elementType == .button else { continue }
+            let id = item.identifier
+            let title = id.hasPrefix("enlarge-track-") ? (item.value as? String ?? "") : item.label
+            titles[id, default: []].append(title)
+        }
+        // A repeated identifier must fail even when both buttons agree.
         for (id, title) in [("seau-express", "Bucket Express"), ("grand-detour", "The Long Way Round"),
                             ("etoile-polaire", "North Star")] {
-            XCTAssertEqual(app.buttons["stage-" + id].label, title)
-            XCTAssertEqual(app.buttons["enlarge-track-" + id].value as? String, title)
+            XCTAssertEqual(titles["stage-" + id], [title], "stage-" + id)
+            XCTAssertEqual(titles["enlarge-track-" + id], [title], "enlarge-track-" + id)
         }
-        XCTAssertTrue(app.buttons["startSeason"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["startSeason"].label, "Start season")
-        XCTAssertEqual(app.buttons["tutorialButton"].label, "Learn to drive")
+        XCTAssertEqual(titles["startSeason"], ["Start season"])
+        XCTAssertEqual(titles["tutorialButton"], ["Learn to drive"])
         tap("tutorialButton", in: app)
         let step = app.descendants(matching: .any)["lessonStep"].firstMatch
         XCTAssertTrue(step.waitForExistence(timeout: 45))

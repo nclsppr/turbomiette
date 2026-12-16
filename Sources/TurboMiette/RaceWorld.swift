@@ -989,6 +989,7 @@ private final class DisplayTurntable {
 struct CarShowcase: View {
     let index: Int
     var bodyKit: String = ""
+    var loadScene = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
 
@@ -1004,7 +1005,8 @@ struct CarShowcase: View {
         #else
         let automatic = !reduceMotion && !comfort
         #endif
-        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic, manualPose: $manualPose)
+        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic, loadScene: loadScene,
+                        manualPose: $manualPose)
             .id("\(index)-\(bodyKit)-\(automatic)")
     }
 }
@@ -1013,6 +1015,7 @@ private struct CarDisplayStage: View {
     let index: Int
     let bodyKit: String
     let automatic: Bool
+    let loadScene: Bool
     @Binding var manualPose: ShowcaseRotation?
     @State private var turntable = DisplayTurntable()
     @State private var completedAngle: Int?
@@ -1048,7 +1051,7 @@ private struct CarDisplayStage: View {
         layer(0.742, 0.003, 0.001, 0x9FABD5, 0.38)
     }
 
-    var body: some View {
+    private var scene: some View {
         RealityView { content in
             content.camera = .virtual
             let root = Entity()
@@ -1091,6 +1094,15 @@ private struct CarDisplayStage: View {
             content.renderingEffects.cameraGrain = .disabled
             content.renderingEffects.motionBlur = .disabled
             await StudioLighting.prepareEnvironment(on: root)
+        }
+    }
+
+    var body: some View {
+        // Only defer the GPU work. Keep the layout and the VoiceOver
+        // rotation controls in place while scrolling through the collection.
+        ZStack {
+            if loadScene { scene }
+            else { Color.clear }
         }
         .onDisappear { turntable.stop() }
         .background(garageBackdrop)

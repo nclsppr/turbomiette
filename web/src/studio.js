@@ -363,11 +363,14 @@ export function vehicleKits() {
       const hero=element('div',null,'kit-hero');
       const picture=element('img'); showCrew(picture,d);
       const bio=element('div');
-      bio.append(element('strong',d.name),element('p',d.title),element('p',d.quote));
+      bio.append(element('strong',crewName(d)),element('b',d.vehicleName),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
       const note=owner===2?'Choisis un profil pour débloquer les carrosseries.':
         'Personnalise le bolide de J1. Les performances restent identiques.';
       panel.replaceChildren(heading,hero,element('p',note));
+      // One baked strip per crew, requested only when the workshop opens.
+      // The race canvas stays in place, including for locked previews.
+      const strip=gameAssetURL('./art/kits/'+d.id+'.webp');
       for(const [id,label,rule] of lines) {
         const open=unlocks(p)[id];
         const control=button('',()=>{
@@ -383,7 +386,14 @@ export function vehicleKits() {
         if (!open || owner===2) control.setAttribute('aria-disabled','true');
         control.setAttribute('aria-pressed',String(selected===id));
         const detail=id==='raid'?'Orange mandarine · phares de rallye':id==='sprint'?'Bleu cobalt · aileron de piste':rule;
-        control.append(element('i'),element('strong',label),element('small',open?detail:rule),
+        if (!open && id!=='classic') control.setAttribute('aria-description',detail);
+        const swatch=element('i');
+        const view=element('img');
+        view.alt='';
+        view.onerror=()=>view.remove();
+        view.src=strip;
+        swatch.append(view);
+        control.append(swatch,element('strong',label),element('small',open?detail:rule),
           element('b',!open?'Verrouillé':selected===id?'Équipé':'Équiper'));
         panel.append(control);
       }

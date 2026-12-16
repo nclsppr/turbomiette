@@ -29,7 +29,10 @@ const browser=await chromium.launch({
 });
 const page=await browser.newPage({viewport:{width:1366,height:850}});
 page.setDefaultTimeout(90000);
-const errors=[];
+const errors=[], kitRequests=[];
+page.on('request',request=>{
+  if(new URL(request.url()).pathname.includes('/art/kits/'))kitRequests.push(request.url());
+});
 page.on('pageerror',e=>errors.push(e.message));
 async function capture(name) {
   if(!output)return;
@@ -241,6 +244,22 @@ try {
       return box.width>0 && Math.abs(box.width*.75-box.height)<1;
     }),id+' illustration clipped');
   }
+  async function checkKits(id) {
+    const expected=artwork('kits/'+id);
+    const rows=page.locator('.workshop[open] .kit-choice');
+    assert.deepEqual(await rows.evaluateAll(buttons=>buttons.map(b=>b.dataset.kit)),['classic','raid','sprint']);
+    assert.equal(await page.innerText('.kit-hero b'),engine.catalog.drivers.find(d=>d.id===id).vehicleName);
+    for (const [column,x] of ['0%','50%','100%'].entries()) {
+      const image=rows.nth(column).locator('img');
+      assert.equal(await decodedSource(image),expected);
+      assert.ok(await image.evaluate((node,x)=>{
+        const box=node.getBoundingClientRect(),style=getComputedStyle(node);
+        return node.naturalWidth===720 && node.naturalHeight===180 && node.alt==='' &&
+          box.width>=50 && Math.abs(box.width*.75-box.height)<1 &&
+          style.objectFit==='cover' && style.objectPosition===x+' 50%';
+      },x),id+' body kit crop '+column);
+    }
+  }
   // The portrait strip has one Tab stop. Browsing with arrows leaves the
   // selected driver untouched until the user confirms the choice.
   await page.setViewportSize({width:320,height:480});
@@ -381,8 +400,12 @@ try {
   await padFocus('#crew-1');
   // At large text sizes the last goal can be below the fold. It must be
   // readable with the pad and keyboard even though it can't be equipped.
+  assert.deepEqual(kitRequests,[],'Kit previews must not load with the garage');
   await page.locator('#workshop').focus();
   await pressPad(0);
+  const workshopDriver=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+  await checkKits(workshopDriver);
+  assert.deepEqual(kitRequests,[artwork('kits/'+workshopDriver)]);
   const workshopZoom=await page.addStyleTag({content:'.workshop :is(small,p) {font-size:22px}'});
   for (const kit of ['classic','raid','sprint']) {
     await pressPad(13);
@@ -718,6 +741,9 @@ try {
   for (const {id} of engine.catalog.drivers) {
     await driverButton(id).click();
     await checkCrew('#vehicle-image',id);
+    await page.locator('#workshop').click();
+    await checkKits(id);
+    await page.keyboard.press('Escape');
   }
   await page.locator('#crew-1').click();
   await page.locator('.crew-gallery .crew-pick[data-id=malia]').click();
@@ -997,6 +1023,7 @@ try {
   assert.ok(await page.locator('[data-kit=sprint]').isDisabled());
   await page.waitForTimeout(320);
   await checkCrew('.kit-hero img',selectedDriver);
+  await checkKits(selectedDriver);
   await capture('atelier');
   await page.locator('.kit-choice[data-kit=raid]').click();
   assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');

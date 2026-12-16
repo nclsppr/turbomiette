@@ -23,6 +23,12 @@ struct SeasonCollection: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
     @State private var preview: BodyKit?
+    #if os(tvOS)
+    // The TV focus engine can land on the controls before scrolling ends.
+    private let showCar = true
+    #else
+    @State private var showCar = false
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -90,8 +96,14 @@ struct SeasonCollection: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text(L("Carrosseries de collection")).font(.title2.bold())
             Text(L("Pour le premier pilote. Les performances restent identiques.")).font(.caption)
-            CarShowcase(index: driver.portraitIndex, bodyKit: kit.rawValue)
+            CarShowcase(index: driver.portraitIndex, bodyKit: kit.rawValue, loadScene: showCar)
                 .frame(height: 200)
+                #if !os(tvOS)
+                // Load once per visit, even if the player scrolls away and back.
+                .onScrollVisibilityChange(threshold: 0.01) { visible in
+                    if visible { Task { @MainActor in showCar = true } }
+                }
+                #endif
                 .transition(.opacity)
                 .animation(reduceMotion || comfort ? nil : .easeInOut(duration: 0.22), value: kit)
             HStack(spacing: 16) {

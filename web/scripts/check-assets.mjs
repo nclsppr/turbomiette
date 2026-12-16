@@ -20,6 +20,9 @@ const crews = JSON.parse(await readFile(new URL('Crews/manifest.json',vehicles))
 const sha = async url=>createHash('sha256').update(await readFile(url)).digest('hex');
 assert.deepEqual(crews.map(c=>c.id).sort(),[...cars].sort());
 for (const {id,source,imageset,sha256} of crews) {
+  const strip = new URL('art/kits/'+id+'.webp',local);
+  const size = (await stat(strip)).size;
+  assert.ok(size>0 && size<=32*1024,id+' body kit previews exceed the workshop budget');
   const concept = id+'-vehicle.png';
   const apple = new URL('../../Sources/TurboMiette/Assets.xcassets/'+imageset+'.imageset/',import.meta.url);
   const {images}=JSON.parse(await readFile(new URL('Contents.json',apple)));

@@ -499,22 +499,33 @@ dialog:has(.race-podium,.online-board) #panel-title {
   .crew-gallery .drivers button { aspect-ratio:1; }
   .crew-caption { align-self:end; }
 }
-.kit-hero { display:flex; align-items:center; gap:14px; margin:16px 0; }
+dialog.workshop { container:workshop / inline-size; }
+.workshop .gp-heading .gp-button { flex:none; }
+.workshop .gp-heading h2 { overflow-wrap:anywhere; }
+.kit-hero { display:flex; align-items:center; gap:14px; margin:16px 0; overflow-wrap:anywhere; }
+.kit-hero b { display:block; color:var(--blue); }
 .kit-hero img { width:42%; aspect-ratio:4/3; border-radius:14px; }
 .kit-hero strong { font:italic 800 24px var(--display); text-transform:uppercase; }
 .workshop .gp-button,.kit-choice { scroll-margin-block:9px; }
 .kit-choice {
   width:100%; display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto;
-  gap:2px 12px; text-align:left; padding:10px 12px; border:2px solid #becce7;
+  gap:2px 10px; text-align:left; padding:6px 10px 6px 6px; border:2px solid #becce7;
   background:white; border-radius:12px; margin-top:10px; color:var(--ink);
 }
 .kit-choice[aria-pressed=true] { border-color:var(--electric); background:#e7f2ff; }
 .kit-choice[aria-disabled=true][aria-pressed=false] { color:#384c77; border-style:dashed; }
 .kit-choice[aria-disabled=true] { cursor:default; }
 .kit-choice strong,.kit-choice small,.kit-hero p { overflow-wrap:anywhere; }
-.kit-choice small { grid-area:2/2/3/-1; font-size:.9rem; }
+.kit-choice small { grid-area:2/2/3/-1; font-size:.9rem; align-self:start; }
+.kit-choice :is(strong,b) { align-self:end; }
 .kit-choice b { grid-area:1/3; font-size:.8rem; }
-.kit-choice i { grid-area:1/1/3/2; width:24px; height:36px; border-radius:4px; background:repeating-linear-gradient(45deg,#f22f98 0 7px,#2be6f5 7px 17px); transform:skew(-10deg); }
+/* Keep the paint chips if a strip cannot load. Its three frames are
+   cropped at their native aspect ratio so the wheels stay round. */
+.kit-choice i { grid-area:1/1/3/2; width:clamp(62px,21cqi,100px); aspect-ratio:4/3; border-radius:8px;
+  background:repeating-linear-gradient(45deg,#f22f98 0 7px,#2be6f5 7px 17px); }
+.kit-choice i img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.kit-choice[data-kit=classic] img { object-position:left; }
+.kit-choice[data-kit=sprint] img { object-position:right; }
 .kit-choice[data-kit=raid] i { background:repeating-linear-gradient(45deg,#fff0cf 0 7px,#ff6533 7px 17px); }
 .kit-choice[data-kit=sprint] i { background:repeating-linear-gradient(45deg,#48eedc 0 7px,#235aca 7px 17px); }
 /* Keep the hero alongside the choices on a short phone. With larger text
@@ -528,7 +539,23 @@ dialog:has(.race-podium,.online-board) #panel-title {
   .workshop .kit-hero { grid-area:2/1/6/2; flex-direction:column; gap:5px; margin:6px 0 0; text-align:center; }
   .workshop .kit-hero img { width:min(94%,41svh); }
   dialog.workshop p { margin:2px 0 0; line-height:1.2; }
-  .workshop .kit-choice { margin-top:6px; padding:4px 10px; row-gap:1px; line-height:1.16; }
+  .workshop .kit-choice { margin-top:6px; padding:4px 8px 4px 4px; gap:1px 7px; line-height:1.16; }
+  .workshop .kit-choice i { width:clamp(52px,16svh,76px); }
+}
+@container workshop (width < 15.5rem) {
+  .kit-choice { grid-template-columns:auto minmax(0,1fr); }
+  .kit-choice b { grid-area:2/2; align-self:start; overflow-wrap:anywhere; }
+  .kit-choice small { grid-area:3/1/4/-1; }
+}
+@media (max-width:359px) {
+  dialog.workshop { width:calc(100vw - 16px); max-width:98vw; max-height:97svh; padding:9px; }
+  .workshop .gp-heading h2 { font-size:24px; }
+  .workshop .gp-heading .gp-button { padding-inline:8px; }
+  .workshop .kit-choice { margin-top:6px; padding-block:4px; }
+}
+@container workshop (width < 12rem) {
+  .workshop .gp-heading { flex-wrap:wrap; }
+  .kit-hero { flex-direction:column; align-items:start; }
 }
 #grand-prix:not(:empty),.gp-summary { border-color:#adbede; }
 .key-symbols { position:absolute; }
@@ -650,10 +677,8 @@ dialog:has(.race-podium,.online-board) #panel-title {
   #garage .mast h1 { font-size:clamp(20px,5.8vw,26px); white-space:nowrap; }
   .mast .brand { width:68px; }
   #garage .mast button { font-size:14px; padding:6px; }
-  .kit-choice { grid-template-columns:minmax(0,1fr) auto; }
-  .kit-choice i { display:none; }
-  .kit-choice b { grid-column:2; }
-  .kit-choice small { grid-column:1/-1; }
+  .kit-choice { column-gap:7px; }
+  .kit-hero { gap:10px; margin-block:10px; }
   .key-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:700px), (max-height:600px) {
