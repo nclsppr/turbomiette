@@ -402,6 +402,26 @@ try {
   await pressPad(12);
   assert.deepEqual(await scroll(),[x,y]);
   await pressPad(0);
+  // Some touch and assistive activations leave the previous button
+  // focused. The first directional press should already pan the map.
+  await page.locator('#panel-actions .primary').focus();
+  const mapText=await page.addStyleTag({content:`
+    #panel[data-kind=circuit] #panel-title {font-size:37px}
+    #panel[data-kind=circuit] #panel-title small {font-size:26px}
+  `});
+  const mapButton=page.locator('.map-zoom');
+  assert.ok(await mapButton.evaluate(button=>{
+    const frame=button.parentElement,dialog=button.closest('dialog');
+    const map=button.querySelector('img').getBoundingClientRect();
+    return map.width>0 && Math.abs(map.width*5/8-map.height)<1 &&
+      [frame,dialog].every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1);
+  }),'Whole map with large text on a short phone');
+  await mapButton.evaluate(button=>button.click());
+  const [centre]=await scroll();
+  await pressPad(15);
+  assert.ok((await scroll())[0]>centre && await mapButton.evaluate(b=>b===document.activeElement));
+  await pressPad(0);
+  await mapText.evaluate(el=>el.remove());
   await pressPad(1);
   await padFocus('#enlarge-circuit');
   assert.equal(await decodedSource(poster),artwork('christmas-garden'));
