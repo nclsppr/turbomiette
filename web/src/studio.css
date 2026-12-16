@@ -642,6 +642,12 @@ dialog:has(.race-podium,.online-board) #panel-title {
   #garage .mast { padding:3px 0 5px; }
 }
 
+/* Both columns stretch to the taller panel. On short landscape screens
+   keep the 6px Start focus ring without pushing the last track row below it. */
+@media (min-width:540px) and (max-height:360px) {
+  #garage .setup { padding-bottom:6px; }
+}
+
 /* Keep the eight portraits on one row without shrinking touch targets. */
 @container setup (width < 387px) {
   #garage #drivers {
