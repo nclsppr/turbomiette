@@ -1591,6 +1591,16 @@ STUDIO_WIDTH=1080 node scripts/studio3d/inspect.mjs hulotteDesNeiges cachette hi
 
 Dans le garage, cocher « À deux sur cet écran » ramène le départ à l’écran dans la limite de l’espace disponible sous la case. Sur un écran très court, la case conserve le focus et la touche Tab permet d’atteindre le départ. Le [contrôle du menu](../web/scripts/qualify-collection.mjs) couvre les deux langues et l’aide agrandie. Sur matériel Apple, vérifier la lecture de la glace en mouvement et le liseré de neige au creux du tronc, notamment sur Apple TV.
 
+## Les cadrans des huit bolides
+
+En vue pilote, les cinq grandes pointes argentées découpent la course de l’aiguille en quatre. Les seize traits courts reprennent la couleur de l’équipage. À l’approche de la vitesse maximale, le filet extérieur se sépare en cinq barrettes de plus en plus épaisses. Un éclair indique la réserve de turbo même lorsque les six lampes sont éteintes.
+
+Le [moule Swift commun](../Sources/TurboMiette/CockpitGeometry.swift) conserve les pivots et les dimensions des instruments. Les émaux plats et le logement unique des lampes économisent 474 triangles par tableau de bord. Les huit GLB Web passent ensemble de 316 000 à 297 572 octets. Sur les 23 vues de référence des six circuits et des trois spéciales, le nombre d’appels de rendu reste inchangé. Les neuf vues pilote gagnent chacune 474 triangles et les quatorze autres images restent identiques.
+
+Le [contrôle Swift](../scripts/check-cockpit-geometry.swift) lit les grandes pointes, le losange, l’éclair et le fond des six logements depuis le siège sur les huit bolides puis à 27 angles de volant chez Lola. Le [test Web](../web/scripts/test-race-camera.mjs) vérifie aussi les traits courts, les interruptions de l’arc et les séparateurs dans les fichiers compressés. Sur appareil Apple, y compris Apple TV, vérifier le contraste des émaux clairs et de l’éclair en plein braquage, de jour et sous le sapin.
+
+**Braquage et retour au garage sur le Web.** Le [mouvement des roues](../web/src/vehicle-motion.js) utilise directement les petites variations de cap. Le [test des moyeux](../web/scripts/test-bake-paint.mjs) compare les rotations à la formule circulaire, y compris au passage de ±π dans les deux sens. Après un [duel](../web/scripts/qualify-duel.mjs), le départ et son contour de focus reviennent à l’écran. Si l’écran a pivoté en portrait, la case de duel et le message de rotation réapparaissent ensemble et la case reçoit le focus.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -112,6 +112,29 @@ enum CheckInstruments {
         precondition(ink == rows[number - 1], "Panel \(number) shows \(ink)")
     }
 
+    // Sample the instrument faces from the driver's seat. Include the
+    // nearest part of the bolt to catch occlusion by a turned grip.
+    private static func verifyInstruments(_ rgba: [UInt8]) {
+        func sample(_ x: Float, _ y: Float, depth: Float, finish: CockpitGeometry.Finish) {
+            let u = Int(Float(width)/2 + focal*x/depth)
+            let v = Int(Float(height)/2 - focal*y/depth)
+            let i = 4 * (v * width + u)
+            let color = SIMD3(rgba[i], rgba[i+1], rgba[i+2])
+            precondition(color == palette[Int(finish.rawValue)], "Instrument obscured at (\(x), \(y))")
+        }
+        for step in -2...2 {
+            let a = Float(step) * .pi * 0.375
+            sample(-102 + 28*sin(a), -130 + 28*cos(a), depth: 241.4, finish: .metal)
+        }
+        sample(-102, -153, depth: 241.4, finish: .trim)
+        sample(61, -131, depth: 245.5, finish: .trim)
+        sample(60, -137, depth: 245.5, finish: .trim)
+        // The six lamps are separate moving parts, absent in this pass.
+        for i in 0..<6 {
+            sample(70 + 12*Float(i), -134, depth: 246, finish: .rubber)
+        }
+    }
+
     static func main() {
         for outdoor in [false, true] {
             let frame = CockpitGateFrame(outdoor: outdoor)
@@ -156,7 +179,9 @@ enum CheckInstruments {
             let bonnet = CockpitGeometry.bonnet(driverID: driver)
             verify(panel, slots: 4, budget: 2_150, pieceLimit: 9)
             verify(bonnet, slots: 4, budget: 1_350, pieceLimit: 6)
-            verifyNumber(i + 1, rgba: render(panel, bonnet, steering: 0, wheel: wheel))
+            let rgba = render(panel, bonnet, steering: 0, wheel: wheel)
+            verifyNumber(i + 1, rgba: rgba)
+            verifyInstruments(rgba)
         }
         let panel = CockpitGeometry.dashboard(driverID: "lola", number: 7), bonnet = CockpitGeometry.bonnet(driverID: "lola")
         precondition(!probe(render(nil, bonnet, steering: 0)).complete, "Missing dashboard not detected")
@@ -164,7 +189,9 @@ enum CheckInstruments {
         let withoutBonnet = probe(render(panel, nil, steering: 0))
         precondition(withoutBonnet.complete && withoutBonnet.bonnet == 0, "Bonnet must be diagnostic only")
         for step in -13...13 {
-            let reading = probe(render(panel, bonnet, steering: Float(step)*0.05))
+            let rgba = render(panel, bonnet, steering: Float(step)*0.05)
+            verifyInstruments(rgba)
+            let reading = probe(rgba)
             precondition(reading.complete, "Unrecognizable instrument at steering step \(step)")
             precondition(reading.bonnet >= 80, "Lost bonnet at steering step \(step): \(reading.bonnet)%")
         }

@@ -105,21 +105,77 @@ struct CockpitGeometry {
         // The face meets the bezel edge to edge. No silver disk behind the
         // dial, no overlapping caps. Keep the same clearance for the needle.
         panel.dialFace()
-        for tick in 0..<11 {
-            let a = Float(tick) / 10 * .pi * 1.5 - .pi * 0.75
-            let position = dial + SIMD3(sin(a) * 0.029, cos(a) * 0.029, 0.008)
-            panel.plate(.trim, [0.002, tick.isMultiple(of: 2) ? 0.009 : 0.005, 0.0015],
-                        position, radius: 0.0009, angle: -a, steps: 1)
-        }
+        panel.scaleMarks()
         panel.plate(.metal, [0.009, 0.009, 0.004], dial + [0, 0, 0.013], radius: 0.0045, steps: 4)
-        for i in 0..<6 {
-            panel.plate(.rubber, [0.0085, 0.013, 0.004], lamp(i) - [0, 0, 0.003], radius: 0.0015, steps: 1)
-        }
+        panel.chargePanel()
         for side: Float in [-1, 1] {
             panel.plate(.metal, [0.007, 0.007, 0.003], [side * 0.186, -0.139, -0.248], radius: 0.0035, steps: 3)
         }
         panel.numberPlate(number)
         return panel
+    }
+
+    // Enamel markings in millimetres. A flat, convex stamp needs no side
+    // walls. Its origin is the centre of the instrument, not the camera.
+    private mutating func decal(_ finish: Finish, at origin: SIMD3<Float>, _ outline: [SIMD2<Float>]) {
+        let start = UInt32(positions.count)
+        for p in outline {
+            vertex(origin + SIMD3(p/1000, 0), [0,0,1], p/100 + SIMD2(repeating: 0.5))
+        }
+        for i: UInt32 in 1..<(UInt32(outline.count)-1) {
+            triangle(finish, start, start+i, start+i+1)
+        }
+    }
+
+    private mutating func scaleMarks() {
+        let face = Self.dial + [0, 0, 0.0066]
+        // Same 270° sweep as RaceCockpitCamera. The quarter marks have
+        // broad shoulders and a pointed tip, distinct even without colour.
+        func radial(_ step: Float) -> SIMD2<Float> {
+            let a = (step-10) * (.pi * 0.075)
+            return [sin(a),cos(a)]
+        }
+        for i in 0...20 {
+            let axis = radial(Float(i)), side = SIMD2(axis.y, -axis.x)
+            let major = i.isMultiple(of: 5)
+            let edge = side * (major ? 2 : 1)
+            let base = axis * (major ? 25 : 28)
+            let tip = axis * 32
+            var shape = [base+edge, tip+edge, tip-edge, base-edge]
+            if major { shape.append(axis*22) }
+            decal(major ? .metal : .trim, at: face, shape)
+        }
+        // A thin arc breaks into five widening bars at the fast end.
+        // The gaps identify the last quarter even on a monochrome kit.
+        for i in 0..<20 {
+            let hot = i >= 15
+            let inner: Float = hot ? 34 - Float(i-15)*0.35 : 34.5
+            let from = Float(i) + (hot ? 0.12 : 0)
+            let to = Float(i+1) - (hot ? 0.12 : 0)
+            for half in 0..<2 {
+                let a = radial(half == 0 ? from : (from+to)*0.5)
+                let b = radial(half == 0 ? (from+to)*0.5 : to)
+                decal(.trim, at: face, [a*inner,b*inner,b*36.5,a*36.5])
+            }
+        }
+        // A winged diamond fills the gap below the needle's travel.
+        decal(.trim, at: face, [[0,-27],[4,-23],[0,-19],[-4,-23]])
+        decal(.metal, at: face, [[5,-24],[11,-24],[15,-21],[7,-21]])
+        decal(.metal, at: face, [[-11,-24],[-5,-24],[-7,-21],[-15,-21]])
+    }
+
+    private mutating func chargePanel() {
+        // One recessed backing for all six independently lit lenses.
+        // The bolt and dividers remain legible when the charge is empty.
+        let center = SIMD3<Float>(0.094, -0.134, -0.248)
+        plate(.rubber, [0.087,0.016,0.004], center, radius: 0.004, steps: 2)
+        let face = center + [0,0,0.0025]
+        decal(.trim, at: face, [[-37,0],[-32,0],[-29,6],[-34,6]])
+        decal(.trim, at: face, [[-36,-6],[-28.5,0],[-34,0]])
+        for i in 0..<5 {
+            let x = Float(i*12 - 18)
+            decal(.metal, at: face, [[x-0.7,-4],[x+0.7,-4],[x+0.7,4],[x-0.7,4]])
+        }
     }
 
     // The enamel roundel carries the same racing number as the side plaques.

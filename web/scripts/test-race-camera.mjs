@@ -52,6 +52,43 @@ function readNumber(scene, number) {
   }).join('');
 }
 
+// Trace the front surfaces of the packed panel, including negative space.
+// The needle rests at twelve o'clock and stops short of the outer scale.
+function checkInstruments(scene, id) {
+  scene.updateMatrixWorld(true);
+  const ray = new Raycaster();
+  const finish = (x,y) => {
+    const point = new Vector3(x/1000, y/1000, -.224);
+    ray.set(scene.children[0].localToWorld(point), new Vector3(0,0,-1));
+    const [hit] = ray.intersectObject(scene);
+    assert.ok(hit, id+' missing instrument face');
+    return hit.object.material;
+  };
+  const mark = (step,r) => {
+    const a = (step-10)*Math.PI*.075;
+    return finish(-102+r*Math.sin(a), -130+r*Math.cos(a));
+  };
+  for (let i=0; i<=20; i++) {
+    if (i%5 === 0) {
+      assert.equal(mark(i,30).color.getHex(), 0xd2e0ea, id+' main tick '+i);
+    } else {
+      assert.equal(mark(i,30).name, 'CockpitTrim', id+' tick '+i);
+      assert.equal(mark(i,26).color.getHex(), 0x18243d, id+' short tick '+i);
+    }
+    if (i<20) assert.equal(mark(i+.4,35.5).name, 'CockpitTrim', id+' arc '+i);
+    if (i>0 && i<20) {
+      assert.equal(mark(i,35.5).color.getHex() === 0x18243d, i>=16, id+' arc gap '+i);
+    }
+  }
+  assert.equal(finish(-102,-153).name, 'CockpitTrim', id+' dial emblem');
+  assert.equal(finish(61,-131).name, 'CockpitTrim', id+' turbo symbol');
+  for (let i=0; i<5; i++) {
+    const x = 76+i*12;
+    assert.equal(finish(x,-134).color.getHex(), 0xd2e0ea, id+' divider '+i);
+    assert.equal(finish(x+1.5,-134).color.getHex(), 0x18243d, id+' socket '+i);
+  }
+}
+
 function checkChargeRow(scene, id) {
   const model = scene.clone(true);
   const original = cockpitParts(scene), batched = cockpitParts(model, undefined, true);
@@ -191,6 +228,7 @@ for (const [index, {id}] of engine.catalog.drivers.entries()) {
   const triangles = [...paint.keys()].reduce((sum, mesh) => sum + mesh.geometry.index.count/3, 0);
   assert.ok(paint.size <= 16 && triangles < 5600 && bytes.length < 45000, id + ' cockpit budget');
   assert.equal(readNumber(scene, index+1), digits[index], id);
+  checkInstruments(scene, id);
   const top = new Raycaster(scene.children[0].localToWorld(new Vector3(.105, 0, -.28)), new Vector3(0,-1,0));
   const [dash] = top.intersectObject(scene);
   // A pink landmark in Safari's kitchen capture, above Lola's blue bonnet.
