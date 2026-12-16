@@ -386,6 +386,10 @@ Object.assign(views, {
   branches: {track:garden, eye:[27.6,7.5,-8.5], target:[21.2,6.5,-12.48], fov:35},
   lisiere: {track:garden, eye:[34,12.4,-18], target:[29.4,7.05,-34.2], fov:52},
   poudreuse: {track:garden, eye:[16,4,-2], target:[19,.7,-8.9], fov:43},
+  chaussonsMenthe: {track:room,eye:[8.3,.51,-3.52],target:[7.7,.22,-4.84],fov:34},
+  chaussonsLilas: {track:room,eye:[15.91,.65,-16.74],target:[16.2,.21,-17.92],fov:34},
+  express: {track:room,eye:[15.58,4.35,-18.83],target:[13.43,3.72,-21.97],fov:36},
+  caboteur: {track:room,eye:[13.85,4.71,-19.64],target:[13,3.73,-21.96],fov:45},
   jupon: {track:room,eye:[7.46,.78,-2.89],target:[7.7,.72,-4.8],fov:33},
   marguerite: {track:room,eye:[6.15,2.39,-2.74],target:[7.7,1.63,-4.9],fov:31},
   couettes: {track:room,eye:[16.03,1.94,-16.38],target:[16.2,1.64,-18],fov:42},
@@ -400,6 +404,8 @@ Object.assign(views, {
   ourson: {track:room,eye:[12.49,3.91,-19.69],target:[12.55,3.91,-21.92],fov:32},
   poupee: {track:room, eye:[9.19,1.12,-1.28], target:[7.7,1.02,-4.9], fov:37},
   soeur: {track:room, eye:[18.09,3.12,-15.32], target:[16.2,1.02,-18], fov:39},
+  vapeur: {track:room,eye:[14.71,4.71,-20.86],target:[14.16,4.14,-21.93],fov:39},
+  panache: {track:room,eye:[13.83,4.93,-23.05],target:[14.16,4.14,-21.93],fov:41},
   locomotive: {track:room, eye:[15,4.06,-18.82], target:[13.67,3.42,-21.95], fov:30}
 });
 // Use the same lighting and model installer for inspecting the far side and

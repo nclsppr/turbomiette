@@ -132,6 +132,9 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     const x = event.detail ? (event.clientX - bounds.left) / bounds.width : .5;
     const y = event.detail ? (event.clientY - bounds.top) / bounds.height : .5;
     const enlarged = zoom.getAttribute('aria-pressed') !== 'true';
+    // Touch and assistive activation can leave focus on Close. Keep
+    // keyboard and controller panning on the map, at the point tapped.
+    if (enlarged) zoom.focus({preventScroll:true});
     zoom.setAttribute('aria-pressed', String(enlarged));
     body.scrollLeft = x * map.clientWidth - body.clientWidth / 2;
     body.scrollTop = y * map.clientHeight - body.clientHeight / 2;

@@ -33,12 +33,12 @@
     "triangles": 14211
   },
   "bedroom-details.glb": {
-    "web": "c66a611f6e328af976112a78d07c4a877b19091a529b95822a3010004c6fd25c",
-    "apple": "2ba29541e38eed897ed5cd134191174ef9c43bddb7f3946936e8f8e949d0677b",
+    "web": "28f35a08ffd3498695163e29a9aeaf46f20096ac82b7342b6fb8b449994447df",
+    "apple": "779e1aad3ddc5805bec0d797ccea7f742ba9a0be6db7dde188d631b079620f53",
     "pivots": [
       "Body"
     ],
-    "triangles": 23075
+    "triangles": 23275
   },
   "bedroom-walls.glb": {
     "web": "be3cde3762307b3c2684f6a08f29382d621d8a4c437d2eb71206f613e9cd27e8",
@@ -194,12 +194,12 @@
     "triangles": 17970
   },
   "nursery.glb": {
-    "web": "d8a366221a002fbbfa66e846d725b4b49194e3de7806630d803087b8da2008e9",
-    "apple": "b0f8b42c317257689b32e7c484b43e5dd4f37a043b2074a239749a028994ec1a",
+    "web": "1c116e54ffdb448b9168097fddd3f7c30b594f0bf0a42de0bbb7fe13a6e2db45",
+    "apple": "a0c21aad99956acdb17a416cd407cb723e121e393146ddad9e23d8be00f2904b",
     "pivots": [
       "Body"
     ],
-    "triangles": 22734
+    "triangles": 23926
   },
   "papi.glb": {
     "web": "d3899f3c05cef0863757ce0e3fc9a28d34b57d42e5f4b852f9cf1eca10b13e69",
