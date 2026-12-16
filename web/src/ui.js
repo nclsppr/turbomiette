@@ -973,6 +973,14 @@ duel.addEventListener('change',()=>{
   updateDuel();
   // Keep the reason for a disabled start beside the focused checkbox.
   if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+  else if (duel.checked) requestAnimationFrame(()=>{
+    // Let the translated instructions settle. Reveal Start as far as the
+    // focused option allows, even with larger text or expanded settings.
+    if (!duel.checked || !duelSize.hidden || garage.hidden) return;
+    const room=byId('duel-option').getBoundingClientRect().top-8;
+    const overflow=byId('go').getBoundingClientRect().bottom+8-innerHeight;
+    if (room>0 && overflow>0) scrollBy(0,Math.min(room,overflow));
+  });
 });
 secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});
 for (const id of ['controls-1','controls-2']) {

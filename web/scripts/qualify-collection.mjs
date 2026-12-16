@@ -134,6 +134,36 @@ try {
         });
     }),'Track name hidden or illustration obscured at '+JSON.stringify(page.viewportSize()));
   }
+  // Measure directly after enabling the second seat, before any selector
+  // or button interaction could bring the rest of the form into view.
+  async function checkDuelStart(lang) {
+    const duel=page.locator('#duel');
+    for (const [width,height] of [[1280,720],[1024,768],[844,390]]) {
+      await page.setViewportSize({width,height});
+      const largeText=height===390 && await page.addStyleTag({content:'#garage #duel-help {font-size:26px}'});
+      await page.evaluate(()=>scrollTo(0,0));
+      await duel.press('Space');
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+      assert.ok(await duel.evaluate((input,large)=>{
+        const box=selector=>document.querySelector(selector).getBoundingClientRect();
+        const option=box('#duel-option'), start=box('#go');
+        if (!input.checked || input!==document.activeElement || option.top<7 || option.bottom>innerHeight) return false;
+        // On a short phone the enlarged instructions take another screen.
+        if (large) return option.top<=9 && start.bottom>innerHeight;
+        return ['#second-driver','#controls-1','#controls-2','#go:enabled'].every(selector=>{
+          const field=box(selector);
+          return field.height>0 && field.top>=option.bottom && field.bottom+7<=innerHeight;
+        });
+      },!!largeText),'Duel option, controls or Start out of view at '+width+' in '+lang);
+      if (largeText) {
+        for (let i=0;i<12 && !await page.locator('#go:focus').count();i++) await page.keyboard.press('Tab');
+        assert.ok(await page.locator('#go').evaluate(button=>button===document.activeElement &&
+          button.getBoundingClientRect().bottom+6<=innerHeight),'Tab to Start with enlarged instructions in '+lang);
+        await largeText.evaluate(el=>el.remove());
+      }
+      await duel.uncheck();
+    }
+  }
   // Rotate after choosing two players. The size hint belongs beside
   // the checkbox, and the second driver's car must stay clear of the badge.
   async function checkPhoneDuel(lang) {
@@ -916,6 +946,7 @@ try {
     }
     await page.keyboard.press('Escape');
     await landscapeZoom.evaluate(el=>el.remove());
+    await checkDuelStart(lang);
     await checkPhoneDuel(lang);
     // The last Outdoor Cup title wraps in English and stretches the setup
     // panel. Keep the Start button's focus ring inside the short viewport.
