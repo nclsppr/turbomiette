@@ -8,7 +8,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | --- | ---: | --- |
 | Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Détails du coussin, des livres, des cubes et de l'armoire. |
-| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio, lampe articulée et outils sur l'établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
+| Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau, bateau en papier, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
@@ -1424,6 +1424,22 @@ STUDIO_WIDTH=950 node scripts/studio3d/inspect.mjs express vapeur panache chauss
 Sur 19 200 pas simulés avec Baron en forêt et au jardin, y compris Le grand détour et Étoile polaire, les calculs de distance aux plans passent de 3 760 078 à 2 186 097. Les 223 970 poses envoyées conservent les mêmes valeurs et le même ordre. L’essai local alterne les deux caméras tous les 120 pas à 60 Hz dans les deux profils de qualité, en portrait et en paysage. La cadence sur appareil reste à mesurer.
 
 **Consulter les neuf cartes.** Dans le [garage Web](../web/src/studio.css), la carte entière tient sous son titre même lorsque le texte prend deux lignes. Après un zoom tactile ou assisté, [la carte reçoit le focus](../web/src/ui.js) pour que la première direction à la manette ou au clavier la déplace. Le [scénario de collection](../web/scripts/qualify-collection.mjs) reproduit une activation qui laissait le focus sur la fermeture. Contrôle local du cadrage sur les neuf tracés en sept formats, en français et en anglais, avec titres ordinaires et doublés, sous Chromium et WebKit Linux. Les vérifications sur Safari, manette physique et Apple TV restent distinctes.
+
+## Boucan au garage · le chat du transistor
+
+Sur l’[établi](../scripts/studio3d/garage.py), un chaton roux serre la poignée du transistor entre ses pattes. Son casque reprend le vert de la lampe et l’éclair du haut-parleur. Un décalage de 32 mm vers l’antenne laisse voir le museau sous l’abat-jour. Le personnage est solidaire du poste. Le plan mural, les portes et les surfaces de course gardent leurs coordonnées.
+
+L’atelier passe de 23 837 à 23 763 triangles sur 24 000. Les ressorts gardent onze tours et les plaques encastrées perdent leur dos invisible. La lumière du garage a été recalculée. Le circuit Web pèse 3 855 686 octets sur 4 Mio. Les 23 cadrages fixes comparés à `2f5ee14` en WebGL 2 logiciel gardent la même image et le même nombre d’appels de rendu. Les vues suivantes permettent d’inspecter le changement sur l’établi.
+
+```sh
+STUDIO_WIDTH=1152 node scripts/studio3d/inspect.mjs ondes chatRadio casque garage
+```
+
+Deux exports Blender indépendants donnent des fichiers identiques pour chaque format. glTF Validator et OpenUSD ont validé les deux modèles. Les [sondes géométriques](../web/scripts/check-model-uv.mjs) échouent sur l’ancien transistor. Elles vérifient la position du museau, des pattes, des yeux, des oreilles et des écouteurs, ainsi que le jour sous l’arceau. Elles ont aussi été rejouées localement sur les triangles du USDZ.
+
+**Chargement des huit équipages.** Pendant la [préparation des peintures Web](../web/src/studio-models.js), les pièces qui partagent un même index ne le parcourent qu’une fois pour compter les sommets. La numérotation de chaque pièce permet de réutiliser la table de correspondance sans la remettre à zéro. Le [test d’assemblage](../web/scripts/test-bake-paint.mjs) combine des pièces en miroir et une pièce sans index. Sur les huit équipages Studio en course légère, les lectures d’indices passent de 1 644 750 à 1 446 426. Les tampons des 48 assemblages comparés localement restent identiques octet par octet. La cadence sur appareil reste à mesurer.
+
+**Pause Web et texte agrandi.** Les trois actions suivent la taille du texte et passent sur plusieurs lignes au besoin. Les réglages et le guidage défilent séparément des boutons. Le [test de commandes](../web/scripts/qualify-input.mjs) vérifie les zones tactiles et le texte à 200 % à 320 × 480 et 500 × 320. Contrôle local sur quatorze formats en français et en anglais, à 100 et 200 %, sous Chromium et WebKit Linux. Safari et les appareils Apple restent à vérifier.
 
 ## Reproduire les exports
 

@@ -288,8 +288,13 @@ for (const studio of [false,true]) {
   const mirror=new T.Mesh(panel,red);
   mirror.scale.x=-1;
   const inset=panel.clone().setIndex([1,2,3]).toNonIndexed();
+  const index=panel.index, probe=Object.create(index);
+  let reads=0;
+  probe.getX=i=>{ reads++; return index.getX(i); };
+  panel.setIndex(probe);
   group.add(mirror,new T.Mesh(inset,blue),new T.Mesh(panel,red));
   const [{geometry}]=bakePaint(group,true);
+  assert.equal(reads,3*index.count,'size the shared index once, then paint each instance');
   const {position,normal,color}=geometry.attributes;
   for (const attribute of [position,normal,color]) {
     assert.equal(attribute.count,11);

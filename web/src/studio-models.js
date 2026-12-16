@@ -401,18 +401,27 @@ function paintBuffers(nodes) {
     indexCount+=g.index?.count ?? g.attributes.position.count;
     capacity=Math.max(capacity,g.attributes.position.count);
   }
-  // Reuse the same table for every part, then again for reindexing.
-  const remap=new Int32Array(capacity);
+  // Repeated parts share a source index, even when their winding or
+  // paint differs. Count it once per batch. Negative marks distinguish
+  // sources without clearing the table and precede every output vertex.
+  const remap=new Int32Array(capacity), counts=new Map();
   for (const {geometry:g} of nodes) {
-    if (!g.index) {
+    const {index}=g;
+    if (!index) {
       vertices+=g.attributes.position.count;
       continue;
     }
-    remap.fill(0,0,g.attributes.position.count);
-    for (let j=0;j<g.index.count;j++) {
-      const i=g.index.getX(j);
-      if (!remap[i]) { remap[i]=1; vertices++; }
+    let count=counts.get(index);
+    if (count===undefined) {
+      const mark=-(counts.size+1);
+      count=0;
+      for (let j=0;j<index.count;j++) {
+        const i=index.getX(j);
+        if (remap[i]!==mark) { remap[i]=mark; count++; }
+      }
+      counts.set(index,count);
     }
+    vertices+=count;
   }
   // As in Three's setIndex, 0xffff is reserved for primitive restart.
   const Index=vertices<=65535 ? Uint16Array : Uint32Array;
@@ -453,7 +462,9 @@ function paintGeometry(root,nodes,inverse,cache) {
   for(const node of nodes) {
     const {geometry:g,material:m}=node;
     const power=lensGlow && m.emissive && m.emissiveIntensity;
-    remap.fill(-1,0,g.attributes.position.count);
+    // Every referenced slot holds a negative mark or an output vertex.
+    // Only this part can have written a value at or above its first vertex.
+    const first=vertex;
     // Direct children are already in paint space. A round trip through
     // world space introduces axle-dependent rounding at zero, even for
     // identical inserts, breaking byte-for-byte reuse of the wheel paint.
@@ -465,7 +476,7 @@ function paintGeometry(root,nodes,inverse,cache) {
     for(let j=0;j<count;j++) {
       const k=reverse ? Math.floor(j/3)*3+2-(j%3) : j;
       const i=g.index?g.index.getX(k):k;
-      if(remap[i]===-1) {
+      if(!g.index || remap[i]<first) {
         remap[i]=vertex;
         v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(transform);
         position.setXYZ(vertex,v.x,v.y,v.z);

@@ -129,6 +129,23 @@ try {
   const frozen=await page.locator('#hud-time').textContent();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#hud-time').textContent(),frozen);
+  // Enlarged text used to push the camera and garage actions off the right edge.
+  const largeText=await page.addStyleTag({content:'html {font-size:32px}'});
+  for (const size of [{width:320,height:480},{width:500,height:320}]) {
+    await page.setViewportSize(size);
+    assert.ok(await page.locator('#panel').evaluate(panel=>{
+      const actions=panel.querySelectorAll('#panel-actions button');
+      return actions.length===3 && panel.scrollWidth<=panel.clientWidth &&
+        panel.querySelector('#panel-body').clientHeight>=44 && [...actions].every(button=>{
+          const box=button.getBoundingClientRect();
+          return parseFloat(getComputedStyle(button).fontSize)>=32 && box.height>=44 &&
+            button.scrollWidth<=button.clientWidth && button.contains(document.elementFromPoint(
+              box.left+box.width/2,box.top+box.height/2));
+        });
+    }),'three readable, reachable pause actions at 200% on '+size.width+'px');
+  }
+  await largeText.evaluate(style=>style.remove());
+  await page.setViewportSize(viewport);
   await page.locator('#panel .race-settings summary').click();
   await page.getByRole('checkbox',{name:'Solo · direction à droite'}).check();
   await page.getByRole('button',{name:'Reprendre'}).click();
