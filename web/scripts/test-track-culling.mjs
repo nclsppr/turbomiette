@@ -807,9 +807,17 @@ console.log('Two winter tracks, portrait and landscape, complete and packed snow
 // different ground position. Frame the entire field to keep instance order.
 for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   const root=new T.Group(), step=sceneryMotion(root,id,false);
-  const [field]=root.children, buffer=field.instanceMatrix ?? field.geometry.attributes.snowPose;
-  const stride=buffer.itemSize, matrix=new T.Matrix4();
-  const scale=(array,i)=>stride===4 ? array[4*i+3] : matrix.fromArray(array,16*i).getMaxScaleOnAxis();
+  const [field]=root.children, {snowPose,poseOrigin}=field.geometry.attributes;
+  const buffer=snowPose ?? poseOrigin.data;
+  const stride=buffer.stride ?? buffer.itemSize;
+  assert.equal(stride,id==='forest-picnic'?12:4);
+  assert.equal(buffer.array.byteLength,budget*stride*4);
+  assert.equal(field.instanceMatrix,undefined,'no secondary upload of full matrices');
+  function scale(array,i) {
+    if(snowPose)return array[4*i+3];
+    const length=j=>Math.hypot(array[j],array[j+1],array[j+2]);
+    return Math.max(length(12*i),length(12*i+3),length(12*i+6));
+  }
   const camera=new T.OrthographicCamera(-40,40,32,-32,.1,80);
   const tilt=Math.PI/12;
   camera.position.set(14,24,-11+24*Math.tan(tilt));
@@ -818,7 +826,7 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   step(.1,false,false);
   const original=buffer.array.slice();
   function driver(i,playerIndex,offset=0) {
-    const start=stride*(i+1)-4;
+    const start=stride*i+(snowPose?0:poseOrigin.offset);
     const [x,y,z]=original.subarray(start,start+3);
     const height=.25, chassisLift=.08, rescueLift=.42;
     const north=-z+(y-height-chassisLift-rescueLift)*Math.tan(tilt)+offset/Math.cos(tilt);

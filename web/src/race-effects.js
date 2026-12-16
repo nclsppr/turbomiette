@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { chipGeometry, mixedGeometry } from './particle-geometry.js';
+import { chipGeometry, mixedGeometry, particleBatch, writePose } from './particle-geometry.js';
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
@@ -233,21 +233,18 @@ function grainGeometry(liquids) {
 function wheelDust(scene,state,light) {
   const capacity = light ? 20 : 60;
   const liquids = !light && (state.track==='breakfast' || state.track==='garage-workshop');
-  const mesh = new T.InstancedMesh(grainGeometry(liquids),
-    new T.MeshBasicMaterial({toneMapped:false}),capacity);
+  const geometry=grainGeometry(liquids);
+  const colors=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3);
+  geometry.setAttribute('color',colors);
+  const mesh=particleBatch(geometry,capacity,T.FrontSide);
   mesh.name = 'Tire debris'; mesh.frustumCulled = false; mesh.visible = false;
   // Positions are already in world space. Stream only the packed live
   // particles, keeping the same range object after the backend clears it.
   mesh.matrixAutoUpdate = false;
-  const matrices=mesh.instanceMatrix.setUsage(T.StreamDrawUsage);
-  // Compose into the packed draw buffer. Cache views once, so each visible
-  // particle needs neither a temporary copy of its 16 floats nor a new view.
-  const slots=Array.from({length:capacity},(_,i)=>
-    matrices.array.subarray(i*matrices.itemSize,(i+1)*matrices.itemSize));
+  const matrices=geometry.attributes.poseOrigin.data;
   const live={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
-  mesh.setColorAt(0,ground.tones[0]);
   // DynamicDrawUsage would upload the colours even on frames where only
   // positions change. These palette entries are shared and immutable.
   const tones=new Array(capacity);
@@ -424,12 +421,12 @@ function wheelDust(scene,state,light) {
       // packed draw index after skipping those gaps.
       if(tones[count]!==g.tone) {
         tones[count]=g.tone;
-        mesh.setColorAt(count,g.tone);
+        colors.setXYZ(count,g.tone.r,g.tone.g,g.tone.b);
         first=Math.min(first,count);
         last=count;
       }
-      matrix.elements=slots[count++];
       matrix.compose(position,g.power ? g.launch : rotation,scale);
+      writePose(matrices,count++,matrix);
     }
     mesh.count=count; mesh.visible=count>0;
     if(count) {
@@ -441,13 +438,13 @@ function wheelDust(scene,state,light) {
       }
       // Every live matrix was rewritten. Even if rendering skipped a frame,
       // the current prefix supersedes the previous one, including on shrink.
-      live.count=count*matrices.itemSize;
+      live.count=count*matrices.stride;
       matrices.updateRanges[0]=live;
       matrices.needsUpdate=true;
     }
     if(last>=0) {
       // Use a single RGB range, also covering any writes not yet rendered.
-      const colors=mesh.instanceColor, pending=colors.updateRanges[0];
+      const pending=colors.updateRanges[0];
       const start=first*3, end=(last+1)*3;
       if(pending) {
         const previousEnd=pending.start+pending.count;

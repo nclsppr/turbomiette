@@ -279,23 +279,23 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 .podium-prize img { display: block; width: 35px; height: 35px; object-fit: contain; }
 [data-medal$="-gold"] .podium-prize img { width: 58px; height: 58px; }
 .podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
-dialog[open]:has(.race-podium) {
+dialog[open]:has(.race-podium,.online-board) {
   display: flex;
   flex-direction: column;
 }
-dialog:has(.race-podium) #panel-body {
+dialog:has(.race-podium,.online-board) #panel-body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-dialog:has(.race-podium) #panel-title,
-dialog:has(.race-podium) #panel-actions {
+dialog:has(.race-podium,.online-board) #panel-title,
+dialog:has(.race-podium,.online-board) #panel-actions {
   flex-shrink: 0;
 }
 @media (max-height: 540px) {
-  dialog:has(.race-podium) { padding: 14px; max-height: 95svh; }
-  dialog:has(.race-podium) #panel-title { font-size: 26px; margin-bottom: 4px; }
-  dialog:has(.race-podium) #panel-actions { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+  dialog:has(.race-podium,.online-board) { padding: 14px; max-height: 95svh; }
+  dialog:has(.race-podium,.online-board) #panel-title { font-size: 26px; margin-bottom: 4px; }
+  dialog:has(.race-podium,.online-board) #panel-actions { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 }
 
 /* Small enamel number plates stay the same width during an overtake. */

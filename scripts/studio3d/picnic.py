@@ -48,7 +48,7 @@ for i in range(10):
 # Each upright is straight. Two rings suffice between the rims.
 for j in range(0,56,2):
     scene.cord(willow if j%6 else rush[1],
-               [list(outline(z,4))[j] for z in (7,219)],
+               [list(outline(z,3))[j] for z in (9,220)],
                (7,10),5,normal=list(outline(0,1))[j]-list(outline(0))[j])
 for z,r,mat in [(9,9,mahogany),(17,5,willow),(209,7,mahogany),(220,11,rush[2])]:
     scene.cord(mat,list(outline(z,3)),r,4 if r<8 else 5,closed=True)
@@ -260,24 +260,32 @@ for k in range(45):
     sections.append([bread(t) for t in angles(16)])
 scene.canopy(0xE89532,[[origin-direction*180]]+sections+[[origin+direction*180]])
 for mark in (-126,-63,0,63,126):
+    # Each split swells at the centre, then tapers back into the crust.
+    # Caps are buried. Keep the slant of the flour painted on the loaf.
     curve = []
+    transverse = (direction-across*.58).normalized()
     for i in range(-4,5):
         y = i*5.4
         x = mark+y*.58
         r = 37*(1-(abs(x)/180)**3)**.5
         h = (r*r-y*y)**.5*(.91-5.8/r)
-        curve.append(origin+direction*x+across*y+up*h)
-    scene.cord(0xFFE197,curve,(6,3.4),7,direction)
+        center = origin+direction*x+across*y+up*h
+        swell = 1-(i/4)**2
+        curve.append(ring(center,up*(4.8*swell),transverse*(8*swell),6)
+                     if swell else [center-2*up])
+    scene.loft(0xFFE197,curve)
 
 # Vacuum flask, rolled stainless cup, gaskets, and enamel trim.
 base = (167,-37,145)
-scene.lathe(enamel,base,[(0,0),(40,0),(45,6),(46,12),(46,166),(45,172),
-                        (42,178),(36,181),(35,194),(0,194)],28,paint=[(3,4,4)])
-scene.lathe(wine,base,[(0,177),(39,178),(40,182),(40,187),(38,192),(0,193)],28)
-scene.lathe(silver,base,[(0,190),(39,190),(41,192),(41,232),(39,238),(35,241),
+# Stop below the cloth and inside the gasket. Neither end is exposed.
+scene.lathe(enamel,base,[(46,12),(46,166),(45,172),
+                        (42,178),(36,181)],28,paint=[(0,1,4)])
+scene.lathe(wine,base,[(39,178),(40,182),(40,187),(38,192)],28)
+scene.lathe(silver,base,[(37,190),(39,190),(41,192),(41,232),(39,238),(35,241),
                         (30,242),(27,240),(0,240)],28)
 for r,z,mat in [(46,57,brass),(46,68,brass),(46,161,brass),(41,197,mahogany)]:
-    scene.cord(mat,ring(Vector(base)+Z*z,X*r,Y*r,24),1.6,5,closed=True)
+    # Match the 28 facets of the flask and omit the buried arc of each bead.
+    scene.lathe(mat,base,[(r-1,z-2),(r+1.6,z),(r-1,z+2)],28)
 
 
 def daisy(point, length, width, petal_height, center_height):
@@ -310,6 +318,8 @@ patch(cap,teal,ellipse(0,0,28,28,count=28),240.5)
 daisy(cap,10,6,241.1,242)
 
 runpy.run_path(str(Path(__file__).with_name("squirrel.py")))["stitch"](scene, kit)
+
+runpy.run_path(str(Path(__file__).with_name("blue_tit.py")))["perch"](scene, kit)
 
 # Keep the hamper, including the raised patches, inside the original Core box.
 # One game unit is 1.25 mm in this set.

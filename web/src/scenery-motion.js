@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { attribute, positionLocal } from 'three/tsl';
-import { flakeGeometry } from './particle-geometry.js';
+import { flakeGeometry, particleBatch, writePose } from './particle-geometry.js';
 
 // Rigid pivots are authored in the Blender sets. Three and RealityKit both
 // interpret them in Y-up local space. The bearings follow the two tilted pins.
@@ -83,9 +83,9 @@ function makeWeather(track,winter) {
   const capacity=winter ? flakes.length : 24;
   const options={vertexColors:true,side:T.DoubleSide,toneMapped:false};
   const field=winter ? snowField(capacity,options)
-    : new T.InstancedMesh(leafGeometry(),new T.MeshBasicMaterial(options),capacity);
+    : particleBatch(leafGeometry(),capacity,T.DoubleSide);
   field.name=winter?'Garden snowfall':'Forest leaves';
-  const buffer=(winter ? field.geometry.attributes.snowPose : field.instanceMatrix).setUsage(T.StreamDrawUsage);
+  const buffer=winter ? field.geometry.attributes.snowPose.setUsage(T.StreamDrawUsage) : field.geometry.attributes.poseOrigin.data;
   field.frustumCulled=false;
   field.visible=false;
   track.add(field);
@@ -169,14 +169,14 @@ function makeWeather(track,winter) {
         const phase=2.4*i;
         spin.set(4*t+phase,.45*sin(2*t+phase),.34*cos(3*t+phase),'YZX');
         matrix.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(point);
-        field.setMatrixAt(count,matrix);
+        writePose(buffer,count,matrix);
       }
       count++;
     }
     field.visible=count>0;
     field.count=count;
     if(!count) return;
-    range.count=count*buffer.itemSize;
+    range.count=count*(buffer.stride ?? buffer.itemSize);
     buffer.updateRanges[0]=range;
     buffer.needsUpdate=true;
   };

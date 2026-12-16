@@ -413,11 +413,16 @@ motion(.1,false,false,[8,.34,-4]);
 assert.deepEqual(poses.array,initial,'all scales recover when motion resumes');
 for(const [id,budget] of [['forest-picnic',12],['christmas-garden',96]]) {
   const scene=new T.Group(), update=sceneryMotion(scene,id,true);
-  const [field]=scene.children, matrix=new T.Matrix4();
+  const [field]=scene.children;
   const leaves=id==='forest-picnic';
-  const buffer=leaves ? field.instanceMatrix : field.geometry.attributes.snowPose;
+  const {poseOrigin,snowPose}=field.geometry.attributes;
+  const buffer=leaves ? poseOrigin.data : snowPose;
+  function checkFade(i) {
+    assert(buffer.array.subarray(i*12,i*12+9).every(n=>n===0),'all three leaf axes must vanish');
+  }
   assert.equal(scene.children.length,1);
-  assert(buffer.isInstancedBufferAttribute && !field.visible && !field.castShadow);
+  assert(leaves ? buffer.isInstancedInterleavedBuffer : buffer.isInstancedBufferAttribute);
+  assert(!field.visible && !field.castShadow);
   update(.1,false,true);
   assert(field.visible && field.count===budget);
   const pose=buffer.array.slice(), revision=buffer.version;
@@ -425,31 +430,26 @@ for(const [id,budget] of [['forest-picnic',12],['christmas-garden',96]]) {
   assert.equal(buffer.version,revision);
   update(.1,false,true);
   if(leaves) {
-    field.getMatrixAt(0,matrix);
-    assert(matrix.elements[12]>pose[12],'wind moves leaves east');
-    assert.notEqual(matrix.elements[1],pose[1],'the leaf turns in flight');
+    assert(poseOrigin.getX(0)>pose[9],'wind moves leaves east');
+    assert.notEqual(buffer.array[1],pose[1],'the leaf turns in flight');
   } else assert(buffer.getY(0)<pose[1],'snow falls');
   update(0,true,true);
   assert(!field.visible);
-  const origin=leaves ? 12 : 0;
+  const origin=leaves ? 9 : 0;
   update(.1,false,true,pose.subarray(origin,origin+3));
   if(leaves) {
-    field.getMatrixAt(0,matrix);
-    assert.equal(matrix.getMaxScaleOnAxis(),0,'no leaves on the windshield');
+    checkFade(0); // No leaves on the windshield.
     const camera=new T.OrthographicCamera(-16,16,13,-13,.1,80);
     camera.position.set(14,9,-11+9*Math.tan(Math.PI/12));
     camera.lookAt(14,0,-11);
     camera.updateMatrixWorld();
     // Put both drivers below the first two leaves, including projection
     // of the leaves' height into the tilted overhead view.
-    const players=[0,1].map(i=>({playerIndex:i,x:100*pose[16*i+12],height:0,
-      y:100*(-pose[16*i+14]+Math.tan(Math.PI/12)*pose[16*i+13])}));
+    const players=[0,1].map(i=>({playerIndex:i,x:100*pose[12*i+9],height:0,
+      y:100*(-pose[12*i+11]+Math.tan(Math.PI/12)*pose[12*i+10])}));
     update(.1,true,true);
     update(.1,false,true,null,camera,players);
-    for(const i of [0,1]) {
-      field.getMatrixAt(i,matrix);
-      assert.equal(matrix.getMaxScaleOnAxis(),0,'clear both projected cars');
-    }
+    for(const i of [0,1])checkFade(i); // Clear both projected cars.
   } else assert.equal(buffer.getW(0),0,'no snow on the windshield');
 }
 const dry=new T.Group();

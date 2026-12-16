@@ -287,6 +287,26 @@ function checkLadybirdHome(scene) {
   }
 }
 
+// Look towards the bird from the far corner of the hamper. Undo the
+// fitted width and depth of the basket so the probes read in workshop mm.
+function checkBlueTit(scene) {
+  const forward=new T.Vector3(.8*1.011,0,-.6*.957);
+  const ray=new T.Raycaster();
+  function relief(x,h) {
+    const point=new T.Vector3((205-.6*x)*1.011,228+h-.89,-(141+.8*x)*.957);
+    ray.set(point.addScaledVector(forward,90).multiplyScalar(.001),forward.clone().normalize().negate());
+    return 90-ray.intersectObject(scene,true)[0]?.distance*1000/forward.length();
+  }
+  assert.ok(relief(0,85)>55 && relief(0,89)>47,'two sides of the beak');
+  assert.ok(relief(6,45)>66 && relief(6,24)<32,'cherry above the breast');
+  assert.ok(relief(6,62)>54 && relief(-10,66)>54,'stem and leaf');
+  for(const s of [-1,1]) {
+    assert.ok(relief(s*20,91)>41 && relief(s*20,108)<32,'eye below the blue crown');
+    assert.ok(relief(s*32,48)>6,'folded wing');
+    assert.ok(relief(s*14,3)>20,'foot on the rim');
+  }
+}
+
 function checkOutdoorMiniature(scene,id) {
   if (!['fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;
   const basket=id==='picnic.glb';
@@ -341,6 +361,7 @@ function checkOutdoorMiniature(scene,id) {
                       : new T.Box3(new T.Vector3(-92,-.05,-96),new T.Vector3(105,175,75));
   assert.ok(extent.containsBox(bounds),id+' scenery limits');
   if (basket) {
+    checkBlueTit(scene);
     // The original handle also reaches this height, but is centred on x=0.
     const ears=points.filter(p=>p.x< -80 && p.y>417 && p.z>60);
     assert.ok(ears.some(p=>p.x< -185) && ears.some(p=>p.x> -115),id+' both ear tufts');

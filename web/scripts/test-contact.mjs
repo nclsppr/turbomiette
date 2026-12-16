@@ -166,7 +166,18 @@ state.phase='racing';
 const update=raceEffects(scene,state,false);
 const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduced,low);
 const dust=scene.getObjectByName('Tire debris');
-const tone=i=>{const c=new Color();dust.getColorAt(i,c);return c.getHex()};
+const tone=i=>new Color().fromBufferAttribute(dust.geometry.attributes.color,i).getHex();
+const originAt=(mesh,i)=>new Vector3().fromBufferAttribute(mesh.geometry.attributes.poseOrigin,i);
+// Reconstruct the four columns read by the vertex shader, including the
+// fixed affine row. Tests below inspect orientation, stretch and volume.
+function debrisPose(mesh,i,matrix) {
+  const {poseX:x,poseY:y,poseZ:z,poseOrigin:p}=mesh.geometry.attributes;
+  return matrix.set(
+    x.getX(i),y.getX(i),z.getX(i),p.getX(i),
+    x.getY(i),y.getY(i),z.getY(i),p.getY(i),
+    x.getZ(i),y.getZ(i),z.getZ(i),p.getZ(i),
+    0,0,0,1);
+}
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
   chassisBank:undefined,chassisLift:undefined});
@@ -179,18 +190,22 @@ const first=tone(0);
 assert([0xf6faff,0xbedaff].includes(first));
 // Three uploads dynamic attributes on every draw regardless of version.
 // Keep a copy of what a backend consuming only the dirty range would see.
-const matrices=dust.instanceMatrix;
+const matrices=dust.geometry.attributes.poseOrigin.data;
+assert(matrices.isInstancedInterleavedBuffer && dust.material.positionNode);
+assert.equal(matrices.stride,12);
+assert.equal(matrices.array.byteLength,60*48);
+assert.equal(dust.instanceMatrix,undefined);
 let poseVersion=matrices.version;
 assert.notEqual(matrices.usage,DynamicDrawUsage);
-assert.deepEqual(matrices.updateRanges,[{start:0,count:4*16}]);
+assert.deepEqual(matrices.updateRanges,[{start:0,count:4*12}]);
 matrices.clearUpdateRanges();
-const rgb=dust.instanceColor, uploaded=rgb.array.slice();
+const rgb=dust.geometry.attributes.color, uploaded=rgb.array.slice();
 assert.notEqual(rgb.usage,DynamicDrawUsage);
 rgb.clearUpdateRanges();
-const still=rgb.version, moving=dust.instanceMatrix.version;
+const still=rgb.version, moving=matrices.version;
 draw(.001);
 assert.equal(rgb.version,still);
-assert.equal(dust.instanceMatrix.version,moving+1);
+assert.equal(matrices.version,moving+1);
 assert.equal(rgb.updateRanges.length,0);
 p.surface='ice';
 draw(.05);
@@ -205,16 +220,16 @@ draw();
 state.paused=false;
 assert.deepEqual(matrices.array,before);
 assert.equal(matrices.version,version);
-assert.deepEqual(matrices.updateRanges,[{start:0,count:5*16}]);
+assert.deepEqual(matrices.updateRanges,[{start:0,count:5*12}]);
 p.boosting=true;
 p.drift=.8;
 for(let i=0;i<120;i++) {
   draw(1/60,false,i>=60);
   assert(dust.count>0 && dust.count<=(i>=60?20:60));
-  assert(dust.instanceMatrix.array.every(Number.isFinite));
+  assert(matrices.array.every(Number.isFinite));
   // Defer some draws across pool wraparound, expiry and the switch to low.
   assert(rgb.updateRanges.length<=1);
-  assert.deepEqual(matrices.updateRanges,[{start:0,count:16*dust.count}]);
+  assert.deepEqual(matrices.updateRanges,[{start:0,count:12*dust.count}]);
   if(i%5===4) {
     assert(matrices.version>poseVersion);
     poseVersion=matrices.version;
@@ -252,7 +267,7 @@ for(const low of [false,true])for(const left of ['ice',null]) {
   assert.equal(dust.count,left ? 2*perWheel : perWheel);
   let rights=0;
   for(let i=0;i<dust.count;i++) {
-    const right=dust.instanceMatrix.array[16*i+14]>0;
+    const right=dust.geometry.attributes.poseOrigin.getZ(i)>0;
     if(right)rights++;
     assert((right ? [0xf6faff,0xbedaff] : [0xb8edff,0xeaffff]).includes(tone(i)));
   }
@@ -266,7 +281,7 @@ Object.assign(p,{x:0,y:0,height:0,heading:.48,pitch:.12,bank:.31,speed:220,drift
 alignVehicle(car,p);
 draw(1e-7);
 assert.equal(dust.count,2);
-const grains=[0,1].map(i=>new Vector3().fromArray(dust.instanceMatrix.array,16*i+12));
+const grains=[0,1].map(i=>originAt(dust,i));
 for (const side of [-1,1]) {
   const wheel=new Vector3(-.18,.026,side*.146).applyQuaternion(car.pose.quaternion);
   assert(grains.some(g=>g.distanceTo(wheel)<1e-5),'cross-slope launch at rear tire');
@@ -287,7 +302,7 @@ for(const chassisBank of [0,-.19]) {
   const offsets=[new Vector3(-.18,.026,-.146),new Vector3(-.32,.09,-.08)];
   assert.equal(debris.count,offsets.length);
   for(const [i,point] of offsets.entries()) {
-    const actual=new Vector3().fromArray(debris.instanceMatrix.array,16*i+12);
+    const actual=originAt(debris,i);
     assert(actual.distanceTo(point.applyEuler(pose).add(fan.position))<1e-5);
   }
 }
@@ -308,10 +323,10 @@ for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicor
     const trail=world.getObjectByName('Tire debris');
     assert.equal(trail.count,light?2:4);
     let raised=0;
-    const m=trail.instanceMatrix.array;
+    const {poseOrigin}=trail.geometry.attributes;
     for (let i=0;i<trail.count;i++) {
-      const height=m[16*i+13];
-      if (-m[16*i+14]<north) {
+      const height=poseOrigin.getY(i);
+      if (-poseOrigin.getZ(i)<north) {
         assert(height>.05 && height<.066,material+' launch above the raised edge');
         raised++;
       } else assert(Math.abs(height-.026)<1e-6,'other tire keeps its original height');
@@ -363,7 +378,8 @@ for (const [track,probes,inks] of [
   for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({track,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
-    const trail=world.getObjectByName('Tire debris'), m=trail.instanceMatrix.array;
+    const trail=world.getObjectByName('Tire debris');
+    const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
     let checked=0, takeoffs=0, previous;
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -386,10 +402,10 @@ for (const [track,probes,inks] of [
       }
       frame(race,{},1/hz,640,false,false,light);
       for (let i=0;i<trail.count;i++) {
-        trail.getColorAt(i,tint);
-        const j=16*i, bottom=m[j+13]-Math.hypot(m[j+1],m[j+5],m[j+9]);
+        tint.fromBufferAttribute(color,i);
+        const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
         if(ramps.length && [0xd89a54,0xffdaa1].includes(tint.getHex())) {
-          ray.ray.origin.set(m[j+12],4.2,m[j+14]);
+          ray.ray.origin.set(poseOrigin.getX(i),4.2,poseOrigin.getZ(i));
           ray.far=4.21;
           for(const [r,strips] of ramps.entries()) {
             const [hit]=ray.intersectObjects(strips,false);
@@ -401,7 +417,7 @@ for (const [track,probes,inks] of [
         }
         if (!inks.includes(tint.getHex())) continue;
         if (bottom>ceiling && checked>=10) continue;
-        ray.ray.origin.set(m[j+12],.12,m[j+14]);
+        ray.ray.origin.set(poseOrigin.getX(i),.12,poseOrigin.getZ(i));
         const [hit]=ray.intersectObjects(floor,false);
         if (!hit) continue;
         checked++;
@@ -719,14 +735,14 @@ for(const low of [false,true]) {
     assert.equal(trail.count,Math.min(capacity,(n+1)*stride));
     for(let slot=0;slot<trail.count;slot++) {
       const landing=n*stride===capacity && slot<stride ? n : Math.floor(slot/stride);
-      assert(Math.abs(trail.instanceMatrix.array[16*slot+12]-(landing-.18))<.04);
+      assert(Math.abs(trail.geometry.attributes.poseOrigin.getX(slot)-(landing-.18))<.04);
     }
   }
   step(sample,{},1,640,false,false,low);
   assert.equal(trail.count,0);
-  const v=trail.instanceMatrix.version;
+  const v=trail.geometry.attributes.poseOrigin.data.version;
   frame();
-  assert.equal(trail.instanceMatrix.version,v,'no matrix upload after expiry');
+  assert.equal(trail.geometry.attributes.poseOrigin.data.version,v,'no matrix upload after expiry');
 }
 
 // In the two rooms with puddles, rounding a drop should add no draw and
@@ -743,7 +759,16 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
     assert.equal(geometry.attributes.position.count,rounded ? 18 : 6);
     assert.equal(geometry.index.count/3,rounded ? 28 : 8);
     assert.deepEqual(geometry.drawRange,{start:0,count:24});
-    assert.deepEqual(Object.keys(geometry.attributes),['position']);
+    const {color,poseX,poseY,poseZ,poseOrigin}=geometry.attributes;
+    assert(color.isInstancedBufferAttribute);
+    assert.equal(poseOrigin.data.array.byteLength,(light?20:60)*48);
+    for(const [n,col] of [poseX,poseY,poseZ,poseOrigin].entries()){
+      assert.equal(col.data,poseOrigin.data);
+      assert.equal(col.offset,3*n);
+      assert.equal(col.itemSize,3);
+    }
+    assert.deepEqual(Object.keys(geometry.attributes).filter(k=>!geometry.attributes[k].isInterleavedBufferAttribute),
+      ['position','color']);
     for(let i=0;i<geometry.attributes.position.count;i++){
       const v=new Vector3().fromBufferAttribute(geometry.attributes.position,i);
       assert(Math.abs(v.length()-1)<1e-6);
@@ -808,7 +833,7 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
       assert.equal(drops.count,1);
       assert.deepEqual(drops.geometry.drawRange,light ? {start:0,count:24} : {start:24,count:60});
       const m=new Matrix4();
-      drops.getMatrixAt(0,m);
+      debrisPose(drops,0,m);
       const t=n/frames, size=new Vector3().setFromMatrixScale(m);
       const long=1+stretch*(1-2*t)**2;
       assert(Math.abs(size.x-size.z)<1e-7 && Math.abs(size.y/size.x-long**1.5)<1e-6);
@@ -843,10 +868,10 @@ function dryFlight(surface,life,heading,light,pitch=0) {
     assert.equal(trail.count,1);
     if(surface==='sand') {
       // The six vertices are the positive and negative axes of the grain.
-      const m=trail.instanceMatrix.array;
-      assert(m[13]>=Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9])),'sand below the floor');
+      const {poseX,poseY,poseZ,poseOrigin}=trail.geometry.attributes;
+      assert(poseOrigin.getY(0)>=Math.max(Math.abs(poseX.getY(0)),Math.abs(poseY.getY(0)),Math.abs(poseZ.getY(0))),'sand below the floor');
     }
-    poses[i]=new Vector3().fromArray(trail.instanceMatrix.array,12).applyAxisAngle(up,-heading);
+    poses[i]=originAt(trail,0).applyAxisAngle(up,-heading);
   }
   step(sample,{},duration/32,640,false,false,light);
   assert.equal(trail.count,0);
@@ -889,7 +914,7 @@ for(const heading of [-2.7,.4]) {
   const spin=2.399963, life=.49*(1+.12*Math.sin(spin));
   const expected=new Matrix4(), actual=new Matrix4(), rotation=new Matrix4();
   function check(i,angles) {
-    debris.getMatrixAt(i,actual);
+    debrisPose(debris,i,actual);
     rotation.extractRotation(actual);
     expected.makeRotationFromEuler(angles);
     assert(rotation.elements.every((v,j)=>Math.abs(v-expected.elements[j])<1e-6));
@@ -932,7 +957,7 @@ for(const heading of [-2.7,.4]) {
     const jet=new Vector3(-.32-.67*.08,.09,side*.08).applyQuaternion(car.pose.quaternion);
     jet.add(new Vector3(racer.x/100,racer.height,-racer.y/100));
     jet.y+=.022*4*(.08/.22)*(1-.08/.22);
-    assert(jet.distanceTo(new Vector3().fromArray(debris.instanceMatrix.array,i*16+12))<1e-6);
+    assert(jet.distanceTo(originAt(debris,i))<1e-6);
   }
 }
 
@@ -948,7 +973,7 @@ function emissionCounter() {
     step(sample,{},dt,640,false,false,low);
     assert(trail.count<=(low ? 20 : 60));
     let fresh=0;
-    for(let i=0;i<trail.count;i++)if(trail.instanceMatrix.array[16*i+12]>racer.x/100-.5)fresh++;
+    for(let i=0;i<trail.count;i++)if(trail.geometry.attributes.poseOrigin.getX(i)>racer.x/100-.5)fresh++;
     assert(fresh===0 || fresh===2);
     return fresh/2;
   };
@@ -989,8 +1014,8 @@ for(const drift of [0,.8]) {
       step(sample,{},.04,640,false,false,low);
       const grains=[];
       for(let i=0;i<debris.count;i++) {
-        const pose=debris.instanceMatrix.array.subarray(16*i,16*i+16);
-        const color=debris.instanceColor.array.subarray(3*i,3*i+3);
+        const pose=debrisPose(debris,i,new Matrix4()).elements;
+        const color=debris.geometry.attributes.color.array.subarray(3*i,3*i+3);
         grains.push([...pose,...color]);
       }
       return grains.sort((a,b)=>b[12]-a[12]);
