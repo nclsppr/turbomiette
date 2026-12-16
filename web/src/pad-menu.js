@@ -38,7 +38,7 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips)[tabindex="0"]';
+const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips)[tabindex="0"],#panel-body .online-board';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
@@ -95,7 +95,7 @@ export function createPadMenu(onArrow) {
     // Read tall sections in overlapping steps. The whole help dialog
     // scrolls, while results have a separate scroller above the actions.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
-      const body = root.dataset.kind==='help' ? root : element.parentElement;
+      const body = root.dataset.kind==='help' ? root : element.closest('#panel-body');
       const box = body.getBoundingClientRect(), section = element.getBoundingClientRect();
       // Leave space for the help focus ring, which sits outside the text.
       const inset = body===root ? 8 : 0;

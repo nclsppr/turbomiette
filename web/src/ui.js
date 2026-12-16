@@ -247,7 +247,7 @@ function chooseTrack(id) {
 function openBoard() {
   const difficulty=byId('difficulty');
   showPanel('records','Top 10 · '+byId('track-name').textContent,[
-    paragraph(difficulty.selectedOptions[0].textContent), boardView(trackID,difficulty.value,timeText,driverName)
+    boardView(trackID,difficulty.value,driverName,difficulty.selectedOptions[0].textContent)
   ],[['Retour au garage',closePanel]]);
 }
 byId('online-board').onclick=openBoard;
@@ -523,7 +523,7 @@ function finish(s) {
     }
     content.push(racePodium(s, circuit));
   }
-  if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,timeText,driverName)));
+  if (trial) content.push(trialResultView(s,timeText,()=>boardView(s.track,byId('difficulty').value,driverName)));
   if (trial && s.recordStatus) {
     const recordText = {
       saved: 'Nouveau record personnel enregistré.',

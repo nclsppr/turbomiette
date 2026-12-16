@@ -393,6 +393,37 @@ try {
   await pressPad(13);
   await padFocus('#difficulty');
   assert.ok(await page.locator('#difficulty').evaluate(el=>el.getBoundingClientRect().bottom+7<=innerHeight));
+  // A full Top 10 used to push the only focusable button below the fold.
+  // Keep this independent of the live ranking and its time of update.
+  await page.route('**/api/leaderboard?*',route=>{
+    const {track,difficulty,rules}=Object.fromEntries(new URL(route.request().url()).searchParams);
+    const entries=Array.from({length:10},(_,i)=>({alias:'Biscuit A000'+i,driver:'malia',timeMs:35210+i*500}));
+    return route.fulfill({json:{track,difficulty,rules:Number(rules),updatedAt:Date.now(),entries}});
+  },{times:1});
+  await page.locator('#online-board').focus();
+  await pressPad(0);
+  const board=page.getByRole('region',{name:'Classement en ligne'});
+  await board.locator('li').last().waitFor();
+  await padFocus('#panel-actions .primary');
+  const rowVisible=li=>li.evaluate(el=>{
+    const box=el.closest('#panel-body').getBoundingClientRect(), row=el.getBoundingClientRect();
+    return row.top>=box.top && row.bottom<=box.bottom && el.scrollWidth<=el.clientWidth;
+  });
+  assert.ok(await rowVisible(board.locator('li').first()) && await rowVisible(board.locator('li').last()));
+  assert.match(await board.locator('li').last().getAttribute('aria-label'),/Position 10, Biscuit A0009, Malia Doux, arrivé en 39,71 secondes/);
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await board.evaluate(el=>el===document.activeElement));
+  const boardZoom=await page.addStyleTag({content:'#panel-body {font-size:22px}'});
+  assert.ok(!await rowVisible(board.locator('li').last()));
+  for(let step=0;step<10 && !await rowVisible(board.locator('li').last());step++) await pressPad(13);
+  assert.ok(await rowVisible(board.locator('li').last()),'read the last rank with large text');
+  await pressPad(13);
+  await padFocus('#panel-actions .primary');
+  await pressPad(12);
+  assert.ok(await board.evaluate(el=>el===document.activeElement));
+  await pressPad(1);
+  await boardZoom.evaluate(el=>el.remove());
+  await padFocus('#online-board');
   await pressPad(1);
   assert.ok(await page.locator('#difficulty').isHidden());
   await padFocus('#race-options summary');

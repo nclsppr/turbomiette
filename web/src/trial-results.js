@@ -1,22 +1,39 @@
 import {publishTrial,readBoard,retryPending} from './online-records.js';
 import {trialGap} from './trial-gap.js';
+import {raceFinish} from './race-finish.js';
+import {tr} from './i18n.js';
 
 function element(tag,text) {
   const node=document.createElement(tag); node.textContent=text; return node;
 }
-export function boardView(track,difficulty,format,driverName) {
+export function boardView(track,difficulty,driverName,category) {
   const section=element('section','');
+  section.className='online-board';
+  section.tabIndex=0;
   section.setAttribute('aria-label','Classement en ligne');
+  const info=element('div','');
+  if (category) info.append(element('strong',category));
   const status=element('p','Chargement du classement…');
   status.setAttribute('role','status');
-  section.append(status);
+  info.append(status);
+  section.append(info);
   void readBoard(track,difficulty).then(({board,cached})=>{
     if (!board) {status.textContent='Classement indisponible hors ligne.';return;}
     status.textContent=(cached ? 'Dernier classement reçu · ' : 'Mis à jour le ') + new Date(board.updatedAt).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR');
     if (!board.entries.length) {section.append(element('p','Le premier chrono reste à établir.'));return;}
     const list=element('ol','');
+    list.setAttribute('role','list');
     list.translate=false; // Driver names and published nicknames are identifiers.
-    for (const row of board.entries) list.append(element('li',row.alias+' · '+driverName(row.driver)+' · '+format(row.timeMs/1000,2)));
+    for (const [i,row] of board.entries.entries()) {
+      const item=element('li','');
+      const driver=driverName(row.driver);
+      const finish=raceFinish(false,row.timeMs/1000,document.documentElement.lang);
+      item.setAttribute('aria-label',[tr('Position')+' '+(i+1),row.alias,driver,finish.spoken].join(', '));
+      const names=element('span',row.alias);
+      names.append(element('small',driver));
+      item.append(element('b',i+1),names,element('strong',finish.time));
+      list.append(item);
+    }
     section.append(list);
   });
   return section;
@@ -60,7 +77,13 @@ export function trialResultView(state,format,onBoard) {
     section.append(status);
   }
   const button=element('button','Voir le top 10');
-  button.type='button';button.onclick=()=>{button.replaceWith(onBoard());};
+  button.type='button';button.onclick=()=>{
+    const board=onBoard();
+    button.replaceWith(board);
+    // Move focus before the request finishes. A late reply must never
+    // take focus back from another action or the next race.
+    board.focus();
+  };
   section.append(button);
   return section;
 }
