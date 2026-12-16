@@ -114,6 +114,8 @@ function closePanel() {
   if (modalKind === 'help' && duel.checked) updateDuel();
   modalKind = null;
   if (focusTrigger?.isConnected) focusTrigger.focus({preventScroll:true});
+  // Rotating a phone with the leaderboard open may hide its launcher.
+  if (focusTrigger===byId('online-board')) focusTrigger.scrollIntoView({block:'nearest'});
 }
 byId('hearts').addEventListener('click', event => {
   const note = byId('dedication');
@@ -254,6 +256,7 @@ function openBoard() {
   showPanel('records','Top 10 · '+byId('track-name').textContent,[
     boardView(trackID,difficulty.value,driverName,difficulty.selectedOptions[0].textContent)
   ],[['Retour au garage',closePanel]]);
+  focusTrigger=byId('online-board');
 }
 byId('online-board').onclick=openBoard;
 const portraits=byId('drivers');
