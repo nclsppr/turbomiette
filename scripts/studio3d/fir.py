@@ -14,7 +14,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fir_sweets import decorate
-from fir_village import lodge, animal
+from fir_village import lodge, animal, owlet
 
 OUT = Path(os.environ.get("TM_STUDIO_BUILD", "/tmp/tm3d")) / "fir"
 UP = Vector((0, 0, 1))
@@ -59,6 +59,7 @@ antique = paint("Bronze", 0xA25617, .35, .50)
 teal = paint("Peacock", 0x10BCBF, .19, .45)
 bulb = paint("GlowHoney", 0xFFCE55, .25)
 white = paint("GlowCandle", 0xFFF9BD, .25)
+ink = paint("Midnight", 0x1D1531, .32)
 
 
 class Part:
@@ -153,7 +154,8 @@ def trunk():
     o = Part("Trunk")
     # Taper the bark in vertical ridges. The bottom ring is circular and
     # the folds wind a little as they climb past the driver's eye line.
-    heights = [(0, .103), (.026, .1), (.071, .098), (.118, .091),
+    # The snow collar hides the bottom of the bark.
+    heights = [(0, .103), (.071, .098), (.118, .091),
                (.212, .083), (.38, .071), (.8, .044), (1.21, .013)]
     rings = []
     for z, r in heights:
@@ -180,12 +182,7 @@ def trunk():
                 ridge(.124,.087,.011,-turn), ridge(.223+.07*sin(i*8),.073,0,.094)],
                lambda j, f: cedar if f == 0 else wood if f == 3 else bark, open_base=True)
 
-    # Keep the knot on the north face, set a door and a window into the others.
-    u = polar(1.21)
-    v = UP.cross(u)
-    o.skin([ring(u*(r-.038*.17)+UP*.122, v*w, (UP+u*.13)*w*1.47, 10)
-            for r,w in [(.080,.029),(.101,.022),(.105,.015),(.107,.009),(.104,0)]],
-           lambda j, f: (wood, cedar, amber, wood)[j], open_base=True)
+    owlet(o, polar(1.21), UP, ring, (wood, cedar, amber, ink, snow, scarlet, gold))
     lodge(o, polar, UP, ring, (wood, cedar, gold, scarlet, teal, white, snow))
 
     # The snow collar lives within the physical footprint. Vary both
@@ -299,16 +296,15 @@ def bow(o, p, a, scale):
         o.skin([ring(at(s*w, h, d), u*(-s*.012*r), UP*(.018*r), 7)
                 for w,h,d,r in [(.004,0,0,.39),(.031,.01,.004,.8),(.05,.013,0,1.1),
                                 (.063,.015,-.004,.86),(.068,.015,-.005,0)]],
-               lambda j,i: scarlet if i in (0,1) else red)
+               lambda j,i: scarlet if i in (0,1) else red, open_base=True)
         o.skin([ring(at(s*w,h,d), v*r, u*.004, 5) for w,h,d,r in
                 [(.004,.003,0,.007),(.013,-.024,-.007,.010),(.026,-.049,0,.012),
-                 (.04,-.075,.008,.013)]], scarlet)
+                 (.04,-.075,.008,.013)]], scarlet, open_base=True)
     o.pearl(at(0,0,.007), .016*scale, .017*scale, ruby, 7, 4)
 
 
 def ornaments():
     out = Part("Ribbon and lights")
-    ink = paint("Midnight", 0x1D1531, .32)
 
     def cord(t):
         theta = 3.39*tau*t - .80
@@ -316,8 +312,11 @@ def ornaments():
         radius = .350 - .146*t - .108*t*t
         return polar(theta)*radius + UP*h, theta
 
+    # Sample the wire independently of the bulbs and baubles. Keep the
+    # chord error inside the 3.8 mm wire, including the widest turn.
+    segments = 104
     out.skin([ring(p,polar(a)*.0038,-UP*.0038,4)
-              for p,a in (cord(k/128) for k in range(129))], gold)
+              for p,a in (cord(k/segments) for k in range(segments+1))], gold)
     for i in range(60):
         p,a = cord((i+.45)/60)
         u = polar(a)
@@ -334,7 +333,7 @@ def ornaments():
         color = [ruby, gold, ruby, teal, ruby][i % 5]
         center = p-UP*(r+.010)
         # One end is embedded in the globe, the other inside the wire.
-        out.skin([ring(p+UP*h,x*w,y*w,6) for h,w in
+        out.skin([ring(p+UP*h,x*w,y*w,6 if i < 7 else 5) for h,w in
                   [(-.013,.009),(-.003,.009),(0,.002)]], gold, open_base=True, open_top=True)
         if i in (0,3,6):
             # Centre the face on the outward facet. The two side panels
