@@ -90,6 +90,7 @@ export function previewDriver(driver,seat=1) {
   const description=crewDescription(driver)+' · '+describeRatings(driver);
   byId('crew-'+seat).setAttribute('aria-description',description);
   if (seat===2) {
+    byId('second-vehicle-name').textContent=driver.vehicleName;
     renderRatings(byId('second-ratings'),driver);
     byId('second-driver').setAttribute('aria-description',description);
     return;

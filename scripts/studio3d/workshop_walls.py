@@ -28,9 +28,11 @@ class Wall:
     def shape(self, mat, depth, points):
         parts.tile(mat, [self.point(x, z, depth) for x, z in points])
 
-    def panel(self, mat, x, z, back, front, w, h, r=0):
+    def panel(self, mat, x, z, back, front, w, h, r=0, *, flush=False):
         # Separate face vertices keep reflected highlights on the lip.
-        outline = list(soft_rectangle(w/2, h/2, r, 2)) if r else [
+        # Clip the tiny corners of the steel straps and vent slats once.
+        steps = 1 if r <= 6 and back < front else 2
+        outline = list(soft_rectangle(w/2, h/2, r, steps)) if r else [
             (-w/2,-h/2), (w/2,-h/2), (w/2,h/2), (-w/2,h/2)]
 
         def section(d, inset=0):
@@ -43,7 +45,9 @@ class Wall:
             if bevel:
                 rows.append(section(front, bevel))
             parts.loft(mat, rows)
-            parts.tile(mat, rows[0][::-1])
+            # A wall or a larger solid panel already seals a flush mount.
+            if back > 0 and not flush:
+                parts.tile(mat, rows[0][::-1])
         parts.tile(mat, section(front, bevel))
 
     def paint(self, mat, x, z, d, w, h, r=0):
@@ -56,7 +60,7 @@ class Wall:
         parts.lathe(mat, self.point(x,z,d), profile, n, self.normal)
 
     def screw(self, x, z, d):
-        self.knob(chrome, x, z, d, [(8,0),(8,3),(6,5),(0,5)], 6)
+        self.knob(chrome, x, z, d, [(8,0),(6,5),(0,5)], 6)
         self.paint(navy, x, z, d+6, 8, 2)
 
     def tube(self, mat, path, depth, radius, steps=8):
@@ -116,11 +120,11 @@ def flying_wheel(w, x, z):
 
 def grille(w,x,z):
     w.panel(pewter,x,z,0,19,254,320,24)
-    w.panel(chrome,x,z,19,26,242,308,20)
+    w.panel(chrome,x,z,19,26,242,308,20,flush=True)
     w.paint(navy,x,z,27,186,248,13)
     for i in range(-3,4):
         h = z+34*i
-        w.panel(pewter,x,h,27,42,188,21,6)
+        w.panel(pewter,x,h,26,42,188,21,6,flush=True)
         w.paint(chrome,x,h-5,43,182,6)
     for a in (-1,1):
         for b in (-1,1):
@@ -172,7 +176,7 @@ for z in (286, 705):
 for i in range(13):
     x = 226+64*i
     north.panel(0xB1BFC3,x,500,18,85,59,509,27)
-    north.panel(0xE6DFCE,x,500,83,98,53,492,23)
+    north.panel(0xE6DFCE,x,500,83,98,53,492,23,flush=True)
     north.paint(cream,x-12,500,99,9,440,4)
     racing_stripe(x)
 spanner_badge(north,425,541)
@@ -191,7 +195,7 @@ for x in (670,1630):
     for i in range(4):
         z = 565+360*i
         west.panel(0x869DB2,x,z,17,26,782,244,30)
-        west.panel(0xD5E1E3,x,z,26,35,750,210,25)
+        west.panel(0xD5E1E3,x,z,26,35,750,210,25,flush=True)
         west.paint(0xC2D3DA,x,z-6,36,727,189,19)
     for y in (x-356,x+356):
         for z in (385,1105,1825):
@@ -268,6 +272,72 @@ def tin_label(w, center, r, icon):
         parts.tile(lemon,face)
 
 
+def pit_helmet(w,x,z,r,shell,trim):
+    # The coloured lid is also the collar of a little tin wind-up toy.
+    # The lacquered dome tucks into it, with two brass headset buttons.
+    base = w.point(x,z,74)
+    parts.lathe(shell,base,[(r-14,-1),(r-8,9),(r-8,36),(r-14,50),
+                            (r-27,58),(0,60)],14)
+    for sign in (-1,1):
+        parts.lathe(brass,base+Z*24,[(16,r-14),(16,r-4),(12,r),(0,r)],10,sign*w.right)
+        parts.lathe(trim,base+Z*24,[(9,r),(8,r+3),(0,r+3)],8,sign*w.right)
+
+    # Flexible sleeves. The chief waves above the shorter neighbour.
+    # The other two keep their mittens on the sides of their own tins.
+    for sign in (-1,1):
+        if shell == cherry and sign == 1:
+            sleeve = [(45,-37,23),(71,-45,35),(84,-31,37),(88,2,36)]
+        elif shell == sea:
+            sleeve = [(42,-35,27),(52,-39,49),(42,-32,62),(25,-29,65)]
+        else:
+            sleeve = [(r-12,-37,21),(r+1,-42,37),(r+3,-64,39)]
+        path = [base+w.right*(u*sign)+Z*v+w.normal*t for u,v,t in sleeve]
+        parts.cord(pewter,path,7,6,w.normal)
+        hand = path[-1]
+        axis = (hand-path[-2]).normalized()
+        parts.lathe(brass,hand,[(6,-18),(9,-18),(9,-10),(7,-8)],8,axis)
+        parts.bead(cream,hand,(12,13,15),8,4)
+        parts.bead(cream,hand-w.right*(11*sign)+Z*4,(7,7,8),6,3)
+
+    # A raised bezel seats the flat smoked visor into the curved helmet.
+    d = 74+r-4
+    def bezel(a,b,depth):
+        return [w.point(x+u,z+24+v,depth) for u,v in soft_rectangle(a,b,12,2)]
+    parts.loft(trim,[bezel(37,22,d-28),bezel(36,21,d-4),bezel(33,18,d)])
+    parts.tile(ink,bezel(33,18,d))
+    def print_face(color,points):
+        w.shape(color,d+1.4,[(x+u,z+24+v) for u,v in points])
+
+    for sign in (-1,1):
+        u = 14*sign
+        if shell == sea or (shell == blue and sign == 1):
+            # A sleepy pair of eyelids on the smallest tin and a wink on blue.
+            bend = -4 if shell == sea else 5
+            print_face(cloud,[(u-7,0),(u,bend),(u+7,0),(u+7,4),(u,4+bend),(u-7,4)])
+        else:
+            w.paint(cloud,x+u,z+27,d+1.4,9,15,4)
+        w.paint(coral,x+sign*22,z+18,d+1.4,8,3)
+    print_face(sky,[(-4,14),(1,16),(-19,16),(-27,13)])
+    if shell == sea:
+        w.disk(mint,x,z+17,d+1.4,3,8)
+    else:
+        print_face(lemon,[(-8,-4),(-4,-10),(0,-11),(4,-10),(8,-4),(3,-6),(-3,-6)])
+
+    if shell == cherry:
+        parts.lathe(brass,base,[(4,58),(4,78)],8)
+        parts.bead(lemon,base+Z*81,(10,10,10),8,4)
+    elif shell == sea:
+        for sign in (-1,1):
+            ear = base+w.right*(29*sign)
+            parts.lathe(trim,ear,[(15,44),(5,69),(0,72)],8)
+    else:
+        # A short flat winding key, with two contrasting rivets.
+        w.panel(brass,x,z+65,70,78,9,16)
+        w.panel(brass,x,z+76,70,78,40,13,5)
+        for sign in (-1,1):
+            w.disk(ink,x+sign*12,z+76,79,3,8)
+
+
 def polish_shelf(w,x,z):
     w.panel(navy,x,z,0,148,482,27,7)
     w.paint(amber,x,z,149,463,8)
@@ -278,14 +348,15 @@ def polish_shelf(w,x,z):
     drop = [(0,15),(-9,1),(-10,-5),(-7,-10),(0,-13),(7,-10),(10,-5),(9,1)]
     flash = [(-13,-2),(-1,-2),(-5,-15),(13,3),(2,3),(7,15),(-4,15)]
     spark = [(0,16),(-4,4),(-14,0),(-4,-4),(0,-16),(4,-4),(14,0),(4,4)]
-    for dx,r,h,ink,cap,icon in [(-143,53,160,blue,sky,drop),(0,60,221,cherry,coral,flash),
+    for dx,r,h,shell,cap,icon in [(-143,53,160,blue,sky,drop),(0,60,221,cherry,coral,flash),
                                 (147,59,128,sea,mint,spark)]:
         center = w.point(x+dx,z+13.5,74)
         parts.lathe(chrome,center,[(r,0),(r,10),(r-4,12)],14)
-        parts.lathe(ink,center,[(r-4,12),(r-4,h-28)],14)
+        parts.lathe(shell,center,[(r-4,12),(r-4,h-28)],14)
         parts.lathe(cream,center,[(r-4,h-28),(r-4,h-18),(r-8,h-15)],14)
         parts.lathe(cap,center,[(r-8,h-15),(r-8,h-3),(r-11,h),(0,h)],14)
         tin_label(w,center+Z*(h*.46),r,icon)
+        pit_helmet(w,x+dx,z+13.5+h,r,shell,cap)
 
 
 polish_shelf(west,4240,315)
@@ -348,12 +419,12 @@ alpine_print(south,940,690)
 south.panel(ink,2850,580,0,75,1184,734,32)
 for i in range(4):
     z = 330+163*i
-    south.panel(cherry,2850,z,75,97,1138,156,15)
-    south.panel(coral,2850,z+8,97,103,1126,135,13)
-    south.panel(navy,2850,z+25,103,113,505,55,18)
+    south.panel(cherry,2850,z,75,97,1138,156,15,flush=True)
+    south.panel(coral,2850,z+8,97,103,1126,135,13,flush=True)
+    south.panel(navy,2850,z+25,103,113,505,55,18,flush=True)
     south.panel(chrome,2850,z+37,111,135,485,26,10)
     south.paint(cloud,2850,z+42,137,461,6)
-    south.panel(brass,2430,z,103,111,180,69,7)
+    south.panel(brass,2430,z,103,111,180,69,7,flush=True)
     south.paint(cream,2430,z,113,148,48)
     south.paint((sea,amber,blue,cherry)[i],2382,z,115,31,30,4)
     for k in range(2):
@@ -420,7 +491,7 @@ for z in (1250,1660,1920):
     west.panel(chrome,2500,z,0,45,57,25,7)
     west.screw(2500,z,45)
 west.panel(navy,2500,967,0,57,203,350,18)
-west.panel(lemon,2500,967,57,70,181,325,15)
+west.panel(lemon,2500,967,57,70,181,325,15,flush=True)
 for z, light, dark in [(1037,mint,sea),(897,coral,cherry)]:
     west.knob(navy,2500,z,70,[(61,0),(61,15),(55,19),(0,19)],24)
     west.knob(dark,2500,z,89,[(45,0),(45,17),(39,25),(0,25)],24)

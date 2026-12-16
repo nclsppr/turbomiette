@@ -146,20 +146,33 @@ try {
         hint.top>=option.getBoundingClientRect().bottom && hint.height>0 && hint.bottom<=innerHeight;
     }),'Duel size warning out of reach in '+lang);
     assert.match(await warning.textContent(),lang==='en'?/landscape/:/paysage/);
+    const second=page.getByRole('combobox',{name:tr('Pilote J2',lang),exact:true});
+    const saved=await second.inputValue();
     for (const [width,height] of [[560,320],[844,390]]) {
       await page.setViewportSize({width,height});
       await page.waitForFunction(()=>!document.querySelector('#go').disabled);
       assert.ok(await warning.isHidden());
       assert.equal(await duel.getAttribute('aria-describedby'),null);
-      assert.ok(await page.evaluate(()=>{
-        const box=selector=>document.querySelector(selector).getBoundingClientRect();
-        document.querySelector('#go').scrollIntoView({block:'end'});
-        const badge=box('#crew-2 span'), image=box('#second-image');
-        return box('#duel-setup').top>=0 && box('#go').bottom+7<=innerHeight &&
-          image.width>0 && badge.width>0 && (badge.left>=image.right-1 || badge.top>=image.bottom-1) &&
-          [...document.querySelectorAll('#duel-setup select')].every(el=>el.offsetHeight>=44);
-      }),'Second driver or Start cut off at '+width+' in '+lang);
+      // Even La Popcornette must fit without pushing the legend off screen
+      // or changing the accessible name of the selector.
+      for (const {id,vehicleName} of engine.catalog.drivers) {
+        await second.selectOption(id);
+        assert.ok(await second.evaluate((select,name)=>{
+          const box=selector=>document.querySelector(selector).getBoundingClientRect();
+          const car=select.labels[0].querySelector('#second-vehicle-name');
+          if (!car || car.innerText!==name) return false;
+          document.querySelector('#go').scrollIntoView({block:'end'});
+          const badge=box('#crew-2 span'), image=box('#second-image');
+          const tag=car.getBoundingClientRect(), field=select.getBoundingClientRect();
+          return box('#duel-setup').top>=0 && box('#go').bottom+7<=innerHeight &&
+            tag.width>0 && tag.height>0 && tag.left>=field.left && tag.right<=field.right+1 &&
+            tag.bottom<=field.top && car.scrollWidth<=car.clientWidth+1 &&
+            image.width>0 && badge.width>0 && (badge.left>=image.right-1 || badge.top>=image.bottom-1) &&
+            [...document.querySelectorAll('#duel-setup select')].every(el=>el.offsetHeight>=44);
+        },tr(vehicleName,lang)),'Second driver or Start cut off for '+id+' at '+width+' in '+lang);
+      }
     }
+    await second.selectOption(saved);
     await duel.uncheck();
   }
   // The pointer stays on the confirmed choice when focus moves, even on
@@ -219,6 +232,7 @@ try {
     const photo=page.locator(selector);
     assert.equal(await decodedSource(photo),artwork('vehicles/'+id));
     const driver=engine.catalog.drivers.find(d=>d.id===id);
+    if (selector==='#second-image') assert.equal(await page.innerText('#second-vehicle-name'),driver.vehicleName);
     const description=await photo.getAttribute('alt');
     assert.ok(description.includes(driver.name) && description.includes(driver.vehicleName),description);
     if(id==='malia') assert.ok(description.includes('Pampy'));

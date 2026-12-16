@@ -329,6 +329,39 @@ function checkDrummer(root,update) {
   update(.1,true,false,null);
 }
 
+// Look west from the track at the three tins. Probe the actual compressed
+// faces in millimetres, including the 1.4 mm of relief over the visor.
+function checkPitCrew(root) {
+  const body=root.getObjectByName('Body');
+  const west=new T.Vector3(-1,0,0),down=new T.Vector3(0,-1,0);
+  const ray=new T.Raycaster();
+  root.updateMatrixWorld(true);
+  function front(y,z) {
+    ray.set(new T.Vector3(200,z,-y).multiplyScalar(.001),west);
+    const hit=ray.intersectObject(body,true)[0];
+    return hit ? hit.point.x*1000 : 0;
+  }
+  for(const [y,z,visor,left,right,lid] of [
+    [4097,488.5,123,true,false,32], [4240,549.5,130,true,true,32], [4387,456.5,129,false,false,22]
+  ]) {
+    const near=(actual,expected,label)=>assert(Math.abs(actual-expected)<.12,y+' '+label);
+    near(front(y,z+24),visor,'visor');
+    near(front(y-12,z+39),visor+1.4,'visor glint');
+    for(const [offset,open] of [[-14,left],[14,right]]) {
+      near(front(y+offset,z+27),visor+(open?1.4:0),'open eye');
+      near(front(y+offset,z+lid),visor+1.4,'eyelid');
+    }
+    ray.set(new T.Vector3(.074,.7,-y*.001),down);
+    const heights=ray.intersectObject(body,true).map(hit=>hit.point.y*1000);
+    for(const h of [z+60,z,328.5])
+      assert(heights.some(v=>Math.abs(v-h)<.12),y+' missing dome, lid or shelf at '+h);
+  }
+  assert(Math.abs(front(4097,564.5)-78)<.12,'winding key');
+  assert(Math.abs(front(4240,630.5)-84)<.12,'antenna tip');
+  assert(front(4328,551.5)>120,'waving mitten');
+  for(const y of [4387-29,4387+29])assert(front(y,521.5)>79,'cat ear');
+}
+
 // KitchenLayout coordinates in millimetres, facing the east wall. Read the
 // shipped GLB, including quantisation and the rest transform of the clock.
 function checkKitchen(root,update) {
@@ -397,6 +430,7 @@ export function checkMotion(root,id,checkClearance) {
   if(id==='pond')checkSkaters(root,joints[0],update);
   if(id==='winter-edge')checkDrummer(root,update);
   if(id==='kitchen-walls')checkKitchen(root,update);
+  if(id==='workshop-walls')checkPitCrew(root);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
   for(let i=1;i<=38;i++){
