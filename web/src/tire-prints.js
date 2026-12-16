@@ -51,9 +51,21 @@ function tread(deep,rim,patterns) {
 // rates, a drift and the inside wheel of a bend never leave the same stamp
 // over and over. A break in contact always starts a new series.
 function wheelTrail(limit) {
-  const samples=Array.from({length:limit},()=>({age:0,fade:1,x:0,z:0,c:0,s:0}));
-  return {samples,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
+  // Freeze the four corners at submission precision, but keep full time
+  // precision across frames to avoid an early fade or premature expiry.
+  const age=new Float64Array(limit), fade=new Float64Array(limit);
+  const samples=new Float32Array(8*limit);
+  return {samples,age,fade,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
 }
+
+function place(a,index,x,z,c,s) {
+  // A stamp never rotates again, even when repacked behind a new one.
+  const f=.085*c, g=.085*s, r=.045*s, q=.045*c;
+  const k=index*8;
+  a[k]=x-f-r; a[k+1]=z+g-q; a[k+2]=x+f-r; a[k+3]=z-g-q;
+  a[k+4]=x-f+r; a[k+5]=z+g+q; a[k+6]=x+f+r; a[k+7]=z-g+q;
+}
+
 function roll(wheel,x,z,heading,dt) {
   let added=0;
   const dx=x-wheel.x, dz=z-wheel.z, length=Math.hypot(dx,dz);
@@ -66,13 +78,12 @@ function roll(wheel,x,z,heading,dt) {
       const angle=Math.atan2(Math.sin(turn),Math.cos(turn));
       for(;at<=length;at+=spacing) {
         const t=at/length, a=wheel.heading+angle*t;
-        const mark=wheel.samples[wheel.next];
-        mark.x=wheel.x+dx*t; mark.z=wheel.z+dz*t;
-        mark.c=Math.cos(a); mark.s=Math.sin(a);
-        mark.age=(1-t)*dt;
-        mark.fade=1;
+        const i=wheel.next;
+        place(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,Math.cos(a),Math.sin(a));
+        wheel.age[i]=(1-t)*dt;
+        wheel.fade[i]=1;
         added++;
-        wheel.next=(wheel.next+1)%wheel.samples.length;
+        wheel.next=(i+1)%wheel.age.length;
       }
     }
     wheel.remaining=at-length;
@@ -129,13 +140,6 @@ export function makeTirePrints(scene,state) {
   mesh.visible=false;
   scene.add(mesh);
 
-  function place(mark,index) {
-    // The opaque ribbon, cards and gate stripes stay above the marks.
-    const {x,z,c,s}=mark, f=.085*c, g=.085*s, r=.045*s, q=.045*c;
-    const k=index*corners.stride, a=corners.array;
-    a[k]=x-f-r; a[k+1]=z+g-q; a[k+2]=x+f-r; a[k+3]=z-g-q;
-    a[k+4]=x-f+r; a[k+5]=z+g+q; a[k+6]=x+f+r; a[k+7]=z-g+q;
-  }
   let round=state.round;
   return (state,dt,hide,low)=>{
     if(hide || round!==state.round || state.phase!=='racing') {
@@ -148,8 +152,8 @@ export function makeTirePrints(scene,state) {
     if(state.paused || !(dt>0) || !Number.isFinite(dt))return;
     let marks=0, firstPos=capacity, endPos=0, firstColor=capacity, endColor=0;
     for(let i=0;i<wheels.length;i++) {
-      const wheel=wheels[i], pool=wheel.samples, p=state.racers[i>>1];
-      const limit=low?pool.length/2:pool.length;
+      const wheel=wheels[i], {age,fade,samples}=wheel, p=state.racers[i>>1];
+      const limit=low?age.length/2:age.length;
       const right=i%2===1;
       let added=0;
       if(dt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
@@ -159,10 +163,10 @@ export function makeTirePrints(scene,state) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading),side=right ? .148 : -.148;
         added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,p.heading,dt);
       }
-      // Marks stay on the ground. Only repack positions if a new mark
-      // arrived or a preceding wheel's trail changed length.
+      // If earlier wheels retired as many prints as this wheel added,
+      // the older marks are still in their exact slots in the upload buffer.
       wheel.count=Math.min(wheel.count+added,limit);
-      const moved=added>0 || wheel.offset!==marks;
+      const changed=wheel.offset===marks+added ? added : wheel.count;
       wheel.offset=marks;
       // A gap resets spacing, not the fade. Old prints must not darken
       // when the tire touches down again or the trail budget grows.
@@ -172,28 +176,35 @@ export function makeTirePrints(scene,state) {
       // fraction of this step since contact. An expired mark ends the trail.
       let slot=wheel.next;
       for(let j=1;j<=wheel.count;j++) {
-        if(!slot)slot=pool.length;
-        const mark=pool[--slot];
+        if(!slot)slot=age.length;
+        slot--;
         if(j>added) {
-          mark.age+=dt;
-          if(mark.age>=life){wheel.count=j-1;break;}
+          age[slot]+=dt;
+          if(age[slot]>=life){wheel.count=j-1;break;}
         }
-        if(moved)place(mark,marks);
+        if(j<=changed) {
+          const a=corners.array, k=marks*8, m=slot*8;
+          a[k]=samples[m]; a[k+1]=samples[m+1]; a[k+2]=samples[m+2]; a[k+3]=samples[m+3];
+          a[k+4]=samples[m+4]; a[k+5]=samples[m+5]; a[k+6]=samples[m+6]; a[k+7]=samples[m+7];
+        }
         // The wraparound fade can only decrease in the last four slots.
-        if(j>limit-4) mark.fade=Math.min(mark.fade,(limit-j+fraction)/4);
-        const opacity=(1-(mark.age/life)**2)*mark.fade;
-        const alpha=Math.round(opacity*255), k=marks*4;
+        if(j>limit-4) fade[slot]=Math.min(fade[slot],(limit-j+fraction)/4);
+        const opacity=(1-(age[slot]/life)**2)*fade[slot];
+        // Quantize to half steps, then round the odd halves up. For
+        // nonnegative opacity this matches Math.round(opacity*255),
+        // even immediately below a half-step boundary.
+        const alpha=(Math.floor(opacity*510)+1)>>1, k=marks*4;
         if(style.array[k+3]!==alpha || style.array[k]!==tile) {
           style.array[k]=tile;
           style.array[k+3]=alpha;
-          firstColor=Math.min(firstColor,marks);
+          if(!endColor)firstColor=marks;
           endColor=marks+1;
         }
         marks++;
       }
-      if(moved && wheel.count) {
-        firstPos=Math.min(firstPos,wheel.offset);
-        endPos=marks;
+      if(changed && wheel.count) {
+        if(!endPos)firstPos=wheel.offset;
+        endPos=Math.min(marks,wheel.offset+changed);
       }
     }
     mesh.visible=marks>0;
