@@ -648,6 +648,38 @@ function treadCenter(mesh,stamp) {
     assert.equal(treadStyle.getW(0),1);
     assert.deepEqual(treadStyle.updateRanges,[{start:0,count:4}]);
   }
+  // In a duel one car can cross the ±π seam while the other moves in a
+  // straight line. Check each wheel separately, including the inside tire
+  // and the second car after its left tire leaves the snow.
+  {
+    const {mesh,state,step}=fixture(true);
+    const [one,two]=state.racers;
+    step(state,.1,true,false);
+    one.heading=Math.PI-.2;
+    two.heading=.65;
+    two.rearLeftSurface='ice';
+    step(state,.1,false,false);
+    one.heading=-Math.PI+.2;
+    one.x-=64;
+    two.x+=65*Math.cos(two.heading);
+    two.y+=65*Math.sin(two.heading);
+    step(state,.1,false,false);
+    let mark=0;
+    for(const [p,side,start,turn,north] of [[one,-1,Math.PI-.2,.4,4],[one,1,Math.PI-.2,.4,4],[two,1,.65,0,6]]) {
+      const axle=(x,y,a)=>[x-.155*Math.cos(a)+side*.148*Math.sin(a),-y+.155*Math.sin(a)+side*.148*Math.cos(a)];
+      const [x,z]=axle(6,north,start), [endX,endZ]=axle(p.x/100,p.y/100,p.heading);
+      const distance=Math.hypot(endX-x,endZ-z);
+      for(let i=Math.floor(distance/.2);i>0;i--,mark++) {
+        const t=i*.2/distance, a=start+t*turn;
+        const centre=treadCenter(mesh,mark);
+        assert(Math.abs(centre.x-x-(endX-x)*t)<1e-6 && Math.abs(centre.z-z-(endZ-z)*t)<1e-6);
+        const edge=treadCorner(mesh,mark,1).sub(treadCorner(mesh,mark,0));
+        assert(Math.abs(edge.x-.17*Math.cos(a))<1e-6 && Math.abs(edge.z+.17*Math.sin(a))<1e-6);
+        assert.equal(mesh.geometry.attributes.treadStyle.array[mark*4+3],Math.round(255*(1-((1-t)*.1/1.65)**2)));
+      }
+    }
+    assert.equal(mesh.count,mark);
+  }
   // Two fresh prints are fully opaque. Fading in place must only touch
   // colours, and the first dirtied range must survive a deferred draw.
   {

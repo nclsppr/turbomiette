@@ -66,20 +66,24 @@ function place(a,index,x,z,c,s) {
   a[k+4]=x-f+r; a[k+5]=z+g+q; a[k+6]=x+f+r; a[k+7]=z-g+q;
 }
 
-function roll(wheel,x,z,heading,dt) {
+function roll(wheel,x,z,heading,c,s,dt) {
   let added=0;
-  const dx=x-wheel.x, dz=z-wheel.z, length=Math.hypot(dx,dz);
+  const dx=x-wheel.x, dz=z-wheel.z;
+  const length=wheel.remaining && (dx || dz) ? Math.hypot(dx,dz) : 0;
   if(!wheel.remaining || length>.9) {
     wheel.remaining=spacing;
   } else if(length>0) {
     let at=wheel.remaining;
     if(at<=length) {
       const turn=heading-wheel.heading;
-      const angle=Math.atan2(Math.sin(turn),Math.cos(turn));
+      const angle=turn===0 ? 0 : Math.atan2(Math.sin(turn),Math.cos(turn));
       for(;at<=length;at+=spacing) {
-        const t=at/length, a=wheel.heading+angle*t;
-        const i=wheel.next;
-        place(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,Math.cos(a),Math.sin(a));
+        const t=at/length, i=wheel.next;
+        if(turn!==0) {
+          const a=wheel.heading+angle*t;
+          c=Math.cos(a); s=Math.sin(a);
+        }
+        place(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,c,s);
         wheel.age[i]=(1-t)*dt;
         wheel.fade[i]=1;
         added++;
@@ -151,6 +155,9 @@ export function makeTirePrints(scene,state) {
     }
     if(state.paused || !(dt>0) || !Number.isFinite(dt))return;
     let marks=0, firstPos=capacity, endPos=0, firstColor=capacity, endColor=0;
+    // Both tires use the axle's orientation, including on a straight with
+    // several new stamps. Contact, spacing and cornering stay independent.
+    let heading,c,s;
     for(let i=0;i<wheels.length;i++) {
       const wheel=wheels[i], {age,fade,samples}=wheel, p=state.racers[i>>1];
       const limit=low?age.length/2:age.length;
@@ -160,8 +167,12 @@ export function makeTirePrints(scene,state) {
           p.jumpHeight>=.02 || p.rescueLift>0 || (right?p.rearRightSurface:p.rearLeftSurface)!==surface) {
         wheel.remaining=0;
       } else {
-        const c=Math.cos(p.heading),s=Math.sin(p.heading),side=right ? .148 : -.148;
-        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,p.heading,dt);
+        if(heading!==p.heading) {
+          heading=p.heading;
+          c=Math.cos(heading); s=Math.sin(heading);
+        }
+        const side=right ? .148 : -.148;
+        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,heading,c,s,dt);
       }
       // If earlier wheels retired as many prints as this wheel added,
       // the older marks are still in their exact slots in the upload buffer.
