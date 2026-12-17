@@ -26,6 +26,7 @@ const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
 const school=drivingSchool();
 const rules = {
+  sprint:'Passez la porte 1, puis changez de côté. Le meilleur temps cumulé gagne.',
   season:'Trois spéciales en solo pour décrocher la coupe.',
   special:'Choisis un tracé de la saison et dispute deux tours.',
   grandPrix: 'Trois objectifs par circuit. Termine la course pour garder tes étoiles.',
@@ -225,10 +226,11 @@ function config() {
     duel:duel.checked, secondDriver:duel.checked ? secondDriver.value : null};
 }
 function syncPlayers() {
-  const soloOnly = !supportsDuel(byId('mode').value);
-  if (soloOnly) duel.checked = false;
-  byId('duel-option').hidden = soloOnly;
-  duel.disabled = soloOnly;
+  const sprint = modeTrigger.value==='sprint';
+  const locked = sprint || !supportsDuel(modeTrigger.value);
+  if (locked) duel.checked = sprint;
+  byId('duel-option').hidden = locked;
+  duel.disabled = locked;
   byId('duel-setup').hidden = !duel.checked;
   // The shortcut keeps focus and now names the way back. The live
   // caption describes the actual course and the restored second seat.
@@ -385,19 +387,24 @@ function changeMode(preferredTrack) {
   byId('stage-number').textContent = seasonal ? (backToCup ? 'Ma coupe' : '6 circuits') : '3 spéciales';
   if (seasonal && !previousRace) switchTracks.removeAttribute('aria-description');
   else switchTracks.setAttribute('aria-description', seasonal ? 'Revenir à la sélection précédente' : 'Voir les trois épreuves spéciales');
-  byId('mode-rule').textContent = rules[mode];
+  const rule = byId('mode-rule');
+  rule.textContent = rules[mode];
+  const anchor = mode==='sprint' ? byId('tracks') : modeTrigger.parentElement;
+  anchor.after(rule);
   byId('ghost-option').hidden = mode !== 'timeTrial';
   // The garage is interactive while the engine and its catalog are downloading.
   // populate() reapplies the latest selection when the track buttons exist.
   if (!catalog) return;
   const itinerary = catalog.cups[mode];
-  const fixed = !!itinerary || mode === 'season';
+  const sprint = mode==='sprint';
+  const fixed = !!itinerary || mode === 'season' || sprint;
   const key = mode === 'special' ? 'special-track' : 'track';
-  const tracks = itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
+  const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
   courses = seasonal ? catalog.season.stages.map(stage => ({
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
-  byId('online-board').hidden = seasonal;
+  byId('tracks').hidden = sprint;
+  byId('online-board').hidden = seasonal || sprint;
   byId('tracks').replaceChildren(...courses.map(course => {
     const b = makeButton('', () => {
       clearStageLink();
@@ -422,6 +429,7 @@ function changeMode(preferredTrack) {
   const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
   const selected = !fixed && courses.find(c => c.trackID === remembered);
   syncPlayers();
+  previewDriver(catalog.drivers.find(d=>d.id===driverID));
   chooseTrack((selected || courses[0]).trackID);
 }
 function populate() {
@@ -455,13 +463,13 @@ function populate() {
         secondDriver.value=id;
         secondDriver.dispatchEvent(new Event('change'));
       };
-      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic',config);
+      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic',config,campaign.paints[seat-1]);
       showPanel('crew',label.textContent,[openGallery.gallery],[['Fermer',closePanel]]);
       // Safari does not focus buttons on a tap.
       focusTrigger=trigger;
     };
   }
-  campaign = setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume:engine.validResume});
+  campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, say, leave, validResume:engine.validResume});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   // A shared link previews a catalog entry without starting a race or saving a choice.
   const stage = catalog.season.stages.find(s => s.id === requestedStage);
@@ -520,7 +528,45 @@ function racePodium(state, circuit) {
   }
   return list;
 }
+function showSprint(s) {
+  const first = s.phase==='roundOver';
+  const winner = first ? s.roundWinnerID : s.winnerID;
+  const title = first ? 'Duel express · 1/2' : 'Duel express · 2/2';
+  const heading = document.createElement('h3');
+  heading.id = 'duel-gap';
+  const [a,b] = Object.values(s.sprintTotals);
+  const photo = Math.abs(a-b)<.001 ? ' · < 1 ms' : '';
+  heading.textContent = winner ? entrantName(s,winner,true)+' · '+tr(first ? 'En tête' : 'Victoire !')+photo : tr('Égalité !');
+  const list = document.createElement('ol');
+  list.className = 'race-podium sprint-times';
+  list.setAttribute('aria-label',tr(first ? 'Première manche' : 'Temps cumulé'));
+  for (const [i,id] of s.racerIDs.entries()) {
+    const item = document.createElement('li');
+    const portrait = new Image();
+    portrait.src = gameAssetURL('./art/'+s.driverIDs[i]+'.webp');
+    portrait.alt = '';
+    const name = document.createElement('strong');
+    name.textContent = entrantName(s,id,true);
+    const total = document.createElement('b');
+    total.textContent = s.sprintTotals[id].toFixed(3)+' s';
+    item.append(portrait,name,total);
+    if (!first) {
+      const split = document.createElement('small');
+      const second = s.results.find(r=>r.id===id).finishTime;
+      const sum = Math.round(s.sprintTotals[id]*1000);
+      const initial = Math.round((s.sprintTotals[id]-second)*1000);
+      // Show splits that add up at the displayed precision.
+      split.textContent = (initial/1000).toFixed(3)+' + '+((sum-initial)/1000).toFixed(3)+' s';
+      item.append(split);
+    }
+    item.dataset.winner = String(id===winner);
+    list.append(item);
+  }
+  showPanel('results',title,[heading,list,paragraph(first ? 'On échange les places au départ !' : 'Temps cumulé des deux manches.')],
+    [[first ? 'Changer de côté' : 'Revanche',()=>start(true)],['Retour au garage',leave]]);
+}
 function finish(s) {
+  if (s.mode==='sprint') return showSprint(s);
   const trial = s.mode === 'timeTrial', cup = catalog.cups[s.mode], free = s.mode === 'freeLaps', chapter = s.mode === 'grandPrix';
   const canContinue = s.phase === 'roundOver';
   const content = [];
@@ -774,8 +820,8 @@ function showGrid(state) {
     image.onerror = () => image.remove();
     byId('intro-art').replaceChildren(image);
   }
-  byId('intro-class').textContent = tr(state.seasonTrack ? 'Épreuve spéciale' : 'Circuit');
-  byId('intro-name').textContent = tr(course.title ?? course.name);
+  byId('intro-class').textContent = tr(state.mode==='sprint' ? 'Duel express' : state.seasonTrack ? 'Épreuve spéciale' : 'Circuit');
+  byId('intro-name').textContent = tr(state.mode==='sprint' ? 'Arrivée à la porte 1' : course.title ?? course.name);
   byId('intro-crew').replaceChildren(...state.racers.slice(0,state.duel ? 2 : 1).map((driver,i)=>{
     const row = document.createElement('span');
     const source = byId('drivers').querySelector('[data-id="'+driver.driverID+'"] img');
@@ -810,10 +856,10 @@ function leave() {
   go.textContent='Prendre le départ';
   // Hiding the garage reset its scroll position. After rotating a duel
   // into portrait, Start is disabled and cannot receive focus at all.
-  const target=go.disabled ? duel : go;
+  const target=go.disabled ? (duel.disabled ? modeTrigger : duel) : go;
   target.focus({preventScroll:true});
-  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
   target.scrollIntoView({block:'nearest'});
+  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
 }
 function raceError(error) {
   if (racing) leave();
@@ -866,7 +912,7 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
       const camera=duel.checked ? 'overhead' : byId('view').value;
-      await engine.start({...options,camera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,friendGhost:campaign.friendGhost(options)});
+      await engine.start({...options,camera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,paints:campaign.paints,friendGhost:campaign.friendGhost(options)});
     }
     return true;
   } catch(e) { raceError(e); return false; }
@@ -978,6 +1024,7 @@ byId('mode').addEventListener('change', () => {
   // The mode picker and the map shortcut both return from a solo special.
   // Restore the second seat only for the event we left, keeping any new pilot.
   if (returning) duel.checked = previousRace.duel;
+  else if (duel.disabled && duel.checked) duel.checked = false;
   changeMode(returning ? previousRace.track : undefined);
 });
 const savedMode = pref('mode',modeTrigger.value);

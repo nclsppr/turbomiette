@@ -586,6 +586,25 @@ export function bakePaint(root,low,exclude=new Set(),wheelCache) {
   return painted;
 }
 
+// A mirror match clones the car with shared materials. Give only the
+// untextured factory-enamel parts their own tint, before batching the car.
+// The textured crew, kit trim and lamps keep their original finish.
+export function paintPanels(car,factoryPaint,color) {
+  const finishes=new Map(), panels=new Set();
+  car.traverse(part=>{
+    const surface=part.material;
+    if (!part.isMesh || surface?.map || surface?.color?.getHex()!==factoryPaint) return;
+    if (!finishes.has(surface)) {
+      const finish=surface.clone();
+      finish.color.setHex(color || factoryPaint);
+      finishes.set(surface,finish);
+    }
+    part.material=finishes.get(surface);
+    panels.add(part);
+  });
+  return panels;
+}
+
 // Match RacingCarPolish.colors(for:) for both views of the same car.
 export function kitColors(kit) {
   if (kit==='raid') return {paint:0xff6533,trim:0xfff0cf};

@@ -20,6 +20,7 @@ function checkedProfiles(data,catalog,validResume) {
   exact(data,['version','players']);
   requireValid(data.version === 1 && Array.isArray(data.players) && data.players.length === 2);
   const medals = catalog.grandPrix.flatMap(c => c.objectives.map(o => o.id));
+  const rivals = catalog.grandPrix.map(c=>c.rivalID);
   const stages = (catalog.season?.stages ?? []).map(s=>s.id);
   const seasons = catalog.season ? [catalog.season.id] : [];
   function checkList(list,allowed) {
@@ -27,8 +28,10 @@ function checkedProfiles(data,catalog,validResume) {
       list.every(id=>typeof id === 'string' && allowed.includes(id)));
   }
   for (const p of data.players) {
-    exact(p,['medals','podiums','cups','series','stages','seasons','champions']);
+    if (p && p.rivals===undefined) p.rivals=[]; // Transfers from before rival stickers.
+    exact(p,['medals','rivals','podiums','cups','series','stages','seasons','champions']);
     checkList(p.medals,medals);
+    checkList(p.rivals,rivals);
     checkList(p.stages,stages);
     checkList(p.seasons,seasons);
     checkList(p.champions,p.seasons);
@@ -52,8 +55,8 @@ function checkedProfiles(data,catalog,validResume) {
 
 export function exportProfiles(book,catalog,validResume) {
   const snapshot = JSON.parse(book.snapshot());
-  const players = snapshot.players.map(({medals,podiums,cups,series,stages,seasons,champions})=>({
-    medals,podiums,cups,stages,seasons,champions,
+  const players = snapshot.players.map(({medals,rivals,podiums,cups,series,stages,seasons,champions})=>({
+    medals,rivals,podiums,cups,stages,seasons,champions,
     series:Object.fromEntries(Object.entries(series).map(([name,value])=>[name,value.raw]))
   }));
   return JSON.stringify(checkedProfiles({version:1,players},catalog,validResume));

@@ -10,7 +10,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, compactPrimitives, shareTrackTextures, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors } from './studio-models.js';
+import { simplifyModel, compactPrimitives, shareTrackTextures, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors, paintPanels } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -301,7 +301,7 @@ export async function makeRaceRenderer(canvas) {
     const scene = new T.Scene();
     const profile = lighting[state.track];
     renderer.toneMappingExposure = profile.night ? .89 : .96;
-    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile,approaches);
+    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile,approaches,state.mode==='sprint');
     scene.background = new T.Color(profile.sky);
     if (software) {
       for (const model of models.values()) useDiffuseLighting(model);
@@ -344,6 +344,7 @@ export async function makeRaceRenderer(canvas) {
     let ghost;
     for (const racer of state.racers) {
       const object = models.get(racer.id);
+      if (racer.paint) paintPanels(object,catalog.drivers.find(d=>d.id===racer.driverID).factoryPaint,racer.paint);
       const rescue = markers.clone();
       scene.add(rescue);
       const wheels = [], brakes = [], jets = [], heads = [];
@@ -389,7 +390,8 @@ export async function makeRaceRenderer(canvas) {
     if (cockpitUnavailable) mode = 'overhead';
     if (cockpit) perspective.add(cockpit);
     scene.add(perspective);
-    const livery = kitColors(state.racers[0].bodyKit);
+    const primary = state.racers[0], kit = kitColors(primary.bodyKit);
+    const livery = primary.paint ? {...kit,paint:primary.paint} : kit;
     current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile),
@@ -496,9 +498,9 @@ export async function makeRaceRenderer(canvas) {
     // Resizing the drawing buffer clears it. Draw after applying any resolution change.
     renderer.render(scene, camera);
   }
-  function showroom(driver,kit,signal) {
+  function showroom(driver,kit,signal,paint) {
     return prepareShowroom(driver,kit,signal,{
-      renderer, loader, light:quality.light, disposeTree,
+      renderer, loader, light:quality.light, disposeTree, paint,
       environment:()=>studioEnvironment(renderer,lighting.breakfast)
     });
   }

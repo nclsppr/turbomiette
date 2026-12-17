@@ -124,7 +124,7 @@ export function cockpitParts(model, livery, light = false) {
   model.traverse(node => {
     if (livery && node.isMesh) {
       if (node.material.name === 'CockpitPaint') node.material.color.setHex(livery.paint);
-      if (node.material.name === 'CockpitTrim') node.material.color.setHex(livery.trim);
+      if (livery.trim != null && node.material.name === 'CockpitTrim') node.material.color.setHex(livery.trim);
     }
     const name = key(node);
     if (name.includes('movingcockpitsteeringwheel')) wheel = node;

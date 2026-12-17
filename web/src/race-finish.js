@@ -84,6 +84,10 @@ export function finishWatch(state,language) {
   if (state.phase==='finishing') {
     // The flag is already on screen. Preview the podium's official gap
     // only when both human seats are classified, including a dead heat.
+    if (state.mode==='sprint') {
+      const badge=tr('Arrivée à la porte 1',language);
+      return {seat,badge,spoken:badge};
+    }
     const gap=duelGap(state,language);
     if (gap) return {seat,badge:gap.order+' · '+gap.amount,spoken:gap.spoken};
     const badge=tr('Course terminée',language);

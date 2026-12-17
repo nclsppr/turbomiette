@@ -20,6 +20,8 @@ struct SpecialRaceResult: View {
                     } else if engine.grandPrixStatus != nil {
                         GrandPrixPodium(session: session)
                         podium
+                    } else if engine.mode == .sprint {
+                        SprintPodium(engine: engine)
                     } else if engine.mode == .timeTrial {
                         Text(session.challenge == nil ? L(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre") : L("Défi hors classement"))
                             .font(.system(.title, design: .rounded).bold())
@@ -61,6 +63,10 @@ struct SpecialRaceResult: View {
                     Button(L("Chapitre suivant"), action: advance)
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextChapterButton")
                     Button(L("Rejouer"), action: session.nextRound).accessibilityIdentifier("nextRoundButton")
+                } else if engine.mode == .sprint {
+                    Button(L(engine.phase == .finished ? "Revanche" : "Changer de côté"), action: session.nextRound)
+                        .buttonStyle(ArcadeButtonStyle())
+                        .accessibilityIdentifier(engine.phase == .finished ? "playAgainButton" : "nextRoundButton")
                 } else if session.practice || (session.awardsCup && engine.phase == .finished) {
                     Button(L("Rejouer"), action: restart)
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("playAgainButton")
@@ -124,4 +130,77 @@ struct SpecialRaceResult: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+}
+
+/// Keep both seats in the same row across heats, including duplicate characters.
+/// The final winner comes from the sum of the unrounded crossing times.
+struct SprintPodium: View {
+    let engine: RaceEngine
+    @Environment(\.locale) private var locale
+
+    static func title(_ engine: RaceEngine) -> String {
+        let final = engine.phase == .finished
+        let leadingID = final ? engine.winnerID : engine.roundWinnerID
+        guard let seat = engine.racers.first(where: { $0.id == leadingID })?.playerIndex else {
+            return L("Égalité")
+        }
+        let player = L("Joueur \(seat + 1)")
+        let times = engine.sprintTotals.values
+        let photo = (times.max() ?? 0) - (times.min() ?? 0) < 0.001
+        return player + " · " + L(final ? "Victoire !" : "En tête") + (photo ? " · < 1 ms" : "")
+    }
+
+    var body: some View {
+        let final = engine.phase == .finished
+        VStack(spacing: 8) {
+            Label(Self.title(engine), systemImage: "flag.checkered")
+                .font(.system(.title2, design: .rounded).bold())
+                .foregroundStyle(Palette.yellow)
+                .accessibilityAddTraits(.isHeader)
+            Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 5) {
+                GridRow {
+                    Text(L("Duel express")).gridColumnAlignment(.leading)
+                    Text(L("Manche") + " 1")
+                    if final {
+                        Text(L("Manche") + " 2")
+                        Text(L("Total")).foregroundStyle(Palette.yellow)
+                    }
+                }
+                .font(.caption.bold())
+                ForEach(engine.racers) { car in
+                    if let seat = car.playerIndex, let time = car.finishTime, let sum = engine.sprintTotals[car.id] {
+                        // Keep the first displayed split and let the second absorb rounding.
+                        let first = ((final ? sum - time : time) * 1000).rounded()
+                        let total = (sum * 1000).rounded()
+                        GridRow {
+                            HStack(spacing: 5) {
+                                DriverAvatar(index: car.driver.portraitIndex).frame(width: 32, height: 32)
+                                Text(L("J\(seat + 1)")).bold().foregroundStyle(seat == 0 ? Palette.cyan : Palette.mint)
+                                Text(car.driver.name.components(separatedBy: " ").first ?? car.driver.name)
+                            }
+                            Text(seconds(first))
+                            if final {
+                                Text(seconds(total - first))
+                                Text(seconds(total)).bold().foregroundStyle(Palette.yellow)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sprintResult-\(seat)")
+                    }
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .lineLimit(1).minimumScaleFactor(0.7)
+            if !final {
+                Text(L("On échange les places au départ !"))
+                    .font(.caption).multilineTextAlignment(.center)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sprintPodium")
+    }
+
+    private func seconds(_ milliseconds: Double) -> String {
+        (milliseconds / 1000).formatted(.number.locale(locale).precision(.fractionLength(3))) + " s"
+    }
 }

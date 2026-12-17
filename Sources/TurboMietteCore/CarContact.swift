@@ -9,9 +9,11 @@ import Foundation
 struct CarFootprint {
     let rear, front, halfWidth, height: Double
 
-    init(_ driver: Driver) {
+    init(_ driver: Driver, equalBumpers: Bool = false) {
         let bounds: (Double, Double, Double, Double)
-        switch driver.id {
+        // The enclosing bounds fit all eight models. Use them for both
+        // sprint cars so a longer nose cannot win the squeeze into gate 1.
+        switch equalBumpers ? nil : driver.id {
         case "baron": bounds = (27.8, 29.1, 18.0, 30.2)
         case "bob":   bounds = (26.8, 26.5, 18.0, 37.2)
         case "gigi":  bounds = (25.0, 25.0, 18.5, 34.8)
@@ -32,11 +34,12 @@ struct CarContact {
 
     /// A separating axis in the horizontal plane if both vertical intervals also intersect.
     static func between(_ first: RacerState, _ second: RacerState, on track: BreakfastTrack,
-                        clearance: Double = 0) -> Self? {
+                        clearance: Double = 0, equalBumpers: Bool = false) -> Self? {
         // Every measured model fits inside a 36-unit radius around its pivot.
         let reach = 72 + clearance
         guard (second.position - first.position).lengthSquared < reach * reach else { return nil }
-        let a = CarFootprint(first.driver), b = CarFootprint(second.driver)
+        let a = CarFootprint(first.driver, equalBumpers: equalBumpers)
+        let b = CarFootprint(second.driver, equalBumpers: equalBumpers)
         let yA = floorHeight(first, track), yB = floorHeight(second, track)
         guard yA < yB + b.height, yB < yA + a.height else { return nil }
         let forwardA = TMVector(x: cos(first.heading), y: sin(first.heading))

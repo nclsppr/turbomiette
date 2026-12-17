@@ -64,6 +64,16 @@ for (const mode of Object.keys(cupNames)) {
   console.log(mode,s.round,'rounds · correct winner and deterministic restarts');
 }
 assert.ok(book.player(1).podiums>0);
+const beforeDuel=book.snapshot();
+engine.start({mode:'sprint',driver:'rita',secondDriver:'rita',seed:42});
+for (const phase of ['roundOver','finished']) {
+  const state=finish(engine);
+  assert.equal(state.phase,phase);
+  book.podium({id:'sprint',owner:1,duel:true},state);
+  assert.equal(book.snapshot(),beforeDuel,'a quick duel leaves both careers untouched');
+  if (phase==='roundOver') engine.nextRound();
+}
+const stickers=[];
 for (const [i,chapter] of chapters.entries()) {
   const session={id:'chapter-'+i,owner:1};
   engine.start({mode:'grandPrix',track:chapter.trackID,seed:42});
@@ -75,12 +85,23 @@ for (const [i,chapter] of chapters.entries()) {
   book.podium(session,{...s,demo:true});
   assert.equal(entries.get(key),before,'neither demo nor guest can alter a profile');
   book.podium(session,s);
+  const rival=s.results.find(r=>r.id===chapter.rivalID);
+  if (rival.isDNF || s.results.find(r=>r.id==='lola').rank<rival.rank) stickers.push(chapter.rivalID);
+  assert.deepEqual(open().player(1).rivals,stickers);
   const goals=chapter.objectives.map(o=>o.id);
   for (const id of s.grandPrixStatus.earned) assert.ok(goals.includes(id) && book.player(1).medals.includes(id));
   // Award a synthetic perfect podium to test filtering, unique medals and title thresholds.
   book.podium({...session,id:'perfect-'+i},{...s,grandPrixStatus:{trackID:s.track,earned:[...goals,'unknown']}});
   assert.equal(open().player(1).medals.length,(i+1)*3);
+  assert.deepEqual(book.player(1).rivals,stickers,'a replay never duplicates a sticker');
 }
+assert.ok(stickers.length);
+engine.start({mode:'grandPrix',track:'breakfast',driver:'rita',seed:42});
+const substitute=finish(engine);
+assert.notEqual(substitute.rivalFinish.driverID,'rita');
+book.podium({id:'substitute',owner:0},{...substitute,rivalFinish:{...substitute.rivalFinish,won:true},
+  grandPrixStatus:{trackID:substitute.track,earned:[]}});
+assert.deepEqual(open().player(0).rivals,[],'no sticker for beating a stand-in');
 assert.equal(titleOf(book.player(1).medals.length),'Légende des Miettes');
 assert.equal(book.player(0).medals.length,0);
 entries.set(key,'{broken');

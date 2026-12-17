@@ -428,6 +428,44 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    func testQuickDuelUsesTheKitchenAndOneGate() {
+        continueAfterFailure = false
+        let app = launchGame()
+        tap("playButton", in: app)
+        tap("Duel local", in: app)
+        tap("chooseTrackButton", in: app)
+        tap("track-2", in: app)
+        tap("raceModePicker", in: app)
+        tap("Duel express", in: app)
+        XCTAssertFalse(app.buttons["track-2"].exists)
+        tap("startRaceButton", in: app)
+        XCTAssertTrue(app.staticTexts["DUEL 1/2"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.staticTexts["TARTINES EN CAVALE"].exists)
+        for seat in 0...1 {
+            let hud = app.descendants(matching: .any)["racerHUD-player\(seat)"].label
+            XCTAssertTrue(hud.contains("porte 1"), hud)
+            XCTAssertFalse(hud.contains("tour "), hud)
+            XCTAssertFalse(hud.contains("points"), hud)
+        }
+        app.terminate()
+    }
+
+    func testQuickDuelTotalsBothHeatsAndOffersARematch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui.language", "en", "-soundEnabled", "NO", "--race", "--demo", "--sprint"]
+        app.launch()
+        XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 100))
+        XCTAssertEqual(app.buttons["nextRoundButton"].label, "Swap sides")
+        tap("nextRoundButton", in: app)
+        XCTAssertTrue(app.buttons["playAgainButton"].waitForExistence(timeout: 100))
+        XCTAssertEqual(app.buttons["playAgainButton"].label, "Rematch")
+        XCTAssertTrue(app.staticTexts["Total"].exists)
+        tap("playAgainButton", in: app)
+        XCTAssertTrue(app.staticTexts["DUEL 1/2"].waitForExistence(timeout: 30))
+        app.terminate()
+    }
+
     func testLocalDuelShowsTwoChosenDriversAndControls() throws {
         continueAfterFailure = false
         let app = launchGame()

@@ -2,7 +2,7 @@ import {tr} from './i18n.js';
 import {gateColour} from './gate-palette.js';
 import {startSignal} from './start-signal.js';
 import {driverFinish,finishWatch,pauseClock} from './race-finish.js';
-import {raceLap} from './race-lap.js';
+import {heatLabel,raceLap} from './race-lap.js';
 import {racePlace} from './race-place.js';
 
 // A missed gate is still owed until Core registers a forward crossing.
@@ -113,6 +113,10 @@ export function pauseGuide(car,duel,language) {
 // A driver who has finished can still be waiting for the other player.
 export function pauseProgress(state,car,language) {
   const place=racePlace(car,state.racers.length,state.mode==='timeTrial',language);
+  if (state.mode==='sprint') {
+    const heat=heatLabel(state.round,language);
+    return {badge:heat,spoken:place.spoken+', '+heat,gates:null};
+  }
   const lap=raceLap(car.lap,state.laps,state.mode==='freeLaps' && !state.duel,car.finished || car.eliminated,language);
   const badge=[place.rank==null ? '' : place.badge,lap.spoken ? lap.badge : ''].filter(Boolean).join(' · ');
   // The finish line is separate. A missed gate, a fall or a rescue

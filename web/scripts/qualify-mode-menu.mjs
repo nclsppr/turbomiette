@@ -4,7 +4,7 @@ import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {chooseMode} from './choose-mode.mjs';
 
-const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps'];
+const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
 
 // Run in a fresh browser context so the language, two seats and stored cup
@@ -127,7 +127,11 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await pressPad(13);
     assert.ok(await focus('timeTrial'));
     await pressPad(13);
+    assert.ok(await focus('sprint'));
+    await pressPad(13);
     assert.ok(await onAction());
+    await pressPad(12);
+    assert.ok(await focus('sprint'));
     await pressPad(12);
     assert.ok(await focus('timeTrial'));
     await pressPad(12);
@@ -176,7 +180,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.addStyleTag({content:'html {font-size:200%}'});
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');
-    await rotateOnLastChoice('freeLaps');
+    await rotateOnLastChoice('sprint');
     await page.keyboard.press('Escape');
     await trigger.press('Enter');
     await page.keyboard.press('Enter');

@@ -3,7 +3,7 @@ import { makeTireContact } from './tire-contact.js';
 import * as T from 'three/webgpu';
 import { gameAssetURL } from './asset-url.js';
 import { installCrew } from './crew-art.js';
-import { simplifyModel, bakePaint, bodyKit } from './studio-models.js';
+import { simplifyModel, bakePaint, bodyKit, paintPanels } from './studio-models.js';
 
 // Load just the two self-contained GLBs. A cancelled request mustn't hold up
 // the race loader's next request for the same URL or attach to a newer car.
@@ -58,7 +58,7 @@ export function showroomCamera() {
 // The race is stopped. Borrow its renderer, never a second GPU context.
 // Only the selected car is resident and nothing animates at rest.
 export async function prepareShowroom(driver, kit, signal,
-    {renderer, loader, light, disposeTree, environment}) {
+    {renderer, loader, light, disposeTree, environment, paint}) {
   const car = await loadCrew(driver, loader, signal, disposeTree);
   const scene = new T.Scene();
   scene.add(car);
@@ -74,8 +74,11 @@ export async function prepareShowroom(driver, kit, signal,
   try {
     await simplifyModel(car, light);
     signal.throwIfAborted();
+    const panels = paint && paintPanels(car,paint.factoryPaint,paint.color);
     if (kit === 'raid' || kit === 'sprint') car.add(bodyKit(kit,light));
-    bakePaint(car,light);
+    // Only the paint workshop needs mutable panels. A swatch tap never
+    // downloads or decodes another model or rebuilds the scene.
+    bakePaint(car,light,paint?.editable ? panels : undefined);
     car.traverse(part => {
       if (!part.isMesh) return;
       part.castShadow = !part.material.transparent;
@@ -112,13 +115,17 @@ export async function prepareShowroom(driver, kit, signal,
     renderer.toneMappingExposure = .89;
     renderer.shadowMap.enabled = !light;
     signal.addEventListener('abort',release,{once:true});
-    let width, angle;
-    return (degrees, cssWidth) => {
+    let width, angle, enamel;
+    return (degrees, cssWidth, selectedColor) => {
       if (signal.aborted) return;
       const next = Math.min(light ? 768 : 1280, Math.max(4,4*Math.round(cssWidth*devicePixelRatio/4)));
       // The initial ResizeObserver delivery often follows a synchronous
       // paint. Only a new pose or drawing-buffer size needs another frame.
-      if (next === width && degrees === angle) return;
+      if (next === width && degrees === angle && enamel === selectedColor) return;
+      if (paint?.editable && enamel !== selectedColor) {
+        enamel = selectedColor;
+        for (const part of panels) part.material.color.setHex(enamel || paint.factoryPaint);
+      }
       if (next !== width) {
         width = next;
         renderer.setDrawingBufferSize(width,width*.75,1);
