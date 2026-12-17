@@ -63,7 +63,7 @@ export function lastCorner() {
     const box=document.createElement('details'),title=document.createElement('summary'),canvas=document.createElement('canvas');
     box.className='gp-clip gp-replay';
     const language=document.documentElement?.lang;
-    title.textContent=state.duel ? (language==='en'?'Replay the duel':'Revoir le duel') : 'Revoir mon arrivée';
+    title.textContent=state.duel ? (language==='en'?'Replay the duel':'Revoir le duel') : tr('Revoir mon arrivée',language);
     canvas.width=700;canvas.height=352;
     canvas.setAttribute('role','img');
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -110,15 +110,15 @@ export function lastCorner() {
       view=finishView(history,state,catalog,seat);
       view.toys=toys;
       seek.max=String(last);
-      const label=tr('Position dans l’extrait',language);
+      const label=tr('Position dans l’extrait',language), course=tr(view.courseName,language);
       if (state.duel) {
         for (const i of seats) buttons[i].setAttribute('aria-pressed',String(i===seat));
         const player=tr('Joueur '+(seat+1),language)+', '+state.racers[seat].name;
-        const course=catalog.tracks.find(t=>t.id===state.track);
-        canvas.setAttribute('aria-label',tr('Trajectoires des voitures sur',language)+' '+tr(course.name,language)+', '+player);
+        canvas.setAttribute('aria-label',tr('Trajectoires des voitures sur',language)+' '+course+', '+player);
         seek.setAttribute('aria-label',label+', '+player);
       } else {
-        canvas.setAttribute('aria-label','Reconstitution des dernières secondes de course. Ta voiture suit le tracé jaune.');
+        const description=tr('Reconstitution des dernières secondes de course. Ta voiture suit le tracé jaune.',language);
+        canvas.setAttribute('aria-label',[course,description].filter(Boolean).join(' · '));
         seek.setAttribute('aria-label',label);
       }
     }

@@ -47,11 +47,14 @@ try {
       const sprint=[...document.querySelectorAll('.player-hud .gate-text')].map(label=>{
         label.dataset.sprint='true';
         const damier=getComputedStyle(label,'::after').backgroundImage;
-        label.dataset.grip='Glace';
+        label.dataset.grip='Ça glisse';
+        label.dataset.surface='ice';
         const warning=getComputedStyle(label,'::after').content;
+        const {backgroundColor,maskImage}=getComputedStyle(label,'::before');
+        delete label.dataset.surface;
         delete label.dataset.grip;
         delete label.dataset.sprint;
-        return {damier,warning};
+        return {damier,warning,backgroundColor,maskImage};
       });
       return {lamps,gauges,arrow,flag,sprint,text:getComputedStyle(guide).color};
     });
@@ -59,10 +62,12 @@ try {
     assert.equal(cues.arrow,cues.text,'guide uses the system text colour');
     assert.notEqual(cues.flag,'none','chequered finish marker');
     assert.equal(cues.sprint.length,2);
-    for (const {damier,warning} of cues.sprint) {
+    for (const {damier,warning,backgroundColor,maskImage} of cues.sprint) {
       assert.match(damier,/conic-gradient/,'sprint flag in '+colorScheme);
       assert.equal(new Set(damier.match(/rgb\([^)]+\)/g)).size,2,'two system inks');
-      assert.match(warning,/Glace/,'grip warning takes priority');
+      assert.match(warning,/Ça glisse/,'grip warning takes priority');
+      assert.equal(backgroundColor,cues.text,'surface icon uses system text ink');
+      assert.notEqual(maskImage,'none','surface icon remains in high contrast');
     }
     assert.equal(cues.gauges.length,2);
     for (const {rail,fill,threshold,edge} of cues.gauges) {

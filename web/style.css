@@ -182,8 +182,8 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 /* Keep the clock and the steering arrow fixed when grip changes. The
    existing status region names the surface for screen readers. */
 .next-gate[data-step=route] .gate-text {
-  min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
-  display:flex; flex-direction:column; justify-content:center;
+  grid-area:1/2; min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
+  display:flex; flex-direction:column;
 }
 /* Gate 1 ends each sprint heat. Use the reserved warning line so the
    flag never shifts the clock or obscures a slippery surface alert. */
@@ -191,8 +191,43 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   content:""; width:3.6em; height:.72em; margin-top:.26em; border-radius:.12em;
   align-self:center; background:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%) 0 0/.72em .72em;
 }
+/* The pointer stays on the gate row. The room below it identifies
+   the surface without moving the gate or taking space from the clock. */
+.next-gate[data-step=route] {
+  position:relative; display:inline-grid; grid-template-columns:1.35em auto;
+}
+.next-gate[data-step=route] > svg {
+  grid-area:1/1; align-self:start; height:1.22em; position:relative; top:-.05em;
+}
+[data-surface=ice] {
+  --grip-tint:#9ef1ff;
+  --grip-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22M8 4l4 3 4-3M8 20l4-3 4 3M2 6l20 12M2 18 22 6M3 11l5-2-1-5M17 20l-1-5 5-2M3 13l5 2-1 5M17 4l-1 5 5 2' stroke='black' stroke-width='2.4' fill='none'/%3E%3C/svg%3E");
+}
+[data-surface=coffee] {
+  --grip-tint:#ffca83;
+  --grip-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 8h15v5a7 7 0 0 1-7 6H9a7 7 0 0 1-7-6z'/%3E%3Cpath d='M16 9h3a3 3 0 0 1 0 6h-4M1 21h19M7 6c-4-3 2-3 0-6M13 6c-4-3 2-3 0-6' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+[data-surface=oil] {
+  --grip-tint:#d3c3ff;
+  --grip-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 0Q3 10 3 14a9 9 0 0 0 18 0Q21 10 12 0M6 14q0 6 6 6v-3q-3 0-3-3z'/%3E%3C/svg%3E");
+}
+[data-surface=jam] {
+  --grip-tint:#ffa5c5;
+  --grip-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5 1l5 2 2-3 2 3 5-2-3 5H8ZM3 10q1-3 9-2 8-1 9 2 1 5-9 13Q2 15 3 10M7 11v3h3v-3zM14 11v3h3v-3zM11 16v3h2v-3z'/%3E%3C/svg%3E");
+}
+.gate-text[data-surface]::before, .grip-detail[data-surface]::before {
+  content:""; display:inline-block; width:1.06em; height:1.06em;
+  background:var(--grip-tint); mask:var(--grip-icon) center / contain no-repeat;
+}
+.gate-text[data-surface]::before { position:absolute; bottom:0; left:.145em; }
+.grip-detail[data-surface]::before { vertical-align:-.15em; margin-right:.28em; }
+@media (forced-colors:active) {
+  .gate-text[data-surface]::before, .grip-detail[data-surface]::before {
+    forced-color-adjust:none; background:CanvasText;
+  }
+}
 .gate-text[data-grip]::after {
-  content:attr(data-grip); background:#ffbf68; color:var(--ink);
+  content:attr(data-grip); background:var(--grip-tint,#ffbf68); color:var(--ink);
   font:800 .92em/1.15 Barlow,system-ui,sans-serif; text-align:center;
   border-radius:.3em;
 }
@@ -550,7 +585,7 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 #pause-guidance .pause-progress:has(.pause-gates) b + small { min-width:6.8em; text-align:center; }
 #pause-guidance > div + div b { background:var(--yellow); }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
-#pause-guidance .grip-detail { margin-left:auto; color:#ffbf68; font-size:.9em; }
+#pause-guidance .grip-detail { margin-left:auto; color:var(--grip-tint,#ffbf68); font-size:.9em; }
 #pause-guidance i {
   flex:none; width:1em; height:1em; background:currentColor;
   clip-path:polygon(50% 5%,95% 90%,50% 70%,5% 90%);
