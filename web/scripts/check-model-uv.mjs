@@ -640,7 +640,46 @@ function checkRadio(scene) {
   }
 }
 
+// Seat height, helmet scale and passenger shelf, in Blender millimetres.
+// The packaged body is expressed in helmet units around the driver's seat.
+const cabins={
+  'bob.glb':[196,102,209.44],
+  'prune.glb':[185,90,199.23],
+  'baron.glb':[196,94,205.59]
+};
+function checkCabin(scene,id) {
+  const [seat,scale,shelf]=cabins[id];
+  scene.updateMatrixWorld(true);
+  let draws=0;
+  scene.traverse(n=>{if(n.isMesh)draws++});
+  assert.equal(draws,7,id+' body and head batches');
+  const body=scene.getObjectByName('Body');
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(-1,0,0));
+  // Look through the windscreen. The keepsake sits 65 mm forward and
+  // 73 mm across from the seat. A clear gap should reveal the backrest.
+  function depth(u,v) {
+    ray.ray.origin.set(200,shelf+v-seat,73-u).divideScalar(scale);
+    const [glass,hit]=ray.intersectObject(body,true);
+    assert.equal(glass?.object.material.name,'Glass',id+' windscreen');
+    assert.ok(hit && (hit.distance-glass.distance)*scale>40,id+' glass clearance');
+    return hit.point.x*scale-65;
+  }
+  assert.ok(depth(73,5)>20 && depth(73,5)>depth(73,7)+2,id+' instrument hood');
+  if(id==='bob.glb') {
+    assert.ok(depth(-3,24)>13 && depth(4,16)>14,'whale and cheek');
+    assert.ok(depth(-27,33)>0 && depth(-25,28)<-80,'raised tail');
+    assert.ok(depth(2,44)>0 && depth(2,46)<-80,'spout');
+  } else if(id==='prune.glb') {
+    assert.ok(depth(-20,12)>3 && depth(-9,38)>-9 && depth(0,41)<-80,'tilted map');
+    assert.ok(depth(8,38)<-13 && depth(15,38)>-13,'fold and finish flag');
+  } else {
+    assert.ok(depth(0,59)>3 && depth(0,51)>4.5 && depth(13,47)<-80,'crown and gem');
+    assert.ok(depth(0,31)>12 && depth(0,16)>11 && depth(13,12)>9,'moustache and bow');
+  }
+}
+
 function checkMiniature(scene,id) {
+  if(cabins[id])return checkCabin(scene,id);
   if(id==='garage.glb')return checkRadio(scene);
   const pastry=id==='croissant.glb' || id==='tartine.glb';
   if (!pastry && !['plush.glb','fir.glb','forest-edge.glb','winter-edge.glb','picnic.glb','pinecone.glb','sandbox.glb','park-edge.glb','park-grove.glb','skates.glb'].includes(id)) return;

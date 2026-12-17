@@ -9,6 +9,7 @@ from pathlib import Path
 import bpy
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cabin import cabin
 from coachwork import mount, bar, box, mesh, paint, solid, shell
 
 OUT = Path(os.environ.get('TM_STUDIO_BUILD', '/tmp/tm3d')) / 'drivers'
@@ -195,13 +196,11 @@ def canopy(name, colors, contours, exponent):
     solid('Cockpit', seal, [[(x, y, z-30) for x, y, z in base], base, pad])
     box('Seat', seal, (seat[0]-53, 0, seat[2]+26), (24, 173, 68), 11)
     for s in [-1, 1]:
-        box('Headrest', seal, (seat[0]-66, s*45, seat[2]+65), (22, 65, 36), 9)
-        box('Piping', frame, (seat[0]-56, s*45, seat[2]+69), (3, 43, 4), 1)
         if name == 'baron':
             bar('Mirror mount', frame, (23, s*112, 225), (25, s*89, 205), 6)
         elif name == 'bob':
             bar('Mirror mount', frame, (35, s*109, 245), (40, s*96, 203), 5)
-    box('Instrument pod', seal, (seat[0]+101, seat[1], h+lift+4), (30, 66, 31), 10)
+    cabin(name, seat, (x0+31, x1-28, h+lift, rise), frame, seal)
     save(name+'_shell')
 
 
