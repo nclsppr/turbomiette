@@ -1856,6 +1856,14 @@ node web/scripts/qualify-sprint.mjs 'http://localhost:8080/?renderer=webgl2' chr
 node web/scripts/qualify-sprint.mjs 'http://localhost:8080/?renderer=webgl2' webkit
 ```
 
+## Les miniatures du ralenti Web
+
+Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les formes et les couleurs de WorldArt et MaliaCarArt. On reconnaît le toit crème du bus de Papi, la bulle de Bob, le casque de Lola et les deux places de Malia et Pampy. La peinture choisie reste visible sous la rampe de phares Raid ou l’aileron Sprint. Le contour indique toujours le siège. Le [test du dernier virage](../web/scripts/test-last-corner.mjs) compare les dessins des huit modèles à peinture identique et contrôle les trois carrosseries pour chaque pilote.
+
+À l’ouverture du ralenti, le lecteur prépare une planche de 96 × 72 pixels par voiture, partagée entre les deux points de vue. Il ne charge aucun modèle supplémentaire. Chaque image reprend une vignette par voiture visible. Le [fond du plan](../web/src/finish-art.js) est peint une fois par cadrage. Chaque spéciale garde le motif de son décor et les coordonnées de son propre parcours.
+
+Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

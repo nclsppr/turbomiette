@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {lastCorner,finishRecorder} from '../src/last-corner.js';
+import {replayCars} from '../src/replay-cars.js';
 import {finishView} from '../src/finish-art.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
@@ -19,6 +20,7 @@ for (const layout of [...catalog.tracks,...catalog.season.stages]) {
   }
   assert.ok(state.racers[0].finished,layout.id);
   const view=finishView(history,state,catalog);
+  assert.equal(view.room,layout.trackID ?? layout.id);
   assert.equal(view.gates.length,4);
   assert.deepEqual(view.route,layout.route.map(view.project));
   const [x,y]=view.project({x:0,y:0}), scale=view.project({x:1,y:0})[0]-x;
@@ -67,12 +69,45 @@ for (const [track,driver,secondDriver,winner] of [
   assert.equal(tape.clip(0).length+tape.clip(1).length,0);
 }
 
+// Use the same paint on every car. Check the drawing commands before
+// compositing and ensure the second frame needs no new sprite sheet.
+const paint=catalog.paints.find(p=>p.color).color;
+function artwork(driver,kit) {
+  engine.start({driver,secondDriver:driver,bodyKit:kit,paints:[{[driver]:paint},{[driver]:paint}],seed:42});
+  const state=engine.step(.1,{},1.65,true,true);
+  const poses=state.racers;
+  const view=finishView([{cars:poses}],state,catalog);
+  assert.deepEqual(view.cars.slice(0,2).map(c=>c.bodyKit),[kit,undefined]);
+  assert.equal(view.cars[0].driverID,driver);
+  assert.equal(view.cars[0].colour,view.cars[1].colour);
+  assert.equal(parseInt(view.cars[0].colour.slice(1),16),paint);
+  const ops=[];
+  const bg=new Proxy({},{
+    get:(target,method)=>(...args)=>ops.push([method,...args]),
+    set:(target,key,value)=>{ ops.push([key,value]); return true; }
+  });
+  let sheets=0,draws=0;
+  globalThis.document={createElement:()=>{sheets++; return {getContext:()=>bg};}};
+  const draw=replayCars(view.cars.slice(0,1));
+  assert.ok(ops.some(([op,c])=>op==='fillStyle' && c===view.cars[0].colour));
+  const output={save(){},restore(){},translate(){},rotate(){},drawImage(){draws++;}};
+  const count=ops.length;
+  for (const angle of [0,Math.PI]) draw(output,0,[12,26],angle);
+  assert.deepEqual([sheets,draws,ops.length],[1,2,count]);
+  return JSON.stringify(ops);
+}
+const standard=catalog.drivers.map(d=>artwork(d.id));
+assert.equal(new Set(standard).size,8);
+for (const [i,driver] of catalog.drivers.entries()) {
+  assert.equal(new Set([standard[i],artwork(driver.id,'raid'),artwork(driver.id,'sprint')]).size,3);
+}
+
 // Observe the actual recorded path on both sides of the slider. The fall
 // and landing occur within one normal sampling interval. The off-map
 // pose must neither shrink the view nor add a shortcut across the board.
 const strokes=[];
 const ctx={
-  scale(){},save(){},restore(){},rotate(){},translate(){},drawImage(){},fill(){},fillRect(){},
+  arc(){},scale(){},save(){},restore(){},rotate(){},translate(){},drawImage(){},fill(){},fillRect(){},
   setLineDash(){},closePath(){},roundRect(){},createLinearGradient(){return {addColorStop(){}};},
   beginPath(){this.path=[];},
   moveTo(x){this.path.push(['M',x]);},
@@ -111,4 +146,4 @@ assert.deepEqual(strokes[2],path);
 assert.equal(finishView([{cars:[racer]}],end,catalog).cars[0].colour,'#013a97');
 clip.record(sample(0,0,{},'countdown'));
 assert.equal(clip.panel(false,end,catalog),null);
-console.log('Nine replay layouts, both duel finishes, seat colours, body paints, rescue gaps and round reset OK');
+console.log('Nine replay layouts, both duel finishes, seat colours, eight cars, three body kits, rescue gaps and round reset OK');
