@@ -54,6 +54,16 @@ export function bedroomRampHeight(x,north,y) {
   return deck-y>.20 ? 0 : deck;
 }
 
+// OutdoorTracks.hump in scene units. Only a tire on the wooden patch
+// can launch a chip. Beyond a side edge, it can continue over open air.
+export function plankHeight(x,north) {
+  return Math.abs(north-15.92)<=1.44 ? .36*Math.max(0,1-Math.abs(x-12.4)/3.36) : 0;
+}
+
+export function rootHeight(x,north) {
+  return Math.abs(north-17.44)<=1.52 ? .28*Math.max(0,1-Math.abs(x-16.4)/1.76) : 0;
+}
+
 export function placeTireContact(contact,racer,track) {
   const x=racer.x/100, north=racer.y/100;
   // RaceBridge includes the vertical jump in the model height. A jump at

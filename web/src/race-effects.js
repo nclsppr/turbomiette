@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, rugContactLift } from './tire-contact.js';
+import { bedroomRampHeight, plankHeight, rootHeight, rugContactLift } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -251,6 +251,8 @@ function wheelDust(scene,state,light) {
   const matrices=geometry.attributes.poseOrigin.data;
   const live={start:0,count:0}, rgb={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
+  const deck=state.track==='unicorn-bedroom' ? bedroomRampHeight :
+    state.track==='sandbox-square' ? plankHeight : state.track==='forest-picnic' ? rootHeight : null;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
   // positions change. These palette entries are shared and immutable.
@@ -352,21 +354,22 @@ function wheelDust(scene,state,light) {
           origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=chassisHeight+origin.y;
-          // The chassis can pitch up near the plank while the rear tires
-          // are still on flat sand. Keep the full grain above that floor.
-          if(surface===surfaces.sand)g.y=Math.max(launchHeight,g.y);
+          // The square's sand is flat. A tire beside the raised plank
+          // must launch and bounce on that floor, even when the other
+          // wheel has already lifted the chassis.
+          if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
           else if(state.track==='unicorn-bedroom')g.y=Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
-          if(state.track==='unicorn-bedroom' && surface===surfaces.wood) {
+          if(deck && surface===surfaces.wood) {
             // The axle may still be on the ramp when the chassis is level.
             // Fit a baseline above both ends of the chip's flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            g.y=Math.max(g.y,bedroomRampHeight(g.x,-g.z,g.y)+launchHeight);
-            const end=bedroomRampHeight(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
+            g.y=Math.max(g.y,deck(g.x,-g.z,g.y)+launchHeight);
+            const end=deck(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
           }
           g.h=surface.rise*(.76+force*.52+.21*variance);

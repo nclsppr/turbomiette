@@ -1870,6 +1870,16 @@ Une tasse pour le café, une goutte pour l’huile, un flocon pour la glace et u
 
 Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/finish-art.js) choisit une direction fixe pour tout l’extrait en tenant compte du rival, des montants et du damier. Ce calcul a lieu à l’affichage du duel et laisse le rendu 3D inchangé. Le [test des arrivées](../web/scripts/test-last-corner.mjs) suit les deux points de vue sur les six circuits avec deux Lola en version Sprint. Il vérifie aussi que le nom accessible du plan reprend le titre de chaque spéciale en français et en anglais.
 
+## Sable et copeaux sur les reliefs extérieurs du Web
+
+Dans Pelle Position et Seau express, la roue encore sur le sable projette les grains depuis le sol même si la caisse monte sur la planche. Le [test de contact](../web/scripts/test-contact.mjs) isole un essieu à cheval sur le bois et le sable avec Lola. Au premier rebond, le centre du grain retrouve une hauteur de 0,012 unité de scène. Avant correction, la même pose à 60 Hz donnait 0,147.
+
+Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planche et de la racine de Miettes en sous-bois et du Grand détour. Comme pour les rampes de la chambre, il calcule la hauteur de départ et la montée éventuelle au lancement du copeau. Le test compare le bas des particules aux triangles des décors à 60 et 120 Hz, en qualité normale et allégée. Les textures, le nombre maximal de particules et les règles de conduite restent inchangés.
+
+## Deux équipages dans le garage Web
+
+Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

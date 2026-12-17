@@ -238,6 +238,32 @@ assert.equal(car.contact.rotation.z,.12);
   }
 }
 
+// The car has climbed the side of the plank but one rear tire is still
+// on the sand. Observe its first bounce at exactly 75% of the grain's life.
+for (const hz of [60,120]) {
+  engine.start({mode:'special',specialStageID:'seau-express',driver:'lola',seed:42});
+  let crossing;
+  for (let i=0;i<60*hz;i++) {
+    const race=engine.step(1/hz,{},1.6,false,true), tire=race.racers[0];
+    if (tire.height>.15 && tire.rearLeftSurface==='sand' && tire.rearRightSurface==='wood' && tire.speed>=160) {
+      crossing=race;
+      break;
+    }
+  }
+  assert.ok(crossing,'Seau express split axle at '+hz+' Hz');
+  for (const light of [false,true]) {
+    const world=new Scene(), step=raceEffects(world,crossing,light);
+    const trail=world.getObjectByName('Tire debris');
+    const dt=.26*(1+.12*Math.sin(2.399963))/64;
+    step(crossing,{},dt,640,false,false,light);
+    const parked={...crossing,racers:[{...crossing.racers[0],speed:0,boosting:false}]};
+    for (let i=1;i<48;i++) step(parked,{},dt,640,false,false,light);
+    assert.equal(trail.count,1);
+    const y=trail.geometry.attributes.poseOrigin.getY(0);
+    assert.ok(Math.abs(y-.012)<1e-6,'grain bounced at '+y+' on the sand, '+hz+' Hz, low='+light);
+  }
+}
+
 engine.start({track:'christmas-garden',driver:'lola',seed:42});
 const state=engine.step(0), scene=new Scene(), p=state.racers[0];
 state.phase='racing';
@@ -443,17 +469,22 @@ for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicor
 // extent bounds even a tumbling fibre or a rounded grain in a mixed trail.
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
-for (const [track,probes,inks] of [
+const woodInks=[0xd89a54,0xffdaa1];
+for (const [track,probes,inks,stage] of [
   ['breakfast',[[10.36,7.3],[12.41,1.826]],[0xffed9a,0xffcd5a]],
-  ['unicorn-bedroom',[[14.1,9]],[0xffdfff,0xc3b5f7]]
+  ['unicorn-bedroom',[[14.1,9]],[0xffdfff,0xc3b5f7]],
+  // Probe both slopes of the plank and the root at about .04 high.
+  ['sandbox-square',[[9.44,15.92],[15.36,15.92]],woodInks,'seau-express'],
+  ['forest-picnic',[[14.9,17.44],[17.9,17.44]],woodInks,'grand-detour']
 ]) {
   const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
   const glb=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   glb.scene.updateMatrixWorld();
-  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.12);
+  const top=stage ? .5 : .12;
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,top);
   const supports=new Set();
   for (const [x,north] of probes) {
-    ray.ray.origin.set(x,.12,-north);
+    ray.ray.origin.set(x,top,-north);
     const hits=ray.intersectObject(glb.scene,true);
     assert(hits.length && hits[0].point.y>.038 && hits[0].point.y<.047,track+' raised floor');
     for (const hit of hits) supports.add(hit.object);
@@ -477,8 +508,9 @@ for (const [track,probes,inks] of [
       ramps.push([...strips]);
     }
   }
-  for (const light of [false,true]) for (const hz of [60,120]) {
-    engine.start({track,driver:'lola',seed:42});
+  const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
+  for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
+    engine.start({...layout,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
@@ -506,7 +538,7 @@ for (const [track,probes,inks] of [
       for (let i=0;i<trail.count;i++) {
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
-        if(ramps.length && [0xd89a54,0xffdaa1].includes(tint.getHex())) {
+        if(ramps.length && woodInks.includes(tint.getHex())) {
           ray.ray.origin.set(poseOrigin.getX(i),4.2,poseOrigin.getZ(i));
           ray.far=4.21;
           for(const [r,strips] of ramps.entries()) {
@@ -515,15 +547,15 @@ for (const [track,probes,inks] of [
             crossings[r]++;
             assert(bottom>=hit.point.y,'wood chip buried on ramp '+r+' at '+hz+' Hz, frame '+n);
           }
-          ray.far=.12;
+          ray.far=top;
         }
         if (!inks.includes(tint.getHex())) continue;
         if (bottom>ceiling && checked>=10) continue;
-        ray.ray.origin.set(poseOrigin.getX(i),.12,poseOrigin.getZ(i));
+        ray.ray.origin.set(poseOrigin.getX(i),top,poseOrigin.getZ(i));
         const [hit]=ray.intersectObjects(floor,false);
         if (!hit) continue;
         checked++;
-        assert(bottom>=hit.point.y,track+' at '+hz+' Hz, buried grain on frame '+n);
+        assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
@@ -531,7 +563,7 @@ for (const [track,probes,inks] of [
     if(track==='breakfast')assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
   }
 }
-console.log('Split axles, ruler, rug and rainbow ramps on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
