@@ -6,6 +6,48 @@
   <meta name="theme-color" content="#0a1c65">
   <meta name="description" content="Huit pilotes miniatures, six circuits et trois spéciales de la cuisine au jardin de Noël. Joue à Turbo Miette dans ton navigateur.">
   <title>Turbo Miette · Le garage</title>
+  <script>
+    // Keep this before Vite's module. During a rollout an edge can have the
+    // new document before it serves the matching entry file. Nothing in the
+    // game can handle that failure because the game hasn't started yet.
+    (() => {
+      function failed() {
+        const garage = document.getElementById('garage');
+        const button = document.getElementById('go');
+        const status = document.getElementById('status');
+        let lang = new URL(location.href).searchParams.get('lang');
+        if (lang !== 'en' && lang !== 'fr') {
+          try { lang = localStorage.getItem('turbo-ui-language'); } catch {}
+        }
+        status.lang = button.lang = lang === 'en' ? 'en' : 'fr';
+        status.hidden = false;
+        status.textContent = lang === 'en' ? 'The garage could not load.' : 'Le garage n’a pas pu se charger.';
+        button.type = 'button';
+        button.setAttribute('aria-describedby', status.id);
+        button.textContent = lang === 'en' ? 'Try again' : 'Réessayer';
+        button.disabled = false;
+        button.addEventListener('click', () => location.reload(), {once:true});
+        garage.classList.add('startup-error');
+        garage.replaceChildren(garage.querySelector('.brand'), status, button);
+        button.focus();
+      }
+      function stop() { document.removeEventListener('error', recover, true); }
+      function recover({target}) {
+        if (!(target instanceof HTMLScriptElement) || target !== document.querySelector('script[type="module"][src]')) return;
+        stop();
+        // The game chunk imports this module too. Retrying it under a
+        // second URL would initialize two games. Refresh the document
+        // only on an initial navigation, never on reload or history travel.
+        if (navigator.onLine && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          setTimeout(() => location.reload(), 1200);
+        } else if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', failed, {once:true});
+        } else failed();
+      }
+      document.addEventListener('error', recover, true);
+      window.addEventListener('load', stop, {once:true});
+    })();
+  </script>
   <link rel="canonical" href="https://turbomiette.com/">
   <link rel="icon" type="image/webp" href="./art/lola.webp">
   <link rel="stylesheet" href="./style.css">

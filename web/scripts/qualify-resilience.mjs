@@ -1,4 +1,5 @@
 import { chooseMode } from './choose-mode.mjs';
+import { qualifyStartup } from './qualify-startup.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -80,6 +81,7 @@ async function checkFinishObserver() {
   } finally { await fixture.close(); }
 }
 try {
+  await qualifyStartup(browser, url);
   await checkFinishObserver();
   await page.addInitScript(() => {
     window.pads = [0,1].map(index => ({
