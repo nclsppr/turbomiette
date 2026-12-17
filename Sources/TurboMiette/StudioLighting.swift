@@ -259,7 +259,7 @@ enum StudioLighting {
         guard let material = tireContact else { return Entity() }
         let contact = ModelEntity(mesh: contactMesh, materials: [material])
         contact.name = "Soft miniature tire contact"
-        contact.scale = [0.72, 1, 0.52]
+        contact.scale = TireContactAppearance().scale
         contact.position.y = 0.009
         disableShadows(in: contact)
         return contact

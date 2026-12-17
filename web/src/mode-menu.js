@@ -86,7 +86,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       if (id!=='cups') copy.append(text('small',id==='sprint' ? '2 joueurs' : supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
       row.append(emblem(id),copy);
       if (choosingCup) illustrations(row);
-      row.onfocus = () => { lastMode = id; };
+      // Quick Duel spans both columns. Remember which one led to it.
+      if (id!=='sprint') row.onfocus = () => { lastMode = id; };
       row.onclick = () => {
         if (id==='cups') return open('cups');
         closePanel();
@@ -103,6 +104,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     resize.observe(group.parentElement);
     const target = returning ? group.querySelector('[data-mode=cups]') :
       group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
+    lastMode = group.firstElementChild.dataset.mode;
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   }
@@ -130,16 +132,16 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       if (!list) return false;
       const vertical = key==='ArrowUp' || key==='ArrowDown';
       let next;
-      if (active.parentElement===list) {
-        next = toolbarTarget(active,key);
-        // At a vertical edge the generic pad order could move sideways.
-        if (!next && vertical) next = panel.querySelector('#panel-actions button');
-      } else if (vertical && active.matches('#panel-actions button')) {
+      if (vertical) {
         // Read the column again after rotation or a change of text size.
         const anchor = list.querySelector('[data-mode="'+lastMode+'"]') ?? list.firstElementChild;
-        const column = [...list.children].filter(row=>row.offsetLeft===anchor.offsetLeft);
-        next = key==='ArrowUp' ? column.at(-1) : column[0];
-      }
+        const x = anchor.offsetLeft;
+        const column = [...list.children].filter(row=>row.offsetLeft<=x && row.offsetLeft+row.offsetWidth>x);
+        column.push(panel.querySelector('#panel-actions button'));
+        const i = column.indexOf(active);
+        if (i<0) return false;
+        next = column[(i+(key==='ArrowUp' ? -1 : 1)+column.length)%column.length];
+      } else if (active.parentElement===list) next = toolbarTarget(active,key);
       if (!next) return false;
       next.focus({preventScroll:true});
       next.scrollIntoView({block:'nearest'});

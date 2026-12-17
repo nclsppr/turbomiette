@@ -368,8 +368,8 @@ function checkDrummer(root,update) {
   update(.1,true,false,null);
 }
 
-// Look west from the track at the three tins. Probe the actual compressed
-// faces in millimetres, including the 1.4 mm of relief over the visor.
+// Look west from the track at the door panels and three tins. Probe
+// the actual compressed faces in millimetres, including the thin enamel.
 function checkPitCrew(root) {
   const body=root.getObjectByName('Body');
   const west=new T.Vector3(-1,0,0),down=new T.Vector3(0,-1,0);
@@ -380,6 +380,23 @@ function checkPitCrew(root) {
     const hit=ray.intersectObject(body,true)[0];
     return hit ? hit.point.x*1000 : 0;
   }
+  let draws=0,triangles=0;
+  root.traverse(n=>{
+    if(n.isMesh) {
+      draws++;
+      triangles+=n.geometry.index.count/3;
+    }
+  });
+  assert.equal(draws,3,'door shares the wall materials and keeps the moving needle');
+  assert(triangles<=22998,'workshop wall budget before flight panels');
+  for(const [y,z,d,label] of [
+    [542,919,55,'rudder'],[607,913,56,'stripe'],[678,943,51,'cockpit'],
+    [753,918,60,'propeller hub'],[1470,880,50,'exhaust'],
+    [1633,923,63,'porthole'],[1639,929,64,'glint'],[1710,947,55,'nose'],
+    [1820,941,44,'moon'],[1851,936,45,'crescent cutout']
+  ])assert(Math.abs(front(y,z)-d)<.12,'west panel '+label);
+  assert.equal(front(1150,919),0,'leave the door seam open');
+  for(const y of [670,1630])assert(front(y,1019)<36,'leave the embossed lip clear');
   for(const [y,z,visor,left,right,lid] of [
     [4097,488.5,123,true,false,32], [4240,549.5,130,true,true,32], [4387,456.5,129,false,false,22]
   ]) {

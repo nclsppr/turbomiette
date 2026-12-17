@@ -359,13 +359,11 @@ final class RaceWorld {
                 if ring.isEnabled != showsContact { ring.isEnabled = showsContact }
                 if showsContact {
                     let clearance = StudioLighting.contactLift(at: racer.position, track: engine.track)
-                    ring.transform = .init(scale: ring.scale, rotation: StudioLighting.contactOrientation(yaw: yaw, plane: plane),
+                    let contact = TireContactAppearance(jumpHeight: racer.jumpHeight, rescueLift: rescue.lift)
+                    ring.transform = .init(scale: contact.scale, rotation: StudioLighting.contactOrientation(yaw: yaw, plane: plane),
                         translation: [position.x, wheelHeight + clearance, position.z])
-                    // Only write an opacity component in the air. During a
-                    // jump or rescue the tires progressively leave the ground.
-                    let lift = max(Float(racer.jumpHeight), Float(rescue.lift))
-                    if lift > 0 {
-                        ring.components.set(OpacityComponent(opacity: 1 - min(1, lift) * 0.83))
+                    if contact.opacity < 1 {
+                        ring.components.set(OpacityComponent(opacity: contact.opacity))
                     } else if ring.components.has(OpacityComponent.self) {
                         ring.components.remove(OpacityComponent.self)
                     }

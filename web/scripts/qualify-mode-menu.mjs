@@ -92,6 +92,15 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await onAction());
     await page.keyboard.press('ArrowDown');
     assert.ok(await focus('grandPrix'));
+    // The last row spans both columns. Down from Free Laps must land
+    // on Quick Duel, and reversing direction must recover Free Laps.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await focus('freeLaps'));
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await focus('sprint'),'reach Quick Duel from the right column');
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await focus('freeLaps'));
     await card('cups').click();
     await menu('cups',null);
     assert.ok(await focus('houseCup'));
@@ -134,6 +143,16 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await focus('sprint'));
     await pressPad(12);
     assert.ok(await focus('timeTrial'));
+    await pressPad(15);
+    await pressPad(13);
+    assert.ok(await focus('sprint'));
+    await pressPad(13);
+    assert.ok(await onAction());
+    await pressPad(12);
+    assert.ok(await focus('sprint'));
+    await pressPad(12);
+    assert.ok(await focus('freeLaps'));
+    await pressPad(14);
     await pressPad(12);
     assert.ok(await focus('cups'));
     await pressPad(0);
@@ -225,6 +244,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
       }),mode+' and its focus ring must stay visible after rotation');
       assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
     }
+    await chooseMode(page,'sprint');
+    await page.locator('#switch-tracks').press('Enter');
+    assert.equal(await page.textContent('#stage-number'),'Quick duel');
+    await page.locator('#switch-tracks').press('Enter');
+    assert.equal((await state()).mode,'sprint');
+    assert.ok(await page.isChecked('#duel') && await page.isDisabled('#duel'));
     assert.deepEqual(errors,[]);
     console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}

@@ -1643,6 +1643,20 @@ STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs pistePolaire lanterneDuSud lu
 
 **Garage à 200 % de texte.** Après rotation de 320 × 568 à 568 × 320, le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie que la dernière carte et son contour restent visibles au clavier et à la manette simulée. Le déplacement du focus conserve le départ confirmé. Sur iPhone et Apple TV, vérifier également la lecture du manchot derrière la porte et le contraste du bonnet dans la neige.
 
+## Boucan au garage · du jour à la nuit
+
+Depuis la grille en vue pilote, deux [plaques émaillées](../scripts/studio3d/flight_panels.py) surplombent le robot. L’avion survole les crêtes au soleil levant. Sur le second volet, la fusée monte vers un croissant de lune. Les vis, le moyeu de l’hélice et le hublot sont en relief. Les [sondes du GLB](../web/scripts/check-scenery-motion.mjs) vérifient les faces visibles, les épaisseurs et le dégagement du joint de la porte.
+
+Le tuyau de l’enrouleur utilise six côtés sur sa section. Les deux exports de [workshop-walls](../scripts/studio3d/workshop_walls.py) passent de 22 998 à 22 943 triangles, avec trois maillages et le pivot du manomètre. Sur le Web, le [tri avant compression](../scripts/studio3d/package.py) rapproche les triangles d’un même mur. Sur les 23 vues comparées à la PR #131, 22 restent identiques. Au départ du garage, la vue pilote soumet 5 005 triangles de moins, avec les mêmes 79 appels de dessin.
+
+```sh
+STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs grilleEnvol cielDuGarage avionDuJour fuseeDuSoir reliefDuCiel
+```
+
+**Ombre des pneus.** Sur Apple, la taille repart de l’empreinte au sol à chaque image, comme sur le Web. Au sommet du saut, elle augmente de 38 % en longueur et en largeur. Le secours seul modifie l’opacité. Les [tests Swift](../Tests/TurboMietteCoreTests/TireSurfacesTests.swift) et les [tests Web](../web/scripts/test-contact.mjs) contrôlent le saut et la reprise. Le navigateur évite aussi les mises à jour de matrices des ombres cachées hors des rafraîchissements forcés. Vérifier le rendu sur appareil, notamment en vue pilote et sur Apple TV.
+
+**Garage à sept modes.** Dans la grille à deux colonnes, la flèche bas depuis « Tours libres » mène à « Duel express ». La flèche haut revient dans la bonne colonne. Le raccourci des spéciales indique « Duel express » quand il ramène à ce mode. Le [test de navigation](../web/scripts/qualify-mode-menu.mjs) couvre le clavier, la manette simulée et le retour des spéciales.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

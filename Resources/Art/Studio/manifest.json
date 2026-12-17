@@ -411,12 +411,12 @@
     "triangles": 23460
   },
   "workshop-walls.glb": {
-    "web": "fb8342baf78a34db10753dcab0a2784f1e69555a9907817484ff0f9176accc6e",
-    "apple": "76d077075813be06237f1d5fa173824ac815339ee50e12d42e19a384cff3c350",
+    "web": "96fdc221074d9ed6632d55bb1c5115b7c6e2c7639fec8e3a6c7b5d3f8903491b",
+    "apple": "a778139a9a8e02e852f4a8d56e509ccc1f90bdc6ead6a4a9a94bfcc37a9eda2b",
     "pivots": [
       "Body",
       "LiveNeedle"
     ],
-    "triangles": 22998
+    "triangles": 22943
   }
 }

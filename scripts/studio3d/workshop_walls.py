@@ -5,6 +5,7 @@ from math import cos, sin, tan, tau
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, angles, soft_rectangle
+from flight_panels import flight_panels
 
 parts = Set('workshop-walls')
 chrome = (0xC1D5DD, .28, .64)
@@ -211,13 +212,15 @@ for x in (670,1630):
     west.panel(navy,x,105,14,34,929,43)
     west.paint(amber,x,110,35,880,9)
 
-# Air line reel, under the blue cabinet. The loose end curls into a coupler.
+flight_panels(west, brass, chrome)
+
+# Six sides across the narrow hose leave room for the enamel scenes.
 cx, cz = 3330, 580
 west.knob(navy,cx,cz,0,[(302,0),(302,28),(290,36),(0,36)],40)
 west.knob(pewter,cx,cz,35,[(204,0),(204,35),(0,35)],32)
 for i in range(4):
-    path = [(cx+(201+i*23)*cos(a),cz+(201+i*23)*sin(a)) for a in angles(40)]
-    parts.cord(coral, [west.point(x,z,72) for x,z in path],13,8,west.normal,True)
+    path = [(cx+(201+i*23)*cos(a),cz+(201+i*23)*sin(a)) for a in angles(38)]
+    parts.cord(coral, [west.point(x,z,72) for x,z in path],13,6,west.normal,True)
 west.tube(coral,[(cx+268,cz+40),(cx+282,cz-79),(3655,366),
                  (3688,300),(3740,272),(3790,275),(3840,310),(3865,421)],72,13)
 parts.lathe(brass,west.point(3865,415,72),
@@ -515,4 +518,6 @@ for x in (350,990,1310,1950):
     for r, color, depth in ((47,denim,24),(36,cream,26),(24,amber,28)):
         west.shape(color,depth,[(x-r,240),(x,240-r),(x+r,240),(x,240+r)])
 
+triangles = sum(len(face)-2 for _, faces in parts.batches() for face in faces)
+assert triangles <= 22_998, triangles
 parts.save()

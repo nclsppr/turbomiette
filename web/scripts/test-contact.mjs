@@ -54,8 +54,39 @@ const engine=await createEngine(await readFile(new URL('../public/runtime/race.w
   for(const track of ['forest-picnic','christmas-garden']) assert.equal(clearance(0,0,0,0,track),.018);
   assert(Math.abs(clearance(980,1520,3.75,.6)-.009)<1e-8);
   assert(one.material.opacity<1 && two.material.opacity===1,'a jump fades only its own contact');
+  // The plane stays on the ground even while its footprint spreads.
+  // A pause at the apex must not enlarge the shadow a second time.
+  for(const [jumpHeight,rescueLift,spread,opacity] of [
+    [.5,0,1.19,.585],[1,0,1.38,.17],[1,0,1.38,.17],[.5,0,1.19,.585],
+    [0,0,1,1],[0,.18,1,.8506],[0,0,1,1]
+  ]) {
+    placeTireContact(one,{x:1410,y:900,height:.65*jumpHeight,jumpHeight,rescueLift},'unicorn-bedroom');
+    assert(Math.abs(one.position.y-.054)<1e-8);
+    assert.equal(one.scale.x,spread);
+    assert.equal(one.scale.y,spread);
+    assert(Math.abs(one.material.opacity-opacity)<1e-8);
+    assert.equal(two.scale.x,1);
+    assert.equal(two.material.opacity,1);
+  }
   assert.equal(bedroomRampHeight(14,15.2,.026),0,'a chip under the ramp stays below it');
   assert(Math.abs(bedroomRampHeight(14,15.2,2)-2)<1e-8);
+  const world=new Scene();
+  world.matrixAutoUpdate=false;
+  world.add(one,two);
+  world.updateMatrixWorld();
+  for(const contact of [one,two]) {
+    const previous=contact.matrixWorld.clone();
+    contact.visible=false;
+    contact.position.x+=3;
+    world.updateMatrixWorld();
+    assert(contact.matrixWorld.equals(previous),'skip hidden tire contacts in the cockpit');
+    world.updateMatrixWorld(true);
+    assert.equal(contact.matrixWorld.elements[12],contact.position.x);
+    contact.position.x+=2;
+    contact.visible=true;
+    world.updateMatrixWorld();
+    assert.equal(contact.matrixWorld.elements[12],contact.position.x,'refresh on first visible frame');
+  }
 }
 const required={
   breakfast:['table','ruler','coffee','jam','toast'],

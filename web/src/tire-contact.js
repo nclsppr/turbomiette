@@ -1,11 +1,19 @@
 import { DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
 import { materialReference, texture } from 'three/tsl';
 
+// Hidden cockpit and falling cars keep their shadow attached for disposal.
+// Resume from the current pose as soon as it is visible again.
+class TireContact extends Mesh {
+  updateMatrixWorld(force) {
+    if (this.visible || force) super.updateMatrixWorld(force);
+  }
+}
+
 // Same four tire patches and soft underbody as StudioLighting.contactMaterial.
 // Sample at texel centres in model space. The wheel hubs are identical on all
 // eight cars, including when the optional Studio body is unavailable.
 export function makeTireContact(template) {
-  if (template) return new Mesh(template.geometry,template.material.clone());
+  if (template) return new TireContact(template.geometry,template.material.clone());
   // Evaluate one quadrant. Mirror the bytes before upload so all backends
   // still interpolate the full 64 × 64 mask in the original direction.
   const half=32, size=half*2, pixels=new Uint8Array(size*size);
@@ -26,7 +34,7 @@ export function makeTireContact(template) {
   // while jumping. Keep the map on the material for scene disposal.
   const material=new MeshBasicNodeMaterial({color:'#231950',alphaMap:map,transparent:true,depthWrite:false});
   material.opacityNode=materialReference('opacity','float').mul(texture(map).r);
-  return new Mesh(new PlaneGeometry(.72,.52),material);
+  return new TireContact(new PlaneGeometry(.72,.52),material);
 }
 
 // Top of the two woven layers, including the same small clearance used
@@ -56,6 +64,8 @@ export function placeTireContact(contact,racer,track) {
     clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
   } else if (track==='forest-picnic' || track==='christmas-garden') clearance=.018;
   contact.position.set(x,floor+clearance,-north);
-  contact.material.opacity=1-Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift))*.83;
-  contact.scale.setScalar(1+racer.jumpHeight*.38);
+  const spread=1+racer.jumpHeight*.38;
+  const opacity=1-Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift))*.83;
+  if (contact.material.opacity!==opacity) contact.material.opacity=opacity;
+  if (contact.scale.x!==spread) contact.scale.setScalar(spread);
 }

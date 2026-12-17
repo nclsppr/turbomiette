@@ -382,9 +382,11 @@ function changeMode(preferredTrack) {
   const mode = byId('mode').value;
   const seasonal = isSeasonal(mode);
   if (mode !== 'special') previousRace = undefined;
-  const backToCup = previousRace?.mode === 'houseCup' || previousRace?.mode === 'promenadeCup';
+  const previousMode = previousRace?.mode;
+  const backLabel = previousMode === 'sprint' ? 'Duel express' :
+    previousMode === 'houseCup' || previousMode === 'promenadeCup' ? 'Ma coupe' : '6 circuits';
   switchTracks.dataset.back = String(seasonal);
-  byId('stage-number').textContent = seasonal ? (backToCup ? 'Ma coupe' : '6 circuits') : '3 spéciales';
+  byId('stage-number').textContent = seasonal ? backLabel : '3 spéciales';
   if (seasonal && !previousRace) switchTracks.removeAttribute('aria-description');
   else switchTracks.setAttribute('aria-description', seasonal ? 'Revenir à la sélection précédente' : 'Voir les trois épreuves spéciales');
   const rule = byId('mode-rule');
