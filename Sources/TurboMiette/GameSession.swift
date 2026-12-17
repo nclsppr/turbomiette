@@ -25,6 +25,7 @@ final class GameSession: ObservableObject {
     let demo: Bool
     let guest: Bool
     let bodyKit: BodyKit
+    private let paints: [ToyPaint]
     let challenge: RaceGhost?
     private(set) var lesson: DrivingLesson?
     var practice: Bool { challenge != nil || lesson != nil }
@@ -113,9 +114,10 @@ final class GameSession: ObservableObject {
     private var isStopped = false
 
     init(driver: Driver, difficulty: RaceDifficulty, sound: Bool, demo: Bool = false, secondDriver: Driver? = nil, track: BreakfastTrack = .standard, cameraMode: RaceCameraMode = .overview, mode: RaceMode = .championship, grandPrix: Bool = false, resume: RaceEngine? = nil, guest: Bool = false,
-         bodyKit: BodyKit = .standard, season: Bool = false, stage: String? = nil,
+         bodyKit: BodyKit = .standard, paints: [ToyPaint] = [], season: Bool = false, stage: String? = nil,
          tutorial: Bool = false, challenge: RaceGhost? = nil) {
         self.bodyKit = bodyKit
+        self.paints = paints
         self.challenge = challenge
         lesson = tutorial ? DrivingLesson() : nil
         let localTrial = mode == .timeTrial && !demo && !guest && !tutorial && challenge == nil
@@ -132,7 +134,7 @@ final class GameSession: ObservableObject {
         self.soundEnabled = sound
         self.cameraMode = cameraMode.effectiveMode(localPlayerCount: engine.racers.filter(\.isHuman).count)
         world.cameraMode = self.cameraMode
-        world.setBodyKits([bodyKit.rawValue])
+        world.setBodyKits([bodyKit.rawValue], paints: paints)
         world.build(engine: engine)
         audio.setEnabled(sound)
         controllers.preferences = preferences
@@ -256,7 +258,7 @@ final class GameSession: ObservableObject {
             world = RaceWorld()
             world.cameraMode = cameraMode
             world.reduceMotion = reduced
-            world.setBodyKits([bodyKit.rawValue])
+            world.setBodyKits([bodyKit.rawValue], paints: paints)
             world.build(engine: engine)
             audio.stop()
             audio = ArcadeAudio(trackID: engine.track.id, duel: engine.racers.contains { $0.playerIndex == 1 })
@@ -669,9 +671,10 @@ struct RaceScreen: View {
 
     private func countdownCard(_ start: RaceStartSignal, compact: Bool) -> some View {
         let lesson = session.lesson != nil
+        let sprint = session.engine.mode == .sprint
         let size: CGFloat = compact ? 56 : 96
         return VStack(spacing: compact ? 4 : 8) {
-            Text(L(lesson ? "CONDUITE GUIDÉE" : "ON NE JOUE PAS AVEC LA NOURRITURE."))
+            Text(L(sprint ? "DUEL EXPRESS" : lesson ? "CONDUITE GUIDÉE" : "ON NE JOUE PAS AVEC LA NOURRITURE."))
                 .font(.system(compact ? .caption : .subheadline, design: .monospaced).bold())
             HStack(spacing: size * 0.19) {
                 Text(String(start.lights))
@@ -684,12 +687,19 @@ struct RaceScreen: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(start.spoken)
-            Text(L(lesson ? "Ta voiture accélère toute seule." : "Enfin… presque."))
-                .font(.system(.title3, design: .rounded).bold())
-            Text(L("Portes 1 → 2 → 3, puis arrivée."))
-                .font(.system(compact ? .caption : .subheadline, design: .rounded).bold())
-            Text(L(lesson ? "Suis les consignes en bas de l’écran." : "Raccourcis libres entre les portes."))
-                .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
+            if sprint {
+                Label(L("Arrivée à la porte 1"), systemImage: "flag.checkered")
+                    .font(.system(.title3, design: .rounded).bold())
+                Text(L(session.engine.roundNumber == 1 ? "Même vitesse, même adhérence." : "Côtés inversés. Les deux temps s’additionnent."))
+                    .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
+            } else {
+                Text(L(lesson ? "Ta voiture accélère toute seule." : "Enfin… presque."))
+                    .font(.system(.title3, design: .rounded).bold())
+                Text(L("Portes 1 → 2 → 3, puis arrivée."))
+                    .font(.system(compact ? .caption : .subheadline, design: .rounded).bold())
+                Text(L(lesson ? "Suis les consignes en bas de l’écran." : "Raccourcis libres entre les portes."))
+                    .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.cyan)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(compact ? 12 : 24).foregroundStyle(Palette.paper)
@@ -717,9 +727,8 @@ struct RaceScreen: View {
         let engine = session.engine
         let phase = RaceGateStep(for: racer, in: engine)
         guard phase != .done else { return nil }
-        let count = engine.track.checkpoints.count
         let index = racer.passedCheckpoints
-        let progress = "\(index) portes validées sur \(count), "
+        let progress = engine.mode == .sprint ? "" : "\(index) portes validées sur \(engine.gateCount), "
         if phase == .fall {
             return GatePrompt(title: "Chute !", announcement: progress + "Chute !", angle: nil, accent: Color(hex: 0xB61947))
         }
@@ -735,9 +744,10 @@ struct RaceScreen: View {
                               announcement: progress + "porte \(index + 1) oubliée. \(step).",
                               angle: angle, accent: guide.returning ? Palette.yellow : Color(hex: 0x66F5E9))
         }
-        let finish = index == count
+        let finish = index == engine.gateCount
+        let next = finish ? "prochaine étape : arrivée" : "prochaine porte : \(index + 1)"
         return GatePrompt(title: finish ? "Arrivée" : "Porte \(index + 1)",
-                          announcement: progress + (finish ? "prochaine étape : arrivée" : "prochaine porte : \(index + 1)"),
+                          announcement: engine.mode == .sprint ? "Arrivée à la porte 1" : progress + next,
                           angle: angle, accent: nil,
                           warning: GripWarning(surface: racer.surface.rawValue, jumpHeight: racer.jumpHeight, translate: L),
                           arrow: Color(hex: GatePaint.colour(index: index, finish: finish)))
@@ -813,7 +823,7 @@ struct RaceScreen: View {
         // Specials and the Snowflake Cup also use .freeLaps internally.
         let free = !engine.hasRouteGuidance && !engine.racers.contains { $0.playerIndex == 1 }
         return RaceLap(number: racer.completedLaps + 1, total: engine.lapsToFinish, free: free,
-                       done: racer.isFinished || racer.isEliminated, translate: L)
+                       done: engine.mode == .sprint || racer.isFinished || racer.isEliminated, translate: L)
     }
 
     private func lapBadge(_ lap: RaceLap, compact: Bool) -> some View {
@@ -938,7 +948,7 @@ struct RaceScreen: View {
             if let finish = finishText(for: racer) {
                 finishBadge(finish, for: racer, compact: false)
             } else {
-                lapBadge(raceLap(for: racer), compact: false)
+                if engine.mode != .sprint { lapBadge(raceLap(for: racer), compact: false) }
                 if let prompt = gatePrompt(for: racer, camera: session.cameraMode) {
                     gateLabel(prompt, compact: false)
                 }
@@ -997,7 +1007,8 @@ struct RaceScreen: View {
                 let finish = finishText(for: racer)
                 VStack(spacing: 4) {
                     HStack(spacing: 5) {
-                        Circle().fill(Color(hex: racer.driver.colorHex)).frame(width: 12, height: 12)
+                        Circle().fill(Color(hex: session.world.paint(for: racer).tint ?? racer.driver.colorHex))
+                            .frame(width: 12, height: 12)
                         Text(L(racer.driver.name.components(separatedBy: " ").first ?? ""))
                             .font(.system(size: compact ? 11 : 13, weight: .black, design: .rounded))
                     }
@@ -1024,10 +1035,9 @@ struct RaceScreen: View {
                     Group {
                         if let finish {
                             finishBadge(finish, for: racer, compact: true)
-                        } else if racer.isHuman {
-                            lapBadge(lap, compact: true)
-                        } else {
-                            Text(lap.badge.uppercased())
+                        } else if session.engine.mode != .sprint {
+                            if racer.isHuman { lapBadge(lap, compact: true) }
+                            else { Text(lap.badge.uppercased()) }
                         }
                     }
                     .font(.system(size: session.preferences.largeText ? 13 : (racer.isHuman ? 9 : 8),
@@ -1062,16 +1072,16 @@ struct RaceScreen: View {
 
     private func driverAnnouncement(for racer: RacerState, place: RacePlace, progress: String, prompt: GatePrompt?, recovery: Double) -> String {
         let engine = session.engine
-        let score = engine.mode == .timeTrial ? "" : ", \(engine.scores[racer.id, default: 0]) points"
+        let score = engine.mode == .timeTrial || engine.mode == .sprint ? "" : ", \(engine.scores[racer.id, default: 0]) points"
         let brake = session.brakingNow(racer) ? ", frein" : ""
         let cue = prompt.map { ", " + $0.spoken } ?? (recovery > 0 ? ", " + L("retour en piste") : "")
-        return place.spoken + L("\(brake)\(score), ") + progress + cue
+        let lap = progress.isEmpty ? "" : ", " + progress
+        return place.spoken + L(brake + score) + lap + cue
     }
 
     private func checkpointStatus(for racer: RacerState, prompt: GatePrompt, compact: Bool) -> some View {
-        let count = session.engine.track.checkpoints.count
-        return VStack(spacing: 4) {
-            gateDots(passed: racer.passedCheckpoints, total: count, diameter: compact ? 16 : 18)
+        VStack(spacing: 4) {
+            gateDots(passed: racer.passedCheckpoints, total: session.engine.gateCount, diameter: compact ? 16 : 18)
             // Reserve the exact footprint of the dots so neither the
             // driver column nor the steering arrow shifts on contact.
             .opacity(prompt.warning == nil ? 1 : 0)
@@ -1113,6 +1123,7 @@ struct RaceScreen: View {
         return switch session.engine.mode {
         case .freeLaps: session.engine.grandPrixStatus == nil ? "TOURS LIBRES" : "GRAND PRIX"
         case .timeTrial: "CHRONO"
+        case .sprint: "DUEL \(session.engine.roundNumber)/2"
         case .houseCup, .promenadeCup: "COUPE \(session.engine.roundNumber)/3"
         case .championship: "MANCHE \(session.engine.roundNumber)"
         }
@@ -1151,6 +1162,9 @@ struct RaceScreen: View {
     }
 
     private var raceTimingLabel: String {
+        if session.engine.mode == .sprint {
+            return session.engine.phase == .countdown ? "ARRIVÉE À LA PORTE 1" : RaceTimeText.format(session.engine.roundTime)
+        }
         switch session.engine.phase {
         case .countdown: return "\(session.engine.lapsToFinish) TOURS · PORTES 1 → 2 → 3"
         case .racing: return "\(RaceTimeText.format(session.engine.roundTime)) · \(session.engine.lapsToFinish) TOURS"
@@ -1310,7 +1324,7 @@ struct RaceScreen: View {
             return PauseGuide(playerIndex: drivers.count > 1 ? driver.playerIndex : nil,
                               title: title, angle: prompt?.angle, warning: prompt?.warning,
                               place: racePlace(for: driver), lap: raceLap(for: driver),
-                              passed: driver.passedCheckpoints, gateCount: session.engine.track.checkpoints.count,
+                              passed: driver.passedCheckpoints, gateCount: session.engine.gateCount,
                               finish: finishText(for: driver), translate: L)
         }
     }

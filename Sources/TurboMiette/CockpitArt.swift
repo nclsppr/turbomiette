@@ -16,7 +16,7 @@ final class CockpitArt {
     private var lampState: TurboState?
     private static var meshes: [String: MeshResource] = [:]
 
-    init(driver: Driver, bodyKit: String = "") {
+    init(driver: Driver, bodyKit: String = "", finish: ToyPaint = .stock) {
         root.name = "First person cockpit · \(driver.vehicleName)"
         root.scale = [0.40, 0.40, 0.40]
         let (paint, trimColor) = CockpitGeometry.colors(driverID: driver.id, base: driver.colorHex)
@@ -24,12 +24,12 @@ final class CockpitArt {
         let accent = kit?.accent ?? trimColor
         #if targetEnvironment(simulator)
         // Reuse plain tints for the small, separately submitted parts.
-        let body = UnlitMaterial(color: nativeColor(kit?.paint ?? paint))
+        let body = UnlitMaterial(color: nativeColor(finish.tint ?? kit?.paint ?? paint))
         let rubber = UnlitMaterial(color: nativeColor(0x18243D))
         let metal = UnlitMaterial(color: nativeColor(0xD2E0EA))
         let trim = UnlitMaterial(color: nativeColor(accent))
         #else
-        let body = RacingCarPolish.paint(kit?.paint ?? paint, roughness: 0.16, metallic: 0.26)
+        let body = RacingCarPolish.paint(finish.tint ?? kit?.paint ?? paint, roughness: 0.16, metallic: 0.26)
         let rubber = HouseholdMaterials.material(kind: .rubber, color: 0x18243D, roughness: 0.77)
         let metal = HouseholdMaterials.material(kind: .metal, color: 0xD2E0EA, roughness: 0.21, metallic: 0.86)
         let trim = HouseholdMaterials.material(kind: .plastic, color: accent, roughness: 0.24)

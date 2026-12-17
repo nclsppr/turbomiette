@@ -141,6 +141,31 @@ assert.deepEqual(test.racerIDs.slice(0,2),['lola','lola-p2']);
 assert.deepEqual(test.driverIDs.slice(0,2),['lola','lola']);
 assert.deepEqual(test.racers.map(r=>r.playerIndex),[0,1,null,null]);
 
+assert.throws(()=>engine.start({mode:'sprint'}));
+engine.start({...config,mode:'sprint',track:'garage-workshop'});
+const lanes=()=>engine.step(0).racers.map(r=>[r.x,r.y]);
+const grid=lanes();
+const totals={lola:0,'lola-p2':0};
+for (const heat of [1,2]) {
+  assert.deepEqual(lanes(),heat===1 ? grid : grid.toReversed());
+  let s;
+  for (let i=0;i<80;i++) {
+    s=engine.step(.25,{},1.65,true,true);
+    if (s.phase==='roundOver' || s.phase==='finished') break;
+  }
+  assert.equal(s.phase,heat===1?'roundOver':'finished');
+  assert.equal(s.track,'breakfast');
+  assert.deepEqual(s.racerIDs,Object.keys(totals));
+  assert.equal(s.totalCheckpoints,1);
+  assert.deepEqual(s.racers.map(r=>r.gates),[1,1]);
+  for (const result of s.results) totals[result.id]+=result.finishTime;
+  assert.deepEqual(s.sprintTotals,totals);
+  if (heat===2) assert.equal(s.winnerID,totals.lola<totals['lola-p2']?'lola':'lola-p2');
+  engine.nextRound();
+}
+assert.deepEqual(lanes(),grid);
+assert.deepEqual(engine.step(0).sprintTotals,{});
+
 // Deliberately separate two cars. Two copies of the same demo driver can
 // follow nearly identical lines throughout a cup without needing extra zoom.
 engine.start({driver:'lola',secondDriver:'malia',track:'garage-workshop',seed:42});
@@ -225,6 +250,8 @@ for (const chapter of engine.catalog.grandPrix) {
   const result=finishRound();
   assert.ok(!result.duel && result.mode==='grandPrix');
   assert.equal(result.grandPrixStatus.trackID,chapter.trackID);
+  assert.equal(result.rivalFinish.driverID,result.driverIDs[1]);
+  assert.ok(result.rivalFinish.quote.length>0);
   assert.ok(result.grandPrixStatus.earned.every(id=>chapter.objectives.some(goal=>goal.id===id)));
 }
 console.log('Controller ownership, independent inputs, finish ranks, shared camera, six duel stages, cup recovery and all Grand Prix chapters passed.');

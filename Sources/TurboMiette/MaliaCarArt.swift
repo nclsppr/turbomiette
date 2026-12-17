@@ -19,7 +19,7 @@ enum MaliaCarArt {
     private static var meshes: [String: MeshResource] = [:]
     private static var materials: [String: PhysicallyBasedMaterial] = [:]
 
-    static func build(on car: Entity) {
+    static func build(on car: Entity, iris: UInt32) {
         // Hub covers inherit the existing wheel transforms and rolling motion.
         for wheel in car.children where wheel.name.hasPrefix("wheel-") {
             let side: Float = wheel.position.z > 0 ? 1 : -1

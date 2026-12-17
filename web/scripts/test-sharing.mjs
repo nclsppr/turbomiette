@@ -66,11 +66,20 @@ engine.start({mode:'special',specialStageID:catalog.season.stages[0].id,seed:42}
 book.podium({owner:0,id:'solo'},finish());
 assert.equal(book.player(0).stages.length,1);
 assert.deepEqual(book.player(0).seasons,[]);
+engine.start({mode:'grandPrix',track:'unicorn-bedroom',driver:'prune',seed:42});
+book.podium({owner:0,id:'papi'},finish());
+assert.deepEqual(book.player(0).rivals,['papi']);
 for (const owner of [0,1]) {
   engine.start({mode:'houseCup',driver:'lola',secondDriver:'lola',seed:42});
   book.podium({owner,duel:true,id:'private-session-'+owner,previous:null},finish());
 }
 const raw=exportProfiles(book,catalog,validResume);
+assert.deepEqual(JSON.parse(raw).players[0].rivals,['papi']);
+const legacy=JSON.parse(raw);
+for (const player of legacy.players) delete player.rivals;
+const restored=JSON.parse(importProfiles(JSON.stringify(legacy),catalog,validResume));
+assert.deepEqual(restored.players[0].rivals,[]);
+assert.deepEqual(restored.players[0].medals,book.player(0).medals);
 assert.doesNotMatch(raw,/private-session|season-test|receipts|identity|ticket/);
 const sealed=await sealProfiles(raw);
 assert.equal(await openProfiles(sealed.code,sealed.payload),raw);
@@ -81,6 +90,7 @@ await assert.rejects(openProfiles(sealed.code,(sealed.payload[0]==='a'?'b':'a')+
 for (const corrupt of [
   data=>data.players.pop(),data=>data.players[1].identity='unexpected',data=>data.players[0].cups=-2,
   data=>data.players[0].medals.push('unknown'),data=>data.players[0].stages.push('unknown'),
+  data=>data.players[0].rivals.push('unknown'),data=>data.players[0].rivals.push('papi'),
   data=>data.players[0].series.houseCup=data.players[0].series.houseCup.replace('"lola":4','"lola":999').replace('"rules":1','"rules":3')
 ]) {
   const bad=JSON.parse(raw); corrupt(bad);

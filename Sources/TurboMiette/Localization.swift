@@ -404,7 +404,8 @@ extension FinishWatch {
     @MainActor init?(engine: RaceEngine) {
         guard !engine.results.isEmpty else { return nil }
         let finishing = engine.phase == .finishing
-        let gap = finishing ? DuelGap(results: engine.results, racers: engine.racers) : nil
+        // Sprint results use both heats. Last-heat order alone can name the wrong winner.
+        let gap = finishing && engine.mode != .sprint ? DuelGap(results: engine.results, racers: engine.racers) : nil
         self.init(racers: engine.racers, racing: engine.phase == .racing, finishing: finishing, gap: gap,
                   status: { ($0.playerIndex, $0.isFinished, $0.isEliminated) }, translate: L)
     }

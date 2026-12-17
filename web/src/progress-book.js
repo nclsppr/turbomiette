@@ -7,7 +7,7 @@ export const cupNames = {
 export const profileNames = ['J1','J2','Invité'];
 export const titles = [[0,'Pilote du dimanche'],[3,'As de la tartine'],[9,'Roi de la glisse'],[18,'Légende des Miettes']];
 export const titleOf = count => titles.filter(([threshold]) => count >= threshold).at(-1)[1];
-const fresh = () => ({medals:[], podiums:0, cups:0, series:{}, receipts:[], stages:[], seasons:[], champions:[]});
+const fresh = () => ({medals:[], rivals:[], podiums:0, cups:0, series:{}, receipts:[], stages:[], seasons:[], champions:[]});
 const emptyBook = () => ({version:1, players:[fresh(),fresh()]});
 
 export function decodeGrid(raw) {
@@ -23,22 +23,25 @@ export function decodeGrid(raw) {
   } catch { return null; }
 }
 
-function decodeBook(raw, validMedals) {
+function decodeBook(raw, chapters) {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw);
     if (data.version !== 1 || !Array.isArray(data.players) || data.players.length !== 2) return null;
+    const validMedals = new Set(chapters.flatMap(c => c.objectives.map(o => o.id)));
+    const rivals = new Set(chapters.map(c=>c.rivalID));
     for (const p of data.players) {
       if (![p.podiums,p.cups].every(n => Number.isSafeInteger(n) && n >= 0) ||
           !Array.isArray(p.medals) || !Array.isArray(p.receipts) ||
           !p.receipts.every(x=>typeof x === 'string') || !p.series || Array.isArray(p.series) ||
           typeof p.series !== 'object') return null;
-      for (const field of ['stages','seasons','champions']) {
-        // Saves from before the first season did not have these fields.
+      for (const field of ['stages','seasons','champions','rivals']) {
+        // These collections were added after the original v1 saves.
         if (p[field] === undefined) p[field] = [];
         if (!Array.isArray(p[field]) || !p[field].every(id => typeof id === 'string')) return null;
         p[field] = [...new Set(p[field])];
       }
+      p.rivals = p.rivals.filter(id=>rivals.has(id));
       p.medals = [...new Set(p.medals.filter(id => validMedals.has(id)))];
       for (const [mode,entry] of Object.entries(p.series)) {
         if (!Object.hasOwn(cupNames,mode) || typeof entry?.id !== 'string' ||
@@ -50,15 +53,14 @@ function decodeBook(raw, validMedals) {
 }
 
 export function progressBook(chapters, storage) {
-  const validMedals = new Set(chapters.flatMap(c => c.objectives.map(o => o.id)));
   const backupKey = key + '.backup';
   let book = emptyBook(), volatile = false, restored = false;
   function refresh() {
     if (volatile) return;
     try {
       const current = storage.getItem(key);
-      const data = decodeBook(current,validMedals);
-      const backup = !data && decodeBook(storage.getItem(backupKey),validMedals);
+      const data = decodeBook(current,chapters);
+      const backup = !data && decodeBook(storage.getItem(backupKey),chapters);
       restored = !!backup;
       book = data || backup || emptyBook();
     } catch { volatile = true; }
@@ -74,7 +76,7 @@ export function progressBook(chapters, storage) {
   }
   function player(index) { return book.players[index] ?? fresh(); }
   function podium(session,state) {
-    if (state.demo || state.friendChallenge || !session || session.owner === 2 || !['roundOver','finished'].includes(state.phase)) return;
+    if (state.demo || state.friendChallenge || state.mode==='sprint' || !session || session.owner === 2 || !['roundOver','finished'].includes(state.phase)) return;
     refresh();
     const p = player(session.owner);
     const cup = Object.hasOwn(cupNames,state.mode);
@@ -98,6 +100,8 @@ export function progressBook(chapters, storage) {
     if (state.mode === 'grandPrix' && final && state.grandPrixStatus?.trackID === state.track) {
       const earned = new Set(state.grandPrixStatus.earned);
       const chapter = chapters.find(c=>c.trackID === state.track);
+      const rival = state.rivalFinish;
+      if (rival?.won && rival.driverID===chapter?.rivalID && !p.rivals.includes(rival.driverID)) p.rivals.push(rival.driverID);
       for (const {id} of chapter?.objectives ?? []) {
         if (earned.has(id) && !p.medals.includes(id)) p.medals.push(id);
       }
@@ -134,11 +138,11 @@ export function progressBook(chapters, storage) {
   function undoSnapshot() {
     try {
       const old = storage.getItem(undoKey);
-      return decodeBook(old,validMedals) ? old : null;
+      return decodeBook(old,chapters) ? old : null;
     } catch { return null; }
   }
   function replace(raw, expected) {
-    const next = decodeBook(raw, validMedals);
+    const next = decodeBook(raw, chapters);
     if (!next || snapshot() !== expected || volatile) return false;
     const value = JSON.stringify(next);
     let old;

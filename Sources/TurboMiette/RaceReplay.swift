@@ -88,7 +88,8 @@ struct RaceReplay: View {
                 .accessibilityIdentifier("showRaceReplay")
                 .sheet(isPresented: $visible) {
                     ReplayMap(clip: session.replay, track: session.engine.track, racers: session.engine.racers,
-                              still: session.comfortable)
+                              paints: session.engine.racers.map { session.world.paint(for: $0) },
+                              still: session.comfortable, sprint: session.engine.mode == .sprint)
                 }
         }
     }
@@ -98,7 +99,9 @@ private struct ReplayMap: View {
     let clip: RaceHighlight
     let track: BreakfastTrack
     let racers: [RacerState]
+    let paints: [ToyPaint]
     let still: Bool
+    let sprint: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var start = Date.now
     @State private var settled = false
@@ -145,18 +148,19 @@ private struct ReplayMap: View {
                     y: size.height / 2 - (point.y - track.size.y / 2) * scale)
         }
         var route = Path()
-        route.addLines(track.route.map(project))
-        route.closeSubpath()
+        route.addLines((sprint ? track.minimapLegs[0] : track.route).map(project))
+        if !sprint { route.closeSubpath() }
         let width: CGFloat = max(11, min(34, track.roadWidth * scale))
         context.stroke(route, with: .color(Palette.ink), style: StrokeStyle(lineWidth: width + 5, lineJoin: .round))
         context.stroke(route, with: .color(Color(hex: 0x435292)), style: StrokeStyle(lineWidth: width, lineJoin: .round))
         context.stroke(route, with: .color(.white.opacity(0.4)), style: StrokeStyle(lineWidth: 1.2, dash: [4, 8]))
-        for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
+        let gates = sprint ? [track.checkpoints[0]] : track.checkpoints + [track.finishLine]
+        for (index, gate) in gates.enumerated() {
             let offset = TMVector(x: -gate.forward.y, y: gate.forward.x) * (gate.width / 2)
             let a = project(gate.center + offset), b = project(gate.center - offset)
             var line = Path()
             line.move(to: a); line.addLine(to: b)
-            let finish = index == track.checkpoints.count
+            let finish = sprint || index == track.checkpoints.count
             let tint = finish ? Palette.paper : Palette.yellow
             context.stroke(line, with: .color(Palette.ink), lineWidth: 4)
             context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 3, dash: finish ? [4, 4] : []))
@@ -186,7 +190,7 @@ private struct ReplayMap: View {
             let point = project(pose.position)
             let lift = CGFloat(min(1, max(0, pose.lift))) * 11
             drawCar(in: context, at: point, heading: pose.heading, lift: lift,
-                    color: color, boosting: pose.boosting, human: racer.isHuman)
+                    color: paints[i].tint.map { Color(hex: $0) } ?? color, boosting: pose.boosting, human: racer.isHuman)
             if let player = racer.playerIndex {
                 let label = Text(L("J\(player + 1)")).font(.headline).foregroundStyle(.white)
                 let y = player == 0 ? point.y - lift - 22 : point.y + 22

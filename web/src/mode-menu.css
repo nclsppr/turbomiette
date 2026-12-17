@@ -122,3 +122,8 @@
 @media (min-width:540px) and (min-height:415px) and (max-height:520px) {
   .cup-itinerary img { max-height:16svh; }
 }
+
+.event-list [data-mode=sprint] { grid-column:1/-1; }
+@media (min-width:540px) and (max-height:350px) {
+  [data-kind=modes] .event-list button { padding-block:2px; min-height:44px; }
+}

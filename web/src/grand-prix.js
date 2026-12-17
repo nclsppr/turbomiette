@@ -34,7 +34,7 @@ function objectives(chapter, medals) {
   return ul;
 }
 
-export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, validResume}) {
+export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say, leave, validResume}) {
   const chapters = catalog.grandPrix ?? [];
   const driver = id=>catalog.drivers.find(d=>d.id===id);
   const track = id=>catalog.tracks.find(c=>c.id===id);
@@ -46,7 +46,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
   } catch { /* The in-memory book remains available. */ }
   const book=progressBook(chapters,storage);
   const replay=lastCorner();
-  const kits=vehicleKits();
+  const kits=vehicleKits(catalog,showroom);
   const panel=byId('grand-prix'), hud=byId('grand-prix-hud');
   const profileButton=byId('profile-button');
   const mode=byId('mode');
@@ -84,7 +84,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     const p=book.player(owner);
     const chapter=chapters.find(c=>c.trackID===course);
     const racer=driver(config.driver);
-    if(racer)kits.update(owner,p,racer);
+    if(racer)kits.update(owner,p,racer,duel ? driver(config.secondDriver) : null);
     panel.replaceChildren();
     if (mode==='grandPrix' && chapter) {
       const row=tag('div',null,'gp-chapter');
@@ -95,6 +95,9 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       info.append(tag('small','Chapitre '+(chapters.indexOf(chapter)+1)+' / 6 · '+(rival?.name??'')),tag('strong',chapter.title));
       row.append(thumb,info);
       panel.append(row,text(chapter.brief),objectives(chapter,p.medals));
+      if (!isDemo && owner!==2 && chapter.rivalID===config.driver && !p.rivals.includes(config.driver)) {
+        panel.append(text('Choisis un autre pilote pour gagner cet autocollant.'));
+      }
     }
     if (mode==='season' || mode==='special') {
       if (mode==='season') panel.append(text(catalog.season.brief),
@@ -122,7 +125,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     }
     const saved=p.series[mode];
     if (saved && !isDemo) panel.append(resumeButton(saved));
-    if (duel) panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
+    if (duel && mode!=='sprint') panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
       'Volant 1 · profil '+profileNames[owner]+'   /   Volant 2 · profil '+profileNames[1-owner]));
     if (warning() && !duel) panel.append(text(warning()));
     challenges.garage(config,panel);
@@ -178,12 +181,23 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       const btn=button('',()=>{drawer.close();selectChapter(c.trackID);});
       const total=c.objectives.filter(o=>p.medals.includes(o.id)).length;
       const label=String(index+1).padStart(2,'0')+' '+track(c.trackID).name;
-      btn.append(tag('span',label),tag('b','★'.repeat(total)+'☆'.repeat(3-total)));
+      btn.append(tag('span',label));
+      if (p.rivals.includes(c.rivalID)) {
+        const sticker=tag('img');
+        sticker.src='./art/'+c.rivalID+'.webp';
+        sticker.alt='';
+        btn.append(sticker);
+        btn.setAttribute('aria-description',tr('Autocollant')+' · '+driver(c.rivalID).name);
+      }
+      btn.append(tag('b','★'.repeat(total)+'☆'.repeat(3-total)));
       // A voice command can use the same number and track name as the card.
       btn.setAttribute('aria-label',label+' · '+c.title+' · '+total+(total===1?' étoile':' étoiles')+' sur 3');
       list.append(btn);
     }
-    drawer.append(tag('h3','Grand Prix des Miettes'),list,challenges.menu(()=>drawer.close()));
+    drawer.append(tag('h3','Grand Prix des Miettes'));
+    if (owner!==2 && !isDemo && p.rivals.length<chapters.length)
+      drawer.append(text('Bats chaque pilote dans son chapitre pour gagner son autocollant.'));
+    drawer.append(list,challenges.menu(()=>drawer.close()));
     if(!isDemo && owner!==2) drawer.append(challenges.transfer(book,()=>{garage(current);openProfiles();},validResume));
     if(!drawer.open) drawer.showModal();
   }
@@ -219,6 +233,7 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
     const chapter=chapters.find(c=>c.trackID===state.track);
     const before=book.player(owner).medals.length;
     const prior=achievements(book.player(owner));
+    const previousRivals=book.player(owner).rivals.length;
     const saved=!isDemo && book.podium(session,state);
     const p=book.player(owner);
     if (state.grandPrixStatus && chapter) {
@@ -226,8 +241,21 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
       summary.append(tag('strong',chapter.title),objectives(chapter,state.grandPrixStatus.earned));
       if (p.medals.length>before) summary.append(text('Palmarès · '+p.medals.length+' étoiles sur 18'));
       if (titleOf(before)!==titleOf(p.medals.length)) summary.append(text('Nouveau titre · '+titleOf(p.medals.length)));
-      const rival=driver(chapter.rivalID);
-      if (rival) summary.append(text(rival.name+' — « ' + tr(rival.quote) + ' »'));
+      const duel=state.rivalFinish;
+      if (duel) {
+        const portrait=tag('img');
+        portrait.src='./art/'+duel.driverID+'.webp';
+        portrait.alt='';
+        const result=tag('div',null,'gp-chapter gp-rival');
+        const response=tag('div');
+        const gap=duel.margin==null ? tr('Abandon') : duel.margin>0 && duel.margin<.001 ? '< 1 ms' :
+          duel.margin.toFixed(3).replace('.',document.documentElement.lang==='fr'?',':'.')+' s';
+        if (p.rivals.length>previousRivals) response.append(tag('small','Nouvel autocollant'));
+        response.append(tag('strong',tr(duel.won?'Devant':'Derrière')+' '+driver(duel.driverID).name+' · '+gap),
+          text('« '+tr(duel.quote)+' »'));
+        result.append(portrait,response);
+        summary.prepend(result);
+      }
       content.splice(1,0,summary);
       const next=chapters[chapters.indexOf(chapter)+1];
       if(next) actions.unshift(['Chapitre suivant',()=>{leave();selectChapter(next.trackID);byId('go').click();}]);
@@ -243,5 +271,6 @@ export function setupGrandPrix({catalog, startResume, chooseTrack, say, leave, v
   }
   return {garage,starting,onState,results,friendGhost:challenges.match,
     get bodyKit(){return kits.chosen(owner,book.player(owner));},
+    get paints(){return kits.paints(owner);},
     get guest() { return owner===2; }};
 }

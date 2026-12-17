@@ -28,7 +28,7 @@ enum WorldArt {
         parent.addChild(guides)
     }
 
-    static func makeTable(track: BreakfastTrack, showRoute: Bool = true, finishLabel: String = "FIN") -> Entity {
+    static func makeTable(track: BreakfastTrack, showRoute: Bool = true, finishLabel: String = "FIN", sprint: Bool = false) -> Entity {
         StudioAsset.beginTrack(track.id)
         if let setting = OutdoorArt.Setting(rawValue: track.id) {
             let world = OutdoorArt.makeWorld(track: track, setting: setting)
@@ -126,10 +126,13 @@ enum WorldArt {
             item.orientation = simd_quatf(angle: Float(hazard.rotation), axis: [0, 1, 0])
             world.addChild(item)
         }
-        if showRoute { addRouteGuides(to: world) { addWayfinding(to: $0, track: track) } }
+        if showRoute {
+            let path = sprint ? track.minimapLegs[0] : track.route + [track.route[0]]
+            addRouteGuides(to: world) { addWayfinding(to: $0, track: track, path: path) }
+        }
         addBreakfastDetails(to: world, track: track)
         KitchenArt.add(to: world, track: track)
-        addCheckpointGates(to: world, track: track, finishLabel: finishLabel)
+        addCheckpointGates(to: world, track: track, finishLabel: finishLabel, sprint: sprint)
         world.addChild(TrackArtPolish.make(track: track, showRoute: showRoute))
         return world
     }
@@ -198,15 +201,15 @@ enum WorldArt {
 
     /// Original die-cast silhouettes. +X is forward; wheel attachment
     /// points and names intentionally retain the race renderer's contract.
-    static func makeCar(driver: Driver) -> Entity {
+    static func makeCar(driver: Driver, paint finish: ToyPaint = .stock) -> Entity {
         let car = Entity()
         car.name = "car-\(driver.id)"
-        let paint = driver.colorHex
+        let paint = finish.tint ?? driver.factoryPaint
         let index = driver.portraitIndex
         box(car, size: [0.46, 0.028, 0.222], at: [0, 0.069, 0], color: 0x112347, roughness: 0.5)
         addDieCastWheels(to: car, index: index)
         if driver.id == "malia" {
-            MaliaCarArt.build(on: car)
+            MaliaCarArt.build(on: car, iris: paint)
             RacingCarPolish.finish(car, driver: driver)
             return car
         }
@@ -216,7 +219,7 @@ enum WorldArt {
         case 2: makeVintageVan(car, paint: paint)
         case 3: makeBuggy(car, paint: paint)
         case 4: makeWedge(car, paint: paint)
-        case 6: makePopRoadster(car)
+        case 6: makePopRoadster(car, cyan: paint)
         default: makeButterCoupe(car, paint: paint)
         }
         RacingCarPolish.finish(car, driver: driver)
@@ -224,8 +227,8 @@ enum WorldArt {
     }
 
     /// Lola's UI identity is pink, while her approved mascot roadster is cyan.
-    private static func makePopRoadster(_ car: Entity) {
-        let cyan: UInt32 = 0x19D9F4, pink: UInt32 = 0xFF2FA8, yellow: UInt32 = 0xFFE43B
+    private static func makePopRoadster(_ car: Entity, cyan: UInt32) {
+        let pink: UInt32 = 0xFF2FA8, yellow: UInt32 = 0xFFE43B
         shell(car, id: "lola-roadster", sections: [
             (-0.265, 0.037, 0.098, 0.154), (-0.213, 0.122, 0.086, 0.204),
             (-0.115, 0.134, 0.082, 0.214), (-0.008, 0.127, 0.082, 0.201),
@@ -805,8 +808,10 @@ enum WorldArt {
     /// These small plastic arches use the simulation's actual crossing planes.
     /// Their inner post edges mark the accepted width; they add no collisions.
     /// Keeping them in the static world also includes them in native map renders.
-    private static func addCheckpointGates(to parent: Entity, track: BreakfastTrack, finishLabel: String) {
-        for (index, gate) in (track.checkpoints + [track.finishLine]).enumerated() {
+    private static func addCheckpointGates(to parent: Entity, track: BreakfastTrack, finishLabel: String, sprint: Bool = false) {
+        // Sprint keeps the "1" badge and marks its crossing plane with the finish beam and checks.
+        let gates = sprint ? [track.checkpoints[0]] : track.checkpoints + [track.finishLine]
+        for (index, gate) in gates.enumerated() {
             let finish = index == track.checkpoints.count
             let color = GatePaint.colour(index: index, finish: finish)
             let marker = Entity()
@@ -845,7 +850,7 @@ enum WorldArt {
                     let end = SIMD3<Float>(0, height + frame.rise * sin(b), span * cos(b))
                     rod(marker, from: start, to: end, radius: frame.railRadius, color: finish && segment.isMultiple(of: 3) ? ink : color)
                 }
-            } else if finish, let beam = finishBeam {
+            } else if finish || sprint, let beam = finishBeam {
                 let rail = ModelEntity(mesh: beam, materials: [material(color, roughness: 0.25), material(ink, roughness: 0.3)])
                 rail.position = [0, height, 0]
                 rail.scale = [1, 1, width + postRadius * 2]
@@ -886,7 +891,7 @@ enum WorldArt {
                 for column in 0..<cells {
                     box(marker, size: [0.06, 0.004, width / Float(cells)],
                         at: [Float(row) * 0.06 - 0.03, 0.002, (Float(column) + 0.5) * width / Float(cells) - width / 2],
-                        color: (row + column).isMultiple(of: 2) ? (finish ? ink : color) : porcelain,
+                        color: (row + column).isMultiple(of: 2) ? (finish || sprint ? ink : color) : porcelain,
                         roughness: 0.85, rounded: false)
                 }
             }
@@ -902,14 +907,14 @@ enum WorldArt {
         }
     }
 
-    private static func addWayfinding(to parent: Entity, track: BreakfastTrack) {
+    private static func addWayfinding(to parent: Entity, track: BreakfastTrack, path: [TMVector]) {
         // Small tape arrows suggest the usual route. Only the numbered
         // checkpoint arches are mandatory; shortcuts between them are free.
         var tapeVertices: [UInt32: [SIMD3<Float>]] = [:]
         var dashIndex = 0
-        for index in track.route.indices {
-            let point = track.route[index]
-            let next = track.route[(index + 1) % track.route.count]
+        for index in path.indices.dropLast() {
+            let point = path[index]
+            let next = path[index + 1]
             let direction = (next - point).normalized
             let side = TMVector(x: -direction.y, y: direction.x)
             let marker = Entity()

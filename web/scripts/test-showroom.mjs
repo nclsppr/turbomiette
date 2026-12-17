@@ -10,11 +10,12 @@ import {garageRatings,showroomSide} from '../src/studio.js';
 import {makeGaragePlinth} from '../src/garage-plinth.js';
 import {showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
-import {bakePaint,bodyKit,simplifyModel} from '../src/studio-models.js';
+import {bakePaint,bodyKit,paintPanels,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path,import.meta.url));
-const {catalog} = await createEngine(await asset('runtime/race.wasm'));
+const engine = await createEngine(await asset('runtime/race.wasm'));
+const {catalog} = engine;
 // Same eight base-car scores as the Apple garage, including the two top scores.
 assert.deepEqual(Object.fromEntries(catalog.drivers.map(driver=>{
   const {speed,grip}=garageRatings(driver);
@@ -231,10 +232,33 @@ function shadow(x,z) {
   return data[v*size+u];
 }
 for (const kit of kits) checkFraming(kit);
-for (const {id} of catalog.drivers) {
+assert.equal(catalog.paints[0].color,0);
+assert.equal(new Set(catalog.paints.map(p=>p.color)).size,5);
+function runDuel(paints) {
+  engine.start({driver:'lola',secondDriver:'lola',seed:42,paints});
+  for (let i=0;i<80;i++) engine.step(.1,{},1.65,false,true);
+  return engine.step(0).racers;
+}
+const tints=catalog.paints.slice(1,3).map(p=>p.color);
+const custom=runDuel(tints.map(lola=>({lola})));
+assert.deepEqual(custom.slice(0,2).map(r=>r.paint),tints);
+assert.notEqual(custom[0].color,custom[1].color);
+const telemetry=({paint,color,...race})=>race;
+assert.deepEqual(custom.map(telemetry),runDuel().map(telemetry),'Paint changed the race');
+for (const {id,factoryPaint} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
+  // Two seats may start from the very same GLB, including shared materials.
+  const first=paintPanels(car.clone(true),factoryPaint,catalog.paints[1].color);
+  const second=paintPanels(car.clone(true),factoryPaint,catalog.paints[2].color);
+  assert(first.size>0 && first.size===second.size,id+' missing body paint');
+  for (const [panels,paint] of [[first,catalog.paints[1]],[second,catalog.paints[2]]]) {
+    for (const part of panels) {
+      assert.equal(part.material.color.getHex(),paint.color,id+' seat paint');
+      assert(!part.material.map,id+' tinted a texture');
+    }
+  }
   checkFraming(car);
   let hubs=0;
   car.traverse(node=>{

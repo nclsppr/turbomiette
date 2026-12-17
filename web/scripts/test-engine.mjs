@@ -20,7 +20,7 @@ for (const {id} of engine.catalog.tracks) {
 engine.start({ seed: 42 });
 assert.equal(engine.step(0).difficulty, 'picnic');
 assert.equal(engine.ghostKey('breakfast', 'lola'), engine.ghostKey('breakfast', 'lola', 'picnic'));
-assert.deepEqual(engine.catalog.modes.filter(supportsDuel).sort(), ['championship', 'freeLaps', 'houseCup', 'promenadeCup']);
+assert.deepEqual(engine.catalog.modes.filter(supportsDuel).sort(), ['championship', 'freeLaps', 'houseCup', 'promenadeCup', 'sprint']);
 for (const difficulty of ['espresso', 'spicy']) {
   engine.start({ difficulty, seed: 42 });
   assert.equal(engine.step(0).difficulty, 'spicy');

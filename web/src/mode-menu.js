@@ -10,7 +10,8 @@ const modes = {
   cups:['Coupes','Choisis une coupe et enchaîne trois courses.'],
   special:['Épreuve spéciale','Deux tours sur un tracé inédit.'],
   timeTrial:['Contre-la-montre','Défie ton fantôme et bats ton record.'],
-  freeLaps:['Tours libres','Trace ton chemin entre les portes.']
+  freeLaps:['Tours libres','Trace ton chemin entre les portes.'],
+  sprint:['Duel express','Deux départs en cuisine, à armes égales.']
 };
 const cups = {
   houseCup:['Coupe de la maison','Cuisine, chambre et garage'],
@@ -82,7 +83,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       row.setAttribute('aria-pressed', String(id===selected));
       const copy = document.createElement('span');
       copy.append(text('strong',name),text('span',description));
-      if (id!=='cups') copy.append(text('small',supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
+      if (id!=='cups') copy.append(text('small',id==='sprint' ? '2 joueurs' : supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
       row.append(emblem(id),copy);
       if (choosingCup) illustrations(row);
       row.onfocus = () => { lastMode = id; };

@@ -17,12 +17,15 @@ extension View {
 struct SeasonCollection: View {
     let profile: LocalPlayer
     let driver: Driver
+    let second: LocalPlayer
+    let secondDriver: Driver?
     let onStart: (CareerStart) -> Void
     private var stats: DriverHistory { LocalCareer.shared.history(profile) }
     private let season = SeasonChampionship.current
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
     @State private var preview: BodyKit?
+    @State private var paintingSecond = false
     #if os(tvOS)
     // The TV focus engine can land on the controls before scrolling ends.
     private let showCar = true
@@ -92,11 +95,21 @@ struct SeasonCollection: View {
     }
 
     private var showroom: some View {
-        let kit = preview ?? stats.equipped
+        let owner = paintingSecond ? second : profile
+        let toy = paintingSecond ? (secondDriver ?? driver) : driver
+        let paint = LocalCareer.shared.history(owner).paint(for: toy)
+        let kit = paintingSecond ? BodyKit.standard : preview ?? stats.equipped
         return VStack(alignment: .leading, spacing: 12) {
             Text(L("Carrosseries de collection")).font(.title2.bold())
-            Text(L("Pour le premier pilote. Les performances restent identiques.")).font(.caption)
-            CarShowcase(index: driver.portraitIndex, bodyKit: kit.rawValue, loadScene: showCar)
+            if secondDriver != nil {
+                Picker(L("Peinture"), selection: $paintingSecond) {
+                    Text(L("Pilote J1")).tag(false)
+                    Text(L("Pilote J2")).tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            Text(L("Les performances restent identiques.")).font(.caption)
+            CarShowcase(index: toy.portraitIndex, bodyKit: kit.rawValue, paint: paint, loadScene: showCar)
                 .frame(height: 200)
                 #if !os(tvOS)
                 // Load once per visit, even if the player scrolls away and back.
@@ -106,6 +119,52 @@ struct SeasonCollection: View {
                 #endif
                 .transition(.opacity)
                 .animation(reduceMotion || comfort ? nil : .easeInOut(duration: 0.22), value: kit)
+            if owner != .guest {
+                paintTray(toy, paint: paint, owner: owner)
+            }
+            if !paintingSecond { bodyKitChoices(kit) }
+        }
+        .padding(18).frame(maxWidth: .infinity).collectorPanel(accent: Palette.yellow)
+    }
+
+    private func paintTray(_ driver: Driver, paint: ToyPaint, owner: LocalPlayer) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Peinture") + " · " + L(paint.name)).font(.headline)
+            HStack(spacing: 6) {
+                ForEach(ToyPaint.allCases, id: \.self) { option in
+                    Button {
+                        LocalCareer.shared.repaint(driver, with: option, for: owner)
+                    } label: {
+                        Circle()
+                            .fill(Color(hex: option.tint ?? driver.factoryPaint))
+                            .overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2) }
+                            .frame(width: 36, height: 36)
+                            .overlay {
+                                if paint == option {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 21, weight: .bold))
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, Palette.ink)
+                                }
+                            }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
+                    .accessibilityLabel(L(option.name))
+                    .accessibilityAddTraits(paint == option ? .isSelected : [])
+                    .accessibilityIdentifier("paint-" + String(option.rawValue))
+                }
+            }
+        }
+    }
+
+    private func bodyKitChoices(_ kit: BodyKit) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 ForEach(BodyKit.allCases, id: \.self) { item in
                     Button {
@@ -125,7 +184,6 @@ struct SeasonCollection: View {
             Text(stats.unlocked(kit) ? L("Carrosserie équipée") + " · " + L(kit.name) : L(kit.requirement))
                 .font(.callout.bold()).foregroundStyle(Palette.yellow)
         }
-        .padding(18).frame(maxWidth: .infinity).collectorPanel(accent: Palette.yellow)
     }
 
     private func icon(_ kit: BodyKit) -> String {

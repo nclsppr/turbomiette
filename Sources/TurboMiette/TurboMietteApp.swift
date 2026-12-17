@@ -67,7 +67,33 @@ struct ArcadeButtonStyle: ButtonStyle {
 }
 
 extension RaceMode {
+    static func choices(duo: Bool) -> [RaceMode] {
+        allCases.filter { $0 != (duo ? .timeTrial : .sprint) }
+    }
+
+    var menuTitle: String {
+        switch self {
+        case .championship: "Championnat"
+        case .houseCup, .promenadeCup: cupTitle
+        case .freeLaps: "Tours libres"
+        case .timeTrial: "Contre-la-montre"
+        case .sprint: "Duel express"
+        }
+    }
+
+    var rules: String {
+        switch self {
+        case .championship: "Trois manches gagnées pour la coupe."
+        case .houseCup: "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
+        case .promenadeCup: "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
+        case .freeLaps: "Choisis ton chemin. Porte 1, 2, 3 puis arrivée, sur trois tours."
+        case .timeTrial: "Trois tours pour battre ton record."
+        case .sprint: "Passez la porte 1, puis changez de côté. Le meilleur temps cumulé gagne."
+        }
+    }
+
     func steeringHelp(spicy: Bool) -> String {
+        if self == .sprint { return "Même vitesse, même adhérence." }
         if self == .freeLaps { return "Tours libres · Aucune correction de trajectoire. À toi de trouver le chemin des portes." }
         return spicy ? "Pilotage libre. Rivaux mordants. Assume tes virages."
                      : "Tu choisis les virages. L’aide corrige seulement les petites dérives."
@@ -133,7 +159,7 @@ struct MainMenu: View {
                          raceMode: $raceMode, selectedTrack: $selectedTrack, spicy: $spicy,
                          cameraPreference: $cameraPreference, soundEnabled: $soundEnabled,
                          showBoard: $showBoard, showSettings: $showSettings, careerPage: $careerPage,
-                         primary: primary, wins: wins, start: { startRace() })
+                         primary: primary, secondary: secondary, wins: wins, start: { startRace() })
                 #else
                 GeometryReader { geometry in
                     let compact = geometry.size.height < 560
@@ -172,7 +198,8 @@ struct MainMenu: View {
         .sheet(isPresented: $showBoard) { OnlineBoardSheet(track: chosenTrack, difficulty: spicy ? .spicy : .picnic) }
         .sheet(isPresented: $showSettings) { ArcadeSettings() }
         .sheet(item: $careerPage, onDismiss: launchSelection) { page in
-            CareerCenter(page: page, first: $primary, second: $secondary, driver: Driver.roster[selected]) {
+            CareerCenter(page: page, first: $primary, second: $secondary, driver: Driver.roster[selected],
+                         secondDriver: duo ? Driver.roster[secondSelected] : nil) {
                 afterDismiss = $0
                 careerPage = nil
             }
@@ -216,6 +243,7 @@ struct MainMenu: View {
         if args.contains("--free-laps") { raceMode = .freeLaps }
         if args.contains("--time-trial") { raceMode = .timeTrial }
         if args.contains("--duel") { duo = true; if raceMode == .timeTrial { raceMode = .championship } }
+        if args.contains("--sprint") { duo = true; raceMode = .sprint; selectedTrack = 0 }
         if args.contains("--race") && session == nil {
             var event: CareerStart?
             if args.contains("--grand-prix") { event = .chapter(chosenTrack.id) }
@@ -347,13 +375,15 @@ struct MainMenu: View {
                     .onChange(of: duo) { _, value in
                         showModel = false
                         if !value { selectingSecond = false }
-                        if value && raceMode == .timeTrial { raceMode = .championship }
+                        if !RaceMode.choices(duo: value).contains(raceMode) { raceMode = .championship }
                     }
             }
             HStack(alignment: .top, spacing: gap) {
                 Group {
                     if showModel {
-                        CarShowcase(index: currentIndex, bodyKit: kit.rawValue)
+                        CarShowcase(index: currentIndex, bodyKit: kit.rawValue,
+                                    paint: LocalCareer.shared.history(selectingSecond ? secondary : primary)
+                                        .paint(for: Driver.roster[currentIndex]))
                     } else {
                         VehiclePortrait(index: currentIndex).id(currentIndex)
                     }
@@ -469,7 +499,7 @@ struct MainMenu: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(driver.name), \(L(driver.title))")
-        .accessibilityValue(seats.announcing(driver.garageAnnouncement, translate: L))
+        .accessibilityValue(seats.announcing(driver.garageAnnouncement(in: raceMode), translate: L))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("driver-\(index)")
     }
@@ -486,7 +516,7 @@ struct MainMenu: View {
                 .font(.system(size: compact ? 12 : 14, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.paper.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
-            GarageRatings(driver: currentDriver)
+            GarageRatings(driver: currentDriver, mode: raceMode)
                 .frame(maxWidth: 350).padding(.top, compact ? 1 : 6)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -495,50 +525,48 @@ struct MainMenu: View {
         VStack(alignment: .leading, spacing: compact ? 8 : 20) {
             HStack {
                 Picker(L("Épreuve"), selection: $raceMode) {
-                    Text(L("Championnat")).tag(RaceMode.championship)
-                    Text(L("Coupe de la maison")).tag(RaceMode.houseCup)
-                    Text(L("Coupe en promenade")).tag(RaceMode.promenadeCup)
-                    Text(L("Tours libres")).tag(RaceMode.freeLaps)
-                    if !duo { Text(L("Contre-la-montre")).tag(RaceMode.timeTrial) }
+                    ForEach(RaceMode.choices(duo: duo), id: \.self) { mode in
+                        Text(L(mode.menuTitle)).tag(mode)
+                    }
                 }.pickerStyle(.menu).tint(Palette.yellow).accessibilityIdentifier("raceModePicker")
-                Text(L(raceMode == .houseCup ? "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
-                     : raceMode == .promenadeCup ? "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
-                     : raceMode == .freeLaps ? "Choisis ton chemin. Porte 1, 2, 3 puis arrivée, sur trois tours."
-                     : raceMode == .timeTrial ? "Trois tours pour battre ton record." : "Trois manches gagnées pour la coupe."))
+                Text(L(raceMode.rules))
                     .font(.system(.caption, design: .rounded)).foregroundStyle(Palette.paper)
             }.onChange(of: raceMode) { _, value in
-                if let first = value.itinerary.first, let index = tracks.firstIndex(where: { $0.id == first.id }) {
+                if value == .sprint { selectedTrack = 0 }
+                else if let first = value.itinerary.first, let index = tracks.firstIndex(where: { $0.id == first.id }) {
                     selectedTrack = index
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: compact && width < 600 ? 2 : 3), spacing: 8) {
-                ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
-                    Button { selectedTrack = index } label: {
-                        HStack(spacing: 9) {
-                            TrackSelectionArtwork(track: track)
-                                .frame(width: compact ? 36 : 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(L("0\(index + 1) · \(track.roomLabel)"))
-                                    .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
-                                Text(L(track.name))
-                                    .font(.system(size: compact ? 12 : 17, weight: .black, design: .rounded))
-                                    .lineLimit(2).minimumScaleFactor(0.85)
+            if raceMode != .sprint {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: compact && width < 600 ? 2 : 3), spacing: 8) {
+                    ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                        Button { selectedTrack = index } label: {
+                            HStack(spacing: 9) {
+                                TrackSelectionArtwork(track: track)
+                                    .frame(width: compact ? 36 : 72)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(L("0\(index + 1) · \(track.roomLabel)"))
+                                        .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                                    Text(L(track.name))
+                                        .font(.system(size: compact ? 12 : 17, weight: .black, design: .rounded))
+                                        .lineLimit(2).minimumScaleFactor(0.85)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: selectedTrack == index ? "checkmark.circle.fill" : "circle")
                             }
-                            Spacer(minLength: 0)
-                            Image(systemName: selectedTrack == index ? "checkmark.circle.fill" : "circle")
-                        }
-                        .padding(compact ? 8 : 15).frame(maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(selectedTrack == index ? Palette.ink : Palette.paper)
-                        .background(selectedTrack == index ? Palette.yellow : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedTrack == index ? Palette.yellow : Palette.cyan, lineWidth: 2))
-                    }.buttonStyle(.plain)
-                        .accessibilityLabel(L(track.name))
-                        .accessibilityValue(L(track.artworkDescription))
-                        .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
-                        .accessibilityIdentifier("track-\(index)")
-                        .disabled(raceMode.isCircuitCup)
+                            .padding(compact ? 8 : 15).frame(maxWidth: .infinity, alignment: .leading)
+                            .foregroundStyle(selectedTrack == index ? Palette.ink : Palette.paper)
+                            .background(selectedTrack == index ? Palette.yellow : Palette.ink, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedTrack == index ? Palette.yellow : Palette.cyan, lineWidth: 2))
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel(L(track.name))
+                            .accessibilityValue(L(track.artworkDescription))
+                            .accessibilityAddTraits(selectedTrack == index ? .isSelected : [])
+                            .accessibilityIdentifier("track-\(index)")
+                            .disabled(raceMode.isCircuitCup)
+                    }
                 }
             }
             HStack(alignment: .center, spacing: compact ? 20 : 32) {
@@ -548,7 +576,7 @@ struct MainMenu: View {
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Palette.cyan.opacity(0.8), lineWidth: 3))
                         .overlay(alignment: .topTrailing) {
-                            TrackArtworkZoomButton(track: chosenTrack, route: raceMode.isCircuitCup ? raceMode.itinerary : tracks)
+                            TrackArtworkZoomButton(track: chosenTrack, route: raceMode == .sprint ? [chosenTrack] : raceMode.isCircuitCup ? raceMode.itinerary : tracks)
                                 .padding(6)
                         }
                     HStack {
@@ -571,13 +599,15 @@ struct MainMenu: View {
                     Text(L(chosenTrack.name))
                         .font(.system(size: compact ? 30 : 51, weight: .black, design: .rounded).italic())
                         .tracking(-1).fixedSize(horizontal: false, vertical: true)
-                    Text(L(chosenTrack.selectionSummary))
+                    Text(L(raceMode == .sprint ? "Traversez les règles, puis tournez à gauche jusqu’à la porte 1." : chosenTrack.selectionSummary))
                         .font(.system(compact ? .subheadline : .title3, design: .rounded).weight(.bold))
-                    if !compact {
+                    if !compact && raceMode != .sprint {
                         Text(L(chosenTrack.selectionDetails))
                             .font(.system(.body, design: .rounded)).lineSpacing(3).foregroundStyle(Palette.paper.opacity(0.8))
                     }
-                    Button(L("Classement du circuit")) { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
+                    if raceMode != .sprint {
+                        Button(L("Classement du circuit")) { showBoard = true }.accessibilityIdentifier("onlineLeaderboard")
+                    }
                     Picker(L("Difficulté"), selection: $spicy) {
                         Text(L(RaceDifficulty.picnic.title)).tag(false)
                         Text(L(RaceDifficulty.spicy.title)).tag(true)
@@ -707,11 +737,14 @@ struct MainMenu: View {
         let duel = duo && !solo
         let mode: RaceMode = tutorial || challenge != nil ? .timeTrial : (solo ? .freeLaps : raceMode)
         let difficulty: RaceDifficulty = challenge?.difficulty ?? (spicy && !tutorial ? .spicy : .picnic)
-        let next = GameSession(driver: challenge?.driver ?? Driver.roster[selected], difficulty: difficulty,
+        let first = challenge?.driver ?? Driver.roster[selected]
+        var paints = [LocalCareer.shared.history(primary).paint(for: first)]
+        if duel { paints.append(LocalCareer.shared.history(secondary).paint(for: Driver.roster[secondSelected])) }
+        let next = GameSession(driver: first, difficulty: difficulty,
                                sound: soundEnabled, demo: demo, secondDriver: duel ? Driver.roster[secondSelected] : nil,
                                track: track, cameraMode: tutorial ? .overview : preferredMode, mode: mode,
                                grandPrix: chapter != nil, resume: restored, guest: primary == .guest,
-                               bodyKit: LocalCareer.shared.history(primary).equipped,
+                               bodyKit: LocalCareer.shared.history(primary).equipped, paints: paints,
                                season: season, stage: stage, tutorial: tutorial, challenge: challenge?.ghost)
         currentEvent = save == nil ? event : nil
         var advance: (() -> Void)?
@@ -776,8 +809,10 @@ struct ArcadeBackdrop: View {
 extension Driver {
     var crewName: String { id == "malia" ? "Malia Doux et Pampy" : name }
 
-    @MainActor var garageAnnouncement: String {
-        L(vehicleName) + " · " + L("Vitesse \(speedRating) sur 100 · Tenue \(gripRating) sur 100")
+    @MainActor func garageAnnouncement(in mode: RaceMode) -> String {
+        let detail = mode == .sprint ? "Même vitesse, même adhérence."
+            : "Vitesse \(speedRating) sur 100 · Tenue \(gripRating) sur 100"
+        return L(vehicleName) + " · " + L(detail)
     }
 }
 
@@ -809,14 +844,20 @@ struct GarageSeatBadges: View {
 
 struct GarageRatings: View {
     let driver: Driver
+    let mode: RaceMode
 
     var body: some View {
-        HStack(spacing: 20) {
-            stat("Vitesse", driver.speedRating)
-            stat("Tenue", driver.gripRating)
+        if mode == .sprint {
+            Label(L("Même vitesse, même adhérence."), systemImage: "equal.circle.fill")
+                .font(.callout.bold()).foregroundStyle(Palette.yellow)
+        } else {
+            HStack(spacing: 20) {
+                stat("Vitesse", driver.speedRating)
+                stat("Tenue", driver.gripRating)
+            }
+            .font(.system(.caption, design: .rounded).weight(.bold))
+            .lineLimit(1).minimumScaleFactor(0.75)
         }
-        .font(.system(.caption, design: .rounded).weight(.bold))
-        .lineLimit(1).minimumScaleFactor(0.75)
     }
 
     private func stat(_ title: String, _ score: Int) -> some View {
