@@ -10,6 +10,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
 from foliage import tuft, frond
+from meadow import blossom
 from snail_post import courier, cottage, pillar_box
 from woodland import plum, teal, red
 
@@ -87,8 +88,10 @@ def fern(p, h):
         def stem(t):
             return p + (d*t*t*.87+Z*t*(1.9-t))*scale
         stalk(0x9BBB53,[stem(t) for t in (0,.25,.5,.75,1)],scale*.019,3)
-        for j in range(4):
-            t = .26+.2*j
+        # Three pairs above the bank. The first leaflets used to start
+        # inside the bank, at about half the height of the pebbles.
+        for j in range(1,4):
+            t = .39+.24*(j-1)
             root = stem(t)
             forward = (stem(t+.1)-root).normalized()
             for sign in (-1,1):
@@ -148,7 +151,7 @@ def toadstool(p, h, color, tilt, house=False):
     pearl(0,0,.09,0)
 
 
-def flower(p, h, face, color):
+def flower(p, h, face, color, smile=None):
     # Face the flowers partly toward the driver, partly to the sunlight.
     top = p + (face*uniform(-.28,.26)+Z)*h
     stalk(grass[0],[p,p.lerp(top,.57)+face*9,top],h*.017,3)
@@ -159,18 +162,11 @@ def flower(p, h, face, color):
     width = face*.072*h*turn
     scene.loft(0x478343,[[root], [mid-width,mid+Z*.042*h,mid+width],
                         [root+(side*.3+Z*.195)*h]])
-    u,v,n = axis_frame(face+Z*uniform(.4,1.35))
-    for t in angles(6):
-        ray = u*cos(t)+v*sin(t)
-        width = n.cross(ray)*h*.082
-        mid = top+ray*h*.176+n*h*.017
-        # A rounded lip catches light as the driver passes.
-        scene.loft(color, [[top],
-                           [mid+width,mid+width*.66+ray*h*.055+n*h*.04,
-                            mid-width*.66+ray*h*.055+n*h*.04,
-                            mid-width,mid-n*h*.037],
-                           [top+(ray*.256+n*.045)*h]])
-    scene.bead(0xFFC038, top+n*h*.034, (.104*h,.104*h,.068*h),6,3,n)
+    # Turn the largest heads a little further towards the driver.
+    tilt = uniform(.33,.82) if smile is not None else uniform(.4,1.35)
+    normal = (face + Z*tilt).normalized()
+    blossom(scene,top,h,normal,color,smile)
+    return top+normal*(.04*h), .285*h
 
 
 def birch(p, h, lean, pivot=None):
@@ -249,7 +245,7 @@ def grove():
             # The lower layer is mostly buried in the grass bank. Spend
             # the extra detail on the sunlit crowns and the tallest bushes.
             tuft(scene, pick(shade), lower, (h*1.46, h*1.22, h), phase, 5)
-            tuft(scene, pick(sun), upper, (h, h*.9, h*.76), phase+.9)
+            tuft(scene, pick(sun), upper, (h, h*.9, h*.76), phase+.9, 6)
             if h < 319:
                 continue
             face = (-out + along*.61*sin(phase)).normalized()
@@ -302,12 +298,17 @@ def border():
                 size = uniform(46,102)
                 scene.bead(pick([0x847563,0xA29B81,0xA08A6F]),place(s+165+j*72,202-j*72,-12),
                            (size,size*.83,size*.67),6,3)
-        for fraction in ((.34,.83),(.2,.62),(.16,.79),(.481,.887))[k]:
+        for i,fraction in enumerate(((.34,.83),(.2,.62),(.16,.79),(.481,.887))[k]):
             s = fraction*length
             color = pick([0xF494C1,0xF7BE52,0x909AFA])
-            flower(place(s,151),uniform(202,257),-out,color)
-            flower(place(s+105,129),uniform(136,181),-out-along*.42,color)
-            flower(place(s-97,191),uniform(144,225),-out+along*.33,0xFFF5DC)
+            # Leave the white petals clear of the taller heads on the
+            # south and east banks. Only the ornamental stems move.
+            gap = 139 if k==0 or (k==1 and i==1) else 103
+            center,radius = flower(place(s,151),uniform(202,257),-out,color,(k+2*i)%3)
+            left = flower(place(s+105,129),uniform(136,181),-out-along*.42,color)
+            right = flower(place(s-gap,191),uniform(144,225),-out+along*.33,0xFFF5DC)
+            for point,r in (left,right):
+                assert (point-center).length > radius+r, (k,s,point)
 
 
 bank()

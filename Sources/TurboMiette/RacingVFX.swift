@@ -62,6 +62,7 @@ final class RacingVFX {
         var age: Double = 0
         var life: Double = 0
         var contact: Contact?
+        var playerTrail = false
         var spin: Float = 0
         var tint: UInt32 = 0
         var bucket = -1
@@ -79,6 +80,7 @@ final class RacingVFX {
     private var cursor = 0
     private var available = RacingVFX.capacity
     private var jetsShowing = false
+    private var frozenPlayerJets: UInt8?
     private var rightTrack = false
     private(set) var activeParticleCount = 0
 
@@ -126,10 +128,21 @@ final class RacingVFX {
             if activeParticleCount > 0 || jetsShowing || !axles.isEmpty { reset() }
             return
         }
-        guard !engine.paused, dt.isFinite, dt > 0 else { return }
+        let moving = !engine.paused && dt.isFinite && dt > 0
+        // A paused camera cut is reversible. Once time advances in the
+        // cockpit, retire the old trail in the normal pool sweep below.
+        if !moving && cockpit {
+            if frozenPlayerJets == nil { maskFrozenTrail(engine: engine, hide: true) }
+            return
+        }
+        if frozenPlayerJets != nil {
+            if !cockpit { maskFrozenTrail(engine: engine, hide: false) }
+            frozenPlayerJets = nil
+        }
+        guard moving else { return }
         let step = min(dt, 0.1)
         elapsed += step
-        let limit = budget(conserveEffects, advancingBy: dt)
+        let limit = budget(conserveEffects, advancingBy: dt, cockpit: cockpit)
         let emitNow = emission.advance(dt: dt, conserveEffects: conserveEffects)
         if emitNow { rightTrack.toggle() }
         // No exhaust needs switching off if the previous frame was dark.
@@ -138,7 +151,9 @@ final class RacingVFX {
         jetsShowing = false
         for racer in engine.racers {
             guard let car = cars[racer.id], let exhaust = jets[racer.id] else { continue }
-            let active = !racer.isFinished && !racer.isFalling && !racer.isEliminated
+            // RaceWorld hides only the driver's car. Its rear axle must
+            // forget jumps and acceleration while out of view.
+            let active = !(cockpit && racer.isPlayer) && !racer.isFinished && !racer.isFalling && !racer.isEliminated
             let boost = racer.isBoosting && active
             if boost {
                 jetsShowing = true
@@ -171,7 +186,8 @@ final class RacingVFX {
             if boost || racer.drift > 0.42 {
                 let position = car.position + car.orientation.act([-0.25, 0.05, 0])
                 emit(at: position, velocity: car.orientation.act([-0.7, 0.22, 0]),
-                     tint: boost ? 0x36E8FF : 0xFF3BA6, count: boost ? 2 : 1, limit: limit)
+                     tint: boost ? 0x36E8FF : 0xFF3BA6, count: boost ? 2 : 1, limit: limit,
+                     playerTrail: racer.isPlayer)
             }
         }
         trail?.draw()
@@ -180,13 +196,35 @@ final class RacingVFX {
         for index in 0..<limit {
             guard sparks[index].life > 0 else { continue }
             sparks[index].age = sparks[index].ageAfter(dt)
-            if sparks[index].age >= sparks[index].life {
+            if (cockpit && sparks[index].playerTrail) || sparks[index].age >= sparks[index].life {
                 sparks[index].life = 0
                 sparks[index].head.isEnabled = false; sparks[index].tail.isEnabled = false
                 continue
             }
             activeParticleCount += 1
             placeSpark(index)
+        }
+    }
+
+    // Keep the exact exhaust subset (two or four jets) and the live
+    // simulation slots frozen. Event bursts and rivals remain visible.
+    private func maskFrozenTrail(engine: RaceEngine, hide: Bool) {
+        var mask: UInt8 = 0
+        if let id = engine.player?.id, let exhaust = jets[id] {
+            for (i, jet) in exhaust.enumerated() {
+                let bit: UInt8 = 1 << i
+                if hide && jet.isEnabled {
+                    mask |= bit
+                    jet.isEnabled = false
+                } else if !hide && (frozenPlayerJets ?? 0) & bit != 0 {
+                    jet.isEnabled = true
+                }
+            }
+        }
+        if hide { frozenPlayerJets = mask }
+        for spark in sparks where spark.life > 0 && spark.playerTrail {
+            spark.head.isEnabled = !hide
+            spark.tail.isEnabled = !hide && spark.contact == nil
         }
     }
 
@@ -197,11 +235,11 @@ final class RacingVFX {
 
     /// Reshape only on a thermal transition. Both a burst between frames
     /// and the next simulation tick must retain the newest visible trail.
-    private func budget(_ conserve: Bool, advancingBy dt: Double = 0) -> Int {
+    private func budget(_ conserve: Bool, advancingBy dt: Double = 0, cockpit: Bool = false) -> Int {
         let limit = conserve ? 20 : Self.capacity
         guard limit != available else { return limit }
         let kept = RacingParticlePool.packNewest(&sparks, limit: available, cursor: cursor, budget: limit) {
-            $0.ageAfter(dt) < $0.life
+            !(cockpit && $0.playerTrail) && $0.ageAfter(dt) < $0.life
         }
         for index in kept..<available where sparks[index].life > 0 {
             sparks[index].life = 0
@@ -222,6 +260,7 @@ final class RacingVFX {
         }
         for exhaust in jets.values { for jet in exhaust { jet.isEnabled = false } }
         axles.removeAll(keepingCapacity: true)
+        frozenPlayerJets = nil
         activeParticleCount = 0; emission = RacingEmissionClock(); jetsShowing = false; rightTrack = false
     }
 
@@ -316,11 +355,12 @@ final class RacingVFX {
                 contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life)
             }
             emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
-                 count: 1, limit: limit, contact: contact)
+                 count: 1, limit: limit, playerTrail: racer.isPlayer, contact: contact)
         }
     }
 
-    private func emit(at position: SIMD3<Float>, velocity: SIMD3<Float>, tint: UInt32, count: Int, limit: Int, contact: Contact? = nil) {
+    private func emit(at position: SIMD3<Float>, velocity: SIMD3<Float>, tint: UInt32, count: Int, limit: Int,
+                      playerTrail: Bool = false, contact: Contact? = nil) {
         for n in 0..<min(count, limit) {
             let index = cursor
             cursor = (cursor + 1) % limit
@@ -328,6 +368,7 @@ final class RacingVFX {
             let wasActive = sparks[index].life > 0
             sparks[index].origin = position
             sparks[index].contact = contact
+            sparks[index].playerTrail = playerTrail
             sparks[index].age = 0
             if let contact {
                 // At wraparound, use the launch angle of the last slot,

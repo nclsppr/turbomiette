@@ -10,7 +10,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Malia et Pampy dans les montgolfières de l’armoire. Détails du coussin, des livres et des cubes. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
 | Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. Moulins étoilés au soleil et à la lune. |
-| Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
+| Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons, boîte aux lettres et huit bouquets aux pétales en cœur. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, faon sur la palissade du chalet, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
 Les 60 entrées du [catalogue](../scripts/studio3d/placements.json) comprennent des structures, par exemple les quatre pieds du même établi. La passe remplace les neuf obstacles extérieurs et les deux licornes. Les pièces intérieures restantes conservent leurs volumes de base avec des ajouts regroupés par pièce. Les portes, les roues, les rampes et les surfaces de conduite gardent les coordonnées de Core. Les trois spéciales réutilisent les mêmes décors.
@@ -1672,6 +1672,23 @@ STUDIO_WIDTH=1200 node scripts/studio3d/inspect.mjs moulinDuNord moulinDuSud ven
 **Contact des roues sur Apple.** Les feuilles, fibres et copeaux emportent le cap du bolide au moment de la projection. Leur taille varie avec l’effort du pneu comme sur le Web. Le [contrôle RealityKit](../scripts/check-art-pass.swift) compare l’orientation et la taille d’une feuille à 65 et 215 ms dans Le grand détour. Lancer `bash scripts/check-art-pass.sh` sur Mac et vérifier sur appareil les deux caméras et le mode de réduction des animations.
 
 **Rotation de l’écran en duel Web.** Si le passage en portrait désactive le bouton de départ sélectionné, le focus rejoint le mode en Duel express ou la case du deuxième joueur en duel facultatif. Le message de taille est associé à cette commande. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie la rotation dans les deux sens à 200 % de texte, au clavier et à la manette simulée, sans déplacer le focus du réglage de J2.
+
+## Miettes en sous-bois et Le grand détour · la ronde des fleurs
+
+Huit bouquets bordent la clairière. Dans chaque bouquet, une grande [fleur à six pétales en cœur](../scripts/studio3d/meadow.py) se tourne vers la piste entre deux petites à cinq pétales. Les trois expressions brodées occupent la bande libre à droite de la palette, dans la même texture de 256 × 256 pour les deux plateformes. L’export vérifie l’espacement des corolles. Les tests lisent les yeux et le sourire dans la texture livrée et vérifient les 288 triangles imprimés après compression.
+
+Le modèle de la lisière passe de 23 878 à 23 782 triangles, toujours en deux appels de dessin. Les petits buissons ont six côtés et les fougères gardent trois paires de feuilles au-dessus du talus. Les triangles fixes sont regroupés d’ouest en est avant compression pour écarter les pans de forêt hors champ. La carte d’ombres est recalculée. Le GLB et l’USDZ gagnent respectivement 12 428 et 38 007 octets.
+
+Sur les 23 vues de référence WebGL 2 à 960 × 620, seules quatre images changent par rapport à la PR 133, toutes en forêt. À nombre d’appels identique, le moteur soumet 9 192 triangles de moins en vue aérienne et 362 de moins au volant dans Miettes en sous-bois. Dans Le grand détour, les gains sont de 978 sur la carte et de 2 308 au volant. Ces relevés logiciels ne mesurent pas la fluidité sur appareil.
+
+```sh
+STUDIO_WIDTH=1120 node scripts/studio3d/inspect.mjs boutonDor roseDesBois finDeBal pervenches rondeFleurie parterre
+node web/scripts/check-assets.mjs
+```
+
+**Garage Web.** Pendant le téléchargement du moteur, le choix d’un mode solo retire immédiatement le second siège et Duel express réserve les deux sièges. Le classement attend le circuit sélectionné. La [suite du garage](../web/scripts/qualify-collection.mjs) retarde volontairement le chargement sur une page isolée et contrôle la Coupe en promenade jusqu’à l’ouverture du classement de Pelle Position.
+
+**Vue pilote Apple.** [Les projections et les jets](../Sources/TurboMiette/RacingVFX.swift) du bolide masqué laissent la place aux effets des adversaires et aux récompenses. Une bascule aller-retour en pause retrouve les poses d’origine. Le [contrôle sur Mac](../scripts/check-art-pass.swift) couvre le double turbo dans Le grand détour, le passage à 20 particules et un atterrissage en cuisine. Le rendu RealityKit et le changement de vue sur appareils, dont Apple TV, restent à contrôler.
 
 ## Reproduire les exports
 

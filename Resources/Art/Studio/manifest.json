@@ -97,13 +97,13 @@
     "apple": "6cfcce5ba8b455855b3ef5a4e48b646deaae6e71cfb9d8c34671166eb5c65220"
   },
   "forest-edge.glb": {
-    "web": "f774d31fecdb991293fefb9e6ce3d5bae79e288346b1533168fb2bb0674a4300",
-    "apple": "848aed2790db69e5c94f924fa741d1df09e88be923e0c545327c63a45ab37909",
+    "web": "874fa3b04894dcb337ed81e09aa867f44cac91cb7c6987afa13d9993080c329c",
+    "apple": "56b7d9c7553f38183af7dada4f450db6bcc77f92c6e6bd8074e27765fe28b73a",
     "pivots": [
       "Body",
       "LiveBreezeB"
     ],
-    "triangles": 23878
+    "triangles": 23782
   },
   "forest-grove.glb": {
     "web": "59f7bd774f2f0ff75b9eb5680f26b597b9289293d3e2c2ffbfa43b7ef9fac899",

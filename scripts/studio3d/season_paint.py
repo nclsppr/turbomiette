@@ -1,5 +1,5 @@
 """Continuous, hand-designed paint strips for the three outdoor play sets."""
-from math import cos, sin, hypot, tau
+from math import atan2, cos, sin, hypot, tau
 from random import Random
 
 import pier_paint
@@ -9,6 +9,36 @@ from toy_paint import mix, shade
 
 def line(distance, radius=1):
     return max(0, min(1, radius+.5-abs(distance)))
+
+
+def sun_buttons():
+    """Three 64 px cotton faces in the top margin of the woodland atlas."""
+    chocolate, cream = (66,27,37), (255,253,214)
+
+    def pixel(face,x,y):
+        r = hypot(x,y)
+        light = min(1,max(0,(y+14)*.018+(r/25)**3*.66))
+        c = mix((255,232,113),(250,149,43),light)
+        stitch = line(r-20.4,.87) * line(cos(10*atan2(y,x)),.22)
+        c = mix(c,cream,stitch)
+        # A pair of reflections, a wink or a pair of laughing eyes.
+        for side in (-1,1):
+            u = x-8*side
+            c = mix(c,(249,99,76),.84*line(hypot((u-3.5*side)*.73,y-4),2.45))
+            if face==2 or (face==1 and side>0):
+                c = mix(c,chocolate,line(y+3.6-.19*u*u,1.5)*line(u,3.5))
+            else:
+                c = mix(c,chocolate,line(hypot(u,(y+2)*.76),3.35))
+                c = mix(c,cream,line(hypot(u+1,y+3.6),1.12))
+        if face==2:
+            c = mix(c,chocolate,line(hypot(x,(y-5)*.95),4.5)*line(y-8.7,4))
+            c = mix(c,(255,121,110),line(hypot(x,(y-8.1)*1.6),2.66))
+        else:
+            c = mix(c,chocolate,line(y-7.8+.105*x*x,1.23)*line(x,4.1))
+        return bytes(round(k) for k in c)
+
+    for y in range(64):
+        yield b''.join(pixel(face,x-31.5,y-31.5) for face in range(3) for x in range(64))
 
 
 def stitch(x, y, width=6):
