@@ -56,22 +56,30 @@ final class RaceWorld {
     private var gateApproaches: [(index: Int, marker: ModelEntity)] = []
 
     private var playerKit = ""
+    private var paints: [ToyPaint] = []
     // Cosmetic additions belong to the local driver only. A guest, rival or
     // unrecognised inventory entry always keeps the original silhouette.
-    func setBodyKits(_ kits: [String]) {
+    func setBodyKits(_ kits: [String], paints: [ToyPaint] = []) {
+        self.paints = paints
         playerKit = kits.first ?? ""
+    }
+
+    func paint(for racer: RacerState) -> ToyPaint {
+        guard let seat = racer.playerIndex, paints.indices.contains(seat) else { return .stock }
+        return paints[seat]
     }
 
     func build(engine: RaceEngine) {
         // Submit the near-camera geometry before the full room and its props.
         localPlayerCount = engine.racers.reduce(0) { $0 + ($1.isHuman ? 1 : 0) }
         if localPlayerCount == 1, let player = engine.player {
-            let instruments = CockpitArt(driver: player.driver, bodyKit: playerKit)
+            let instruments = CockpitArt(driver: player.driver, bodyKit: playerKit, finish: paints.first ?? .stock)
             instruments.root.isEnabled = cameraMode == .cockpit
             camera.addChild(instruments.root)
             cockpit = instruments
         }
-        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.hasRouteGuidance, finishLabel: L("FIN"))
+        let table = WorldArt.makeTable(track: engine.track, showRoute: engine.hasRouteGuidance,
+                                       finishLabel: L("FIN"), sprint: engine.mode == .sprint)
         root.addChild(table)
         installGateApproaches(on: engine.track)
         if cockpit != nil {
@@ -88,7 +96,7 @@ final class RaceWorld {
         let fallTemplate = WorldArt.makeRecoveryMarker(falling: true)
         let returnTemplate = WorldArt.makeRecoveryMarker(falling: false)
         for racer in engine.racers {
-            let car = WorldArt.makeCar(driver: racer.driver)
+            let car = WorldArt.makeCar(driver: racer.driver, paint: paint(for: racer))
             if racer.isPlayer { RacingCarPolish.install(bodyKit: playerKit, on: car) }
             car.name = racer.id
             root.addChild(car)
@@ -989,6 +997,7 @@ private final class DisplayTurntable {
 struct CarShowcase: View {
     let index: Int
     var bodyKit: String = ""
+    var paint: ToyPaint = .stock
     var loadScene = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
@@ -1005,15 +1014,16 @@ struct CarShowcase: View {
         #else
         let automatic = !reduceMotion && !comfort
         #endif
-        CarDisplayStage(index: index, bodyKit: bodyKit, automatic: automatic, loadScene: loadScene,
+        CarDisplayStage(index: index, bodyKit: bodyKit, paint: paint, automatic: automatic, loadScene: loadScene,
                         manualPose: $manualPose)
-            .id("\(index)-\(bodyKit)-\(automatic)")
+            .id("\(index)-\(bodyKit)-\(paint.rawValue)-\(automatic)")
     }
 }
 
 private struct CarDisplayStage: View {
     let index: Int
     let bodyKit: String
+    let paint: ToyPaint
     let automatic: Bool
     let loadScene: Bool
     @Binding var manualPose: ShowcaseRotation?
@@ -1055,7 +1065,7 @@ private struct CarDisplayStage: View {
         RealityView { content in
             content.camera = .virtual
             let root = Entity()
-            let car = WorldArt.makeCar(driver: Driver.roster[index])
+            let car = WorldArt.makeCar(driver: Driver.roster[index], paint: paint)
             RacingCarPolish.install(bodyKit: bodyKit, on: car)
             root.addChild(car)
             // Rotate the tire footprints with the car, not the pedestal.

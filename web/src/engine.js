@@ -12,7 +12,7 @@ function tireSurface(catalog, index) {
 }
 
 export function supportsDuel(mode) {
-  return ['championship', 'houseCup', 'promenadeCup', 'freeLaps'].includes(mode);
+  return ['championship', 'houseCup', 'promenadeCup', 'freeLaps', 'sprint'].includes(mode);
 }
 
 function difficultyIndex(difficulty) {
@@ -45,7 +45,8 @@ export async function createEngine(source) {
     ...stage, name:stage.title, finish:stage.gateGeometry.at(-1), checkpoints:stage.gateGeometry.slice(0,-1),
     size:catalog.tracks.find(track=>track.id===stage.trackID)?.size
   }]));
-  let meta, metaPhase, nextStatusAt, kit;
+  const paintColors = new Map(catalog.paints?.map(({color})=>[color,'#'+color.toString(16).padStart(6,'0')]));
+  let meta, metaPhase, nextStatusAt, kit, seatPaints;
   function refreshMeta() {
     meta = JSON.parse(readJSON(api.tm_meta()));
     if (meta.seasonStatus) {
@@ -78,8 +79,9 @@ export async function createEngine(source) {
     return writeInput(record) && api.tm_valid_ghost(splitCount) === 1;
   }
   function start({ track = 'breakfast', driver = 'lola', secondDriver, difficulty = 'picnic',
-    mode = 'championship', seed, ghost, resume, bodyKit, specialStageID } = {}) {
+    mode = 'championship', seed, ghost, resume, bodyKit, paints, specialStageID } = {}) {
     const level = difficultyIndex(difficulty);
+    seatPaints = paints;
     kit = ['raid','sprint'].includes(bodyKit) ? bodyKit : undefined;
     if (mode === 'special' && specialStageID != null) track = stages.get(specialStageID)?.trackID;
     if (resume != null) {
@@ -94,7 +96,7 @@ export async function createEngine(source) {
     if (trackIndex < 0 || driverIndex < 0 || !modes.includes(mode) || (secondDriver != null && !secondSlot)) {
       throw new Error('Cette configuration de course est inconnue.');
     }
-    if (secondSlot && (!supportsDuel(mode) || !api.tm_resume)) {
+    if ((mode === 'sprint' && !secondSlot) || (secondSlot && (!supportsDuel(mode) || !api.tm_resume))) {
       throw new Error('Le duel est indisponible pour cette épreuve.');
     }
     if (mode === 'timeTrial' && ghost) writeInput(ghost);
@@ -136,6 +138,7 @@ export async function createEngine(source) {
         (phase !== 'racing' || data[k+11] || data[k+12] || data[k+13] ? 'unavailable' : data[k+7] ? 'active' : data[k+6] > threshold ? 'ready' : 'charging');
       const driverID = meta.driverIDs?.[i] ?? id;
       const playerIndex = i === 0 || (i === 1 && meta.duel) ? i : null;
+      const paint = seatPaints?.[playerIndex]?.[driverID];
       const tires = playerIndex == null ? null : {cutoff:data[soundIndex+i*2] ?? 400, volume:data[soundIndex+i*2+1] ?? 0};
       const events = i === 0 ? data[20] : playerIndex === 1 ? data[soundIndex+4] : 0;
       // Older modules have only the event flag. Never guess the amount.
@@ -151,7 +154,8 @@ export async function createEngine(source) {
       const returningToGate = playerIndex != null && data[soundIndex + 9 + playerIndex] === 1;
       return { guideHeading, returningToGate, surface, rearLeftSurface, rearRightSurface,
         bodyKit:i===0 ? kit : undefined, turboState, boostStartCharge: threshold, id, driverID, playerIndex, tires, events, driftGain,
-        name: drivers.get(driverID).name, color: drivers.get(driverID).color, x: data[k], y: data[k + 1], height: data[k + 2],
+        name: drivers.get(driverID).name, paint, color: paint ? paintColors.get(paint) : drivers.get(driverID).color,
+        x: data[k], y: data[k + 1], height: data[k + 2],
         heading: data[k + 3], speed: data[k + 4], drift: data[k + 5], boost: data[k + 6], boosting: !!data[k + 7],
         laps: data[k + 8], gates: data[k + 9], missedCheckpoint: !!data[k + 10], falling: !!data[k + 11],
         eliminated: !!data[k + 12], finished: !!data[k + 13], recovery: data[k + 14],

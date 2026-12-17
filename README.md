@@ -25,13 +25,14 @@ Le bouton **3 spéciales** ouvre trois variantes en solo. Sur le Web, il se trou
 | **Miettes en sous-bois** | Prendre la grande courbe sur la nappe, contourner le panier et franchir une racine. |
 | **Mon beau dérapage** | Suivre les lanternes et négocier l’épingle du sapin, entre neige et glace. |
 
-Lola Pop prend le départ dans La Popcornette, avec son mégaphone et son casque étoilé. Malia conduit La Bricabrac avec Pampy à ses côtés. Les huit bolides ont leur silhouette, leur vitesse et leur adhérence. En solo, on peut passer de la vue aérienne au cockpit à tout moment. Sur Apple et dans le navigateur, le duel partage la caméra aérienne entre les deux joueurs. [Les huit pilotes](docs/CHARACTERS.md)
+Dans **Atelier → Peinture**, choisis une couleur pour chaque bolide. J1 et J2 peuvent jouer le même pilote avec deux peintures différentes. La couleur reste liée au profil et ne change rien au pilotage. En solo, on peut passer de la vue aérienne au cockpit à tout moment. Sur Apple et dans le navigateur, le duel partage la caméra aérienne entre les deux joueurs. [Les huit pilotes](docs/CHARACTERS.md)
 
 ## Choisir une épreuve
 
 Dans le garage Web, touche le bouton bleu sous les portraits pour choisir ton mode. Ouvre **Coupes** pour voir les trois itinéraires en images. **Modes de jeu** te ramène au premier écran sans changer ta sélection. Pour une seule spéciale, choisis **Épreuve spéciale** ou utilise le raccourci **3 spéciales** sur la carte.
 
-- **Grand Prix des Miettes.** Choisis l’un des six chapitres en solo. Lola t’aide à préparer le passage difficile. Termine la course pour conserver les étoiles gagnées. Un chapitre se rejoue librement pour compléter ses trois objectifs.
+- **Duel express.** Deux joueurs sur le même écran, à vitesse et adhérence égales. Traversez les règles de la cuisine et tournez à gauche jusqu’à la porte 1. Au deuxième départ, les voitures changent de côté. Le temps cumulé le plus court gagne.
+- **Grand Prix des Miettes.** Choisis l’un des six chapitres en solo. Regarde comment ton adversaire négocie le passage difficile. En forêt, suis Prune après la deuxième porte du premier tour. Bats le pilote du chapitre pour gagner son autocollant. Si tu le choisis, tu affrontes un remplaçant et peux toujours gagner les trois étoiles.
 - **Coupe des flocons.** Dispute trois manches solo de deux tours dans le square, la forêt et le jardin d’hiver. Termine la saison dans la même session pour décrocher la coupe.
 - **Épreuve spéciale.** Choisis l’un de ces trois tracés à la carte. Termine une spéciale pour gagner la carrosserie Raid.
 - **Championnat.** Quatre voitures, trois tours par manche. Le premier pilote à trois manches gagnées remporte la coupe.
@@ -40,9 +41,9 @@ Dans le garage Web, touche le bouton bleu sous les portraits pour choisir ton mo
 - **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Tu peux partager ta trajectoire par fichier sur le web, sur iPhone, iPad et Mac. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
 - **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
-Le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or du circuit. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. En extérieur, l’or porte un seau de square, un panier de pique-nique ou un sapin décoré. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
+En dehors du duel express, le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or du circuit. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. En extérieur, l’or porte un seau de square, un panier de pique-nique ou un sapin décoré. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
 
-Passer les portes 1, 2 et 3 dans leur sens, puis franchir la ligne. Entre deux portes, les raccourcis sont libres. Un dérapage maîtrisé peut rendre jusqu’à 15 % de charge de turbo.
+Sur un tour complet, passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne. Entre deux portes, les raccourcis sont libres. Un dérapage maîtrisé peut rendre jusqu’à 15 % de charge de turbo.
 
 ## Conduire
 

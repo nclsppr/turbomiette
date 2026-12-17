@@ -67,6 +67,7 @@ struct GrandPrixRun {
     let chapter: GrandPrixChapter
     private var earned = Set<String>()
     private var previousSurface: SurfaceKind?
+    private(set) var playerLedAtFirstGate: Bool?
     private var previousGates = 0
     private var lap = 0
     private var falls = 0
@@ -97,9 +98,14 @@ struct GrandPrixRun {
         earned.insert(chapter.objectives[index].id)
     }
 
-    mutating func observe(_ car: RacerState, input: RaceInput, time: Double, dt: Double, recoveries: Int) {
+    mutating func observe(_ car: RacerState, input: RaceInput, time: Double, dt: Double, recoveries: Int, rival: RacerState? = nil) {
         let finishedLap = car.completedLaps > lap
         let gate = car.passedCheckpoints > previousGates ? car.passedCheckpoints : 0
+        // If both cross in one tick, avoid claiming a lead we couldn't see.
+        if lap == 0, previousGates == 0, playerLedAtFirstGate == nil, let rival {
+            let passed = rival.completedLaps > 0 || rival.passedCheckpoints > 0
+            if (gate > 0) != passed { playerLedAtFirstGate = gate > 0 }
+        }
         let startedBoost = car.isBoosting && !boosting
         defer {
             previousGates = car.passedCheckpoints

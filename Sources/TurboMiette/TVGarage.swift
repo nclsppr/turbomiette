@@ -17,6 +17,7 @@ struct TVGarage: View {
     @Binding var showSettings: Bool
     @Binding var careerPage: CareerPage?
     let primary: LocalPlayer
+    let secondary: LocalPlayer
     let wins: Int
     let start: () -> Void
 
@@ -41,7 +42,7 @@ struct TVGarage: View {
     private var track: BreakfastTrack { tracks[selectedTrack] }
     private var cockpit: Bool { cameraPreference == RaceCameraMode.cockpit.rawValue }
     private var modes: [RaceMode] {
-        RaceMode.allCases.filter { !duo || $0 != .timeTrial }
+        RaceMode.choices(duo: duo)
     }
 
     var body: some View {
@@ -99,10 +100,10 @@ struct TVGarage: View {
                     Text(L(track.name))
                         .font(.system(size: 48, weight: .black, design: .rounded).italic())
                         .lineLimit(1).minimumScaleFactor(0.8)
-                    TrackArtworkZoomButton(track: track, route: raceMode.isCircuitCup ? raceMode.itinerary : tracks)
+                    TrackArtworkZoomButton(track: track, route: raceMode == .sprint ? [track] : raceMode.isCircuitCup ? raceMode.itinerary : tracks)
                         .buttonStyle(.card).focused($focus, equals: .artwork)
                 }
-                Text(L(raceMode.tvRules)).foregroundStyle(Palette.yellow)
+                Text(L(raceMode.rules)).foregroundStyle(Palette.yellow)
                 Text(L(raceMode.steeringHelp(spicy: spicy)))
                     .font(.system(size: 27, weight: .semibold, design: .rounded))
                 let record = LocalCareer.shared.history(primary)
@@ -127,12 +128,12 @@ struct TVGarage: View {
             VStack(spacing: 22) {
                 option(.players, "Joueurs", duo ? "Duel local" : "Solo") {
                     duo.toggle()
-                    if duo && raceMode == .timeTrial { raceMode = .championship }
+                    if !modes.contains(raceMode) { raceMode = .championship }
                 }
                 driver(.driver, index: selected)
                 if duo { driver(.second, index: secondSelected) }
-                option(.edit(.mode), "Épreuve", raceMode.tvName) { edit(.mode) }
-                if !raceMode.isCircuitCup {
+                option(.edit(.mode), "Épreuve", raceMode.menuTitle) { edit(.mode) }
+                if !raceMode.isCircuitCup && raceMode != .sprint {
                     option(.edit(.track), "Circuit", track.name) { edit(.track) }
                 }
                 option(.difficulty, "Difficulté", spicy ? RaceDifficulty.spicy.title : RaceDifficulty.picnic.title) {
@@ -145,8 +146,10 @@ struct TVGarage: View {
                 }
                 HStack(spacing: 24) {
                     option(.sound, "Son", soundEnabled ? "Activé" : "Coupé") { soundEnabled.toggle() }
-                    option(.board, "Classement", "Top 10") { showBoard = true }
-                        .accessibilityIdentifier("onlineLeaderboard")
+                    if raceMode != .sprint {
+                        option(.board, "Classement", "Top 10") { showBoard = true }
+                            .accessibilityIdentifier("onlineLeaderboard")
+                    }
                 }
                 Button(action: start) {
                     Label(L("Prendre le départ"), systemImage: "flag.checkered")
@@ -182,7 +185,7 @@ struct TVGarage: View {
         }
         .buttonStyle(.card).focused($focus, equals: target)
         .accessibilityLabel(L(title))
-        .accessibilityValue(avatar.map { L(value) + " · " + Driver.roster[$0].garageAnnouncement } ?? L(value))
+        .accessibilityValue(avatar.map { L(value) + " · " + Driver.roster[$0].garageAnnouncement(in: raceMode) } ?? L(value))
     }
 
     private func driver(_ field: Editor, index: Int) -> some View {
@@ -204,7 +207,8 @@ struct TVGarage: View {
         return VStack(spacing: 10) {
             Group {
                 if showModel {
-                    CarShowcase(index: previewDriver, bodyKit: kit.rawValue)
+                    CarShowcase(index: previewDriver, bodyKit: kit.rawValue,
+                                paint: LocalCareer.shared.history(second ? secondary : primary).paint(for: driver))
                 } else {
                     VehiclePortrait(index: previewDriver)
                 }
@@ -214,7 +218,7 @@ struct TVGarage: View {
                 .font(.system(size: 42, weight: .black, design: .rounded).italic())
             Text(L(driver.vehicleName) + (showModel ? " · " + L(kit.name) : ""))
                 .foregroundStyle(Palette.yellow)
-            GarageRatings(driver: driver)
+            GarageRatings(driver: driver, mode: raceMode)
         }
         .frame(width: 672)
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -247,7 +251,7 @@ struct TVGarage: View {
                 }
                 .buttonStyle(.card)
                 .focused($focus, equals: .choice(index))
-                .accessibilityValue(isDriver ? seats.announcing(Driver.roster[index].garageAnnouncement, translate: L)
+                .accessibilityValue(isDriver ? seats.announcing(Driver.roster[index].garageAnnouncement(in: raceMode), translate: L)
                                     : field == .track ? L(tracks[index].artworkDescription) : "")
                 .accessibilityAddTraits(current == index ? .isSelected : [])
             }
@@ -286,9 +290,9 @@ struct TVGarage: View {
         VStack(spacing: 8) {
             if field == .mode {
                 HStack {
-                    Text(L(modes[index].tvName))
+                    Text(L(modes[index].menuTitle))
                     Spacer()
-                    Text(L(modes[index].tvRules)).font(.system(size: 26, weight: .medium, design: .rounded))
+                    Text(L(modes[index].rules)).font(.system(size: 26, weight: .medium, design: .rounded))
                 }
                 .padding(.horizontal, 30).frame(height: 88)
             } else {
@@ -319,31 +323,12 @@ struct TVGarage: View {
         case .mode:
             let mode = modes[index]
             raceMode = mode
-            if let first = mode.itinerary.first, let start = tracks.firstIndex(where: { $0.id == first.id }) {
+            if mode == .sprint { selectedTrack = 0 }
+            else if let first = mode.itinerary.first, let start = tracks.firstIndex(where: { $0.id == first.id }) {
                 selectedTrack = start
             }
         }
         editor = nil
-    }
-}
-
-private extension RaceMode {
-    var tvName: String {
-        switch self {
-        case .championship: "Championnat"
-        case .houseCup, .promenadeCup: cupTitle
-        case .freeLaps: "Tours libres"
-        case .timeTrial: "Contre-la-montre"
-        }
-    }
-    var tvRules: String {
-        switch self {
-        case .championship: "Trois manches gagnées et la coupe est à toi."
-        case .houseCup: "Cuisine → Chambre → Garage · 4, 3, 2, 1 points"
-        case .promenadeCup: "Square → Forêt → Jardin de Noël · 4, 3, 2, 1 points"
-        case .freeLaps: "Passe les trois portes dans l’ordre puis l’arrivée, sur trois tours."
-        case .timeTrial: "Trois tours en solo pour battre ton record."
-        }
     }
 }
 #endif

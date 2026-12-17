@@ -72,9 +72,11 @@ func inputBuffer(_ length: Int32) -> UnsafeMutablePointer<UInt8>? {
 private struct BrowserDriver: Encodable {
     let id, name, vehicleName, title, quote, bio, color: String
 
+    let factoryPaint: UInt32
     let speed, grip: Double
 
     init(_ driver: Driver) {
+        factoryPaint = driver.factoryPaint
         speed = driver.speed; grip = driver.grip
         id = driver.id; name = driver.name; vehicleName = driver.vehicleName
         title = driver.title; quote = driver.quote; bio = driver.bio
@@ -166,6 +168,11 @@ private struct BrowserTrack: Encodable {
 }
 
 private struct BrowserCatalog: Encodable {
+    struct Paint: Encodable {
+        let color: UInt32
+        let name: String
+    }
+    let paints = ToyPaint.allCases.map { Paint(color: $0.rawValue, name: $0.name) }
     let surfaces = SurfaceKind.allCases.map(\.rawValue)
     let modes = RaceMode.allCases.map(\.rawValue) + ["grandPrix", "season", "special"]
     let season = SeasonChampionship.current
@@ -236,6 +243,7 @@ func start(_ track: Int32, _ driver: Int32, _ difficulty: Int32, _ mode: Int32, 
     guard Session.tracks.indices.contains(Int(track)), Driver.roster.indices.contains(Int(driver)),
           (0...Driver.roster.count).contains(Int(secondSlot)), (0...extra + 2).contains(index) else { return 0 }
     let raceMode: RaceMode = index >= extra ? .freeLaps : RaceMode.allCases[index]
+    guard raceMode != .sprint || secondSlot != 0 else { return 0 }
     guard secondSlot == 0 || (index < extra && raceMode != .timeTrial) else { return 0 }
     let course = Session.tracks[Int(track)]
     let specialStage = special ? SeasonChampionship.current.stages.first(where: { $0.trackID == course.id }) : nil
@@ -296,6 +304,8 @@ private struct BrowserRaceInfo: Encodable {
     let racerIDs, driverIDs: [String]
     let duel: Bool
     let grandPrixStatus: GrandPrixStatus?
+    let rivalFinish: RivalFinish?
+    let sprintTotals: [String: Double]?
     let seasonStatus: SeasonStatus?
     let seasonResults: [SeasonResult]?
     // Encode once in Swift. A JS parse/stringify round trip would truncate 64-bit state.
@@ -328,6 +338,7 @@ func metadata() -> UnsafeMutablePointer<UInt8>? {
     return Session.encode(BrowserRaceInfo(track: engine.track.id, mode: mode,
         difficulty: engine.difficulty.rawValue, racerIDs: engine.racers.map(\.id), driverIDs: engine.racers.map { $0.driver.id },
         duel: engine.racers.contains { $0.playerIndex == 1 }, grandPrixStatus: status,
+        rivalFinish: engine.rivalFinish, sprintTotals: engine.mode == .sprint ? engine.sprintTotals : nil,
         seasonStatus: season, seasonResults: season == nil ? nil : engine.seasonResults, cupResume: resume,
         scores: engine.scores, results: results, standings: standings,
         laps: engine.lapsToFinish, round: engine.roundNumber, winnerID: engine.winnerID,
@@ -425,7 +436,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     }
     out[20] = Double(events)
     out[21] = Double(e.racers.count)
-    out[22] = Double(e.track.checkpoints.count)
+    out[22] = Double(e.gateCount)
     out[23] = Double(e.lapsToFinish)
     let soundIndex = 24 + 27 * e.racers.count
     let ghostAngles = soundIndex + 17 + 2 * e.racers.count

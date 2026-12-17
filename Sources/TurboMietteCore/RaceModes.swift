@@ -1,5 +1,5 @@
 public enum RaceMode: String, CaseIterable, Sendable {
-    case championship, houseCup, timeTrial, freeLaps, promenadeCup
+    case championship, houseCup, timeTrial, freeLaps, promenadeCup, sprint
 
     public var itinerary: [BreakfastTrack] {
         switch self {

@@ -60,6 +60,34 @@ public struct Driver: Identifiable, Equatable, Sendable {
     ]
 }
 
+/// The enamel on the toy can differ from its driver's colours on the scoreboard.
+extension Driver {
+    public var factoryPaint: UInt32 {
+        switch id {
+        case "lola": 0x19D9F4
+        case "malia": 0x824DEB
+        default: colorHex
+        }
+    }
+}
+
+/// Optional cosmetic finish shared by the Apple workshop and the web catalog.
+public enum ToyPaint: UInt32, CaseIterable, Codable, Sendable {
+    case stock = 0, raspberry = 0xFD2466, mint = 0x0CD399, blueberry = 0x3856FF, vanilla = 0xFFF2C9
+
+    public var name: String {
+        switch self {
+        case .stock: "Série"
+        case .raspberry: "Framboise"
+        case .mint: "Menthe"
+        case .blueberry: "Myrtille"
+        case .vanilla: "Vanille"
+        }
+    }
+
+    public var tint: UInt32? { self == .stock ? nil : rawValue }
+}
+
 public enum RaceDifficulty: String, CaseIterable, Identifiable, Sendable {
     case picnic, spicy
     public var id: String { rawValue }
@@ -131,7 +159,7 @@ public struct RaceResult: Identifiable, Equatable, Sendable {
 
     /// A medal belongs to this finish line, even when someone else leads the cup.
     public func medal(on trackID: String, mode: RaceMode) -> RaceMedal? {
-        guard !isDNF, finishTime != nil, mode != .timeTrial else { return nil }
+        guard !isDNF, finishTime != nil, mode != .timeTrial, mode != .sprint else { return nil }
         switch rank {
         case 1:
             return RaceMedal(rawValue: trackID + "-gold")

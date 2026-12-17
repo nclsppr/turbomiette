@@ -20,6 +20,7 @@ struct CareerCenter: View {
     @Binding var first: LocalPlayer
     @Binding var second: LocalPlayer
     let driver: Driver
+    let secondDriver: Driver?
     let onStart: (CareerStart) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var chapterIndex = 0
@@ -41,7 +42,7 @@ struct CareerCenter: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if page == .chapters { campaign }
                     else if page == .collection {
-                        SeasonCollection(profile: first, driver: driver, onStart: onStart)
+                        SeasonCollection(profile: first, driver: driver, second: second, secondDriver: secondDriver, onStart: onStart)
                     } else { profiles }
                     if let warning = career.warning {
                         Text(L(warning)).font(.caption).foregroundStyle(Palette.yellow)
@@ -88,6 +89,11 @@ struct CareerCenter: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L(chapter.title)).font(.title2.bold())
                 Text(L(chapter.brief))
+                if first != .guest, history.rivals?.contains(chapter.rivalID) != true {
+                    Text(L(driver.id == chapter.rivalID ? "Choisis un autre pilote pour gagner cet autocollant." :
+                        "Bats chaque pilote dans son chapitre pour gagner son autocollant."))
+                        .font(.callout).foregroundStyle(Palette.yellow)
+                }
                 ObjectiveList(chapter: chapter, earned: history.objectives)
                 Text(L(history.nextBadge)).font(.caption).foregroundStyle(Palette.cyan)
             }
@@ -99,12 +105,24 @@ struct CareerCenter: View {
         }
     }
 
+    private func sticker(_ rival: Driver) -> some View {
+        DriverAvatar(index: rival.portraitIndex)
+            .frame(width: 30, height: 30)
+            .background(Palette.cobalt)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 2))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("Autocollant") + " · " + rival.name)
+    }
+
     private func chapterButton(_ item: GrandPrixChapter, index: Int, track: BreakfastTrack) -> some View {
         let count = item.objectives.filter { history.objectives.contains($0.id) }.count
         let chosen = index == chapterIndex
+        let rival = Driver.roster.first { $0.id == item.rivalID && history.rivals?.contains($0.id) == true }
         return Button { chapterIndex = index } label: {
             VStack(spacing: 6) {
                 TrackSelectionArtwork(track: track).frame(maxHeight: 140).accessibilityHidden(true)
+                    .overlay(alignment: .topTrailing) { if let rival { sticker(rival) } }
                 Text("\(index + 1) · \(count)/3")
                     .font(.headline.bold()).monospacedDigit()
             }
@@ -120,7 +138,7 @@ struct CareerCenter: View {
         .focused($focusedChapter, equals: index)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityLabel(L("Chapitre \(index + 1) · \(item.title) · \(count) objectifs sur 3"))
-        .accessibilityValue(L(track.artworkDescription))
+        .accessibilityValue(L(track.artworkDescription) + (rival.map { " · " + L("Autocollant") + " · " + $0.name } ?? ""))
         .accessibilityIdentifier("chapter-" + item.trackID)
     }
 
@@ -141,6 +159,11 @@ struct CareerCenter: View {
                         Label(L("Succès") + " · \(stats.achievements.count)/8 · " + L(stats.equipped.name),
                               systemImage: "star.circle.fill").font(.callout)
                         Text(L("Grand Prix · \(stats.objectives.count)/18 · \(stats.nextBadge)")).font(.callout)
+                        if let rivals = stats.rivals, !rivals.isEmpty {
+                            HStack(spacing: 4) {
+                                ForEach(Driver.roster.filter { rivals.contains($0.id) }) { rival in sticker(rival) }
+                            }
+                        }
                     }
                     #if os(tvOS)
                     .focusable()
@@ -211,12 +234,40 @@ private struct ObjectiveList: View {
 
 struct GrandPrixPodium: View {
     let session: GameSession
+    @Environment(\.locale) private var locale
+
+    private func rivalResult(_ result: RivalFinish, driver: Driver) -> some View {
+        let position = L(result.won ? "Devant" : "Derrière") + " " + driver.name
+        let gap = result.margin.map { seconds in
+            if seconds > 0 && seconds < 0.001 { return "< 1 ms" }
+            return seconds.formatted(.number.locale(locale).precision(.fractionLength(3))) + " s"
+        } ?? L("Abandon")
+        return HStack(spacing: 10) {
+            DriverAvatar(index: driver.portraitIndex).frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(position + " · " + gap)
+                    .font(.subheadline.bold().monospacedDigit())
+                    .foregroundStyle(result.won ? Palette.mint : Palette.cyan)
+                Text("« \(L(result.quote)) »")
+                    .font(.callout.italic()).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("rivalResult")
+    }
 
     var body: some View {
         if let status = session.engine.grandPrixStatus,
            let chapter = GrandPrixChapter.all.first(where: { $0.trackID == status.trackID }) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L(chapter.title)).font(.headline).foregroundStyle(Palette.yellow)
+                if let result = session.engine.rivalFinish,
+                   let driver = Driver.roster.first(where: { $0.id == result.driverID }) {
+                    rivalResult(result, driver: driver)
+                }
                 ObjectiveList(chapter: chapter, earned: Set(status.earned))
                 if session.guest {
                     Text(L("Invité · Objectifs non enregistrés.")).font(.caption)

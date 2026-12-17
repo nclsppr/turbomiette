@@ -44,11 +44,15 @@ struct DriverHistory: Codable {
     var bronze = 0
     var objectives: Set<String> = []
 
-    // Optional for v1 books created before the first season.
+    // Older v1 books predate stickers and seasons.
+    var rivals: Set<String>?
     var stageIDs: Set<String>?
     var seasonIDs: Set<String>?
     var championIDs: Set<String>?
     var selectedKit: BodyKit?
+    var paints: [String: ToyPaint]?
+
+    func paint(for driver: Driver) -> ToyPaint { paints?[driver.id] ?? .stock }
 
     var achievements: Set<Achievement> {
         var result = Set<Achievement>()
@@ -141,6 +145,7 @@ final class LocalCareer {
 
         var valid: Bool {
             let knownGoals = Set(GrandPrixChapter.all.flatMap { $0.objectives.map(\.id) })
+            let rivals = Set(GrandPrixChapter.all.map(\.rivalID))
             let counters = [familyCups] + history.values.flatMap { [$0.gold, $0.silver, $0.bronze, $0.cups] }
             // Keep historical layouts valid when a new season becomes current.
             let stages = Set(SeasonChampionship.current.stages.map(\.id))
@@ -150,10 +155,12 @@ final class LocalCareer {
                   Set(saves.map(\.id)).count == saves.count,
                   Set(saves.map({ ($0.players.first?.rawValue ?? "") + $0.state.mode })).count == saves.count else { return false }
             for stats in history.values {
-                guard (stats.stageIDs ?? []).isSubset(of: stages),
+                guard (stats.rivals ?? []).isSubset(of: rivals),
+                      (stats.stageIDs ?? []).isSubset(of: stages),
                       (stats.seasonIDs ?? []).isSubset(of: seasons),
                       (stats.championIDs ?? []).isSubset(of: stats.seasonIDs ?? []),
                       (stats.championIDs?.count ?? 0) <= stats.cups,
+                      stats.paints?.keys.allSatisfy({ id in Driver.roster.contains { $0.id == id } }) != false,
                       stats.unlocked(stats.selectedKit ?? .standard) else { return false }
             }
             return counters.allSatisfy { (0...Int.max / 2).contains($0) }
@@ -194,6 +201,15 @@ final class LocalCareer {
 
     func resumes(for player: LocalPlayer) -> [SavedCup] {
         book.saves.filter { $0.players.first == player }
+    }
+
+    func repaint(_ driver: Driver, with paint: ToyPaint, for player: LocalPlayer) {
+        guard player != .guest, history(player).paint(for: driver) != paint else { return }
+        var updated = book
+        var paints = history(player).paints ?? [:]
+        paints[driver.id] = paint == .stock ? nil : paint
+        updated.history[player.rawValue, default: DriverHistory()].paints = paints.isEmpty ? nil : paints
+        persist(updated)
     }
 
     func equip(_ kit: BodyKit, for player: LocalPlayer) {
@@ -287,6 +303,10 @@ final class LocalCareer {
             }
             if index == 0, engine.phase == .finished, let status = engine.grandPrixStatus {
                 stats.objectives.formUnion(status.earned)
+                if let rival = engine.rivalFinish, rival.won,
+                   GrandPrixChapter.all.contains(where: { $0.trackID == status.trackID && $0.rivalID == rival.driverID }) {
+                    stats.rivals = (stats.rivals ?? []).union([rival.driverID])
+                }
             }
             updated.history[key] = stats
         }
@@ -331,7 +351,7 @@ final class CareerRun {
     }
 
     func record(_ engine: RaceEngine) {
-        guard engine.phase == .roundOver || engine.phase == .finished,
+        guard engine.mode != .sprint, engine.phase == .roundOver || engine.phase == .finished,
               engine.roundNumber > lastRound else { return }
         lastRound = engine.roundNumber
         let participants = players.prefix(engine.racers.filter(\.isHuman).count)
@@ -340,6 +360,9 @@ final class CareerRun {
         rewards.removeAll()
         for (player, before) in zip(participants, prior) where player != .guest {
             let after = store.history(player)
+            if after.rivals != before.rivals {
+                rewards.append((player, "Nouvel autocollant"))
+            }
             for kit in BodyKit.allCases where !before.unlocked(kit) && after.unlocked(kit) {
                 rewards.append((player, kit.name))
             }

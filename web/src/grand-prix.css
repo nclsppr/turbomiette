@@ -22,8 +22,10 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
 .gp-score { border-radius:12px; background:var(--blue); color:white; padding:14px 16px; }
 .gp-score strong { font-weight:900; color:var(--yellow); font-size:1.26rem; }
 .gp-drawer h3 { margin:16px 0 8px; font-size:1.05rem; }
-.gp-courses { display:grid; gap:6px; }
-.gp-courses button { display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; }
+.gp-courses { display:grid; grid-auto-rows:1fr; gap:6px; }
+.gp-courses button { display:flex; align-items:center; gap:6px; min-height:52px; padding-block:5px; text-align:left; }
+.gp-courses button > span { flex:1; overflow-wrap:anywhere; }
+.gp-courses img { flex:none; width:30px; height:30px; border:2px solid var(--yellow); border-radius:50%; background:var(--blue); }
 .gp-courses b { color:var(--blue); flex-shrink:0; letter-spacing:1px; }
 .gp-clip { margin-top:8px; }
 .gp-clip summary { padding:9px 0; font-weight:800; color:var(--blue); cursor:pointer; }
@@ -42,3 +44,20 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
 @media (max-height:480px) and (min-width:640px) {
   #grand-prix-hud, #race[data-camera=cockpit] #grand-prix-hud { top:calc(100% + 10px); left:50%; transform:translateX(-50%); max-width:min(40vw, 100% - 388px); font-size:.78rem; padding:5px 8px; }
 }
+
+.gp-summary .gp-rival {
+  background:var(--ink); color:white; padding:9px 12px;
+  margin-bottom:12px; border-radius:12px;
+}
+.gp-rival img { border-color:var(--yellow); }
+.gp-rival small,.gp-rival strong { color:var(--yellow); }
+.gp-summary .gp-rival p { margin:2px 0 0; }
+#panel-body .sprint-times { margin-bottom:6px; }
+.sprint-times li {
+  grid-template-columns:42px minmax(0,1fr) auto; gap:0 10px;
+  padding:7px; font-variant-numeric:tabular-nums;
+}
+.sprint-times li[data-winner=true] { border-radius:10px; background:#fff099; }
+.sprint-times img { width:42px; height:42px; border-radius:50%; grid-row:1/3; }
+.sprint-times b { font-size:1.15rem; }
+.sprint-times small { grid-column:2/-1; }

@@ -14,6 +14,19 @@ struct LapProgress: Sendable {
         missedCheckpoint = false
     }
 
+    /// Kitchen sprint. Missing the width of the arch should give a return
+    /// cue immediately, without driving a lap back to the starting line.
+    mutating func sprint(from start: TMVector, to end: TMVector, through gate: CheckpointGate) -> Double? {
+        guard let fraction = gate.crossingFraction(from: start, to: end) else {
+            if (end - gate.center).dot(gate.forward) > 0 { missedCheckpoint = true }
+            return nil
+        }
+        passedCheckpoints = 1
+        completedLaps = 1
+        missedCheckpoint = false
+        return fraction
+    }
+
     /// Returns the fraction of this movement that completed a valid lap, if any.
     @discardableResult
     mutating func advance(from start: TMVector, to end: TMVector, on track: BreakfastTrack) -> Double? {

@@ -317,7 +317,7 @@ function stageDirections(scene,{route,gateGeometry}) {
   scene.add(guides);
 }
 
-export function courseArt(scene,model,original,circuit,profile,light,approaches=[]) {
+export function courseArt(scene,model,original,circuit,profile,light,approaches=[],sprint=false) {
   const first=scene.children.length;
   floorShadows(scene,original?.props,profile);
   const changes = circuit && circuit!==original;
@@ -341,6 +341,19 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
       group.position.set(gate.x/100,gate.z/100,-gate.y/100);
       group.rotation.y=Math.atan2(gate.dy,gate.dx);
       scene.add(group);
+      if (sprint && index===0) {
+        // Match the footprint of the painted finish checks at gate 1.
+        const strip=new T.PlaneGeometry(.22,gate.width/100,2,12).rotateX(-Math.PI/2).toNonIndexed();
+        const colors=[];
+        for (let cell=0;cell<24;cell++) {
+          const tint=new T.Color((cell+Math.floor(cell/2))%2 ? ink : white);
+          for (let v=0;v<6;v++) colors.push(tint.r,tint.g,tint.b);
+        }
+        strip.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        const checks=new T.Mesh(strip,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+        checks.position.y=.024;
+        group.add(checks);
+      }
       const color=palette[index];
       const plate=changes ? arch(group,index,gate.width/200,color,light)
         : boards ? gatePlates(group,index,color,profile.outdoor) : null;

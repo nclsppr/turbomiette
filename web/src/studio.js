@@ -31,6 +31,10 @@ function describeRatings(driver) {
 }
 
 function renderRatings(container,driver) {
+  if (byId('mode').value==='sprint') {
+    container.textContent='Même vitesse, même adhérence.';
+    return;
+  }
   const {speed,grip}=garageRatings(driver);
   container.replaceChildren();
   for (const [label,score] of [['Vitesse',speed],['Tenue',grip]]) {
@@ -72,9 +76,9 @@ export function markDrivers(row,selected,{driver,secondDriver}) {
   for (const pick of row.children) {
     const id=pick.dataset.id;
     pick.setAttribute('aria-pressed',String(id===selected));
-    const {numbers,description}=garageSeats(id,driver,secondDriver,pick.dataset.details);
+    const details=byId('mode').value==='sprint' ? 'Même vitesse, même adhérence.' : pick.dataset.details;
+    const {numbers,description}=garageSeats(id,driver,secondDriver,details);
     const previous=pick.querySelector('.crew-seats');
-    if (!numbers.length && !previous) continue;
     previous?.remove();
     pick.setAttribute('aria-description',description);
     if (!numbers.length) continue;
@@ -87,7 +91,7 @@ export function markDrivers(row,selected,{driver,secondDriver}) {
 
 export function previewDriver(driver,seat=1) {
   showCrew(byId(seat===2?'second-image':'vehicle-image'),driver);
-  const description=crewDescription(driver)+' · '+describeRatings(driver);
+  const description=crewDescription(driver)+' · '+(byId('mode').value==='sprint' ? 'Même vitesse, même adhérence.' : describeRatings(driver));
   byId('crew-'+seat).setAttribute('aria-description',description);
   if (seat===2) {
     byId('second-vehicle-name').textContent=driver.vehicleName;
@@ -96,6 +100,7 @@ export function previewDriver(driver,seat=1) {
     return;
   }
   for (const [id,score] of Object.entries(garageRatings(driver))) {
+    byId(id).parentElement.hidden=byId('mode').value==='sprint';
     const meter=byId(id);
     meter.value=score;
     meter.setAttribute('aria-valuetext',score+' sur 100');
@@ -160,7 +165,7 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
   const step=delta=>rotate(pose.angle+delta);
   // Keep the shortcuts available after activating the 3D toggle or choosing
   // a different driver. Never consume modified browser or VoiceOver commands.
-  stage.closest('.crew-gallery').addEventListener('keydown',event=>{
+  stage.closest('dialog').addEventListener('keydown',event=>{
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key==='ArrowLeft') step(-45);
     else if (event.key==='ArrowRight') step(45);
@@ -200,7 +205,7 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
 }
 
 // Keep the same selection and saved preference in the garage and in the gallery.
-export function crewGallery(drivers,selected,choose,showroom,kit,lineup) {
+export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) {
   const gallery=element('div',null,'crew-gallery');
   const stage=element('div',null,'crew-stage');
   const image=element('img',null,'crew-photo');
@@ -249,7 +254,8 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup) {
     const timeout=setTimeout(failed,12000);
     signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
     try {
-      const draw=await showroom(current.id,kit,signal);
+      const color=paints?.[current.id];
+      const draw=await showroom(current.id,kit,signal,color && {color,factoryPaint:current.factoryPaint});
       if (signal.aborted) return;
       clearTimeout(timeout);
       turn=displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose});
@@ -334,20 +340,122 @@ export function honours(player) {
   group.append(summary,grid);
   return group;
 }
-export function vehicleKits() {
+const chip = color => '#'+color.toString(16).padStart(6,'0');
+
+// Use the existing turntable, canvas and cancellation path. Painting only
+// updates the active profile's copy of this driver, even in a mirror match.
+function paintShop(panel,showroom,driver,kit,colors,profile,index,close) {
+  const title=element('h2','Peinture');
+  title.id='workshop-title';
+  const heading=element('div',null,'gp-heading');
+  heading.append(title,button('Fermer',close));
+  const stage=element('div',null,'crew-stage');
+  const status=element('span','Chargement…','crew-status');
+  status.setAttribute('role','status');
+  stage.append(status);
+  const selected=element('strong');
+  selected.setAttribute('aria-live','polite');
+  const caption=element('div',null,'paint-name');
+  caption.append(element('b',driver.vehicleName),selected);
+  const tray=element('div',null,'paint-tray');
+  tray.setAttribute('role','toolbar');
+  tray.setAttribute('aria-label','Peinture');
+  const choices=element('div',null,'paint-choices');
+  choices.append(caption,tray);
+  const shop=element('div',null,'paint-shop');
+  shop.append(stage,choices);
+  panel.replaceChildren(heading,shop);
+  panel.scrollTop=0;
+  let turn, color=profile[driver.id] ?? 0;
+  function showChoice() {
+    for (const choice of tray.children) {
+      const checked=Number(choice.value)===color;
+      choice.setAttribute('aria-pressed',String(checked));
+      choice.tabIndex=checked ? 0 : -1;
+      if (checked) selected.textContent=colors.find(c=>c.color===color).name;
+    }
+  }
+  for(const item of colors) {
+    const swatch=button('',()=>{
+      color=item.color;
+      if (color) profile[driver.id]=color;
+      else delete profile[driver.id];
+      try { localStorage.setItem('turbo-ui-paint-'+index,JSON.stringify(profile)); } catch {}
+      showChoice();
+      turn?.(0);
+    },'paint-chip');
+    swatch.value=item.color;
+    swatch.setAttribute('aria-label',item.name);
+    swatch.title=item.name;
+    swatch.style.setProperty('--swatch',chip(item.color || driver.factoryPaint));
+    tray.append(swatch);
+  }
+  showChoice();
+  tray.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  // The gamepad confirms the current tab stop. A focused colour need not
+  // be the one already on the car.
+  tray.addEventListener('focusin',event=>{
+    for (const choice of tray.children) choice.tabIndex=choice===event.target ? 0 : -1;
+  });
+  tray.onkeydown=event=>{
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target=toolbarTarget(event.target,event.key);
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  };
+  const request=new AbortController();
+  const {signal}=request;
+  function failed() {
+    if (signal.aborted) return;
+    request.abort();
+    turn=null;
+    status.textContent='Vue 3D indisponible';
+  }
+  const timeout=setTimeout(failed,12000);
+  signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
+  showroom(driver.id,kit,signal,{factoryPaint:driver.factoryPaint,color,editable:true}).then(draw=>{
+    if (signal.aborted) return;
+    clearTimeout(timeout);
+    const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
+    turn=displayModel(stage,crewDescription(driver),(angle,width)=>draw(angle,width,color),signal,failed,
+      {status,bodywork,pose:{angle:0}});
+  }).catch(failed);
+  return request;
+}
+
+export function vehicleKits(catalog,showroom) {
   const lines=[
     ['classic','Série','Carrosserie d’origine'],
     ['raid','Raid','Termine une spéciale ou gagne 3 étoiles.'],
     ['sprint','Sprint','Termine la saison ou gagne 9 étoiles.']
   ];
   const picks=['classic','classic'];
+  const colors=catalog.paints ?? [];
+  const finishes=[{},{}];
+  for (const [owner,profile] of finishes.entries()) {
+    try {
+      const saved=JSON.parse(localStorage.getItem('turbo-ui-paint-'+owner));
+      for (const driver of catalog.drivers) {
+        const color=saved?.[driver.id];
+        if (color && colors.some(c=>c.color===color)) profile[driver.id]=color;
+      }
+    } catch { /* Missing or corrupt paint choices leave the factory finish. */ }
+  }
+  const paints=owner=>owner===2 ? [] : [finishes[owner],finishes[1-owner]];
+  let preview;
   try { for(let i=0;i<2;i++) picks[i]=localStorage.getItem('turbo-ui-kit-'+i) || 'classic'; } catch {}
   const panel=element('dialog',null,'workshop');
+  function stopPreview() {
+    preview?.abort();
+    preview=null;
+  }
+  panel.addEventListener('close',()=>{ if (!panel.open) stopPreview(); });
   panel.setAttribute('aria-labelledby','workshop-title');
   panel.setAttribute('closedby','any');
   document.body.append(panel);
   const chosen=(owner,p)=>unlocks(p)[picks[owner]]===true?picks[owner]:'classic';
-  function update(owner,p,d) {
+  function update(owner,p,d,second) {
     const selected=chosen(owner,p);
     const trigger=byId('workshop');
     trigger.dataset.kit=selected;
@@ -357,6 +465,7 @@ export function vehicleKits() {
     if (selected==='classic') trigger.removeAttribute('aria-labelledby');
     else trigger.setAttribute('aria-labelledby','workshop-kit workshop');
     trigger.onclick=()=>{
+      stopPreview();
       const heading=element('div',null,'gp-heading');
       const title=element('h2','Atelier des bolides');title.id='workshop-title';
       heading.append(title,button('Fermer',()=>panel.close()));
@@ -366,7 +475,7 @@ export function vehicleKits() {
       bio.append(element('strong',crewName(d)),element('b',d.vehicleName),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
       const note=owner===2?'Choisis un profil pour débloquer les carrosseries.':
-        'Personnalise le bolide de J1. Les performances restent identiques.';
+        'Les performances restent identiques.';
       panel.replaceChildren(heading,hero,element('p',note));
       // One baked strip per crew, requested only when the workshop opens.
       // The race canvas stays in place, including for locked previews.
@@ -377,7 +486,7 @@ export function vehicleKits() {
           if(!open || owner===2) return;
           picks[owner]=id;
           try { localStorage.setItem('turbo-ui-kit-'+owner,id); } catch {}
-          update(owner,p,d);
+          update(owner,p,d,second);
           panel.close();
         },'kit-choice');
         control.dataset.kit=id;
@@ -397,10 +506,26 @@ export function vehicleKits() {
           element('b',!open?'Verrouillé':selected===id?'Équipé':'Équiper'));
         panel.append(control);
       }
+      if (owner!==2 && colors.length) {
+        const shops=element('div',null,'paint-actions');
+        for (const [seat,driver] of (second ? [d,second] : [d]).entries()) {
+          const index=seat ? 1-owner : owner;
+          const profile=finishes[index];
+          const go=button(second ? (seat?'Peinture J2':'Peinture J1') : 'Peinture',()=>{
+            preview=paintShop(panel,showroom,driver,seat?'classic':selected,colors,profile,index,()=>{
+              stopPreview();
+              panel.close();
+            });
+          });
+          go.style.setProperty('--swatch',chip(profile[driver.id] || driver.factoryPaint));
+          shops.append(go);
+        }
+        panel.append(shops);
+      }
       panel.showModal();
     };
   }
-  return {chosen,update};
+  return {chosen,update,paints};
 }
 
 export function awardNotices(previous,p,content) {

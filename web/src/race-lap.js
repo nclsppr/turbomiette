@@ -11,9 +11,23 @@ export function raceLap(number,total,free,done,language) {
   return {badge,spoken,final};
 }
 
+export function heatLabel(round,language) {
+  return tr('Manche',language)+' '+round+'/2';
+}
+
 export function makeRaceLap(badge,description) {
   let lastNumber,lastTotal,lastFree,lastDone,lastLanguage;
   return (s,car,language=document.documentElement.lang)=>{
+    if (s.mode==='sprint') {
+      lastNumber=undefined;
+      const label=heatLabel(s.round,language);
+      if (badge.textContent!==label) {
+        badge.textContent=label;
+        badge.dataset.final='false';
+        description.textContent=label;
+      }
+      return;
+    }
     const free=s.mode==='freeLaps' && !s.duel;
     const done=car.finished || car.eliminated;
     if (lastNumber===car.lap && lastTotal===s.laps && lastFree===free && lastDone===done && lastLanguage===language) return;

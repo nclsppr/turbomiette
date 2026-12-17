@@ -10,6 +10,15 @@ struct TVRaceResults: View {
     @FocusState private var primaryFocused: Bool
     private var engine: RaceEngine { session.engine }
     private var next: Bool { engine.phase == .roundOver }
+    private var action: String {
+        if engine.mode == .sprint { return next ? "Changer de côté" : "Revanche" }
+        return next ? "Manche suivante" : "Rejouer"
+    }
+
+    private var resultReading: String {
+        if engine.mode == .sprint { return SprintPodium.title(engine) }
+        return DuelGap(results: engine.results, racers: engine.racers)?.spoken ?? ""
+    }
 
     var body: some View {
         VStack(spacing: 22) {
@@ -23,13 +32,13 @@ struct TVRaceResults: View {
                         .accessibilityIdentifier("nextChapterButton")
                     Button(L("Rejouer"), action: session.nextRound).accessibilityIdentifier("playAgainButton")
                 } else {
-                    Button(L(next ? "Manche suivante" : "Rejouer")) {
+                    Button(L(action)) {
                         if next || (!session.awardsCup && !session.practice) { session.nextRound() }
                         else { restart() }
                     }
                     .buttonStyle(ArcadeButtonStyle()).focused($primaryFocused)
                     // The action owns focus when the recap opens on TV.
-                    .accessibilityValue(DuelGap(results: engine.results, racers: engine.racers)?.spoken ?? "")
+                    .accessibilityValue(resultReading)
                     .accessibilityIdentifier(next ? "nextRoundButton" : "playAgainButton")
                 }
                 Button(L("Retour au garage"), action: leave)
@@ -46,6 +55,8 @@ struct TVRaceResults: View {
             AchievementRibbon(session: session)
             if let lesson = session.lesson {
                 LessonPrompt(lesson: lesson, preferences: session.preferences)
+            } else if engine.mode == .sprint {
+                SprintPodium(engine: engine).focusable()
             } else if engine.mode == .timeTrial {
                 Text(L(engine.improvedRecord && !session.guest ? "Record personnel !" : "Contre-la-montre"))
                     .font(.title.bold()).foregroundStyle(Palette.yellow)
