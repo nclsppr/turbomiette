@@ -4,10 +4,57 @@ import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {routePreview} from '../src/route-preview.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
+
+// A failed poster must not send a special back to the room’s standard map.
+async function checkMissingPoster(page,url,catalog) {
+  const missing='**/art/etoile-polaire.webp*';
+  await page.route(missing,route=>route.abort());
+  url.searchParams.set('lang','en');
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  const plan=routePreview(catalog.season.stages.at(-1));
+  async function checkPlan(selector,expected=plan) {
+    const src=await page.locator(selector+'[src^="data:image/svg+xml"]').evaluate(async img=>{
+      await img.decode();
+      return img.currentSrc;
+    });
+    assert.equal(src,expected,selector);
+  }
+  await chooseMode(page,'special');
+  await page.click('[data-course=etoile-polaire]');
+  await checkPlan('[data-course=etoile-polaire] img');
+  await checkPlan('#track-image');
+  await page.click('#enlarge-circuit');
+  const toggle=page.getByRole('button',{name:'Minimap',exact:true});
+  await checkPlan('.map-zoom img');
+  assert.ok(await toggle.isDisabled());
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.ok(await toggle.isEnabled());
+  assert.ok((await page.getAttribute('.map-zoom img','src')).includes(catalog.season.stages[1].id+'.webp'));
+  await page.keyboard.press('Escape');
+  await checkPlan('#track-image');
+  await page.click('#mode');
+  await page.click('[data-mode=cups]');
+  await checkPlan('[data-mode=season] .cup-itinerary img');
+  await page.click('[data-mode=season]');
+  await page.unroute(missing);
+
+  await chooseMode(page,'sprint');
+  await page.click('#enlarge-circuit');
+  await toggle.click();
+  const kitchen=catalog.tracks.find(t=>t.id==='breakfast');
+  const sprint=routePreview({...kitchen,sprintLeg:catalog.minimapLegs.breakfast[0]});
+  await checkPlan('.map-zoom img',sprint);
+  assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
+  await page.keyboard.press('Escape');
+}
 
 // Paint follows the saved profile. The outline and label follow the seat,
 // even when both players picked the same crew and the GLB is unavailable.
@@ -468,9 +515,10 @@ export async function qualifyModeMenu(browser,site,catalog) {
         }),lang+' season ticket and Start at '+width+'×'+height);
       }
     }
+    await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: nine cup illustrations, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 

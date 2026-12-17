@@ -43,6 +43,9 @@ try {
     localStorage.setItem('turbo-ui-paint-0',JSON.stringify({malia:0xfd2466}));
     localStorage.setItem('turbo-ui-paint-1',JSON.stringify({malia:0x0cd399}));
   });
+  // Hold back only the kitchen poster. The grid must use the short
+  // sprint layout even if the garage opened on a full lap.
+  if (!safari) await page.route('**/art/breakfast.webp*',route=>route.abort());
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.uncheck('#sound');
@@ -70,6 +73,12 @@ try {
   await page.click('#go');
   try {
     await page.locator('#grid-intro').waitFor();
+    const poster=await page.locator('#intro-art img').evaluate(async img=>{await img.decode();return img.currentSrc;});
+    if (safari) assert.match(poster,/breakfast\.webp/);
+    else {
+      assert.ok(poster.startsWith('data:image/svg+xml'));
+      assert.equal(decodeURIComponent(poster).match(/<text /g).length,1);
+    }
     await checkCars(page.locator('#intro-crew > span'));
     assert.deepEqual(await page.locator('#intro-crew small').allTextContents(),finishes.map(f=>'La Bricabrac · '+f));
     const announcement=await page.textContent('#grid-status');

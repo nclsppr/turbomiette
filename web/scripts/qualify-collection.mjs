@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
 import {progressBook} from '../src/progress-book.js';
 import {tr} from '../src/i18n.js';
+import {routePreview} from '../src/route-preview.js';
 
 const url=new URL(process.argv[2]),output=process.argv[3];
 url.searchParams.set('quality','low');
@@ -243,6 +244,19 @@ try {
       await checkPage((start+i)%ids.length);
       await page.keyboard.press('ArrowRight');
     }
+    const view=page.getByRole('button',{name:'Mini-carte',exact:true});
+    const layouts=[...engine.catalog.tracks,...engine.catalog.season.stages];
+    await view.press('Enter');
+    for(let i=0;i<ids.length;i++) {
+      const id=ids[(start+i)%ids.length];
+      const source=await decodedSource(zoom.locator('img'));
+      assert.equal(source,routePreview(layouts.find(c=>c.id===id)),id+' route');
+      assert.equal(await view.getAttribute('aria-pressed'),'true');
+      assert.equal(await selected.getAttribute('data-course'),ids[start]);
+      await page.keyboard.press('ArrowRight');
+    }
+    await view.press('Enter');
+    assert.equal(await view.getAttribute('aria-pressed'),'false');
     await checkPage(start);
     await zoom.click();
     await page.keyboard.press('ArrowLeft');

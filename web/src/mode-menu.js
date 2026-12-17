@@ -1,5 +1,5 @@
 import './mode-menu.css';
-import {circuitArtwork, crewArtwork} from './studio.js';
+import {showCourseImage, crewArtwork} from './studio.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
@@ -67,7 +67,10 @@ export function nextCourse(course) {
   ticket.className = 'next-course';
   const copy = document.createElement('span');
   copy.append(text('small','Manche suivante'),text('strong',course.title ?? course.name));
-  ticket.append(illustration(circuitArtwork(course.id)),copy);
+  const image=new Image();
+  image.alt='';
+  showCourseImage(image,course);
+  ticket.append(image,copy);
   return ticket;
 }
 
@@ -104,7 +107,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       stop.title = course.title ?? course.name;
       const img = new Image();
       img.alt = '';
-      img.src = circuitArtwork(course.id);
+      showCourseImage(img,course);
       stop.append(img);
       strip.append(stop);
       return (index+1)+'. '+stop.title;

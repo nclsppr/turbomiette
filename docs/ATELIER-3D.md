@@ -1788,6 +1788,14 @@ Avec le texte à 200 %, deux changements de format entre deux images peuvent ren
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
 
+## Lire les parcours dans le garage Web
+
+Ouvre l’illustration du circuit et active **Mini-carte** avec le bouton en forme de plan plié. Les flèches indiquent le sens de la course. Les portes portent leurs numéros et leurs couleurs de piste. Le damier marque l’arrivée. En Duel express, le plan s’arrête à la porte 1. Le zoom et les flèches de navigation restent disponibles. Seul **Choisir** modifie le départ, et les itinéraires de coupe restent fixes.
+
+Le [dessin du plan](../web/src/route-preview.js) utilise les points du moteur et les centres des portes pour les six circuits et les trois spéciales. Une illustration indisponible déclenche ce dessin pour le seul parcours concerné, y compris sur les vignettes des coupes et la grille de départ. Les décors 3D et la simulation restent inchangés.
+
+Les [contrôles des cartes](../web/scripts/test-minimap.mjs) distinguent neuf boucles et le tronçon du Sprint. Les essais du [garage](../web/scripts/qualify-collection.mjs) parcourent les plans au clavier. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) coupe le chargement de l’image d’Étoile polaire et vérifie que la spéciale conserve son propre parcours dans la Coupe des flocons.
+
 ## Du choix de la coupe à la grille
 
 Les sept modes du [garage Web](../web/index.html) partagent les mêmes reflets et contours. Le trophée étoilé ouvre « Coupes ». Une fois le choix validé, la maison dorée, la feuille verte ou le flocon bleu reste sur le bouton du garage. Les trois étapes sont numérotées dans le menu et sur les vignettes du garage. Les deux étapes suivantes restent en couleur. La flèche marque le départ et la coche indique une spéciale déjà terminée.
