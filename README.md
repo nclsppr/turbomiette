@@ -25,7 +25,9 @@ Le bouton **3 spéciales** ouvre trois variantes en solo. Sur le Web, il se trou
 | **Miettes en sous-bois** | Prendre la grande courbe sur la nappe, contourner le panier et franchir une racine. |
 | **Mon beau dérapage** | Suivre les lanternes et négocier l’épingle du sapin, entre neige et glace. |
 
-Dans **Atelier → Peinture**, choisis une couleur pour chaque bolide. J1 et J2 peuvent jouer le même pilote avec deux peintures différentes. La couleur reste liée au profil et ne change rien au pilotage. En solo, on peut passer de la vue aérienne au cockpit à tout moment. Sur Apple et dans le navigateur, le duel partage la caméra aérienne entre les deux joueurs. [Les huit pilotes](docs/CHARACTERS.md)
+Des pailles délimitent la piste sur la table. Dans la chambre, suis le fil de laine. Au garage, suis la craie. Dehors, les virages sont tracés au doigt dans le sable et la neige, au bâton dans la terre. Tu peux couper ces lignes pour gagner du temps. Seules les portes sont obligatoires.
+
+Dans **Atelier → Peinture** sur le web ou **Saison et collection → Peinture** sur Apple, choisis une couleur pour chaque bolide. J1 et J2 peuvent jouer le même pilote avec deux peintures différentes. La couleur reste liée au profil et ne change rien au pilotage. En solo, on peut passer de la vue aérienne au cockpit à tout moment. Sur Apple et dans le navigateur, le duel partage la caméra aérienne entre les deux joueurs. [Les huit pilotes](docs/CHARACTERS.md)
 
 ## Choisir une épreuve
 
@@ -39,7 +41,7 @@ Dans le garage Web, touche le bouton bleu sous les portraits pour choisir ton mo
 - **Coupe de la maison.** La même grille enchaîne cuisine, chambre et garage. Les places rapportent 4, 3, 2 et 1 points. Un abandon en rapporte zéro. La manche la plus récente départage les égalités.
 - **Coupe en promenade.** Courir au square, en forêt puis au pied du sapin illuminé. Les mêmes quatre pilotes se disputent les points pendant les trois manches.
 - **Contre-la-montre.** Courir seul pendant trois tours, comparer ses passages aux portes et tenter de battre son propre fantôme. Tu peux partager ta trajectoire par fichier sur le web, sur iPhone, iPad et Mac. Sur le web et dans les apps Apple, tu peux publier ton chrono au classement du circuit et de sa difficulté.
-- **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les rubans au sol et le tracé de la mini-carte disparaissent. En solo ou en duel, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
+- **Tours libres.** Choisis un circuit, puis invente ton chemin. En trois tours, franchis les portes 1, 2 et 3 puis la ligne. Les bordures au sol et le tracé de la mini-carte disparaissent. En solo ou en duel, tu peux couper par le lit ou contourner l’établi tant que tu passes les bonnes portes.
 
 En dehors du duel express, le vainqueur de chaque manche disputée à plusieurs reçoit la médaille d’or du circuit. La cuisine porte une tartine à la confiture, la chambre un morceau de couette et le garage une clé sur un engrenage. En extérieur, l’or porte un seau de square, un panier de pique-nique ou un sapin décoré. Les deuxième et troisième reçoivent l’argent et le bronze. Pour la Coupe de la maison, les points des trois pièces désignent aussi le vainqueur de l’ensemble. [Voir le podium](docs/proofs/podium/README.md) · [Illustrations des médailles](Resources/Art/Medals)
 

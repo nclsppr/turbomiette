@@ -58,6 +58,12 @@ export async function createEngine(source) {
       }
       meta.seasonTrack = stage;
     }
+    // Generate the edge strokes once per layout, never for a free lap.
+    // A cached engine without this export keeps the original packed tape.
+    if (api.tm_route_border && meta.mode !== 'freeLaps') {
+      const layout = meta.seasonTrack ?? catalog.tracks.find(track => track.id === meta.track);
+      if (layout && !('border' in layout)) layout.border = JSON.parse(readJSON(api.tm_route_border()));
+    }
     for (const result of meta.results) {
       result.rank ??= null;
       result.finishTime ??= null;

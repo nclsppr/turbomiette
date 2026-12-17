@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import RealityKit
 import TurboMietteCore
@@ -10,8 +11,8 @@ import UIKit
 private typealias TrackPolishColor = UIColor
 #endif
 
-/// Child-made tape and paper share the same coordinate system as the cars.
-/// They are almost flush with the real surface and never acquire collisions.
+/// Handmade borders and paper share the cars' coordinate system. They are
+/// suggestions to the driver and never acquire collisions.
 @MainActor
 enum TrackArtPolish {
     private struct Batch {
@@ -38,7 +39,7 @@ enum TrackArtPolish {
     private static let cobalt: UInt32 = 0x164AD5
     private static let yellow: UInt32 = 0xFFE436
     private static let paper: UInt32 = 0xFFF9E8
-    private nonisolated static let ink: UInt32 = 0x11264A
+    private static var borderMaterials: [RouteBorderStyle: PhysicallyBasedMaterial] = [:]
 
     static func make(track: BreakfastTrack, showRoute: Bool) -> Entity {
         let group = Entity(); group.name = "Shared handmade race decorations"
@@ -46,21 +47,6 @@ enum TrackArtPolish {
         var cardBatches: [UInt32: Batch] = [:]
         let bedroom = track.id == "unicorn-bedroom", garage = track.id == "garage-workshop"
         let seasonal = track.specialStageID != nil
-        let roomColors: [UInt32] = switch track.id {
-        case "garage-workshop": [yellow, paper]
-        case "unicorn-bedroom": [pink, cyan]
-        case "sandbox-square": [0xCB673C, 0x3B9292]
-        case "forest-picnic": [0xC35F46, 0xFFE3AA]
-        case "christmas-garden": [0xC94251, 0x398771]
-        default: [pink, yellow]
-        }
-
-        // Young drivers can distinguish a reverse course even though its
-        // props share the normal room. All marks use the stage's live route.
-        let ribbonColors = seasonal ? [cobalt, yellow] : roomColors
-        // Cream paper blends into snow and sand. Reuse the stage ink on
-        // these two floors while keeping each room's own tape and cards.
-        let darkArrows = seasonal || track.id == "christmas-garden" || track.id == "sandbox-square"
 
         func polygon(_ points: [TMVector], color: UInt32, lift: Double = 0, flexibleTape: Bool = false) {
             let vertices = points.map { track.decorationVertex($0, lift: lift) }
@@ -74,13 +60,11 @@ enum TrackArtPolish {
         }
 
         if showRoute {
-            track.forEachTapeMark { points, mark in
-                let color = switch mark {
-                case .first: ribbonColors[0]
-                case .second: ribbonColors[1]
-                case .arrow: darkArrows ? cobalt : garage ? yellow : paper
-                }
-                polygon(points, color: color, lift: mark.lift, flexibleTape: true)
+            // Cream paper blends into snow and sand. Use stage ink there.
+            let darkArrows = seasonal || track.id == "christmas-garden" || track.id == "sandbox-square"
+            let color = darkArrows ? cobalt : garage ? yellow : paper
+            track.forEachRouteArrow { points in
+                polygon(points, color: color, lift: TapeMark.arrow.lift, flexibleTape: true)
             }
         }
 
@@ -141,10 +125,147 @@ enum TrackArtPolish {
 
         addBatches(cardBatches, to: group)
         if showRoute {
-            WorldArt.addRouteGuides(to: group) { addBatches(guideBatches, to: $0) }
+            WorldArt.addRouteGuides(to: group) { guides in
+                addBatches(guideBatches, to: guides)
+                // The browser sweeps the active route at runtime, including
+                // reversed stages that share a room with an ordinary circuit.
+                #if !WEB_ASSET_EXPORT
+                addBorder(track, to: guides)
+                #endif
+            }
         }
         configureShadows(in: group)
         return group
+    }
+
+    /// One indexed mesh for both verges. Adjacent spans share a section for
+    /// smooth lighting, with a fresh ring after each gap or cut straw.
+    private static func addBorder(_ track: BreakfastTrack, to parent: Entity) {
+        let style = track.borderStyle
+        let profile = style.profile
+        let furrow = style == .sand || style == .earth || style == .snow
+        let count = profile.rows.count
+        var positions: [SIMD3<Float>] = [], uv: [SIMD2<Float>] = [], indices: [UInt32] = []
+        var length: Float = 0
+        func section(_ sample: RouteBorderPoint) {
+            // Follow ramp crossfall. On the bed the cord rests on the crests
+            // of the quilt and spans its narrow seams, unlike flat stickers.
+            let center = track.decorationVertex(sample.center)
+            let across = track.decorationVertex(sample.position(1)) - center
+            let palette: Float = sample.piece.isMultiple(of: 2) ? 0 : 0.5
+            for (i, row) in profile.rows.enumerated() {
+                var height = row.y
+                if furrow && height > 0 {
+                    height *= 1 + 0.30 * sin(7 * center.x + 5.3 * center.z + 3 * row.x)
+                }
+                positions.append(center + across * row.x + [0, height, 0])
+                uv.append([palette + (Float(i) + 0.5) / Float(count * 2), length])
+            }
+        }
+        var previousPiece: Int?
+        track.forEachRouteBorder { a, b in
+            // A complete loop has no exposed ends, but still needs a ring
+            // at its first sample and a separate one for the opposite side.
+            if a.piece != previousPiece { length = 0; section(a) }
+            previousPiece = b.piece
+            let start = UInt32(positions.count - count)
+            let distance = simd_distance(track.decorationVertex(a.center), track.decorationVertex(b.center))
+            length += style == .straw ? 1 : distance / (style == .yarn ? 0.42 : 0.64)
+            section(b)
+            for i in 0..<UInt32(count - 1) {
+                let p = start + i, q = p + UInt32(count)
+                indices += [p, q, q + 1, p, q + 1, p + 1]
+            }
+        }
+        guard !indices.isEmpty else { return }
+        let name = "Handmade \(track.borderStyle) borders"
+        var descriptor = MeshDescriptor(name: name)
+        descriptor.positions = .init(positions)
+        descriptor.textureCoordinates = .init(uv)
+        descriptor.primitives = .triangles(indices)
+        guard let mesh = try? MeshResource.generate(from: [descriptor]) else { return }
+        let border = ModelEntity(mesh: mesh, materials: [borderMaterial(style)])
+        border.name = name
+        parent.addChild(border)
+    }
+
+    /// Two palettes side by side, repeating lengthwise. Pack the grain and
+    /// soft edges into the same small texture so both sides share one draw.
+    private static func borderMaterial(_ style: RouteBorderStyle) -> PhysicallyBasedMaterial {
+        if let material = borderMaterials[style] { return material }
+        let profile = style.profile
+        let rows = profile.rows, width = rows.count * 8, height = 128
+        let round = style == .straw || style == .yarn
+        var material = PhysicallyBasedMaterial()
+        material.roughness = .init(floatLiteral: profile.roughness)
+        if round { material.faceCulling = .none }
+        let ink = rows[rows.count / 2].color
+        material.baseColor.tint = TrackPolishColor(red: CGFloat(ink >> 16) / 255,
+            green: CGFloat((ink >> 8) & 255) / 255, blue: CGFloat(ink & 255) / 255, alpha: 1)
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return material }
+        func fade(_ edge: Float, from start: Float, to end: Float = 1) -> Float {
+            let t = min(1, max(0, (edge - start) / (end - start)))
+            return 1 - t * t * (3 - 2 * t)
+        }
+        var seed: UInt32 = 127
+        for x in 0..<width {
+            let column = (Float(x % (width / 2)) + 0.5) / 4 - 0.5
+            let r = min(Float(rows.count - 1), max(0, column))
+            let a = rows[Int(r)], b = rows[min(rows.count - 1, Int(r) + 1)]
+            func rgb(_ row: RouteBorderVertex) -> SIMD3<Float> {
+                let c = x < width / 2 ? row.color : row.alternateColor
+                return [Float(c >> 16), Float((c >> 8) & 255), Float(c & 255)]
+            }
+            let f = r - floor(r)
+            let tint = rgb(a) + (rgb(b) - rgb(a)) * f
+            let across = a.x + (b.x - a.x) * f
+            let v = round ? r / Float(rows.count - 1) : 0.5 + 0.5 * across
+            for y in 0..<height {
+                let u = (Float(y) + 0.5) / Float(height)
+                seed = 1664525 &* seed &+ 1013904223
+                let noise = Float(seed) / Float(UInt32.max)
+                var light: Float = 1, alpha: Float = 1
+                switch style {
+                case .straw:
+                    if (9..<21).contains(y) { light = [0.67, 0.92, 1][y % 3] }
+                case .yarn:
+                    let twist = 0.5 + 0.5 * cos(2 * .pi * (5 * u + 3 * v))
+                    light = 0.99 - 0.29 * twist * twist * twist - 0.11 * noise
+                case .chalk:
+                    let dust = noise * (0.5 + 0.5 * sin(29 * v + sin(u * 2 * .pi)))
+                    let skip = cos(2 * .pi * (8 * u + v)) * sin(2 * .pi * (3 * u - 4 * v))
+                    light = 1 - 0.39 * dust
+                    alpha = fade(abs(across) + 0.25 * skip + 0.5 * (noise - 0.5), from: 0.36) * (1 - 0.8 * dust)
+                case .sand, .earth, .snow:
+                    let grit: Float = style == .snow ? 0.11 : style == .sand ? 0.26 : 0.36
+                    let drift = 0.11 * sin(6 * .pi * u + 10 * v) + 0.21 * (noise - 0.5)
+                    light = 1 - grit * (0.3 + abs(across)) * noise * noise
+                    if style == .snow {
+                        let pressure = 0.5 + 0.5 * sin(2 * .pi * u + 3 * v)
+                        light -= 0.18 * pressure * fade(abs(across), from: 0.15, to: 0.55)
+                    }
+                    alpha = fade(abs(across) * (1 + drift), from: 0.48)
+                }
+                let color = tint * (sqrt(light) * alpha)
+                let i = (y * width + x) * 4
+                bytes[i] = UInt8(color.x); bytes[i + 1] = UInt8(color.y)
+                bytes[i + 2] = UInt8(color.z); bytes[i + 3] = UInt8(255 * alpha)
+            }
+        }
+        guard let image = context.makeImage(), let texture = try? artTexture(image: image, withName: "Border \(style.rawValue)",
+            options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)) else { return material }
+        var sampler = MaterialParameters.Texture.Sampler()
+        sampler.modify {
+            $0.tAddressMode = .repeat
+            $0.maxAnisotropy = 4
+        }
+        material.baseColor = .init(tint: .white, texture: .init(texture, sampler: sampler))
+        if !round { material.blending = .transparent(opacity: .init(floatLiteral: 1)) }
+        borderMaterials[style] = material
+        return material
     }
 
     private static func addBatches(_ batches: [UInt32: Batch], to parent: Entity) {

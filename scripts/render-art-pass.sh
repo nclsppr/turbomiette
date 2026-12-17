@@ -21,7 +21,9 @@ if [[ "$variant" == candidate && "$capture_mode" == quilt-proof && -n "${TM_REFE
     # even when the working tree is also being used to revise the simulation.
     quilt_root="$(mktemp -d "$task_build/quilt.XXXXXX")"
     git archive "$TM_REFERENCE_COMMIT" Sources docs/TEXTURE-SOURCES.json | tar -xf - -C "$quilt_root"
-    cp Sources/TurboMiette/{BedroomArt,ToySurfaceArt,TrackArtPolish}.swift "$quilt_root/Sources/TurboMiette/"
+    # Keep the reference route renderer paired with its own Core geometry.
+    # Both shots should show the same border material on the two quilts.
+    cp Sources/TurboMiette/{BedroomArt,ToySurfaceArt}.swift "$quilt_root/Sources/TurboMiette/"
     source_root="$quilt_root/Sources"
 elif [[ "$variant" == reference ]]; then
     reference_root="$(mktemp -d "$task_build/reference.XXXXXX")"

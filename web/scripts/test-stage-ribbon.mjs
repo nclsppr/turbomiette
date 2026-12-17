@@ -123,8 +123,8 @@ function checkCardPrint(track, mesh, count, light) {
   }
 }
 
-// The classic border is baked into the GLBs, so testing the Swift layout
-// alone won't catch stale strips which cross one another inside a turn.
+// Older engines use the baked GLB border. Check these strips directly so
+// the fallback cannot cross itself or cover a card inside a turn.
 function groundTriangles(mesh) {
   mesh.updateWorldMatrix(true,false);
   const g=mesh.geometry, faces=[];
@@ -282,9 +282,10 @@ for (const track of engine.catalog.tracks) {
   if (stage) assert.ok(track.cardPrint?.length,track.id+' missing outdoor print');
   else assert.equal(track.cardPrint,undefined,track.id+' keep indoor artwork');
   for (const light of [false,true]) {
-    // Older clients use the displacement list without the new printed layer.
-    if (stage) checkClassicArt(model,{...track,cardPrint:undefined},profile,light);
-    checkClassicArt(model,track,profile,light);
+    // Test both generations of the card layout with the baked border.
+    const baked = {...track,border:undefined};
+    if (stage) checkClassicArt(model,{...baked,cardPrint:undefined},profile,light);
+    checkClassicArt(model,baked,profile,light);
   }
   if (!stage) continue;
 
@@ -296,7 +297,7 @@ for (const track of engine.catalog.tracks) {
   assert.ok(ribbon.every(Number.isFinite));
   assert.equal(engine.step(.25).seasonTrack.ribbon,ribbon,'reuse the cached stage');
   const fallback = new T.Scene();
-  courseArt(fallback,model.clone(),track,{...circuit,ribbon:undefined},profile,true);
+  courseArt(fallback,model.clone(),track,{...circuit,border:undefined,ribbon:undefined},profile,true);
   assert.ok(fallback.getObjectByName('Stage directions')?.count);
   assert.equal(fallback.getObjectByName('Stage ribbon and cards'),undefined);
 
@@ -316,6 +317,15 @@ for (const track of engine.catalog.tracks) {
     assert.deepEqual(scene.getObjectByName('Crossing '+(i+1)).position.toArray(),[g.x/100,g.z/100,-g.y/100]);
   }
 
+  // Both the banks of the new brush strokes and the remaining flat
+  // artwork must clear the same decks and ice as the old ribbon.
+  const checkDecks = (x,y) => {
+    for (const [cx,cy,w,h] of decks[stage.id]) {
+      assert.ok(Math.abs(cx-x)>w/2 || Math.abs(cy-y)>h/2,stage.id+' paint on a hazard');
+    }
+  };
+  const {position} = scene.getObjectByName('Handmade route border').geometry.attributes;
+  for (let i=0; i<position.count; i++) checkDecks(position.getX(i)/8,-position.getZ(i)/8);
   const inks = [0,0,0];
   let arrows = 0;
   for (let i=0; i<ribbon.length; i+=13) {
@@ -330,12 +340,7 @@ for (const track of engine.catalog.tracks) {
         assert.ok(Math.hypot(x*g.dx+y*g.dy,outside)>=96-.001,stage.id+' card on crossing');
       }
     }
-    for (let j=i+1; j<i+13; j+=3) {
-      const x=ribbon[j]/8, y=-ribbon[j+2]/8;
-      for (const [cx,cy,w,h] of decks[stage.id]) {
-        assert.ok(Math.abs(cx-x)>w/2 || Math.abs(cy-y)>h/2,stage.id+' paint on a hazard');
-      }
-    }
+    for (let j=i+1; j<i+13; j+=3) checkDecks(ribbon[j]/8,-ribbon[j+2]/8);
     const height=ribbon[i+2];
     if (Math.abs(height-.013)<1e-6) {
       // The first half of each arrow ends at its centre, behind the tip.
@@ -351,6 +356,10 @@ for (const track of engine.catalog.tracks) {
     }
   }
   assert.equal(inks[2],{'seau-express':7,'grand-detour':6,'etoile-polaire':8}[stage.id],'keep every paper card');
-  assert.ok(inks[0]>100 && inks[1]>100 && arrows>0 && arrows%2===0);
+  assert.ok(arrows>0 && arrows%2===0);
+  // The border has its own mesh. Only the arrows, stencil and two tabs
+  // per sheet should remain here, with no overlapping flat strips.
+  assert.equal(inks[0],4*inks[2]+arrows);
+  assert.equal(inks[1],2*inks[2]);
   console.log(stage.id, geometry.index.count/3,'triangles in one draw,',inks[2],'cards,',arrows/2,'arrows');
 }

@@ -197,14 +197,51 @@ func catalog() -> UnsafeMutablePointer<UInt8>? {
     Session.encode(BrowserCatalog(tracks: Session.tracks.map(BrowserTrack.init), drivers: Driver.roster.map(BrowserDriver.init)))
 }
 
-// Request only the active special's strips. Each record is one colour
-// selector followed by four Y-up world vertices, in the same order as Apple.
+// Send only the active layout, once at course load. Each segment has a
+// piece ID, two Y-up centres, and their deltas to the left edge. The
+// profile is shared across the full course, including sloping surfaces.
+private struct BrowserRouteBorder: Encodable {
+    let style: String
+    let profile: RouteBorderProfile
+    var segments: [Float] = []
+    var arrows: [Float]?
+}
+
+@MainActor @_cdecl("tm_route_border")
+func routeBorder() -> UnsafeMutablePointer<UInt8>? {
+    guard let track = Session.engine?.track else { return nil }
+    let style = track.borderStyle
+    var border = BrowserRouteBorder(style: style.rawValue, profile: style.profile)
+    track.forEachRouteBorder { a, b in
+        let start = track.decorationVertex(a.center), end = track.decorationVertex(b.center)
+        let leftA = track.decorationVertex(a.position(1)) - start
+        let leftB = track.decorationVertex(b.position(1)) - end
+        border.segments.append(Float(a.piece))
+        for v in [start, end, leftA, leftB] {
+            border.segments.append(v.x)
+            border.segments.append(v.y)
+            border.segments.append(v.z)
+        }
+    }
+    // The garage GLB batches its yellow arrows with the old yellow edges.
+    if track.id == "garage-workshop" {
+        var artwork = BrowserArtwork(track: track)
+        track.forEachRouteArrow { points in
+            artwork.append(points.map { track.decorationVertex($0, lift: TapeMark.arrow.lift) }, ink: 1)
+        }
+        border.arrows = artwork.quads
+    }
+    return Session.encode(border)
+}
+
+// Special stages replace the classic cards and direction arrows too.
+// Each record is one colour selector followed by four Y-up vertices.
 @MainActor @_cdecl("tm_stage_ribbon")
 func stageRibbon() -> UnsafeMutablePointer<UInt8>? {
     guard let track = Session.engine?.track, track.specialStageID != nil else { return nil }
     var ribbon = BrowserArtwork(track: track)
-    track.forEachTapeMark { points, mark in
-        ribbon.append(points.map { track.decorationVertex($0, lift: mark.lift) }, ink: mark == .second ? 1 : 0)
+    track.forEachRouteArrow { points in
+        ribbon.append(points.map { track.decorationVertex($0, lift: TapeMark.arrow.lift) }, ink: 0)
     }
     track.forEachRaceCard { ribbon.appendCard($0) }
     return Session.encode(ribbon.quads)
