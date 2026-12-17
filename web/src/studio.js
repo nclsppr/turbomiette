@@ -1,6 +1,7 @@
 import {gameAssetURL} from './asset-url.js';
 import {toolbarTarget} from './pad-menu.js';
 import {paintCar} from './replay-cars.js';
+import {duelColours} from './duel-colours.js';
 
 const byId=id=>document.getElementById(id);
 const element=(name,value,className)=>{
@@ -383,8 +384,7 @@ export function honours(player) {
 }
 const chip = color => '#'+color.toString(16).padStart(6,'0');
 
-// Share the overhead replay art. Only the open workshop needs these
-// thumbnails. The larger version stands in if the GLB cannot be displayed.
+// Use the replay art on static panels, never in the race rendering loop.
 function enamelCar(canvas,driver,bodyKit,color,seat) {
   const ctx=canvas.getContext('2d');
   if (!ctx) return;
@@ -392,7 +392,8 @@ function enamelCar(canvas,driver,bodyKit,color,seat) {
   ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2);
   ctx.clearRect(-16,-12,32,24);
   paintCar(ctx,{driverID:driver.id,colour:chip(color || driver.factoryPaint),bodyKit,
-    seat,rim:seat===1?'#62f5f2':seat===2?'#ffe339':'#fff'});
+    seat,rim:seat ? duelColours[seat-1] : '#fff'});
+  return true;
 }
 
 function paintCanvas(scale) {
@@ -401,6 +402,26 @@ function paintCanvas(scale) {
   canvas.height=24*scale;
   canvas.setAttribute('aria-hidden','true');
   return canvas;
+}
+
+// A rematch can swap lanes, and a resumed race need not match the garage.
+export function raceCrew(catalog,car,duel) {
+  const driver=catalog.drivers.find(d=>d.id===car.driverID);
+  const seat=duel ? car.playerIndex+1 : null;
+  const badge=element('i',null,'crew-badge');
+  badge.setAttribute('aria-hidden','true');
+  if (seat) badge.style.setProperty('--seat',duelColours[seat-1]);
+  const source=byId('drivers').querySelector('[data-id="'+car.driverID+'"] img');
+  if (source && (!source.complete || source.naturalWidth)) {
+    const portrait=source.cloneNode();
+    portrait.alt='';
+    portrait.onerror=()=>portrait.remove();
+    badge.append(portrait);
+  }
+  const toy=paintCanvas(4);
+  if (enamelCar(toy,driver,car.bodyKit,car.paint,seat)) badge.append(toy);
+  const paint=car.paint && catalog.paints?.find(p=>p.color===car.paint)?.name;
+  return {badge,name:crewName(driver),vehicle:driver.vehicleName,paint};
 }
 
 function paintLabel(seat) {

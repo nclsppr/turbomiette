@@ -12,7 +12,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -555,14 +555,13 @@ function showSprint(s) {
   list.setAttribute('aria-label',tr(first ? 'Première manche' : 'Temps cumulé'));
   for (const [i,id] of s.racerIDs.entries()) {
     const item = document.createElement('li');
-    const portrait = new Image();
-    portrait.src = gameAssetURL('./art/'+s.driverIDs[i]+'.webp');
-    portrait.alt = '';
+    const crew = raceCrew(catalog,s.racers[i],true);
     const name = document.createElement('strong');
-    name.textContent = entrantName(s,id,true);
+    name.textContent = tr('J'+(i+1))+' · '+tr(crew.name);
+    item.setAttribute('aria-description',[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · '));
     const total = document.createElement('b');
     total.textContent = s.sprintTotals[id].toFixed(3)+' s';
-    item.append(portrait,name,total);
+    item.append(crew.badge,name,total);
     if (!first) {
       const split = document.createElement('small');
       const second = s.results.find(r=>r.id===id).finishTime;
@@ -853,15 +852,11 @@ function showGrid(state) {
   byId('intro-name').textContent = tr(state.mode==='sprint' ? 'Arrivée à la porte 1' : course.title ?? course.name);
   byId('intro-crew').replaceChildren(...state.racers.slice(0,state.duel ? 2 : 1).map((driver,i)=>{
     const row = document.createElement('span');
-    const source = byId('drivers').querySelector('[data-id="'+driver.driverID+'"] img');
-    if (source && (!source.complete || source.naturalWidth)) {
-      const portrait = source.cloneNode();
-      portrait.alt = '';
-      portrait.onerror = () => portrait.remove();
-      row.append(portrait);
-    }
+    const crew = raceCrew(catalog,driver,state.duel);
     const seat = state.duel ? tr('J'+(i+1))+' · ' : '';
-    row.append(seat+driver.name);
+    const model = document.createElement('small');
+    model.textContent = [tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · ');
+    row.append(crew.badge,seat+tr(crew.name)+' ',model);
     return row;
   }));
   byId('grid-intro').hidden = false;
