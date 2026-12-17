@@ -1711,6 +1711,23 @@ node web/scripts/check-assets.mjs
 
 **Traces de pneus sur Apple.** Dans Seau express, passer en vue pilote en pause masquait les empreintes et les effaçait au retour en vue aérienne. [Le changement de vue](../Sources/TurboMiette/RacingVFX.swift) masque désormais le maillage sans le vider tant que la course est en pause. La reprise au volant, la réduction des animations et le mode économe effacent les anciennes traces. La [vérification de scène](../scripts/check-art-pass.swift) couvre le retour en pause et le passage en économie. Le rendu RealityKit et les commandes physiques restent à vérifier sur appareil, y compris sur Apple TV.
 
+## Les huit équipages en gros plan
+
+Dans le garage, ouvrir le portrait du pilote, puis **Voir en 3D** et **Gros plan**. Sur un petit écran, la loupe garde son nom accessible. Malia et Pampy partagent le cadre. La caméra suit le siège excentré de Papi pendant la rotation de la camionnette. Les vitres, les montants et le toit restent en place, y compris quand ils cachent le pilote de dos.
+
+La [caméra Web](../web/src/showroom.js) et le [plateau Apple](../Sources/TurboMiette/RaceWorld.swift) passent de 80 à 34 cm de champ vertical en 4:3 et visent chaque siège depuis 15° à droite du capot. Le côté annoncé tient compte de cet angle. Changer de pilote conserve le cadrage et l’angle du plateau. Le bouton de recentrage ramène le plateau à 0° et garde le zoom. Revenir à l’illustration termine la visite. Sur Apple, la loupe arrête aussi le tour automatique.
+
+Le [test des maillages](../web/scripts/test-showroom.mjs) vérifie la marge des têtes et de Pampy sur un tour complet. Sur le Web, la bascule réutilise la scène et la résolution existantes. Le [contrôle mémoire](../web/scripts/qualify-showroom-memory.mjs) compte les images rendues et les ressources après fermeture. Pour tester les deux joueurs et la manette simulée, lancer les commandes suivantes avec l’adresse du jeu compilé dans `URL`.
+
+```sh
+node web/scripts/test-showroom.mjs
+node web/scripts/qualify-showroom-memory.mjs
+node web/scripts/qualify-showroom.mjs "$URL" /tmp/galerie --all
+node web/scripts/qualify-showroom.mjs "$URL" /tmp/galerie-wk --all --webkit
+```
+
+Les [tests Swift](../Tests/TurboMietteCoreTests/ShowcaseRotationTests.swift) couvrent l’arrêt du tour, les proportions des cartes et les annonces. Le rendu RealityKit, le focus de la Siri Remote et les commandes physiques restent à contrôler sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

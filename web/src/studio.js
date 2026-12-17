@@ -109,15 +109,15 @@ export function previewDriver(driver,seat=1) {
   byId('garage').style.setProperty('--pilot-color',driver.color);
 }
 
-// As in ShowcaseRotation, the camera starts 48° to the right of +X.
+// As in ShowcaseRotation, the cameras start 48° and 15° to the right of +X.
 const views=[
   "Vue de face", "Trois quarts avant droit",
   "Profil droit", "Trois quarts arrière droit",
   "Vue de dos", "Trois quarts arrière gauche",
   "Profil gauche", "Trois quarts avant gauche"
 ];
-export function showroomSide(degrees) {
-  const bearing=(degrees%360+360+48)%360;
+export function showroomSide(degrees,closeUp=false) {
+  const bearing=(degrees%360+360+(closeUp ? 15 : 48))%360;
   return views[Math.round(bearing/45)%8];
 }
 
@@ -141,19 +141,36 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
   home.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg>';
   home.append(bodywork,' · ',side,degrees);
   status.replaceChildren(home);
-  let frame, drag;
+  let frame, drag, framing;
+  // Only the crew gallery offers the close-up. The paint shop needs
+  // the complete body in view while the player tries colours.
+  if ('closeUp' in pose) {
+    const zoom=button('',()=>{
+      pose.closeUp=!pose.closeUp;
+      zoom.setAttribute('aria-pressed',String(pose.closeUp));
+      rotate(pose.angle);
+    },'crew-zoom');
+    zoom.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.3"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5M7 10h6"/><path d="M10 7v6"/></svg>';
+    zoom.append(element('span','Gros plan'));
+    zoom.setAttribute('aria-label','Gros plan');
+    zoom.setAttribute('aria-pressed',String(pose.closeUp));
+    stage.insertBefore(zoom,stage.querySelector('.crew-left'));
+    signal.addEventListener('abort',()=>zoom.remove(),{once:true});
+  }
   function paint() {
     frame=0;
     try {
-      const {angle}=pose;
-      draw(angle,stage.clientWidth);
+      const {angle,closeUp}=pose;
+      draw(angle,stage.clientWidth,undefined,closeUp);
       canvas.dataset.angle=String(angle);
       const value=Math.round(angle)%360+'°';
-      if (value!==degrees.textContent) {
+      if (value!==degrees.textContent || framing!==closeUp) {
+        framing=closeUp;
+        canvas.dataset.framing=closeUp?'crew':'car';
         degrees.textContent=value;
-        const view=showroomSide(Math.round(angle));
+        const view=showroomSide(Math.round(angle),closeUp);
         side.textContent=view+' · ';
-        canvas.setAttribute('aria-description',view+' · '+value);
+        canvas.setAttribute('aria-description',(closeUp?'Gros plan · ':'')+view+' · '+value);
         home.setAttribute('aria-description',home.textContent);
       }
     } catch { onError(); }
@@ -197,7 +214,7 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
     canvas.removeAttribute('aria-description');
     status.removeAttribute('aria-busy');
     canvas.setAttribute('aria-label',original);
-    for (const name of ['driver','kit','angle']) delete canvas.dataset[name];
+    for (const name of ['driver','kit','angle','framing']) delete canvas.dataset[name];
     parent.insertBefore(canvas,sibling);
   },{once:true});
   paint();
@@ -217,9 +234,8 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   status.setAttribute('role','status');
   status.setAttribute('aria-atomic','true');
   const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
-  // Carry only the exact turntable angle across swaps, never the renderer
-  // or an old request. A new 3D visit (including J2) starts from rest.
-  const pose={angle:0};
+  // Keep the angle and framing across swaps, never an old request.
+  const pose={angle:0,closeUp:false};
   let current, request, turn;
   const toggle=button('',()=>request ? stop() : preview(),'crew-toggle');
   const left=button('',()=>turn(-45),'crew-left');
@@ -239,7 +255,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
     status.textContent='';
   }
   async function preview() {
-    if (!request) pose.angle=0;
+    if (!request) { pose.angle=0; pose.closeUp=false; }
     stop();
     request=new AbortController();
     const {signal}=request;
@@ -290,7 +306,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   });
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');
-  // The keyboard and gamepad follow DOM order across the three controls.
+  // The keyboard and gamepad follow DOM order across the controls.
   stage.append(image,left,status,right);
   content.append(stage,caption,row);
   gallery.append(toggle,content);

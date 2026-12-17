@@ -56,6 +56,8 @@ const examples = [
   ['DÉRAPAGE · TURBO moins de 1 %','DRIFT · TURBO less than 1 %'],
   ['Trois quarts avant droit · 0°','Front right three-quarter view · 0°'],
   ['Profil droit · 45°','Right side · 45°'],
+  ['Gros plan · Vue de face · 0°','Close-up · Front view · 0°'],
+  ['Vue d’ensemble','Full view'],
   ['Mini-carte · Porte 3','Minimap · Gate 3'],['Mini-carte · Arrivée','Minimap · Finish'],
   ['Mini-carte · Porte 2 · Reviens','Minimap · Gate 2 · Go back'],
   ['Mini-carte · Porte 2 · Traverse','Minimap · Gate 2 · Cross'],

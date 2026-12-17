@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
 import {makeGaragePlinth} from '../src/garage-plinth.js';
-import {showroomCamera} from '../src/showroom.js';
+import {frameShowroom,showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,paintPanels,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
@@ -113,23 +113,51 @@ for (let deg=-360;deg<=360;deg++) {
   assert.equal(showroomSide(deg),sides[(sector+8)%8],deg+'°');
 }
 const clip = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
-function checkFraming(root) {
+function checkFraming(root, projection=clip, centre=0) {
   root.updateMatrixWorld(true);
   const point = new Vector3();
   let peak = 0;
-  const extent = [0,1].map(i=>Math.hypot(clip[i],clip[i+8]));
+  const extent = [0,1].map(i=>Math.hypot(projection[i],projection[i+8]));
   root.traverse(mesh=>{
     if (!mesh.isMesh) return;
     const position = mesh.geometry.attributes.position;
     for (let j=0;j<position.count;j++) {
       point.fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld);
-      const radius = Math.hypot(point.x,point.z);
+      const radius = Math.hypot(point.x-centre,point.z);
       for(let i=0;i<2;i++) {
-        peak = Math.max(peak,Math.abs(clip[i+4]*point.y + clip[i+12]) + radius*extent[i]);
+        const mid = projection[i]*centre + projection[i+4]*point.y + projection[i+12];
+        peak = Math.max(peak,Math.abs(mid) + radius*extent[i]);
       }
     }
   });
   assert(peak>0 && peak<=.95, root.name+' too close to the frame '+peak);
+}
+
+function checkPortrait(id,crew) {
+  crew.updateWorldMatrix(true,true);
+  const lens=frameShowroom(showroomCamera(),id,0);
+  assert(lens.zoom>2,id+' should be visibly closer');
+  lens.updateMatrixWorld();
+  // Camera follows the seat around the turntable. Find its horizontal
+  // centre on the car's longitudinal axis from the first camera matrix.
+  const matrix=new Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse);
+  const centre=-matrix.elements[12]/matrix.elements[0];
+  checkFraming(crew.getObjectByName('Driver head'),matrix.elements,centre);
+  if(id==='malia')checkFraming(crew.getObjectByName('Pampy golden retriever passenger'),matrix.elements,centre);
+  const up=new Vector3(0,1,0), start=lens.position.clone().setX(lens.position.x-centre);
+  for(let deg=0;deg<360;deg++) {
+    const angle=deg*Math.PI/180;
+    frameShowroom(lens,id,angle);
+    const origin=new Vector3(centre,0,0).applyAxisAngle(up,angle);
+    const offset=lens.position.clone().sub(origin);
+    assert(offset.distanceTo(start)<1e-8,id+' lost the seat at '+deg);
+    const v=offset.applyAxisAngle(up,-angle);
+    const sector=Math.round(Math.atan2(v.z,v.x)*4/Math.PI);
+    assert.equal(showroomSide(deg,true),sides[(sector+8)%8],id+' '+deg+'°');
+  }
+  frameShowroom(lens);
+  assert(lens.projectionMatrix.equals(camera.projectionMatrix) && lens.position.equals(camera.position) &&
+    lens.quaternion.equals(camera.quaternion),id+' restore the original view');
 }
 
 // The upper deck must stay just below the contact decal. Count real
@@ -249,6 +277,7 @@ for (const {id,factoryPaint} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
+  checkPortrait(id,crew);
   // Two seats may start from the very same GLB, including shared materials.
   const first=paintPanels(car.clone(true),factoryPaint,catalog.paints[1].color);
   const second=paintPanels(car.clone(true),factoryPaint,catalog.paints[2].color);

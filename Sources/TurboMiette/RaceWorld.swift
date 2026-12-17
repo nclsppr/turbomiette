@@ -950,18 +950,49 @@ struct DriverAvatar: View {
 private final class DisplayTurntable {
     var subscription: EventSubscription?
     private weak var car: Entity?
+    private weak var camera: Entity?
+    private var crewCenter = SIMD3<Float>.zero
+    private var aspect: Float = 4 / 3
     private(set) var rotation = ShowcaseRotation(automatic: false)
 
-    func install(car: Entity, pose: ShowcaseRotation) {
+    func install(car: Entity, camera: Entity, driverID: String, pose: ShowcaseRotation) {
         stop()
         self.car = car
+        self.camera = camera
+        crewCenter = ShowcaseRotation.crewCenter(driverID: driverID)
         rotation = pose
+        configureCamera()
         apply()
     }
 
     func reset() {
-        rotation = ShowcaseRotation(automatic: false)
+        rotation.resetAngle()
         apply()
+    }
+
+    func toggleCloseUp() {
+        rotation.toggleCloseUp()
+        configureCamera()
+        apply()
+    }
+
+    func resize(aspect: Float) {
+        let previous = rotation.halfHeight(aspect: self.aspect)
+        self.aspect = aspect
+        if previous != rotation.halfHeight(aspect: aspect) { configureCamera() }
+    }
+
+    private func configureCamera() {
+        guard let camera else { return }
+        var projection = OrthographicCameraComponent()
+        projection.scale = rotation.halfHeight(aspect: aspect)
+        projection.scaleDirection = .vertical
+        projection.near = 0.01
+        projection.far = 10
+        camera.components.set(projection)
+        if !rotation.isCloseUp {
+            camera.look(at: [0, 0.130, 0], from: [0.96, 0.79, 1.08], relativeTo: nil)
+        }
     }
 
     func advance(dt: Double) {
@@ -982,7 +1013,13 @@ private final class DisplayTurntable {
     }
 
     private func apply() {
-        car?.orientation = simd_quatf(angle: Float(rotation.turns) * 2 * .pi, axis: [0, 1, 0])
+        let orientation = simd_quatf(angle: Float(rotation.turns) * 2 * .pi, axis: [0, 1, 0])
+        car?.orientation = orientation
+        if rotation.isCloseUp {
+            // Follow the seat with the lens. The turntable still pivots about the axle centre.
+            let center = orientation.act(crewCenter)
+            camera?.look(at: center, from: center + [1, 0.235, 0.268], relativeTo: nil)
+        }
         if !rotation.isPlaying { stop() }
     }
 
@@ -1000,8 +1037,7 @@ struct CarShowcase: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hud.comfort") private var comfort = false
 
-    // Keep only a manual pose for the lifetime of this 3D visit. Driver and
-    // kit changes replace the underlying scene without moving the camera.
+    // Remember manual framing only for this 3D visit, across drivers and kits.
     @State private var manualPose: ShowcaseRotation?
 
     var body: some View {
@@ -1027,11 +1063,13 @@ private struct CarDisplayStage: View {
     @Binding var manualPose: ShowcaseRotation?
     @State private var turntable = DisplayTurntable()
     @State private var completedAngle: Int?
+    private var closeUp: Bool { manualPose?.isCloseUp == true }
 
     // Announce manual gestures and the resting view, never intermediate frames.
     private var angleDescription: String {
         guard let angle = manualPose?.degrees ?? (automatic ? completedAngle : 0) else { return "" }
-        return "\(L(ShowcaseRotation.viewName(at: angle))) · \(angle)°"
+        let view = L(ShowcaseRotation.viewName(at: angle, closeUp: closeUp))
+        return (closeUp ? L("Gros plan") + " · " : "") + "\(view) · \(angle)°"
     }
 
     #if !os(tvOS)
@@ -1074,17 +1112,10 @@ private struct CarDisplayStage: View {
             #endif
             addLighting(to: root)
             let camera = Entity()
-            var projection = OrthographicCameraComponent()
-            projection.scale = 0.4
-            projection.scaleDirection = .vertical
-            projection.near = 0.01; projection.far = 10
-            camera.components.set(projection)
-            // Keep the top of Lola’s roll bar and the base of the pedestal
-            // inside the frame at every angle, preserving the camera pitch.
-            camera.look(at: [0, 0.130, 0], from: [0.96, 0.79, 1.08], relativeTo: nil)
             root.addChild(camera)
+            turntable.install(car: car, camera: camera, driverID: Driver.roster[index].id,
+                              pose: manualPose ?? ShowcaseRotation(automatic: automatic))
             content.add(root)
-            turntable.install(car: car, pose: manualPose ?? ShowcaseRotation(automatic: automatic))
             #if !targetEnvironment(simulator)
             if turntable.rotation.isPlaying {
                 let display = turntable
@@ -1113,6 +1144,11 @@ private struct CarDisplayStage: View {
             else { Color.clear }
         }
         .onDisappear { turntable.stop() }
+        .onGeometryChange(for: Float.self) { geometry in
+            Float(geometry.size.width / max(1, geometry.size.height))
+        } action: { aspect in
+            turntable.resize(aspect: aspect)
+        }
         .background(garageBackdrop)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .allowsHitTesting(false)
@@ -1137,6 +1173,17 @@ private struct CarDisplayStage: View {
             }
         }
         #endif
+        .overlay(alignment: .topTrailing) {
+            let label = closeUp ? "Vue d’ensemble" : "Gros plan"
+            control(closeUp ? "minus.magnifyingglass" : "plus.magnifyingglass", "zoomCarView", label) {
+                turntable.toggleCloseUp()
+            }
+            #if os(tvOS)
+            .padding(24)
+            #elseif os(macOS)
+            .help(L(label))
+            #endif
+        }
         .overlay(alignment: .bottom) {
             HStack {
                 control("arrow.counterclockwise", "rotateCarLeft", "Tourner le bolide à gauche") {
