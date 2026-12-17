@@ -100,7 +100,8 @@ try {
         sample.dataset.step='route';
         const gate=node.querySelector('.gate-text').cloneNode(true);
         gate.removeAttribute('id');
-        sample.append(gate);
+        const pointer=node.querySelector('svg').cloneNode(true);
+        sample.append(pointer,gate);
         const disc=gate.querySelector('.gate-number');
         if (!disc.offsetWidth) throw Error('Missing gate number');
         for (const colour of colours) {
@@ -108,19 +109,27 @@ try {
           ratios.push(contrast(getComputedStyle(disc)));
         }
         const {offsetWidth,offsetHeight}=sample;
-        for(const badge of ['Ça glisse','Ça colle']) {
+        const top=pointer.getBoundingClientRect().top, icons=new Set();
+        for(const surface of ['ice','oil','coffee','jam']) {
+          const badge=surface==='jam'?'Ça colle':'Ça glisse';
+          gate.dataset.surface=surface;
           gate.dataset.grip=badge;
+          const icon=getComputedStyle(gate,'::before');
+          if (icon.maskImage==='none' || parseFloat(icon.width)<10 ||
+              pointer.getBoundingClientRect().top!==top) throw Error('Missing grip icon or moving pointer');
+          icons.add(icon.maskImage);
           const style=getComputedStyle(gate,'::after');
           if(!style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
             throw Error('Missing grip badge or unstable gate size');
           }
           ratios.push(contrast(style));
         }
+        if (icons.size!==4) throw Error('Each grip warning needs its own shape');
         return ratios;
       } finally {sample.remove();}
     });
   },[1,2,3].map(gateColour));
-  assert.equal(contrasts.length,22);
+  assert.equal(contrasts.length,26);
   assert.ok(contrasts.every(ratio=>ratio>=4.5),'duel warning text must contrast with its background');
   // A 560px phone with camera insets can leave only 190px per seat.
   // Include the long tie wording without touching either player's clock.

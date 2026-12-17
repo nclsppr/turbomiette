@@ -202,6 +202,7 @@ export function pauseGuidance(state) {
     if (warning) {
       const detail=document.createElement('span');
       detail.className='grip-detail';
+      detail.dataset.surface=car.surface;
       detail.textContent=warning;
       summary.append(detail);
     }
@@ -258,6 +259,12 @@ export function makeGateCue(root, seat) {
     if (label.dataset.grip!==badge) {
       if (warning) label.dataset.grip=badge;
       else delete label.dataset.grip;
+    }
+    // Coffee, oil and ice have the same short warning in both languages.
+    const surface=warning ? car.surface : undefined;
+    if (label.dataset.surface!==surface) {
+      if (surface) label.dataset.surface=surface;
+      else delete label.dataset.surface;
     }
     const spoken=who+(warning ? tr(warning.detail)+' · ' : '')+(finish?.spoken ?? text);
     if (reading.textContent!==spoken) reading.textContent=spoken;

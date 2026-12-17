@@ -25,7 +25,7 @@ export function finishView(history,state,catalog,focus=0) {
     return {driverID:car.driverID,bodyKit:car.bodyKit,
       colour:paint==null ? car.color : '#'+paint.toString(16).padStart(6,'0'),seat,rim};
   });
-  return {cars,focus,history,project,room:circuit?.trackID ?? state.track,
+  return {cars,focus,history,project,room:circuit?.trackID ?? state.track,courseName:circuit?.title ?? circuit?.name,
     route:(circuit?.route ?? []).map(project),
     gates:gates.map(pair=>pair.map(project)),path:history.map(({cars})=>cars[focus].hidden?null:project(cars[focus]))};
 }
@@ -36,7 +36,12 @@ function stroke(ctx,colour,width) {
   ctx.stroke();
 }
 
-function gate(ctx,[[x,y],[u,v]],number,finish) {
+function flagPost([a,b]) {
+  return a[1]<b[1]?a:b;
+}
+
+function gate(ctx,ends,number,finish) {
+  const [[x,y],[u,v]]=ends;
   const width=Math.hypot(u-x,v-y), colour=gateColour(number);
   ctx.save();
   ctx.translate(x,y);
@@ -61,7 +66,7 @@ function gate(ctx,[[x,y],[u,v]],number,finish) {
   ctx.restore();
   // Leave a flag above the line even if the leader covers the whole band.
   if (finish) {
-    const [px,py]=y<v?[x,y]:[u,v];
+    const [px,py]=flagPost(ends);
     ctx.fillStyle=ink;
     ctx.fillRect(px-2,py-21,19,13);
     ctx.fillRect(px-2,py-9,4,6);
@@ -168,6 +173,42 @@ function trail(ctx,path,from,to) {
   }
 }
 
+// Pick one callout direction for the whole clip so the number cannot
+// jump sides during a pass. Score only once, in the plan's 350 × 176 space.
+function seatOffset({path,history,project,focus,gates}) {
+  const rival=history.map(({cars})=>cars[1-focus].hidden ? null : project(cars[1-focus]));
+  const posts=gates.slice(0,-1).flat();
+  const finish=gates.at(-1);
+  const flag=finish && flagPost(finish);
+  const [[ax,ay],[bx,by]]=finish ?? [[0,0],[0,0]];
+  const u=bx-ax,v=by-ay,length2=u*u+v*v;
+  // A clip visiting all four margins still has room for this diagonal.
+  let best=[16,15],least=Infinity;
+  // Try short leaders first. Allow eight units for the disc and outline,
+  // plus the rival's 16-unit envelope, the flag or a post as appropriate.
+  for (const radius of [26,32,39,46]) {
+    for (let k=0;k<16;k++) {
+      const dx=Math.round(radius*Math.cos(k*Math.PI/8)),dy=Math.round(radius*Math.sin(k*Math.PI/8));
+      let cost=0;
+      for (let i=0;i<path.length && cost<least;i++) {
+        if (!path[i]) continue;
+        const x=path[i][0]+dx, y=path[i][1]+dy;
+        if (x<9 || x>341 || y<9 || y>167) { cost=Infinity; break; }
+        if (rival[i]) cost+=Math.max(0,24-Math.hypot(x-rival[i][0],y-rival[i][1]));
+        for (const [px,py] of posts) cost+=Math.max(0,12-Math.hypot(x-px,y-py));
+        if (length2) {
+          const t=Math.max(0,Math.min(1,((x-ax)*u+(y-ay)*v)/length2));
+          cost+=Math.max(0,13-Math.hypot(x-ax-u*t,y-ay-v*t));
+          cost+=Math.max(0,19-Math.hypot(x-flag[0]-7,y-flag[1]+15));
+        }
+      }
+      if (cost<least) { best=[dx,dy]; least=cost; }
+      if (!cost) return best;
+    }
+  }
+  return best;
+}
+
 export function drawFinish(ctx,view,index) {
   // Allocate the map only when the player opens the replay.
   if (!view.map) {
@@ -192,17 +233,24 @@ export function drawFinish(ctx,view,index) {
   stroke(ctx,view.cars[view.focus].rim,3);
   const poses=view.history[index].cars;
   const toy=view.toys ??= replayCars(view.cars);
-  // The selected car stays legible in a photo finish, even with two
-  // identical liveries. Draw its numbered seat above the body in a duel.
+  const point=view.path[index],car=view.cars[view.focus];
+  const offset=point && view.cars[1]?.seat===1 && (view.offset ??= seatOffset(view));
+  // Run the leader behind both cars. Keep the selected car on top in
+  // a photo finish, even if both players chose the same livery.
+  if (offset) {
+    ctx.beginPath();
+    ctx.moveTo(...point);
+    ctx.lineTo(point[0]+offset[0],point[1]+offset[1]);
+    stroke(ctx,ink,4);
+    stroke(ctx,car.rim,2);
+  }
   for (let i=poses.length-1;i>=0;i--) {
     if (i!==view.focus && !poses[i].hidden) toy(ctx,i,view.project(poses[i]),poses[i].heading);
   }
-  const pose=poses[view.focus], car=view.cars[view.focus];
-  if (pose.hidden) return;
-  const point=view.project(pose);
-  toy(ctx,view.focus,point,pose.heading);
-  if (view.cars[1]?.seat===1) {
-    const x=point[0], y=point[1]-16;
+  if (!point) return;
+  toy(ctx,view.focus,point,poses[view.focus].heading);
+  if (offset) {
+    const x=point[0]+offset[0], y=point[1]+offset[1];
     ctx.beginPath();
     ctx.arc(x,y,7,0,Math.PI*2);
     ctx.fillStyle=car.rim;

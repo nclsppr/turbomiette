@@ -1841,7 +1841,7 @@ node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
 
 ## Deux arrivées dans le même duel
 
-Au podium Web, « Revoir le duel » permet de retrouver le dernier virage de chaque joueur. Les deux boutons montrent les équipages et les temps officiels. Le numéro au-dessus du bolide suivi complète les [couleurs de la course](../web/src/duel-colours.js), cyan pour J1 et jaune pour J2. Le curseur et le plan annoncent le joueur et son pilote. En mouvement réduit, changer de joueur affiche directement sa dernière image.
+Au podium Web, « Revoir le duel » permet de retrouver le dernier virage de chaque joueur. Les deux boutons montrent les équipages et les temps officiels. Le numéro relié au bolide suivi complète les [couleurs de la course](../web/src/duel-colours.js), cyan pour J1 et jaune pour J2. Le curseur et le plan annoncent le joueur et son pilote. En mouvement réduit, changer de joueur affiche directement sa dernière image.
 
 Le [ralenti](../web/src/last-corner.js) partage les poses entre les deux extraits. À chaque arrivée ou abandon, il garde les 4,5 dernières secondes de ce joueur, dans la limite de 95 poses par extrait. Un seul plan est affiché à la fois. Le [test du garage](../web/scripts/test-last-corner.mjs) inverse les places de Malia et Lola avec plus de cinq secondes d’écart, puis vérifie deux Lola au coude-à-coude dans la cuisine. Le [test du podium](../web/scripts/qualify-duel.mjs) change de pilote au clavier et au toucher avec les animations réduites.
 
@@ -1863,6 +1863,12 @@ Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les forme
 À l’ouverture du ralenti, le lecteur prépare une planche de 96 × 72 pixels par voiture, partagée entre les deux points de vue. Il ne charge aucun modèle supplémentaire. Chaque image reprend une vignette par voiture visible. Le [fond du plan](../web/src/finish-art.js) est peint une fois par cadrage. Chaque spéciale garde le motif de son décor et les coordonnées de son propre parcours.
 
 Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
+
+## Repères de course et d’arrivée sur le Web
+
+Une tasse pour le café, une goutte pour l’huile, un flocon pour la glace et une fraise pour la confiture apparaissent sous la flèche de direction. La pause reprend la même forme avec le nom de la matière. Le [guide de course](../web/src/gate-cue.js) actualise le pictogramme même quand « Ça glisse » reste à l’écran. Les [essais du duel](../web/scripts/qualify-duel.mjs) vérifient les quatre formes, le contraste et la stabilité de la flèche. Le [test des commandes](../web/scripts/qualify-input.mjs) contrôle aussi les couleurs système.
+
+Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/finish-art.js) choisit une direction fixe pour tout l’extrait en tenant compte du rival, des montants et du damier. Ce calcul a lieu à l’affichage du duel et laisse le rendu 3D inchangé. Le [test des arrivées](../web/scripts/test-last-corner.mjs) suit les deux points de vue sur les six circuits avec deux Lola en version Sprint. Il vérifie aussi que le nom accessible du plan reprend le titre de chaque spéciale en français et en anglais.
 
 ## Reproduire les exports
 

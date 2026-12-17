@@ -3,22 +3,24 @@ import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {lastCorner,finishRecorder} from '../src/last-corner.js';
 import {replayCars} from '../src/replay-cars.js';
-import {finishView} from '../src/finish-art.js';
+import {drawFinish,finishView} from '../src/finish-art.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
-const {catalog}=engine;
+const {catalog}=engine, stages=[];
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
 for (const layout of [...catalog.tracks,...catalog.season.stages]) {
   engine.start(layout.trackID ? {mode:'special',specialStageID:layout.id,seed:42} : {track:layout.id,seed:42});
-  const history=[];
+  const history=[], replay=lastCorner();
   let state;
   for (let i=0;i<1200;i++) {
     state=engine.step(.25,{},1.65,true,true);
     history.push({cars:state.racers});
+    if (layout.trackID) replay.record(state);
     if (history.length>19) history.shift();
     if (state.racers[0].finished) break;
   }
   assert.ok(state.racers[0].finished,layout.id);
+  if (layout.trackID) stages.push({state,replay});
   const view=finishView(history,state,catalog);
   assert.equal(view.room,layout.trackID ?? layout.id);
   assert.equal(view.gates.length,4);
@@ -69,6 +71,52 @@ for (const [track,driver,secondDriver,winner] of [
   assert.equal(tape.clip(0).length+tape.clip(1).length,0);
 }
 
+// A fixed label 16 units above the car covered the spoiler, another
+// player and the finish posts. Exercise the real clip at reduced motion
+// (last frame first) and then scrub it backwards.
+for (const layout of catalog.tracks) {
+  const tape=finishRecorder();
+  engine.start({track:layout.id,driver:'lola',secondDriver:'lola',bodyKit:'sprint',seed:42});
+  let state;
+  for (let i=0;i<1200;i++) {
+    state=engine.step(.125,{},1.65,true,true);
+    tape.record(state);
+    if (state.phase==='roundOver') break;
+  }
+  assert.equal(state.phase,'roundOver');
+  for (const seat of [0,1]) {
+    const clip=tape.clip(seat),view=finishView(clip,state,catalog,seat);
+    view.map={};
+    view.toys=()=>{};
+    let disc,offset;
+    const canvas={beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},drawImage(){},
+      arc(x,y){disc=[x,y];},fill(){},fillText(n){assert.equal(n,String(seat+1));}};
+    for (let i=clip.length-1;i>=0;i--) {
+      disc=null;
+      drawFinish(canvas,view,i);
+      if (!view.path[i]) { assert.equal(disc,null); continue; }
+      const [x,y]=disc,[cx,cy]=view.path[i];
+      offset??=[x-cx,y-cy];
+      near(x-cx,offset[0]); near(y-cy,offset[1]);
+      assert.ok(x>=9 && x<=341 && y>=9 && y<=167);
+      assert.ok(Math.hypot(x-cx,y-cy)>=24);
+      const other=clip[i].cars[1-seat];
+      if (!other.hidden) {
+        const [u,v]=view.project(other);
+        assert.ok(Math.hypot(x-u,y-v)>=24,layout.id+' rival');
+      }
+      for (const [u,v] of view.gates.flat()) assert.ok(Math.hypot(x-u,y-v)>=12,layout.id+' post');
+      const [a,b]=view.gates.at(-1),[u,v]=a[1]<b[1]?a:b;
+      assert.ok(Math.hypot(x-u-7,y-v+15)>=19,layout.id+' flag');
+      const dx=b[0]-a[0],dy=b[1]-a[1],along=(x-a[0])*dx+(y-a[1])*dy;
+      if (along>=0 && along<=dx*dx+dy*dy) {
+        const gap=Math.abs((x-a[0])*dy-(y-a[1])*dx)/Math.hypot(dx,dy);
+        assert.ok(gap>=13,layout.id+' finish line');
+      }
+    }
+  }
+}
+
 // Use the same paint on every car. Check the drawing commands before
 // compositing and ensure the second frame needs no new sprite sheet.
 const paint=catalog.paints.find(p=>p.color).color;
@@ -114,7 +162,7 @@ const ctx={
   lineTo(x){this.path.push(['L',x]);},
   stroke(){if (this.lineWidth===3 || this.lineWidth===2) strokes.push(this.path);},
 };
-globalThis.document={createElement:()=>({setAttribute(){},getContext:()=>ctx,append(...children){this.children=children;}})};
+globalThis.document={createElement:()=>({setAttribute(k,v){this[k]=v;},getContext:()=>ctx,append(...children){this.children=children;}})};
 globalThis.matchMedia=()=>({matches:true});
 globalThis.cancelAnimationFrame=()=>{};
 const clip=lastCorner();
@@ -144,6 +192,18 @@ seek.valueAsNumber=0;
 seek.oninput();
 assert.deepEqual(strokes[2],path);
 assert.equal(finishView([{cars:[racer]}],end,catalog).cars[0].colour,'#013a97');
+// A special borrows another circuit's scenery but has its own spoken name.
+const titles={'Seau express':'Bucket Express','Le grand détour':'The Long Way Round','Étoile polaire':'North Star'};
+assert.equal(stages.length,3);
+for (const {state,replay} of stages) {
+  for (const lang of ['fr','en']) {
+    document.documentElement={lang};
+    const title=state.seasonTrack.title;
+    const spoken=replay.panel(true,state,catalog).children[1]['aria-label'];
+    assert.ok(spoken.startsWith((lang==='en'?titles[title]:title)+' · '),spoken);
+    assert.ok(spoken.includes(lang==='en'?'Replay of the last':'Reconstitution des dernières'),spoken);
+  }
+}
 clip.record(sample(0,0,{},'countdown'));
 assert.equal(clip.panel(false,end,catalog),null);
-console.log('Nine replay layouts, both duel finishes, seat colours, eight cars, three body kits, rescue gaps and round reset OK');
+console.log('Nine replay layouts, both duel finishes, stable seat markers, seat colours, eight cars, three body kits, rescue gaps and round reset OK');

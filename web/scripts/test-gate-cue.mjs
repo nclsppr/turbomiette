@@ -269,6 +269,16 @@ assert.equal(first.label.dataset.grip,'Ça glisse');
 assert.equal(first.label.value,'Porte 3');
 assert.equal(first.reading.value,'Joueur 1 · Glace, ça glisse · Porte 3');
 assert.equal(first.reading.writes,1);
+assert.equal(first.label.dataset.surface,'ice');
+assert.equal(second.label.dataset.surface,'jam');
+for (const [surface,name] of [['coffee','Café'],['oil','Huile'],['ice','Glace']]) {
+  const before=first.reading.writes;
+  for (const camera of ['overhead','cockpit']) first.draw({...patch,surface},camera,true);
+  assert.equal(first.label.dataset.surface,surface);
+  assert.equal(first.label.dataset.grip,'Ça glisse');
+  assert.equal(first.reading.value,'Joueur 1 · '+name+', ça glisse · Porte 3');
+  assert.equal(first.reading.writes,before+1);
+}
 assert.equal(second.label.dataset.grip,'Ça colle');
 assert.equal(second.reading.value,'Joueur 2 · La confiture te ralentit · Porte 3');
 assert.equal(second.reading.writes,1);
@@ -278,6 +288,7 @@ for(const flags of [{surface:undefined},{jumpHeight:.15},{jumpHeight:1},
   first.draw(patch,'overhead',true);
   first.draw({...patch,...flags},'overhead',true);
   assert.equal(first.label.dataset.grip,undefined);
+  assert.equal(first.label.dataset.surface,undefined);
   assert.doesNotMatch(first.reading.value,/glisse/);
   assert.equal(pauseGuide({...patch,...flags},true,'fr').warning,'');
   assert.equal(second.label.dataset.grip,'Ça colle');
