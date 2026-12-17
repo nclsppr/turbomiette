@@ -219,11 +219,12 @@ def glb():
                          NORMAL=attribute([p[3:6] for p in v], '3f', 'VEC3'),
                          TEXCOORD_0=attribute(coordinates(batch), '2f', 'VEC2'))
             indices = batch['indices']
-            if part == 'Body' and (name == 'workshop-walls' or (name == 'winter-edge' and finish == 'Soft')):
-                # Group opposite walls or snowbanks before meshopt. The
+            if part == 'Body' and (name in ('workshop-walls','park-edge') or
+                                   (name == 'winter-edge' and finish == 'Soft')):
+                # Group opposite walls, flower beds or snowbanks before meshopt. The
                 # Web renderer can then trim a hidden side from either
                 # end of one draw, even when both share the same paint.
-                axis = 0 if name == 'workshop-walls' else 2
+                axis = 2 if name == 'winter-edge' else 0
                 triangles = (indices[i:i+3] for i in range(0, len(indices), 3))
                 ordered = sorted(triangles, key=lambda face: sum(v[j][axis] for j in face) // 3)
                 indices = [j for face in ordered for j in face]

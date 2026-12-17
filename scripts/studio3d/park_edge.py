@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from duck_pond import duck_pond
 from foliage import frond, tuft
 from outdoor_mesh import Set, X, Y, Z, ring, angles, axis_frame
+from pinwheel_faces import medallion, folded_paper
 
 parts = Set('park-edge')
 rng = Random(2138)
@@ -41,6 +42,9 @@ def hummock(mat, p, a, b, h):
     phase = vary(0, tau)
     outline = [X*a*cos(t)*vary(.81, 1.12) + Y*b*sin(t)*vary(.84, 1.12)
                for t in angles(12)]
+    # Keep the four extremes and four shoulders under the plants. Sample
+    # all twelve first so the other beds keep their original seeds.
+    outline = [point for i, point in enumerate(outline) if i % 3 != 1]
     crown = p + heading(phase)*min(a, b)*.19 + Z*h
     parts.loft(mat, [[p-Z*18+v for v in outline],
                      [p.lerp(crown, .68)+v*.75 for v in outline], [crown]])
@@ -147,11 +151,13 @@ def pinwheel(x, y, height, radius, rotation, rotor):
     parts.lathe(0xE4AA67, p, [(11,-5), (11,height+11), (8,height+15), (0,height+15)], 9)
     for z in (height*.43, height-39):
         parts.lathe(0xE44041, p+Z*z, [(12,0),(12,17)], 9)
-    parts.lathe(yellow_hub, pivot, [(9,-17),(9,84),(0,84)], 10, n)
+    parts.lathe(yellow_hub, pivot, [(9,-17),(9,68)], 10, n)
     hub = pivot + n*50
     # Blades rotate around n. The spindle and both retaining caps are fixed.
     with parts.pivot(rotor, hub):
-        for tint, a in zip((0xF84C55, 0xFFBB22, 0x14B9A5, 0x2F8CD8, 0xAE5EC6), angles(5)):
+        for (tint, lining), a in zip(((0xF5354B,0xFF9285), (0xFFAC16,0xFFE877),
+                                      (0x0BB59B,0x7EF8C9), (0x257BD6,0x71D9FF),
+                                      (0xA44BCC,0xF9A3EE)), angles(5)):
             r = (u*cos(a+rotation)+v*sin(a+rotation))*radius
             t = n.cross(r)
             # Swollen folded paper, with a returned lip on one side of the vane.
@@ -162,9 +168,8 @@ def pinwheel(x, y, height, radius, rotation, rotor):
                 sections.append([centreline+t*(s*width)+n*(d*depth*radius)
                                  for s,d in ((-1,0),(-.78,-.60),(.05,-.75),(1,-.34),
                                              (.22,-.48),(-.62,-.13),(-.79,.65))])
-            parts.loft((tint,.48,0), sections+[[hub+r+t*.47]])
-    parts.lathe(cream, hub, [(0,3),(19,3),(23,7),(23,15),(19,20),(0,20)],14,n)
-    parts.bead(yellow_hub, hub+n*19, (13,13,9),10,4,n)
+            folded_paper(parts, sections+[[hub+r+t*.47]], tint, lining)
+    medallion(parts, hub, n, radius, day=rotor=='LivePinwheelA')
 
 
 pinwheel(-305, 2650, 411, 147, .39, 'LivePinwheelA')

@@ -9,7 +9,7 @@ Le jeu utilise 36 ensembles Blender, dont huit équipages. Le catalogue comprend
 | Tartines en cavale | 13 | Pâtisseries et poussins en meringue sur les deux assiettes. Abeilles près de la tartine et sur le pot de miel. Sablés sur les deux tasses. Finitions sur les deux boissons, la cuillère, le beurre, les sucres, les céréales et le linge de table. Aimant de Malia et Pampy, grille-pain et oiseau à la fenêtre. |
 | Chambre | 24 | Parquet de chêne à lames de 14 cm. Deux licornes ailées à cœur de feutrine avec poses indépendantes. Train et passagers sur le coffre. Deux poupées à médaillons et ballerines à nœud. Deux cœurs sur la cheminée du train. Maison aux horloges en forme de chat et aux fenêtres de nuit. Attaches sur les dix rails du lit et des rampes. Malia et Pampy dans les montgolfières de l’armoire. Détails du coussin, des livres et des cubes. |
 | Boucan au garage | 14 | Dalles de résine bleue avec éclats et traces de gomme. Radio au chaton casqué, lampe articulée et outils sur l’établi. Accessoires sur les pieds, la roue, le vélo, les pots de peinture et leurs pinceaux, la caisse à outils, les chaussures, le tournevis et l'enrouleur. Souris mécanicienne dans la roue de secours, robot Volt sur l’enrouleur, gouttes émaillées sur les pots et médaille de Pampy dans le couvercle. |
-| Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. |
+| Pelle Position | 3 | Seau au baleineau et aux deux voiliers en relief, bateau en papier à fanion, tortue et poisson du râteau, roi crabe et château aux trois blasons marins. Sable avec de légers sillons et des empreintes. Pont à hublots et lattes peintes. Moulins étoilés au soleil et à la lune. |
 | Miettes en sous-bois | 3 | Panier tressé à poignée fleurie et broche coccinelle, mésange à la cerise, écureuil, papillon sur la gourde et nappe. Deux pommes de pin à 89 écailles et leurs coccinelles. Escargot facteur, trois maisons et boîte aux lettres. Sol forestier unique. Chouette à lunettes, bibliothèque sous le champignon et glands à l’écoute. |
 | Mon beau dérapage | 3 | Sapin de 1,42 m à 85 rameaux, 60 lampes, trois boules animalières, une étoile souriante et six friandises. Maisonnette dans le tronc, faon sur la palissade du chalet, cadeaux au renard et au manchot, neige et glace. Étang, berges, roseaux, patins aux étoiles souriantes, écharpe et moufles aux bonshommes de neige à l’est. Lanterne étoilée et deux carpes sous la glace. |
 
@@ -1656,6 +1656,22 @@ STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs grilleEnvol cielDuGarage avio
 **Ombre des pneus.** Sur Apple, la taille repart de l’empreinte au sol à chaque image, comme sur le Web. Au sommet du saut, elle augmente de 38 % en longueur et en largeur. Le secours seul modifie l’opacité. Les [tests Swift](../Tests/TurboMietteCoreTests/TireSurfacesTests.swift) et les [tests Web](../web/scripts/test-contact.mjs) contrôlent le saut et la reprise. Le navigateur évite aussi les mises à jour de matrices des ombres cachées hors des rafraîchissements forcés. Vérifier le rendu sur appareil, notamment en vue pilote et sur Apple TV.
 
 **Garage à sept modes.** Dans la grille à deux colonnes, la flèche bas depuis « Tours libres » mène à « Duel express ». La flèche haut revient dans la bonne colonne. Le raccourci des spéciales indique « Duel express » quand il ramène à ce mode. Le [test de navigation](../web/scripts/qualify-mode-menu.mjs) couvre le clavier, la manette simulée et le retour des spéciales.
+
+## Pelle Position et Seau express · les moulins du square
+
+En regardant le square depuis le bac, on retrouve le jour et la nuit des volets du garage. Au nord-ouest, un soleil sourit au milieu du moulin. Au sud-est, la lune dort sous trois étoiles. Chaque [médaillon](../scripts/studio3d/pinwheel_faces.py) est fixé à l’axe incliné. Les cinq pales tournent autour du visage. Un revers clair souligne le pli et une étoile découpe le papier sans surface superposée. Les [sondes du GLB](../web/scripts/check-scenery-motion.mjs) contrôlent le relief sur la partie fixe, le dégagement des plis et le retour au repos avec les animations réduites.
+
+Le [pourtour du square](../scripts/studio3d/park_edge.py) garde les mêmes pivots et les cinq appels de dessin. Les petites buttes sous les massifs passent de douze à huit points de contour. Les plantes conservent leurs positions. Le GLB et l’USDZ passent de 23 494 à 23 422 triangles. La carte d’éclairage du square est recalculée.
+
+Sur le Web, les faces fixes sont regroupées d’ouest en est avant compression. Par rapport à la PR #132, les vues de référence à 960 × 620 de Pelle Position soumettent 5 226 triangles de moins en vue aérienne et 2 732 de moins en vue pilote. Pour Seau express, le gain est de 2 280 et 3 253 triangles sur ces deux vues. Le nombre d’appels reste identique. Ces mesures portent sur les cadrages du test, la cadence sur appareil reste à vérifier.
+
+```sh
+STUDIO_WIDTH=1200 node scripts/studio3d/inspect.mjs moulinDuNord moulinDuSud ventDuSquare ventDuSeau ailesDePapier
+```
+
+**Contact des roues sur Apple.** Les feuilles, fibres et copeaux emportent le cap du bolide au moment de la projection. Leur taille varie avec l’effort du pneu comme sur le Web. Le [contrôle RealityKit](../scripts/check-art-pass.swift) compare l’orientation et la taille d’une feuille à 65 et 215 ms dans Le grand détour. Lancer `bash scripts/check-art-pass.sh` sur Mac et vérifier sur appareil les deux caméras et le mode de réduction des animations.
+
+**Rotation de l’écran en duel Web.** Si le passage en portrait désactive le bouton de départ sélectionné, le focus rejoint le mode en Duel express ou la case du deuxième joueur en duel facultatif. Le message de taille est associé à cette commande. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie la rotation dans les deux sens à 200 % de texte, au clavier et à la manette simulée, sans déplacer le focus du réglage de J2.
 
 ## Reproduire les exports
 

@@ -370,6 +370,57 @@ function checkDrummer(root,update) {
 
 // Look west from the track at the door panels and three tins. Probe
 // the actual compressed faces in millimetres, including the thin enamel.
+function checkPinwheels(root) {
+  root.updateMatrixWorld(true);
+  const body=root.getObjectByName('Body'), ray=new T.Raycaster();
+  const up=new T.Vector3(0,1,0);
+  for (const [name,pole,radius] of [
+    ['LivePinwheelA',[-305,352,-2650],147],
+    ['LivePinwheelB',[3433,256,211],116]
+  ]) {
+    const rotor=root.getObjectByName(name);
+    const hub=rotor.getWorldPosition(new T.Vector3()).multiplyScalar(1000);
+    const normal=hub.clone().sub(new T.Vector3(...pole));
+    assert(Math.abs(normal.length()-50)<.1,name+' spindle length');
+    normal.normalize();
+    const right=up.clone().cross(normal).normalize(), vertical=normal.clone().cross(right);
+    // Probe the fixed button in its own tilted frame, independently of the
+    // moving vanes. Both sizes use the same 147 mm reference pattern.
+    const scale=radius/147;
+    function height(x,y) {
+      const origin=hub.clone().addScaledVector(right,x*scale).addScaledVector(vertical,y*scale)
+        .addScaledVector(normal,60*scale);
+      ray.set(origin.multiplyScalar(.001),normal.clone().negate());
+      return 60-ray.intersectObject(body,true)[0]?.distance*1000/scale;
+    }
+    if (name==='LivePinwheelA') {
+      for (const s of [-1,1]) {
+        assert(height(14*s,5)>33.7,'sun eye');
+        assert(height(21*s,-6)>31.7,'rosy cheek');
+      }
+      assert(height(0,-11)>33 && height(48,0)>17,'sun smile and ray');
+    } else {
+      for (const x of [-6,16]) assert(height(x,2)>33,'sleeping eyelid');
+      assert(height(6,21)>33 && height(0,-23)>30 && height(0,-12)<31.3,
+        'star and curved edge of the crescent');
+    }
+    // Rotation about the spindle preserves both radial distance and depth.
+    // The closest fold must always stay behind the button's back plate.
+    const p=new T.Vector3();
+    let front=-Infinity;
+    rotor.traverse(node=>{
+      if (!node.isMesh) return;
+      const pos=node.geometry.attributes.position;
+      for (let i=0;i<pos.count;i++) {
+        p.fromBufferAttribute(pos,i).applyMatrix4(node.matrixWorld).multiplyScalar(1000).sub(hub);
+        const depth=p.dot(normal);
+        if (p.addScaledVector(normal,-depth).length()<54*scale) front=Math.max(front,depth/scale);
+      }
+    });
+    assert(front>6 && front<12,name+' clear rotating fold');
+  }
+}
+
 function checkPitCrew(root) {
   const body=root.getObjectByName('Body');
   const west=new T.Vector3(-1,0,0),down=new T.Vector3(0,-1,0);
@@ -514,6 +565,7 @@ export function checkMotion(root,id,checkClearance) {
     checkDrummer(root,update);
   }
   if(id==='kitchen-walls')checkKitchen(root,update);
+  if(id==='park-edge')checkPinwheels(root);
   if(id==='workshop-walls')checkPitCrew(root);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];
   const rest=sample();
