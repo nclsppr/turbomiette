@@ -1774,6 +1774,20 @@ node web/scripts/test-vehicle-motion.mjs
 
 Le [test Web](../web/scripts/test-race-camera.mjs) lit les contours du fanion indépendamment du découpage en triangles. Il sonde le relief et les creux des deux modèles compressés. Le [contrôle Swift](../scripts/check-cockpit-geometry.swift) vérifie le numéro et les instruments des huit postes à 27 angles chacun. Sur le Web, la caméra évite de calculer la vue avant d’avoir reçu la nouvelle orientation. Le [test de mouvement](../web/scripts/test-vehicle-motion.mjs) compare les matrices sur 360 poses avec et sans réduction des animations. Contrôler encore sur appareil Apple le reflet sur les biseaux et la visibilité des petits ajours, notamment à distance du téléviseur.
 
+## Retrouver le garage après un échec de chargement
+
+Lors du [contrôle public après les volants](https://github.com/nclsppr/turbomiette/actions/runs/50022858289), Edge a reçu un HTTP 404 pour le script d’entrée. Le bouton restait sur « Chargement… ». Le même fichier a ensuite répondu et les trois tours sont passés à la relance sur la même révision. La cause du 404 reste indéterminée.
+
+Le [document du garage](../web/index.html) écoute l’échec du module d’entrée avant le démarrage du jeu. À la première ouverture en ligne, il recharge la même adresse une fois après 1,2 seconde. Une seconde URL pour le module lancerait deux moteurs car le jeu importe aussi ce module. Si le navigateur se dit hors ligne, si la page vient déjà d’être rechargée ou si le type de navigation est inconnu, le garage propose directement « Réessayer ». Le bouton a le focus et reprend la langue de l’adresse ou du profil local.
+
+Le [test de démarrage](../web/scripts/qualify-startup.mjs) s’exécute avec les essais de résistance sur la version compilée. Il simule un logo manquant, une ou deux réponses 404 et un navigateur qui se signale hors ligne. Il vérifie le retour au même lien, la reprise au clavier ou au clic en français et en anglais, les huit portraits et une seule demande du moteur compressé. Les pannes ultérieures du moteur conservent leur traitement en jeu.
+
+### Garder la coupe en vue après une rotation
+
+Avec le texte à 200 %, deux changements de format entre deux images peuvent rendre à la liste sa taille initiale. Le navigateur ne signale alors aucun redimensionnement, même si la navigation au clavier ou à la manette a déplacé le focus pendant la transition. Chaque changement de focus dans la [liste des modes et coupes](../web/src/mode-menu.js) réactive l’observation de cette liste pour vérifier la position au prochain affichage.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

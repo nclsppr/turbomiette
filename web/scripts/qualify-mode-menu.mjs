@@ -31,6 +31,9 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.keyboard.press('End');
     assert.ok(await focus(id));
     await page.setViewportSize({width:390,height:844});
+    await checkLastChoice(id);
+  }
+  async function checkLastChoice(id) {
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     assert.ok(await card(id).evaluate(el=>{
       const box=el.getBoundingClientRect(), body=el.closest('#panel-body').getBoundingClientRect();
@@ -191,6 +194,19 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await trigger.press('Enter');
     await page.keyboard.press('Enter');
     await rotateOnLastChoice('season');
+    // Force a compact layout and its reversal in one frame, so the two
+    // resize notifications can coalesce regardless of the CI frame rate.
+    await page.keyboard.press('Home');
+    assert.ok(await focus('houseCup'));
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    await page.evaluate(()=>{
+      const root=document.documentElement;
+      root.style.fontSize='100%';
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));
+      root.style.removeProperty('font-size');
+    });
+    await checkLastChoice('season');
+    assert.equal(await card('promenadeCup').getAttribute('aria-pressed'),'true');
     await page.keyboard.press('ArrowUp');
     await page.setViewportSize({width:320,height:480});
     await wholeWords('#panel-title');

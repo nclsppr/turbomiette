@@ -100,8 +100,13 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     const back = choosingCup ? ['Modes de jeu',()=>open('modes',true)] : ['Fermer',closePanel];
     showPanel(level,title,[group],[back]);
     resize.disconnect();
-    resize.observe(group);
     resize.observe(group.parentElement);
+    // A quick rotation can return to the previous size between two paints.
+    // Recheck the new choice even if the list ends up the same height.
+    group.addEventListener('focusin', () => {
+      resize.unobserve(group);
+      resize.observe(group);
+    });
     const target = returning ? group.querySelector('[data-mode=cups]') :
       group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
     lastMode = group.firstElementChild.dataset.mode;

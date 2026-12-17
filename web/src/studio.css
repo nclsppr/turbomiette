@@ -276,6 +276,13 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #garage #go::after { content:''; display:inline-block; width:10px;height:10px;border:solid var(--ink);border-width:4px 4px 0 0;transform:rotate(45deg);margin:0 0 2px 13px; }
 #garage #go:hover { filter:brightness(1.05); }
 #garage #go:active { transform:translateY(3px); }
+#garage.startup-error {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:100svh; padding:20px; gap:20px; text-align:center;
+}
+#garage.startup-error .brand { width:min(75vw, 48svh, 320px); height:auto; }
+#garage.startup-error #status { color:var(--paper); font-size:1.25rem; margin:0; }
+#garage.startup-error #go { max-width:320px; margin:0; }
 #garage #config #online-board { scroll-margin-block:8px; display:flex; align-items:center; justify-content:center; gap:7px; border:none; padding:6px; margin:8px auto 0; font-size:15px; font-weight:800; background:transparent; color:#173db2; }
 #garage #online-board:hover { text-decoration:underline; }
 #garage footer { text-align:center; text-wrap:balance; color:#c7d7ff; margin-top:12px; font-size:14px; }
