@@ -275,7 +275,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if (warning()) content.push(text(warning()));
     else if (!saved && Object.hasOwn(cupNames,state.mode)) content.push(text('La sauvegarde a changé. La dernière version disponible a été conservée.'));
     else if (state.cupResume && state.phase==='roundOver') content.push(text('Manche enregistrée · reprends depuis le profil '+profileNames[owner]+'.'));
-    const clip=replay.panel(preferences.calm);
+    const clip=replay.panel(preferences.calm,state,catalog);
     if (clip) content.push(clip);
     garage(current);
   }

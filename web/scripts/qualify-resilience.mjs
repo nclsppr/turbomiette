@@ -273,6 +273,17 @@ try {
     const range=document.querySelector('.gp-transport input');
     return range.valueAsNumber>0 && range.valueAsNumber<Number(range.max);
   });
+  // The OS preference can change without closing the replay. Freeze in
+  // place and leave the slider usable. Turning motion back on is opt-in.
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await playback.waitFor({state:'hidden'});
+  await pollInput();
+  const frozen=await seek.inputValue();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await playback.waitFor({state:'visible'});
+  assert.equal(await seek.inputValue(),frozen);
+  assert.notEqual(await playback.textContent(),'Pause');
+  await playback.click();
   await seek.press('Home');
   await pollInput();
   assert.equal(await seek.inputValue(),'0');

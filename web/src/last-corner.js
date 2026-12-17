@@ -1,3 +1,7 @@
+import {finishView, drawFinish} from './finish-art.js';
+
+const hidden=car=>car.eliminated || car.falling || car.recovery>0;
+
 // A small, bounded recording of the last seconds before the first local finish.
 // The replay reads poses only and never calls the simulation or writes a score.
 export function lastCorner() {
@@ -5,20 +9,20 @@ export function lastCorner() {
   function reset() { frames=[]; sealed=false; }
   function record(s) {
     if (s.phase==='countdown') { if (frames.length) reset(); return; }
-    if (sealed || !['racing','finishing'].includes(s.phase)) return;
-    if (frames.length && s.roundTime-frames.at(-1).time<.045 && !s.racers[0].finished) return;
-    frames.push({time:s.roundTime,cars:s.racers.map(r=>({x:r.x,y:r.y,heading:r.heading,color:r.color,hidden:r.eliminated||r.falling}))});
+    if (sealed || !['racing','finishing','roundOver','finished'].includes(s.phase)) return;
+    const player=s.racers[0], previous=frames.at(-1);
+    // Keep both edges of a fall, even inside one sampling interval.
+    if (previous && s.roundTime-previous.time<.045 && !player.finished && !player.eliminated &&
+        previous.cars[0].hidden===hidden(player)) return;
+    frames.push({time:s.roundTime,cars:s.racers.map(r=>({x:r.x,y:r.y,heading:r.heading,hidden:hidden(r)}))});
     while (frames.length>95 || frames[0].time<s.roundTime-4.5) frames.shift();
-    sealed=s.racers[0].finished;
+    sealed=player.finished || player.eliminated;
   }
-  function panel(calm) {
+  function panel(calm,state,catalog) {
     if (frames.length<3) return null;
     const history=frames.slice();
-    const points=history.map(f=>f.cars[0]);
-    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-    const west=Math.min(...xs),east=Math.max(...xs),north=Math.max(...ys),south=Math.min(...ys);
-    const scale=Math.min(300/Math.max(1,east-west),128/Math.max(1,north-south));
-    const xy=p=>[(p.x-(east+west)*.5)*scale+175,((north+south)*.5-p.y)*scale+88];
+    const view=finishView(history,state,catalog);
+    if (!view) return null;
     const box=document.createElement('details'),title=document.createElement('summary'),canvas=document.createElement('canvas');
     box.className='gp-clip';
     title.textContent='Revoir mon arrivée';
@@ -52,25 +56,7 @@ export function lastCorner() {
       const time=elapsed(i)+' / '+elapsed(last)+' s';
       clock.textContent=time;
       seek.setAttribute('aria-valuetext',time);
-      ctx.clearRect(0,0,350,176);
-      // Keep the rest of the route visible even at the first sample.
-      ctx.lineJoin='round';
-      ctx.beginPath();
-      for (let k=i;k<=last;k++) ctx.lineTo(...xy(points[k]));
-      ctx.setLineDash([3,4]);
-      ctx.strokeStyle='#95abda';ctx.lineWidth=2;ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      for (let k=0;k<=i;k++) ctx.lineTo(...xy(points[k]));
-      ctx.strokeStyle='#ffdc48';ctx.lineWidth=3;ctx.stroke();
-      for (let n=history[i].cars.length-1;n>=0;n--) {
-        const car=history[i].cars[n];
-        if(car.hidden)continue;
-        ctx.save();ctx.translate(...xy(car));ctx.rotate(-car.heading);
-        ctx.fillStyle=car.color;ctx.strokeStyle=n===0?'#ffdc48':'white';ctx.lineWidth=n===0?3:1;
-        ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-7,-6);ctx.lineTo(-4,0);ctx.lineTo(-7,6);ctx.closePath();
-        ctx.fill();ctx.stroke();ctx.restore();
-      }
+      drawFinish(ctx,view,i);
     }
     function pause() {
       cancelAnimationFrame(timer);
