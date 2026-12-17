@@ -1,27 +1,30 @@
 import {gateColour} from './gate-palette.js';
+import {duelColours} from './duel-colours.js';
 
 const ink='#081639', paper='#f5fbff', gold='#ffe43b';
 
 // One camera for the entire clip. Project each post from Core's direction
 // of travel, including the angled bed finish and the three special layouts.
-export function finishView(history,state,catalog) {
-  const points=history.map(f=>f.cars[0]).filter(p=>!p.hidden);
+export function finishView(history,state,catalog,focus=0) {
+  const points=history.map(f=>f.cars[focus]).filter(p=>!p.hidden);
   if (!points.length) return null;
   const circuit=state.seasonTrack ?? catalog.tracks.find(track=>track.id===state.track);
   const gates=(circuit?.gateGeometry ?? []).map(({x,y,dx,dy,width})=>
     [-width/2,width/2].map(d=>({x:x-d*dy,y:y+d*dx})));
   // A retirement far from the flag should stay centred on the last turn.
-  if (gates.length && !history.at(-1).cars[0].hidden) points.push(...gates.at(-1));
+  if (gates.length && !history.at(-1).cars[focus].hidden) points.push(...gates.at(-1));
   const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
   const left=Math.min(...xs), right=Math.max(...xs), bottom=Math.min(...ys), top=Math.max(...ys);
   const scale=Math.min(300/Math.max(1,right-left),128/Math.max(1,top-bottom));
   const project=p=>[175+(p.x-(left+right)/2)*scale,88+((top+bottom)/2-p.y)*scale];
   const cars=state.racers.map(car=>{
     const paint=car.paint || catalog.drivers.find(d=>d.id===car.driverID)?.factoryPaint;
-    return {colour:paint==null ? car.color : '#'+paint.toString(16).padStart(6,'0'),seat:car.playerIndex};
+    const seat=car.playerIndex;
+    const rim=seat==null ? paper : state.duel ? duelColours[seat] : gold;
+    return {colour:paint==null ? car.color : '#'+paint.toString(16).padStart(6,'0'),seat,rim};
   });
-  return {cars,history,project,route:(circuit?.route ?? []).map(project),
-    gates:gates.map(pair=>pair.map(project)),path:history.map(({cars})=>cars[0].hidden?null:project(cars[0]))};
+  return {cars,focus,history,project,route:(circuit?.route ?? []).map(project),
+    gates:gates.map(pair=>pair.map(project)),path:history.map(({cars})=>cars[focus].hidden?null:project(cars[focus]))};
 }
 
 function stroke(ctx,colour,width) {
@@ -88,7 +91,7 @@ function course(ctx,{route,gates}) {
   gates.forEach((pair,i)=>gate(ctx,pair,i+1,i===gates.length-1));
 }
 
-function toy(ctx,{colour,seat},position,heading) {
+function toy(ctx,{colour,seat,rim},position,heading) {
   ctx.save();
   ctx.translate(...position);
   ctx.rotate(-heading);
@@ -96,7 +99,7 @@ function toy(ctx,{colour,seat},position,heading) {
   ctx.beginPath();
   ctx.roundRect(-11,-6.5,22,13,[3,5,5,3]);
   stroke(ctx,ink,seat==null?4:7);
-  stroke(ctx,seat===0?gold:seat===1?'#00edff':paper,seat==null?2:4);
+  stroke(ctx,rim,seat==null?2:4);
   ctx.fillStyle=colour;
   ctx.fill();
   for (const side of [-1,1]) {
@@ -152,9 +155,27 @@ export function drawFinish(ctx,view,index) {
   ctx.setLineDash([]);
   trail(ctx,view.path,0,index);
   stroke(ctx,ink,5);
-  stroke(ctx,gold,3);
+  stroke(ctx,view.cars[view.focus].rim,3);
   const poses=view.history[index].cars;
+  // The selected car stays legible in a photo finish, even with two
+  // identical liveries. Draw its numbered seat above the body in a duel.
   for (let i=poses.length-1;i>=0;i--) {
-    if (!poses[i].hidden) toy(ctx,view.cars[i],view.project(poses[i]),poses[i].heading);
+    if (i!==view.focus && !poses[i].hidden) toy(ctx,view.cars[i],view.project(poses[i]),poses[i].heading);
+  }
+  const pose=poses[view.focus], car=view.cars[view.focus];
+  if (pose.hidden) return;
+  const point=view.project(pose);
+  toy(ctx,car,point,pose.heading);
+  if (view.cars[1]?.seat===1) {
+    const x=point[0], y=point[1]-16;
+    ctx.beginPath();
+    ctx.arc(x,y,7,0,Math.PI*2);
+    ctx.fillStyle=car.rim;
+    ctx.fill();
+    stroke(ctx,ink,1.5);
+    ctx.fillStyle=ink;
+    ctx.font='bold 11px system-ui';
+    ctx.textAlign='center';
+    ctx.fillText(String(view.focus+1),x,y+4);
   }
 }

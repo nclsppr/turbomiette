@@ -1825,7 +1825,7 @@ node web/scripts/qualify-outdoor-cup.mjs 'http://localhost:8080/?renderer=webgl2
 
 ## Le dernier virage au podium Web
 
-Dans « Revoir mon arrivée », le [plan du dernier virage](../web/src/finish-art.js) utilise la route et les quatre portes de l’épreuve courue. Pour les Flocons, le plan suit la spéciale, même quand elle emprunte le décor d’un circuit classique. Le centre, l’angle et la largeur du damier viennent de la porte d’arrivée. Un drapeau sur un montant reste visible quand le bolide recouvre la ligne. Le contour jaune identifie le premier joueur et le turquoise le second. La carrosserie reprend la peinture de l’atelier ou celle du modèle de série.
+Dans « Revoir mon arrivée », le [plan du dernier virage](../web/src/finish-art.js) utilise la route et les quatre portes de l’épreuve courue. Pour les Flocons, le plan suit la spéciale, même quand elle emprunte le décor d’un circuit classique. Le centre, l’angle et la largeur du damier viennent de la porte d’arrivée. Un drapeau sur un montant reste visible quand le bolide recouvre la ligne. En solo, le tracé du joueur reste jaune. La carrosserie reprend la peinture de l’atelier ou celle du modèle de série.
 
 Le [ralenti](../web/src/last-corner.js) conserve au plus 95 poses sur 4,5 secondes. Une chute interrompt le trait, aussi bien dans la partie déjà parcourue que dans le pointillé à venir. Le fond est dessiné une seule fois à l’ouverture. En mouvement réduit, le curseur permet de parcourir l’extrait à la main. Le [test des arrivées](../web/scripts/test-last-corner.mjs) couvre les neuf tracés et une chute plus courte que l’intervalle normal entre deux poses.
 
@@ -1837,6 +1837,23 @@ Pour chaque axe du monde, les signes des coefficients de la matrice indiquent qu
 node web/scripts/test-last-corner.mjs
 node web/scripts/test-track-culling.mjs
 node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
+```
+
+## Deux arrivées dans le même duel
+
+Au podium Web, « Revoir le duel » permet de retrouver le dernier virage de chaque joueur. Les deux boutons montrent les équipages et les temps officiels. Le numéro au-dessus du bolide suivi complète les [couleurs de la course](../web/src/duel-colours.js), cyan pour J1 et jaune pour J2. Le curseur et le plan annoncent le joueur et son pilote. En mouvement réduit, changer de joueur affiche directement sa dernière image.
+
+Le [ralenti](../web/src/last-corner.js) partage les poses entre les deux extraits. À chaque arrivée ou abandon, il garde les 4,5 dernières secondes de ce joueur, dans la limite de 95 poses par extrait. Un seul plan est affiché à la fois. Le [test du garage](../web/scripts/test-last-corner.mjs) inverse les places de Malia et Lola avec plus de cinq secondes d’écart, puis vérifie deux Lola au coude-à-coude dans la cuisine. Le [test du podium](../web/scripts/qualify-duel.mjs) change de pilote au clavier et au toucher avec les animations réduites.
+
+En **Duel express**, la première porte termine chaque manche. Les deux tableaux de bord affichent un damier sous son numéro. Une alerte d’adhérence reste prioritaire à cet endroit. La pause et les [annonces vocales](../web/src/gate-cue.js) précisent « Arrivée à la porte 1 ». La revanche, le changement de côté et la somme des deux chronos restent inchangés.
+
+```sh
+node web/scripts/test-last-corner.mjs
+node web/scripts/test-duel-markers.mjs
+node web/scripts/test-gate-cue.mjs
+node web/scripts/qualify-duel.mjs 'http://localhost:8080/?renderer=webgl2'
+node web/scripts/qualify-sprint.mjs 'http://localhost:8080/?renderer=webgl2' chrome
+node web/scripts/qualify-sprint.mjs 'http://localhost:8080/?renderer=webgl2' webkit
 ```
 
 ## Reproduire les exports

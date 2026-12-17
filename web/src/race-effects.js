@@ -5,8 +5,9 @@ import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
 import { bedroomRampHeight, rugContactLift } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
+import { duelColours as colors } from './duel-colours.js';
 
-const ink = '#10172d', colors = ['#62f5f2','#ffe43b'];
+const ink = '#10172d';
 // Small, unlit chips in world units. The palette and proportions belong to
 // each particle, so a leaf stays a leaf even as the tire reaches the cloth.
 function debris(a,b,life,rise,spread,size,length,thickness,flutter=0,stretch=0) {

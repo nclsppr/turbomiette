@@ -178,6 +178,34 @@ function seat(index) {
   return {draw:makeGateCue(root,index),arrow,path,reading,label,disc,root};
 }
 const one=seat(0), two=seat(1);
+// The lone sprint gate is a finish for both seats. Rescue and missed-gate
+// instructions still take priority, even when the player is very close.
+engine.start({mode:'sprint',driver:'lola',secondDriver:'malia',seed:42});
+const sprint=engine.step(0);
+assert.equal(sprint.totalCheckpoints,1);
+for (const [i,driver] of sprint.racers.entries()) {
+  const hud=seat(i);
+  const show=(car,mode=sprint.mode)=>hud.draw(car,'overhead',sprint.duel,undefined,mode);
+  show(driver);
+  show({...driver,heading:1});
+  assert.equal(hud.label.value,'Porte 1');
+  assert.equal(hud.label.dataset.sprint,'true');
+  assert.equal(hud.reading.value,'Joueur '+(i+1)+' · Arrivée à la porte 1');
+  assert.equal(hud.reading.writes,1);
+  assert.equal(pauseGuide(driver,true,'en',sprint.mode).goal,'Finish at gate 1');
+  for (const [flags,message] of [[{falling:true},'Chute !'],[{rescueMark:{}},'Retour en piste'],
+    [{missedCheckpoint:true},'Porte 1 · Traverse'],[{missedCheckpoint:true,returningToGate:true},'Porte 1 · Reviens'],
+    [{finished:true},'Arrivé'],[{eliminated:true},'Abandon']]) {
+    show({...driver,...flags});
+    assert.equal(hud.label.dataset.sprint,undefined);
+    assert.equal(hud.label.value,message);
+    assert.equal(pauseGuide({...driver,...flags},true,'fr',sprint.mode).goal,message);
+    show(driver);
+  }
+  show(driver,'championship');
+  assert.equal(hud.label.dataset.sprint,undefined);
+  assert.equal(hud.reading.value,'Joueur '+(i+1)+' · Porte 1');
+}
 const car={nextGate:2,missedCheckpoint:true,returningToGate:true,heading:1,guideHeading:.75};
 one.draw(car,'overhead',true);
 two.draw({...car,returningToGate:false},'overhead',true);

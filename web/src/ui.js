@@ -692,7 +692,7 @@ function renderHud(s,index,watch) {
   raceLaps[index](s,car);
   const language=document.documentElement.lang;
   const finish = driverFinish(s,car,language);
-  gateCues[index](car,s.cameraMode,s.duel,finish);
+  gateCues[index](car,s.cameraMode,s.duel,finish,s.mode);
   raceClocks[index](s,index,finish,watch,language);
   turboGauges[index](s,car);
 }
