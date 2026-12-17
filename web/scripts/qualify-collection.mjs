@@ -1,4 +1,5 @@
 import {qualifyModeMenu} from './qualify-mode-menu.mjs';
+import {qualifyGarageLoading} from './qualify-garage-loading.mjs';
 import { chooseMode, readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
@@ -43,6 +44,7 @@ async function decodedSource(locator) {
   return locator.evaluate(async image=>{await image.decode();return image.currentSrc;});
 }
 try {
+  await qualifyGarageLoading(browser,url);
   await qualifyModeMenu(browser,url,engine.catalog);
   await page.addInitScript(saved=>{
     for(const [k,v] of Object.entries(saved))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);

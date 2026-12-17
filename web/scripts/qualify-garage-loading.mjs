@@ -1,25 +1,31 @@
 import { chooseMode, readMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 
-// Keep the real Wasm request pending while the user switches modes and visits the special stages.
-const [site] = process.argv.slice(2);
-if (!site) throw new Error('Expected the garage URL');
-const browser = await chromium.launch({
-  ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
-});
-try {
+// Keep the intercepted requests and saved mode out of the collection's career.
+export async function qualifyGarageLoading(browser,site) {
+  const url = new URL(site);
+  url.searchParams.delete('special');
+  url.searchParams.delete('demo');
+  url.searchParams.set('lang','fr');
   const page = await browser.newPage();
+  try { await checkDelayedCatalog(page,url.href); }
+  finally { await page.close(); }
+}
+
+// Keep the real Wasm request pending while the user switches modes and visits the special stages.
+async function checkDelayedCatalog(page,site) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   let resumeDownload;
   const download = new Promise(resolve => { resumeDownload = resolve; });
   await page.route('**/runtime/race.wasm*', async route => { await download; await route.continue(); });
-  const requested = page.waitForRequest(request => new URL(request.url()).pathname.includes('/runtime/race.wasm'));
   try {
-    await page.goto(site, {waitUntil:'domcontentloaded'});
-    await requested;
+    await Promise.all([
+      page.waitForRequest('**/runtime/race.wasm*'),
+      page.goto(site, {waitUntil:'domcontentloaded'})
+    ]);
     // Seat rules are known before the list of drivers. A solo event must
     // drop the optional second seat, even when chosen during the download.
     await page.check('#duel');
@@ -79,4 +85,15 @@ try {
   await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
   console.log('Delayed catalog: duel rules, specials shortcut, selected cup and standings passed.');
-} finally { await browser.close(); }
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const [site] = process.argv.slice(2);
+  if (!site) throw new Error('Expected the garage URL');
+  const browser = await chromium.launch({
+    ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+  });
+  try { await qualifyGarageLoading(browser,site); }
+  finally { await browser.close(); }
+}
