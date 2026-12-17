@@ -1613,6 +1613,8 @@ Les [sondes du modèle compressé](../web/scripts/test-room-details.mjs) vérifi
 
 La [galerie des équipages](../web/scripts/qualify-collection.mjs) rend le focus au deuxième siège quand le téléphone passe en portrait pendant le choix du pilote. La commande et son contour restent entièrement visibles à la fermeture, même si le départ à deux est temporairement indisponible.
 
+**Roulis sur Apple, y compris tvOS.** Dans les virages, la [caisse suspendue](../Sources/TurboMiette/VehicleMotion.swift) penchait toujours du même côté car la mesure du dérapage est positive dans les deux sens. Elle reprend maintenant le calcul du Web à partir de la vitesse et du changement de cap signé. Le roulis est limité à 0,095 radian et s’annule en vol, en chute ou avec la réduction des animations. Les roues conservent leurs appuis. Le [contrôle RealityKit](../scripts/check-art-pass.swift) compare des virages opposés à 30, 60 et 120 Hz, la pause, le saut de la cuisine et le retour sur la table. Sur Mac, le lancer avec `bash scripts/check-art-pass.sh`.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
