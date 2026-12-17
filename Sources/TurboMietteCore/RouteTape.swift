@@ -128,7 +128,7 @@ public extension BreakfastTrack {
 
     /// One shared cut at each guide point, including the lap seam. The
     /// bisector projected onto either normal gives the same tape offset.
-    private func tapeJoins(outerOffset: Double) -> [TMVector] {
+    func tapeJoins(outerOffset: Double) -> [TMVector] {
         let n = route.count
         let edges = route.indices.map { route[($0 + 1) % n] - route[$0] }
         let joins = route.indices.map { i -> TMVector in
@@ -157,7 +157,6 @@ public extension BreakfastTrack {
     /// each arrow. Apple and the Web renderer share these exact cut lines.
     func forEachTapeMark(_ emit: ([TMVector], TapeMark) -> Void) {
         let garage = id == "garage-workshop"
-        let seasonal = specialStageID != nil
 
         // Narrow 7 mm tape strips leave the domestic material exposed. Short
         // pieces follow ramps and turns; large altitude steps are omitted.
@@ -196,6 +195,11 @@ public extension BreakfastTrack {
             }
         }
 
+        forEachRouteArrow { emit($0, .arrow) }
+    }
+
+    func forEachRouteArrow(_ emit: ([TMVector]) -> Void) {
+        let seasonal = specialStageID != nil
         // A chevron points along the itinerary at each third segment. It is
         // paper on the existing floor, not a raised pad or a new road surface.
         for index in route.indices where seasonal || index % 3 == 1 {
@@ -210,8 +214,8 @@ public extension BreakfastTrack {
                           center + forward * length, center + side * width, center - forward * length + side * width, center]
             guard decorationFits(points + [center]) else { continue }
             // Two convex halves form a crisp chevron without fan overlap.
-            emit([points[0], points[1], points[2], points[5]], .arrow)
-            emit([points[5], points[2], points[3], points[4]], .arrow)
+            emit([points[0], points[1], points[2], points[5]])
+            emit([points[5], points[2], points[3], points[4]])
         }
     }
 

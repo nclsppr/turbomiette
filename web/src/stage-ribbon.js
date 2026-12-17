@@ -18,6 +18,23 @@ function forEachPaperInk(root, zone, visit) {
   });
 }
 
+// Two strips per room, batched separately from the other wayfinding.
+// In the workshop the yellow batch also includes the centre chevrons.
+const legacyTape = {
+  straw:[0xff2fad,0xffe436], yarn:[0xff2fad,0x0bddec], chalk:[0xffe436,0xfff9e8],
+  sand:[0xcb673c,0x3b9292], earth:[0xc35f46,0xffe3aa], snow:[0xc94251,0x398771]
+};
+
+export function replaceClassicTape(scene, model, {style, arrows}, low) {
+  const inks = legacyTape[style];
+  if (!inks) return false;
+  if (style === 'chalk' && !installArtwork(scene, model, arrows, low, specialInks, 'Garage arrows')) return false;
+  forEachPaperInk(model, /^Zone[ _]RouteGuide[ _]/, (node, ink) => {
+    if (inks.includes(ink)) node.visible = false;
+  });
+  return true;
+}
+
 // Existing GLBs share the cream material between route arrows and the
 // paper cards. Keep the cards and other instances of the model untouched.
 export function tintClassicArrows(root, trackID) {
@@ -93,8 +110,8 @@ function hideClassicCards(root) {
   });
 }
 
-// The shared Swift layout already omitted strips crossing gaps, props,
-// the planks and the ice. Keep a single indexed draw for the whole stage.
+// New modules supply the stage's arrows and cards here. Cached engines
+// include the original side strips in the same indexed draw.
 export function installStageRibbon(scene, model, ribbon, low) {
   return installArtwork(scene, model, ribbon, low, specialInks, 'Stage ribbon and cards');
 }

@@ -7,7 +7,10 @@ import {chromium} from 'playwright';
 const [site, destination] = process.argv.slice(2);
 if (!site || !destination) throw new Error('Usage: node scripts/qualify-free-laps.mjs <dev-server-url> <output-directory>');
 const base = new URL(site);
-const browser = await chromium.launch({channel:'chrome', headless:true});
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]
+});
 try {
   await mkdir(destination, {recursive:true});
   const page = await browser.newPage({viewport:{width:960,height:600}, deviceScaleFactor:1});
@@ -18,7 +21,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname); });
   await page.goto(entry);
-  const backend = await page.evaluate(async () => {
+  const {backend, tracks} = await page.evaluate(async () => {
     const {createEngine} = await import('./src/engine.js');
     const {makeRaceRenderer} = await import('./src/scene.js');
     const engine = await createEngine(await fetch('./runtime/race.wasm'));
@@ -26,15 +29,15 @@ try {
     window.showGrid = async (track, mode) => {
       engine.start({track, mode, driver:'lola', difficulty:'picnic', seed:3});
       const state = engine.step(0, {}, 1.6, true);
-      await renderer.load(state);
+      await renderer.load(state,engine.catalog);
       renderer.draw(state, 0, true, {});
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return state.racers.map(car => [car.id,car.x,car.y,car.heading]);
     };
-    return renderer.backend;
+    return {backend:renderer.backend,tracks:engine.catalog.tracks.map(t=>t.id)};
   });
   const results = [];
-  for (const track of ['breakfast','unicorn-bedroom','garage-workshop']) {
+  for (const track of tracks) {
     const captures = [];
     let grid;
     for (const mode of ['championship','freeLaps','championship']) {

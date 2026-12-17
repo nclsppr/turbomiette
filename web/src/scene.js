@@ -301,7 +301,8 @@ export async function makeRaceRenderer(canvas) {
     const scene = new T.Scene();
     const profile = lighting[state.track];
     renderer.toneMappingExposure = profile.night ? .89 : .96;
-    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile,approaches,state.mode==='sprint');
+    const course=courseArt(scene,models.get('track'),original,circuit,profile,lightProfile,
+      approaches,state.mode==='sprint',state.mode==='freeLaps');
     scene.background = new T.Color(profile.sky);
     if (software) {
       for (const model of models.values()) useDiffuseLighting(model);

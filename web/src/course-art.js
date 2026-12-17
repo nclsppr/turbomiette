@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { materialReference, texture } from 'three/tsl';
 import { bakePaint } from './studio-models.js';
 import { alignClassicCards, installClassicCards, installStageRibbon, tintClassicArrows } from './stage-ribbon.js';
+import { installRouteBorder } from './route-border.js';
 import { archColours as palette } from './gate-palette.js';
 
 const ink=0x323441, white=0xf4fbff;
@@ -317,10 +318,11 @@ function stageDirections(scene,{route,gateGeometry}) {
   scene.add(guides);
 }
 
-export function courseArt(scene,model,original,circuit,profile,light,approaches=[],sprint=false) {
+export function courseArt(scene,model,original,circuit,profile,light,approaches=[],sprint=false,freeLaps=false) {
   const first=scene.children.length;
   floorShadows(scene,original?.props,profile);
   const changes = circuit && circuit!==original;
+  if (!freeLaps) installRouteBorder(scene,model,circuit?.border,light,changes);
   if (!changes) {
     tintClassicArrows(model,original?.id);
     if (!installClassicCards(scene,model,original?.cardPrint,light)) {

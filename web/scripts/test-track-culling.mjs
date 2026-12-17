@@ -5,6 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
 import {tightenTrackBounds} from '../src/track-culling.js';
+import {installRouteBorder} from '../src/route-border.js';
 import {CockpitCamera,OverviewCamera} from '../src/race-camera.js';
 import {sceneryMotion} from '../src/scenery-motion.js';
 import {installStudio} from '../src/studio-art.js';
@@ -528,6 +529,7 @@ function instanceRows(scene) {
 // The exact world box of every omitted face must miss this view.
 const omitted=new T.Box3(), vertex=new T.Vector3();
 let clipped=0, submittedIndices=0;
+let borderTriangles=0, submittedBorder=0;
 function checkRange(node,camera,view) {
   const {geometry,matrixWorld}=node;
   const {index,attributes:{position}}=geometry;
@@ -549,8 +551,7 @@ function checkRange(node,camera,view) {
   node.onAfterRender();
   assert.equal(geometry.drawRange.start,0);
   assert.equal(geometry.drawRange.count,Infinity);
-  submittedIndices+=end-start;
-  clipped+=index.count-(end-start);
+  return end-start;
 }
 
 let views=0, draws=0, triangles=0, totalCopies=0, drawnCopies=0;
@@ -570,6 +571,14 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
   const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
+  // The border is a separate draw spanning the whole room. Check its
+  // visible range in both cameras without changing the packed scenery.
+  const layout=engine.step(0,{},1.6,false,true).seasonTrack ?? engine.catalog.tracks.find(t=>t.id===id);
+  const overlay=new T.Scene();
+  assert(installRouteBorder(overlay,new T.Group(),layout.border,false,!!specialStageID));
+  const [border]=checkClusters(overlay.getObjectByName('Handmade route border'),layout.id);
+  assert(border);
+  const drawsToCheck=[...batches,border];
   const lastClip=clipped, previous=draws, skipped=totalCopies-drawnCopies;
   for (let frame=0;frame<120;frame++) {
     const {camera:c}=engine.step(.2,{},1.6,false,true);
@@ -599,12 +608,17 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
         movingSkipped++;
         savedFaces+=index.count/3;
       }
-      for (const batch of batches) {
+      for (const batch of drawsToCheck) {
         const before=view.intersectsSphere(batch.sphere) && view.intersectsBox(batch.coarse);
         const visible=batch.node.intersectsFrustum(view);
         assert.equal(visible,before && batch.cells.some(box=>view.intersectsBox(box)));
-        if (visible) {
-          checkRange(batch.node,camera,view);
+        const submitted=visible ? checkRange(batch.node,camera,view) : 0;
+        if (batch===border) {
+          borderTriangles+=batch.triangles;
+          submittedBorder+=submitted/3;
+        } else if (visible) {
+          submittedIndices+=submitted;
+          clipped+=batch.triangles*3-submitted;
         } else if (before) { draws++;triangles+=batch.triangles; }
       }
       for (const {node,boxes,version} of rows) {
@@ -685,6 +699,8 @@ for (const track of engine.catalog.tracks) {
 assert(movingSkipped>0 && savedFaces>0);
 console.log(movingDraws,'animated draws,',movingSkipped,'skipped,',savedFaces,'of',movingFaces,'triangles');
 assert(draws>0 && triangles>0);
+assert(submittedBorder>0 && submittedBorder<borderTriangles);
+console.log(borderTriangles,'route border triangles,',submittedBorder,'submitted');
 console.log((submittedIndices+clipped)/3,'triangles in visible clusters,',submittedIndices/3,'submitted');
 console.log(totalCopies,'instances in visible batches,',drawnCopies,'submitted');
 console.log(views,'views of nine layouts,',draws,'empty decor draws skipped,',triangles,'triangles');
