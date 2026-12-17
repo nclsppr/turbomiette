@@ -201,6 +201,8 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.match(await page.locator('.track-caption').ariaSnapshot(),/À deux sur cet écran/);
     await chooseMode(page,'special');
     await chooseMode(page,'houseCup');
+    assert.ok(await page.locator('#first-seat').isHidden());
+    assert.equal(await page.locator('#crew-1').getAttribute('aria-labelledby'),null);
     await ticket('houseCup');
     assert.ok(!await page.isChecked('#duel'),'another cup must not inherit the old duel');
     await chooseMode(page,'promenadeCup');
@@ -275,6 +277,25 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
     }
     await chooseMode(page,'sprint');
+    // The sprint replaces ratings only. Both previews must be distinct
+    // even when the two players have chosen the very same crew.
+    const malia=page.locator('#drivers [data-id=malia]');
+    await malia.press('Enter');
+    const second=await page.inputValue('#second-driver');
+    await page.selectOption('#second-driver','malia');
+    for (const english of [true,false]) {
+      const players=english ? 'Player 1 · Player 2' : 'Joueur 1 · Joueur 2';
+      const rule=english ? 'Same speed, same grip.' : 'Même vitesse, même adhérence.';
+      assert.equal(await malia.getAttribute('aria-description'),players+' · La Bricabrac · Pampy · '+rule);
+      for (const seat of [1,2]) {
+        const badge=english ? 'P'+seat+' driver' : 'Pilote J'+seat;
+        const preview=page.locator('#crew-'+seat);
+        assert.ok((await preview.ariaSnapshot()).includes(badge+' '));
+        assert.ok((await preview.getAttribute('aria-description')).endsWith('Pampy · La Bricabrac · '+rule));
+      }
+      await page.click('#language');
+    }
+    await page.selectOption('#second-driver',second);
     await page.locator('#switch-tracks').press('Enter');
     assert.equal(await page.textContent('#stage-number'),'Quick duel');
     await page.locator('#switch-tracks').press('Enter');
@@ -286,6 +307,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       const sprint=mode==='sprint';
       if (!sprint) {
         await chooseMode(page,mode);
+        assert.match(await malia.getAttribute('aria-description'),/La Bricabrac · Pampy · Speed 52 out of 100 · Grip 96 out of 100$/);
         await page.check('#duel');
       }
       const choice=sprint ? trigger : page.locator('#duel');

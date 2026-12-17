@@ -241,8 +241,14 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 #race-options summary { padding:10px 0; color:#173db2; font-weight:800; cursor:pointer; }
 #race-options select { margin-top:4px; }
 #garage #duel-setup { margin-top:6px; }
+#garage .garage-seat {
+  grid-column:1/-1; justify-self:start; align-self:center;
+  padding:2px 8px; border-radius:5px; background:var(--yellow); color:var(--ink);
+  font:italic 800 clamp(13px,3.8cqw,16px)/1.05 var(--display);
+}
+#garage #first-seat:not([hidden]) { display:inline-block; margin-bottom:4px; background:#62f5f2; }
 .second-caption {
-  display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:4px;
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 4px;
   font:italic 800 clamp(14px,4.5cqw,16px)/1.15 var(--display);
 }
 #second-vehicle-name { color:white; }

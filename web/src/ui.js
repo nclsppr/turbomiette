@@ -233,6 +233,10 @@ function syncPlayers() {
   byId('duel-option').hidden = locked;
   duel.disabled = locked;
   byId('duel-setup').hidden = !duel.checked || !catalog;
+  byId('first-seat').hidden = !duel.checked;
+  // Name the two 3D buttons separately even for identical crews.
+  if (duel.checked) byId('crew-1').setAttribute('aria-labelledby','first-seat crew-1');
+  else byId('crew-1').removeAttribute('aria-labelledby');
   // The shortcut keeps focus and now names the way back. The live
   // caption describes the actual course and the restored second seat.
   byId('track-duel').hidden = !duel.checked;

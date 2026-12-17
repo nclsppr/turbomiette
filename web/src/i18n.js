@@ -43,7 +43,11 @@ function install() {
     if (previous?.translation === value && language === 'en') return;
     const source = previous?.translation === value ? previous.source : value;
     const core = source.trim();
-    const text = tr(core);
+    // Garage descriptions join the seat, crew, vehicle and ratings.
+    // A complete sentence such as the sprint rule has an exact translation
+    // even when it follows a name. Prefer a whole translation if present.
+    const text = attr==='aria-description' && core.includes(' · ') && !dictionary.has(core)
+      ? core.split(' · ').map(part=>tr(part)).join(' · ') : tr(core);
     const translation = core === text ? source : source.replace(core, ()=>text);
     if (translation === value) return;
     // French restores the source. Caching it as a translation would make

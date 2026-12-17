@@ -30,9 +30,11 @@ function describeRatings(driver) {
   return 'Vitesse '+speed+' sur 100 · Tenue '+grip+' sur 100';
 }
 
+const sprintRatings='Même vitesse, même adhérence.';
+
 function renderRatings(container,driver) {
   if (byId('mode').value==='sprint') {
-    container.textContent='Même vitesse, même adhérence.';
+    container.textContent=sprintRatings;
     return;
   }
   const {speed,grip}=garageRatings(driver);
@@ -55,6 +57,7 @@ export function driverPortrait(driver, select, full=false) {
   pick.setAttribute('aria-label',full?crewDescription(driver):driver.name);
   const detail=full?'':driver.vehicleName+(driver.id==='malia'?' · Pampy':'')+' · ';
   pick.dataset.details=detail+describeRatings(driver);
+  pick.dataset.sprintDetails=detail+sprintRatings;
   pick.setAttribute('aria-description',pick.dataset.details);
   pick.title=crewDescription(driver);
   const portrait=element('img');
@@ -76,7 +79,7 @@ export function markDrivers(row,selected,{driver,secondDriver}) {
   for (const pick of row.children) {
     const id=pick.dataset.id;
     pick.setAttribute('aria-pressed',String(id===selected));
-    const details=byId('mode').value==='sprint' ? 'Même vitesse, même adhérence.' : pick.dataset.details;
+    const details=byId('mode').value==='sprint' ? pick.dataset.sprintDetails : pick.dataset.details;
     const {numbers,description}=garageSeats(id,driver,secondDriver,details);
     const previous=pick.querySelector('.crew-seats');
     previous?.remove();
@@ -91,7 +94,7 @@ export function markDrivers(row,selected,{driver,secondDriver}) {
 
 export function previewDriver(driver,seat=1) {
   showCrew(byId(seat===2?'second-image':'vehicle-image'),driver);
-  const description=crewDescription(driver)+' · '+(byId('mode').value==='sprint' ? 'Même vitesse, même adhérence.' : describeRatings(driver));
+  const description=crewDescription(driver)+' · '+(byId('mode').value==='sprint' ? sprintRatings : describeRatings(driver));
   byId('crew-'+seat).setAttribute('aria-description',description);
   if (seat===2) {
     byId('second-vehicle-name').textContent=driver.vehicleName;
