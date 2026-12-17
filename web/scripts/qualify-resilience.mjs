@@ -313,6 +313,8 @@ try {
   assert.equal(await page.locator('#intro-name').textContent(),'Dodo Rodéo');
   assert.match(await page.locator('#intro-art img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.equal(await page.locator('#intro-crew span').count(),1);
+  assert.equal(await page.locator('#intro-crew small').textContent(),'La Popcornette');
+  assert.ok(await page.locator('#intro-crew canvas').isVisible());
   assert.ok(await page.locator('#hud-time').isHidden());
   assert.ok(await page.locator('#pause').isVisible());
   if (!disconnectAtPodium) await page.evaluate(() => {

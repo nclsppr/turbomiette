@@ -1864,6 +1864,12 @@ Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les forme
 
 Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
 
+## Du garage à la ligne de départ
+
+La grille Web associe le portrait de chaque équipage à une miniature peinte de son bolide. Le nom de la voiture et sa teinte personnalisée suivent le pilote dans le texte visible et dans l’annonce de départ. Le dessin réutilise celui du [ralenti](../web/src/replay-cars.js) pendant la préparation, sans charger un autre modèle 3D.
+
+Dans le [Duel express](../web/scripts/qualify-sprint.mjs), les deux classements conservent ce repère quand les joueurs échangent leurs places sur la piste. Le test choisit deux fois Malia et Pampy, vérifie la peinture Framboise pour J1 et Menthe pour J2 sur la grille et après les deux manches, puis lance la revanche. À 560 × 320, les temps cumulés, les deux chronos et la légende tiennent au-dessus des boutons.
+
 ## Peintures du garage et de l’atelier Web
 
 En duel, le liseré cyan ou jaune et le titre du nuancier indiquent qui repeint son bolide. La teinte suit le profil même si les deux joueurs ont choisi Malia et Pampy. La pastille du bouton 3D et sa description reprennent la peinture personnalisée. La finition « Série » rétablit la couleur du constructeur.
