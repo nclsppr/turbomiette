@@ -20,6 +20,7 @@ final class RacingVFX {
         let stretch: Float
         var size: SIMD3<Float>
         var lateral = SIMD2<Float>.zero
+        var launchYaw = simd_quatf(real: 1, imag: .zero)
         var climb: Float = 0
         var skips = false
 
@@ -294,8 +295,11 @@ final class RacingVFX {
             let variance = sin(spin)
             // Cache the launch size once per particle, including tire force
             // for liquid drops. The palette entry itself never changes.
-            let base: Float = contact.stretch > 0 ? 0.9 + 0.16 * force : 0.95
-            contact.size *= base + 0.18 * variance
+            contact.size *= 0.9 + 0.16 * force + 0.18 * variance
+            if contact.stretch == 0 {
+                // A solid chip keeps its launch heading even as the car turns.
+                contact.launchYaw = simd_quatf(angle: Float(racer.heading) + spin, axis: [0, 1, 0])
+            }
             contact.skips = kind == .sand
             if contact.flutter > 0 {
                 // Local +Z in world XZ. The car may turn while the leaf flies.
@@ -399,8 +403,11 @@ final class RacingVFX {
                 head.transform = .init(scale: scale * pose.scale, rotation: pose.rotation, translation: position)
                 return
             }
+            // Same XYZ tumble as writeTumble in race-effects.js. Only the
+            // first and last rotations change over the particle's lifetime.
             let orientation = simd_quatf(angle: spin + t * 4, axis: [1, 0, 0])
-                * simd_quatf(angle: spin + t * 3 + 12 * flutter, axis: [0, 1, 0])
+                * contact.launchYaw
+                * simd_quatf(angle: t * 3 + 12 * flutter, axis: [0, 0, 1])
             head.transform = .init(scale: scale, rotation: orientation, translation: position)
             return
         }

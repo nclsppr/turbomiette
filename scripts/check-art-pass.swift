@@ -22,6 +22,7 @@ import simd
             try Audit.checkTirePatterns()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
+            try Audit.checkLeafTumble()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
             for (name, track) in tracks {
                 for (label, mode, duel) in [("solo-overview", RaceCameraMode.overview, false),
@@ -287,6 +288,45 @@ import simd
             effects.update(engine: engine, cars: cars, dt: 0, reduceMotion: false, conserveEffects: other != nil,
                            cockpit: other == nil)
             try require(!prints.isEnabled, "Tire prints persisted in cockpit or power saving mode")
+        }
+    }
+
+    static func checkLeafTumble() throws {
+        let engine = RaceEngine(player: Driver.roster[0], seed: 42, track: .forestPicnic,
+                                mode: .freeLaps, specialStageID: "grand-detour")
+        for _ in 0..<900 {
+            engine.updateDemo(dt: dt)
+            if engine.racers[0].speed >= 160 { break }
+        }
+        let racer = engine.racers[0]
+        let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+        let axle = engine.track.rearTireSurfaces(at: racer.position, forward: forward)
+        try require(racer.speed >= 160 && axle.right == .earth, "Missing forest launch on Le grand détour")
+        let root = Entity(), car = Entity()
+        let effects = RacingVFX(parent: root, racerIDs: [racer.id])
+        // The first slot uses the first spin. Compare the real pooled head
+        // with the Web matrix at launch and after the driver has turned.
+        let spin: Float = 2.399963, yaw = Float(racer.heading) + spin
+        let variance = sin(spin), life = 0.42 * (1 + 0.12 * Double(variance))
+        let size: Float = 0.036 * (0.9 + 0.18 * variance + 0.16 * Float(racer.drift))
+        var age = 0.0
+        for step in [0.065, 0.15] {
+            if age > 0 { engine.updateDemo(dt: step) }
+            effects.update(engine: engine, cars: [racer.id: car], dt: step, reduceMotion: false, conserveEffects: false)
+            guard let leaf = effects.root.children.first, leaf.isEnabled else {
+                throw Failure(description: "No leaf in the first tire debris slot")
+            }
+            age += step
+            let t = Float(age / life)
+            let flutter = 0.048 * 4 * t * (1 - t) * sin(spin + 8 * t)
+            let x = spin + 4 * t, z = 3 * t + 12 * flutter
+            let axis = SIMD3<Float>(cos(yaw) * cos(z),
+                cos(x) * sin(z) + sin(x) * cos(z) * sin(yaw),
+                sin(x) * sin(z) - cos(x) * cos(z) * sin(yaw))
+            let scale = SIMD3<Float>(1.6, 0.24, 1) * (2 * size * (1 - t * t))
+            try require(simd_length(leaf.orientation.act([1, 0, 0]) - axis) < 0.00001,
+                        "Leaf lost its launch heading or fluttered around the wrong axis")
+            try require(simd_length(leaf.scale - scale) < 0.00001, "Leaf size ignored the tire force")
         }
     }
 
