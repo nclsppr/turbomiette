@@ -39,6 +39,15 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   let catalog, lastMode;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
+  // After rotation, a two-column grid can become a much taller list.
+  // Follow keyboard and pad focus, even if only the text size changes.
+  const resize = new ResizeObserver(()=>{
+    const active = document.activeElement;
+    if (active.matches('#panel[open] .event-list button')) active.scrollIntoView({block:'nearest'});
+  });
+  document.getElementById('panel').addEventListener('close',event=>{
+    if (!event.currentTarget.open) resize.disconnect();
+  });
 
   function update() {
     const id = trigger.value;
@@ -88,6 +97,9 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     const title = choosingCup ? 'Choisis ta coupe' : 'Choisis ton mode';
     const back = choosingCup ? ['Modes de jeu',()=>open('modes',true)] : ['Fermer',closePanel];
     showPanel(level,title,[group],[back]);
+    resize.disconnect();
+    resize.observe(group);
+    resize.observe(group.parentElement);
     const target = returning ? group.querySelector('[data-mode=cups]') :
       group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
     target.focus({preventScroll:true});

@@ -66,12 +66,21 @@ export function crewPivot(node, name) {
   if (headNames.has(name)) return { node, rest: node.quaternion.clone(), dog: name.startsWith('pampy') };
 }
 
+// Setting a Three Euler always rebuilds the quaternion. Compare against
+// the actual drawn pose so a hidden object catches up as soon as it returns.
+function orient(node, bank, heading, pitch) {
+  const r = node.rotation;
+  if (node.visible && (r.y !== heading || r.x !== bank || r.z !== pitch || r.order !== 'YZX')) {
+    r.set(bank, heading, pitch, 'YZX');
+  }
+}
+
 // The shadow hugs the actual slope. The car smooths its pitch across
 // crests. Older WASM modules only supply the smoothed longitudinal pitch.
 export function alignVehicle(car, racer) {
   const bank = racer.bank ?? 0;
-  car.contact.rotation.set(bank - Math.PI/2, racer.heading, racer.contactPitch ?? racer.pitch, 'YZX');
-  car.pose.rotation.set(racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll, 'YZX');
+  orient(car.contact, bank - Math.PI/2, racer.heading, racer.contactPitch ?? racer.pitch);
+  orient(car.pose, racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll);
 }
 
 // All cars in a frame share the same elapsed time. Cache only its response

@@ -7,6 +7,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles, soft_rectangle
 from sweet_bee import bee
+from pastry_fox import baker
 
 scene = Set('kitchen-walls')
 ink, navy, blue, teal, mint, mist = 0x392740, 0x133E69, 0x2257BA, 0x258A97, 0x79CFCC, 0xC5EBE3
@@ -37,7 +38,8 @@ class Wall:
     def disk(self, color, x, z, d, a, b, steps=24):
         scene.tile(color, ring(self.p(x, z, d), self.right*a, Z*b, steps))
 
-    def panel(self, color, x, z, d, width, height, radius=0, thickness=0, steps=4):
+    def panel(self, color, x, z, d, width, height, radius=0, thickness=0, steps=4,
+              *, flush=False):
         a, b = width/2, height/2
         pts = list(soft_rectangle(a, b, radius, steps)) if radius else [
             (-a,-b), (a,-b), (a,b), (-a,b)]
@@ -47,7 +49,20 @@ class Wall:
             back = [v-self.front*thickness for v in front]
             for i in range(len(pts)):
                 scene.tile(color,[back[i-1], back[i], front[i], front[i-1]])
-            scene.tile(color,back[::-1])
+            if not flush:
+                scene.tile(color,back[::-1])
+
+    def stroke(self, color, d, points, r):
+        # A painted line on a flat surface, with shared edges at the bends.
+        previous = None
+        for i,(x,z) in enumerate(points):
+            a,b = points[max(i-1,0)]
+            u,v = points[min(i+1,len(points)-1)]
+            dx,dz = (Vector((b-v,u-a)).normalized()*r)
+            edge = [(x+dx,z+dz),(x-dx,z-dz)]
+            if previous:
+                self.polygon(color,d,previous+edge[::-1])
+            previous = edge
 
     def tube(self, color, depth, points, r, steps=7):
         scene.cord(color,[self.p(x,z,depth) for x,z in points],r,steps,self.front)
@@ -68,11 +83,11 @@ def joinery(wall, start, end, count):
         (194,13,38,shell), (1650,56,35,shell), (1686,30,44,cream),
         (1723,44,56,white)
     ]:
-        wall.panel(color, mid,z,depth,length,h,thickness=depth)
+        wall.panel(color, mid,z,depth,length,h,thickness=depth,flush=True)
     step = length/count
     for i in range(count):
         x = start+step*(i+.5)
-        wall.panel(mint,x,-252,11,step-7,689,thickness=4)
+        wall.panel(mint,x,-252,11,step-7,689,thickness=4,flush=True)
         wall.panel(mist,x,-252,14,step-30,660,10,steps=1)
         wall.panel(cream,x,-252,16,step-42,648,8,steps=1)
         wall.panel(shell,x,-50,17,step-42,9)
@@ -95,8 +110,8 @@ def spark(w, x,z,d,r):
 
 
 def framed(w,x,z,width,height,paint):
-    w.panel(bark,x,z,36,width,height,24,36)
-    w.panel(honey,x,z,47,width-16,height-16,20,12)
+    w.panel(bark,x,z,36,width,height,24,36,flush=True)
+    w.panel(honey,x,z,47,width-16,height-16,20,12,flush=True)
     w.panel(cream,x,z,50,width-54,height-54,12)
     w.panel(paint,x,z,52,width-104,height-104)
 
@@ -129,7 +144,7 @@ def toast_print(w):
         w.disk(blush,*at(u*1.35,-60),80,36,23)
         w.disk(ink,*at(u,-20),82,20,29)
         w.disk(white,*at(u-6,-10),85,7,9)
-    w.tube(ink,91,[at(k*8,-81+1.5*k*k) for k in range(-5,6)],7)
+    w.stroke(ink,91,[at(k*8,-81+1.5*k*k) for k in range(-5,6)],7)
     for u,v,r in [(-61,120,48),(61,115,37),(50,86,20),(50,67,16)]:
         w.disk(amber,*at(u,v),81,r,r)
     for drop,color,d in [(-18,honey,86),(0,lemon,89)]:
@@ -199,7 +214,7 @@ utensil_rail(east)
 
 def awning(w):
     # The pantry hutch sits between the two south-facing chair backs.
-    w.panel(navy,0,824,33,1920,1110,39,33)
+    w.panel(navy,0,824,33,1920,1110,39,33,flush=True)
     w.panel(teal,0,824,36,1854,1064,26)
     for i in range(-7,8):
         w.panel(mint,i*118,825,40,113,1022)
@@ -235,8 +250,8 @@ def awning(w):
 
 def tin(w,x,z,height,r,color,berry_color):
     p = w.p(x,z,191)
-    scene.lathe(color,p,[(r-12,0),(r,12),(r,height-47),
-                         (r-8,height-34),(0,height-34)],20)
+    # The lid encloses the neck. Leave the covered opening hollow.
+    scene.lathe(color,p,[(r-12,0),(r,12),(r,height-47),(r-8,height-34)],20)
     scene.lathe(brass,p,[(r+2,14),(r+2,24)],20)
     scene.lathe(brass,p,[(r+2,height-72),(r+2,height-61)],20)
     scene.lathe(cream,p,[(r-8,height-42),(r+6,height-41),(r+6,height-26),
@@ -246,12 +261,12 @@ def tin(w,x,z,height,r,color,berry_color):
     z += height*.46
     # Rimmed porcelain labels and fruit motifs.
     scene.lathe(cream,w.p(x,z,191+r),[(73,-39),(73,-2),(67,5),(0,5)],
-                24,w.front)
+                18,w.front)
     w.disk(oat,x,z,198+r,58,58)
     w.disk(white,x,z,200+r,54,54)
     for dx in (-13,13):
-        w.disk(berry_color,x+dx,z-10,203+r,23,26)
-    w.tube(leaf,209+r,[(x,z+4),(x,z+23),(x+14,z+39)],4,5)
+        w.disk(berry_color,x+dx,z-10,203+r,23,26,16)
+    w.stroke(leaf,209+r,[(x,z+4),(x,z+23),(x+14,z+39)],4)
     w.disk(lime,x-12,z+26,210+r,15,8,12)
     w.disk(white,x-19,z-4,212+r,6,9,10)
 
@@ -273,8 +288,8 @@ def sugared_rolls(w):
         scene.lathe(honey,w.p(x,z,d),[(0,-55),(.8*r,-48),(r,-35),
                                     (r,23),(.86*r,32),(0,35)],20,w.front)
         w.disk(oat,x,z,d+36,.9*r,.9*r)
-        w.tube(bark,d+39,[(x+cos(t*.42)*(7+t*1.6),z+sin(t*.42)*(7+t*1.6))
-                          for t in range(30)],5,5)
+        w.stroke(bark,d+39,[(x+cos(t*.42)*(7+t*1.6),z+sin(t*.42)*(7+t*1.6))
+                            for t in range(30)],5)
 
 
 awning(south)
@@ -295,8 +310,9 @@ def kettle(w):
     scene.lathe(red,p,[(90,202),(103,214),(94,225),(47,243),
                        (24,247),(0,247)],24)
     scene.lathe(navy,p,[(16,244),(32,260),(30,274),(0,281)],16)
-    w.tube(navy,186,[(375+184*cos(t*pi/18),914+230*sin(t*pi/18))
-                     for t in range(19)],17,10)
+    for start in (0,12):
+        w.tube(navy,186,[(375+184*cos(t*pi/18),914+230*sin(t*pi/18))
+                         for t in range(start,start+7)],17,8)
     w.tube(bark,186,[(375+184*cos(t*pi/18),914+230*sin(t*pi/18))
                      for t in range(6,13)],25,10)
     for dx in (-167,167):
@@ -318,7 +334,7 @@ def fruit_print(w,x,z,kind):
     framed(w,x,z,590,762,blue if kind else red)
     if kind:
         for i,j in [(-104,-102),(78,-132)]:
-            w.tube(leaf,68,[(x+i,z+j),(x+i*.75,z+22),(x+34,z+174)],10)
+            w.stroke(leaf,68,[(x+i,z+j),(x+i*.75,z+22),(x+34,z+174)],10)
             w.disk(berry,x+i,z+j,75,97,96,32)
             w.disk(red,x+i,z+j+15,77,95,85,32)
             w.disk(rose,x+i-27,z+j+34,80,54,43)
@@ -350,7 +366,7 @@ fruit_print(south,1594,850,True)
 
 def basil(w,x,z,pot):
     # Folded leaves. The ridge lies proud of both sides of each blade.
-    w.panel(bark,x,z-19,321,522,38,thickness=321)
+    w.panel(bark,x,z-19,321,522,38,thickness=321,flush=True)
     w.panel(honey,x,z-9,325,526,15)
     for dx in (-162,162):
         w.panel(brass,x+dx,z-97,45,34,132,thickness=45)
@@ -543,4 +559,5 @@ def honey_pot(w):
 
 
 honey_pot(east)
+baker(scene, east)
 scene.save()
