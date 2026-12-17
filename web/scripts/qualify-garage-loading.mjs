@@ -88,11 +88,15 @@ async function checkDelayedCatalog(page,site) {
     await page.click('#mode');
     await page.click('[data-mode=cups]');
     assert.equal(await page.locator('.cup-itinerary img').count(),0);
+    assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),null);
     assert.deepEqual(errors, []);
   } finally { resumeDownload(); }
   await page.locator('#go:enabled').waitFor();
   assert.ok(await page.isEnabled('#profile-button') && await page.isEnabled('#workshop'));
   assert.equal(await page.locator('.cup-itinerary img').count(),9);
+  assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),
+    '1. Seau express, 2. Le grand détour, 3. Étoile polaire');
+  assert.equal(await page.locator('#mode use').getAttribute('href'),'#event-promenadeCup');
   assert.ok(await page.locator('[data-mode=promenadeCup]').evaluate(node=>document.activeElement===node));
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

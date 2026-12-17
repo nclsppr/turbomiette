@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
+import {tr} from '../src/i18n.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
@@ -18,6 +19,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
   url.searchParams.set('quality','low');
   catalog??=(await createEngine(await fetch(new URL('./runtime/race.wasm',url)))).catalog;
   const routes={...catalog.cups,season:catalog.season.stages.map(stage=>stage.id)};
+  const names=new Map([...catalog.tracks,...catalog.season.stages].map(c=>[c.id,c.title??c.name]));
   const page=await browser.newPage({viewport:{width:568,height:320},hasTouch:true,reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -53,10 +55,24 @@ export async function qualifyModeMenu(browser,site,catalog) {
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
     assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
-      choices.map(el=>[el.dataset.mode,el.getAttribute('aria-pressed')])),
-      (kind==='modes'?modes:cups).map(id=>[id,String(id===active)]));
+      choices.map(el=>[el.dataset.mode,el.getAttribute('aria-pressed'),el.querySelector('use').getAttribute('href')])),
+      (kind==='modes'?modes:cups).map(id=>[id,String(id===active),'#event-'+id]));
     assert.ok(await panel.evaluate(el=>[el,el.querySelector('#panel-body'),...el.querySelectorAll('[data-mode]')]
       .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
+  }
+  async function itinerary(lang) {
+    for (const id of cups) {
+      const stops=routes[id].map(key=>tr(names.get(key),lang));
+      assert.equal(await card(id).getAttribute('aria-description'),
+        stops.map((name,i)=>(i+1)+'. '+name).join(', '));
+      assert.deepEqual(await card(id).locator('.cup-itinerary > span').evaluateAll(rows=>
+        rows.map(row=>[row.dataset.order,row.title])),stops.map((name,i)=>[String(i+1),name]));
+    }
+  }
+  async function ticket(id) {
+    assert.equal(await trigger.locator('svg use').getAttribute('href'),'#event-'+id);
+    const order=await page.locator('#tracks [data-order]').evaluateAll(nodes=>nodes.map(el=>el.dataset.order));
+    assert.deepEqual(order,cups.includes(id)?['1','2','3']:[]);
   }
   const state=()=>page.evaluate(()=>({
     mode:document.querySelector('#mode').value,saved:localStorage.getItem('turbo-ui-mode'),
@@ -96,6 +112,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await focus('freeLaps'));
     await card('cups').click();
     await menu('cups',null);
+    await itinerary('fr');
     assert.ok(await focus('houseCup'));
     for (const id of cups) {
       const art=await card(id).locator('img').evaluateAll(images=>Promise.all(images.map(async image=>{
@@ -103,6 +120,11 @@ export async function qualifyModeMenu(browser,site,catalog) {
         return new URL(image.currentSrc).pathname;
       })));
       assert.deepEqual(art,routes[id].map(track=>new URL('./art/'+track+'.webp',url).pathname),id);
+      assert.ok(await card(id).evaluate(row=>{
+        const photos=[...row.querySelectorAll('.cup-itinerary img')].map(el=>el.getBoundingClientRect());
+        return photos.every(rect=>rect.width>40 && rect.height>30) &&
+          photos.at(-1).right<=row.getBoundingClientRect().right-24;
+      }),id+' visible on short phones with space for the selection tick');
     }
     // Follow the displayed rows, including the one-column phone layout.
     const key=await card('promenadeCup').evaluate(el=>
@@ -163,10 +185,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await card('cups').tap();
     await card('promenadeCup').tap();
     await garage();
+    await ticket('promenadeCup');
     assert.deepEqual(await state(),{mode:'promenadeCup',saved:'promenadeCup',duel:true,courses:routes.promenadeCup});
     // Going back via Modes > Cups should restore the same duel as the map shortcut.
     await page.selectOption('#second-driver','rita');
     await chooseMode(page,'special');
+    await ticket('special');
     assert.ok(await page.isDisabled('#duel'));
     await page.locator('#drivers [data-id=malia]').press('Enter');
     await chooseMode(page,'promenadeCup');
@@ -177,6 +201,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.match(await page.locator('.track-caption').ariaSnapshot(),/À deux sur cet écran/);
     await chooseMode(page,'special');
     await chooseMode(page,'houseCup');
+    await ticket('houseCup');
     assert.ok(!await page.isChecked('#duel'),'another cup must not inherit the old duel');
     await chooseMode(page,'promenadeCup');
     assert.ok(!await page.isChecked('#duel'),'the former duel has expired');
@@ -224,10 +249,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.match(await card('championship').textContent(),/Championship/i);
     await page.keyboard.press('Enter');
     await menu('cups','promenadeCup');
+    await itinerary('en');
     assert.ok(await focus('promenadeCup'));
     assert.match(await card('season').textContent(),/Snowflake Cup/i);
     await card('season').tap();
     await garage();
+    await ticket('season');
     assert.deepEqual(await state(),{mode:'season',saved:'season',duel:false,courses:routes.season});
     // At 200% text, landscape can push the course strip below the fold.
     // Follow the pending choice, leaving the confirmed start unchanged.
@@ -288,6 +315,26 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.setViewportSize({width:320,height:568});
     await page.locator('#go:disabled').waitFor();
     assert.ok(await page.locator('#second-driver:focus').count(),'leave the second driver in focus');
+    // The season instructions used to push Start below the fold. Restore
+    // a real saved selection, without the temporary large-text stylesheet.
+    await chooseMode(page,'season');
+    for (const lang of ['fr','en']) {
+      url.searchParams.set('lang',lang);
+      await page.goto(url.href);
+      await page.locator('#go:enabled').waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      await ticket('season');
+      for (const [width,height] of [[540,320],[844,390],[390,844],[1280,720]]) {
+        await page.setViewportSize({width,height});
+        assert.ok(await page.evaluate(()=>{
+          const box=id=>document.getElementById(id).getBoundingClientRect();
+          const go=box('go'), sound=box('sound');
+          return go.bottom+scrollY+6<=innerHeight && go.height>=44 && sound.right<go.left &&
+            box('grand-prix').top>=go.bottom && document.documentElement.scrollWidth<=innerWidth &&
+            [...document.querySelectorAll('#tracks button')].every(b=>b.disabled && getComputedStyle(b).opacity==='1');
+        }),lang+' season ticket and Start at '+width+'×'+height);
+      }
+    }
     assert.deepEqual(errors,[]);
     console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
