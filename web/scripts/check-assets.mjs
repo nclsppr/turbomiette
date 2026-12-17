@@ -132,6 +132,17 @@ function checkPaint(doc,glb,usdz,id) {
   const crowns=new Set();
   const helmet=cars.includes(id);
   assert.equal(rows.length,height*stride);
+  // The woodland palette occupies the first 64 columns. The rest of
+  // this strip carries three embroidered buttons, shared with Apple.
+  const meadow = id==='forest-edge';
+  if(meadow) {
+    for(let i=0;i<3;i++) {
+      const green=(x,y)=>rows[(32+y)*stride+2+3*(96+i*64+x)];
+      assert.equal(green(-8,0)<90,i!==2,'left eye of the woodland flower');
+      assert.equal(green(8,0)<90,i===0,'right eye of the woodland flower');
+      assert.ok(green(0,-7)>175 && green(0,7)<140,'upright flower smile');
+    }
+  }
   for(let y=0;y<height;y++) {
     assert.equal(rows[y*stride],0);
     if(charts && y>=64) {
@@ -162,7 +173,7 @@ function checkPaint(doc,glb,usdz,id) {
       }
       continue;
     }
-    for(let x=0;x<width;x+=8) for(let c=0;c<3;c++) {
+    for(let x=0;x<(meadow?64:width);x+=8) for(let c=0;c<3;c++) {
       const i=y*stride+1+3*x+c;
       const light=rows[i], dark=rows[i+21];
       assert.ok(light===rows[i+3] && light===rows[i+6],id+' light guard');

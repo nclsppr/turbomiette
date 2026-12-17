@@ -779,6 +779,7 @@ function checkPaintUV(scene,b,id) {
   const pastry=id==='croissant.glb'||id==='tartine.glb';
   const rim=pastry ? new Uint8Array(96) : null;
   const contacts=id==='nursery.glb' ? new Set() : null;
+  const flowers=id==='forest-edge.glb' ? [0,0,0] : null;
   if(pastry || contacts || roofTiles)scene.updateMatrixWorld(true);
   if(contacts || roofTiles)checkBedroom(scene,id);
   if(canopies) assert([256,512].includes(width) && height===width,id+' canopy atlas');
@@ -794,6 +795,12 @@ function checkPaintUV(scene,b,id) {
       pos.fromBufferAttribute(uv,i).applyMatrix3(map.matrix);
       pos.x*=width;
       pos.y*=height;
+      if (flowers && pos.y<64 && pos.x>=64) {
+        const tile=Math.floor(pos.x/64);
+        assert.ok(tile<=3 && Math.hypot(pos.x%64-32,pos.y-32)<27,'woodland button guard');
+        cells[i]=0x4000+tile-1;
+        continue;
+      }
       if (canopies && pos.y>=64) {
         const ornament=id==='fir.glb' && n.material.name==='Metal';
         const enamelPaint = expected && n.material.name==='Enamel';
@@ -827,6 +834,11 @@ function checkPaintUV(scene,b,id) {
     }
     for(let i=0;i<index.count;i+=3) {
       const a=cells[index.getX(i)];
+      if (flowers && a>=0x4000 && a<0x8000) {
+        flowers[a-0x4000]++;
+        const [o,u,v]=[0,1,2].map(j=>new T.Vector2().fromBufferAttribute(uv,index.getX(i+j)).applyMatrix3(map.matrix));
+        assert(u.sub(o).cross(v.sub(o))<0,'folded or reversed face on a flower');
+      }
       if (a>=0x8000) {
         // Fir shoots are triangular, ornaments have nine facets. A printed
         // skirt repeats its swatch every four panels, hair wraps only once.
@@ -893,6 +905,8 @@ function checkPaintUV(scene,b,id) {
     }
   });
   assert.ok(gradient,id+' missing contact shading');
+  // Each of the eight sun buttons has a 12-panel rim and a central fan.
+  if(flowers) assert.deepEqual(flowers,[108,72,108],'incomplete woodland flowers');
   if(rim)assert(rim.every(count=>count===2),id+' continuous inlay');
   if(contacts) {
     const axles=[-201,-141,-69,-9,63,124,186];

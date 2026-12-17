@@ -28,8 +28,9 @@ has_glass = any(g['finish'] == 'Glass' for g in data['groups'])
 
 # Ordinary swatches keep their original texel size in the top left.
 # Extra rows hold the painted charts without introducing new draw calls.
+button = palette.index([255,192,56]) if name == 'forest-edge' else None
 foliage = sorted({p[6][0] for g in data['groups'] for p in g['vertices']
-                  if isinstance(p[6], list) and len(p[6]) == 3})
+                  if isinstance(p[6], list) and len(p[6]) == 3 and p[6][0] != button})
 width = height = side*8
 helmet = name in helmet_paint.LIVERIES
 if helmet:
@@ -47,8 +48,11 @@ if foliage:
 def uv(index, shade=0):
     if isinstance(index, list) and len(index) == 3:
         color, u, v = index
-        slot = foliage.index(color)
         assert 0 <= u <= 1 and 0 <= v <= 1
+        if color == button:
+            # Three 64 px faces alongside the 64 px paint palette.
+            return (64+192*u)/width, 64*v/height
+        slot = foliage.index(color)
         # Slide occluded leaves a few texels toward the cooler underside.
         x = (slot % columns)*chart.WIDTH + 4 + u*chart.PERIOD
         if helmet or name in garage_paint.MODELS or name in ('nursery', 'croissant', 'tartine', 'breakfast-details', 'plush', 'bedroom-details', 'picnic', 'skates', 'sandbox'):
@@ -96,6 +100,10 @@ def atlas():
     pixels = [bytearray(1+width*3) for _ in range(height)]
     for y in range(side*8):
         pixels[y][1:1+side*24] = b''.join(pixel(x,y) for x in range(side*8))
+    if button is not None:
+        assert side == 8 and width == 256
+        for y, row in enumerate(season_paint.sun_buttons()):
+            pixels[y][1+64*3:] = row
     for slot, color in enumerate(foliage):
         x, y = (slot%columns)*chart.WIDTH, 64 + slot//columns*chart.HEIGHT
         if helmet:
@@ -219,7 +227,7 @@ def glb():
                          NORMAL=attribute([p[3:6] for p in v], '3f', 'VEC3'),
                          TEXCOORD_0=attribute(coordinates(batch), '2f', 'VEC2'))
             indices = batch['indices']
-            if part == 'Body' and (name in ('workshop-walls','park-edge') or
+            if part == 'Body' and (name in ('workshop-walls','park-edge','forest-edge') or
                                    (name == 'winter-edge' and finish == 'Soft')):
                 # Group opposite walls, flower beds or snowbanks before meshopt. The
                 # Web renderer can then trim a hidden side from either
