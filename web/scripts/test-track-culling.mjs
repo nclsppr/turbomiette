@@ -102,6 +102,20 @@ track.position.y=0;
 track.updateMatrix();
 room.updateMatrixWorld();
 
+// Compare the six extrema with Three's full eight-corner transform.
+// The same margin must cover the exact same camera and shadow edges.
+const expectedBox=new T.Box3();
+function checkMovingBox(node) {
+  expectedBox.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld).expandByScalar(.001);
+  let checked=false;
+  node.intersectsFrustum({intersectsObject:()=>true,intersectsBox(box) {
+    assert(box.equals(expectedBox),node.name+' moving bounds');
+    checked=true;
+    return true;
+  }});
+  assert(checked,node.name+' skipped moving box');
+}
+
 // A narrow rotating beam is initially above the view, still visible in a
 // shadow pass. A quarter turn brings its end down into the original view.
 {
@@ -126,6 +140,15 @@ room.updateMatrixWorld();
   pivot.rotation.z=Math.PI/2;
   group.updateMatrixWorld();
   assert(beam.intersectsFrustum(view));
+  // Nonuniform and mirrored ancestors can shear a rotating child.
+  pivot.scale.set(-.3,1.8,.7);
+  beam.rotation.set(.73,-1.1,.4);
+  group.updateMatrixWorld();
+  checkMovingBox(beam);
+  beam.matrixWorld.elements[3]=.05; // Non-affine transforms still need all eight corners.
+  checkMovingBox(beam);
+  pivot.scale.set(1,1,1);
+  beam.rotation.set(0,0,0);
   pivot.rotation.z=0;
   group.updateMatrixWorld();
   beam.geometry.attributes.position.needsUpdate=true;
@@ -605,6 +628,7 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
       for (const {node,indoor} of props) {
         if (indoor && camera===overhead) continue;
         if (!view.intersectsObject(node)) continue;
+        checkMovingBox(node);
         const {index,attributes:{position}}=node.geometry;
         movingDraws++;
         movingFaces+=index.count/3;

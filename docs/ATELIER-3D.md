@@ -1823,6 +1823,22 @@ node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
 node web/scripts/qualify-outdoor-cup.mjs 'http://localhost:8080/?renderer=webgl2' .build/coupe
 ```
 
+## Le dernier virage au podium Web
+
+Dans « Revoir mon arrivée », le [plan du dernier virage](../web/src/finish-art.js) utilise la route et les quatre portes de l’épreuve courue. Pour les Flocons, le plan suit la spéciale, même quand elle emprunte le décor d’un circuit classique. Le centre, l’angle et la largeur du damier viennent de la porte d’arrivée. Un drapeau sur un montant reste visible quand le bolide recouvre la ligne. Le contour jaune identifie le premier joueur et le turquoise le second. La carrosserie reprend la peinture de l’atelier ou celle du modèle de série.
+
+Le [ralenti](../web/src/last-corner.js) conserve au plus 95 poses sur 4,5 secondes. Une chute interrompt le trait, aussi bien dans la partie déjà parcourue que dans le pointillé à venir. Le fond est dessiné une seule fois à l’ouverture. En mouvement réduit, le curseur permet de parcourir l’extrait à la main. Le [test des arrivées](../web/scripts/test-last-corner.mjs) couvre les neuf tracés et une chute plus courte que l’intervalle normal entre deux poses.
+
+### Visibilité des décors animés
+
+Pour chaque axe du monde, les signes des coefficients de la matrice indiquent quels coins donnent le minimum et le maximum. Le [calcul des limites](../web/src/track-culling.js) évalue directement ces six valeurs et conserve la marge d’origine. Les matrices non affines gardent le calcul des huit coins. Le [test de visibilité](../web/scripts/test-track-culling.mjs) compare les limites à celles de Three.js pour les caméras de course et d’ombre, y compris après rotation et changement d’échelle. Il ne mesure pas la cadence sur appareil.
+
+```sh
+node web/scripts/test-last-corner.mjs
+node web/scripts/test-track-culling.mjs
+node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

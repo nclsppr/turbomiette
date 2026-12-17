@@ -164,6 +164,23 @@ function drawFrustum() {
   };
 }
 
+// For each world axis the signs of one matrix row identify the two
+// extreme corners. Keep Three's addition order even for mirrored props.
+function extreme(e,i,lo,hi) {
+  const x=e[i], y=e[i+4], z=e[i+8];
+  return x*(x<0?hi.x:lo.x)+y*(y<0?hi.y:lo.y)+z*(z<0?hi.z:lo.z)+e[i+12];
+}
+
+function movingBox(box,local,world) {
+  const e=world.elements, {min,max}=local;
+  if (e[3]!==0 || e[7]!==0 || e[11]!==0 || e[15]!==1 || local.isEmpty()) {
+    return box.copy(local).applyMatrix4(world);
+  }
+  box.min.set(extreme(e,0,min,max),extreme(e,1,min,max),extreme(e,2,min,max));
+  box.max.set(extreme(e,0,max,min),extreme(e,1,max,min),extreme(e,2,max,min));
+  return box;
+}
+
 // A curtain, a swaying branch or a string of lights can be much wider
 // than it is tall. After Three's sphere test, check the rigid mesh at
 // its current pose, independently for the race camera and the shadow map.
@@ -179,7 +196,7 @@ function tightenMovingBounds(node) {
     if (!view.intersectsObject(node)) return false;
     if (node.geometry!==geometry || geometry.attributes.position!==position ||
         geometry.boundingBox!==local || data.version!==version) return true;
-    return view.intersectsBox(box.copy(local).applyMatrix4(node.matrixWorld).expandByScalar(.001));
+    return view.intersectsBox(movingBox(box,local,node.matrixWorld).expandByScalar(.001));
   };
 }
 
