@@ -122,13 +122,14 @@ final class RacingVFX {
 
     func update(engine: RaceEngine, cars: [String: Entity], dt: Double,
                 reduceMotion: Bool, conserveEffects: Bool, cockpit: Bool = false) {
-        let trail = !cockpit && !reduceMotion && !conserveEffects && engine.phase == .racing ? prints : nil
-        if trail == nil { prints?.reset() }
+        let moving = !engine.paused && dt.isFinite && dt > 0
+        let allowPrints = !reduceMotion && !conserveEffects && engine.phase == .racing
+        let trail = allowPrints && !cockpit ? prints : nil
+        if !allowPrints || (moving && cockpit) { prints?.reset() }
         if reduceMotion {
             if activeParticleCount > 0 || jetsShowing || !axles.isEmpty { reset() }
             return
         }
-        let moving = !engine.paused && dt.isFinite && dt > 0
         // A paused camera cut is reversible. Once time advances in the
         // cockpit, retire the old trail in the normal pool sweep below.
         if !moving && cockpit {
@@ -209,6 +210,7 @@ final class RacingVFX {
     // Keep the exact exhaust subset (two or four jets) and the live
     // simulation slots frozen. Event bursts and rivals remain visible.
     private func maskFrozenTrail(engine: RaceEngine, hide: Bool) {
+        prints?.setFrozenHidden(hide)
         var mask: UInt8 = 0
         if let id = engine.player?.id, let exhaust = jets[id] {
             for (i, jet) in exhaust.enumerated() {
@@ -714,6 +716,12 @@ private final class TirePrints {
     func reset() {
         if entity.isEnabled { entity.isEnabled = false }
         for i in wheels.indices { wheels[i].reset() }
+    }
+
+    // Keep both the sampled distances and the existing vertex buffer.
+    // A thermal reset while hidden may have emptied all wheels.
+    func setFrozenHidden(_ hidden: Bool) {
+        entity.isEnabled = !hidden && wheels.contains { $0.count > 0 }
     }
 
     func step(_ racer: RacerState, dt: Double, forward: TMVector = .zero,
