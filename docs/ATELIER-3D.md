@@ -1782,6 +1782,12 @@ Le [document du garage](../web/index.html) écoute l’échec du module d’entr
 
 Le [test de démarrage](../web/scripts/qualify-startup.mjs) s’exécute avec les essais de résistance sur la version compilée. Il simule un logo manquant, une ou deux réponses 404 et un navigateur qui se signale hors ligne. Il vérifie le retour au même lien, la reprise au clavier ou au clic en français et en anglais, les huit portraits et une seule demande du moteur compressé. Les pannes ultérieures du moteur conservent leur traitement en jeu.
 
+### Garder la coupe en vue après une rotation
+
+Avec le texte à 200 %, deux changements de format entre deux images peuvent rendre à la liste sa taille initiale. Le navigateur ne signale alors aucun redimensionnement, même si la navigation au clavier ou à la manette a déplacé le focus pendant la transition. Chaque changement de focus dans la [liste des modes et coupes](../web/src/mode-menu.js) réactive l’observation de cette liste pour vérifier la position au prochain affichage.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
