@@ -1615,6 +1615,18 @@ La [galerie des équipages](../web/scripts/qualify-collection.mjs) rend le focus
 
 **Roulis sur Apple, y compris tvOS.** Dans les virages, la [caisse suspendue](../Sources/TurboMiette/VehicleMotion.swift) penchait toujours du même côté car la mesure du dérapage est positive dans les deux sens. Elle reprend maintenant le calcul du Web à partir de la vitesse et du changement de cap signé. Le roulis est limité à 0,095 radian et s’annule en vol, en chute ou avec la réduction des animations. Les roues conservent leurs appuis. Le [contrôle RealityKit](../scripts/check-art-pass.swift) compare des virages opposés à 30, 60 et 120 Hz, la pause, le saut de la cuisine et le retour sur la table. Sur Mac, le lancer avec `bash scripts/check-art-pass.sh`.
 
+## Tartines en cavale · le renard boulanger
+
+Depuis la grille en vue pilote, le lapin de la tasse regarde vers le [renard boulanger](../scripts/studio3d/pastry_fox.py). Son enseigne en relief occupe la portion libre du mur est, entre le basilic et le vaisselier. Il tient un croissant aux extrémités recourbées. La toque blanche porte un cœur de confiture. Le liseré doré reprend les couleurs de la pendule.
+
+Les [murs de la cuisine](../scripts/studio3d/kitchen_walls.py) gardent trois maillages, dont le torchon et le balancier avec leurs pivots. Les spirales de cannelle et les traits peints suivent la surface. Les moulures plaquées au mur perdent leur dos invisible. Le GLB et l’USDZ passent de 23 993 à 23 415 triangles. Le premier passe de 152 728 à 151 836 octets, le second de 729 966 à 739 451 octets. Sur les 23 vues Web des neuf parcours, la vue pilote de la cuisine dessine 574 triangles de moins à nombre d’appels constant. Les 22 autres captures sont identiques.
+
+Les [sondes du modèle livré](../web/scripts/check-scenery-motion.mjs) contrôlent le bord roulé, les yeux, le museau, le cœur, les pattes et le feuilletage. Pour inspecter la scène, lancer `STUDIO_WIDTH=1024 node scripts/studio3d/inspect.mjs cuisineDepart boulangerie petitBoulanger toqueBlanche croissantChaud`. Sur Apple, vérifier la lecture du croissant à distance et le relief des joues dans le premier virage, y compris sur téléviseur.
+
+**Appuis des bolides sur le Web.** Les [orientations](../web/src/vehicle-motion.js) du châssis et de son ombre sont mises à jour séparément quand elles sont visibles et changent. Le [test de contact](../web/scripts/test-contact.mjs) vérifie une variation de pente indépendante, le retour à l’écran et la reprise après une chute. Le gain de cadence sur appareil reste à mesurer.
+
+**Choix du mode et de la coupe.** Le [menu](../web/src/mode-menu.js) ramène le choix actif dans la zone visible si la grille se réorganise. Le [test de rotation](../web/scripts/qualify-mode-menu.mjs) garde le focus sur « Tours libres » puis « Coupe des flocons » en passant de 844 × 390 à 390 × 844 avec le texte agrandi à 200 %.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

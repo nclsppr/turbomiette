@@ -387,11 +387,36 @@ function checkKitchen(root,update) {
     const hit=ray.intersectObject(part,true)[0];
     return hit ? 3600-hit.point.x*1000 : 0;
   }
-  let draws=0;
-  root.traverse(n=>{if(n.isMesh)draws++;});
+  let draws=0,triangles=0;
+  root.traverse(n=>{
+    if(n.isMesh) {
+      draws++;
+      triangles+=n.geometry.index.count/3;
+    }
+  });
   assert.equal(draws,3,'wall material budget');
+  assert(triangles<=23993,'bakery sign exceeds the previous kitchen wall budget');
   root.updateMatrixWorld(true);
   checkSugarBee(body,'kitchen-walls.glb');
+  // Look at the fixed relief head-on. The outside probes leave a strip
+  // of bare plaster between the trim, the basil and the plate rack.
+  function relief(x,y,d,feature) {
+    const depth=front(body,869+y,-1428+x);
+    assert(Math.abs(depth-d)<.3,feature+' at '+x+','+y+' measured '+depth);
+  }
+  relief(0,184,112,'heart on the toque');
+  relief(0,330,94,'linen');
+  relief(2,-38,106,'nose');
+  relief(-22,-142,129,'butter');
+  for(const sign of [-1,1]) {
+    relief(sign*439,0,0,'wall clearance');
+    relief(sign*396,0,46,'gold rim');
+    relief(sign*402,0,44,'rolled edge');
+    relief(sign*93,20,95,'eye');
+    relief(sign*179,-178,136,'paw');
+    relief(sign*102,-211,114,'fold of pastry');
+    relief(sign*129,-302,103,'croissant tip');
+  }
   // Keep the original 185 mm markers and both hands clear of the apple.
   for(let i=0;i<12;i++) {
     const t=i*Math.PI/6;

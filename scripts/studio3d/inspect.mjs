@@ -560,6 +560,11 @@ const firViews = {
   polaris: {track:garden,eye:[23.4,11.77,-8.98],target:[21.2,10.24,-12.48],fov:33},
 };
 const clockViews = {
+  cuisineDepart: {track:'breakfast',walls:true,eye:[4.72,.39,-1.78],target:[28.8,3.6,-1.78],fov:39},
+  boulangerie: {track:'breakfast',walls:true,eye:[16.84,3,-4.28],target:[28.56,6.37,-10.76],fov:47},
+  petitBoulanger: {track:'breakfast',walls:true,eye:[19.14,7.56,-11.42],target:[28.5,7.18,-11.42],fov:48},
+  toqueBlanche: {track:'breakfast',walls:true,eye:[23.92,8.91,-10.56],target:[28.15,8.61,-11.42],fov:45},
+  croissantChaud: {track:'breakfast',walls:true,eye:[23.68,6.38,-12.39],target:[28.09,5.76,-11.42],fov:35},
   cuisineBuffet: {track:'breakfast',walls:true,eye:[9.9,0.45,-4.9],target:[28.6,3.7,0],fov:56},
   cuisineReveilBois: {track:'breakfast',walls:true,eye:[20,7,5.14],target:[28.7,7.2,5.8],fov:62},
   cuisinePommeRouge: {track:'breakfast',walls:true,eye:[21.48,8.8,4.92],target:[28.18,8.27,6.08],fov:49},

@@ -165,14 +165,14 @@
     "triangles": 23321
   },
   "kitchen-walls.glb": {
-    "web": "260f103029911acbb12bd4772ecccc07c54f2197ccca0d69e0ae814fa8a576c7",
-    "apple": "f3dfe4d4ed3488df554526052ec4d72ff48c555681d59024f85a741807834b51",
+    "web": "e489ef554bc980c8789293e2a90ce0fcace4eca587b0847c7806beed9cd868b1",
+    "apple": "c813c7e90f89324ca4ae77e2cd7428e621b0adb5ae534c4356a88f5a963d5c9c",
     "pivots": [
       "Body",
       "LivePendulum",
       "LiveTowel"
     ],
-    "triangles": 23993
+    "triangles": 23415
   },
   "lola.glb": {
     "web": "d0dda8101eaa792071bf767490e9f8892ccf81c52cdd8c3204ae0435384f3fae",
