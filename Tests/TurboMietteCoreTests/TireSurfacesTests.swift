@@ -2,6 +2,24 @@ import XCTest
 @testable import TurboMietteCore
 
 final class TireSurfacesTests: XCTestCase {
+    func testTireShadowSpreadsOnlyWithJumpAndReturnsToItsFootprint() {
+        let ground = TireContactAppearance()
+        XCTAssertEqual(ground.scale, SIMD3<Float>(0.72, 1, 0.52))
+        XCTAssertEqual(ground.opacity, 1)
+        // A paused apex and the descent must never compound the scale.
+        for height in [0.5, 1, 1, 0.5, 0] {
+            let contact = TireContactAppearance(jumpHeight: height)
+            let spread: Float = height == 1 ? 1.38 : height == 0 ? 1 : 1.19
+            XCTAssertEqual(contact.scale.x, ground.scale.x * spread, accuracy: 1e-6)
+            XCTAssertEqual(contact.scale.y, 1)
+            XCTAssertEqual(contact.scale.z, ground.scale.z * spread, accuracy: 1e-6)
+            XCTAssertEqual(contact.opacity, 1 - Float(height) * 0.83, accuracy: 1e-6)
+        }
+        let rescue = TireContactAppearance(rescueLift: 0.18)
+        XCTAssertEqual(rescue.scale, ground.scale)
+        XCTAssertEqual(rescue.opacity, 0.8506, accuracy: 1e-6)
+    }
+
     func testRearAxleCrossesEachSurfaceIndependently() {
         let tracks = BreakfastTrack.allCircuits + SeasonChampionship.current.stages.map(\.track)
         for track in tracks {

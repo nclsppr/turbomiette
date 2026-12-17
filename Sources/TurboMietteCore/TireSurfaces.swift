@@ -4,6 +4,20 @@ import WASILibc
 import Foundation
 #endif
 
+/// Visual size of the contact plane in world units. A jump spreads the
+/// shadow around the wheels. A rescue only fades it during the return.
+public struct TireContactAppearance: Sendable {
+    public let scale: SIMD3<Float>
+    public let opacity: Float
+
+    public init(jumpHeight: Double = 0, rescueLift: Double = 0) {
+        // Use the footprint at rest, independent of the last rendered pose.
+        let spread = 1 + Float(jumpHeight) * 0.38
+        scale = [0.72 * spread, 1, 0.52 * spread]
+        opacity = 1 - min(1, max(Float(jumpHeight), Float(rescueLift))) * 0.83
+    }
+}
+
 extension BreakfastTrack {
     /// Height at the displayed position. The physics surface was sampled
     /// before the last displacement and can still describe the previous tile.
