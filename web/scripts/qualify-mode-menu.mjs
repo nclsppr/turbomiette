@@ -250,6 +250,41 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.locator('#switch-tracks').press('Enter');
     assert.equal((await state()).mode,'sprint');
     assert.ok(await page.isChecked('#duel') && await page.isDisabled('#duel'));
+    // Rotating while Start has focus disables it. Both a mandatory duel
+    // and an optional one need a reachable way back to solo play.
+    for (const mode of ['sprint','promenadeCup']) {
+      const sprint=mode==='sprint';
+      if (!sprint) {
+        await chooseMode(page,mode);
+        await page.check('#duel');
+      }
+      const choice=sprint ? trigger : page.locator('#duel');
+      const before=await state();
+      await page.locator('#race-options summary').focus();
+      if (sprint) await pressPad(13);
+      else await page.keyboard.press('Tab');
+      assert.ok(await page.locator('#go:focus').count());
+      await page.setViewportSize({width:320,height:568});
+      await page.locator('#go:disabled').waitFor();
+      assert.ok(await choice.evaluate((el,pad)=>{
+        const box=el.getBoundingClientRect(), hint=document.querySelector('#duel-size').getBoundingClientRect();
+        return el===document.activeElement && el.matches(pad ? '.pad-focus' : ':focus-visible') &&
+          box.top>=7 && box.bottom<=hint.top && hint.height>0 && hint.bottom<=innerHeight;
+      },sprint),mode+' must keep the focus ring and size warning visible');
+      assert.equal(await choice.getAttribute('aria-describedby'),sprint ? 'mode-rule duel-size' : 'duel-size');
+      await page.setViewportSize({width:568,height:320});
+      await page.locator('#go:enabled').waitFor();
+      assert.ok(await choice.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return el===document.activeElement && box.top>=7 && box.bottom<=innerHeight-7;
+      }));
+      assert.equal(await choice.getAttribute('aria-describedby'),sprint ? 'mode-rule' : null);
+      assert.deepEqual(await state(),before);
+    }
+    await page.locator('#second-driver').focus();
+    await page.setViewportSize({width:320,height:568});
+    await page.locator('#go:disabled').waitFor();
+    assert.ok(await page.locator('#second-driver:focus').count(),'leave the second driver in focus');
     assert.deepEqual(errors,[]);
     console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}

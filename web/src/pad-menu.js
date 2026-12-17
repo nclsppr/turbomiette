@@ -43,7 +43,7 @@ const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
 // returning to its trigger move focus without pressing a direction.
-function markPadFocus(next) {
+export function markPadFocus(next) {
   if (!next.matches(padStops) || next.classList.contains('pad-focus')) return;
   next.classList.add('pad-focus');
   next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});

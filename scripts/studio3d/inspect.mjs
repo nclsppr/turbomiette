@@ -122,6 +122,11 @@ const views = {
   bosquetSquare: {track:'sandbox-square',eye:[7,.44,-4],target:[4.2,5,-25],fov:49},
   cerises: {track:'sandbox-square',eye:[13.5,3,-18.2],target:[19.2,7.5,-26.7],fov:44},
   printemps: {track:'sandbox-square',eye:[6,.51,-13.1],target:[-10,4.8,-13],fov:53},
+  moulinDuNord: {track:'sandbox-square',horizon:true,eye:[1.34,3.86,-18.28],target:[-2.13,2.92,-20.97],fov:39},
+  moulinDuSud: {track:'sandbox-square',horizon:true,eye:[24.3,3.15,-.86],target:[27.16,2.16,1.46],fov:39},
+  ventDuSquare: {track:'sandbox-square',horizon:true,eye:[3.76,.48,-15.32],target:[-2.13,2.54,-20.97],fov:48},
+  ventDuSeau: {track:'sandbox-square',horizon:true,eye:[20.91,.54,-3.94],target:[27.16,1.96,1.46],fov:43},
+  ailesDePapier: {track:'sandbox-square',horizon:true,eye:[-1.95,3.87,-17.38],target:[-2.13,2.94,-20.97],fov:43},
   clairiere: {track:'forest-picnic',eye:[19,1.1,-7],target:[18,6,-31],fov:46},
   ruban: {track:'forest-picnic', eye:[14.3,.43,-5.66], target:[14.4,1.32,-10.8], fov:37},
   eclatDuNoeud: {track:'forest-picnic',eye:[14.62,1.47,-8.31],target:[14.4,1.21,-9.39],fov:30},
@@ -730,7 +735,7 @@ function instrument(code,id) {
     .replace(draw,'return { T, renderer, ...current };');
 }
 
-async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,height,before,walls}) {
+async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,height,before,walls,horizon}) {
   const {createEngine} = await import('/src/engine.js');
   const {makeRaceRenderer} = await import('/src/scene.js');
   const engine = await createEngine(await fetch('/runtime/race.wasm'));
@@ -751,11 +756,12 @@ async function capture({driver,kit,track='breakfast',eye,target,fov,span,width,h
     }[track] ?? [];
     for (const name of required) if (!scene.getObjectByName(name)) throw new Error('Missing model '+name);
   }
-  // Show wall details normally hidden by the overhead cutaway.
-  if (walls && !before) {
+  // Show wall details or the outdoor panorama normally hidden from above.
+  if ((walls || horizon) && !before) {
     const enclosureName = {breakfast:'kitchen-walls', 'garage-workshop':'workshop-walls',
       'unicorn-bedroom':'bedroom-walls'}[track];
-    if (!scene.getObjectByName('CockpitEnclosure-'+enclosureName)) throw new Error('Missing '+enclosureName);
+    if (walls && !scene.getObjectByName('CockpitEnclosure-'+enclosureName)) throw new Error('Missing '+enclosureName);
+    if (horizon && !enclosures.length) throw new Error('Missing panorama for '+track);
     for (const enclosure of enclosures) enclosure.visible=true;
   }
   // The overhead HUD is independent of the car groups. Its depth-free

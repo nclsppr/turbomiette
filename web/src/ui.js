@@ -20,7 +20,7 @@ import {ControllerSeats, bindings, readControls} from './controls.js';
 import {preferences, raceSettings} from './race-settings.js';
 import {setupGrandPrix} from './grand-prix.js';
 import {decodeGrid} from './progress-book.js';
-import {createPadMenu, toolbarTarget} from './pad-menu.js';
+import {createPadMenu, markPadFocus, toolbarTarget} from './pad-menu.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
 const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
@@ -248,7 +248,10 @@ function syncPlayers() {
     (byId('controls-'+(i+1)).value === 'pad' ? padSummary(i)+' · Options ou Menu pour rejoindre au départ' : keys));
   byId('duel-help').textContent = instructions.join('\n');
   duelSize.hidden = !duel.checked || duelSpace.matches;
-  if (duelSize.hidden) duel.removeAttribute('aria-describedby');
+  // Quick Duel hides the checkbox. Describe its size limit on the mode
+  // button instead, alongside the rule that still applies in landscape.
+  modeTrigger.setAttribute('aria-describedby',sprint && !duelSize.hidden ? 'mode-rule duel-size' : 'mode-rule');
+  if (locked || duelSize.hidden) duel.removeAttribute('aria-describedby');
   else duel.setAttribute('aria-describedby',duelSize.id);
   if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
 }
@@ -849,19 +852,27 @@ function clearGrid() {
   byId('intro-art').replaceChildren();
   byId('intro-crew').replaceChildren();
 }
+function frameDuelChoice(control) {
+  control.scrollIntoView({block:'center'});
+  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+}
+function focusGarageStart(pad=false) {
+  // In portrait a two-player start is disabled. Keep the way out of
+  // the duel and the reason for the restriction together in view.
+  const go=byId('go');
+  const target=go.disabled ? (duel.disabled ? modeTrigger : duel) : go;
+  target.focus({preventScroll:true});
+  if (pad) markPadFocus(target);
+  if (target===go) go.scrollIntoView({block:'nearest'});
+  else frameDuelChoice(target);
+}
 function leave() {
   school.reset();
   racing=false; starting=false; paused=false;
   clearInput(); engine?.stop(); closePanel(); race.hidden=true; garage.hidden=false;
   updateDuel();
-  const go=byId('go');
-  go.textContent='Prendre le départ';
-  // Hiding the garage reset its scroll position. After rotating a duel
-  // into portrait, Start is disabled and cannot receive focus at all.
-  const target=go.disabled ? (duel.disabled ? modeTrigger : duel) : go;
-  target.focus({preventScroll:true});
-  target.scrollIntoView({block:'nearest'});
-  if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+  byId('go').textContent='Prendre le départ';
+  focusGarageStart();
 }
 function raceError(error) {
   if (racing) leave();
@@ -1055,7 +1066,17 @@ for (const id of ['controls-1','controls-2']) {
 }
 byId('difficulty').addEventListener('change',()=>campaign?.garage(config()));
 duelSpace.addEventListener('change',()=>{
-  if (!racing) { updateDuel(); return; }
+  if (!racing) {
+    // Disabling the focused Start button sends focus to the document.
+    // Capture the input method before blur removes the pad indicator.
+    const active=document.activeElement;
+    const pad=active.classList.contains('pad-focus');
+    updateDuel();
+    if (active===byId('go') && active.disabled) focusGarageStart(pad);
+    else if (duel.checked && active===(duel.disabled ? modeTrigger : duel) &&
+      (pad || active.matches(':focus-visible'))) frameDuelChoice(active);
+    return;
+  }
   if (!duel.checked) return;
   if (modalKind === 'pause') showPause();
   else if (!duelSpace.matches) pauseRace();

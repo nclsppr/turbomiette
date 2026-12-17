@@ -211,15 +211,15 @@
     "triangles": 17446
   },
   "park-edge.glb": {
-    "web": "6f03a680939ce958f66e8da4ff9716c25a3bd575d76ff7bb619c35a93e8e385d",
-    "apple": "e77006db6fcc62fe3ccc015070215fc943de29df87ae6bce5138c57b8099b00c",
+    "web": "577d5e30abb20bcbdfbc37c09e8cfe1509281a9c9f50e32d4b070719b616736a",
+    "apple": "515d45f769d05029b5b9d659c523da159f1091af47de675733ab6c76304a9986",
     "pivots": [
       "Body",
       "LiveBreezeB",
       "LivePinwheelA",
       "LivePinwheelB"
     ],
-    "triangles": 23494
+    "triangles": 23422
   },
   "park-grove.glb": {
     "web": "f4353ec9169cdeafee34dcb769e387bc217117f83127e2c802c2c49016bc1675",
