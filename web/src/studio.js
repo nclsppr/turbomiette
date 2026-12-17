@@ -2,6 +2,7 @@ import {gameAssetURL} from './asset-url.js';
 import {toolbarTarget} from './pad-menu.js';
 import {paintCar} from './replay-cars.js';
 import {duelColours} from './duel-colours.js';
+import {routePreview} from './route-preview.js';
 
 const byId=id=>document.getElementById(id);
 const element=(name,value,className)=>{
@@ -341,6 +342,33 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
 
+// Reuse the same image element when browsing. An unavailable illustration
+// must never substitute the classic circuit for a special in the same room.
+export function showCourseImage(image,course,{plan,source,onFallback}={}) {
+  image.onerror=null;
+  if (source?.startsWith('data:image/svg+xml')) {
+    image.src=source;
+    onFallback?.();
+    return;
+  }
+  if (plan) {
+    const preview=routePreview(course);
+    if (preview) {
+      image.src=preview;
+      return;
+    }
+  }
+  image.onerror=()=>{
+    if (!image.complete || image.naturalWidth) return;
+    image.onerror=null;
+    const fallback=routePreview(course);
+    if (!fallback) return;
+    image.src=fallback;
+    onFallback?.();
+  };
+  image.src=source || circuitArtwork(course.id);
+}
+
 export function previewCircuit(course,description) {
   byId('track-name').textContent = course.name;
   byId('track-place').textContent = course.subtitle;
@@ -348,7 +376,7 @@ export function previewCircuit(course,description) {
   if (course.title) byId('track-name').after(element('span',course.laps+' tours','stage-laps'));
   const image = byId('track-image');
   image.alt = description;
-  image.src = circuitArtwork(course.id);
+  showCourseImage(image,course);
 }
 
 export function achievements(p) {

@@ -12,7 +12,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -130,10 +130,7 @@ byId('hearts').addEventListener('click', event => {
   if (!note.hidden) note.scrollIntoView({block:'nearest'});
 });
 byId('enlarge-circuit').addEventListener('click', openEvent => {
-  const poster = byId('track-image');
   const map = new Image();
-  map.src = poster.src;
-  map.alt = poster.alt;
   const zoom = makeButton('', event => {
     const bounds = map.getBoundingClientRect();
     const body = byId('panel-body');
@@ -149,7 +146,6 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   }, 'map-zoom');
   zoom.setAttribute('aria-pressed','false');
   zoom.setAttribute('aria-label', 'Agrandir le circuit');
-  zoom.setAttribute('aria-description', map.alt);
   zoom.append(map);
   // Browsing never writes the garage selection, even on a locked cup itinerary.
   const route = courses;
@@ -157,7 +153,51 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
   // A tap or accessibility action may activate the button without giving it focus.
   focusTrigger = openEvent.currentTarget;
-  if (index < 0 || route.length < 2) return;
+  if (index < 0) {
+    map.src=byId('track-image').src;
+    map.alt=byId('track-image').alt;
+    zoom.setAttribute('aria-description',map.alt);
+    return;
+  }
+
+  // Keep the chosen view while browsing. A missing poster only forces the
+  // route for that course, with no effect on the next one or the start.
+  const picks = byId('tracks').children;
+  let showPlan=false;
+  const view=makeButton('',()=>{
+    showPlan=!showPlan;
+    drawMap();
+  },'map-view');
+  view.setAttribute('aria-label',tr('Mini-carte'));
+  view.title=tr('Mini-carte');
+  view.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>';
+  const label=document.createElement('span');
+  label.textContent=view.title;
+  view.append(label);
+  function drawMap() {
+    const course=route[index];
+    const source=picks[index].querySelector('img').src;
+    view.disabled=false;
+    view.setAttribute('aria-pressed',String(showPlan));
+    zoom.setAttribute('aria-pressed','false');
+    map.alt=tr(courseDescription(course));
+    zoom.setAttribute('aria-description',map.alt);
+    showCourseImage(map,course,{
+      plan:showPlan,source,
+      onFallback:()=>{
+        view.setAttribute('aria-pressed','true');
+        view.disabled=true;
+      }
+    });
+    byId('panel-body').scrollTo(0,0);
+  }
+  const actions = byId('panel-actions');
+  const close = actions.firstElementChild;
+  if (route.length<2) {
+    actions.prepend(view);
+    drawMap();
+    return;
+  }
 
   const caption = document.createElement('span');
   caption.setAttribute('aria-live','polite');
@@ -165,7 +205,6 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   byId('panel-title').replaceChildren(caption);
   // The thumbnails own the route, its lock and the distinct storage keys
   // for classic and special courses. Only an explicit choice activates one.
-  const picks = byId('tracks').children;
   const choose = picks[index].disabled ? null : makeButton('Choisir', () => {
     picks[index].click();
     closePanel();
@@ -177,11 +216,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
     caption.replaceChildren(position, tr(course.name));
     choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
-    zoom.setAttribute('aria-pressed','false');
-    map.src = circuitArtwork(course.id);
-    map.alt = tr(catalog.artworkDescriptions[course.id]);
-    zoom.setAttribute('aria-description', map.alt);
-    byId('panel-body').scrollTo(0,0);
+    drawMap();
   }
   function arrow(symbol, label, step) {
     const button = makeButton(symbol, () => preview(step), 'map-step');
@@ -189,12 +224,10 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     button.title = tr(label);
     return button;
   }
-  const actions = byId('panel-actions');
-  const close = actions.firstElementChild;
   close.textContent = '×';
   close.setAttribute('aria-label',tr('Fermer'));
   close.title = tr('Fermer');
-  actions.prepend(arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
+  actions.prepend(view,arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
   if (choose) close.before(choose);
   preview(0);
 });
@@ -264,11 +297,14 @@ function updateDuel() {
   syncPlayers();
   campaign?.garage(config());
 }
+function courseDescription(course) {
+  return course.sprintLeg ? 'Arrivée à la porte 1' : catalog.artworkDescriptions[course.id];
+}
 function chooseTrack(id) {
   const course = courses.find(c => c.trackID === id);
   if (!course) return;
   trackID = id;
-  previewCircuit(course, catalog.artworkDescriptions[course.id]);
+  previewCircuit(course, courseDescription(course));
   byId('enlarge-circuit').setAttribute('aria-description',course.name);
   for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
   restoreChoice(byId('tracks'));
@@ -415,6 +451,7 @@ function changeMode(preferredTrack) {
   courses = seasonal ? catalog.season.stages.map(stage => ({
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
+  if (sprint) courses[0].sprintLeg=catalog.minimapLegs.breakfast[0];
   byId('tracks').hidden = sprint;
   byId('tracks').replaceChildren(...courses.map((course,index) => {
     const b = makeButton('', () => {
@@ -425,10 +462,10 @@ function changeMode(preferredTrack) {
     b.disabled = fixed;
     b.dataset.id = course.trackID;
     b.dataset.course = course.id;
-    b.setAttribute('aria-description', catalog.artworkDescriptions[course.id]);
+    b.setAttribute('aria-description', courseDescription(course));
     const image = new Image();
     image.alt = '';
-    image.src = circuitArtwork(course.id);
+    showCourseImage(image,course);
     const label = document.createElement('span');
     if (itinerary) label.dataset.order = index+1;
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
@@ -586,7 +623,8 @@ function finish(s) {
   if (trial) {
     content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
   } else {
-    const circuit = s.seasonTrack?.title ?? catalog.tracks.find(track => track.id === s.track).name;
+    const course = s.seasonTrack ?? catalog.tracks.find(track => track.id === s.track);
+    const circuit = course.title ?? course.name;
     const heading = document.createElement('h3');
     heading.textContent = circuit;
     const leader=s.results.find(result=>result.rank===1 && !result.isDNF);
@@ -595,8 +633,11 @@ function finish(s) {
       const photo=document.createElement('img');
       photo.alt='';
       // A clean sweep already has its crew in the trophy banner.
-      photo.src=round?.champion===winner ? circuitArtwork(s.seasonStatus?.stageID ?? s.track) : crewArtwork(winner.driverID);
-      photo.onerror=()=>photo.remove();
+      if (round?.champion===winner) showCourseImage(photo,course);
+      else {
+        photo.onerror=()=>photo.remove();
+        photo.src=crewArtwork(winner.driverID);
+      }
       heading.className='victory-lane';
       heading.append(photo);
     }
@@ -842,9 +883,11 @@ function showGrid(state) {
   const poster = card?.querySelector('img');
   // Only reuse illustrations already requested by the garage. A missing
   // poster must not slow down the start or leave the previous round on view.
-  if (poster && (!poster.complete || poster.naturalWidth)) {
-    const image = poster.cloneNode();
-    image.onerror = () => image.remove();
+  if (poster) {
+    const image = new Image();
+    image.alt='';
+    const layout=courses.find(c=>c.id===course.id) ?? course;
+    showCourseImage(image,layout,{source:poster.src});
     byId('intro-art').replaceChildren(image);
   }
   const round = cupRound(catalog,state);
