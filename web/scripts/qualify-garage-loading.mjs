@@ -20,7 +20,15 @@ try {
   try {
     await page.goto(site, {waitUntil:'domcontentloaded'});
     await requested;
+    // Seat rules are known before the list of drivers. A solo event must
+    // drop the optional second seat, even when chosen during the download.
+    await page.check('#duel');
+    assert.ok(await page.isVisible('#track-duel'));
+    assert.ok(await page.isDisabled('#view'));
     await chooseMode(page,'timeTrial');
+    assert.ok(await page.isDisabled('#duel') && !await page.isChecked('#duel'));
+    assert.ok(await page.isHidden('#duel-option') && await page.isHidden('#track-duel'));
+    assert.ok(await page.isEnabled('#view'));
     assert.ok(await page.locator('#ghost-option').isVisible());
     await page.click('#switch-tracks');
     assert.equal(await readMode(page), 'special');
@@ -32,7 +40,14 @@ try {
     assert.equal(await page.locator('#panel[open]').count(), 0);
     await page.click('#switch-tracks');
     assert.equal(await readMode(page), 'timeTrial');
+    await chooseMode(page,'sprint');
+    assert.ok(await page.isDisabled('#duel') && await page.isChecked('#duel'));
+    assert.ok(await page.isVisible('#track-duel') && await page.isHidden('#duel-setup'));
+    assert.ok(await page.isDisabled('#view'));
     await chooseMode(page,'promenadeCup');
+    assert.ok(await page.isEnabled('#duel') && !await page.isChecked('#duel'));
+    await page.click('#race-options summary');
+    assert.ok(await page.isHidden('#online-board'), 'No standings for the loading poster');
     assert.ok(await page.locator('#ghost-option').isHidden());
     assert.ok(await page.locator('#go').isDisabled());
     await page.click('#mode');
@@ -47,12 +62,21 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Prendre le départ'}).waitFor();
   assert.equal(await readMode(page), 'promenadeCup');
+  assert.ok(!await page.isChecked('#duel'));
+  assert.ok(await page.isVisible('#online-board'));
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
   assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
+  await page.route('**/api/leaderboard?*', route => route.fulfill({json:{
+    track:'sandbox-square',difficulty:'picnic',rules:3,entries:[],updatedAt:0
+  }}));
+  await page.click('#online-board');
+  await page.getByText('Le premier chrono reste à établir.').waitFor();
+  assert.match(await page.textContent('#panel-title'), /Pelle Position/);
+  await page.keyboard.press('Escape');
   await page.click('#enlarge-circuit');
   assert.match(await page.textContent('#panel-title'), /Pelle Position/);
   assert.equal(await page.locator('.map-step').count(), 2);
   await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
-  console.log('Delayed catalog: specials shortcut, selected cup and first course retained.');
+  console.log('Delayed catalog: duel rules, specials shortcut, selected cup and standings passed.');
 } finally { await browser.close(); }

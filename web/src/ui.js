@@ -231,14 +231,14 @@ function syncPlayers() {
   if (locked) duel.checked = sprint;
   byId('duel-option').hidden = locked;
   duel.disabled = locked;
-  byId('duel-setup').hidden = !duel.checked;
+  byId('duel-setup').hidden = !duel.checked || !catalog;
   // The shortcut keeps focus and now names the way back. The live
   // caption describes the actual course and the restored second seat.
   byId('track-duel').hidden = !duel.checked;
   byId('view').disabled = duel.checked;
   if (duel.checked) byId('view').value = 'overhead';
   else byId('view').value = pref('view','overhead') === 'cockpit' ? 'cockpit' : 'overhead';
-  if (duel.checked && secondDriver.value) {
+  if (duel.checked && catalog && secondDriver.value) {
     const driver=catalog.drivers.find(d=>d.id===secondDriver.value);
     previewDriver(driver,2);
   }
@@ -397,11 +397,13 @@ function changeMode(preferredTrack) {
   const anchor = mode==='sprint' ? byId('tracks') : modeTrigger.parentElement;
   anchor.after(rule);
   byId('ghost-option').hidden = mode !== 'timeTrial';
-  // The garage is interactive while the engine and its catalog are downloading.
-  // populate() reapplies the latest selection when the track buttons exist.
+  // Seat rules apply immediately. The driver list and standings must wait
+  // for the catalog, since the loading poster can show another circuit.
+  syncPlayers();
+  const sprint = mode==='sprint';
+  byId('online-board').hidden = !catalog || seasonal || sprint;
   if (!catalog) return;
   const itinerary = catalog.cups[mode];
-  const sprint = mode==='sprint';
   const fixed = !!itinerary || mode === 'season' || sprint;
   const key = mode === 'special' ? 'special-track' : 'track';
   const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
@@ -409,7 +411,6 @@ function changeMode(preferredTrack) {
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
   byId('tracks').hidden = sprint;
-  byId('online-board').hidden = seasonal || sprint;
   byId('tracks').replaceChildren(...courses.map(course => {
     const b = makeButton('', () => {
       clearStageLink();
@@ -433,7 +434,6 @@ function changeMode(preferredTrack) {
   }));
   const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
   const selected = !fixed && courses.find(c => c.trackID === remembered);
-  syncPlayers();
   previewDriver(catalog.drivers.find(d=>d.id===driverID));
   chooseTrack((selected || courses[0]).trackID);
 }
