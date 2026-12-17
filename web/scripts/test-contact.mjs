@@ -69,6 +69,44 @@ const required={
 // Check both transforms against the real ramps, away from transitions.
 const car={pose:new Group(),contact:new Group()};
 const up=new Vector3(0,1,0);
+// At a crest the shadow can change alone. The chassis may also be
+// outside the view while the edge of its contact patch is still visible.
+{
+  const pose=new Group(), contact=new Group(), pair={pose,contact};
+  const p={heading:.6,bank:-.08,chassisBank:.02,contactPitch:.1,pitch:.04,rescueRoll:0};
+  const writes=[0,0];
+  for(const [i,node] of [pose,contact].entries()) {
+    const set=node.quaternion.setFromEuler;
+    node.quaternion.setFromEuler=function(...args){writes[i]++;return set.apply(this,args);};
+  }
+  const draw=(body,floor)=>{
+    writes.fill(0);
+    alignVehicle(pair,p);
+    assert.deepEqual(writes,[body,floor]);
+    const ref=new Group();
+    ref.rotation.set(p.chassisBank,p.heading,p.pitch+p.rescueRoll,'YZX');
+    if(pose.visible)assert(pose.quaternion.equals(ref.quaternion));
+    ref.rotation.set(p.bank-Math.PI/2,p.heading,p.contactPitch,'YZX');
+    if(contact.visible)assert(contact.quaternion.equals(ref.quaternion));
+  };
+  draw(1,1);
+  draw(0,0);
+  p.contactPitch=.18;
+  draw(0,1);
+  p.chassisBank=-.11;
+  draw(1,0);
+  pose.visible=false;
+  p.heading=-2;
+  draw(0,1);
+  contact.visible=false;
+  p.heading=2;
+  draw(0,0);
+  pose.visible=true;
+  p.rescueRoll=.2;
+  draw(1,0);
+  contact.visible=true;
+  draw(0,1);
+}
 function checkPlanes(track,racers) {
   let onSlope=false;
   for(const p of racers) {
