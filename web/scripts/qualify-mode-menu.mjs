@@ -99,9 +99,25 @@ async function checkDuelPaint(page,url,catalog) {
       await page.keyboard.press('ArrowDown');
       assert.equal(await dialog.locator('.paint-chip:focus').getAttribute('aria-label'),'Mint');
     }
+    // A restored colour in the third row must stay inside the scrollable
+    // dialog, including the focus outline, on a short portrait screen.
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await close();
+    for (const [width,height] of [[375,500],[510,420]]) {
+      await page.setViewportSize({width,height});
+      await open();
+      await actions.click();
+      assert.ok(await dialog.evaluate(panel=>{
+        const selected=panel.querySelector('.paint-chip:last-child[aria-pressed=true]:focus');
+        if (!selected) return false;
+        const chip=selected.getBoundingClientRect(), bounds=panel.getBoundingClientRect();
+        return chip.top>=bounds.top+4 && chip.bottom<=bounds.bottom-4;
+      }),'keep the restored colour in view at '+width+'×'+height);
+      await close();
+    }
     await page.emulateMedia({forcedColors:null,colorScheme:null});
-  }
-  await close();
+  } else await close();
 }
 
 // Run in a fresh browser context so the language, two seats and stored cup

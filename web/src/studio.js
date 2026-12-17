@@ -459,7 +459,9 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     tray.append(swatch);
   }
   showChoice();
-  tray.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  const current=tray.querySelector('[aria-pressed=true]');
+  current.focus({preventScroll:true});
+  current.scrollIntoView({block:'nearest',inline:'nearest'});
   // The gamepad confirms the current tab stop. A focused colour need not
   // be the one already on the car.
   tray.addEventListener('focusin',event=>{
