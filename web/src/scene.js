@@ -479,7 +479,7 @@ export async function makeRaceRenderer(canvas) {
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
     current.surround?.(c,overview);
-    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers);
+    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,current.cullCars ? clip : null);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
     if (state.phase === 'roundOver' && current.nextTrack) {

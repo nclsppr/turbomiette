@@ -155,16 +155,19 @@ function makeWeather(track,winter) {
   const depth=[4.5,9,13.5,17.4];
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
   let lastView=null, lastLimit=0, sampled=-1, fading=false;
-  return (time,eye,low,camera,racers)=>{
+  return (time,eye,low,camera,racers,carClip)=>{
     if(!time) { field.visible=false; sampled=-1; return; }
     // A shadow pass must not replace the camera's visible prefix.
     const cull=camera && !track.matrixWorldNeedsUpdate && !track.parent?.matrixWorldNeedsUpdate;
     const limit=low ? capacity/2 : capacity;
     const clearCars=!eye && camera?.isOrthographicCamera && racers;
-    if(cull || clearCars)camera.updateWorldMatrix(false,false);
+    // When the cars were culled this frame, both the camera transform and
+    // its world-to-clip matrix are current. The field still uses local space.
+    if(!carClip && (cull || clearCars))camera.updateWorldMatrix(false,false);
     if(cull) {
       const clip=lastView===viewA ? viewB : viewA;
-      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
+      if(carClip)clip.multiplyMatrices(carClip,track.matrixWorld);
+      else clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
       if(time===sampled && limit===lastLimit && lastView && clip.equals(lastView))return;
       lastView=clip;
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
@@ -309,7 +312,7 @@ export function sceneryMotion(track,id,initialLow) {
   const winter=id==='christmas-garden';
   const weather=winter || id==='forest-picnic' ? makeWeather(track,winter) : null;
   let time=0,resting=true;
-  return (dt,reduced,low=initialLow,eye,camera,racers)=>{
+  return (dt,reduced,low=initialLow,eye,camera,racers,carClip)=>{
     if(reduced) {
       if(!resting) {
         for(const node of joints)node.quaternion.identity();
@@ -321,7 +324,7 @@ export function sceneryMotion(track,id,initialLow) {
       return;
     }
     // Resize and camera switches can reveal new particles while time is frozen.
-    if(dt===0 && !resting && camera) weather?.(time,eye,low,camera,racers);
+    if(dt===0 && !resting && camera) weather?.(time,eye,low,camera,racers,carClip);
     if(!Number.isFinite(dt) || dt<=0)return;
     resting=false;
     time+=Math.min(.1,dt);
@@ -330,6 +333,6 @@ export function sceneryMotion(track,id,initialLow) {
     for(const node of joints)animate(node,time,a,b);
     const pulse=.14*cos(1.95*time);
     for(const lamp of bulbs)lamp.material.emissiveIntensity=lamp.base*(.86+lamp.sign*pulse);
-    weather?.(time,eye,low,camera,racers);
+    weather?.(time,eye,low,camera,racers,carClip);
   };
 }
