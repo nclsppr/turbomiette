@@ -1864,6 +1864,14 @@ Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les forme
 
 Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
 
+## Peintures du garage et de l’atelier Web
+
+En duel, le liseré cyan ou jaune et le titre du nuancier indiquent qui repeint son bolide. La teinte suit le profil même si les deux joueurs ont choisi Malia et Pampy. La pastille du bouton 3D et sa description reprennent la peinture personnalisée. La finition « Série » rétablit la couleur du constructeur.
+
+Les boutons de l’atelier réutilisent les [huit miniatures du ralenti](../web/src/replay-cars.js). Si la vue 3D échoue, le nuancier montre la miniature dans la couleur choisie sans charger de deuxième modèle. En mode de contraste élevé, les noms des peintures remplacent les pastilles du nuancier.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) coupe le chargement des modèles pour vérifier le rendu des teintes Framboise et Menthe, inverse les profils, rétablit la finition de série au clavier et vérifie les modes invité et solo. Chromium vérifie aussi les couleurs système claires et sombres.
+
 ## Repères de course et d’arrivée sur le Web
 
 Une tasse pour le café, une goutte pour l’huile, un flocon pour la glace et une fraise pour la confiture apparaissent sous la flèche de direction. La pause reprend la même forme avec le nom de la matière. Le [guide de course](../web/src/gate-cue.js) actualise le pictogramme même quand « Ça glisse » reste à l’écran. Les [essais du duel](../web/scripts/qualify-duel.mjs) vérifient les quatre formes, le contraste et la stabilité de la flèche. Le [test des commandes](../web/scripts/qualify-input.mjs) contrôle aussi les couleurs système.
