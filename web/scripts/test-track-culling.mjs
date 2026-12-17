@@ -819,6 +819,51 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
 assert(submitted>0 && submitted<candidates/2);
 console.log('Two winter tracks, portrait and landscape, complete and packed snow matched,',candidates,'->',submitted,'flakes,',submitted*16,'pose bytes');
 
+// Cut between a distant view containing all weather, a thin depth slice
+// and a view where only the side planes can reject particles. Reuse the
+// paused positions so a stale plane index would change the packed result.
+for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
+  const root=new T.Group(), step=sceneryMotion(root,id,false);
+  root.updateMatrixWorld(true);
+  const [field]=root.children;
+  const camera=new T.OrthographicCamera(-60,60,40,-40,.1,120);
+  camera.position.set(0,0,40);
+  const distance=T.Plane.prototype.distanceToPoint;
+  let checks=0;
+  try {
+    T.Plane.prototype.distanceToPoint=function(point) {
+      checks++;
+      return distance.call(this,point);
+    };
+    step(.1,false,false,null,camera);
+    assert.equal(field.count,budget);
+    assert(checks<=4*budget+2,'no per-particle near/far checks when the entire field fits');
+  } finally {
+    T.Plane.prototype.distanceToPoint=distance;
+  }
+  function depthSlice(near,far) {
+    camera.near=near;
+    camera.far=far;
+    camera.updateProjectionMatrix();
+    step(0,false,false,null,camera);
+    return field.count;
+  }
+  const nearCut=depthSlice(45,120), farCut=depthSlice(.1,53);
+  assert(nearCut<budget && farCut<budget && nearCut+farCut>budget);
+  assert.equal(depthSlice(45,53),nearCut+farCut-budget,'both cuts apply to '+id);
+  camera.near=.1;
+  camera.far=120;
+  camera.right=-5;
+  camera.rotation.z=.001; // Bypass the axis-aligned column shortcut.
+  camera.updateProjectionMatrix();
+  step(0,false,false,null,camera);
+  assert.equal(field.count,0,'formerly depth-clipped particles still need the right plane');
+  camera.right=60;
+  camera.updateProjectionMatrix();
+  step(0,false,false,null,camera);
+  assert.equal(field.count,budget);
+}
+
 // All particles fall below this slit. The next frame should need just
 // that plane. Cut to an empty view on the left, then to the whole field
 // while paused: the hint must never stand in for testing the current view.
