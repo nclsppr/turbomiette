@@ -44,11 +44,26 @@ try {
       delete guide.dataset.action;
       delete guide.dataset.gate;
       guide.style.removeProperty('--enamel');
-      return {lamps,gauges,arrow,flag,text:getComputedStyle(guide).color};
+      const sprint=[...document.querySelectorAll('.player-hud .gate-text')].map(label=>{
+        label.dataset.sprint='true';
+        const damier=getComputedStyle(label,'::after').backgroundImage;
+        label.dataset.grip='Glace';
+        const warning=getComputedStyle(label,'::after').content;
+        delete label.dataset.grip;
+        delete label.dataset.sprint;
+        return {damier,warning};
+      });
+      return {lamps,gauges,arrow,flag,sprint,text:getComputedStyle(guide).color};
     });
     assert.equal(new Set(cues.lamps).size,3,'three distinct lamp patterns in '+colorScheme);
     assert.equal(cues.arrow,cues.text,'guide uses the system text colour');
     assert.notEqual(cues.flag,'none','chequered finish marker');
+    assert.equal(cues.sprint.length,2);
+    for (const {damier,warning} of cues.sprint) {
+      assert.match(damier,/conic-gradient/,'sprint flag in '+colorScheme);
+      assert.equal(new Set(damier.match(/rgb\([^)]+\)/g)).size,2,'two system inks');
+      assert.match(warning,/Glace/,'grip warning takes priority');
+    }
     assert.equal(cues.gauges.length,2);
     for (const {rail,fill,threshold,edge} of cues.gauges) {
       assert.notEqual(fill,rail,'visible turbo charge in '+colorScheme);

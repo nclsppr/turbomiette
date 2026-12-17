@@ -428,7 +428,8 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   #race .boost-track { forced-color-adjust:none; background:Canvas; outline:1px solid CanvasText; }
   #race .boost-track > span { background:CanvasText; }
   #race .boost-track::after { background:CanvasText; box-shadow:0 0 0 1px Canvas; }
-  #race :is(.lap-badge[data-final=true],.finish-watch,#cockpit-guide[data-gate="0"] b) {
+  #race :is(.lap-badge[data-final=true],.finish-watch,#cockpit-guide[data-gate="0"] b),
+  #race .gate-text[data-sprint]:not([data-grip])::after {
     forced-color-adjust:none; --paper:Canvas; --ink:CanvasText;
     color:CanvasText; background-color:Canvas; box-shadow:none;
   }

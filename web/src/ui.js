@@ -747,6 +747,15 @@ options.addEventListener('keydown',event=>{
   if (event.key==='Escape' && !event.defaultPrevented && !event.isComposing &&
       !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) closeOptions();
 });
+function closeReplay() {
+  const replay=document.activeElement.closest('details.gp-replay[open]');
+  if (!replay) return false;
+  replay.open=false;
+  const title=replay.querySelector('summary');
+  title.focus({preventScroll:true});
+  title.scrollIntoView({block:'nearest'});
+  return true;
+}
 function back(root) {
   if (root===panel && modalKind==='cups') return picker.back();
   if (root === garage) return closeOptions();
@@ -755,7 +764,7 @@ function back(root) {
     return document.activeElement.click();
   if (root !== panel) root.close();
   else if (modalKind === 'pause') resume();
-  else if (modalKind === 'results') leave();
+  else if (modalKind === 'results') { if (!closeReplay()) leave(); }
   else closePanel();
 }
 function pollPad() {
@@ -1010,7 +1019,13 @@ for (const [action,b] of driveButtons) {
     holdInput(b,action);
   });
 }
-panel.addEventListener('cancel',e=>{e.preventDefault(); if(modalKind==='cups')picker.back();else if(modalKind==='pause')resume();else if(modalKind!=='results')closePanel();});
+panel.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if (modalKind==='cups') picker.back();
+  else if (modalKind==='pause') resume();
+  else if (modalKind==='results') closeReplay();
+  else closePanel();
+});
 byId('pause').onclick=pauseRace;
 byId('camera').onclick=event=>{
   flipCamera();

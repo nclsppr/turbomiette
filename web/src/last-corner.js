@@ -3,6 +3,7 @@ import {driverFinish} from './race-finish.js';
 import {duelColours} from './duel-colours.js';
 import {tr} from './i18n.js';
 import {crewArtwork} from './studio.js';
+import {markPadFocus} from './pad-menu.js';
 
 const hidden=car=>car.eliminated || car.falling || car.recovery>0;
 
@@ -60,7 +61,7 @@ export function lastCorner() {
     const seats=(state.duel?[0,1]:[0]).filter(i=>clip(i).length>=3 && clip(i).some(f=>!f.cars[i].hidden));
     if (!seats.length) return null;
     const box=document.createElement('details'),title=document.createElement('summary'),canvas=document.createElement('canvas');
-    box.className='gp-clip';
+    box.className='gp-clip gp-replay';
     const language=document.documentElement?.lang;
     title.textContent=state.duel ? (language==='en'?'Replay the duel':'Revoir le duel') : 'Revoir mon arrivée';
     canvas.width=700;canvas.height=352;
@@ -105,7 +106,9 @@ export function lastCorner() {
     function select(seat) {
       history=clip(seat);
       last=history.length-1;
+      const toys=view?.toys;
       view=finishView(history,state,catalog,seat);
+      view.toys=toys;
       seek.max=String(last);
       const label=tr('Position dans l’extrait',language);
       if (state.duel) {
@@ -161,9 +164,18 @@ export function lastCorner() {
       if (!box.open) return;
       if (reduced()) draw(last);
       else { draw(0); play(); }
-      if (state.duel) {
-        const viewer=canvas.parentElement;
-        const target=viewer.offsetHeight<=box.parentElement.clientHeight ? viewer : canvas;
+      // A short podium can scroll the summary out of sight. Follow the
+      // selected seat (or the solo slider) without stealing a later Tab.
+      const control=buttons[view.focus] ?? seek;
+      const enter=document.activeElement===title;
+      if (enter) {
+        const pad=title.classList.contains('pad-focus');
+        control.focus({preventScroll:true});
+        if (pad) markPadFocus(control);
+      }
+      if (enter || state.duel) {
+        const viewer=state.duel ? canvas.parentElement : box;
+        const target=viewer.offsetHeight<=box.parentElement.clientHeight ? viewer : enter ? control : canvas;
         target.scrollIntoView({block:'nearest'});
       }
     };

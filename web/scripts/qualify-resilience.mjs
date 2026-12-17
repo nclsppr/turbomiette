@@ -256,6 +256,7 @@ try {
     const range=document.querySelector('.gp-transport input');
     return range?.hasAttribute('aria-valuetext') && range.valueAsNumber===Number(range.max);
   });
+  assert.ok(await seek.evaluate(el=>el===document.activeElement));
   const playback=page.locator('.gp-transport button');
   assert.ok(await playback.isHidden());
   await seek.press('Home');
@@ -265,7 +266,10 @@ try {
   assert.ok(await seek.getAttribute('aria-valuetext'));
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);
-  await summary.click();
+  await page.keyboard.press('Escape');
+  await seek.waitFor({state:'hidden'});
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  assert.ok(await advance.isVisible());
   await page.emulateMedia({reducedMotion:'no-preference'});
   await summary.click();
   await page.locator('.gp-transport').getByRole('button',{name:'Pause',exact:true}).waitFor();

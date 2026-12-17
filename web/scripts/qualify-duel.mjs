@@ -476,8 +476,12 @@ try {
   await page.locator('#sound').uncheck();
   await page.locator('#duel').check();
   await page.locator('#second-driver').selectOption('papi');
-  for (const seat of [1,2]) await page.locator('#controls-'+seat).selectOption('local');
+  // Only a pad assigned during the race may operate the podium.
+  await page.locator('#controls-1').selectOption('pad');
+  await page.locator('#controls-2').selectOption('local');
   await page.locator('#go').click();
+  await page.locator('#panel[open][data-kind=pause]').waitFor();
+  await menu(0);
   const podium=page.locator('#panel[open] .race-podium');
   await podium.waitFor({timeout:240000});
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'duel-gap');
@@ -524,9 +528,12 @@ try {
   }));
   // Both players can inspect their own finish even in reduced motion.
   // A change of viewpoint updates the same canvas and accessible slider.
-  await page.getByText('Replay the duel',{exact:true}).click();
+  const summary=page.getByText('Replay the duel',{exact:true});
   const replay=page.locator('.gp-viewer'), seats=replay.locator('.gp-seats button');
+  await summary.press('Enter');
+  await replay.locator('.gp-seats [aria-pressed=true]:focus').waitFor();
   assert.equal(await seats.count(),2);
+  assert.ok(await insidePause(seats.first()),'selected driver in view at double text size');
   await seats.nth(1).press('Enter');
   assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');
   assert.ok(await replay.evaluate(el=>el.parentElement.parentElement.scrollWidth<=
@@ -551,6 +558,25 @@ try {
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }
   await snapshot('duel-replay');
+  // Back belongs to the open replay first. Reopening should restore the
+  // second seat without sending either player back to the garage.
+  await page.keyboard.press('Escape');
+  await replay.waitFor({state:'hidden'});
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  assert.ok(await insidePause(summary));
+  await menu(0,0);
+  await replay.locator('.gp-seats .pad-focus:focus').waitFor();
+  assert.ok(await seats.nth(1).evaluate(el=>el===document.activeElement));
+  await menu(0,13);
+  const range=replay.locator('input:focus');
+  const end=Number(await range.inputValue());
+  await menu(0,14);
+  assert.equal(Number(await range.inputValue()),end-1);
+  await menu(0,1);
+  assert.ok(await replay.isHidden());
+  assert.ok(await summary.evaluate(el=>el.matches('.pad-focus:focus')));
+  assert.ok(await insidePause(summary));
+  assert.ok(await podium.isVisible());
   assert.deepEqual(errors,[]);
   console.log('Duel · four finishers, local gap, keyboard focus and scrollable standings passed');
 } catch (error) {
