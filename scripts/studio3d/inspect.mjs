@@ -26,6 +26,11 @@ const folder = (process.env.TM_STUDIO_BUILD || '/tmp/tm3d')+'/views/'+(before?'b
 const room = 'unicorn-bedroom', garden = 'christmas-garden';
 // Eye and target use the same metre / game unit conversion as scene.js. A span selects orthographic.
 const views = {
+  pistePolaire: {track:garden,eye:[23.1,.47,-12.2],target:[25,1,3.56],fov:45},
+  lanterneDuSud: {track:garden,eye:[22.91,1.29,-3.52],target:[19.68,1.8,3.78],fov:37},
+  lugeRouge: {track:garden,eye:[23.07,2.95,-.88],target:[19.68,2.16,3.79],fov:45},
+  petitManchot: {track:garden,eye:[20.81,2.98,.89],target:[19.64,2.79,3.76],fov:41},
+  patinsEnBois: {track:garden,eye:[16.45,1.63,1.1],target:[19.68,1.19,3.7],fov:30},
   porteDesReves: {track:room,walls:true,eye:[19.2,11.8,-5.2],target:[27.04,11.8,-5.84],fov:46},
   nuitDePampy: {track:room,walls:true,eye:[22.37,11.67,-4.48],target:[27,11.92,-5.84],fov:53},
   arcEnCiel: {track:room,walls:true,eye:[15.7,7.45,-17.2],target:[27.2,7.45,-17.2],fov:50},

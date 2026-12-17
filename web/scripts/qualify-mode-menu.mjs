@@ -207,6 +207,24 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await card('season').tap();
     await garage();
     assert.deepEqual(await state(),{mode:'season',saved:'season',duel:false,courses:routes.season});
+    // At 200% text, landscape can push the course strip below the fold.
+    // Follow the pending choice, leaving the confirmed start unchanged.
+    const tracks=page.locator('#tracks button');
+    for (const mode of ['championship','special']) {
+      await page.setViewportSize({width:320,height:568});
+      await chooseMode(page,mode);
+      await page.evaluate(()=>scrollTo(0,0));
+      await tracks.first().focus();
+      if (mode==='special') await pressPad(14); // Wrap to the last stage.
+      else await page.keyboard.press('End');
+      await page.setViewportSize({width:568,height:320});
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.ok(await tracks.last().evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return document.activeElement===el && box.top>=4 && box.bottom<=innerHeight-4;
+      }),mode+' and its focus ring must stay visible after rotation');
+      assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+    }
     assert.deepEqual(errors,[]);
     console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}

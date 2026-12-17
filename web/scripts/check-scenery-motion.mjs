@@ -301,6 +301,31 @@ function checkLibrary(root,owl,update) {
   assert(owl.quaternion.equals(rest),'return to the reading pose with reduced motion');
 }
 
+// Probe the compressed model along the two different axes of the sled
+// and its passenger. Distances are in Core mm, measured from the seat.
+function checkSled(root) {
+  root.updateMatrixWorld(true);
+  const body=root.getObjectByName('Body'), up=new T.Vector3(0,1,0);
+  const base=new T.Vector3(2460,81,450), along=new T.Vector3(.94,0,-.34).normalize();
+  const front=new T.Vector3(.36,0,-.93).normalize(), center=base.clone().addScaledVector(along,-19);
+  function depth(origin,axis,side,height) {
+    const start=origin.clone().addScaledVector(up,height).addScaledVector(up.clone().cross(axis),side)
+      .addScaledVector(axis,300).multiplyScalar(.001);
+    const hits=new T.Raycaster(start,axis.clone().negate()).intersectObject(body,true);
+    return hits.map(hit=>300-hit.distance*1000);
+  }
+  for(const sign of [-1,1]) {
+    const [runner,seat]=depth(base,along,65*sign,54);
+    assert(Math.abs(runner-200)<2 && Math.abs(seat-136)<1,'curled runner ahead of the seat');
+    const [eye,mask,head]=depth(center,front,31*sign,244);
+    assert(Math.abs(eye-95)<2 && eye-mask>5 && mask-head>4,'eye and cheek clear the hood');
+  }
+  const [beak,face]=depth(center,front,0,229);
+  assert(beak-face>16 && beak<112,'beak above the mask');
+  const [star,cuff]=depth(center,front,-43,300);
+  assert(star-cuff>3 && star<82,'star above the hat band');
+}
+
 // Sample both felt tips in the decoded animation. At each strike the
 // corresponding stick must pass over the hoop, not through its gold edge.
 function checkDrummer(root,update) {
@@ -467,7 +492,10 @@ export function checkMotion(root,id,checkClearance) {
   if(id==='pond'||id==='winter-cottage')checkWinterSet(root,id);
   if(id==='forest-grove')checkLibrary(root,root.getObjectByName('LiveOwl'),update);
   if(id==='pond')checkSkaters(root,joints[0],update);
-  if(id==='winter-edge')checkDrummer(root,update);
+  if(id==='winter-edge') {
+    checkSled(root);
+    checkDrummer(root,update);
+  }
   if(id==='kitchen-walls')checkKitchen(root,update);
   if(id==='workshop-walls')checkPitCrew(root);
   const sample=()=>[...joints.map(n=>n.quaternion.toArray()),...lamps.map(m=>m.emissiveIntensity)];

@@ -105,6 +105,13 @@ function leafReach({normal:{y,z},constant}) {
   return constant+1.66*y+.89*Math.abs(y)+1.64*Math.abs(z)+leafPad;
 }
 
+// The complete paths, including sway, stay inside these local bounds.
+// If even the nearest corner is inside a depth plane, that plane cannot
+// reject any particle. The side planes still trim individual lanes below.
+function clipsWeather({normal:{x,y,z},constant}) {
+  return constant+x*(x>0?-3:33)+Math.min(0,10*y)+z*(z>0?-25:3)<0;
+}
+
 function makeWeather(track,winter) {
   // A fixed seed keeps the snowfall independent of the racing RNG.
   let seed=127;
@@ -131,10 +138,12 @@ function makeWeather(track,winter) {
   // Try the last rejecting plane first, indexed by the seeded particle,
   // not its packed draw slot. A camera cut only changes the test order.
   const rejected=new Uint8Array(capacity);
+  const planes=frustum.planes.slice();
+  let planeCount=6;
   function outside(i,radius) {
-    const planes=frustum.planes, first=rejected[i];
+    const first=rejected[i]<planeCount ? rejected[i] : 0;
     if(planes[first].distanceToPoint(point)<-radius)return true;
-    for(let j=1;j<6;j++) {
+    for(let j=1;j<planeCount;j++) {
       const k=j===first ? 0 : j;
       if(planes[k].distanceToPoint(point)<-radius) {
         rejected[i]=k;
@@ -159,6 +168,11 @@ function makeWeather(track,winter) {
       if(time===sampled && limit===lastLimit && lastView && clip.equals(lastView))return;
       lastView=clip;
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
+      planeCount=4;
+      for(let j=4;j<6;j++) {
+        const plane=frustum.planes[j];
+        if(clipsWeather(plane))planes[planeCount++]=plane;
+      }
     } else lastView=null;
     lastLimit=limit;
     // A paused view change only changes the selection. Freeze the fade

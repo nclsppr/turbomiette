@@ -682,7 +682,7 @@ function checkMiniature(scene,id) {
     return checkParkBench(scene,points);
   }
   if (id==='winter-edge.glb') {
-    assert.ok(faces<=23743 && draws===7,id+' previous mesh budget including moving parts');
+    assert.ok(faces<=23553 && draws===7,id+' previous mesh budget including moving parts');
     return;
   }
   const bounds=new T.Box3().setFromPoints(points);
