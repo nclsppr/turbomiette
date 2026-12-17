@@ -130,6 +130,11 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if (warning() && !duel) panel.append(text(warning()));
     challenges.garage(config,panel);
   }
+  function sameGrid(saved,existing) {
+    if (existing?.raw===saved.raw && existing.id===saved.id) return true;
+    say('Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.');
+    return false;
+  }
   function resumeButton(saved) {
     const grid=decodeGrid(saved.raw);
     const label='Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
@@ -140,6 +145,14 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       event.currentTarget.disabled=true;
       pendingGrid=saved;
       try {
+        // A profile drawer can outlive a save in another tab. Check the
+        // exact Swift payload before startResume changes the garage driver.
+        book.refresh();
+        if (!sameGrid(saved,book.player(owner).series[grid.mode])) return;
+        if (!validResume(saved.raw)) {
+          say('Cette sauvegarde de coupe est invalide ou incompatible.');
+          return;
+        }
         if (!await startResume(saved.raw)) say('Reprise indisponible. Tu peux toujours lancer une nouvelle partie.');
       } catch { say('Cette sauvegarde est illisible. Tes médailles restent disponibles.'); }
       finally { pendingGrid=null; garage(current); }
@@ -211,10 +224,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     book.refresh();
     const existing = book.player(owner).series[mode];
     const restore = pendingGrid ?? (resuming ? existing : null);
-    if (restore && (existing?.raw!==restore.raw || existing?.id!==restore.id)) {
-      say('Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.');
-      return false;
-    }
+    if (restore && !sameGrid(restore,existing)) return false;
     if (!isDemo && existing && !restore && !confirmReplacement()) return false;
     session={owner,duel,id:restore?.id ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),previous:existing?.id??null,previousRaw:existing?.raw};
     replay.reset();

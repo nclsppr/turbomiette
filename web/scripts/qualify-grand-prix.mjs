@@ -82,9 +82,43 @@ try {
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
   await page.setViewportSize({width:720,height:450});
+  // A failed restore must keep both the shared special and the current
+  // driver. The saved House Cup starts Lola on the bedroom grid instead.
+  url.searchParams.set('special','etoile-polaire');
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  await page.locator('#drivers [data-id=rita]').click();
+  const setPrimary=value=>page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,value]);
+  const resume=page.locator('.gp-drawer .resume-cup');
+  async function refused(message) {
+    await resume.click();
+    assert.match(await page.locator('#status').textContent(),message);
+    assert.ok(await page.locator('#race').isHidden());
+    assert.equal(await readMode(page),'special');
+    assert.equal(await page.locator('#tracks [aria-pressed=true]').getAttribute('data-course'),'etoile-polaire');
+    assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),'rita');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-driver')),'rita');
+    assert.equal(page.url(),url.href);
+  }
+  // Replace the grid while the drawer still shows the previous one.
+  const changed=JSON.parse(data[key+'.backup']);
+  const entry=changed.players[1].series.houseCup;
+  entry.id='new-session';
   await click('Profils et options');
-  await page.locator('.gp-drawer .resume-cup').click();
-  await page.waitForFunction(()=>!document.querySelector('#race').hidden && document.querySelector('#signal').textContent==='');
+  await setPrimary(JSON.stringify(changed));
+  await refused(/autre onglet/);
+  // A structurally readable grid can still violate the Swift scoring rules.
+  entry.raw=JSON.stringify({...JSON.parse(entry.raw),scores:{lola:555}});
+  assert.ok(!game.validResume(entry.raw));
+  await setPrimary(JSON.stringify(changed));
+  await click('Profils et options');
+  await refused(/invalide ou incompatible/);
+  await setPrimary(data[key]);
+  await click('Profils et options');
+  await resume.click();
+  await page.waitForFunction(()=>document.querySelector('#race:not([hidden],[data-loading])') && document.querySelector('#signal').textContent==='');
+  url.searchParams.delete('special');
+  assert.equal(page.url(),url.href);
   assert.ok(requests.some(r=>r.includes('/tracks/unicorn-bedroom.glb')));
   await capture('reprise');
   await back();
@@ -116,7 +150,7 @@ try {
   await back();
   assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.backup'),key),data[key+'.backup']);
   assert.deepEqual(errors,[]);
-  console.log('Profiles, guest privacy, received challenge, 360px, damaged primary save, round two, live Lola hint passed.');
+  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;

@@ -894,7 +894,9 @@ async function startResume(raw) {
   chooseDriver(save.driverIDs[0]);
   changeMode();
   if (save.mode === 'championship') chooseTrack(save.trackID);
-  return start(false,raw);
+  const resumed = await start(false,raw);
+  if (resumed) clearStageLink();
+  return resumed;
 }
 async function start(nextRound = false, resumeJSON = null, approved = false, training = false) {
   if (!engine || starting) return false;
