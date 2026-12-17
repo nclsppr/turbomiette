@@ -1726,6 +1726,8 @@ node web/scripts/qualify-showroom.mjs "$URL" /tmp/galerie --all
 node web/scripts/qualify-showroom.mjs "$URL" /tmp/galerie-wk --all --webkit
 ```
 
+Dans la collection tvOS, la carte 4:3 centrée de 560 × 420 pt laisse 212 pt entre les deux rangées de commandes au repos. Dans l’ancienne bande de 200 pt de haut, deux boutons de 80 pt et les marges de 24 pt se chevauchaient de 8 pt. La carte occupe 235 200 pt², contre 274 400 pt² pour la bande à pleine largeur.
+
 Les [tests Swift](../Tests/TurboMietteCoreTests/ShowcaseRotationTests.swift) couvrent l’arrêt du tour, les proportions des cartes et les annonces. Le rendu RealityKit, le focus de la Siri Remote et les commandes physiques restent à contrôler sur appareil.
 
 ## Reproduire les exports
