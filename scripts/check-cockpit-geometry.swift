@@ -162,13 +162,16 @@ enum CheckInstruments {
             pixels.withUnsafeBytes { CockpitReadability(rgba: $0, width: width, height: height)! }
         }
         let drivers = ["rita", "bob", "papi", "gigi", "prune", "baron", "lola", "malia"]
+        var stamps = Set<[SIMD3<Float>]>()
+        let fallback = CockpitGeometry.wheel(driverID: "preview").positions.filter { $0.z > 0.012 }
         for (i, driver) in drivers.enumerated() {
             let wheel = CockpitGeometry.wheel(driverID: driver)
             verify(wheel, slots: 4, budget: 1_700, pieceLimit: 6)
             // The face of the horn must fit even at minimum FOV, with any
             // steering angle. Rotations preserve the radius of each point.
             let badge = wheel.positions.filter { $0.z > 0.012 }
-            precondition(!badge.isEmpty, "Missing horn on \(driver)")
+            precondition(!badge.isEmpty && badge != fallback, "Missing horn on \(driver)")
+            precondition(stamps.insert(badge).inserted, "Reused horn on \(driver)")
             for p in badge {
                 let center = CockpitGeometry.axle
                 let low = center.y - hypot(p.x, p.y)
@@ -179,22 +182,23 @@ enum CheckInstruments {
             let bonnet = CockpitGeometry.bonnet(driverID: driver)
             verify(panel, slots: 4, budget: 2_150, pieceLimit: 9)
             verify(bonnet, slots: 4, budget: 1_350, pieceLimit: 6)
-            let rgba = render(panel, bonnet, steering: 0, wheel: wheel)
-            verifyNumber(i + 1, rgba: rgba)
-            verifyInstruments(rgba)
+            for step in -13...13 {
+                let rgba = render(panel, bonnet, steering: Float(step)*0.05, wheel: wheel)
+                verifyNumber(i + 1, rgba: rgba)
+                verifyInstruments(rgba)
+                // The image probe is calibrated for Lola's pink and blue paint.
+                if driver == "lola" {
+                    let reading = probe(rgba)
+                    precondition(reading.complete, "Unrecognizable instrument at steering step \(step)")
+                    precondition(reading.bonnet >= 80, "Lost bonnet at steering step \(step): \(reading.bonnet)%")
+                }
+            }
         }
         let panel = CockpitGeometry.dashboard(driverID: "lola", number: 7), bonnet = CockpitGeometry.bonnet(driverID: "lola")
         precondition(!probe(render(nil, bonnet, steering: 0)).complete, "Missing dashboard not detected")
         precondition(!probe(render(panel, bonnet, steering: nil)).complete, "Missing wheel not detected")
         let withoutBonnet = probe(render(panel, nil, steering: 0))
         precondition(withoutBonnet.complete && withoutBonnet.bonnet == 0, "Bonnet must be diagnostic only")
-        for step in -13...13 {
-            let rgba = render(panel, bonnet, steering: Float(step)*0.05)
-            verifyInstruments(rgba)
-            let reading = probe(rgba)
-            precondition(reading.complete, "Unrecognizable instrument at steering step \(step)")
-            precondition(reading.bonnet >= 80, "Lost bonnet at steering step \(step): \(reading.bonnet)%")
-        }
         print("8 crews, 27 angles and 3 missing-part controls passed.")
     }
 }

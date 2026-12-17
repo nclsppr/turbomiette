@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import backdrop from '../../Sources/TurboMiette/GarageBackdrop.json' with {type:'json'};
 import { readFile } from 'node:fs/promises';
 import { Frustum, Matrix4, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -156,18 +157,29 @@ function checkChargeRow(scene, id) {
   assert.equal(meshes(legacy),meshes(scene));
 }
 
-// Hit the actual packed geometry from the driver's eye, including the gaps
-// between the raised parts. Coordinates are millimetres in the wheel plane.
-const badges = {
-  lola:  {trim:[[0,10],[9,3],[-5,-7]], gaps:[[6,7],[0,-9]]},
-  rita:  {trim:[[0,8],[4,2],[-3,-7]], gaps:[[6,6],[-6,-4]]},
-  bob:   {trim:[[-5,-3],[4,6],[7,-5]], gaps:[[0,3],[3,-5]]},
-  papi:  {trim:[[-6,-6],[6,-6],[0,8]], gaps:[[10,-3],[0,-10]]},
-  gigi:  {trim:[[8,0],[-8,0],[0,9]], gaps:[[0,0],[8,8]]},
-  prune: {trim:[[0,8],[0,-1],[8,3]], gaps:[[0,4],[0,-6]]},
-  baron: {trim:[[0,7],[-5,-8],[5,-8]], gaps:[[-5,5],[0,-5.8]]},
-  malia: {trim:[[0,-5],[-5,-8],[9,3],[-9,3],[-3,8],[3,8]], gaps:[[0,7],[5,4]]}
-};
+// Sample the original even-odd pennant independently of the triangulation.
+// Avoid edges where the 0.7 mm relief can hide the inset at a grazing angle.
+function samplePin({mark,horn}) {
+  const trim=[], gaps=[];
+  for(let x=-12;x<=12;x+=1.5) for(let y=-12;y<=12;y+=1.5) {
+    if(Math.hypot(x,y)>13)continue;
+    const u=46+x/horn.scale, v=36-y/horn.scale;
+    let near=Infinity, inside=false;
+    for(const ring of mark) {
+      for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2) {
+        const a=ring[j], b=ring[j+1], dx=ring[i]-a, dy=ring[i+1]-b;
+        const t=Math.max(0,Math.min(1,((u-a)*dx+(v-b)*dy)/(dx*dx+dy*dy)));
+        near=Math.min(near,Math.hypot(u-a-t*dx,v-b-t*dy));
+        if((b>v)!==(ring[i+1]>v) && u<a+(v-b)*dx/dy)inside=!inside;
+      }
+    }
+    if(near*horn.scale>.65) (inside?trim:gaps).push([x,y]);
+  }
+  assert(trim.length>=10 && gaps.length>=10,'Insufficient pin coverage');
+  return {trim,gaps};
+}
+const badges=Object.fromEntries(Object.entries(backdrop.drivers).map(([id,card])=>[id,samplePin(card)]));
+
 function checkBadge(scene, wheel, id) {
   const {trim, gaps} = badges[id];
   for (const angle of [-.65,.65,0]) {

@@ -249,8 +249,11 @@ struct CockpitGeometry {
             let axis = SIMD3<Float>(sin(angle), cos(angle), 0)
             wheel.plate(.metal, [0.014, 0.036, 0.006], axis * 0.026,
                         radius: 0.003, angle: -angle, steps: 1)
-            wheel.plate(.paint, [0.006, 0.012, 0.002], axis * 0.029 + [0,0,0.0035],
-                        radius: 0.002, angle: -angle, steps: 1)
+            // Flush enamel, tapered towards the grip like the small wheel.
+            let radial = SIMD2(axis.x, axis.y), side = SIMD2(axis.y, -axis.x)
+            let base = radial * 22, tip = radial * 35
+            wheel.decal(.paint, at: [0,0,0.0033],
+                        [base + side*3, tip + side*2, tip - side*2, base - side*3])
         }
         wheel.plate(.trim, [0.004, 0.014, 0.002], [0, 0.046, 0.008], radius: 0.0018, steps: 1)
         wheel.horn(driverID)
@@ -281,70 +284,76 @@ struct CockpitGeometry {
             triangle(.rubber, center, edge + UInt32(i), edge + UInt32((i + 1) % steps))
         }
 
-        // Same signatures as the hubcaps, in millimetres. The trim stays
-        // legible on the dark enamel even when a body kit changes both inks.
-        switch driverID {
-        case "rita":
-            stamp([[0,2], [-10,0], [-1,11], [7,11], [2,4], [10,4], [-5,-12], [-2,0]])
-        case "bob":
-            dot(-5, -3, 6, 6)
-            dot(4, 6, 4, 4)
-            dot(7, -5, 3, 3)
-        case "papi":
-            stamp([[0,5], [-8,-8], [8,-8], [8,3], [11,4], [10,7], [5,10], [-5,10], [-10,7], [-11,4], [-8,3]])
-        case "gigi":
-            dot(0, 0, 12, 12, sides: 6)
-            dot(0, 0, 5, 5, finish: .rubber)
-        case "prune":
-            for y: Float in [4, -5] {
-                stamp([[0,y+2], [-10,y-4], [-10,y+1], [0,y+7], [10,y+1], [10,y-4], [0,y+1]])
-            }
-        case "baron":
-            stamp([[0,-4], [-8,-5], [-11,6], [-5,1], [0,11], [5,1], [11,6], [8,-5]])
-            stamp([[0,-8], [-8,-6.5], [8,-6.5], [7,-10], [-7,-10]])
-        case "malia":
-            for sign: Float in [-1,1] {
-                dot(sign*9, 3, 2.5, 3.2)
-                dot(sign*3.25, 8, 2.5, 3.3)
-            }
-            stamp([[0,-5], [-8,-7], [-6,-3], [-3,1], [0,2], [3,1], [6,-3], [8,-7],
-                   [7,-10], [4,-11], [0,-9], [-4,-11], [-7,-10]])
-        default:
-            dot(0, 0, 13, 13, sides: 10, inset: 0.48)
+        if let card = Self.pins[driverID] {
+            stamp(card)
+        } else {
+            // An unbundled preview can still show the horn and its pivot.
+            decal(.trim, at: [0,0,0.0122], [[0,-10],[10,0],[0,10],[-10,0]])
         }
     }
 
-    private mutating func dot(_ x: Float, _ y: Float, _ rx: Float, _ ry: Float,
-                              sides: Int = 12, inset: Float = 1, finish: Finish = .trim) {
-        let origin = SIMD2<Float>(x, y)
-        var points = [origin]
-        for i in 0..<sides {
-            let a = Float(i) * 2 * .pi / Float(sides)
-            let radius = i.isMultiple(of: 2) ? 1 : inset
-            points.append(origin + SIMD2(-rx*sin(a), ry*cos(a)) * radius)
+    private struct Pin: Decodable {
+        struct Horn: Decodable {
+            let scale: Float
+            let faces: [[UInt32]]
         }
-        stamp(points, finish: finish)
+        let mark: [[Float]]
+        let horn: Horn
     }
 
-    // First point inside the motif, then the contour in either direction.
-    // Each bevel runs all the way down to the face it is stamped into.
-    private mutating func stamp(_ points: [SIMD2<Float>], finish: Finish = .trim) {
-        let a = points[1] - points[0], b = points[2] - points[0]
-        var contour = points.dropFirst()
-        if a.x*b.y < a.y*b.x { contour.reverse() }
-        let z: Float = finish == .trim ? 0.0115 : 0.0122
-        let start = UInt32(positions.count), count = contour.count
-        for low in [true, false] {
-            for p in contour {
-                let v = low ? p : p + (points[0] - p) * 0.06
-                vertex(SIMD3(v/1000, low ? z : z + 0.0007), [0, 0, 1], v/30 + SIMD2(repeating: 0.5))
-            }
+    // The app bundles the artwork. Standalone Swift exports and geometry
+    // checks run from the repository root, without an app bundle.
+    private static let pins: [String: Pin] = {
+        struct Artwork: Decodable { let drivers: [String: Pin] }
+        let file = Bundle.main.url(forResource: "GarageBackdrop", withExtension: "json")
+            ?? URL(fileURLWithPath: "Sources/TurboMiette/GarageBackdrop.json")
+        guard let data = try? Data(contentsOf: file),
+              let art = try? JSONDecoder().decode(Artwork.self, from: data) else { return [:] }
+        return art.drivers.filter { _, pin in
+            let count = pin.mark.reduce(0) { $0 + $1.count / 2 }
+            return pin.mark.allSatisfy { $0.count >= 6 && $0.count.isMultiple(of: 2) }
+                && !pin.horn.faces.isEmpty && pin.horn.faces.allSatisfy { face in
+                    face.count == 3 && face.allSatisfy { $0 < count }
+                }
         }
-        let face = start + UInt32(count), center = UInt32(positions.count)
-        band(finish, start, face, count: count)
-        vertex(SIMD3(points[0]/1000, z + 0.0007), [0, 0, 1], points[0]/30 + SIMD2(repeating: 0.5))
-        for i in 0..<count {
-            triangle(finish, center, face + UInt32(i), face + UInt32((i + 1) % count))
+    }()
+
+    private mutating func stamp(_ pin: Pin) {
+        // The cap shares its triangle indices with Blender. Its cutouts
+        // reveal the original horn. Winding reverses inside each hole.
+        let cap = UInt32(positions.count)
+        var rings = [[SIMD2<Float>]]()
+        for path in pin.mark {
+            var ring = [SIMD2<Float>]()
+            for i in stride(from: 0, to: path.count, by: 2) {
+                let p = SIMD2(path[i]-46, 36-path[i+1]) * pin.horn.scale
+                ring.append(p)
+                vertex(SIMD3(p/1000, 0.0122), [0,0,1], p/30 + SIMD2(repeating: 0.5))
+            }
+            rings.append(ring)
+        }
+        for face in pin.horn.faces {
+            triangle(.trim, cap+face[0], cap+face[1], cap+face[2])
+        }
+
+        // Extend the foot by 0.14 mm along the bisector. The shallow bevel
+        // meets the inset at z = 11.5 mm even inside the paw and the gear.
+        func outward(_ v: SIMD2<Float>) -> SIMD2<Float> {
+            SIMD2(v.y, -v.x) / max(0.0001, hypot(v.x, v.y))
+        }
+        var edge = cap
+        for ring in rings {
+            let foot = UInt32(positions.count), count = ring.count
+            for (i, p) in ring.enumerated() {
+                let a = outward(p - ring[(i+count-1)%count])
+                let b = outward(ring[(i+1)%count] - p)
+                let v = a+b
+                let n = v / max(0.0001, hypot(v.x,v.y))
+                let q = p + n*0.14
+                vertex(SIMD3(q/1000, 0.0115), SIMD3(n*0.8,0.6), q/30 + SIMD2(repeating: 0.5))
+            }
+            band(.trim, foot, edge, count: count)
+            edge += UInt32(count)
         }
     }
 

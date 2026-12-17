@@ -1,6 +1,7 @@
 // The Apple and Web galleries draw these stencils on the same 512 × 384
 // ground. One paint operation per layer, with even-odd holes. Keep the
 // original radial lighting, the shadow and the plate itself in the renderers.
+import {ShapeUtils,Vector2} from 'three';
 import {writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
@@ -13,7 +14,7 @@ function polar(cx,cy,n,radius,ry=1,offset=0) {
     return [cx+Math.sin(a)*r,cy-Math.cos(a)*r*ry];
   }).flat();
 }
-const ellipse=(x,y,rx,ry)=>polar(x,y,12,rx,ry/rx);
+const ellipse=(x,y,rx,ry)=>polar(x,y,8,rx,ry/rx);
 const star=(x,y,r)=>polar(x,y,10,i=>i%2?r*.46:r);
 const sparkle=(x,y,r)=>polar(x,y,8,i=>i%2?r*.28:r,1.28);
 const heart=[0,15,-15,1,-17,-5,-16,-11,-12,-15,-7,-16,-3,-15,0,-11,3,-15,7,-16,12,-15,16,-11,17,-5,15,1];
@@ -46,6 +47,45 @@ pin('baron',['FFDA8E','855082','24163E'],'F6BB4F','FFF0B0',
 pin('lola',['FFA6DF','564CB2','181443'],'FF74BC','9DFFF7',star(0,1,19),star(0,1,9));
 pin('malia',['F3B7FF','5946AA','1D1244'],'C392FF','FFD076',
   heart.map(v=>v*1.13),...paw.map(path=>path.map(v=>v*.77)));
+
+// Cast the printed pins into the two steering wheels. Each group starts
+// with its outline and lists its cutouts. Use the rounded print coordinates
+// so the Swift and Blender models share the exact same indexed cap.
+function cast(id,...groups) {
+  const team=drivers[id], rings=team.mark.map(path=>{
+    const ring=[];
+    for(let i=0;i<path.length;i+=2) ring.push(new Vector2(path[i]-46,36-path[i+1]));
+    return ring;
+  });
+  const order=groups.flat();
+  if(order.length!==rings.length || rings.some((_,i)=>!order.includes(i)))throw Error(id);
+  const mark=[],faces=[];
+  let start=0;
+  for(const group of groups) {
+    const [outer,...holes]=group.map((index,i)=>{
+      const ring=rings[index];
+      if(ShapeUtils.isClockWise(ring)!==(i>0)) ring.reverse();
+      mark.push(ring.flatMap(p=>[p.x+46,36-p.y]));
+      return ring;
+    });
+    const triangles=ShapeUtils.triangulateShape(outer,holes);
+    const count=group.reduce((sum,i)=>sum+rings[i].length,0);
+    if(triangles.length!==count-2+2*holes.length)throw Error(id+' incomplete cap');
+    faces.push(...triangles.map(t=>t.map(i=>i+start)));
+    start+=count;
+  }
+  team.mark=roundPaths(mark);
+  // Fit inside a 13.5 mm radius. Store millimetres per stencil unit.
+  team.horn={scale:Math.floor(1350/Math.max(...rings.flat().map(p=>p.length())))/100,faces};
+}
+cast('rita',[0,2],[1]);
+cast('bob',[0,1],[2]);
+cast('papi',[0],[1]);
+cast('gigi',[0,1]);
+cast('prune',[0],[1],[2]);
+cast('baron',[0,2],[1]);
+cast('lola',[0,1]);
+cast('malia',[0,1,2,3,4,5]);
 
 const layers=[];
 const layer=(ink,alpha,...paths)=>layers.push(paths.length?{ink,alpha,paths:roundPaths(paths)}:{ink,alpha});
