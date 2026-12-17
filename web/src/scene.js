@@ -243,7 +243,6 @@ export async function makeRaceRenderer(canvas) {
   const overview = new OverviewCamera();
   let current, version = 0, mode = 'overhead', withGhost = true, width = 0, height = 0;
   renderer.setPixelRatio(quality.ratio);
-  const look = new T.Vector3();
   // Measure the actual phone safe area, translated text and touch layout
   // on resize, without forcing layout on every rendered frame.
   const duelObserver = new ResizeObserver(measureDuel);
@@ -448,8 +447,7 @@ export async function makeRaceRenderer(canvas) {
     perspective.visible = driverView;
     overview.follow(c, aspect, dt, reduced, driverView, state.duel ? state.racers : null);
     if (driverView) {
-      perspective.position.fromArray(c.eye); look.fromArray(c.forward).add(perspective.position); perspective.lookAt(look);
-      if (Math.abs(perspective.fov - c.fov) > .02) { perspective.fov = c.fov; perspective.updateProjectionMatrix(); }
+      perspective.follow(c);
       updateCockpit(gauges, c, player, reduced, input.steering);
     }
     const camera = driverView ? perspective : overview;

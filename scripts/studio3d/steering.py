@@ -3,51 +3,16 @@
 Keep the rim inside the existing hands. The coloured grips and stamps
 match the driver's view in CockpitGeometry.swift, seen here from outside.
 """
+import json
 from math import cos, pi, sin, tau
+from pathlib import Path
 
 from mathutils import Vector
 
 
-def emblem(driver, stamp):
-    """Use just the contours from the cockpit horn, omitting its fan centres."""
-    def dot(x, y, rx, ry, sides=10, inset=1):
-        points = []
-        for i in range(sides):
-            t = i*tau/sides
-            scale = inset if i%2 else 1
-            points.append((x+rx*sin(t)*scale, y+ry*cos(t)*scale))
-        stamp(points)
-
-    if driver == 'rita':
-        stamp([(-10,0), (-1,11), (7,11), (2,4), (10,4), (-5,-12), (-2,0)])
-    elif driver == 'bob':
-        dot(-5,-3,6,6)
-        dot(4,6,4,4)
-        dot(7,-5,3,3)
-    elif driver == 'papi':
-        stamp([(-8,-8), (8,-8), (8,3), (11,4), (10,7), (5,10),
-               (-5,10), (-10,7), (-11,4), (-8,3)])
-    elif driver == 'gigi':
-        # Six facets around an open centre.
-        for i in range(6):
-            stamp([(r*sin(t*pi/3), r*cos(t*pi/3))
-                   for t, r in [(i,5), (i,12), (i+1,12), (i+1,5)]])
-    elif driver == 'prune':
-        for y in (4,-5):
-            stamp([(-10,y-4), (-10,y+1), (0,y+7), (10,y+1), (10,y-4), (0,y+1)])
-    elif driver == 'baron':
-        stamp([(-8,-5), (-11,6), (-5,1), (0,11), (5,1), (11,6), (8,-5)])
-        stamp([(-8,-6.5), (8,-6.5), (7,-10), (-7,-10)])
-    elif driver == 'malia':
-        for side in (-1,1):
-            dot(side*9,3,2.5,3.2)
-            dot(side*3.25,8,2.5,3.3)
-        stamp([(-8,-7), (-6,-3), (-3,1), (0,2), (3,1), (6,-3), (8,-7),
-               (7,-10), (4,-11), (0,-9), (-4,-11), (-7,-10)])
-    elif driver == 'lola':
-        dot(0,0,13,13,10,.48)
-    else:
-        raise ValueError(driver)
+# Also used by CockpitGeometry and the printed garage pennants.
+art = Path(__file__).resolve().parents[2] / 'Sources/TurboMiette/GarageBackdrop.json'
+pins = json.loads(art.read_text())['drivers']
 
 
 def build(driver, x, z, surface, rings, cord):
@@ -103,4 +68,10 @@ def build(driver, x, z, surface, rings, cord):
     rings('chrome', [lip,inset], 14, cap=False)
     surface('black', back, [tuple(reversed(range(14)))])
     surface('black', inset, [tuple(range(14))])
-    emblem(driver, lambda points: face(trim, [(u*.0065,v*.0065) for u,v in points], .074))
+    # The horn stamp faces the driver. Its holes reveal the original black
+    # recess, with no dark geometry pasted over the enamel.
+    pin = pins[driver]
+    scale = pin['horn']['scale'] * .0065
+    points = [center + normal*.074 + right*((x-46)*scale) + up*((36-y)*scale)
+              for ring in pin['mark'] for x, y in zip(ring[::2], ring[1::2])]
+    surface(trim, points, pin['horn']['faces'])

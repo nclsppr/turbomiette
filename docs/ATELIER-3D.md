@@ -1753,6 +1753,27 @@ node web/scripts/qualify-showroom-memory.mjs
 
 Le test en navigateur compare séparément les fanions et le centre de l’image. Il vérifie aussi que Malia conserve le même fanion en série et en Raid. Les essais avec une manette simulée ne couvrent pas la prise en main sur matériel PlayStation. Le rendu et le focus sur les appareils Apple restent à vérifier.
 
+## Du fanion au volant
+
+Le volant que tient chaque pilote dans le garage et celui que l’on voit en course reprennent le dessin de son fanion. On reconnaît la patte de Pampy dans un cœur, le baleineau de Bob, le piment de Rita, les moustaches de Papi, la roue dentée de Gigi, l’avion en papier de Prune, la couronne du Baron et l’étoile de Lola.
+
+Le [générateur des fanions](../web/scripts/bake-garage-backdrop.mjs) découpe les ouvertures et prépare les triangles une seule fois. Dans [Blender](../scripts/studio3d/steering.py), les mêmes faces suivent l’inclinaison de la colonne miniature. En [vue pilote](../Sources/TurboMiette/CockpitGeometry.swift), le relief de 0,7 mm rejoint le fond sombre par un biseau. Les trois inserts de couleur affleurent sur les branches. Les peintures Série, Raid et Sprint conservent leurs couleurs.
+
+Les huit tableaux de bord Web passent de 33 240 à 32 509 triangles et de 297 572 à 294 096 octets. Les huit équipages extérieurs passent de 123 572 à 123 677 triangles. Le plus chargé, Malia et Pampy, reste à 17 993 sur 18 000. Le nombre de groupes de rendu de chaque GLB reste inchangé.
+
+Après une modification des motifs, générer le JSON avant les modèles. Relancer ensuite les planches de carrosseries et les vérifications.
+
+```sh
+node web/scripts/bake-garage-backdrop.mjs
+bash scripts/studio3d/build.sh
+bash scripts/export-cockpits.sh
+node web/scripts/bake-kit-previews.mjs
+node web/scripts/test-race-camera.mjs
+node web/scripts/test-vehicle-motion.mjs
+```
+
+Le [test Web](../web/scripts/test-race-camera.mjs) lit les contours du fanion indépendamment du découpage en triangles. Il sonde le relief et les creux des deux modèles compressés. Le [contrôle Swift](../scripts/check-cockpit-geometry.swift) vérifie le numéro et les instruments des huit postes à 27 angles chacun. Sur le Web, la caméra évite de calculer la vue avant d’avoir reçu la nouvelle orientation. Le [test de mouvement](../web/scripts/test-vehicle-motion.mjs) compare les matrices sur 360 poses avec et sans réduction des animations. Contrôler encore sur appareil Apple le reflet sur les biseaux et la visibilité des petits ajours, notamment à distance du téléviseur.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

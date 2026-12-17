@@ -1,7 +1,8 @@
-import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Sphere } from 'three/webgpu';
+import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Sphere, Vector3 } from 'three/webgpu';
 import { cacheRigidTransforms } from './vehicle-motion.js';
 
 const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
+const target = new Vector3(), viewRotation = new Matrix4();
 
 export function projectedNorth(p,c,deck) {
   return (p.y/100 + c.z)*ground + (p.height + .025 - deck)*lift;
@@ -10,6 +11,19 @@ export function projectedNorth(p,c,deck) {
 // The dashboard and gate sign follow this camera. In the overhead view
 // the entire cockpit can sleep, even after loading its GLB mid-race.
 export class CockpitCamera extends PerspectiveCamera {
+  follow({eye, forward, fov}) {
+    // Both vectors are in the fixed scene root's frame. Object3D.lookAt
+    // would build and invert the view with the previous orientation
+    // before culling and rendering build the actual view.
+    this.position.fromArray(eye);
+    target.fromArray(forward).add(this.position);
+    this.quaternion.setFromRotationMatrix(viewRotation.lookAt(this.position, target, this.up));
+    if (Math.abs(this.fov - fov) > .02) {
+      this.fov = fov;
+      this.updateProjectionMatrix();
+    }
+  }
+
   updateMatrixWorld(force) {
     if (this.visible || force) super.updateMatrixWorld(force);
   }
@@ -155,9 +169,16 @@ export function cockpitParts(model, livery, light = false) {
 export function updateCockpit(gauges, camera, player, reduced, steering) {
   const { wheel, needle, lamps } = gauges;
   // A cached older engine can still drive the dashboard during an update.
-  if (wheel) wheel.rotation.z = reduced ? 0 : camera.steeringWheelAngle ?? .46 * (steering || 0);
-  if (needle) needle.rotation.z = camera.speedNeedleAngle ??
-    Math.PI * (.75 - 1.5 * Math.min(1, Math.max(0, player.speed / 600)));
+  // Each Euler write recomputes a quaternion, even on a steady dial.
+  if (wheel) {
+    const angle = reduced ? 0 : camera.steeringWheelAngle ?? .46 * (steering || 0);
+    if (!Object.is(wheel.rotation.z, angle)) wheel.rotation.z = angle;
+  }
+  if (needle) {
+    const angle = camera.speedNeedleAngle ??
+      Math.PI * (.75 - 1.5 * Math.min(1, Math.max(0, player.speed / 600)));
+    if (!Object.is(needle.rotation.z, angle)) needle.rotation.z = angle;
+  }
   if (gauges.state !== player.turboState) {
     gauges.state = player.turboState;
     const color = player.turboState === 'active' ? '#54eaff' : player.turboState === 'ready' ? '#79f6cc' : '#ffe43b';
