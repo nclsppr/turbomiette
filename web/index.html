@@ -54,58 +54,87 @@
 </head>
 <body>
   <svg class="event-symbols" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="event-gold" x2="0" y2="1">
+        <stop stop-color="#fff5a2"/><stop offset=".4" stop-color="#ffe345"/>
+        <stop offset=".75" stop-color="#ffb317"/><stop offset="1" stop-color="#f67c23"/>
+      </linearGradient>
+      <linearGradient id="event-ice" x2=".35" y2="1">
+        <stop stop-color="#ceffff"/><stop offset=".5" stop-color="#51edff"/><stop offset="1" stop-color="#4282ed"/>
+      </linearGradient>
+      <linearGradient id="event-berry" x2=".3" y2="1">
+        <stop stop-color="#ff9c75"/><stop offset=".45" stop-color="#ff426b"/><stop offset="1" stop-color="#b72764"/>
+      </linearGradient>
+    </defs>
     <symbol id="event-championship" viewBox="0 0 64 64">
-      <path fill="#fff" d="M19 9c15-8 22 8 39 1l-7 29c-15 7-23-9-39-1Z"/>
-      <path class="checks" d="m19 9 10-2-2 10-10 2zm18 2 10 1-2 10-10-1zM27 17l8 4-2 10-8-4zm18 5 10-2-2 10-10 2zM15 29l10-2-2 9-11 2zm18 2 10 1-2 9-10-1z"/>
-      <path fill="#ffad20" d="m15 5 5 1L9 58l-6-1z"/>
+      <path fill="#fff" d="M19 9c15-9 24 8 41 0l-8 33c-16 7-25-9-41 0Z"/>
+      <path class="checks" d="M19 9q6-3 10-2l-3 11q-5-1-10 2Zm20 1 10 1-3 11-10-1ZM26 18l10 3-3 11-10-3Zm20 4q6 1 11-2l-2 11q-6 3-11 2ZM14 31q5-3 9-2l-2 10q-5 0-10 3ZM33 32l11 1-3 10-10-2Z"/>
+      <path fill="#8aa7ec" opacity=".4" stroke="none" d="M20 10q7-4 14-2l-8 31q-7-2-14 2Z"/>
+      <path fill="url(#event-gold)" d="M15 6l6 2L10 57q-1 5-7 2Z"/>
+      <circle cx="19" cy="7" r="5" fill="url(#event-berry)"/>
     </symbol>
     <symbol id="event-grandPrix" viewBox="0 0 64 64">
-      <path fill="#ff426b" d="M6 6h16l15 22-10 10zm52 0H42L27 28l10 10z"/>
-      <circle fill="#ffb321" cx="32" cy="39" r="20"/>
-      <path fill="#fff6ac" d="m32 23 5 10 11 2-8 8 2 10-10-5-10 5 2-10-8-8 11-2Z"/>
+      <path fill="url(#event-berry)" d="M5 4h17l16 23-12 10zm54 0H42L26 27l12 10z"/>
+      <path stroke="#fff4ba" d="m13 6 9 13M51 6l-9 13"/>
+      <circle fill="url(#event-gold)" cx="32" cy="39" r="22"/>
+      <circle fill="#c56517" cx="32" cy="39" r="16" stroke="#fff3a9" stroke-width="2"/>
+      <path fill="url(#event-gold)" stroke-width="2" d="m32 24 5 9 10 2-7 7 1 10-9-5-9 5 1-10-7-7 10-2Z"/>
+      <path stroke="#fff" fill="none" d="M16 31q3-6 10-9"/>
     </symbol>
     <symbol id="cup-base" viewBox="0 0 64 64">
-      <path fill="none" d="M20 16H5q1 17 17 17m22-17h15q-1 17-17 17" style="stroke-width:7"/>
-      <path d="M20 16H5q1 17 17 17m22-17h15q-1 17-17 17" style="stroke:#ffba28;fill:none;stroke-width:3"/>
-      <path fill="var(--cup,#ffb321)" d="M14 8h36q-1 26-14 31v8l10 4v6H18v-6l10-4v-8Q15 34 14 8Z"/>
-      <path fill="var(--rim,#ffe352)" d="M13 7h38v6H13zm5 43h28v7H18z"/>
+      <path fill="url(#event-gold)" fill-rule="evenodd" d="M14 10H7Q2 10 3 16q2 18 21 20h16q19-2 21-20 1-6-4-6h-7ZM18 16H9q1 10 11 13Zm28 0h9q-1 10-11 13Z"/>
+      <path fill="url(#event-gold)" d="M27 36h10v7q0 5 7 6l2 4H18l2-4q7-1 7-6Z"/>
+      <path fill="var(--cup,#ffba1d)" d="M13 8h38q0 32-19 33Q13 40 13 8Z"/>
+      <path fill="var(--shade,#ef7525)" stroke="none" d="M42 12h7q-1 29-21 27 13-4 14-27Z"/>
+      <path stroke="#fff" opacity=".82" fill="none" d="M18 15l1 7"/>
+      <rect x="11" y="4" width="42" height="8" rx="4" fill="var(--rim,#ffe352)"/>
+      <path stroke="#fff" stroke-width="2" d="M16 7h13"/>
+      <path fill="var(--cup,#ffba1d)" d="M18 50h28l3 9H15Z"/>
+      <path stroke="none" fill="var(--rim,#ffe352)" d="M22 52h9l-2 5h-9Z"/>
+      <path d="M13 60h38"/>
     </symbol>
     <symbol id="event-houseCup" viewBox="0 0 64 64">
       <use href="#cup-base"/>
-      <path fill="#fffad8" d="m22 25 10-9 10 9h-3v8h-5v-6h-4v6h-5v-8Z" style="stroke-width:2"/>
+      <path fill="#fffad8" stroke-width="2" d="m24 24 8-7 8 7v9h-6v-6h-4v6h-6Z"/>
+      <path fill="url(#event-berry)" stroke-width="2" d="m20 23 12-10 12 10-3 3-9-7-9 7Z"/>
     </symbol>
     <symbol id="event-promenadeCup" viewBox="0 0 64 64">
       <use href="#cup-base"/>
-      <path fill="#fffad8" d="M24 31Q19 17 42 17Q41 36 24 31l10-8" style="stroke-width:2"/>
+      <path fill="#f7ffab" d="M24 32Q19 16 43 15Q42 37 24 32Z" stroke-width="2.5"/>
+      <path fill="none" d="m22 35 13-12" stroke-width="2.5"/>
     </symbol>
     <symbol id="event-season" viewBox="0 0 64 64">
       <use href="#cup-base"/>
-      <path d="M32 16v18m-8-14 16 10m0-10L24 30" style="stroke-width:2.5"/>
+      <path fill="none" d="M32 15v20m-9-15 18 10m0-10L23 30m5-13 4 3 4-3m-8 16 4-3 4 3" stroke-width="2.5"/>
+      <circle fill="white" cx="32" cy="25" r="3" stroke-width="1.5"/>
     </symbol>
     <symbol id="event-cups" viewBox="0 0 64 64">
       <use href="#cup-base"/>
-      <path fill="#fffad8" d="m32 16 3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" style="stroke-width:1.5"/>
+      <path fill="#fffad8" d="m32 14 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z" stroke-width="2"/>
     </symbol>
     <symbol id="event-special" viewBox="0 0 64 64">
-      <path fill="#83edff" d="m38 4 4 12 13-3-4 13 10 8-12 6 1 13-13-4-8 11-6-13-13 1 5-12-11-9 12-5V9l12 5Z"/>
-      <path fill="#fff" d="m33 16 3 10 11-2-6 9 6 8-11-1-4 10-4-11-11 1 7-9-5-9 10 3Z"/>
+      <path fill="url(#event-ice)" d="m38 4 4 12 13-3-4 13 10 8-12 6 1 13-13-4-8 11-6-13-13 1 5-12-11-9 12-5V9l12 5Z"/>
+      <path fill="#fff" d="m29 15 13 1-7 12 10 1-19 20 3-14-10-1Z" stroke-width="2.5"/>
     </symbol>
     <symbol id="event-timeTrial" viewBox="0 0 64 64">
-      <path fill="#ffb321" d="M24 4h16v8H24zm20 14 8-8 6 6-8 8Z"/>
-      <circle fill="#57edfd" cx="32" cy="36" r="23"/>
-      <circle fill="#fff" cx="32" cy="36" r="17"/>
-      <path fill="#ff426b" d="M32 19v17l12-12Z"/>
-      <path d="m32 36 10-10" style="stroke-width:4"/>
+      <path fill="url(#event-gold)" d="M24 4h16v8H24zm20 14 8-8 6 6-8 8Z"/>
+      <circle fill="url(#event-ice)" cx="32" cy="36" r="24"/>
+      <circle fill="#fff" cx="32" cy="36" r="18"/>
+      <path fill="url(#event-berry)" d="M32 19v17l12-12q-5-5-12-5Z" stroke="none"/>
+      <path d="M18 36h2m24 0h2M32 48v2M20 24l2 2m10 10 10-10"/>
       <circle fill="#ff426b" cx="32" cy="36" r="3"/>
+      <path stroke="#fff" fill="none" stroke-width="2" d="M14 26q3-6 10-9"/>
     </symbol>
     <symbol id="event-sprint" viewBox="0 0 64 64">
-      <path fill="#50e5ff" d="M7 12h32V5l18 13-18 13v-7H7Z"/>
-      <path fill="#ffdb27" d="M57 40H25v-7L7 46l18 13v-7h32Z"/>
-      <path fill="none" stroke="white" d="M13 17h17m4 28h17"/>
+      <path fill="url(#event-ice)" d="M6 12h33V4l20 14-20 14v-8H6Z"/>
+      <path fill="url(#event-gold)" d="M58 40H25v-8L5 46l20 14v-8h33Z"/>
+      <path fill="none" stroke="white" d="M12 16h14m5 0h3m-4 28h3m5 0h14"/>
     </symbol>
     <symbol id="event-freeLaps" viewBox="0 0 64 64">
       <path fill="#b1ed68" fill-rule="evenodd" d="M4 34C4 16 19 11 32 26 45 11 60 16 60 34 60 51 45 56 32 41 19 56 4 51 4 34Zm10 0q0 11 12 0-12-12-12 0Zm36 0q0-12-12 0 12 11 12 0Z"/>
-      <path fill="#fff" d="m19 38 10-7-9-8Z"/>
+      <path stroke="none" fill="#3aba78" d="M6 38q7 16 23 0l3 2Q13 59 6 38Zm49 1q-6 10-21-8l4 7q14 17 20-3Z"/>
+      <path stroke="#fff" fill="none" d="M10 28q3-7 10-5m21 1q6-5 12 1"/>
+      <path fill="url(#event-gold)" d="m23 38 13-8-12-9Z"/>
     </symbol>
   </svg>
   <main id="garage">

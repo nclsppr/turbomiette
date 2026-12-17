@@ -570,6 +570,10 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
   assert(props.length>0,id);
   const overhead=new OverviewCamera(), pilot=new CockpitCamera(72,1.6,.015,90);
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
+  const reference=new T.OrthographicCamera();
+  // Three's lookAt builds a view with the old orientation before turning.
+  // Only the normal updateMatrixWorld in volume() should build our view.
+  overhead.updateWorldMatrix=()=>assert.fail('premature overview camera update');
   engine.start({track:id,driver:'baron',seed:42,mode:specialStageID?'special':'championship',specialStageID});
   // The border is a separate draw spanning the whole room. Check its
   // visible range in both cameras without changing the packed scenery.
@@ -583,6 +587,9 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
   for (let frame=0;frame<120;frame++) {
     const {camera:c}=engine.step(.2,{},1.6,false,true);
     overhead.follow(c,1.6,.2,false,false);
+    reference.position.set(c.x,overhead.deck+9,c.z+9*.26795);
+    reference.lookAt(c.x,overhead.deck,c.z);
+    reference.updateMatrixWorld();
     pilot.position.fromArray(c.eye);
     pilot.lookAt(new T.Vector3().fromArray(c.forward).add(pilot.position));
     pilot.fov=c.fov;
@@ -591,6 +598,10 @@ function checkCameras(id,batches,rows,scene,animate,specialStageID) {
     scene.updateMatrixWorld();
     for (const camera of [overhead,pilot]) {
       const view=volume(camera);
+      if(camera===overhead) {
+        assert(camera.matrixWorld.equals(reference.matrixWorld),layout.id+' overview pose');
+        assert(camera.matrixWorldInverse.equals(reference.matrixWorldInverse),layout.id+' overview view');
+      }
       for (const {node,indoor} of props) {
         if (indoor && camera===overhead) continue;
         if (!view.intersectsObject(node)) continue;
@@ -770,7 +781,10 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     const eye=inside?c.eye:null;
     all.step(dt,false,false,eye);
     view.step(dt,false,false,eye,camera);
-    phone.step(dt,false,true,eye,camera);
+    // The full profile computes its own clip matrix. The phone reuses
+    // the current frame's matrix from culling the cars, even on a cut.
+    const carClip=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    phone.step(dt,false,true,eye,camera,null,carClip);
     const frustum=volume(camera);
     time+=dt;
     if(dt) windshield=eye; // Frozen during a paused change of camera.
@@ -878,6 +892,19 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
   camera.updateProjectionMatrix();
   step(0,false,false,null,camera);
   assert.equal(field.count,budget);
+
+  // Move only the track. A borrowed matrix must stay in world space
+  // and the clear area around the players must not update the camera.
+  const carClip=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  const saved=carClip.clone();
+  camera.updateWorldMatrix=()=>assert.fail('weather repeated the car camera update');
+  for(const x of [100,0]) {
+    root.position.x=x;
+    root.updateMatrixWorld(true);
+    step(0,false,false,null,camera,[{playerIndex:0,x:0,y:0,height:0}],carClip);
+    assert.equal(field.count,x ? 0 : budget,id+' local weather bounds');
+    assert(carClip.equals(saved));
+  }
 }
 
 // All particles fall below this slit. The next frame should need just

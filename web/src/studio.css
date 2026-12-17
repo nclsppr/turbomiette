@@ -878,7 +878,7 @@ dialog.workshop { container:workshop / inline-size; }
 }
 /* Sound and Start share a row. The season's rules can follow them, but
    keep any saved cup, challenge or profile warning ahead of a fresh start. */
-@media (max-width:539px), (max-width:700px) and (orientation:portrait) and (min-height:601px) {
+@media (max-width:539px), (max-width:700px) and (orientation:portrait), (max-height:800px) {
   #garage:has(.stage-laps) #config:not(:has([open],#grand-prix button,#grand-prix p:last-child)) {
     display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:4px 8px;
     & > * { grid-column:1/-1; }
@@ -886,8 +886,14 @@ dialog.workshop { container:workshop / inline-size; }
     & #race-options { grid-area:1/3; }
     & .options { grid-column:1; margin:0; }
     & .options label { min-height:44px; }
-    & #go { grid-column:2/-1; min-height:44px; padding-inline:4px; }
-    & #go::after { margin-left:9px; }
+    & #go {
+      grid-column:2/-1; min-height:44px; padding-inline:4px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    & #go::after { flex:none; margin:0 4px 0 7px; }
+    @container setup (width < 290px) {
+      & #go { font-size:19px; }
+    }
     & #grand-prix { order:1; }
   }
 }

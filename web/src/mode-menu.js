@@ -53,21 +53,29 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   function update() {
     const id = trigger.value;
     current.textContent = (isCup(id) ? cups : modes)[id][0];
-    icon.setAttribute('href','#event-'+(isCup(id) ? 'cups' : id));
+    icon.setAttribute('href','#event-'+id);
   }
 
   function illustrations(row) {
     if (!catalog) return;
     const id = row.dataset.mode;
-    const courses = id==='season' ? catalog.season.stages.map(stage=>stage.id) : catalog.cups[id];
+    const courses = id==='season' ? catalog.season.stages :
+      catalog.cups[id].map(trackID => catalog.tracks.find(track => track.id===trackID));
     const strip = document.createElement('span');
     strip.className = 'cup-itinerary';
-    for (const course of courses) {
+    strip.setAttribute('aria-hidden','true');
+    const itinerary = courses.map((course,index) => {
+      const stop = document.createElement('span');
+      stop.dataset.order = index+1;
+      stop.title = course.title ?? course.name;
       const img = new Image();
       img.alt = '';
-      img.src = circuitArtwork(course);
-      strip.append(img);
-    }
+      img.src = circuitArtwork(course.id);
+      stop.append(img);
+      strip.append(stop);
+      return (index+1)+'. '+stop.title;
+    });
+    row.setAttribute('aria-description',itinerary.join(', '));
     row.append(strip);
   }
 

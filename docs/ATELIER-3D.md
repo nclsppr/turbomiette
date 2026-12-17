@@ -1788,6 +1788,20 @@ Avec le texte à 200 %, deux changements de format entre deux images peuvent ren
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
 
+## Du choix de la coupe à la grille
+
+Les sept modes du [garage Web](../web/index.html) partagent les mêmes reflets et contours. Le trophée étoilé ouvre « Coupes ». Une fois le choix validé, la maison dorée, la feuille verte ou le flocon bleu reste sur le bouton du garage. Les trois étapes sont numérotées dans le menu et sur les vignettes du garage. Les deux étapes suivantes restent en couleur. La flèche marque le départ et la coche indique une spéciale déjà terminée.
+
+Le [menu des coupes](../web/src/mode-menu.js) tire les images et les noms du catalogue de course, y compris quand celui-ci arrive après l’ouverture du menu. Le lecteur d’écran reçoit l’ordre des trois courses en français ou en anglais. Sur les écrans courts, le son et le départ partagent une ligne au-dessus du barème de la Coupe des flocons. Une reprise disponible, un défi ou un avertissement de profil conserve sa place avant le départ.
+
+Le [contrôle du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les icônes, l’ordre des neuf illustrations et le retour à la coupe enregistrée. Il mesure aussi la place du bouton de départ et de son contour de focus, du téléphone en paysage au 1280 × 720. Le [test de démarrage différé](../web/scripts/qualify-garage-loading.mjs) vérifie que les noms arrivent avec les illustrations.
+
+### Vue aérienne, feuilles et neige
+
+La [caméra aérienne](../web/src/race-camera.js) oriente la vue à partir de la position et de la hauteur du plateau. Elle évite une première inversion de la matrice pendant laquelle la caméra avait encore son orientation précédente. Quand le moteur a déjà calculé la visibilité des bolides, les [particules](../web/src/scenery-motion.js) réutilisent cette projection pour la même image. Elles appliquent ensuite le repère propre au décor sans modifier la matrice partagée.
+
+Le [test de visibilité](../web/scripts/test-track-culling.mjs) compare les matrices à celles de Three.js sur 120 positions aériennes par tracé, soit 1 080 comparaisons sur les six circuits et les trois spéciales. Il teste aussi le déplacement du décor à caméra fixe, les changements de vue en pause et les deux niveaux de densité. Ces contrôles mesurent les calculs évités et la fidélité des poses. La cadence sur appareil reste à mesurer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

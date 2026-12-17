@@ -411,7 +411,7 @@ function changeMode(preferredTrack) {
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
   byId('tracks').hidden = sprint;
-  byId('tracks').replaceChildren(...courses.map(course => {
+  byId('tracks').replaceChildren(...courses.map((course,index) => {
     const b = makeButton('', () => {
       clearStageLink();
       store(key, course.trackID);
@@ -425,6 +425,7 @@ function changeMode(preferredTrack) {
     image.alt = '';
     image.src = circuitArtwork(course.id);
     const label = document.createElement('span');
+    if (itinerary || mode==='season') label.dataset.order = index+1;
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
     // Voice control must be able to match the printed place as well as
     // the race title. Special stages already print their full title.

@@ -59,7 +59,10 @@ export class OverviewCamera extends OrthographicCamera {
       MathUtils.lerp(this.deck, c.y, 1 - Math.exp(-dt * 6));
     if (driverView) return;
     this.position.set(c.x, this.deck + 9, c.z + 9 * .26795);
-    this.lookAt(c.x, this.deck, c.z);
+    // As in the cockpit, both points are already in world space. Preserve
+    // the actual deck subtraction, including its floating-point rounding.
+    target.set(c.x, this.deck, c.z);
+    this.quaternion.setFromRotationMatrix(viewRotation.lookAt(this.position, target, this.up));
     let span = c.height;
     if (this.freeHalf && drivers) {
       // Don't shrink a close duel or a horizontal split to make room for
