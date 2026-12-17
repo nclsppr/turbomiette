@@ -174,6 +174,10 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   const advance = page.getByRole('button',{name:'Manche suivante'});
   await advance.waitFor({timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
+  assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-houseCup');
+  assert.equal(await page.locator('.cup-title small').textContent(),'Manche 1/3');
+  assert.equal(await advance.locator('strong').textContent(),'Dodo Rodéo');
+  assert.match(await advance.locator('img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
   const places = await page.evaluate(() => [...window.afterFinish]);
   assert.equal(places.length, 1, JSON.stringify(places));
@@ -226,6 +230,20 @@ try {
   for (let n=0;n<8 && await clipped();n++) await podiumPress(12);
   assert.ok(await podium.evaluate(el=>el.matches('.pad-focus:focus')));
   assert.equal(await clipped(),false);
+  // At double text size, two long button labels must not squeeze the
+  // results to zero height or push the way back to the garage off screen.
+  for (const [width,height] of [[480,320],[320,480]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await page.evaluate(()=>{
+      const body=document.querySelector('#panel-body');
+      return body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
+        [...document.querySelectorAll('#panel-actions button')].every(button=>{
+          const r=button.getBoundingClientRect();
+          return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&
+            r.left>=0 && r.right<=innerWidth && button.scrollWidth<=button.clientWidth+1;
+        });
+    }), 'Cup podium at '+width+'×'+height);
+  }
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
   await page.setViewportSize(viewport);
   console.log('Solo podium, overall standings and gamepad scrolling at 200% passed');
@@ -275,7 +293,8 @@ try {
   assert.ok(await grid.isVisible());
   const announcement = page.locator('#grid-status');
   assert.equal(await announcement.getAttribute('role'),'status');
-  assert.equal(await announcement.textContent(),'Dodo Rodéo, '+await page.locator('#intro-crew span').textContent());
+  assert.equal(await page.locator('#intro-class').textContent(),'Manche 2/3');
+  assert.equal(await announcement.textContent(),'Dodo Rodéo, Manche 2/3, '+await page.locator('#intro-crew span').textContent());
   assert.equal(await page.locator('#intro-name').textContent(),'Dodo Rodéo');
   assert.match(await page.locator('#intro-art img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.equal(await page.locator('#intro-crew span').count(),1);

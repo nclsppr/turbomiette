@@ -1,5 +1,6 @@
 import {supportsDuel} from './engine.js';
-import {modeMenu} from './mode-menu.js';
+import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
+import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance} from './gate-cue.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
@@ -77,7 +78,7 @@ function say(text) {
 }
 function makeButton(label, fn, className) {
   const b = document.createElement('button');
-  b.type = 'button'; b.textContent = label;
+  b.type = 'button'; b.append(label);
   if (className) b.className = className;
   b.addEventListener('click', fn); return b;
 }
@@ -94,7 +95,7 @@ function showPanel(kind, title, content, actions) {
   if (!panel.open) focusTrigger = document.activeElement;
   panel.setAttribute('closedby', racing ? 'closerequest' : 'any');
   panel.dataset.kind = kind;
-  modalKind = kind; byId('panel-title').textContent = title;
+  modalKind = kind; byId('panel-title').replaceChildren(title);
   byId('panel-body').replaceChildren(...content);
   const description=byId('pause-guidance') ?? byId('duel-gap');
   if (description) panel.setAttribute('aria-describedby',description.id);
@@ -403,10 +404,10 @@ function changeMode(preferredTrack) {
   const sprint = mode==='sprint';
   byId('online-board').hidden = !catalog || seasonal || sprint;
   if (!catalog) return;
-  const itinerary = catalog.cups[mode];
-  const fixed = !!itinerary || mode === 'season' || sprint;
+  const itinerary = cupCourses(catalog,mode);
+  const fixed = !!itinerary || sprint;
   const key = mode === 'special' ? 'special-track' : 'track';
-  const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ? itinerary.map(id => catalog.tracks.find(t => t.id === id)) : catalog.tracks;
+  const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ?? catalog.tracks;
   courses = seasonal ? catalog.season.stages.map(stage => ({
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
@@ -425,7 +426,7 @@ function changeMode(preferredTrack) {
     image.alt = '';
     image.src = circuitArtwork(course.id);
     const label = document.createElement('span');
-    if (itinerary || mode==='season') label.dataset.order = index+1;
+    if (itinerary) label.dataset.order = index+1;
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
     // Voice control must be able to match the printed place as well as
     // the race title. Special stages already print their full title.
@@ -577,6 +578,7 @@ function finish(s) {
   if (s.mode==='sprint') return showSprint(s);
   const trial = s.mode === 'timeTrial', cup = catalog.cups[s.mode], free = s.mode === 'freeLaps', chapter = s.mode === 'grandPrix';
   const canContinue = s.phase === 'roundOver';
+  const round = cupRound(catalog,s);
   const content = [];
   if (trial) {
     content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
@@ -589,7 +591,9 @@ function finish(s) {
     if(winner) {
       const photo=document.createElement('img');
       photo.alt='';
-      photo.src=crewArtwork(winner.driverID);
+      // A clean sweep already has its crew in the trophy banner.
+      photo.src=round?.champion===winner ? circuitArtwork(s.seasonStatus?.stageID ?? s.track) : crewArtwork(winner.driverID);
+      photo.onerror=()=>photo.remove();
       heading.className='victory-lane';
       heading.append(photo);
     }
@@ -636,10 +640,12 @@ function finish(s) {
     standings.setAttribute('aria-labelledby',heading.id);
     content.push(standings);
   }
-  const title = s.mode==='special' ? 'Épreuve spéciale' : s.mode==='season'?
-    (canContinue?'Saison · '+s.round+'/'+catalog.season.stages.length:catalog.season.title) : chapter ? 'Grand Prix' : trial ? 'Ton chrono' : free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
+  const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID)) :
+    s.mode==='special' ? 'Épreuve spéciale' : chapter ? 'Grand Prix' : trial ? 'Ton chrono' :
+    free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);
-  const actions = [[canContinue ? 'Manche suivante' : 'Rejouer',advance],['Retour au garage',leave]];
+  const action = round?.next ? nextCourse(round.next) : canContinue ? 'Manche suivante' : 'Rejouer';
+  const actions = [[action,advance],['Retour au garage',leave]];
   campaign.results(s,content,actions);
   showPanel('results', title, content, actions);
 }
@@ -829,7 +835,8 @@ function showGrid(state) {
     image.onerror = () => image.remove();
     byId('intro-art').replaceChildren(image);
   }
-  byId('intro-class').textContent = tr(state.mode==='sprint' ? 'Duel express' : state.seasonTrack ? 'Épreuve spéciale' : 'Circuit');
+  const round = cupRound(catalog,state);
+  byId('intro-class').textContent = tr(round?.label ?? (state.mode==='sprint' ? 'Duel express' : state.seasonTrack ? 'Épreuve spéciale' : 'Circuit'));
   byId('intro-name').textContent = tr(state.mode==='sprint' ? 'Arrivée à la porte 1' : course.title ?? course.name);
   byId('intro-crew').replaceChildren(...state.racers.slice(0,state.duel ? 2 : 1).map((driver,i)=>{
     const row = document.createElement('span');
@@ -847,6 +854,7 @@ function showGrid(state) {
   byId('grid-intro').hidden = false;
   // Keep the live region mounted even when the garage or the race is hidden.
   const lineup = Array.from(byId('intro-crew').children, row=>row.textContent);
+  if (round) lineup.unshift(byId('intro-class').textContent);
   byId('grid-status').textContent = [byId('intro-name').textContent,...lineup].join(', ');
 }
 function clearGrid() {
@@ -894,7 +902,9 @@ async function startResume(raw) {
   chooseDriver(save.driverIDs[0]);
   changeMode();
   if (save.mode === 'championship') chooseTrack(save.trackID);
-  return start(false,raw);
+  const resumed = await start(false,raw);
+  if (resumed) clearStageLink();
+  return resumed;
 }
 async function start(nextRound = false, resumeJSON = null, approved = false, training = false) {
   if (!engine || starting) return false;
