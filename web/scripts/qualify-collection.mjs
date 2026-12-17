@@ -1,3 +1,4 @@
+import {garagePad} from './garage-pad.mjs';
 import {qualifyModeMenu} from './qualify-mode-menu.mjs';
 import {qualifyGarageLoading} from './qualify-garage-loading.mjs';
 import { chooseMode, readMode } from './choose-mode.mjs';
@@ -343,20 +344,7 @@ try {
   // Exercise the game's actual polling loop. Horizontal motion wraps
   // inside the toolbar, vertical motion returns to the chosen driver.
   const modeBefore=await readMode(page);
-  await page.evaluate(()=>{
-    const pad={axes:[0,0],buttons:[]};
-    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
-  });
-  const pressPad=button=>page.evaluate(async button=>{
-    const pad=navigator.getGamepads()[0];
-    const poll=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-    // After closing a dialog the garage must see neutral input before a new press.
-    await poll();
-    pad.buttons[button]={pressed:true};
-    await poll();
-    pad.buttons=[];
-    await poll();
-  },button);
+  const pressPad=await garagePad(page);
   await page.locator('#workshop').focus();
   await pressPad(13); // down
   await visiblePortrait(':focus[aria-pressed=true]');

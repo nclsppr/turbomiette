@@ -1,3 +1,4 @@
+import {garagePad} from './garage-pad.mjs';
 import { chooseMode, readMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
@@ -14,18 +15,46 @@ export async function qualifyGarageLoading(browser,site) {
   finally { await page.close(); }
 }
 
-// Keep the real Wasm request pending while the user switches modes and visits the special stages.
+// Lose the first engine request, then keep the retry pending while choosing a race.
 async function checkDelayedCatalog(page,site) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const wasm = '**/runtime/race.wasm*';
+  await page.route(wasm, route=>route.abort());
+  await page.goto(site, {waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Réessayer'}).waitFor();
+  const retryPad=await garagePad(page);
+  await page.locator('#race-options summary').focus();
+  await retryPad(13);
+  assert.ok(await page.locator('#go.pad-focus:focus').count());
+  await page.unroute(wasm);
   let resumeDownload;
   const download = new Promise(resolve => { resumeDownload = resolve; });
-  await page.route('**/runtime/race.wasm*', async route => { await download; await route.continue(); });
+  await page.route(wasm, async route => { await download; await route.continue(); });
   try {
+    // Retry reloads the page, so the old gamepad disappears on confirmation.
     await Promise.all([
-      page.waitForRequest('**/runtime/race.wasm*'),
-      page.goto(site, {waitUntil:'domcontentloaded'})
+      page.waitForRequest(wasm),
+      page.evaluate(()=>{navigator.getGamepads()[0].buttons[0]={pressed:true};})
     ]);
+    // The controller must reach the mode picker before any driver data.
+    // Disabled catalog actions must not trap the focus along the way.
+    const pressPad=await garagePad(page);
+    await pressPad(13);
+    assert.ok(await page.locator('#help.pad-focus:focus').count());
+    assert.ok(await page.isDisabled('#profile-button') && await page.isDisabled('#workshop'));
+    await pressPad(13); // Language
+    await pressPad(13); // Special stages shortcut
+    await pressPad(13); // Game mode
+    assert.ok(await page.locator('#mode.pad-focus:focus').count());
+    await pressPad(0);
+    await pressPad(13);
+    assert.ok(await page.locator('[data-mode=cups].pad-focus:focus').count());
+    await pressPad(0);
+    await pressPad(13);
+    await pressPad(0);
+    assert.equal(await readMode(page),'promenadeCup');
+    assert.ok(await page.locator('#mode.pad-focus:focus').count());
     // Seat rules are known before the list of drivers. A solo event must
     // drop the optional second seat, even when chosen during the download.
     await page.check('#duel');
@@ -62,6 +91,7 @@ async function checkDelayedCatalog(page,site) {
     assert.deepEqual(errors, []);
   } finally { resumeDownload(); }
   await page.locator('#go:enabled').waitFor();
+  assert.ok(await page.isEnabled('#profile-button') && await page.isEnabled('#workshop'));
   assert.equal(await page.locator('.cup-itinerary img').count(),9);
   assert.ok(await page.locator('[data-mode=promenadeCup]').evaluate(node=>document.activeElement===node));
   await page.keyboard.press('Escape');
@@ -84,7 +114,7 @@ async function checkDelayedCatalog(page,site) {
   assert.equal(await page.locator('.map-step').count(), 2);
   await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
-  console.log('Delayed catalog: duel rules, specials shortcut, selected cup and standings passed.');
+  console.log('Garage loading: gamepad retry and cup selection, duel rules, specials and standings passed.');
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
