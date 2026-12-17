@@ -759,6 +759,7 @@ function pollPad() {
   const scope = panel.open ? panel : racing ? null : document.querySelector('dialog[open]') || garage;
   const eligible = racing && scope ? pads.filter(pad=>seats.owns(pad)) : pads;
   navigate(scope,eligible,back);
+  if (scope===panel) openGallery?.pollShoulders(eligible);
 }
 function flipCamera() {
   if (starting || !racing || duel.checked) return;
@@ -1019,6 +1020,7 @@ byId('help').onclick=()=>{
   tips.setAttribute('aria-label','Comment jouer');
   tips.append(
     paragraph('Caméra en solo · C ou △/Y. Pause · P, Échap ou Options/Menu.'),
+    paragraph('Galerie 3D · L1 et R1 ou LB et RB font tourner le bolide. La croix directionnelle reste libre pour choisir un pilote.'),
     paragraph('Tactile · Maintiens les boutons pour tourner et freiner ensemble. Pour diriger de la main droite en solo, mets la course en pause et ouvre « Son et confort ».'),
     paragraph('Duel · Choisis les commandes de chaque pilote au garage. Au départ, appuyez à tour de rôle sur Options ou Menu pour connecter vos manettes.'),
     paragraph('La voiture accélère toute seule. Passe les portes 1, 2 et 3 dans leur sens, puis franchis la ligne d’arrivée. Entre deux portes, choisis ton chemin.'),

@@ -245,9 +245,22 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   }
   left.setAttribute('aria-label','Tourner le bolide à gauche');
   right.setAttribute('aria-label','Tourner le bolide à droite');
+  left.setAttribute('aria-description','L1 / LB');
+  right.setAttribute('aria-description','R1 / RB');
+  // Keep shoulder presses separate from the D-pad so a held button never
+  // traps focus. Require a release after opening, loading or cancelling.
+  let shouldersHeld=true;
+  function pollShoulders(pads) {
+    if (!turn || !pads.length) { shouldersHeld=true; return; }
+    const l=pads.some(pad=>pad.buttons[4]?.pressed);
+    const r=pads.some(pad=>pad.buttons[5]?.pressed);
+    if (!shouldersHeld && l!==r) turn(l ? -45 : 45);
+    shouldersHeld=l || r;
+  }
   function stop() {
     request?.abort();
     request=turn=null;
+    shouldersHeld=true;
     image.hidden=false;
     left.hidden=right.hidden=true;
     toggle.textContent='Voir en 3D';
@@ -274,8 +287,9 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
       const draw=await showroom(current.id,kit,signal,color && {color,factoryPaint:current.factoryPaint});
       if (signal.aborted) return;
       clearTimeout(timeout);
-      turn=displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose});
+      const step=displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose});
       if (signal.aborted) return;
+      turn=step;
       Object.assign(byId('screen').dataset,{driver:current.id,kit});
       image.hidden=true;
       left.hidden=right.hidden=false;
@@ -310,7 +324,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   stage.append(image,left,status,right);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
-  return {gallery,stop,toggle};
+  return {gallery,stop,toggle,pollShoulders};
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');

@@ -12,10 +12,39 @@ import {frameShowroom,showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,paintPanels,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
+import {artwork} from './bake-garage-backdrop.mjs';
+import backdrop from '../../Sources/TurboMiette/GarageBackdrop.json' with {type:'json'};
 
 const asset = path => readFile(new URL('../public/'+path,import.meta.url));
 const engine = await createEngine(await asset('runtime/race.wasm'));
 const {catalog} = engine;
+// One set of compiled stencils for the static Web texture and SwiftUI.
+assert.deepEqual(backdrop,artwork,'Run node web/scripts/bake-garage-backdrop.mjs');
+assert.deepEqual(Object.keys(backdrop.drivers).sort(),catalog.drivers.map(d=>d.id).sort());
+const teams=Object.values(backdrop.drivers);
+for (const part of ['halo','mark']) {
+  assert.equal(new Set(teams.map(team=>JSON.stringify(team[part]))).size,teams.length);
+}
+function checkStencils(paths) {
+  assert(paths.length>0);
+  for (const path of paths) {
+    assert(path.length>=6 && path.length%2===0 && path.every(Number.isFinite));
+  }
+}
+const ink=/^[0-9A-F]{6}$/;
+for (const {halo,accent,foil,mark} of teams) {
+  assert(halo.length===3 && [...halo,accent,foil].every(c=>ink.test(c)));
+  checkStencils(mark);
+  for(const ring of mark) for(let i=0;i<ring.length;i+=2) {
+    assert(ring[i]>21 && ring[i]<71 && ring[i+1]>0 && ring[i+1]<54,'Pin outside its pennant');
+  }
+}
+assert.equal(backdrop.layers.filter(layer=>!layer.paths).length,1);
+for(const layer of backdrop.layers) {
+  assert(layer.alpha>0 && layer.alpha<=1 && (ink.test(layer.ink)||['accent','foil'].includes(layer.ink)));
+  if(layer.paths) checkStencils(layer.paths);
+}
+
 // Same eight base-car scores as the Apple garage, including the two top scores.
 assert.deepEqual(Object.fromEntries(catalog.drivers.map(driver=>{
   const {speed,grip}=garageRatings(driver);
