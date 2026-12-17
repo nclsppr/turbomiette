@@ -570,3 +570,4 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   #panel:has(.race-settings) #panel-actions { flex-wrap:nowrap; }
 }
 .pad-focus:focus { outline: 4px solid #009fff !important; outline-offset: 3px; }
+#garage [aria-haspopup="dialog"] { scroll-margin-block:8px; }

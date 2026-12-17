@@ -17,6 +17,7 @@ import simd
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try Audit.checkGaragePlinth()
+            try Audit.checkCorneringMotion()
             try Audit.checkRecoveryMotion()
             try Audit.checkTirePatterns()
             try Audit.checkTireTrails()
@@ -110,6 +111,49 @@ import simd
         }
     }
 
+    static func checkCorneringMotion() throws {
+        let car = Entity()
+        let motion = VehicleMotion(car: car)
+        guard let body = car.findEntity(named: "Suspension") else {
+            throw Failure(description: "Missing vehicle suspension")
+        }
+        // The lateral axis is unaffected by the separate pitch rotation.
+        func lean() -> Float { -body.orientation.act([0, 0, 1]).y }
+        for hz in [30, 60, 120] {
+            let dt = 1 / Double(hz)
+            var opposite: Float = 0
+            for direction in [-1.0, 1.0] {
+                motion.reset()
+                let race = RaceEngine(player: Driver.roster[7], mode: .timeTrial)
+                for tick in 0..<(5 * hz + hz / 5) {
+                    race.update(dt: dt, input: RaceInput(steering: tick < 5 * hz ? 0 : direction))
+                    motion.update(racer: race.racers[0], dt: dt, reduceMotion: false)
+                }
+                let bank = lean()
+                try require(bank * Float(direction) < -0.01 && abs(bank) <= 0.095, "Outward bank at \(hz) Hz")
+                if direction > 0 { try require(abs(bank + opposite) < 0.00001, "Asymmetric bank at \(hz) Hz") }
+                opposite = bank
+                motion.update(racer: race.racers[0], dt: 0, reduceMotion: false)
+                try require(abs(lean() - bank) < 0.00001, "Pause changed the bank")
+                motion.update(racer: race.racers[0], dt: 0, reduceMotion: true)
+                try require(abs(lean()) < 0.00001, "Reduced motion retained bank while paused")
+            }
+        }
+
+        motion.reset()
+        let race = RaceEngine(player: Driver.roster[7], mode: .timeTrial)
+        let step = 1.0 / 60
+        for _ in 0..<(12 * 60) {
+            race.updateDemo(dt: step)
+            motion.update(racer: race.racers[0], dt: step, reduceMotion: false)
+            if race.racers[0].jumpHeight > 0.02 {
+                try require(abs(lean()) < 0.00001, "Airborne body retained cornering load")
+                return
+            }
+        }
+        throw Failure(description: "Expected the demonstration driver to jump in the kitchen")
+    }
+
     static func checkRecoveryMotion() throws {
         for hz in [30, 60, 120] {
             let engine = RaceEngine(player: Driver.roster[7], mode: .timeTrial)
@@ -127,6 +171,7 @@ import simd
                 motion.update(racer: racer, dt: step, reduceMotion: false)
                 if previous.isFalling && !racer.isFalling {
                     try require(previous.speed - racer.speed > 100, "Expected recovery speed change")
+                    try require(abs(body.orientation.imag.x) < 0.00001, "False bank on re-entry at \(hz) Hz")
                     try require(abs(body.orientation.imag.z) < 0.00001, "False braking pitch on re-entry at \(hz) Hz")
                     engine.update(dt: step)
                     motion.update(racer: engine.racers[0], dt: step, reduceMotion: false)

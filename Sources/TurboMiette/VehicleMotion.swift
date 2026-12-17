@@ -14,6 +14,7 @@ final class VehicleMotion {
     private var speed: Double?
     private var wheelAngle: Float = 0
     private var tilt: Float = 0
+    private var bank: Float = 0
     private var compression: Float = 0
     private var wasAirborne = false
 
@@ -38,6 +39,7 @@ final class VehicleMotion {
         salute = 0
         wheelAngle = 0
         tilt = 0
+        bank = 0
         compression = 0
         wasAirborne = false
         sprungBody.transform = .identity
@@ -62,6 +64,7 @@ final class VehicleMotion {
         heading = neutral ? nil : racer.heading
         if neutral {
             tilt = 0
+            bank = 0
             compression = 0
             steering = 0
         } else {
@@ -70,6 +73,10 @@ final class VehicleMotion {
             let turn = atan2(sin(delta), cos(delta)) / elapsed
             let steer = airborne ? 0 : Float(max(-0.31, min(0.31, turn * 0.094)))
             steering += (steer - steering) * (1 - exp(-Float(elapsed) * 15))
+            // Drift is unsigned. Match the Web suspension's signed lateral
+            // load (yaw rate × speed in cm/s), only while the tires touch.
+            let lean = Float(max(-0.095, min(0.095, -turn * racer.speed * 0.00014)))
+            bank = airborne ? 0 : bank + (lean - bank) * (1 - exp(-Float(elapsed) * 10))
             if wasAirborne && !airborne { compression = -0.022 }
             compression *= exp(-Float(elapsed) * 11)
             let acceleration = (racer.speed - previousSpeed) / elapsed
@@ -84,7 +91,6 @@ final class VehicleMotion {
         wasAirborne = airborne && !neutral
         sprungBody.position.y = compression
         // Body roll is secondary motion. The wheels stay on the road plane.
-        let bank = neutral ? 0 : Float(racer.drift) * 0.055
         sprungBody.orientation = simd_quatf(angle: bank, axis: [1, 0, 0]) * simd_quatf(angle: tilt, axis: [0, 0, 1])
         if racer.isFinished { salute = reduceMotion ? 1 : min(1, salute + Float(elapsed)) }
         // One damped double nod on crossing the line. A passenger looks out
