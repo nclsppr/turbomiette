@@ -23,6 +23,7 @@ import simd
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
             try Audit.checkLeafTumble()
+            try Audit.checkCockpitTrails()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
             for (name, track) in tracks {
                 for (label, mode, duel) in [("solo-overview", RaceCameraMode.overview, false),
@@ -328,6 +329,90 @@ import simd
                         "Leaf lost its launch heading or fluttered around the wrong axis")
             try require(simd_length(leaf.scale - scale) < 0.00001, "Leaf size ignored the tire force")
         }
+    }
+
+    static func checkCockpitTrails() throws {
+        let engine = RaceEngine(player: Driver.roster[0], seed: 42, track: .forestPicnic,
+                                mode: .freeLaps, specialStageID: "grand-detour")
+        for _ in 0..<1_600 {
+            engine.updateDemo(dt: dt)
+            if engine.racers.contains(where: { !$0.isHuman && $0.isBoosting }) { break }
+        }
+        engine.update(dt: dt, input: RaceInput(boost: true))
+        guard let player = engine.player, player.isBoosting, player.speed > 160,
+              let rival = engine.racers.first(where: { !$0.isHuman && $0.isBoosting }) else {
+            throw Failure(description: "Missing simultaneous turbos on Le grand détour")
+        }
+        // Separate the two exhausts and the reward so each can be counted
+        // independently of ring order, including after a budget change.
+        let cars = [player.id: Entity(), rival.id: Entity()]
+        cars[rival.id]?.position = [8, 0, 0]
+        for economy in [false, true] {
+            let effects = RacingVFX(parent: Entity(), racerIDs: [player.id, rival.id])
+            let tick = economy ? 0.16 : 0.065, jets = economy ? 2 : 4
+            func advance(_ step: Double, cockpit: Bool) {
+                effects.update(engine: engine, cars: cars, dt: step, reduceMotion: false,
+                               conserveEffects: economy, cockpit: cockpit)
+            }
+            func visible(near x: Float) -> Int {
+                effects.root.children.filter { $0.isEnabled && abs($0.position.x - x) < 2 }.count
+            }
+            advance(tick, cockpit: false)
+            effects.burst(at: [16, 0, 0], tint: 0xFFE339, count: 1, conserveEffects: economy)
+            let before = poses(in: effects.root)
+            try require(visible(near: 0) == jets + 4 + (economy ? 0 : 1), "Missing player trail before camera cut")
+            engine.paused = true
+            advance(0, cockpit: true)
+            advance(dt, cockpit: true)
+            try require(visible(near: 0) == 0 && visible(near: 8) == jets + 4 && visible(near: 16) == 2,
+                        "Paused camera cut hid the wrong trail")
+            advance(0, cockpit: false)
+            try require(poses(in: effects.root) == before, "A paused round trip changed the frozen pool")
+            advance(0, cockpit: true)
+            engine.paused = false
+            advance(tick, cockpit: true)
+            try require(effects.activeParticleCount == 5 && visible(near: 0) == 0
+                        && visible(near: 8) == jets + 8 && visible(near: 16) == 2,
+                        "Cockpit must keep both rival trails and the reward")
+            advance(0.001, cockpit: false)
+            try require(visible(near: 0) == jets, "Stale particles returned with the player's exhaust")
+            advance(tick, cockpit: false)
+            try require(visible(near: 0) > jets, "Trail did not resume in overview")
+
+            if !economy {
+                // Newer player debris must not evict older visible rewards
+                // when switching to the 20-slot budget on the same frame.
+                effects.reset()
+                effects.burst(at: [16, 0, 0], tint: 0xFFE339, count: 18, conserveEffects: false)
+                advance(tick, cockpit: false)
+                effects.update(engine: engine, cars: cars, dt: 0.001, reduceMotion: false, conserveEffects: true, cockpit: true)
+                try require(effects.activeParticleCount == 20 && visible(near: 16) == 36,
+                            "Hidden trail displaced a reward during thermal fallback")
+            }
+        }
+
+        // A skipped touchdown must not produce four new chips on return.
+        let kitchen = RaceEngine(player: Driver.roster[0], seed: 42, mode: .freeLaps)
+        for _ in 0..<1_200 {
+            kitchen.updateDemo(dt: dt)
+            if kitchen.racers[0].jumpHeight >= 0.02 { break }
+        }
+        let control = RacingVFX(parent: Entity(), racerIDs: [player.id])
+        let switched = RacingVFX(parent: Entity(), racerIDs: [player.id])
+        func sample(_ fx: RacingVFX, cockpit: Bool) {
+            fx.update(engine: kitchen, cars: cars, dt: 0.001, reduceMotion: false, conserveEffects: false, cockpit: cockpit)
+        }
+        sample(control, cockpit: false)
+        sample(switched, cockpit: false)
+        for _ in 0..<180 {
+            kitchen.updateDemo(dt: dt)
+            if kitchen.racers[0].jumpHeight < 0.02 { break }
+        }
+        sample(control, cockpit: false)
+        sample(switched, cockpit: true)
+        sample(switched, cockpit: false)
+        try require(control.activeParticleCount == 4 && switched.activeParticleCount == 0,
+                    "A landing in the cockpit was replayed on return to overview")
     }
 
     private static func checkFreshRacingBurst(engine: RaceEngine, context: String) throws -> [String: Any] {
