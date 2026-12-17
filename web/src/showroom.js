@@ -48,11 +48,35 @@ function backdrop() {
   return texture;
 }
 
-export function showroomCamera() {
-  const camera = new T.OrthographicCamera(-.4*4/3,.4*4/3,.4,-.4,.01,10);
-  camera.position.set(.96,.79,1.08);
-  camera.lookAt(0,.13,0);
+// Local portrait centres in metres. Leave room for the dashboard below
+// each face and centre Malia and Pampy together across the bench.
+const portraits = {
+  rita:[-.110,.275], lola:[-.078,.275], gigi:[-.041,.250], papi:[.148,.240],
+  bob:[-.049,.250], prune:[-.067,.245], baron:[-.064,.250], malia:[-.025,.245]
+};
+
+export function frameShowroom(camera, portrait, radians=0) {
+  const focus = portraits[portrait];
+  if (focus) {
+    // Follow the seat, not the centre of the plinth. The van's driver
+    // would otherwise leave the frame as the turntable rotates.
+    const [forward,y]=focus, x=forward*Math.cos(radians), z=-forward*Math.sin(radians);
+    camera.position.set(x+1,y+.235,z+.268);
+    camera.lookAt(x,y,z);
+  } else {
+    camera.position.set(.96,.79,1.08);
+    camera.lookAt(0,.13,0);
+  }
+  const zoom=focus ? .8/.34 : 1;
+  if (camera.zoom!==zoom) {
+    camera.zoom=zoom;
+    camera.updateProjectionMatrix();
+  }
   return camera;
+}
+
+export function showroomCamera() {
+  return frameShowroom(new T.OrthographicCamera(-.4*4/3,.4*4/3,.4,-.4,.01,10));
 }
 
 // The race is stopped. Borrow its renderer, never a second GPU context.
@@ -115,13 +139,13 @@ export async function prepareShowroom(driver, kit, signal,
     renderer.toneMappingExposure = .89;
     renderer.shadowMap.enabled = !light;
     signal.addEventListener('abort',release,{once:true});
-    let width, angle, enamel;
-    return (degrees, cssWidth, selectedColor) => {
+    let width, angle, enamel, portrait=false;
+    return (degrees, cssWidth, selectedColor, closeUp=false) => {
       if (signal.aborted) return;
       const next = Math.min(light ? 768 : 1280, Math.max(4,4*Math.round(cssWidth*devicePixelRatio/4)));
       // The initial ResizeObserver delivery often follows a synchronous
       // paint. Only a new pose or drawing-buffer size needs another frame.
-      if (next === width && degrees === angle && enamel === selectedColor) return;
+      if (next === width && degrees === angle && enamel === selectedColor && portrait === closeUp) return;
       if (paint?.editable && enamel !== selectedColor) {
         enamel = selectedColor;
         for (const part of panels) part.material.color.setHex(enamel || paint.factoryPaint);
@@ -131,6 +155,8 @@ export async function prepareShowroom(driver, kit, signal,
         renderer.setDrawingBufferSize(width,width*.75,1);
       }
       car.rotation.y = degrees*Math.PI/180;
+      if (closeUp || portrait) frameShowroom(camera,closeUp ? driver : null,car.rotation.y);
+      portrait=closeUp;
       renderer.render(scene,camera);
       angle = degrees;
     };

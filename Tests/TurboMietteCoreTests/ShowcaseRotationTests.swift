@@ -2,6 +2,53 @@ import XCTest
 @testable import TurboMietteCore
 
 final class ShowcaseRotationTests: XCTestCase {
+    func testCloseUpPausesTourWithoutRoundingThePoseAndSurvivesAngleReset() {
+        var pose = ShowcaseRotation(automatic: true)
+        for _ in 0..<24 { pose.advance(dt: 1.0 / 24) }
+        let start = pose.turns
+        XCTAssertGreaterThan(start, 0)
+        XCTAssertFalse(pose.isCloseUp)
+        XCTAssertEqual(pose.halfHeight(aspect: 4 / 3), 0.4)
+        pose.toggleCloseUp()
+        XCTAssertTrue(pose.isCloseUp)
+        XCTAssertFalse(pose.isPlaying)
+        pose.advance(dt: 1)
+        XCTAssertEqual(pose.turns, start)
+        pose.drag(delta: 96, width: 768)
+        pose.step(right: true)
+        XCTAssertEqual(pose.turns, start + 0.25, accuracy: 1e-12)
+        pose.toggleCloseUp()
+        XCTAssertFalse(pose.isCloseUp)
+        XCTAssertEqual(pose.turns, start + 0.25, accuracy: 1e-12)
+        pose.toggleCloseUp()
+        pose.resetAngle()
+        XCTAssertTrue(pose.isCloseUp)
+        XCTAssertEqual(pose.restingDegrees, 0)
+        XCTAssertFalse(ShowcaseRotation(automatic: false).isCloseUp)
+    }
+
+    func testCloseUpKeepsTheCrewInFrameAndSpeaksTheActualSide() {
+        var pose = ShowcaseRotation(automatic: false)
+        pose.toggleCloseUp()
+        let views = ["Vue de face", "Trois quarts avant droit", "Profil droit", "Trois quarts arrière droit",
+                     "Vue de dos", "Trois quarts arrière gauche", "Profil gauche", "Trois quarts avant gauche"]
+        for view in views {
+            XCTAssertEqual(ShowcaseRotation.viewName(at: pose.degrees, closeUp: true), view)
+            pose.step(right: true)
+        }
+        XCTAssertEqual(ShowcaseRotation.viewName(at: 7, closeUp: true), views[0])
+        XCTAssertEqual(ShowcaseRotation.viewName(at: 8, closeUp: true), views[1])
+        for aspect: Float in [0.75, 1, 4 / 3, 1.6, 2] {
+            let height = 2 * pose.halfHeight(aspect: aspect)
+            XCTAssertEqual(height, max(0.34, 0.34 * 4 / 3 / aspect), accuracy: 0.0001)
+        }
+        for aspect: Float in [0, -1, .nan, .infinity] {
+            XCTAssertEqual(pose.halfHeight(aspect: aspect), 0.17)
+        }
+        XCTAssertEqual(ShowcaseRotation.crewCenter(driverID: "papi"), [0.148, 0.240, 0])
+        XCTAssertEqual(ShowcaseRotation.crewCenter(driverID: "malia"), [-0.025, 0.245, 0])
+    }
+
     func testAnnouncedSidesFollowTheCameraAcrossStepsAndTheFrontSeam() {
         let views = [
             "Trois quarts avant droit", "Profil droit",

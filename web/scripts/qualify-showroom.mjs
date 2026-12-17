@@ -3,6 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,webkit} from 'playwright';
 import {progressBook} from '../src/progress-book.js';
+import {garagePad} from './garage-pad.mjs';
 
 // The CI pass compares two real cars. Add --all for the full roster, second
 // seat and failed or delayed downloads. --webkit runs either pass in WebKit.
@@ -36,16 +37,21 @@ const status=gallery.getByRole('status');
 const firstKit=all?'raid':'classic';
 
 const home=gallery.getByRole('button',{name:'Revenir à l’angle initial'});
-async function ready(id,kit=firstKit,angle=0) {
+const closeUp=gallery.getByRole('button',{name:'Gros plan',exact:true});
+const resolution=()=>canvas.evaluate(node=>[node.width,node.height]);
+async function ready(id,kit=firstKit,angle=0,near=false) {
   await gallery.locator('canvas.crew-model[role=img][data-driver="'+id+'"][data-kit="'+kit+'"]').waitFor();
+  await gallery.locator('canvas[data-framing="'+(near?'crew':'car')+'"][data-angle="'+angle+'"]').waitFor();
+  assert.equal(await closeUp.getAttribute('aria-pressed'),String(near));
   assert.equal(await pick(id).getAttribute('aria-pressed'),'true');
   assert.ok(await canvas.evaluate((model,screen)=>model===screen,screen),'The gallery must reuse the race canvas');
   assert.ok(await canvas.getAttribute('aria-label'));
   assert.ok(await photo.isHidden());
-  const view=angle===45?'Profil droit · 45°':'Trois quarts avant droit · 0°';
-  assert.equal(await canvas.getAttribute('data-angle'),String(angle));
+  const side=near ? (angle===45?'Trois quarts avant droit':'Vue de face')
+    : (angle===45?'Profil droit':'Trois quarts avant droit');
+  const view=side+' · '+angle+'°';
   assert.equal(await status.textContent(),(kit==='raid'?'Raid':'Série')+' · '+view);
-  assert.equal(await canvas.getAttribute('aria-description'),view);
+  assert.ok((await canvas.getAttribute('aria-description')).endsWith(view));
   assert.equal(await home.getAttribute('aria-description'),await status.textContent());
 }
 
@@ -77,6 +83,7 @@ async function close(seat=1) {
   assert.ok(await screen.evaluate(node=>node.matches('#race #screen') && node.getAttribute('aria-label')==='Circuit 3D'),
     'Missing canvas or stale driver label');
   assert.ok(await screen.evaluate(node=>!node.hasAttribute('aria-keyshortcuts') && !node.hasAttribute('aria-description')));
+  assert.equal(await screen.evaluate(node=>node.hasAttribute('data-framing')),false);
   assert.ok(await page.locator('#crew-'+seat).evaluate(node=>node===document.activeElement),'Restore the opener');
 }
 
@@ -87,6 +94,7 @@ async function whileLoading(id,action) {
   await page.route(pattern,async route=>{await promise;await route.continue();},{times:1});
   try {
     await Promise.all([page.waitForRequest(pattern),toggle.click()]);
+    assert.ok(await gallery.locator('.crew-zoom').isHidden());
     await action();
   } finally {resolve();}
 }
@@ -116,6 +124,7 @@ try {
   assert.equal(await page.locator('#grip').getAttribute('aria-valuetext'),'96 sur 100');
   await photo.evaluate(image=>image.decode());
   assert.match(await photo.getAttribute('alt'),/Pampy/);
+  assert.ok(await gallery.locator('.crew-zoom').isHidden());
   assert.deepEqual(models,[],'The illustration must not request a 3D model');
   // A large-text player should be able to compare the two scores before
   // loading any 3D models, even on a compact phone turned sideways.
@@ -149,14 +158,26 @@ try {
   await gallery.locator('canvas[data-angle="45"]').waitFor();
   assert.match(await status.textContent(),/Profil droit · 45°$/);
   assert.deepEqual(await gallery.locator('.crew-stage button').evaluateAll(nodes=>nodes.map(n=>n.className)),
-    ['crew-left','crew-home','crew-right'],'Keyboard and pad order must match the buttons');
+    ['crew-zoom','crew-left','crew-home','crew-right'],'Keyboard and pad order must match the buttons');
   assert.ok(await home.locator('.crew-side').evaluate(n=>n.offsetWidth>1),'Name the view when space permits');
   assert.equal(await canvas.getAttribute('aria-description'),'Profil droit · 45°');
-  assert.ok(changed(original,await sample('turn'))>100,'The rendered car must rotate');
+  const turn=await sample('turn');
+  assert.ok(changed(original,turn)>100,'The rendered car must rotate');
+  // The lens changes, not the turntable angle or the drawing buffer.
+  const size=await resolution();
+  await closeUp.press('Space');
+  await ready('malia',firstKit,45,true);
+  assert.deepEqual(await resolution(),size);
+  assert.ok(changed(turn,await sample())>100,'Zoom must change the rendered frame');
   await canvas.press('ArrowRight');
   await gallery.locator('canvas[data-angle="90"]').waitFor();
   await canvas.press('Home');
-  await gallery.locator('canvas[data-angle="0"]').waitFor();
+  await ready('malia',firstKit,0,true);
+  const front=await sample('malia-crew');
+  await closeUp.tap();
+  await ready('malia');
+  assert.deepEqual(await resolution(),size);
+  assert.ok(changed(front,original)>100 && changed(original,await sample())<15,'Home only resets rotation');
   // A portrait in the 3D gallery must still turn the car rather than
   // moving to another driver, even though the illustration grid uses arrows.
   await pick('malia').press('ArrowLeft');
@@ -172,29 +193,37 @@ try {
   const ids=all?await gallery.locator('.crew-pick').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)):['malia','rita'];
   assert.equal(new Set(ids).size,all?8:2);
   const poses=[original];
+  await closeUp.tap();
+  await ready('malia',firstKit,0,true);
   await gallery.locator('.crew-right').tap();
-  await gallery.locator('canvas[data-angle="45"]').waitFor();
+  await ready('malia',firstKit,45,true);
   for(const id of ids) if(id!=='malia') {
     await pick(id).click();
-    await ready(id,firstKit,poses.length===1?45:0);
+    await ready(id,firstKit,poses.length===1?45:0,true);
+    let side;
     if (poses.length===1) {
       // The replacement must render the pose it announces, even if it has
       // a new canvas owner. Reset without switching back to the artwork.
-      const side=await sample('comparison');
+      side=await sample('comparison');
       await home.tap();
-      await gallery.locator('canvas[data-angle="0"]').waitFor();
-      await ready(id);
-      assert.ok(changed(side,await sample())>100,'The new driver must retain the side view');
+      await ready(id,firstKit,0,true);
     }
+    const portrait=await sample(id+'-crew');
+    if(side) assert.ok(changed(side,portrait)>100,'The new driver must retain the side view');
+    await closeUp.tap();
+    await ready(id);
     const pose=await sample(id);
+    assert.ok(changed(portrait,pose)>100,id+' must have two distinct views');
     assert.ok(poses.every(previous=>changed(previous,pose)>100),id+' repeats another car');
     poses.push(pose);
+    await closeUp.tap();
+    await ready(id,firstKit,0,true);
   }
   const expected=ids.flatMap(id=>['models/cars','studio'].map(dir=>new URL(dir+'/'+id+'.glb',url).pathname));
   assert.deepEqual(models.map(([path])=>path).sort(),expected.sort());
   assert.ok(models.every(([,v])=>v===revision),'3D files must match the racing engine revision');
   await close();
-  console.log('Showroom: illustration first, '+ids.length+' rendered car(s), stable pose, keyboard and touch passed');
+  console.log('Showroom: illustration first, '+ids.length+' cars in both framings, stable pose, keyboard and touch passed');
 
   if(all) {
     const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
@@ -210,6 +239,13 @@ try {
     await toggle.click();
     await ready('malia','classic');
     assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
+    const pressPad=await garagePad(page);
+    await toggle.focus();
+    await pressPad(13);
+    assert.ok(await closeUp.evaluate(el=>el.matches(':focus.pad-focus')),'Down reaches the lens');
+    await pressPad(0);
+    await ready('malia','classic',0,true);
+    await page.evaluate(()=>delete navigator.getGamepads);
     for(const [width,height] of [[320,480],[320,568],[452,320],[568,320],[640,390]]) {
       await page.setViewportSize({width,height});
       const box=await canvas.boundingBox();
@@ -217,7 +253,7 @@ try {
       const targets=await gallery.locator('button').evaluateAll(list=>list.map(b=>b.getBoundingClientRect()));
       assert.ok(targets.every(b=>b.width>=44 && b.height>=44 && b.top>=0 && b.bottom<=height),'Compact controls at '+width);
       const controls=await gallery.locator('.crew-stage button').evaluateAll(list=>list.map(b=>b.getBoundingClientRect()));
-      assert.equal(controls.length,3);
+      assert.equal(controls.length,4);
       for (const a of controls) for (const b of controls) if (a!==b) {
         assert.ok(a.right<=b.left || a.bottom<=b.top || a.left>=b.right || a.top>=b.bottom,'Overlapping controls at '+width);
       }
@@ -226,6 +262,7 @@ try {
     await toggle.click();
     await photo.waitFor();
     await canvas.waitFor({state:'detached'});
+    assert.ok(await gallery.locator('.crew-zoom').isHidden());
 
     await pick('bob').click();
     await whileLoading('bob',()=>pick('rita').click());
@@ -235,6 +272,7 @@ try {
     await pick('papi').click();
     assert.deepEqual(await gallery.locator('.crew-ratings b').allTextContents(),['45/100','100/100']);
     await gallery.locator('.crew-status').filter({hasText:/indisponible/i}).waitFor();
+    assert.ok(await gallery.locator('.crew-zoom').isHidden());
     await photo.waitFor();
     await photo.evaluate(image=>image.decode());
     assert.match(await photo.getAttribute('src'),/vehicles\/papi\.webp/);

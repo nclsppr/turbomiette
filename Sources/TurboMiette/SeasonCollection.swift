@@ -110,8 +110,13 @@ struct SeasonCollection: View {
             }
             Text(L("Les performances restent identiques.")).font(.caption)
             CarShowcase(index: toy.portraitIndex, bodyKit: kit.rawValue, paint: paint, loadScene: showCar)
+                #if os(tvOS)
+                // Separate the two 80 pt control rows with room for focus
+                // expansion. Limit the render surface to the central card.
+                .frame(width: 560, height: 420)
+                .frame(maxWidth: .infinity)
+                #else
                 .frame(height: 200)
-                #if !os(tvOS)
                 // Load once per visit, even if the player scrolls away and back.
                 .onScrollVisibilityChange(threshold: 0.01) { visible in
                     if visible { Task { @MainActor in showCar = true } }

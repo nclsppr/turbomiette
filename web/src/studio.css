@@ -441,6 +441,18 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .crew-left { left:6px; }
 .crew-left svg { transform:scaleX(-1); }
 .crew-right { right:6px; }
+.crew-stage .crew-zoom {
+  top:6px; right:6px; bottom:auto; display:flex; align-items:center; justify-content:center;
+  gap:6px; border-radius:22px; font:italic 800 1.0625rem/1 var(--display); text-transform:uppercase;
+}
+.crew-stage .crew-zoom[aria-pressed=true] { background:var(--yellow); color:#061747; border-color:#061747; }
+.crew-zoom[aria-pressed=true] path:last-child { display:none; }
+@container (max-width:26rem) {
+  .crew-zoom span { display:none; }
+}
+@container (min-width:26.01rem) {
+  .crew-stage .crew-zoom { padding-inline:12px; }
+}
 @media (max-width:440px),(max-height:540px) {
   #panel[data-kind=crew][open] { gap:6px; padding:8px; }
   #panel[data-kind=crew] #panel-title { font-size:max(21px,1.125rem); margin:0; }
