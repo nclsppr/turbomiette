@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Scene, Texture, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { CockpitCamera, cockpitParts } from '../src/race-camera.js';
+import { CockpitCamera, cockpitParts, updateCockpit } from '../src/race-camera.js';
 import { installCrew } from '../src/crew-art.js';
 import { createEngine } from '../src/engine.js';
 import { instanceWheels } from '../src/studio-models.js';
@@ -317,6 +317,49 @@ car.pose = pose;
 const dash = await model('models/cockpits');
 const gauges = cockpitParts(dash);
 const camera = new CockpitCamera(72, 1.6, .015, 90).add(dash);
+{
+  const reference = new CockpitCamera(72, 1.6, .015, 90);
+  world.add(camera, reference);
+  // Compare the old root-space lookAt path through turns and comfort
+  // changes. Count only the inversions before visibility and rendering.
+  let premature = 0;
+  camera.matrixWorldInverse.invert = function() {
+    premature++;
+    return Matrix4.prototype.invert.call(this);
+  };
+  engine.start({track:'breakfast',driver:'malia',mode:'timeTrial',seed:42});
+  for (let i=0;i<360;i++) {
+    const {camera:c} = engine.step(1/30, {}, 1.6, i>=180 && i<240, true);
+    reference.position.fromArray(c.eye);
+    reference.lookAt(new Vector3().fromArray(c.forward).add(reference.position));
+    if (Math.abs(reference.fov-c.fov)>.02) {
+      reference.fov = c.fov;
+      reference.updateProjectionMatrix();
+    }
+    premature = 0;
+    camera.follow(c);
+    assert.equal(premature,0);
+    if (i%2) camera.updateWorldMatrix(false,false);
+    else world.updateMatrixWorld();
+    reference.updateWorldMatrix(false,false);
+    assert(camera.matrixWorldInverse.equals(reference.matrixWorldInverse));
+    assert(camera.projectionMatrix.equals(reference.projectionMatrix));
+  }
+  delete camera.matrixWorldInverse.invert;
+  world.remove(reference);
+  const sample = {steeringWheelAngle:.3, speedNeedleAngle:.8};
+  const player = {speed:200, boost:1, turboState:'ready'};
+  for (const reduced of [false,true,false]) {
+    updateCockpit(gauges,sample,player,reduced);
+    assert.equal(gauges.wheel.rotation.z,reduced?0:.3);
+    assert.equal(gauges.needle.rotation.z,.8);
+    for (const pivot of [gauges.needle, gauges.wheel]) {
+      pivot.quaternion.setFromEuler = () => assert.fail('stationary dial recomputed');
+    }
+    updateCockpit(gauges,sample,player,reduced);
+    for (const pivot of [gauges.needle, gauges.wheel]) delete pivot.quaternion.setFromEuler;
+  }
+}
 const ghost = makeGhost(scene);
 const marker = rescueTemplate([]).clone();
 world.add(pose, camera, ghost, marker);
