@@ -17,7 +17,7 @@ const styles = {
   breakfast:'straw', 'unicorn-bedroom':'yarn', 'garage-workshop':'chalk',
   'sandbox-square':'sand', 'forest-picnic':'earth', 'christmas-garden':'snow'
 };
-const name = 'Handmade route border';
+const borderName = 'Handmade route border';
 const stride = 13; // piece, start, end and two left vectors from tm_route_border
 
 // Match the actual installed sections to the Swift cuts. Inspecting indices
@@ -27,6 +27,7 @@ function checkMesh(mesh, circuit, low) {
   const {geometry, material} = mesh;
   const {position, normal, color, uv} = geometry.attributes;
   assert.ok(mesh.visible && mesh.receiveShadow && !mesh.castShadow && !mesh.matrixAutoUpdate);
+  mesh.updateWorldMatrix(true,false);
   assert.ok(low ? material.isMeshPhongMaterial : material.isMeshStandardMaterial);
   assert.ok(material.vertexColors && material.map.isDataTexture && material.map.generateMipmaps);
   assert.equal(geometry.groups.length,0);
@@ -48,9 +49,13 @@ function checkMesh(mesh, circuit, low) {
     const piece = segments[i];
     if (i && piece===segments[i-stride]) {
       assert.notEqual(style,'straw','each straw has straight sides and two open ends');
-      const incoming=vector(i+1).sub(vector(i+1-stride)), outgoing=vector(i+4).sub(vector(i+1));
-      const angle=incoming.angleTo(outgoing);
-      if (piece<1000 && angle>.01 && angle<.25) bends++; // exclude the drawings near the start
+      if (piece<1000) { // Exclude the drawings near the start.
+        const incoming=vector(i+1).sub(vector(i+1-stride)), outgoing=vector(i+4).sub(vector(i+1));
+        incoming.y=outgoing.y=0;
+        const angle=incoming.angleTo(outgoing);
+        assert.ok(angle<Math.PI/8,circuit.id+' angular join at segment '+i/stride);
+        if (angle>.01) bends++;
+      }
     } else if (i) start+=rows.length;
     const first = i/stride*perSegment;
     for (let j=first; j<first+perSegment; j+=3) {
@@ -64,7 +69,8 @@ function checkMesh(mesh, circuit, low) {
       const center=vector(i+1+3*end), left=vector(i+7+3*end);
       for (const [j,row] of rows.entries()) {
         const k=start+end*rows.length+j;
-        const delta = new T.Vector3().fromBufferAttribute(position,k).sub(center).addScaledVector(left,-row.x);
+        const delta = new T.Vector3().fromBufferAttribute(position,k).applyMatrix4(mesh.matrixWorld)
+          .sub(center).addScaledVector(left,-row.x);
         // The loose material along the lip can vary in height from cut to cut.
         const tolerance=furrow && row.y>0 ? .5*row.y : .00001;
         assert.ok(Math.hypot(delta.x,delta.z)<.00001 && Math.abs(delta.y-row.y)<tolerance,circuit.id+' detached section');
@@ -90,7 +96,7 @@ function checkLayout(model, track, circuit, profile) {
   for (const low of [false,true]) {
     const copy=model.clone(), scene=new T.Scene();
     courseArt(scene,copy,track,circuit,profile,low);
-    const borders=scene.children.filter(n=>n.name===name);
+    const borders=scene.children.filter(n=>n.name===borderName);
     assert.equal(borders.length,1,circuit.id+' draw one border');
     checkMesh(borders[0],circuit,low);
     if (track!==circuit) continue;
@@ -135,7 +141,7 @@ for (const track of engine.catalog.tracks) {
   copy.traverse(node=>assert.ok(node.visible,'invalid cuts must keep the original tape'));
   engine.start({...play,mode:'freeLaps'});
   courseArt(scene,copy,track,track,profile,true,[],false,true);
-  assert.equal(scene.getObjectByName(name),undefined,'no cached border in free laps');
+  assert.equal(scene.getObjectByName(borderName),undefined,'no cached border in free laps');
   assert.equal(scene.getObjectByName('Garage arrows'),undefined);
   if (stage) {
     engine.start({...play,mode:'special',specialStageID:stage.id});
