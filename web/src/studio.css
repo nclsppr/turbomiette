@@ -267,6 +267,10 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   #garage #duel-setup .selects { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
   #garage #duel-help { margin-top:4px; line-height:1.2; }
   @container setup (width < 300px) {
+    /* Keep the badge and La Popcornette on one line at 560 × 320.
+       The selector and both controller menus keep their 44px targets. */
+    #garage #second-seat { padding:0 3px; font-size:13px; }
+    .second-caption { gap:0 3px; }
     #garage #crew-2 { max-width:94px; }
     #garage #duel-setup .selects { grid-template-columns:1fr; }
     #garage #duel-setup .selects label {
