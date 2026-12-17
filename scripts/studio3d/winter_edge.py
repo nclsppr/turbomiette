@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent))
 from outdoor_mesh import Set, X, Y, Z, ring, angles
+from penguin import sled
 
 parts = Set('winter-edge')
 rng = Random(231224)
@@ -39,7 +40,7 @@ def drift(x, y, length, width, height, angle=0, far=False):
     phase = rng.random()*tau
     skew = rng.uniform(-.27,.27)
     outline = []
-    for a in angles(10 if far else 15):
+    for a in angles(8 if far else 15):
         scale = 1+.08*sin(3*a+phase)+.034*cos(5*a-phase)
         outline.append((u*(length*cos(a))+v*(width*sin(a)))*scale)
 
@@ -99,7 +100,7 @@ def snow_cap(start, end, side, span, far):
         middle += across*(curl*t*span*.34)
         sections.append([middle + across*(r*span*1.15*cos(a))
                          + up*(span*r*(.84*sin(a)+.22*curl*cos(a)))
-                         + axis*(.055*cos(2*a)*t) for a in angles(4 if far else 5)])
+                         + axis*(.055*cos(2*a)*t) for a in angles(3 if far else 5)])
     parts.loft(powder if far else snow, [*sections,[end+across*(curl*span*.3)]])
 
 
@@ -231,12 +232,12 @@ def snowman(base):
     right = Z.cross(front)
     # Three hand-packed balls, a line of glossy buttons and a carrot.
     for z, r, h in ((108,154,132),(267,122,113),(425,106,99)):
-        parts.bead(snow,base+Z*z,(r,r,h),20,11)
+        parts.bead(snow,base+Z*z,(r,r,h),18,10)
     head = base+Z*425
     face(head,front,106)
     for x in (-.34,-.179,0,.179,.34):
         n = (front+right*x-Z*(.365-x*x)).normalized()
-        parts.bead(coal,head+n*104,(6,6,5),7,4,n)
+        parts.bead(coal,head+n*104,(6,6,5),6,3,n)
     parts.lathe(caramel,head+front*99,[(16,-5),(17,6),(8,46),(4,54),(0,56)],11,
                 front-Z*.072-right*.12)
     for z, reach in ((178,128),(247,119),(303,114)):
@@ -363,7 +364,7 @@ snowman(ground(-421,1436))
 music_box(ground(-421,1020))
 for x,y,r in [(-207,1506,47),(-235,1589,55),(-300,1662,41),(-211,1644,23),
               (-285,720,32),(-373,832,54)]:
-    parts.bead(snow,ground(x,y)+Z*(r*.54),(r,r,r),9,5)
+    parts.bead(snow,ground(x,y)+Z*(r*.54),(r,r,r),8,4)
 
 
 bulbs = (0xFFF2A5, 0xFF3B52, 0x28FFD1, 0xFFBD2F)
@@ -376,20 +377,20 @@ def string_lights():
     for x,y,h in ((4863,429,420),(4921,1258,537),(4852,2207,395)):
         foot = ground(x,y)
         top = foot+Z*h
-        parts.lathe(cedar,foot,[(28,0),(24,h)],10)
-        parts.lathe(pine,foot,[(35,0),(35,52),(27,71)],10)
-        parts.lathe(cranberry,top,[(23,-68),(32,-62),(32,-5),(22,9)],10)
-        parts.lathe(gold,top,[(33,-48),(33,-35)],10)
-        parts.lathe(snow,top,[(34,-12),(38,-4),(34,9),(20,17),(0,17)],10)
+        parts.lathe(cedar,foot,[(28,0),(24,h)],8)
+        parts.lathe(pine,foot,[(35,0),(35,52),(27,71)],8)
+        parts.lathe(cranberry,top,[(23,-68),(32,-62),(32,-5),(22,9)],8)
+        parts.lathe(gold,top,[(33,-48),(33,-35)],8)
+        parts.lathe(snow,top,[(34,-12),(38,-4),(34,9),(20,17),(0,17)],8)
         star(top+Z*51,polar(tau/2+(y-1300)*.0005),53)
         posts.append(top-Z*49)
     for k,(a,b) in enumerate(zip(posts,posts[1:])):
         curve = [a.lerp(b,i/7)-Z*((i*(7-i))*(10+k)) for i in range(8)]
-        parts.cord(0x263448,curve,4.5,5)
+        parts.cord(0x263448,curve,4.5,4)
         for i,p in enumerate(curve[1:-1]):
-            parts.lathe(brass,p,[(13,-17),(13,1),(8,6),(0,6)],7)
+            parts.lathe(brass,p,[(13,-17),(13,1),(8,6),(0,6)],5)
             strands[i%2].append((p,bulbs[(i+k*2)%4]))
-            parts.bead(vanilla,p-X*18+Z*(-39)-Y*5,(5,5,8),5,3)
+            parts.bead(vanilla,p-X*18+Z*(-39)-Y*5,(5,5,8),5,2)
     for name,lamps in zip(('LiveLightsA','LiveLightsB'),strands):
         with parts.pivot(name,posts[1]):
             for p,color in lamps:
@@ -407,7 +408,8 @@ def holly(x,y,size,angle):
                        ring(foot+Z*(size*.35),X*(size*.51),Y*(size*.43),8),
                        [foot+Z*(size*.50)]])
     crown = foot+Z*size
-    parts.cord(twig,[foot,crown],size*.059,5,Y)
+    # The berries and mound cover both ends of each stem.
+    parts.lathe(twig,foot,[(size*.059,0),(size*.059,size)],4)
     for i,offset in enumerate((0,2.2,4.44)):
         along = polar(angle+offset)
         across = Z.cross(along)
@@ -425,7 +427,7 @@ def holly(x,y,size,angle):
                 parts.tile((0x11816B,pine)[sign>0],[ridge,a,b])
     for i in range(3):
         p = crown + polar(angle+tau*i/3)*(size*.158) + Z*(size*(.132+.055*i))
-        parts.bead(cherry,p,(size*.148,)*3,6,3)
+        parts.bead(cherry,p,(size*.148,)*3,5,3)
 
 
 for stem in [
@@ -436,6 +438,8 @@ for stem in [
         (2141,-204,83,.3),(3055,-200,117,1.7)]:
     holly(*stem)
 
+sled(parts, star)
+
 # Include even the buried edges in the clearances. Coordinates are rounded
 # outwards from the existing ice bank and both skates, in the same frame.
 for vertices,_ in parts.batches():
@@ -444,5 +448,6 @@ for vertices,_ in parts.batches():
         assert not (3480 <= x <= 4780 and 472 <= y <= 2167), (x,y,z)
         assert not (3820 <= x <= 4160 and 2100 <= y <= 2650), (x,y,z)
 
-assert sum(len(face)-2 for _, faces in parts.batches() for face in faces) <= 24_000
+triangles = sum(len(face)-2 for _, faces in parts.batches() for face in faces)
+assert triangles <= 23_553, triangles
 parts.save(emissive=bulbs)

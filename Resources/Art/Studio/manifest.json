@@ -398,8 +398,8 @@
     "triangles": 23882
   },
   "winter-edge.glb": {
-    "web": "201250d573732e5c82f00f39c85f01130f026e7016f0b2463bd6d0263ff9ef18",
-    "apple": "86b5f734d01842feeb129557285cbc456869593fd604a3bcccf7abbd95a6968e",
+    "web": "06a88a94755b404f08ac826dd26d25e7e7d363dbd4e2daa9608a4f7be526ffa9",
+    "apple": "4de5d7d76b20a2d91c99f6f3da1c1dca9eec5454148c4d16bc47f06c1049b2bc",
     "pivots": [
       "Body",
       "LiveDrummer",
@@ -408,7 +408,7 @@
       "LiveMitten",
       "LiveRabbit"
     ],
-    "triangles": 23553
+    "triangles": 23460
   },
   "workshop-walls.glb": {
     "web": "fb8342baf78a34db10753dcab0a2784f1e69555a9907817484ff0f9176accc6e",

@@ -1627,6 +1627,22 @@ Les [sondes du modèle livré](../web/scripts/check-scenery-motion.mjs) contrôl
 
 **Choix du mode et de la coupe.** Le [menu](../web/src/mode-menu.js) ramène le choix actif dans la zone visible si la grille se réorganise. Le [test de rotation](../web/scripts/qualify-mode-menu.mjs) garde le focus sur « Tours libres » puis « Coupe des flocons » en passant de 844 × 390 à 390 × 844 avec le texte agrandi à 200 %.
 
+## Étoile polaire · le manchot en luge
+
+En vue pilote, le [manchot](../scripts/studio3d/penguin.py) salue les concurrents derrière la première porte. Les deux patins recourbés s’enfoncent dans la butte sud du jardin de Noël. Le bonnet reprend l’étoile des lanternes. Le décor reste fixe, hors du tracé et du bassin. Les pilotes, les portes et les collisions sont inchangés.
+
+Les deux exports de [winter-edge](../scripts/studio3d/winter_edge.py) passent de 23 553 à 23 460 triangles, toujours en sept maillages. Les petites pièces de la guirlande et la neige lointaine ont moins de facettes. Le [conditionnement Web](../scripts/studio3d/package.py) regroupe les rives par bandes d’un mètre avant compression pour écarter les triangles hors champ. L’ombre du jardin a été recalculée. Les [sondes du GLB](../web/scripts/check-scenery-motion.mjs) vérifient le relief des yeux, du bec et de l’étoile ainsi que la position des patins par rapport à l’assise.
+
+Sur les 23 vues Web locales comparées à la PR #128, 20 restent identiques. À nombre d’appels constant, la vue pilote du jardin dessine 124 triangles de moins. Sur Étoile polaire, la vue pilote en dessine 543 de moins et la carte 2 250 de moins.
+
+```sh
+STUDIO_WIDTH=960 node scripts/studio3d/inspect.mjs pistePolaire lanterneDuSud lugeRouge petitManchot patinsEnBois
+```
+
+**Neige et feuilles sur le Web.** Si toutes les trajectoires restent du côté visible d’un plan de profondeur, le [rendu](../web/src/scenery-motion.js) évite ce test pour chaque particule. Les [essais](../web/scripts/test-track-culling.mjs) couvrent les deux plans, une tranche étroite et les changements de caméra en pause. La cadence réelle reste à mesurer sur appareil.
+
+**Garage à 200 % de texte.** Après rotation de 320 × 568 à 568 × 320, le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie que la dernière carte et son contour restent visibles au clavier et à la manette simulée. Le déplacement du focus conserve le départ confirmé. Sur iPhone et Apple TV, vérifier également la lecture du manchot derrière la porte et le contraste du bonnet dans la neige.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

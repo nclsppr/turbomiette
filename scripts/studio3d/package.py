@@ -218,7 +218,15 @@ def glb():
             attrs = dict(POSITION=attribute([p[:3] for p in v], '3f', 'VEC3', bounds=True),
                          NORMAL=attribute([p[3:6] for p in v], '3f', 'VEC3'),
                          TEXCOORD_0=attribute(coordinates(batch), '2f', 'VEC2'))
-            index = attribute([(n,) for n in batch['indices']], 'I','SCALAR',5125)
+            indices = batch['indices']
+            if name == 'winter-edge' and part == 'Body' and finish == 'Soft':
+                # Group the opposite snowbanks before meshopt. The Web
+                # renderer can then trim a hidden bank from either end of
+                # one draw, even when its paint is shared with the sled.
+                triangles = (indices[i:i+3] for i in range(0, len(indices), 3))
+                ordered = sorted(triangles, key=lambda face: sum(v[j][2] for j in face) // 3)
+                indices = [j for face in ordered for j in face]
+            index = attribute([(n,) for n in indices], 'I','SCALAR',5125)
             prims.append(dict(attributes=attrs, indices=index, material=doc['materials'].index(info)))
         assert prims, part
         doc['scenes'][0]['nodes'].append(len(doc['nodes']))
