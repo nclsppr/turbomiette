@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
 import {raceLap} from '../src/race-lap.js';
 import {progressBook} from '../src/progress-book.js';
+import {cupRound} from '../src/cup-route.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const {season,grandPrix}=engine.catalog;
@@ -28,6 +29,13 @@ function podium(stage,standalone,kit) {
     assert.equal(s.seasonStatus.stageID,stage.id);
     assert.equal(s.seasonStatus.signature,stage.signature);
     assert.equal(s.seasonStatus.standalone,standalone);
+    const round=cupRound(engine.catalog,s);
+    if (standalone) assert.equal(round,undefined);
+    else {
+      assert.equal(round.label,'Manche '+s.round+'/3');
+      assert.equal(round.next?.id,ids[s.round]);
+      assert.equal(round.champion?.id,s.winnerID);
+    }
     assert.equal(s.seasonTrack.checkpoints.length,3);
     assert.equal(s.seasonTrack.trackID,stage.trackID);
     assert.equal(s.laps,2);
@@ -75,4 +83,15 @@ for(const [i,stage] of season.stages.entries()) {
     assert.deepEqual(p.champions,[season.id]);
   }
 }
-console.log('All three single stages, six season laps, kits, podiums, guest and champion verified.');
+// The best time on Polar Star does not always win the series.
+engine.start({mode:'season',driver:'lola',seed:2});
+for (const stage of season.stages) {
+  const s=podium(stage,false,undefined);
+  if (s.phase==='roundOver') engine.nextRound();
+  else {
+    assert.equal(s.results[0].id,'papi');
+    assert.equal(cupRound(engine.catalog,s).champion.driverID,'lola');
+    assert.deepEqual(s.standings.slice(0,2).map(r=>r.points),[10,9]);
+  }
+}
+console.log('Single stages, both season outcomes, next grids, kits, guest and champion verified.');

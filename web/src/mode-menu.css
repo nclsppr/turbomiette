@@ -1,9 +1,80 @@
 /* Garage ticket and two levels of the event chooser. */
 .event-symbols { position:absolute; pointer-events:none; }
-#garage #mode svg,.event-list svg {
+#garage #mode svg,.event-list svg,.cup-title svg {
   flex:none; width:32px; height:32px; stroke:var(--ink); stroke-width:3; stroke-linecap:round; stroke-linejoin:round;
 }
 #event-championship .checks { stroke:none; fill:var(--ink); }
+
+/* Carry the chosen trophy through to the podium. The action and its
+   destination stay a single focus target, even with a missing poster. */
+#panel #panel-title:has(.cup-title) {
+  background:linear-gradient(107deg,#091954 10%,#1544bc);
+  border:0; padding:0; overflow:hidden;
+}
+.cup-title,.next-course {
+  display:flex; align-items:center; gap:10px; line-height:1.02;
+  text-align:left; overflow-wrap:anywhere;
+}
+.cup-title { padding:8px 12px; min-height:60px; font-size:max(24px,1rem); }
+.cup-title svg { width:42px; height:42px; }
+.cup-title small {
+  margin-left:auto; color:var(--yellow); font-size:max(17px,1rem);
+  text-align:center; text-wrap:balance;
+}
+.cup-title strong,.next-course strong { font-weight:800; }
+.cup-victory {
+  background:linear-gradient(105deg,#ffc42b,#fff299 60%,#ffcf37);
+  color:var(--ink); padding-right:4px; position:relative; isolation:isolate;
+}
+.cup-victory::before {
+  content:''; position:absolute; inset:0; z-index:-1; opacity:.4;
+  background:var(--check) 0 0/26px 26px; mask-image:linear-gradient(110deg,transparent 55%,black);
+}
+.cup-victory strong { font-size:max(17px,1rem); color:#133891; }
+.cup-victory strong span { display:block; color:var(--ink); font-size:max(23px,1rem); text-wrap:balance; }
+.cup-victory img {
+  width:29%; max-height:76px; margin-left:auto; object-fit:contain;
+  background:#062096; border-radius:12px; transform:rotate(-3deg);
+  border:2px solid var(--ink); box-shadow:0 2px 0 #09144355;
+}
+#panel #panel-actions button:has(.next-course) { padding:4px 12px 4px 5px; }
+.next-course img { width:22%; height:48px; object-fit:cover; border-radius:8px; }
+.next-course small,.next-course strong { display:block; }
+.next-course small { color:#173880; font-size:max(16px,1rem); }
+.next-course strong { font-size:max(23px,1rem); }
+.next-course::after {
+  content:''; width:9px; height:9px; margin-left:auto; flex:none;
+  border:solid currentColor; border-width:4px 4px 0 0; transform:rotate(45deg);
+}
+#panel:has(.cup-title) { container:cup / inline-size; font-size:1rem; }
+#panel:has(.cup-title) #panel-body { min-height:min(28svh,96px); }
+#panel:has(.cup-title) #panel-actions .outline {
+  font-size:max(16px,.75rem); min-height:44px; padding-inline:6px; overflow-wrap:anywhere;
+}
+@media (max-height:540px),(max-width:420px) {
+  .cup-title,.next-course { gap:6px; }
+  .cup-title { padding:4px 8px; min-height:40px; font-size:max(20px,1rem); }
+  .cup-title svg { width:32px; height:32px; }
+  .cup-victory img { max-height:48px; width:22%; }
+  .next-course img { height:36px; }
+  .next-course strong,.cup-victory strong span { font-size:max(19px,1rem); }
+}
+/* Prefer the two names to decoration when large type would leave no
+   room for the standings between the title and the fixed actions. */
+@container cup (width < 16em) {
+  .next-course img { display:none; }
+  .cup-title small { flex:none; width:4em; }
+  #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr) max(104px,25%); }
+}
+@container cup (width < 340px) {
+  #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr); }
+}
+@container cup (width < 11em) {
+  .cup-title { flex-wrap:wrap; gap:2px 5px; }
+  .cup-title strong { flex:1; }
+  .cup-title small { width:100%; text-align:left; }
+  .cup-victory img { display:none; }
+}
 #config .event { min-width:0; container:event / inline-size; }
 #mode {
   display:flex; width:100%; align-items:center; gap:9px; min-height:43px;
@@ -55,8 +126,8 @@
   transform:rotate(-45deg); position:absolute; top:8px; right:9px;
 }
 #panel .event-list button:is(:focus-visible,.pad-focus:focus) { outline:3px solid var(--cyan); outline-offset:2px; }
-#garage:has(#mode[value=promenadeCup]),.event-list [data-mode=promenadeCup] { --cup:#91e95d; --rim:#ddff99; --shade:#1eaa73; }
-#garage:has(#mode[value=season]),.event-list [data-mode=season] { --cup:#64eaff; --rim:#cfffff; --shade:#3280ed; }
+#garage:has(#mode[value=promenadeCup]),#panel [data-mode=promenadeCup] { --cup:#91e95d; --rim:#ddff99; --shade:#1eaa73; }
+#garage:has(#mode[value=season]),#panel [data-mode=season] { --cup:#64eaff; --rim:#cfffff; --shade:#3280ed; }
 .event-list svg { width:54px; height:54px; }
 .event-list button > span:first-of-type { display:grid; gap:4px; font-size:max(15px,.9375rem); line-height:1.15; }
 .event-list strong { font:italic 800 max(26px,1.25rem)/1 var(--display); text-transform:uppercase; padding-right:8px; }

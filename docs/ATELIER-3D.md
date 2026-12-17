@@ -1802,6 +1802,27 @@ La [caméra aérienne](../web/src/race-camera.js) oriente la vue à partir de la
 
 Le [test de visibilité](../web/scripts/test-track-culling.mjs) compare les matrices à celles de Three.js sur 120 positions aériennes par tracé, soit 1 080 comparaisons sur les six circuits et les trois spéciales. Il teste aussi le déplacement du décor à caméra fixe, les changements de vue en pause et les deux niveaux de densité. Ces contrôles mesurent les calculs évités et la fidélité des poses. La cadence sur appareil reste à mesurer.
 
+## Du podium à la manche suivante
+
+Au podium Web, le trophée du garage accompagne le numéro de manche. Le bouton jaune montre le décor et le nom de la course suivante. La grille annonce à son tour le circuit, le numéro de manche et les équipages. Le [parcours](../web/src/cup-route.js) utilise les identifiants du catalogue, y compris pour les trois spéciales qui partagent leurs décors avec les circuits extérieurs. Le Championnat et les spéciales jouées séparément gardent leurs règles.
+
+À la finale, le bandeau doré montre qui remporte la coupe. Le bandeau bleu reste celui de la dernière course. Si le même équipage gagne les deux, la carte du circuit remplace son deuxième portrait. Le [test des Flocons](../web/scripts/test-season.mjs) rejoue notamment la graine 2 avec Lola. Papi finit premier sur Étoile polaire et Lola gagne la coupe avec dix points contre neuf.
+
+Le [test de reprise](../web/scripts/qualify-grand-prix.mjs) ouvre Étoile polaire avec Rita puis essaie une grille remplacée dans un autre onglet et une grille dont le score est incohérent. Le garage vérifie la version du profil et la validité de la grille auprès du moteur avant de toucher au pilote. La reprise valide retrouve Lola dans la chambre et retire le lien de la spéciale. La Coupe des flocons reste une épreuve en une session.
+
+### Empreintes dans le sable, la terre et la neige
+
+Les [empreintes Web](../web/src/tire-prints.js) partagent le calcul de l’orientation de l’essieu arrière. En ligne droite, chaque nouvelle marque réutilise ce calcul. Les deux pneus gardent leur propre contact, notamment sur le bord de la glace. Le [test de contact](../web/scripts/test-contact.mjs) couvre aussi un virage qui traverse la limite entre +π et −π en duel. Les textures, la capacité du tampon de marques et la physique restent inchangées.
+
+```sh
+node web/scripts/test-contact.mjs
+node web/scripts/test-progression.mjs
+node web/scripts/test-season.mjs
+node web/scripts/qualify-grand-prix.mjs 'http://localhost:8080/?renderer=webgl2'
+node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
+node web/scripts/qualify-outdoor-cup.mjs 'http://localhost:8080/?renderer=webgl2' .build/coupe
+```
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

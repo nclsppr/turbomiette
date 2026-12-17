@@ -41,6 +41,15 @@ try {
     const order = await page.locator('.race-podium li').allTextContents();
     assert.equal(order.length,4);
     assert.equal(await page.locator('.race-podium li').first().getAttribute('data-medal'),track + '-gold');
+    assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-promenadeCup');
+    if (index < tracks.length-1) {
+      assert.equal(await page.locator('.next-course strong').textContent(),names[index+1]);
+      assert.ok((await page.locator('.next-course img').getAttribute('src')).includes('/'+tracks[index+1]+'.webp'));
+    } else {
+      assert.equal(await page.locator('.next-course').count(),0);
+      const champion=await page.locator('#cup-heading + p').textContent();
+      assert.ok((await page.locator('.cup-victory strong span').textContent()).startsWith(champion.split(' remporte')[0]));
+    }
     await page.screenshot({path:join(directory,track + '-podium.png')});
     stages.push({track,order});
     console.log(track + ' · trois tours, caméra et podium');

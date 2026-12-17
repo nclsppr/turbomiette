@@ -1,5 +1,7 @@
 import './mode-menu.css';
-import {circuitArtwork} from './studio.js';
+import {circuitArtwork, crewArtwork} from './studio.js';
+import {cupCourses} from './cup-route.js';
+import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
 
 // Keep the garage usable during the Wasm download. Only the illustrations
@@ -36,6 +38,39 @@ function emblem(id) {
   return svg;
 }
 
+function illustration(url) {
+  const img = new Image();
+  img.alt = '';
+  img.onerror = () => img.remove();
+  img.src = url;
+  return img;
+}
+
+// Keep the series winner in the fixed title. The blue lane below it
+// belongs to the winner of the individual race, often a different driver.
+export function cupTitle(mode,round,winner) {
+  const card = document.createElement('span');
+  card.className = 'cup-title';
+  card.dataset.mode = mode;
+  const name = text('strong',cups[mode][0]);
+  card.append(emblem(mode),name);
+  if (round.champion) {
+    card.classList.add('cup-victory');
+    name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
+    card.append(illustration(crewArtwork(round.champion.driverID)));
+  } else card.append(text('small',round.label));
+  return card;
+}
+
+export function nextCourse(course) {
+  const ticket = document.createElement('span');
+  ticket.className = 'next-course';
+  const copy = document.createElement('span');
+  copy.append(text('small','Manche suivante'),text('strong',course.title ?? course.name));
+  ticket.append(illustration(circuitArtwork(course.id)),copy);
+  return ticket;
+}
+
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   let catalog, lastMode;
   const icon = trigger.querySelector('svg use');
@@ -59,8 +94,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   function illustrations(row) {
     if (!catalog) return;
     const id = row.dataset.mode;
-    const courses = id==='season' ? catalog.season.stages :
-      catalog.cups[id].map(trackID => catalog.tracks.find(track => track.id===trackID));
+    const courses = cupCourses(catalog,id);
     const strip = document.createElement('span');
     strip.className = 'cup-itinerary';
     strip.setAttribute('aria-hidden','true');

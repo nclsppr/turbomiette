@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {progressBook, titleOf, decodeGrid, cupNames} from '../src/progress-book.js';
 import {parseChallenge} from '../src/time-challenge.js';
 import {createEngine} from '../src/engine.js';
+import {cupRound} from '../src/cup-route.js';
 
 const bytes=await readFile(new URL('../public/runtime/race.wasm',import.meta.url));
 const engine=await createEngine(bytes), resumed=await createEngine(bytes);
@@ -29,6 +30,12 @@ for (const mode of Object.keys(cupNames)) {
   const old=structuredClone(session);
   assert.equal(s.racerIDs[1],'rita-p2');
   while (true) {
+    const round=cupRound(engine.catalog,s);
+    if (mode==='championship') assert.equal(round,undefined);
+    else {
+      assert.equal(round.label,'Manche '+s.round+'/3');
+      assert.equal(round.champion?.id,s.winnerID);
+    }
     const before=[book.player(0).cups,book.player(1).cups];
     book.podium(session,s);
     const saved=entries.get(key);
@@ -37,11 +44,13 @@ for (const mode of Object.keys(cupNames)) {
     assert.equal(entries.get(key),saved,'duplicate receipt');
     const entry=book.player(0).series[mode];
     if (s.phase==='finished') {
+      assert.equal(round?.next,undefined);
       assert.equal(entry,undefined);
       for(const i of [0,1]) assert.equal(book.player(i).cups,before[i]+Number(s.winnerID===s.racerIDs[i]));
       break;
     }
     const grid=decodeGrid(entry.raw);
+    if (mode!=='championship') assert.equal(round.next.id,grid.nextTrackID);
     assert.equal(grid.roundNumber,s.round);
     assert.equal(grid.humanCount,2);
     assert.equal(grid.mode,mode);
@@ -58,6 +67,7 @@ for (const mode of Object.keys(cupNames)) {
     assert.deepEqual(after.scores,s.scores);
     assert.deepEqual(after.winnerID,s.winnerID);
     assert.equal(after.track,grid.nextTrackID);
+    assert.deepEqual(cupRound(engine.catalog,after),cupRound(engine.catalog,s));
     open().podium({...old,id:'stale'},previous);
     assert.equal(entries.get(key),saved,'stale tab');
   }
