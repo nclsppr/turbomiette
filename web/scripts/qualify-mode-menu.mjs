@@ -25,6 +25,17 @@ export async function qualifyModeMenu(browser,site,catalog) {
   const card=id=>panel.locator('button[data-mode="'+id+'"]');
   const focus=id=>card(id).evaluate(el=>el===document.activeElement);
   const onAction=()=>panel.locator('#panel-actions button').evaluate(el=>el===document.activeElement);
+  async function rotateOnLastChoice(id) {
+    await page.setViewportSize({width:844,height:390});
+    await page.keyboard.press('End');
+    assert.ok(await focus(id));
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.ok(await card(id).evaluate(el=>{
+      const box=el.getBoundingClientRect(), body=el.closest('#panel-body').getBoundingClientRect();
+      return document.activeElement===el && box.top>=body.top+5 && box.bottom<=body.bottom-5;
+    }),id+' and its focus ring must stay visible after rotation');
+  }
   async function wholeWords(selector) {
     assert.ok(await panel.locator(selector).evaluate(el=>{
       const range=document.createRange();
@@ -165,7 +176,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.addStyleTag({content:'html {font-size:200%}'});
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');
+    await rotateOnLastChoice('freeLaps');
+    await page.keyboard.press('Escape');
+    await trigger.press('Enter');
     await page.keyboard.press('Enter');
+    await rotateOnLastChoice('season');
+    await page.keyboard.press('ArrowUp');
     await page.setViewportSize({width:320,height:480});
     await wholeWords('#panel-title');
     await page.keyboard.press('ArrowUp');
