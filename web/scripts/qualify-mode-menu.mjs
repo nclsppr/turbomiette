@@ -9,6 +9,101 @@ import {chooseMode} from './choose-mode.mjs';
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
 
+// Paint follows the saved profile. The outline and label follow the seat,
+// even when both players picked the same crew and the GLB is unavailable.
+async function checkDuelPaint(page,url,catalog) {
+  url.searchParams.set('lang','fr');
+  await page.route('**/models/cars/*.glb*',route=>route.abort());
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  await page.locator('#drivers [data-id=malia]').click();
+  await chooseMode(page,'sprint');
+  await page.selectOption('#second-driver','malia');
+  const dialog=page.locator('.workshop[open]');
+  const actions=dialog.locator('.paint-actions button');
+  const open=()=>page.click('#workshop');
+  const close=()=>page.keyboard.press('Escape');
+  const colour=name=>catalog.paints.find(p=>p.name===name).color;
+  async function checkBody(canvas,name) {
+    const rgb=colour(name) || catalog.drivers.find(d=>d.id==='malia').factoryPaint;
+    assert.ok(await canvas.evaluate((c,rgb)=>{
+      const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let count=0;
+      for (let i=0;i<pixels.length;i+=4) {
+        if ((pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2])===rgb && pixels[i+3]===255) count++;
+      }
+      return count>c.width*c.height*.02;
+    },rgb),name+' on the miniature');
+  }
+  async function profile(index) {
+    await page.click('#profile-button');
+    await page.locator('.gp-tabs button').nth(index).click();
+    await close();
+  }
+  for (const [i,name] of ['Framboise','Menthe'].entries()) {
+    await open();
+    await actions.nth(i).click();
+    const label='Peinture J'+(i+1);
+    assert.equal(await dialog.locator('h2').textContent(),label);
+    assert.equal(await dialog.locator('.paint-tray').getAttribute('aria-label'),label);
+    const fallback=dialog.locator('.paint-fallback');
+    await fallback.waitFor();
+    await checkBody(fallback,'Série');
+    await dialog.getByRole('button',{name,exact:true}).click();
+    await checkBody(fallback,name);
+    await close();
+    assert.ok((await page.getAttribute('#crew-'+(i+1),'aria-description')).includes('Pampy · La Bricabrac · '+name+' · '));
+  }
+  assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
+  await page.setViewportSize({width:320,height:640});
+  await open();
+  assert.deepEqual(await actions.locator('small').allTextContents(),['Framboise','Menthe']);
+  assert.ok(await actions.evaluateAll(buttons=>buttons.every(b=>b.scrollWidth<=b.clientWidth && b.clientHeight>=40)));
+  await checkBody(actions.first().locator('canvas'),'Framboise');
+  await checkBody(actions.last().locator('canvas'),'Menthe');
+  await close();
+  await page.setViewportSize({width:844,height:390});
+  await page.click('#language');
+  await profile(1);
+  assert.match(await page.getAttribute('#crew-1','aria-description'),/Mint/);
+  assert.match(await page.getAttribute('#second-driver','aria-description'),/Raspberry/);
+  await open();
+  assert.deepEqual(await actions.locator('small').allTextContents(),['Mint','Raspberry']);
+  await actions.last().click();
+  assert.equal(await dialog.locator('h2').textContent(),'P2 paint');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await dialog.locator('.paint-name strong').textContent(),'Stock');
+  await close();
+  assert.equal(await page.getAttribute('#crew-2','data-paint'),null);
+  await profile(2);
+  assert.equal(await page.locator('.crew-preview[data-paint]').count(),0);
+  await open();
+  assert.equal(await actions.count(),0);
+  await close();
+  await profile(1);
+  await chooseMode(page,'timeTrial');
+  await open();
+  assert.equal(await actions.count(),1);
+  assert.equal(await actions.locator('small').textContent(),'Mint');
+  await actions.click();
+  assert.equal(await dialog.locator('h2').textContent(),'Paint');
+  if (page.context().browser().browserType().name()==='chromium') {
+    await page.setViewportSize({width:568,height:320});
+    for (const colorScheme of ['light','dark']) {
+      await page.emulateMedia({forcedColors:'active',colorScheme});
+      assert.ok(await dialog.locator('.paint-chip').evaluateAll(chips=>chips.length===5 && chips.every(chip=>
+        getComputedStyle(chip,'::before').content===JSON.stringify(chip.getAttribute('aria-label')) &&
+        getComputedStyle(chip).borderStyle!=='none' && chip.scrollWidth<=chip.clientWidth)));
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await dialog.locator('.paint-chip:focus').getAttribute('aria-label'),'Mint');
+    }
+    await page.emulateMedia({forcedColors:null,colorScheme:null});
+  }
+  await close();
+}
+
 // Run in a fresh browser context so the language, two seats and stored cup
 // leave the collection's own career and controls unchanged.
 export async function qualifyModeMenu(browser,site,catalog) {
@@ -357,8 +452,9 @@ export async function qualifyModeMenu(browser,site,catalog) {
         }),lang+' season ticket and Start at '+width+'×'+height);
       }
     }
+    await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: nine cup illustrations, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 

@@ -547,13 +547,27 @@ dialog:has(.race-podium,.online-board) #panel-title {
 }
 dialog.workshop { container:workshop / inline-size; }
 .paint-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; grid-column:1/-1; }
-.paint-actions .gp-button { display:flex; flex:1; align-items:center; justify-content:center;
-  gap:8px; padding:6px; background:var(--blue); color:white; overflow-wrap:anywhere; }
+.paint-actions .gp-button { display:flex; flex:1 1 118px; align-items:center; justify-content:center;
+  gap:2px; padding:4px; background:var(--blue); color:white; text-align:left; overflow-wrap:anywhere; }
+.paint-actions canvas { flex:none; width:clamp(34px,13cqi,60px); height:auto; transform:rotate(-10deg); }
+.paint-actions small { display:flex; gap:4px; align-items:center; font-size:.82em; font-weight:700; }
+@container workshop (width < 320px) {
+  .paint-actions .gp-button { font-size:.875rem; }
+}
 .paint-actions .gp-button:hover { background:var(--electric); }
-.paint-actions .gp-button::before { content:''; flex:none; width:24px; height:24px; box-shadow:inset 0 0 0 2px #ffffff90;
-  border-radius:50%; background:linear-gradient(145deg,#fff8,transparent 58%,#07185355),var(--swatch); }
+.paint-actions small::before, #garage .crew-preview[data-paint] span::before {
+  content:''; flex:none; width:12px; height:12px; box-shadow:inset 0 0 0 1px #ffffffbd;
+  border-radius:50%; background:linear-gradient(145deg,#fff8,transparent 58%,#07185355),var(--swatch);
+}
+#garage .crew-preview[data-paint] svg { display:none; }
+.workshop h2[data-seat] { padding:2px 8px; border-radius:6px; background:var(--yellow); }
+.workshop h2[data-seat="1"] { background:#62f5f2; }
 .paint-shop { grid-column:1/-1; margin-top:12px; }
-.paint-shop .crew-stage { background:#0b2056; border-radius:12px; }
+.paint-shop .crew-stage { background:radial-gradient(#254dab,#0b2056); border-radius:12px; }
+.paint-shop .paint-fallback {
+  position:absolute; width:72%; height:auto; top:7%; left:14%;
+  transform:rotate(-12deg); filter:drop-shadow(0 6px 0 #07185399);
+}
 .paint-choices { margin-top:16px; }
 .paint-name { display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between; margin-bottom:10px;
   font:italic 800 24px/1 var(--display); text-transform:uppercase; overflow-wrap:anywhere; }
@@ -571,6 +585,21 @@ dialog.workshop { container:workshop / inline-size; }
   .paint-choices { margin:0; }
   .paint-tray .paint-chip { width:44px; }
   .paint-name { flex-direction:column; }
+}
+@media (forced-colors:active) {
+  /* In system colours the five gradients all become the same blank disc. */
+  .paint-tray { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .paint-tray .paint-chip {
+    width:auto; min-height:44px; aspect-ratio:auto; grid-template-columns:1fr auto;
+    border:1px solid ButtonText; border-radius:8px; padding:3px; overflow-wrap:anywhere;
+    font:700 1rem/1.1 Barlow,system-ui,sans-serif;
+  }
+  .paint-chip::before { content:attr(aria-label); }
+  .paint-chip[aria-pressed=true] { border:3px double ButtonText; padding:1px; }
+  .paint-chip:focus-visible, .paint-chip.pad-focus { outline:2px solid Highlight; outline-offset:1px; }
+  .paint-actions small::before, #garage .crew-preview[data-paint] span::before {
+    forced-color-adjust:none; border:1px solid CanvasText;
+  }
 }
 .workshop .gp-heading .gp-button { flex:none; }
 .workshop .gp-heading h2 { overflow-wrap:anywhere; }

@@ -2,7 +2,7 @@
 // The outline identifies the seat. Paint, crew and accessories belong to the car.
 const ink='#081639', paper='#f5fbff', glass='#80e4ff', cream='#fff2c9';
 
-function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
+export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   function box(fill,x,y,w,h,r=0) {
     ctx.fillStyle=fill;
     if (!r) { ctx.fillRect(x,y,w,h); return; }
