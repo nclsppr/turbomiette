@@ -15,10 +15,15 @@ export function gateStep(car) {
   return car.returningToGate ? 'return' : 'cross';
 }
 
-export function gateMessage(car,step) {
+function sprintFinish(car,step,mode) {
+  return mode==='sprint' && step==='route' && car.nextGate===1;
+}
+
+export function gateMessage(car,step,mode) {
   if (step==='done') return car.finished ? 'Arrivé' : 'Abandon';
   if (step==='fall') return 'Chute !';
   if (step==='land') return 'Retour en piste';
+  if (sprintFinish(car,step,mode)) return 'Arrivée à la porte 1';
   if (!car.nextGate) return 'Arrivée';
   const gate='Porte '+car.nextGate;
   if (step==='return') return gate+' · Reviens';
@@ -95,10 +100,10 @@ export function gripWarning(car,step) {
 const turns=['Tout droit','Un peu à droite','À droite','À droite toute',
   'Demi-tour','À gauche toute','À gauche','Un peu à gauche'];
 
-export function pauseGuide(car,duel,language) {
+export function pauseGuide(car,duel,language,mode) {
   const step=gateStep(car);
   const player=duel ? tr('Joueur '+(car.playerIndex+1),language) : '';
-  const goal=tr(gateMessage(car,step),language);
+  const goal=tr(gateMessage(car,step,mode),language);
   const warning=tr(gripWarning(car,step)?.detail ?? '',language);
   if (step==='done' || step==='fall' || !Number.isFinite(car.guideHeading) || !Number.isFinite(car.heading)) {
     return {player,goal,sector:null,direction:'',warning};
@@ -156,7 +161,7 @@ export function pauseGuidance(state) {
   group.append(header);
   const drivers=state.racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
-    const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1);
+    const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1,language,state.mode);
     const progress=pauseProgress(state,car);
     const finish=driverFinish(state,car,language);
     const row=document.createElement('div');
@@ -237,10 +242,15 @@ export function makeGateCue(root, seat) {
   const label=root.querySelector('.gate-text'), reading=root.querySelector('.gate-reading');
   const word=root.querySelector('.gate-word'), disc=root.querySelector('.gate-number');
   const pointer=glyph.getAttribute('d');
-  return (car,cameraMode,duel,finish) => {
+  return (car,cameraMode,duel,finish,mode) => {
     const step=gateStep(car);
     const who=duel ? tr('Joueur '+(seat+1))+' · ' : '';
-    const text=finish?.title ?? tr(gateMessage(car,step));
+    const text=finish?.title ?? tr(gateMessage(car,step,mode));
+    const sprint=sprintFinish(car,step,mode);
+    if (sprint!==Boolean(label.dataset.sprint)) {
+      if (sprint) label.dataset.sprint='true';
+      else delete label.dataset.sprint;
+    }
     // Update the whole announcement once, including a simultaneous seat
     // and time change. Only the arrow turns between two instructions.
     const warning=gripWarning(car,step);

@@ -522,6 +522,35 @@ try {
     body.scrollTop=body.scrollHeight;
     return body.scrollTop>0 && body.scrollTop+body.clientHeight>=body.scrollHeight-1;
   }));
+  // Both players can inspect their own finish even in reduced motion.
+  // A change of viewpoint updates the same canvas and accessible slider.
+  await page.getByText('Replay the duel',{exact:true}).click();
+  const replay=page.locator('.gp-viewer'), seats=replay.locator('.gp-seats button');
+  assert.equal(await seats.count(),2);
+  await seats.nth(1).press('Enter');
+  assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');
+  assert.ok(await replay.evaluate(el=>el.parentElement.parentElement.scrollWidth<=
+    el.parentElement.parentElement.clientWidth+1 && [...el.querySelectorAll('button[aria-pressed]')].every(
+      b=>b.clientHeight>=44 && b.scrollWidth<=b.clientWidth+1)),'duel clips at double text size');
+  await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+  for (const seat of [0,1]) {
+    const driver=seat?'Papi Biscotte':'Lola Pop';
+    const label='Player '+(seat+1)+', '+driver;
+    const button=seats.nth(seat);
+    await button.tap();
+    assert.ok((await button.getAttribute('aria-label')).startsWith(label));
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.equal(await seats.nth(1-seat).getAttribute('aria-pressed'),'false');
+    assert.equal(await replay.locator('canvas').count(),1);
+    assert.ok((await replay.locator('canvas').getAttribute('aria-label')).includes(label));
+    const slider=replay.getByRole('slider',{name:'Replay position, '+label});
+    assert.equal(await slider.inputValue(),await slider.getAttribute('max'));
+    await slider.press('Home');
+    await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(),'1');
+    assert.ok(await replay.locator('.gp-transport button').isHidden());
+  }
+  await snapshot('duel-replay');
   assert.deepEqual(errors,[]);
   console.log('Duel · four finishers, local gap, keyboard focus and scrollable standings passed');
 } catch (error) {

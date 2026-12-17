@@ -1,33 +1,69 @@
 import {finishView, drawFinish} from './finish-art.js';
+import {driverFinish} from './race-finish.js';
+import {duelColours} from './duel-colours.js';
+import {tr} from './i18n.js';
+import {crewArtwork} from './studio.js';
 
 const hidden=car=>car.eliminated || car.falling || car.recovery>0;
 
-// A small, bounded recording of the last seconds before the first local finish.
-// The replay reads poses only and never calls the simulation or writes a score.
-export function lastCorner() {
-  let frames=[], sealed=false;
-  function reset() { frames=[]; sealed=false; }
+// Keep just one rolling window. A finish freezes its references for that
+// seat, so close finishes share poses and long gaps never extend the clip.
+export function finishRecorder() {
+  let frames=[], clips=[];
+  function reset() { frames=[]; clips=[]; }
   function record(s) {
-    if (s.phase==='countdown') { if (frames.length) reset(); return; }
-    if (sealed || !['racing','finishing','roundOver','finished'].includes(s.phase)) return;
-    const player=s.racers[0], previous=frames.at(-1);
-    // Keep both edges of a fall, even inside one sampling interval.
-    if (previous && s.roundTime-previous.time<.045 && !player.finished && !player.eliminated &&
-        previous.cars[0].hidden===hidden(player)) return;
+    if (s.phase==='countdown') { if (frames.length || clips.length) reset(); return; }
+    if (s.mode==='sprint' || !['racing','finishing','roundOver','finished'].includes(s.phase)) return;
+    const seats=s.duel ? 2 : 1;
+    if (clips[0] && (seats===1 || clips[1])) return;
+    const previous=frames.at(-1);
+    let sample=!previous || s.roundTime-previous.time>=.045;
+    // A fall, a landing or either finish can occur between two samples.
+    for (let i=0;!sample && i<seats;i++) {
+      const p=s.racers[i];
+      if (!clips[i] && (p.finished || p.eliminated || previous.cars[i].hidden!==hidden(p))) sample=true;
+    }
+    if (!sample) return;
     frames.push({time:s.roundTime,cars:s.racers.map(r=>({x:r.x,y:r.y,heading:r.heading,hidden:hidden(r)}))});
     while (frames.length>95 || frames[0].time<s.roundTime-4.5) frames.shift();
-    sealed=player.finished || player.eliminated;
+    for (let i=0;i<seats;i++) {
+      const p=s.racers[i];
+      if (!clips[i] && (p.finished || p.eliminated)) clips[i]=frames.slice();
+    }
   }
+  return {reset,record,clip:i=>clips[i] ?? frames};
+}
+
+function seatButton(state,seat,language) {
+  const car=state.racers[seat], finish=driverFinish(state,car,language);
+  const button=document.createElement('button'), photo=new Image();
+  button.type='button';
+  button.style.setProperty('--seat',duelColours[seat]);
+  photo.alt='';
+  photo.loading='lazy';
+  photo.onerror=()=>photo.remove();
+  photo.src=crewArtwork(car.driverID);
+  const seatName=tr('Joueur '+(seat+1),language);
+  const badge=document.createElement('b'), name=document.createElement('span'), time=document.createElement('strong');
+  badge.textContent=tr('J'+(seat+1),language);
+  name.textContent=car.name;
+  time.textContent=car.eliminated ? tr('Abandon',language) : finish?.time ?? '—';
+  button.setAttribute('aria-label',[seatName,car.name,finish?.spoken].filter(Boolean).join(', '));
+  button.append(photo,badge,name,time);
+  return button;
+}
+
+// The replay reads poses only and never calls the simulation or writes a score.
+export function lastCorner() {
+  const {record,reset,clip}=finishRecorder();
   function panel(calm,state,catalog) {
-    if (frames.length<3) return null;
-    const history=frames.slice();
-    const view=finishView(history,state,catalog);
-    if (!view) return null;
+    const seats=(state.duel?[0,1]:[0]).filter(i=>clip(i).length>=3 && clip(i).some(f=>!f.cars[i].hidden));
+    if (!seats.length) return null;
     const box=document.createElement('details'),title=document.createElement('summary'),canvas=document.createElement('canvas');
     box.className='gp-clip';
-    title.textContent='Revoir mon arrivée';
+    const language=document.documentElement?.lang;
+    title.textContent=state.duel ? (language==='en'?'Replay the duel':'Revoir le duel') : 'Revoir mon arrivée';
     canvas.width=700;canvas.height=352;
-    canvas.setAttribute('aria-label','Reconstitution des dernières secondes de course. Ta voiture suit le tracé jaune.');
     canvas.setAttribute('role','img');
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     const reduced=()=>calm || motion.matches;
@@ -39,17 +75,52 @@ export function lastCorner() {
     seek.type='range';
     seek.min='0';
     seek.value='0';
-    seek.max=String(history.length-1);
-    seek.setAttribute('aria-label','Position dans l’extrait');
     clock.setAttribute('aria-hidden','true');
     controls.append(seek,playback,clock);
-    box.append(title,canvas,controls);
+    const buttons=[];
+    let frame=0, timer, history, last, view;
+    if (state.duel) {
+      const viewer=document.createElement('div'), choices=document.createElement('div');
+      viewer.className='gp-viewer';
+      choices.className='gp-seats';
+      for (const seat of seats) {
+        const button=seatButton(state,seat,language);
+        button.onclick=()=>{
+          if (seat===view.focus) return;
+          const playing=timer!==undefined && !reduced();
+          pause();
+          select(seat);
+          if (playing) { draw(0); play(); }
+          else { draw(last); pause(); }
+        };
+        choices.append(button);
+        buttons[seat]=button;
+      }
+      viewer.append(choices,canvas,controls);
+      box.append(title,viewer);
+    } else box.append(title,canvas,controls);
     const ctx=canvas.getContext('2d');
     if (!ctx) return null;
     ctx.scale(2,2);
-    let frame=0, timer;
+    function select(seat) {
+      history=clip(seat);
+      last=history.length-1;
+      view=finishView(history,state,catalog,seat);
+      seek.max=String(last);
+      const label=tr('Position dans l’extrait',language);
+      if (state.duel) {
+        for (const i of seats) buttons[i].setAttribute('aria-pressed',String(i===seat));
+        const player=tr('Joueur '+(seat+1),language)+', '+state.racers[seat].name;
+        const course=catalog.tracks.find(t=>t.id===state.track);
+        canvas.setAttribute('aria-label',tr('Trajectoires des voitures sur',language)+' '+tr(course.name,language)+', '+player);
+        seek.setAttribute('aria-label',label+', '+player);
+      } else {
+        canvas.setAttribute('aria-label','Reconstitution des dernières secondes de course. Ta voiture suit le tracé jaune.');
+        seek.setAttribute('aria-label',label);
+      }
+    }
+    select(seats[0]);
     const elapsed=i=>(history[i].time-history[0].time).toFixed(2);
-    const last=history.length-1;
     function draw(i) {
       frame=i;
       seek.value=String(i);
@@ -90,6 +161,11 @@ export function lastCorner() {
       if (!box.open) return;
       if (reduced()) draw(last);
       else { draw(0); play(); }
+      if (state.duel) {
+        const viewer=canvas.parentElement;
+        const target=viewer.offsetHeight<=box.parentElement.clientHeight ? viewer : canvas;
+        target.scrollIntoView({block:'nearest'});
+      }
     };
     return box;
   }

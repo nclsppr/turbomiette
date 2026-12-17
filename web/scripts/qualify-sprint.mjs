@@ -41,8 +41,17 @@ try {
   await capture('garage');
   await page.click('#go');
   const results=page.locator('#panel[open][data-kind=results]');
+  const finish=safari?'Finish at gate 1':'Arrivée à la porte 1';
   for (const heat of [1,2]) {
     await page.waitForFunction(heat=>document.querySelector('#hud-lap').textContent.endsWith(heat+'/2'),heat);
+    assert.deepEqual(await page.locator('.player-hud .gate-reading').allTextContents(),
+      [1,2].map(seat=>(safari?'Player ':'Joueur ')+seat+' · '+finish));
+    const flags=await page.locator('.player-hud .gate-text[data-sprint]').evaluateAll(labels=>labels.map(label=>{
+      const flag=getComputedStyle(label,'::after');
+      return label.querySelector('.gate-number').textContent==='1' &&
+        flag.backgroundImage.includes('conic-gradient') && parseFloat(flag.height)>0;
+    }));
+    assert.deepEqual(flags,[true,true]);
     if (heat===1) await capture('race');
     await results.waitFor();
     assert.equal(await results.locator('.sprint-times li').count(),2);
@@ -59,6 +68,8 @@ try {
   }
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.endsWith('1/2'));
   await page.click('#pause');
+  await page.locator('#pause-guidance').waitFor();
+  assert.deepEqual(await page.locator('#pause-guidance > div > span').allTextContents(),[finish,finish]);
   await page.locator('#panel-actions button').last().click();
   await chooseMode(page,'championship');
   assert.ok(!await page.isChecked('#duel'));

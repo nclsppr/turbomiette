@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
-import {lastCorner} from '../src/last-corner.js';
+import {lastCorner,finishRecorder} from '../src/last-corner.js';
 import {finishView} from '../src/finish-art.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
@@ -36,6 +36,37 @@ for (const layout of [...catalog.tracks,...catalog.season.stages]) {
   assert.equal(parseInt(view.cars[0].colour.slice(1),16),lola.factoryPaint);
 }
 
+// A single 4.5 s window would lose one of the two crossings in the garage.
+// Swap the winning seat, then race two identical drivers to a close finish.
+for (const [track,driver,secondDriver,winner] of [
+  ['garage-workshop','lola','malia',0],['garage-workshop','malia','lola',1],['breakfast','lola','lola',1]
+]) {
+  const tape=finishRecorder(), finishes=[];
+  engine.start({mode:'championship',track,driver,secondDriver,seed:42});
+  let state;
+  for (let tick=0;tick<600;tick++) {
+    state=engine.step(.25,{},1.65,true,true);
+    tape.record(state);
+    for (const seat of [0,1]) if (state.racers[seat].finished) finishes[seat]??=state;
+    if (state.phase==='roundOver') break;
+  }
+  assert.equal(state.phase,'roundOver');
+  assert.ok(finishes[winner].roundTime<finishes[1-winner].roundTime);
+  assert.equal(finishes[1-winner].roundTime-finishes[winner].roundTime>4.5,track==='garage-workshop');
+  for (const seat of [0,1]) {
+    const clip=tape.clip(seat);
+    assert.ok(clip.length>10 && clip.length<=95 && clip.at(-1).time-clip[0].time<=4.5);
+    assert.equal(clip.at(-1).time,finishes[seat].roundTime);
+    const view=finishView(clip,state,catalog,seat);
+    assert.equal(view.cars[seat].rim,seat===0?'#62f5f2':'#ffe43b');
+    assert.deepEqual(view.path.at(-1),view.project(finishes[seat].racers[seat]));
+    for (const [x,y] of view.path) assert.ok(x>=24 && x<=326 && y>=23 && y<=153);
+  }
+  if (driver===secondDriver) assert.ok(tape.clip(0).includes(tape.clip(1).at(-1)),'shared crossing pose');
+  tape.record({phase:'countdown'});
+  assert.equal(tape.clip(0).length+tape.clip(1).length,0);
+}
+
 // Observe the actual recorded path on both sides of the slider. The fall
 // and landing occur within one normal sampling interval. The off-map
 // pose must neither shrink the view nor add a shortcut across the board.
@@ -54,6 +85,15 @@ globalThis.cancelAnimationFrame=()=>{};
 const clip=lastCorner();
 const racer={driverID:'lola',paint:0x013a97,playerIndex:0,heading:0,y:0};
 const sample=(roundTime,x,props={},phase='racing')=>({roundTime,phase,racers:[{...racer,x,...props}]});
+const tape=finishRecorder();
+for (const state of [sample(0,0),sample(.1,10),sample(.11,2000,{falling:true}),
+  sample(.12,2000,{recovery:.1}),sample(.13,90),sample(.2,95,{eliminated:true}),sample(.3,110)]) {
+  tape.record({...state,duel:true,racers:[{...racer,x:0},{...state.racers[0],playerIndex:1}]});
+}
+assert.equal(tape.clip(0).at(-1).time,.3);
+assert.equal(tape.clip(1).at(-1).time,.2);
+assert.deepEqual(tape.clip(1).map(f=>f.cars[1].hidden),[false,false,true,false,true]);
+assert.ok(tape.clip(0).every(f=>!f.cars[0].hidden));
 const end=sample(.21,100,{finished:true},'roundOver');
 for (const state of [sample(0,0),sample(.1,10),sample(.11,2000,{falling:true}),
   sample(.12,2000,{recovery:.1}),sample(.13,90),sample(.2,95),end,sample(.3,110)]) clip.record(state);
@@ -71,4 +111,4 @@ assert.deepEqual(strokes[2],path);
 assert.equal(finishView([{cars:[racer]}],end,catalog).cars[0].colour,'#013a97');
 clip.record(sample(0,0,{},'countdown'));
 assert.equal(clip.panel(false,end,catalog),null);
-console.log('Nine replay layouts, finishes, body paints, rescue gaps and round reset OK');
+console.log('Nine replay layouts, both duel finishes, seat colours, body paints, rescue gaps and round reset OK');

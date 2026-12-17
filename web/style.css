@@ -185,6 +185,12 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
   display:flex; flex-direction:column; justify-content:center;
 }
+/* Gate 1 ends each sprint heat. Use the reserved warning line so the
+   flag never shifts the clock or obscures a slippery surface alert. */
+.gate-text[data-sprint]:not([data-grip])::after {
+  content:""; width:3.6em; height:.72em; margin-top:.26em; border-radius:.12em;
+  align-self:center; background:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%) 0 0/.72em .72em;
+}
 .gate-text[data-grip]::after {
   content:attr(data-grip); background:#ffbf68; color:var(--ink);
   font:800 .92em/1.15 Barlow,system-ui,sans-serif; text-align:center;
