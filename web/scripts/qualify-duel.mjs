@@ -109,14 +109,23 @@ try {
           ratios.push(contrast(getComputedStyle(disc)));
         }
         const {offsetWidth,offsetHeight}=sample;
-        const top=pointer.getBoundingClientRect().top, icons=new Set();
+        pointer.style.transform='none';
+        const caption=gate.querySelector('.gate-caption');
+        const centre=node=>{
+          const {top,height}=node.getBoundingClientRect();
+          return top+height/2;
+        };
+        const arrowY=centre(pointer), icons=new Set();
+        if (Math.abs(centre(caption)-arrowY)>1) throw Error('Gate number out of line with arrow');
         for(const surface of ['ice','oil','coffee','jam']) {
           const badge=surface==='jam'?'Ça colle':'Ça glisse';
           gate.dataset.surface=surface;
           gate.dataset.grip=badge;
           const icon=getComputedStyle(gate,'::before');
           if (icon.maskImage==='none' || parseFloat(icon.width)<10 ||
-              pointer.getBoundingClientRect().top!==top) throw Error('Missing grip icon or moving pointer');
+              centre(pointer)!==arrowY || Math.abs(centre(caption)-arrowY)>1) {
+            throw Error('Missing grip icon or moving gate row');
+          }
           icons.add(icon.maskImage);
           const style=getComputedStyle(gate,'::after');
           if(!style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {

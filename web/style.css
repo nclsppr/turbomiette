@@ -182,8 +182,8 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 /* Keep the clock and the steering arrow fixed when grip changes. The
    existing status region names the surface for screen readers. */
 .next-gate[data-step=route] .gate-text {
-  min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
-  display:flex; flex-direction:column; justify-content:center;
+  grid-area:1/2; min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
+  display:flex; flex-direction:column;
 }
 /* Gate 1 ends each sprint heat. Use the reserved warning line so the
    flag never shifts the clock or obscures a slippery surface alert. */
@@ -199,7 +199,6 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 .next-gate[data-step=route] > svg {
   grid-area:1/1; align-self:start; height:1.22em; position:relative; top:-.05em;
 }
-.next-gate[data-step=route] .gate-text { grid-area:1/2; }
 [data-surface=ice] {
   --grip-tint:#9ef1ff;
   --grip-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22M8 4l4 3 4-3M8 20l4-3 4 3M2 6l20 12M2 18 22 6M3 11l5-2-1-5M17 20l-1-5 5-2M3 13l5 2-1 5M17 4l-1 5 5 2' stroke='black' stroke-width='2.4' fill='none'/%3E%3C/svg%3E");
