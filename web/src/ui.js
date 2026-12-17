@@ -482,6 +482,8 @@ function populate() {
   changeMode(stage?.trackID);
   // The cover shown during loading may belong to a different course.
   byId('enlarge-circuit').disabled = false;
+  byId('profile-button').disabled = false;
+  byId('workshop').disabled = false;
   byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
@@ -1090,7 +1092,10 @@ async function initialize() {
     picker.ready(catalog);
     drawMinimap=makeMinimap(byId('minimap'),catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
-    populate(); pollPad();
+    populate();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
 }
+// Mode selection and Retry must also work with a controller while the
+// engine downloads or if the network request fails. Start a single loop.
+pollPad();
 initialize();

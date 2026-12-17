@@ -1690,6 +1690,27 @@ node web/scripts/check-assets.mjs
 
 **Vue pilote Apple.** [Les projections et les jets](../Sources/TurboMiette/RacingVFX.swift) du bolide masqué laissent la place aux effets des adversaires et aux récompenses. Une bascule aller-retour en pause retrouve les poses d’origine. Le [contrôle sur Mac](../scripts/check-art-pass.swift) couvre le double turbo dans Le grand détour, le passage à 20 particules et un atterrissage en cuisine. Le rendu RealityKit et le changement de vue sur appareils, dont Apple TV, restent à contrôler.
 
+## À bord des trois coupés
+
+À côté de Bob dans la **Bulle Express**, le baleineau de la chambre s’est endormi. Sur le tableau de bord de la **Panique RS**, Prune a plié un plan de raccourci en carton. Le **Baron Beurre** a installé un majordome en biscuit dans la **Motte GT**, avec couronne, nœud papillon et moustache en sucre. Ces [miniatures](../scripts/studio3d/cabin.py) se voient de l’extérieur, derrière le pare-brise. Le cadre et la casquette des instruments suivent la pente propre à chaque voiture. Les mains, le volant, la tête et son pivot restent en place. La caméra à la première personne conserve son propre habillage.
+
+| Équipage | Triangles avant | Triangles après | GLB en octets | USDZ en octets |
+| --- | ---: | ---: | ---: | ---: |
+| Bob | 14 844 | 16 006 | 124 168 | 394 900 |
+| Prune | 14 832 | 15 810 | 117 472 | 402 198 |
+| Baron | 14 211 | 15 511 | 117 192 | 374 553 |
+
+Deux exports Blender indépendants ont produit les mêmes six fichiers. Chaque équipage garde ses sept groupes de rendu et sa palette. Le [test des GLB décodés](../web/scripts/check-model-uv.mjs) vise la casquette des instruments et les trois silhouettes à travers le vitrage. Sur les 23 vues WebGL 2 à 960 × 620, les appels de dessin restent identiques à ceux de la PR 134. Trois vues soumettent 2 278 triangles supplémentaires chacune. Les maximums mesurés sont de 405 397 triangles et de 186 appels, sur des vues différentes. Ces mesures logicielles ne donnent pas la cadence sur appareil.
+
+```sh
+STUDIO_WIDTH=1024 node scripts/studio3d/inspect.mjs bulleExpress paniqueRS motteGT siesteDeBob raccourciDePrune majordomeDuBaron
+node web/scripts/check-assets.mjs
+```
+
+**Garage Web à la manette.** Le menu répond dès son affichage, y compris sur « Réessayer » si le moteur n’a pas pu démarrer. Les profils et l’atelier attendent le catalogue. Le [test du garage](../web/scripts/qualify-garage-loading.mjs) simule la panne, la relance à la manette puis la sélection de la Coupe en promenade pendant le téléchargement.
+
+**Traces de pneus sur Apple.** Dans Seau express, passer en vue pilote en pause masquait les empreintes et les effaçait au retour en vue aérienne. [Le changement de vue](../Sources/TurboMiette/RacingVFX.swift) masque désormais le maillage sans le vider tant que la course est en pause. La reprise au volant, la réduction des animations et le mode économe effacent les anciennes traces. La [vérification de scène](../scripts/check-art-pass.swift) couvre le retour en pause et le passage en économie. Le rendu RealityKit et les commandes physiques restent à vérifier sur appareil, y compris sur Apple TV.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

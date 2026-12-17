@@ -277,18 +277,36 @@ import simd
                 throw Failure(description: "Missing tire print mesh for \(track.name)")
             }
             try require(!prints.isEnabled && prints.model?.materials.count == 1, "Only one shared print material")
+            func advance(_ step: Double, cockpit: Bool = false, economy: Bool = false) {
+                effects.update(engine: engine, cars: cars, dt: step, reduceMotion: false,
+                               conserveEffects: economy, cockpit: cockpit)
+            }
             for _ in 0..<900 {
                 engine.updateDemo(dt: dt)
-                effects.update(engine: engine, cars: cars, dt: dt, reduceMotion: false, conserveEffects: false)
+                advance(dt)
                 if prints.isEnabled { break }
             }
             try require(prints.isEnabled, "No tire prints in \(track.name)")
             engine.paused = true
-            effects.update(engine: engine, cars: cars, dt: dt, reduceMotion: false, conserveEffects: false)
+            advance(dt)
             try require(prints.isEnabled, "Pause cleared existing tire prints")
-            effects.update(engine: engine, cars: cars, dt: 0, reduceMotion: false, conserveEffects: other != nil,
-                           cockpit: other == nil)
+            advance(0, cockpit: other == nil, economy: other != nil)
             try require(!prints.isEnabled, "Tire prints persisted in cockpit or power saving mode")
+            if other == nil {
+                // Camera changes in the pause menu synchronise with dt=0.
+                // A paused frame with a positive dt must keep the same marks too.
+                advance(dt, cockpit: true)
+                advance(0)
+                try require(prints.isEnabled, "A paused camera round trip erased the tire prints on \(track.name)")
+                advance(0, cockpit: true)
+                engine.paused = false
+                advance(dt, cockpit: true)
+            }
+            advance(0)
+            try require(!prints.isEnabled, "Tire prints returned after driving in cockpit or entering power saving mode")
+            engine.paused = false
+            advance(dt)
+            try require(!prints.isEnabled, "The first draw at the same position revived retired marks")
         }
     }
 

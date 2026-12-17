@@ -1,3 +1,4 @@
+import {garagePad} from './garage-pad.mjs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
@@ -63,17 +64,6 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.equal(await panel.count(),0);
     assert.ok(await trigger.evaluate(el=>el===document.activeElement),'return focus to the mode button');
   }
-  const pressPad=button=>page.evaluate(async button=>{
-    const pad=navigator.getGamepads()[0];
-    const poll=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    // Let the pad loop observe any keyboard-driven change of dialog first.
-    await poll();
-    pad.buttons[button]={pressed:true};
-    await poll();
-    pad.buttons=[];
-    await poll();
-  },button);
-
   try {
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
     await page.locator('#go:enabled').waitFor();
@@ -126,10 +116,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await garage();
     assert.deepEqual(await state(),original);
 
-    await page.evaluate(()=>{
-      const pad={buttons:[],axes:[0,0]};
-      Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
-    });
+    const pressPad=await garagePad(page);
     await pressPad(0);
     await menu('modes','championship');
     await pressPad(13);
