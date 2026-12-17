@@ -45,11 +45,11 @@ try {
         const request=new AbortController();
         try {
           const draw=await view.showroom(id,kit,request.signal);
-          // A slight turn reveals the rear wing and keeps the headlights
-          // in view. Supersample, then trim only the empty space around the disc.
+          // Keep the top of the pennant and an inset inside the card's
+          // rounded corners. Trim the blank space below the turntable.
           draw(5,768);
           if(model.width!==768 || model.height!==576) throw Error('Unexpected showroom size');
-          ctx.drawImage(model,32,30,704,528,240*column,0,240,180);
+          ctx.drawImage(model,12,0,744,558,240*column,0,240,180);
         } finally {
           request.abort();
         }

@@ -4,6 +4,7 @@ import * as T from 'three/webgpu';
 import { gameAssetURL } from './asset-url.js';
 import { installCrew } from './crew-art.js';
 import { simplifyModel, bakePaint, bodyKit, paintPanels } from './studio-models.js';
+import backdropArt from '../../Sources/TurboMiette/GarageBackdrop.json' with {type:'json'};
 
 // Load just the two self-contained GLBs. A cancelled request mustn't hold up
 // the race loader's next request for the same URL or attach to a newer car.
@@ -23,17 +24,35 @@ async function loadCrew(driver, loader, signal, disposeTree) {
   throw new Error('Incomplete crew');
 }
 
-function backdrop() {
+function backdrop(driver) {
   const sky = document.createElement('canvas');
   sky.width = 384; sky.height = 288;
   const ctx = sky.getContext('2d');
   ctx.scale(.75,.75);
   const halo = ctx.createRadialGradient(245,180,10,245,180,312);
-  halo.addColorStop(0,'#699fea');
-  halo.addColorStop(.54,'#354a9c');
-  halo.addColorStop(1,'#0c163e');
+  const team = backdropArt.drivers[driver];
+  const colors = team?.halo ?? ['699fea','354a9c','0c163e'];
+  halo.addColorStop(0,'#'+colors[0]);
+  halo.addColorStop(.54,'#'+colors[1]);
+  halo.addColorStop(1,'#'+colors[2]);
   ctx.fillStyle = halo;
   ctx.fillRect(0,0,512,384);
+  // Bake the team pennant, racing checks and floor into the existing sky.
+  // No new textures, meshes or drawing work when the turntable moves.
+  if (team) {
+    for (const {ink,alpha,paths} of backdropArt.layers) {
+      ctx.fillStyle='#'+(team[ink] ?? ink);
+      ctx.globalAlpha=alpha;
+      ctx.beginPath();
+      for (const polygon of paths ?? team.mark) {
+        ctx.moveTo(polygon[0],polygon[1]);
+        for (let i=2;i<polygon.length;i+=2) ctx.lineTo(polygon[i],polygon[i+1]);
+        ctx.closePath();
+      }
+      ctx.fill('evenodd');
+    }
+    ctx.globalAlpha=1;
+  }
   // Ground the disc on a soft ellipse without adding a shadow pass.
   ctx.translate(256,283);
   ctx.scale(1,.42);
@@ -113,7 +132,7 @@ export async function prepareShowroom(driver, kit, signal,
     contact.position.y = .003;
     car.add(contact);
     scene.add(makeGaragePlinth(kit));
-    scene.background = backdrop();
+    scene.background = backdrop(driver);
     reflections = environment();
     scene.environment = reflections.texture;
     scene.environmentIntensity = .55;
