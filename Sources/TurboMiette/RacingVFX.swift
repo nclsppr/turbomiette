@@ -268,9 +268,17 @@ final class RacingVFX {
 
     private static let launchHeight: Float = 0.026
 
-    private static func rainbowDeck(_ p: SIMD3<Float>) -> Float {
+    private static func hasWoodDeck(_ track: BreakfastTrack) -> Bool {
+        track.id == "unicorn-bedroom" || track.id == "sandbox-square" || track.id == "forest-picnic"
+    }
+
+    private static func woodDeck(_ p: SIMD3<Float>, track: BreakfastTrack) -> Float {
         let units = HouseholdScale.coreUnitsPerWorldUnit
         let point = TMVector(x: Double(p.x), y: -Double(p.z)) * units
+        // Outdoor specials inherit the same plank and root as the circuits.
+        if track.id != "unicorn-bedroom" {
+            return Float(track.elevation(at: point) / units)
+        }
         let descent = UnicornBedroomLayout.downhill, ascent = UnicornBedroomLayout.uphill
         let deck: Float
         if descent.contains(point) { deck = Float(descent.elevation(at: point) / units) }
@@ -282,26 +290,26 @@ final class RacingVFX {
 
     /// The rearward spray travels up the incline even after the car has
     /// levelled out. Fit the baseline once, using the full damped travel.
-    static func woodClimb(from wheel: SIMD3<Float>, velocity: SIMD3<Float>, life: Double) -> Float {
+    static func woodClimb(from wheel: SIMD3<Float>, velocity: SIMD3<Float>, life: Double,
+                          track: BreakfastTrack) -> Float {
         let travel = Float(life) * 0.68
-        let end = rainbowDeck(wheel + SIMD3(velocity.x, 0, velocity.z) * travel)
+        let end = woodDeck(wheel + SIMD3(velocity.x, 0, velocity.z) * travel, track: track)
         return max(0, (end + launchHeight - wheel.y) / travel)
     }
 
     /// The centre of the chassis and a rear tire can be on different decks.
-    /// Preserve the pose over jumps and ramps, lifting only buried origins.
-    static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, trackID: String) -> Float {
-        if kind == .sand { return max(launchHeight, wheel.y) }
+    /// The grain bounces on flat sand even if the other wheel is on the plank.
+    static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, track: BreakfastTrack) -> Float {
+        if kind == .sand { return track.id == "sandbox-square" ? launchHeight : max(launchHeight, wheel.y) }
         if kind == .ruler {
             let deck = Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
             return max(deck + launchHeight, wheel.y)
         }
-        if trackID == "unicorn-bedroom" {
-            let rug = StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z)
-            let support = kind == .wood ? max(rug, rainbowDeck(wheel)) : rug
-            return max(support + launchHeight, wheel.y)
-        }
-        return wheel.y
+        let bedroom = track.id == "unicorn-bedroom"
+        guard bedroom || (kind == .wood && hasWoodDeck(track)) else { return wheel.y }
+        let rug = bedroom ? StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z) : 0
+        let support = kind == .wood ? max(rug, woodDeck(wheel, track: track)) : rug
+        return max(support + launchHeight, wheel.y)
     }
 
     private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double,
@@ -347,14 +355,14 @@ final class RacingVFX {
                 contact.lateral = SIMD2(Float(forward.y), Float(forward.x))
             }
             var wheel = car.position + car.orientation.act([-0.18, Self.launchHeight, side * 0.146])
-            wheel.y = Self.tireHeight(wheel, on: kind, trackID: track.id)
+            wheel.y = Self.tireHeight(wheel, on: kind, track: track)
             let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
             let velocity = yaw.act([-back, rise, side * spread])
             contact.life *= 1 + 0.12 * Double(variance)
-            if kind == .wood && track.id == "unicorn-bedroom" {
-                contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life)
+            if kind == .wood && Self.hasWoodDeck(track) {
+                contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life, track: track)
             }
             emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
                  count: 1, limit: limit, playerTrail: racer.isPlayer, contact: contact)

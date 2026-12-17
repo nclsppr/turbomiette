@@ -22,6 +22,7 @@ import simd
             try Audit.checkTirePatterns()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
+            try Audit.checkSandBounce()
             try Audit.checkLeafTumble()
             try Audit.checkCockpitTrails()
             let tracks: [(String, BreakfastTrack)] = [("kitchen", .standard), ("bedroom", .unicornBedroom), ("garage", .garageWorkshop)]
@@ -310,6 +311,41 @@ import simd
         }
     }
 
+    static func checkSandBounce() throws {
+        guard let lola = Driver.roster.first(where: { $0.id == "lola" }) else {
+            throw Failure(description: "Missing Lola for Seau express")
+        }
+        let engine = RaceEngine(player: lola, seed: 42, track: .sandboxSquare,
+                                mode: .freeLaps, specialStageID: "seau-express")
+        let units = HouseholdScale.coreUnitsPerWorldUnit
+        for _ in 0..<3600 {
+            engine.updateDemo(dt: dt)
+            let racer = engine.racers[0]
+            let height = engine.track.elevation(at: racer.position) / units
+            guard height > 0.15, racer.speed >= 160, racer.jumpHeight < 0.02 else { continue }
+            let forward = TMVector(x: cos(racer.heading), y: sin(racer.heading))
+            let axle = engine.track.rearTireSurfaces(at: racer.position, forward: forward)
+            guard axle.left == .sand, axle.right == .wood else { continue }
+
+            let car = Entity()
+            car.position = [Float(racer.position.x / units), Float(height), -Float(racer.position.y / units)]
+            car.orientation = simd_quatf(angle: Float(racer.heading), axis: [0, 1, 0])
+            let effects = RacingVFX(parent: Entity(), racerIDs: [racer.id])
+            // Skip the right tire tick so the first pooled grain comes from the left tire.
+            let tick = 0.065
+            effects.update(engine: engine, cars: [:], dt: tick, reduceMotion: false, conserveEffects: false)
+            effects.update(engine: engine, cars: [racer.id: car], dt: tick, reduceMotion: false, conserveEffects: false)
+            let life = 0.26 * (1 + 0.12 * Double(sin(Float(2.399963))))
+            effects.update(engine: engine, cars: [:], dt: 0.75 * life - tick, reduceMotion: false, conserveEffects: false)
+            guard let grain = effects.root.children.first, grain.isEnabled else {
+                throw Failure(description: "No sand grain on Seau express")
+            }
+            try require(abs(grain.position.y - 0.012) < 0.00001, "Sand bounced above the floor on Seau express")
+            return
+        }
+        throw Failure(description: "Missing split axle on Seau express")
+    }
+
     static func checkLeafTumble() throws {
         let engine = RaceEngine(player: Driver.roster[0], seed: 42, track: .forestPicnic,
                                 mode: .freeLaps, specialStageID: "grand-detour")
@@ -487,10 +523,16 @@ import simd
             ([19.07, 0.026, -15.2], .wood, "sandbox-square", 0.026),
             ([14, 0.026, -15.2], .wood, "unicorn-bedroom", 0.026),
             ([14.1, 0.026, -9], .cloth, "forest-picnic", 0.026),
-            ([1, -0.01, -1], .sand, "sandbox-square", 0.026)
+            ([1, -0.01, -1], .sand, "sandbox-square", 0.026),
+            ([14.18, 0.161, -14.4], .sand, "sandbox-square", 0.026),
+            ([10.72, 0.026, -15.92], .wood, "sandbox-square", 0.206),
+            ([15.52, 0.026, -17.44], .wood, "forest-picnic", 0.166)
         ]
         for (point, surface, trackID, expected) in tireCases {
-            let actual = RacingVFX.tireHeight(point, on: surface, trackID: trackID)
+            guard let course = BreakfastTrack.allCircuits.first(where: { $0.id == trackID }) else {
+                throw Failure(description: "\(context) unknown course \(trackID)")
+            }
+            let actual = RacingVFX.tireHeight(point, on: surface, track: course)
             try require(abs(actual - expected) < 0.00001, "\(context) wrong tire height on \(trackID) \(surface)")
         }
         let ramps: [(SIMD3<Float>, SIMD3<Float>)] = [
@@ -498,10 +540,23 @@ import simd
             ([3.2, 0.076, -2.93], [0, 0.05, -0.5])
         ]
         for (wheel, velocity) in ramps {
-            let climb = RacingVFX.woodClimb(from: wheel, velocity: velocity, life: 0.23)
-            let reverse = RacingVFX.woodClimb(from: wheel, velocity: -velocity, life: 0.23)
+            let climb = RacingVFX.woodClimb(from: wheel, velocity: velocity, life: 0.23, track: .unicornBedroom)
+            let reverse = RacingVFX.woodClimb(from: wheel, velocity: -velocity, life: 0.23, track: .unicornBedroom)
             try require(abs(climb - 0.5 / 2.6) < 0.00001 && reverse == 0,
                         "\(context): wood spray must clear the rising ramp and stay free downhill")
+        }
+        let outdoorSlopes: [(String, SIMD3<Float>, Float)] = [
+            ("seau-express", [10.72, 0.206, -15.92], 0.36 / 3.36),
+            ("grand-detour", [15.52, 0.166, -17.44], 0.28 / 1.76)
+        ]
+        for (id, wheel, slope) in outdoorSlopes {
+            guard let course = SeasonChampionship.current.stages.first(where: { $0.id == id })?.track else {
+                throw Failure(description: "\(context) unknown stage \(id)")
+            }
+            let uphill = RacingVFX.woodClimb(from: wheel, velocity: [0.5, 0.05, 0], life: 0.23, track: course)
+            let downhill = RacingVFX.woodClimb(from: wheel, velocity: [-0.5, 0.05, 0], life: 0.23, track: course)
+            try require(abs(uphill - slope * 0.5) < 0.00001 && downhill == 0,
+                        "\(context) wrong wood spray on \(id)")
         }
         let velocity = SIMD3<Float>(-0.5, 0.103, 0.38), life: Float = 0.27
         func centre(_ t: Float) -> SIMD3<Float> {

@@ -1880,6 +1880,12 @@ Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planc
 
 Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
 
+## Sous les roues du square et de la forêt sur Apple
+
+Dans [RacingVFX](../Sources/TurboMiette/RacingVFX.swift), le sable de Pelle Position et de Seau express reste au niveau du sol quand une roue monte sur la planche. Les copeaux épousent le relief de la planche et de la racine, y compris dans Le grand détour. Le calcul utilise l’altitude du circuit au départ et à la fin du trajet prévu. Il se fait une seule fois par projection et garde les limites de 72 et 20 particules.
+
+Sur Mac, `bash scripts/check-art-pass.sh` rejoue le passage de Lola sur la planche dans Seau express avec la graine 42. Le [contrôle RealityKit](../scripts/check-art-pass.swift) vérifie que le premier grain côté sable rebondit à 0,012 unité du sol aux trois quarts de sa durée de vie. Il vérifie aussi la montée et la descente des copeaux sur les deux spéciales et les deux rampes de la chambre.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
