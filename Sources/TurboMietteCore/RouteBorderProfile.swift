@@ -69,9 +69,9 @@ public extension RouteBorderStyle {
             Self.furrow(edge: 0xEDCB97, lip: 0xFFE6B3, shadow: 0xBF8141, bed: 0xBF844D, height: 0.005)
         case .earth:
             // A twig exposes lighter dry soil between two dark banks.
-            Self.furrow(edge: 0xA47252, lip: 0xD59660, shadow: 0x895032, bed: 0xEFBE79, height: 0.003)
+            Self.furrow(edge: 0xA47252, lip: 0xF5C080, shadow: 0x623620, bed: 0xFFE6A5, height: 0.003)
         case .snow:
-            Self.furrow(edge: 0xE0EFFB, lip: 0xFFFFFF, shadow: 0xA7CAE8, bed: 0x8AB1D4, height: 0.006)
+            Self.furrow(edge: 0xE0EFFB, lip: 0xFFFFFF, shadow: 0x89B2D8, bed: 0x6593BF, height: 0.006)
         }
     }
 
