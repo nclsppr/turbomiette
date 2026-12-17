@@ -1730,6 +1730,29 @@ Dans la collection tvOS, la carte 4:3 centrée de 560 × 420 pt laisse 212 pt en
 
 Les [tests Swift](../Tests/TurboMietteCoreTests/ShowcaseRotationTests.swift) couvrent l’arrêt du tour, les proportions des cartes et les annonces. Le rendu RealityKit, le focus de la Siri Remote et les commandes physiques restent à contrôler sur appareil.
 
+## Huit fanions dans le garage
+
+Dans la galerie 3D et l’atelier de peinture, chaque équipage retrouve sa couleur et son fanion, même en changeant de carrosserie ou de peinture. La patte de Pampy se découpe dans un cœur, le baleineau de Bob souffle un jet et Papi garde sa moustache. Rita a son piment, Gigi son engrenage, Prune son avion en papier, le Baron sa couronne et Lola son étoile. Le damier courbe passe derrière les voitures. Le sol et l’ombre du plateau restent au même niveau pour les huit équipages.
+
+Le [dessin commun](../Sources/TurboMiette/GarageBackdrop.json) contient les huit palettes et les tracés dans un cadre de 512 × 384. Les [pochoirs](../web/scripts/bake-garage-backdrop.mjs) utilisent le remplissage pair-impair pour les découpes. Sur le [Web](../web/src/showroom.js), les treize couches sont peintes à l’ouverture dans la texture de fond existante de 384 × 288 pixels. Elles ne demandent aucun téléchargement à la sélection ni redessin pendant la rotation. Sur [Apple](../Sources/TurboMiette/GarageBackdrop.swift), SwiftUI conserve les tracés préparés et le fond bleu prend le relais si la fiche manque. Les commandes, les matériaux des voitures et la lumière sur les pilotes restent indépendants du fanion.
+
+Les 24 aperçus de l’atelier Web reprennent le cadrage du présentoir en laissant de la place au fanion. Deux exports locaux ont produit huit planches identiques octet par octet. La plus lourde occupe 20 408 octets sur les 32 Kio disponibles.
+
+**Manette Web.** Dans la galerie 3D des deux joueurs, L1 et R1 ou LB et RB font tourner le plateau de 45° sans déplacer la sélection. La croix sert toujours à parcourir les portraits. Les raccourcis apparaissent sur les cartes assez larges pendant la navigation à la manette. Un maintien, les deux boutons pressés ensemble ou une commande déjà enfoncée pendant le chargement ne déclenchent pas de pas supplémentaire.
+
+Une fois le moteur Web compilé, les deux premières commandes régénèrent les pochoirs puis les planches. Les tests en navigateur utilisent l’adresse du jeu dans `URL`.
+
+```sh
+node web/scripts/bake-garage-backdrop.mjs
+node web/scripts/bake-kit-previews.mjs
+node web/scripts/test-showroom.mjs
+node web/scripts/qualify-showroom.mjs "$URL" /tmp/garage --all
+node web/scripts/qualify-showroom.mjs "$URL" /tmp/garage-wk --all --webkit
+node web/scripts/qualify-showroom-memory.mjs
+```
+
+Le test en navigateur compare séparément les fanions et le centre de l’image. Il vérifie aussi que Malia conserve le même fanion en série et en Raid. Les essais avec une manette simulée ne couvrent pas la prise en main sur matériel PlayStation. Le rendu et le focus sur les appareils Apple restent à vérifier.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

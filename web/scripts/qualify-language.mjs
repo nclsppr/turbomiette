@@ -89,6 +89,7 @@ try {
     ['Brake','Left Shift','M','✕/A','○/B'],['Turbo','J','N','○/B','✕/A']
   ]);
   assert.match(await dialog.textContent(),/✕ or A to confirm, ○ or B to go back/);
+  assert.match(await dialog.textContent(),/L1 and R1 or LB and RB to rotate the car/);
   assert.match(await page.textContent('#duel-help'),/P1 · Brake ✕\/A · Turbo ○\/B.*\nP2 · Space · L/);
   await page.keyboard.press('Escape');
   await page.click('#language');

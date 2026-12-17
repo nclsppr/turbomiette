@@ -441,6 +441,19 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .crew-left { left:6px; }
 .crew-left svg { transform:scaleX(-1); }
 .crew-right { right:6px; }
+/* Keep the model clear at rest. Show shoulder shortcuts while the
+   controller is navigating this gallery, without moving any targets. */
+@container (min-width:22rem) {
+  .crew-gallery:has(.pad-focus:focus) :is(.crew-left,.crew-right)::after {
+    content:attr(aria-description);
+    position:absolute; bottom:calc(100% + 5px); white-space:nowrap;
+    background:#071844; color:var(--paper); border:1px solid var(--cyan);
+    border-radius:6px; font:800 .8125rem/1.1 var(--display); padding:2px 6px;
+    pointer-events:none;
+  }
+  .crew-left::after { left:0; }
+  .crew-right::after { right:0; }
+}
 .crew-stage .crew-zoom {
   top:6px; right:6px; bottom:auto; display:flex; align-items:center; justify-content:center;
   gap:6px; border-radius:22px; font:italic 800 1.0625rem/1 var(--display); text-transform:uppercase;

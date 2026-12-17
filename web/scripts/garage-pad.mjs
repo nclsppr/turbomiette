@@ -15,3 +15,14 @@ export async function garagePad(page) {
     await poll();
   },button);
 }
+
+// Leave this combination held until the next call. Multiple animation
+// frames expose repeats and delayed actions across changes of view.
+export async function holdPad(page,...buttons) {
+  await page.evaluate(async buttons=>{
+    const pad=navigator.getGamepads()[0];
+    pad.buttons=[];
+    for (const button of buttons) pad.buttons[button]={pressed:true};
+    for (let i=0;i<4;i++) await new Promise(requestAnimationFrame);
+  },buttons);
+}

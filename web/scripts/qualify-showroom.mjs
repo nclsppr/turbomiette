@@ -3,7 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,webkit} from 'playwright';
 import {progressBook} from '../src/progress-book.js';
-import {garagePad} from './garage-pad.mjs';
+import {garagePad,holdPad} from './garage-pad.mjs';
 
 // The CI pass compares two real cars. Add --all for the full roster, second
 // seat and failed or delayed downloads. --webkit runs either pass in WebKit.
@@ -57,21 +57,30 @@ async function ready(id,kit=firstKit,angle=0,near=false) {
 
 // Sample the actual composited frame, including on WebGL implementations
 // that discard the drawing buffer as soon as a frame has been presented.
+const pennants=new Map();
 async function sample(name,element=canvas) {
   const png=await element.screenshot({path:output&&name?join(output,'showroom-'+name+'.png'):undefined});
-  const pixels=await page.evaluate(async data=>{
+  const {pixels,pin}=await page.evaluate(async data=>{
     const image=new Image();
     image.src='data:image/png;base64,'+data;
     await image.decode();
     const c=document.createElement('canvas');
     c.width=48;c.height=36;
-    const ctx=c.getContext('2d');
+    // Use the same software resampling for both reads. Chromium can
+    // change its scaling filter between identical screenshots otherwise.
+    const ctx=c.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(image,image.width*.15,image.height*.15,image.width*.7,image.height*.7,0,0,48,36);
     const rgb=ctx.getImageData(0,0,48,36).data;
     const result=[];
     for(let i=0;i<rgb.length;i+=4) result.push((rgb[i]>>4)*256+(rgb[i+1]>>4)*16+(rgb[i+2]>>4));
-    return result;
+    // At the starting angle, only the painted backdrop occupies this
+    // corner. Sample it separately so the car comparison still uses
+    // the central crop, without the team pennant or the controls.
+    ctx.drawImage(image,22*image.width/512,10*image.height/384,48*image.width/512,42*image.height/384,0,0,16,14);
+    const pin=Array.from(ctx.getImageData(0,0,16,14).data);
+    return {pixels:result,pin};
   },png.toString('base64'));
+  if(name) pennants.set(name,pin);
   assert.ok(new Set(pixels).size>=30,'Blank or uniform frame');
   return pixels;
 }
@@ -190,9 +199,39 @@ try {
   await gallery.locator('.crew-left').tap();
   await gallery.locator('canvas[data-angle="0"]').waitFor();
   assert.ok(changed(original,await sample())<15,'Touch must restore the same pose');
+  // L1 and R1 turn the display from the portrait grid. The D-pad remains
+  // available for browsing, even with a shoulder button still held.
+  await garagePad(page);
+  await pick('malia').focus();
+  await holdPad(page);
+  await holdPad(page,5);
+  await ready('malia',firstKit,45);
+  assert.ok(await pick('malia').evaluate(el=>el===document.activeElement));
+  await holdPad(page,5,14);
+  assert.ok(await gallery.locator('.crew-pick:focus:not([data-id=malia])').count());
+  for(const [side,keys] of [['left','L1 / LB'],['right','R1 / RB']]) {
+    const control=gallery.locator('.crew-'+side);
+    assert.equal(await control.getAttribute('aria-description'),keys);
+    assert.ok(await control.evaluate(el=>getComputedStyle(el,'::after').content.includes(el.getAttribute('aria-description'))));
+  }
+  await ready('malia',firstKit,45);
+  await holdPad(page);
+  await holdPad(page,4);
+  await ready('malia');
+  await holdPad(page);
+  await holdPad(page,4,5);
+  await holdPad(page,5);
+  await holdPad(page);
+  await ready('malia');
+  await page.evaluate(()=>delete navigator.getGamepads);
   const ids=all?await gallery.locator('.crew-pick').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)):['malia','rita'];
   assert.equal(new Set(ids).size,all?8:2);
   const poses=[original];
+  const pinDistance=(a,b)=>{
+    const left=pennants.get(a),right=pennants.get(b);
+    return left.reduce((total,v,i)=>total+Math.abs(v-right[i]),0)/(left.length*.75);
+  };
+  const seen=['malia'];
   await closeUp.tap();
   await ready('malia',firstKit,0,true);
   await gallery.locator('.crew-right').tap();
@@ -213,6 +252,8 @@ try {
     await closeUp.tap();
     await ready(id);
     const pose=await sample(id);
+    for(const other of seen) assert.ok(pinDistance(id,other)>8,id+' repeats the pennant of '+other);
+    seen.push(id);
     assert.ok(changed(portrait,pose)>100,id+' must have two distinct views');
     assert.ok(poses.every(previous=>changed(previous,pose)>100),id+' repeats another car');
     poses.push(pose);
@@ -223,7 +264,7 @@ try {
   assert.deepEqual(models.map(([path])=>path).sort(),expected.sort());
   assert.ok(models.every(([,v])=>v===revision),'3D files must match the racing engine revision');
   await close();
-  console.log('Showroom: illustration first, '+ids.length+' cars in both framings, stable pose, keyboard and touch passed');
+  console.log('Showroom: illustration first, '+ids.length+' cars in both framings, stable pose, shoulders, keyboard and touch passed');
 
   if(all) {
     const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
@@ -236,15 +277,22 @@ try {
     }
     await page.selectOption('#second-driver','malia');
     await page.locator('#crew-2').click();
-    await toggle.click();
-    await ready('malia','classic');
-    assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
     const pressPad=await garagePad(page);
+    await whileLoading('malia',()=>holdPad(page,5));
+    await ready('malia','classic');
+    await holdPad(page);
+    assert.ok(changed(original,await sample('classic'))>15,'Raid kit must differ from the stock car');
+    assert.ok(pinDistance('classic','malia')<3,'The pin belongs to Malia in either kit');
     await toggle.focus();
     await pressPad(13);
     assert.ok(await closeUp.evaluate(el=>el.matches(':focus.pad-focus')),'Down reaches the lens');
     await pressPad(0);
     await ready('malia','classic',0,true);
+    await pressPad(5);
+    await ready('malia','classic',45,true);
+    await pressPad(4);
+    await ready('malia','classic',0,true);
+    assert.ok(await closeUp.evaluate(el=>el.matches(':focus.pad-focus')));
     await page.evaluate(()=>delete navigator.getGamepads);
     for(const [width,height] of [[320,480],[320,568],[452,320],[568,320],[640,390]]) {
       await page.setViewportSize({width,height});
