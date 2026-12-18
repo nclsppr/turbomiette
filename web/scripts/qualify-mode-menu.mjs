@@ -35,7 +35,25 @@ async function checkMissingPoster(page,url,catalog) {
   assert.match(await page.getAttribute('.map-zoom','aria-description'),/ · Slippery ice$/);
   assert.ok(await toggle.isDisabled());
   assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  // No automatic motion, even if the artwork fallback opened the plan.
+  const tour=page.locator('.map-tour');
+  const car=page.locator('.map-car');
+  assert.equal(await car.count(),0);
+  assert.equal(await tour.getAttribute('aria-label'),'Gate 1 · Minimap');
+  const stops=new Set();
+  for (const gate of ['Gate 1','Gate 2','Gate 3','Finish']) {
+    await tour.click();
+    assert.equal(await page.textContent('.map-reading'),gate);
+    stops.add(await car.evaluate(c=>c.style.transform));
+    assert.ok(await page.locator('#panel-actions').evaluate(a=>a.scrollWidth<=a.clientWidth+1));
+  }
+  assert.equal(stops.size,4);
+  await tour.click();
+  assert.equal(await car.count(),0);
+  await tour.click();
   await page.keyboard.press('ArrowLeft');
+  assert.equal(await car.count(),0);
+  assert.ok(await tour.isHidden());
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
   assert.doesNotMatch(await page.getAttribute('.map-zoom','aria-description'),/Slippery ice/);
   assert.ok(await toggle.isEnabled());
@@ -57,6 +75,10 @@ async function checkMissingPoster(page,url,catalog) {
   const sprint=routePreview({...kitchen,sprintLeg:catalog.minimapLegs.breakfast[0]});
   await checkPlan('.map-zoom img',sprint);
   assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
+  await tour.click();
+  assert.equal(await page.textContent('.map-reading'),'Finish at gate 1');
+  await tour.click();
+  assert.equal(await car.count(),0);
   await page.keyboard.press('Escape');
 }
 
@@ -133,6 +155,12 @@ async function checkDuelPaint(page,url,catalog) {
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
   await checkCard('#vehicle-image','Framboise',1);
   await checkCard('#second-image','Menthe',2);
+  await page.click('#enlarge-circuit');
+  await page.click('.map-view');
+  await page.click('.map-tour');
+  assert.match(await page.getAttribute('.map-tour','aria-description'),/Pampy · La Bricabrac · Framboise/);
+  await checkBody(page.locator('.map-car'),'Framboise');
+  await close();
   await page.click('#crew-2');
   await page.click('.crew-toggle');
   await page.locator('.crew-gallery').getByText('Vue 3D indisponible',{exact:true}).waitFor();

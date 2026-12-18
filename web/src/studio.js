@@ -554,6 +554,12 @@ function paintCanvas(scale) {
   return canvas;
 }
 
+export function mapCar(driver,kit,paint,duel) {
+  const toy=paintCanvas(7);
+  toy.className='map-car';
+  if (enamelCar(toy,driver,kit,paint,duel?1:null)) return toy;
+}
+
 // Names and times are already announced by the podium or replay button.
 export function showRacePhoto(image,catalog,car,duel) {
   const driver=catalog.drivers.find(d=>d.id===car.driverID);
