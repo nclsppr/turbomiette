@@ -50,9 +50,9 @@ const known = new Set([...Object.keys(dictionary), ...Object.keys(dictionary).ma
 assert.deepEqual([...required].filter(t=>!known.has(t)),[],'Missing English text');
 
 const examples = [
-  ['62,000 s','62.000 s'],
-  ['N° 1,234 · Lola Pop','N° 1,234 · Lola Pop'],
-  ['Défi · 0,041 s de retard.', 'Challenge · 0.041 s behind.'],
+  ['Fantôme ami · Lola Pop','Friend’s ghost · Lola Pop'],
+  ['Fantôme du record','Personal best ghost'],
+  ['Fantôme reçu','Ghost received'],
   ['La Bricabrac · Pampy · Vitesse 52 sur 100 · Tenue 96 sur 100',
     'La Bricabrac · Pampy · Speed 52 out of 100 · Grip 96 out of 100'],
   ['J2 · DÉRAPAGE · TURBO +13 %','P2 · DRIFT · TURBO +13 %'],

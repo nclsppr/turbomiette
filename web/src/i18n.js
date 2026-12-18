@@ -20,10 +20,7 @@ export function tr(source, locale=language) {
   const exact = dictionary.get(source);
   if (exact) return exact;
   if (!/\p{L}/u.test(source)) return source;
-  // A challenge can stay open while switching languages. Keep the
-  // original milliseconds and localize only the displayed seconds.
-  const text = source.replace(pattern, match=>dictionary.get(match));
-  return text.includes(',') ? text.replace(/\b(\d+),(\d{3} s)\b/g,'$1.$2') : text;
+  return source.replace(pattern, match=>dictionary.get(match));
 }
 
 // Switch in place to preserve unsaved progress, focus, live form values and
@@ -49,8 +46,13 @@ function install() {
     // Garage descriptions join the seat, crew, vehicle and ratings.
     // A complete sentence such as the sprint rule has an exact translation
     // even when it follows a name. Prefer a whole translation if present.
-    const text = attr==='aria-description' && core.includes(' · ') && !dictionary.has(core)
+    let text = attr==='aria-description' && core.includes(' · ') && !dictionary.has(core)
       ? core.split(' · ').map(part=>tr(part)).join(' · ') : tr(core);
+    // Keep the original challenge time for switching back to French.
+    // Only format displayed seconds, never the shared dictionary or data.
+    if (!attr && language==='en' && text.includes(',')) {
+      text = text.replace(/\b(\d+),(\d{3} s)\b/g,'$1.$2');
+    }
     const translation = core === text ? source : source.replace(core, ()=>text);
     if (translation === value) return;
     // French restores the source. Caching it as a translation would make
