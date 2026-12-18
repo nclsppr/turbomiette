@@ -40,7 +40,7 @@ function badge(ctx, x, y, number, active, passed, returning=false) {
 
 // A fixed notch in the active line shows the legal direction, even in a
 // monochrome view. Use a real segment tangent, never a chord across a bend.
-function chevron(ctx, leg, gates, active) {
+function chevron(ctx, leg, gates, active, badges) {
   // The finish halo reaches 20 units. Leave 14 for the outlined notch
   // and one clear. Keep the original midpoint wherever it fits.
   let best=35*35, mark, tight, scale=1;
@@ -104,19 +104,32 @@ function chevron(ctx, leg, gates, active) {
   mark ??= tight;
   if (!mark) return;
   const {cx,cy,dx,dy}=mark, length=Math.hypot(dx,dy);
-  const fx=4*dx/length, fy=4*dy/length;
+  const fx=dx/length, fy=dy/length;
+  const at=(u,v)=>[cx+u*fx-v*fy,cy+u*fy+v*fx];
   ctx.beginPath();
-  ctx.moveTo(cx-fx+2*fy,cy-fy-2*fx);
-  ctx.lineTo(cx+fx,cy+fy);
-  ctx.lineTo(cx-fx-2*fy,cy-fy+2*fx);
+  ctx.moveTo(...at(-4,-8));
+  ctx.lineTo(...at(4,0));
+  ctx.lineTo(...at(-4,8));
   ctx.strokeStyle=ink;ctx.lineWidth=10;ctx.stroke();
   ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.stroke();
+
+  // Cut just the V out of the competitor layer. The five-unit extension
+  // stays inside the dark stroke and clear of every existing badge hole.
+  const area=new Path2D(badges);
+  area.moveTo(...at(-9,-8));
+  area.lineTo(...at(-4,-13));
+  area.lineTo(...at(9,0));
+  area.lineTo(...at(-4,13));
+  area.lineTo(...at(-9,8));
+  area.lineTo(...at(-1,0));
+  area.closePath();
+  return area;
 }
 
 // The 11 CSS px inner corner radius spans at most 29 drawing units on
 // the smallest (98 px content) canvas. Keep the full outline inside the arc.
-function pinMarker(point, player, width, height) {
-  const inset=player?18:7, radius=29, limit=radius-(player?16.5:6.5);
+function pinMarker(point, large, width, height) {
+  const inset=large?18:7, radius=29, limit=radius-(large?16.5:6.5);
   const x=Math.max(inset,Math.min(width-inset,point[0]));
   const y=Math.max(inset,Math.min(height-inset,point[1]));
   const cx=Math.max(radius,Math.min(width-radius,x));
@@ -130,6 +143,36 @@ function pinMarker(point, player, width, height) {
     point[0]=cx+k*dx; point[1]=cy+k*dy;
   }
   return point;
+}
+
+// Keep the rival’s paint at the centre of the crown, even for a yellow
+// car. The tips and their outline fit the same corners as the player.
+let crown;
+function rivalMarker(ctx, car, position, first) {
+  ctx.save();
+  ctx.translate(...position);
+  ctx.strokeStyle=ink;
+  if (first) {
+    crown ??= new Path2D('M-9 9L-11-9L-5-4L0-13L5-4L11-9L9 9Z');
+    ctx.lineJoin='round';
+    ctx.lineWidth=4;
+    ctx.fillStyle=yellow;
+    ctx.stroke(crown);
+    ctx.fill(crown);
+  }
+  ctx.beginPath();
+  ctx.arc(0,0,5,0,Math.PI*2);
+  ctx.fillStyle=car.color;ctx.fill();ctx.lineWidth=3;ctx.stroke();
+  ctx.restore();
+}
+
+function leadingRival(state,player) {
+  if (state.phase!=='racing' || state.duel || state.mode==='timeTrial' || state.mode==='sprint' ||
+      player.rank===1 || player.finished || player.eliminated) return;
+  for (let i=1;i<state.racers.length;i++) {
+    const car=state.racers[i];
+    if (car.rank===1 && !car.eliminated && !car.finished) return car;
+  }
 }
 
 function playerMarker(ctx,heading,step) {
@@ -166,7 +209,8 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, cachedReplay, point, scale, gates, rivalArea;
+  let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, cachedReplay, cachedLeader;
+  let point, scale, gates, badgeArea, rivalArea;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     const hidden=!visible || !circuit?.route?.length;
@@ -192,10 +236,13 @@ export function makeMinimap(canvas, catalog) {
     // saved preference. Keep this description stable between poses.
     const replay=state.mode==='timeTrial' && state.ghostEnabled && state.referenceTime!=null
       ? (state.friendChallenge ? 'Fantôme reçu' : 'Fantôme du record') : null;
-    if (layoutChanged || cachedReplay!==replay) {
+    const leader=leadingRival(state,player);
+    if (layoutChanged || cachedReplay!==replay || cachedLeader!==leader?.name) {
+      cachedLeader=leader?.name;
       cachedReplay=replay;
       const hints=(circuit.mapSurfaces ?? []).map(p=>surfaceHint(p.kind)?.detail).filter(Boolean);
       if (replay) hints.push(replay);
+      if (leader) hints.push('En tête',leader.name);
       if (hints.length) canvas.setAttribute('aria-description',hints.join(' · '));
       else canvas.removeAttribute('aria-description');
     }
@@ -209,18 +256,19 @@ export function makeMinimap(canvas, catalog) {
       gates=[...circuit.checkpoints,circuit.finish].map(point);
       // A competitor may cross the target before the player. Let dots
       // travel behind the numbers and the flag, above the route itself.
-      rivalArea=new Path2D();
-      rivalArea.rect(0,0,size,canvas.height);
+      badgeArea=new Path2D();
+      badgeArea.rect(0,0,size,canvas.height);
       for (let i=0;i<count;i++) {
         const [x,y]=gates[i];
-        rivalArea.moveTo(x+12,y);
-        rivalArea.arc(x,y,12,0,2*Math.PI);
+        badgeArea.moveTo(x+12,y);
+        badgeArea.arc(x,y,12,0,2*Math.PI);
       }
       const [x,y]=gates[count];
-      rivalArea.rect(x-11,y-8.5,22,17);
+      badgeArea.rect(x-11,y-8.5,22,17);
     }
     if (changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
+      rivalArea=badgeArea;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
       drawGround(bg,circuit,point,scale);
@@ -238,7 +286,7 @@ export function makeMinimap(canvas, catalog) {
           leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
           bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
           bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
-          if (guided) chevron(bg,leg,gates,next);
+          if (guided) rivalArea=chevron(bg,leg,gates,next,badgeArea) ?? badgeArea;
         }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
@@ -251,14 +299,10 @@ export function makeMinimap(canvas, catalog) {
       ctx.clip(rivalArea,'evenodd');
       for (let i=state.racers.length-1;i>0;i--) {
         const r=state.racers[i];
-        if (r.eliminated) continue;
-        ctx.save();
-        ctx.translate(...pinMarker(point(r),false,size,canvas.height));
-        ctx.beginPath();
-        ctx.arc(0,0,5,0,Math.PI*2);
-        ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
-        ctx.restore();
+        if (r.eliminated || r===leader) continue;
+        rivalMarker(ctx,r,pinMarker(point(r),false,size,canvas.height),false);
       }
+      if (leader) rivalMarker(ctx,leader,pinMarker(point(leader),true,size,canvas.height),true);
       ctx.restore();
     }
     if (!player.eliminated) {

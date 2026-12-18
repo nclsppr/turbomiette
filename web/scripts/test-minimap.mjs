@@ -93,13 +93,13 @@ assert.equal(routeOutline({...kitchen,route:[{},...kitchen.route]}),null);
 // Record positions at the 2D canvas boundary, independently of a font or GPU.
 function surface() {
   return {
-    paints:0, labels:0, getContext(){return this;},
+    paints:0, labels:0, descriptions:0, getContext(){return this;},
     setAttribute(name,value){
-      if (name==='aria-description') { this.description=value;return; }
+      if (name==='aria-description') { this.descriptions++;this.description=value;return; }
       assert.equal(name,'aria-label');this.labels++;this.label=value;
     },
     removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
-    clearRect(){this.paints++; this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
+    clearRect(){this.paints++; this.crown=null;this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
@@ -120,6 +120,10 @@ function surface() {
     },
     fill(path){
       if (path) {
+        if (this.fillStyle==='#ffe43b' && this.cut) {
+          assert.equal(this.crown,null,'only one crown');
+          this.crown=this.lastCenter;
+        }
         if (this.fillStyle==='#83f6ff') {
           assert.ok(this.cut,'mask gate numbers and finish under the ghost');
           this.ghost=this.lastCenter;
@@ -139,9 +143,13 @@ function surface() {
   };
 }
 globalThis.Path2D=class {
-  discs=[]; boxes=[];
-  moveTo(){}
-  lineTo(){}
+  discs=[]; boxes=[]; points=[];
+  constructor(path) {
+    if (path instanceof Path2D) { this.discs=path.discs.slice();this.boxes=path.boxes.slice(); }
+  }
+  moveTo(x,y){this.points=[[x,y]];}
+  lineTo(x,y){this.points.push([x,y]);}
+  closePath(){this.notch=this.points;}
   ellipse(x,y,a,b){this.patch=[2*a,2*b];}
   roundRect(x,y,w,h){this.patch=[w,h];}
   arc(x,y,r){this.discs.push([x,y,r]);}
@@ -260,6 +268,38 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     checkCorner(6.5);
     assert.deepEqual(bg.route,original);
   }
+  // Put the leader behind another car in draw order. The crown and
+  // paint must stay together, under the player and above the pack.
+  const [driver,other,first]=initial.racers;
+  const field=[{...driver,rank:2},{...other,rank:3},{...first,rank:1}];
+  const racing={...initial,phase:'racing',racers:field};
+  const hints=warnings[course.trackID ?? course.id];
+  const leading=car=>[hints,'En tête',car.name].filter(Boolean).join(' · ');
+  draw(initial,true);
+  const paints=bg.paints, labels=canvas.labels;
+  draw(racing,true);
+  checkPoint(canvas.crown,first);
+  assert.equal(canvas.fills.at(-2),first.color);
+  checkPoint(canvas.lastCenter,driver);
+  assert.equal(canvas.description,leading(first));
+  const writes=canvas.descriptions;
+  draw({...racing,racers:field.map(r=>({...r,x:r.x+1}))},true);
+  assert.equal(canvas.descriptions,writes,'no per-frame accessible update');
+  draw({...racing,racers:[field[0],{...other,rank:1},{...first,rank:3}]},true);
+  checkPoint(canvas.crown,other);
+  assert.equal(canvas.description,leading(other));
+  assert.equal(canvas.labels,labels);
+  assert.equal(bg.paints,paints,'the lead does not change the route');
+  draw({...racing,racers:[field[0],{...field[2],x:-9000,y:9000}]},true);
+  near(Math.hypot(canvas.crown[0]-29,canvas.crown[1]-29)+16.5,29);
+  for (const change of [{phase:'countdown'},{duel:true},{mode:'sprint'},{mode:'timeTrial'},
+      {racers:[{...driver,rank:1},{...first,rank:2}]},
+      {racers:[field[0],{...field[2],eliminated:true}]},
+      {racers:[field[0],{...field[2],finished:true}]}]) {
+    draw({...racing,...change},true);
+    assert.equal(canvas.crown,null);
+    assert.equal(canvas.description,hints);
+  }
   // The visible cue and the accessible name must follow the same state
   // even when Core keeps the same checkpoint through all of these frames.
   function stage(change,word) {
@@ -299,7 +339,8 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   for (let frame=0;frame<720;frame++) {
     const state=engine.step(.25,{},1.6,true,true), player=state.racers[0];
     draw(state,true);
-    assert.equal(canvas.latest,cut,'reuse the badge mask across target changes');
+    assert.deepEqual(canvas.latest.discs,cut.discs);
+    assert.deepEqual(canvas.latest.boxes,cut.boxes);
     assert.equal(canvas.stack.length,0);
     checkPoint(canvas.lastCenter,player);
     near(canvas.lastRotation,-player.heading);
@@ -326,17 +367,21 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
       i<player.gates?'#b8ed27':'#f5f8ff'),course.id+' active enamel, checked and upcoming gates');
     assert.deepEqual(bg.numbers,['1','2','3'].slice(player.gates));
     assert.equal(canvas.label,'Mini-carte · '+(state.nextGate?'Porte '+state.nextGate:'Arrivée'));
-    const paints=bg.paints, labels=canvas.labels;
+    const paints=bg.paints, labels=canvas.labels, mask=canvas.latest;
+    assert.equal(mask.notch.length,6);
     draw(state,true);
+    assert.equal(canvas.latest,mask,'reuse one clip for the current leg');
     assert.equal(canvas.labels,labels,'stable accessible label');
     assert.equal(bg.paints,paints,'cache while the same gate remains active');
     assert.ok(bg.chevron,course.id+' to '+state.nextGate);
     checkDirection(course.id,player.gates);
     const originalMark=bg.chevron;
     for(const change of [{missedCheckpoint:true},{falling:true},{recovery:1},{eliminated:true}]) {
-      draw({...state,racers:[{...player,...change}]},true);
+      draw({...state,racers:[{...player,...change},...state.racers.slice(1)]},true);
       assert.equal(bg.chevron,null);
+      assert.equal(canvas.latest.notch,undefined,'no hidden marker on recovery');
       draw(state,true);
+      assert.deepEqual(canvas.latest.notch,mask.notch);
       assert.deepEqual(bg.chevron,originalMark);
     }
   }
@@ -435,6 +480,8 @@ assert(!canvas.hidden);
 const offline=makeMinimap(canvas,{tracks:engine.catalog.tracks.map(({mapSurfaces,...t})=>t)});
 offline(shortcut,true);
 assert.deepEqual(bg.ground,[]);
+assert.equal(canvas.description,'En tête · '+shortcut.racers.find(r=>r.rank===1).name);
+offline({...shortcut,racers:[{...shortcut.racers[0],rank:1}]},true);
 assert.equal(canvas.description,undefined);
 assert.deepEqual(bg.leg,[]);
 assert.equal(bg.chevron,null);
