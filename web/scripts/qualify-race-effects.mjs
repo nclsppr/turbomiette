@@ -47,6 +47,10 @@ try {
     const map=document.createElement('canvas');
     const ctx=map.getContext('2d',{willReadFrequently:true});
     const drawMap=makeMinimap(map,engine.catalog);
+    const plain=document.createElement('canvas');
+    const flat=plain.getContext('2d',{willReadFrequently:true});
+    const withoutGround=makeMinimap(plain,{...engine.catalog,
+      tracks:engine.catalog.tracks.map(({mapSurfaces,...track})=>track)});
     for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
       engine.start(course.trackID ? {mode:'special',specialStageID:course.id,seed:42} : {track:course.id,seed:42});
       const start=engine.step(0), driver=start.racers[0];
@@ -55,6 +59,22 @@ try {
         drawMap({...start,racers},true);
         return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
       };
+      // Compare all four segments to the same HUD without materials.
+      // The opaque pixels of the route, numbers and driver must survive.
+      for (const nextGate of [1,2,3,0]) {
+        const state={...start,nextGate,racers:[{...driver,nextGate}]};
+        drawMap(state,true);
+        withoutGround({...state,seasonTrack:state.seasonTrack && {...state.seasonTrack,mapSurfaces:[]}},true);
+        const a=flat.getImageData(0,0,map.width,map.height).data;
+        const b=ctx.getImageData(0,0,map.width,map.height).data;
+        let ground=0;
+        for (let i=0;i<a.length;i+=4) {
+          if (!a[i+3] && b[i+3]===255) ground++;
+          if (a[i+3]===255 && Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))>2)
+            throw Error('Obscured route on '+course.id+' to '+nextGate+' at pixel '+i/4);
+        }
+        if (ground<100) throw Error('Missing terrain on '+course.id+' to '+nextGate);
+      }
       const base=snapshot([player]);
       const changed=racers=>snapshot(racers).some((pixel,i)=>pixel!==base[i]);
       for (const {x,y} of course.gateGeometry) {

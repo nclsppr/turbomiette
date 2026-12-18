@@ -1,5 +1,6 @@
 import {gateColour} from './gate-palette.js';
-import {gateStep,gateMessage} from './gate-cue.js';
+import {gateStep,gateMessage,surfaceHint} from './gate-cue.js';
+import {drawGround} from './minimap-ground.js';
 
 // Match RaceMinimap.swift. Positions come from Core, markers use a 176-unit
 // canvas height so the active outline stays inside the 22-unit margin.
@@ -134,7 +135,7 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point, gates, rivalArea;
+  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point, scale, gates, rivalArea;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     const hidden=!visible || !circuit?.route?.length;
@@ -156,10 +157,13 @@ export function makeMinimap(canvas, catalog) {
     }
     if (layoutChanged) {
       cachedCourse=circuit; cachedFree=free;
+      const hints=(circuit.mapSurfaces ?? []).map(p=>surfaceHint(p.kind)?.detail).filter(Boolean);
+      if (hints.length) canvas.setAttribute('aria-description',hints.join(' · '));
+      else canvas.removeAttribute('aria-description');
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];
       const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
       const west=Math.min(...xs), east=Math.max(...xs), south=Math.min(...ys), north=Math.max(...ys);
-      const scale=Math.min((size-2*pad)/Math.max(east-west,1),(canvas.height-2*pad)/Math.max(north-south,1));
+      scale=Math.min((size-2*pad)/Math.max(east-west,1),(canvas.height-2*pad)/Math.max(north-south,1));
       point=({x,y})=>[(x-(east+west)*.5)*scale+size*.5,((north+south)*.5-y)*scale+canvas.height*.5];
       gates=[...circuit.checkpoints,circuit.finish].map(point);
       // A competitor may cross the target before the player. Let dots
@@ -178,10 +182,13 @@ export function makeMinimap(canvas, catalog) {
       cachedTarget=next; cachedDirection=direction;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
+      drawGround(bg,circuit,point,scale);
       if (!free) {
-        bg.strokeStyle=paper;bg.lineWidth=4;bg.beginPath();
+        bg.beginPath();
         circuit.route.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
-        bg.closePath();bg.stroke();
+        bg.closePath();
+        bg.strokeStyle=ink;bg.lineWidth=8;bg.stroke();
+        bg.strokeStyle=paper;bg.lineWidth=4;bg.stroke();
         // Core splits the exact route at each gate. Older offline engines
         // still show the complete route and the active gate ring.
         const leg=catalog.minimapLegs?.[circuit.id]?.[next]?.map(point);
