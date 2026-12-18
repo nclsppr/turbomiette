@@ -9,13 +9,29 @@ const engine=await createEngine(await readFile(new URL('../public/runtime/race.w
 // The paper preview belongs to the layout, not just its room. A sprint
 // never closes the loop or points the player towards a second gate.
 const plans=new Set();
+const surfaces={
+  breakfast:['jam','coffee','toast','ruler','ruler'],
+  'unicorn-bedroom':['cloth'],'garage-workshop':['oil'],
+  'sandbox-square':['wood'],'forest-picnic':['cloth','wood'],'christmas-garden':['ice']
+};
+const printed=svg=>Array.from(svg.matchAll(/data-surface="(\w+)"/g),m=>m[1]);
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
   const svg=decodeURIComponent(routePreview(course));
   assert.match(svg,/id="lap" d="M[0-9., ]+Z"/);
   assert.deepEqual([...svg.matchAll(/>([1-3])<\/text>/g)].map(m=>m[1]),['1','2','3']);
   assert.ok(svg.includes('href="#arrow"') && svg.includes('fill="url(#flag)"'));
   assert.ok(!svg.includes('NaN') && !svg.includes('Infinity'));
+  const room=course.trackID ?? course.id;
+  assert.deepEqual(printed(svg),surfaces[room],course.id);
+  const classic=engine.catalog.tracks.find(t=>t.id===room);
+  assert.deepEqual(course.mapSurfaces,classic.mapSurfaces);
+  // No decorations may reshape the ribbon, change a sign or remove a
+  // numbered gate. A cached module with no ground data still has its plan.
+  const bare=decodeURIComponent(routePreview({...course,mapSurfaces:undefined}));
+  assert.deepEqual(printed(bare),[]);
+  assert.equal(svg.slice(svg.lastIndexOf('<use href="#arrow"')),bare.slice(bare.lastIndexOf('<use href="#arrow"')));
   const outline=routeOutline(course);
+  assert.equal(outline,routeOutline({...course,mapSurfaces:undefined}));
   assert.equal(outline,svg.match(/id="lap" d="([^"]+)"/)[1]);
   plans.add(outline);
 }
@@ -24,6 +40,13 @@ const kitchen=engine.catalog.tracks.find(t=>t.id==='breakfast');
 const sprint=decodeURIComponent(routePreview({...kitchen,sprintLeg:engine.catalog.minimapLegs.breakfast[0]}));
 assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
+assert.deepEqual(printed(sprint),['toast','ruler']);
+const garden=engine.catalog.tracks.find(t=>t.id==='christmas-garden');
+const [ice]=garden.mapSurfaces;
+const loc=course=>decodeURIComponent(routePreview(course)).match(/data-surface="ice" transform="translate\(([^)]+)\)/)[1].split(' ').map(Number);
+const [x,y]=loc(garden);
+const [u,v]=loc({...garden,mapSurfaces:[{...ice,center:{x:ice.center.x-100,y:ice.center.y+100}}]});
+assert(u<x && v<y && Math.abs((x-u)-(y-v))<.2,'ice follows the ground in the same units on both axes');
 assert.equal(routePreview({...kitchen,route:[{},...kitchen.route]}),null);
 assert.equal(routeOutline({...kitchen,route:[{},...kitchen.route]}),null);
 

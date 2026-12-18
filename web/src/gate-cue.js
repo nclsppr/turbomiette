@@ -90,9 +90,13 @@ const grip = {
   jam:    {badge:'Ça colle', detail:'La confiture te ralentit'}
 };
 
+export function surfaceHint(surface) {
+  return Object.hasOwn(grip,surface) ? grip[surface] : null;
+}
+
 export function gripWarning(car,step) {
   if (step!=='route' || !Number.isFinite(car.jumpHeight) || car.jumpHeight>=.15) return null;
-  return Object.hasOwn(grip,car.surface) ? grip[car.surface] : null;
+  return surfaceHint(car.surface);
 }
 
 // Read the route from the driver's seat, even in overhead view. Keep this

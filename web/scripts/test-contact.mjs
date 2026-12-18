@@ -463,6 +463,32 @@ for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicor
   }
 }
 
+// The left or right tire can return to the soil while the other one is
+// halfway up the root. The centre of the chassis still rests on the wood.
+for (const low of [false,true]) for (const side of [-1,1]) for (const direction of [-1,1]) {
+  const x=15.52+direction*.18, north=17.44+side*1.44;
+  const leftOnSoil=direction===side;
+  const world=new Scene(), racer={...p,x:x*100,y:north*100,height:(x-14.64)*.28/1.76,
+    heading:direction===1 ? 0 : Math.PI,pitch:direction*Math.atan(.28/1.76),
+    speed:0,drift:0,bank:0,boosting:false,jumpHeight:.1,surface:'wood',
+    rearLeftSurface:leftOnSoil?'earth':'wood',rearRightSurface:leftOnSoil?'wood':'earth'};
+  const sample={...state,track:'forest-picnic',racers:[racer]}, frame=raceEffects(world,sample,low);
+  frame(sample,{},1/60,640,false,false,low);
+  racer.jumpHeight=0;
+  frame(sample,{},1e-7,640,false,false,low);
+  const trail=world.getObjectByName('Tire debris');
+  assert.equal(trail.count,low?2:4);
+  let leaves=0;
+  for (let i=0;i<trail.count;i++) {
+    const grain=originAt(trail,i);
+    if (Math.abs(-grain.z-17.44)>1.52) {
+      assert(Math.abs(grain.y-.026)<1e-6,'leaf at '+grain.y+' must start on the soil');
+      leaves++;
+    } else assert(Math.abs(grain.y-.166)<.002,'chip must stay on the elevated root');
+  }
+  assert.equal(leaves,trail.count/2);
+}
+
 // Compare the entire flight against the decoded decks and both rug layers.
 // Sample bare patches to find the meshes without relying on export names.
 // Both silhouettes fit inside the unit sphere. Its transformed vertical

@@ -354,10 +354,11 @@ function wheelDust(scene,state,light) {
           origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=chassisHeight+origin.y;
-          // The square's sand is flat. A tire beside the raised plank
-          // must launch and bounce on that floor, even when the other
-          // wheel has already lifted the chassis.
+          // A tire beside the plank or root launches at ground level
+          // even while the other wheel is lifting the chassis. Older
+          // engines without per-wheel data keep the forest body pose.
           if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
+          else if(material==='earth' && state.track==='forest-picnic')g.y=launchHeight;
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
