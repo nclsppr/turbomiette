@@ -161,10 +161,15 @@ export function mapTour(panel,zoom,button,toy,calm) {
     if (legs.length) label();
   }
   reduced.addEventListener('change',changeMotion);
-  panel.addEventListener('close',()=>{
+  function closeTour() {
+    // A previous use of this dialog can still have a queued close event.
+    // Only the tour that still owns the open panel should keep listening.
+    if (panel.open && panel.contains(zoom)) return;
+    panel.removeEventListener('close',closeTour);
     reduced.removeEventListener('change',changeMotion);
     reset();
-  },{once:true});
+  }
+  panel.addEventListener('close',closeTour);
   return (course,segments)=>{
     reset();
     legs=course && toy ? mapLegs(course,segments) : [];

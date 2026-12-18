@@ -1816,7 +1816,7 @@ Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimen
 
 ### Suivre son bolide sur le plan
 
-Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi.
+Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.
 
 En duel, les deux voitures roulent côte à côte. Un point cyan derrière J1 et deux points jaunes derrière J2 permettent de distinguer les places, même avec la même peinture. Le bouton annonce les deux équipages et leurs peintures. La carrosserie de J1 et la carrosserie de série de J2 reprennent la configuration de la grille. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie deux Bricabrac avec Malia et Pampy, l’une framboise et l’autre menthe, même sans les illustrations. Les deux voitures partagent une image de 192 × 192 pixels et un seul mouvement, dans le budget de la miniature solo de 224 × 168 pixels.
 
