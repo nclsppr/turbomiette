@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
-import {routeOutline,routePreview} from '../src/route-preview.js';
+import {projectRoute,routeOutline,routePreview} from '../src/route-preview.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
@@ -41,10 +41,16 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await car.count(),0);
   assert.equal(await tour.getAttribute('aria-label'),'Gate 1 · Minimap');
   const stops=new Set();
+  const {pins}=projectRoute(catalog.season.stages.at(-1));
+  const passed=page.locator('.map-guide .map-passed');
   assert.doesNotMatch(await tour.getAttribute('aria-description'),/P[12] driver/);
-  for (const gate of ['Gate 1','Gate 2','Gate 3','Finish']) {
+  for (const [index,gate] of ['Gate 1','Gate 2','Gate 3','Finish'].entries()) {
     await tour.click();
     assert.equal(await page.textContent('.map-reading'),gate);
+    assert.deepEqual(await passed.evaluateAll(marks=>marks.map(m=>{
+      const {e,f}=m.transform.baseVal.getItem(0).matrix;
+      return [e,f].map(n=>Math.round(n*10)/10);
+    })),pins.slice(0,index),'Only passed gates get a check mark');
     assert.ok(await car.evaluate(c=>c.width===224 && c.height===168));
     stops.add(await car.evaluate(c=>c.style.transform));
     assert.ok(await page.locator('#panel-actions').evaluate(a=>a.scrollWidth<=a.clientWidth+1));
@@ -52,14 +58,21 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(stops.size,4);
   await tour.click();
   assert.equal(await car.count(),0);
-  await tour.click();
+  assert.equal(await passed.count(),0);
+  // The fallback enables the tour but disables the poster toggle. Moving
+  // to a real poster does the reverse. Never leave focus on a hidden button.
+  await tour.press('Enter');
   await page.keyboard.press('ArrowLeft');
+  assert.ok(await toggle.evaluate(b=>document.activeElement===b));
   assert.equal(await car.count(),0);
   assert.ok(await tour.isHidden());
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
   assert.doesNotMatch(await page.getAttribute('.map-zoom','aria-description'),/Slippery ice/);
   assert.ok(await toggle.isEnabled());
   assert.ok((await page.getAttribute('.map-zoom img','src')).includes(catalog.season.stages[1].id+'.webp'));
+  await page.keyboard.press('ArrowRight');
+  await checkPlan('.map-zoom img');
+  assert.ok(await tour.evaluate(b=>document.activeElement===b));
   await page.keyboard.press('Escape');
   await checkPlan('#track-image');
   await page.click('#mode');
@@ -71,7 +84,24 @@ async function checkMissingPoster(page,url,catalog) {
   await page.click('#tracks [data-course=etoile-polaire]');
   await checkPlan('.map-zoom img');
   assert.equal(await page.locator('.map-choose').count(),0);
-  await page.keyboard.press('Escape');
+  const pad=await garagePad(page);
+  await tour.focus();
+  await pad(14); // The explicit plan stays in place on the previous round.
+  assert.ok(await tour.evaluate(b=>document.activeElement===b));
+  await pad(12);
+  await pad(0); // Request the poster.
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  await pad(15);
+  await checkPlan('.map-zoom img');
+  assert.ok(await page.locator('.map-tour.pad-focus:focus').count());
+  await pad(14);
+  assert.ok(await page.locator('.map-view.pad-focus:focus').count());
+  const next=page.locator('.map-step').last();
+  await next.press('Enter');
+  assert.ok(await next.evaluate(b=>document.activeElement===b));
+  await pad(1);
+  assert.equal(await page.getAttribute('#tracks [aria-current=step]','data-course'),catalog.season.stages[0].id);
+  assert.ok(await page.locator('#tracks [data-course=etoile-polaire]:focus').count());
   await page.unroute(missing);
 
   await chooseMode(page,'sprint');
@@ -83,6 +113,7 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
   await tour.click();
   assert.equal(await page.textContent('.map-reading'),'Finish at gate 1');
+  assert.equal(await passed.count(),0,'Sprint finishes at the first gate');
   assert.match(await tour.getAttribute('aria-description'),/^P1 driver · .+ · P2 driver · .+/);
   assert.equal(await car.count(),1);
   assert.ok(await car.evaluate(c=>c.width===c.height && c.width*c.height<=224*168));

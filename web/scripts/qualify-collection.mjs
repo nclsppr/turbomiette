@@ -56,7 +56,12 @@ try {
   await page.locator('#go:enabled').waitFor();
   await page.evaluate(()=>document.fonts.ready);
   async function checkCompactStart() {
-    assert.ok(await page.evaluate(()=>{
+    assert.ok(await page.evaluate(async()=>{
+      // Closing the mode picker can leave the pointer over a new track.
+      // Mid-lift Chromium can report 43.999996px for a 44px target.
+      const lifts=document.querySelector('#tracks').getAnimations({subtree:true})
+        .filter(animation=>animation.transitionProperty==='transform');
+      await Promise.allSettled(lifts.map(animation=>animation.finished));
       const box=selector=>document.querySelector(selector).getBoundingClientRect();
       const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
       // Include the focus outline, and measure from the top even if a

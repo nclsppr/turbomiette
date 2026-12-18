@@ -185,10 +185,14 @@ function openCircuit(trigger, stop) {
   function drawMap() {
     const course=route[index];
     const source=picks[index].querySelector('img').src;
-    view.disabled=false;
-    view.setAttribute('aria-pressed',String(showPlan));
     zoom.setAttribute('aria-pressed','false');
-    function describe(plan) {
+    let forced=false;
+    function describe() {
+      const plan=showPlan || forced;
+      const active=document.activeElement;
+      const pad=active.classList.contains('pad-focus');
+      view.disabled=forced;
+      view.setAttribute('aria-pressed',String(plan));
       if (plan && !follow) {
         const ids=duel.checked ? [driverID,secondDriver.value] : [driverID];
         const car=mapCars(ids.map(id=>catalog.drivers.find(d=>d.id===id)),campaign.bodyKit,campaign.paints);
@@ -209,17 +213,25 @@ function openCircuit(trigger, stop) {
       }
       map.alt=details.join(' · ');
       zoom.setAttribute('aria-description',map.alt);
+
+      // Browsing past a missing poster can retire the focused control.
+      // Keep arrows in the dialog, including after a late image error.
+      if ((active===tour && tour.hidden) || (active===view && view.disabled)) {
+        const next=!view.disabled ? view : tour.hidden ? zoom : tour;
+        next.focus({preventScroll:true});
+        if (pad) markPadFocus(next);
+      }
     }
-    describe(showPlan);
     showCourseImage(map,course,{
       plan:showPlan,source,
       onFallback:()=>{
         if (!panel.open || !zoom.isConnected) return;
-        describe(true);
-        view.setAttribute('aria-pressed','true');
-        view.disabled=true;
+        forced=true;
+        describe();
       }
     });
+    // A thumbnail already showing the fallback calls onFallback synchronously.
+    if (!forced) describe();
     byId('panel-body').scrollTo(0,0);
   }
   const actions = byId('panel-actions');

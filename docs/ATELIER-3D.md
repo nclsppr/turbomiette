@@ -1816,11 +1816,13 @@ Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimen
 
 ### Suivre son bolide sur le plan
 
-Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.
+Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. Un liseré sombre détache cet anneau du décor. À chaque changement de tronçon, une coche remplace le numéro de la porte franchie, comme sur la mini-carte en course. Les numéros reviennent à la fin de l’aperçu. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.
 
 En duel, les deux voitures roulent côte à côte. Un point cyan derrière J1 et deux points jaunes derrière J2 permettent de distinguer les places, même avec la même peinture. Le bouton annonce les deux équipages et leurs peintures. La carrosserie de J1 et la carrosserie de série de J2 reprennent la configuration de la grille. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie deux Bricabrac avec Malia et Pampy, l’une framboise et l’autre menthe, même sans les illustrations. Les deux voitures partagent une image de 192 × 192 pixels et un seul mouvement, dans le budget de la miniature solo de 224 × 168 pixels.
 
-Avec **Réduire les animations** dans le jeu ou dans le système, chaque appui montre le tronçon suivant à l’arrêt. Le lecteur d’écran annonce la porte ou l’arrivée. **Retour** retire les miettes et le bolide.
+Avec **Réduire les animations** dans le jeu ou dans le système, chaque appui montre le tronçon suivant à l’arrêt. Le lecteur d’écran annonce la porte ou l’arrivée. **Retour** retire les miettes, les coches et le bolide.
+
+Si une affiche manque, le plan la remplace. En feuilletant les circuits, le focus passe alors du bouton **Mini-carte** au bouton de lecture et revient sur **Mini-carte** quand l’affiche suivante apparaît. Le [test du garage](../web/scripts/qualify-mode-menu.mjs) vérifie les deux sens au clavier et à la manette simulée, ainsi que la position de chaque coche sur Étoile polaire.
 
 Le [parcours](../web/src/map-tour.js) utilise les tronçons de la mini-carte de course et la projection du [plan](../web/src/route-preview.js). Les [tests](../web/scripts/test-minimap.mjs) vérifient les 37 tronçons des neuf boucles et du sprint court. Aucun moteur de course ne démarre pour cet aperçu. Seule la transformation de la miniature change à chaque image.
 
