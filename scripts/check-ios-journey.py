@@ -344,12 +344,56 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
                (reason, f"{title} ({reason})", f"{title}: {reason}") for f in failures)
 
 
-def run_xcode(command, log):
+class JourneyProgress:
+    """Keep a few safe milestones even if the job never reaches xcresulttool."""
+
+    def __init__(self, test, retry):
+        self.case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started."
+        self.attempt = 2 if retry else 1
+        self.active = False
+        self.seen = set()
+        self.events = {}
+        if test == CAMERAS:
+            tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
+            for i, track in enumerate(tracks, 1):
+                self.events[f"TM_COCKPIT track={track} step=launch"] = f"Ouverture du circuit {i}/6"
+        elif test in (PROMENADE, SEASON):
+            cup = "Promenade" if test == PROMENADE else "Saison"
+            for i in range(1, 4):
+                self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
+        else:
+            self.events = {'Tap "startRaceButton" Button': "Départ demandé",
+                           'Tap "pauseButton" Button': "Pause demandée",
+                           'Tap "resumeButton" Button': "Reprise demandée"}
+
+    def note(self, label):
+        if label in self.seen:
+            return
+        message = f"iOS · Essai {self.attempt} · {label}"
+        print(f"::notice::{message}", flush=True)
+        with (PROOF / "progress.txt").open("a" if self.seen else "w", encoding="utf-8") as proof:
+            print(message, file=proof)
+        self.seen.add(label)
+
+    def observe(self, line):
+        # No device, process, file path or unfiltered log text in notices.
+        if line.startswith("Test Case "):
+            self.active = line == self.case
+            if self.active:
+                self.note("Début du parcours XCTest")
+        elif self.active:
+            event = re.sub(r"^\s*t =\s*\d+\.\d+s\s+", "", line)
+            if event in self.events:
+                self.note(self.events[event])
+
+
+def run_xcode(command, log, progress):
     # Keep the live CI console, including when a simulator hangs.
     with log.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         for line in proc.stdout:
             output.write(line)
             sys.stdout.buffer.write(line)
+            progress.observe(line.decode(errors="replace").rstrip("\r\n"))
         return proc.wait()
 
 
@@ -367,7 +411,10 @@ def journey(udid, build, retry=False):
                "-maximum-concurrent-test-simulator-destinations", "1",
                f"-only-testing:TurboMietteUITests/TurboMietteUITests/{test}",
                "CODE_SIGNING_ALLOWED=NO", "test"]
-    status = run_xcode(command, log)
+    progress = JourneyProgress(test, retry)
+    progress.note("Lancement de xcodebuild")
+    status = run_xcode(command, log, progress)
+    progress.note("Export des diagnostics XCTest")
 
     tool = ["xcrun", "xcresulttool"]
     exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
@@ -389,6 +436,7 @@ def journey(udid, build, retry=False):
                     "--output-path", images], check=True)
     for image in images.rglob("*.png"):
         shutil.copy(image, PROOF)
+    progress.note("Résultats collectés")
 
     if (status == 0 and values == ("Passed", 1, 0, 0, 1) and not summary.get("testFailures")
             and not report["crashes"] and not report["jetsam"]):

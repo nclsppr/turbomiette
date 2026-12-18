@@ -192,7 +192,7 @@ class JourneyTests(unittest.TestCase):
         self.app_log = None
         self.system_log, self.failures = "", []
 
-    def xcode(self, args, log):
+    def xcode(self, args, log, progress):
         self.attempts.append(args)
         self.status = self.statuses[len(self.attempts)-1]
         log.write_text(self.log if self.status else "success")
@@ -231,6 +231,54 @@ class JourneyTests(unittest.TestCase):
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    def test_interrupted_xcode_preserves_notices_before_export(self):
+        console = io.BytesIO()
+        proof = check["PROOF"] / "progress.txt"
+        start = b"TM_COCKPIT track=cuisine step=launch\n"
+        case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.\n".encode()
+
+        def interrupted():
+            yield start  # Before this case, not a milestone.
+            self.assertNotIn("circuit", proof.read_text())
+            yield case
+            yield b"/Users/private/path \xff\n"
+            yield start
+            yield start
+            yield b"TM_COCKPIT track=--bedroom step=launch private\n"
+            yield b"Test Case 'unrelated' started.\n"
+            yield b"TM_COCKPIT track=--workshop step=launch\n"
+            self.assertIn(b"circuit 1/6", console.getvalue())  # Already flushed.
+            raise KeyboardInterrupt
+
+        with patch.dict(os.environ, {"TEST_NAME": CAMERAS}), patch("subprocess.Popen") as process, \
+             redirect_stdout(io.TextIOWrapper(console, encoding="utf-8")) as stream:
+            process.return_value.__enter__.return_value.stdout = interrupted()
+            with self.assertRaises(KeyboardInterrupt):
+                check["journey"](UDID, Path(".build"))
+            lines = stream.buffer.getvalue().decode(errors="replace").splitlines()
+        expected = ["iOS · Essai 1 · Lancement de xcodebuild",
+                    "iOS · Essai 1 · Début du parcours XCTest",
+                    "iOS · Essai 1 · Ouverture du circuit 1/6"]
+        self.assertEqual(proof.read_text().splitlines(), expected)
+        self.assertEqual([line for line in lines if line.startswith("::notice::")],
+                         ["::notice::" + message for message in expected])
+        self.assertFalse((check["PROOF"] / "summary.json").exists())
+
+    def test_only_known_controls_and_podiums_are_reported(self):
+        for test, event, label in (
+            (check["PROMENADE"], "Added attachment named 'Promenade-podium-2'", "Capture du podium 2/3"),
+            (check["SEASON"], "Added attachment named 'Saison-podium-3'", "Capture du podium 3/3"),
+            ("testSelectTimeTrialAndDriveFromTheCircuitMenu", 'Tap "pauseButton" Button', "Pause demandée"),
+        ):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
+            progress.observe("   t = 12.43s Added attachment named 'Promenade-podium-4'")
+            progress.observe("   t = 12.44s Tap \"private\" Button")
+            progress.observe(f"   t =   12.45s     {event}")
+            self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                             ["Début du parcours XCTest", label])
 
     def test_first_camera_launch_timeout_stays_fatal_even_if_menu_was_active(self):
         self.test, self.crash = CAMERAS, None
@@ -397,6 +445,11 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         for i, path in enumerate([root / "initial", root], 1):
             summary = json.loads((path / "summary.json").read_text())
             self.assertEqual(summary["attempt"], i)
+            self.assertEqual((path / "progress.txt").read_text().splitlines(), [
+                f"iOS · Essai {i} · Lancement de xcodebuild",
+                f"iOS · Essai {i} · Export des diagnostics XCTest",
+                f"iOS · Essai {i} · Résultats collectés",
+            ])
             self.assertEqual(summary["result"], "Failed" if i == 1 else "Passed")
             self.assertEqual((path / "scene.png").read_text(), str(i))
             self.assertNotIn("13637", (path / "diagnostic.json").read_text())
