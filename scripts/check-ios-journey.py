@@ -416,6 +416,19 @@ def run_xcode(command, log, progress):
         return proc.wait()
 
 
+def xcode_command(udid, action, bundle=None):
+    command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
+               "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
+               "-derivedDataPath", ".build/ui"]
+    if bundle is not None:
+        command += ["-resultBundlePath", str(bundle)]
+    command += ["-jobs", "2"]
+    if bundle is not None:
+        command += ["-parallel-testing-enabled", "NO", "-maximum-concurrent-test-simulator-destinations", "1",
+                    "-only-testing:TurboMietteUITests/TurboMietteUITests/" + os.environ["TEST_NAME"]]
+    return command + ["CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", action]
+
+
 def journey(udid, build, retry=False):
     test = os.environ["TEST_NAME"]
     bundle = build / "modes.xcresult"
@@ -423,17 +436,11 @@ def journey(udid, build, retry=False):
     build.mkdir(parents=True, exist_ok=True)
     PROOF.mkdir(parents=True, exist_ok=True)
     started = time.time()
-    # Both approved interruptions occur after the UI test runner launched,
-    # even if discovery stalled. Reuse this job's Debug products on the new
-    # simulator of the same runtime. Xcode must fail if a product is missing.
-    action = "test-without-building" if retry else "test"
-    command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
-               "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
-               "-derivedDataPath", ".build/ui", "-resultBundlePath", str(bundle),
-               "-jobs", "2", "-parallel-testing-enabled", "NO",
-               "-maximum-concurrent-test-simulator-destinations", "1",
-               f"-only-testing:TurboMietteUITests/TurboMietteUITests/{test}",
-               "CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", action]
+    # A 27.0 preparation step and the single authorised retry both use
+    # this job's Debug products. Missing products must fail the test.
+    prepared = os.environ.get("IOS_PREBUILT_UDID") == udid and os.environ["IOS_RUNTIME"] == "27.0"
+    action = "test-without-building" if retry or prepared else "test"
+    command = xcode_command(udid, action, bundle)
     progress = JourneyProgress(test, retry)
     progress.note("Lancement de xcodebuild")
     status = run_xcode(command, log, progress)
@@ -480,8 +487,13 @@ def journey(udid, build, retry=False):
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 
 
-def main():
+def main(prepare=False):
     udid = os.environ["IOS_UDID"]
+    if prepare:
+        if os.environ["IOS_RUNTIME"] != "27.0":
+            raise SystemExit("La compilation séparée concerne uniquement iOS 27.0")
+        subprocess.run(xcode_command(udid, "build-for-testing"), check=True)
+        return
     if journey(udid, Path(".build")):
         return
     print("::notice::Un seul nouvel essai sur un iPhone vierge.", flush=True)
@@ -511,4 +523,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] not in ([], ["--prepare"]):
+        raise SystemExit("Usage: check-ios-journey.py [--prepare]")
+    main(prepare=len(sys.argv) == 2)

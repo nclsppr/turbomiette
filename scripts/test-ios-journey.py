@@ -439,6 +439,42 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.play()
         self.assertEqual(len(self.attempts), 1)
 
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
+    def test_preparation_builds_once_for_the_selected_simulator(self):
+        with patch("subprocess.run") as run:
+            check["main"](prepare=True)
+            run.assert_called_once()
+            build = run.call_args.args[0]
+            self.assertTrue(run.call_args.kwargs["check"])
+            self.assertEqual(build[-1], "build-for-testing")
+            self.assertNotIn("-resultBundlePath", build)
+        self.statuses = [0]
+        with patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID}):
+            self.play(runtime="27.0")
+        command, = self.attempts
+        for flag in ("-project", "-scheme", "-configuration", "-destination", "-derivedDataPath", "-jobs"):
+            self.assertEqual(command[command.index(flag)+1], build[build.index(flag)+1])
+        self.assertIn(f"platform=iOS Simulator,id={UDID}", build)
+        self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", build)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", command)
+        self.assertEqual(command[-1], "test-without-building")
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
+    def test_failed_preparation_stops_before_simulator_or_retry(self):
+        with patch("subprocess.run", side_effect=subprocess.CalledProcessError(65, "xcodebuild")) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                check["main"](prepare=True)
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-1], "build-for-testing")
+
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID})
+    def test_27_2_keeps_build_and_test_together(self):
+        self.statuses = [0]
+        self.play()
+        command, = self.attempts
+        self.assertEqual(command[-1], "test")
+
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": FRESH})
     def test_27_0_omits_ide_index_but_still_runs_xctest(self):
         self.statuses = [0]
         self.play(runtime="27.0")
