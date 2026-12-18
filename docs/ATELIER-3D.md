@@ -1814,6 +1814,14 @@ Dans **Mini-carte**, la fraise, la tasse, la tartine, la goutte d’huile et le 
 
 Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimensions et rotations des surfaces du moteur une fois au chargement. Le [dessin](../web/src/route-surfaces.js) reprend les mêmes sols pour les spéciales et les projette sur leur propre tracé. Il ne crée aucun objet dans la scène de course. Un ancien moteur sans ces données conserve le plan simple.
 
+### Reconnaître les sols au volant
+
+En vue pilote sur le Web, la mini-carte reprend les repères du garage. Une fraise signale la confiture qui ralentit. La tasse, la goutte et le flocon indiquent le café, l’huile et la glace qui font glisser. Un trait court relie chaque symbole à la zone, même quand la porte 1 masque presque toute la flaque du garage. La description accessible reprend ces effets en français et en anglais. Les annonces de passage restent celles du tableau de bord.
+
+Le tapis étoilé, les deux bandes du pont, la nappe à carreaux et la racine permettent aussi de reconnaître les lieux. Les [motifs](../web/src/minimap-ground.js) utilisent les dimensions et rotations de Core, avec le cadrage de chaque circuit, spéciale ou séance de tours libres. Le fond existant les garde en mémoire sous le tracé, les portes et les bolides. Aucun dessin supplémentaire à chaque image. Un moteur en cache sans données de sol conserve le plan simple.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) contrôle les positions, les marges des symboles et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels avec et sans ces repères sur les quatre tronçons de chacun des neuf parcours.
+
 ### Suivre son bolide sur le plan
 
 Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. Un liseré sombre détache cet anneau du décor. À chaque changement de tronçon, une coche remplace le numéro de la porte franchie, comme sur la mini-carte en course. Les numéros reviennent à la fin de l’aperçu. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.

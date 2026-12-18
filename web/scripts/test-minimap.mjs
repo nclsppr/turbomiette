@@ -94,8 +94,12 @@ assert.equal(routeOutline({...kitchen,route:[{},...kitchen.route]}),null);
 function surface() {
   return {
     paints:0, labels:0, getContext(){return this;},
-    setAttribute(name,value){assert.equal(name,'aria-label');this.labels++;this.label=value;},
-    clearRect(){this.paints++; this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
+    setAttribute(name,value){
+      if (name==='aria-description') { this.description=value;return; }
+      assert.equal(name,'aria-label');this.labels++;this.label=value;
+    },
+    removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
+    clearRect(){this.paints++; this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
@@ -110,7 +114,14 @@ function surface() {
       else if (this.lineWidth===5) this.chevron=this.points;
       else { assert.equal(this.lineWidth,8); this.leg=this.points; }
     },
-    fill(){this.lastFill=this.fillStyle;this.fills.push(this.fillStyle);},
+    fill(path){
+      if (path) {
+        if (path.patch) this.ground.push([this.lastCenter,this.lastRotation,...path.patch]);
+        if (path.discs.length) this.signs.push(this.lastCenter);
+        return;
+      }
+      this.lastFill=this.fillStyle;this.fills.push(this.fillStyle);
+    },
     translate(x,y){this.lastCenter=[x,y];},
     rotate(a){assert.ok(!this.cut);this.lastRotation=a;},
     drawImage(){},stack:[],save(){this.stack.push(this.cut);},restore(){this.cut=this.stack.pop();},
@@ -120,6 +131,9 @@ function surface() {
 globalThis.Path2D=class {
   discs=[]; boxes=[];
   moveTo(){}
+  lineTo(){}
+  ellipse(x,y,a,b){this.patch=[2*a,2*b];}
+  roundRect(x,y,w,h){this.patch=[w,h];}
   arc(x,y,r){this.discs.push([x,y,r]);}
   rect(...box){this.boxes.push(box);}
 };
@@ -127,6 +141,21 @@ const canvas=surface(), bg=surface();
 globalThis.document={createElement:()=>bg};
 const draw=makeMinimap(canvas,engine.catalog);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
+
+function checkSigns(count) {
+  assert.equal(bg.signs.length,count);
+  for (const [x,y] of bg.signs) {
+    // Leave room for the full disc (14), even in the rounded corners.
+    assert.ok(Math.min(x,y,256-x,176-y)>=23);
+    for (const [u,v] of bg.badges) assert.ok(Math.hypot(x-u,y-v)>34,'sign clear of gate halo');
+    for (let i=0;i<bg.route.length;i++) {
+      const [u,v]=bg.route[i], [a,b]=bg.route[(i+1)%bg.route.length];
+      const dx=a-u,dy=b-v;
+      const t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy)));
+      assert.ok(Math.hypot(x-u-t*dx,y-v-t*dy)>20,'sign clear of highlighted leg');
+    }
+  }
+}
 
 const visible=new Set();
 function checkDirection(course,index) {
@@ -175,6 +204,24 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   assert.ok(k>0);
   const checkPoint=([u,v],p)=>{near(u,x+(p.x-start.x)*k);near(v,y-(p.y-start.y)*k);};
   course.route.forEach((p,i)=>checkPoint(bg.route[i],p));
+  // The ground follows the layout projection, including offset and
+  // orientation on alternate routes. Signs are above the spill, never
+  // part of the gate or racer layers.
+  assert.equal(bg.ground.length,course.mapSurfaces.length);
+  for (const [i,[pos,angle,w,h]] of bg.ground.entries()) {
+    const p=course.mapSurfaces[i];
+    checkPoint(pos,p.center);
+    near(angle,-p.rotation);
+    near(w,p.size.x*k);
+    near(h,p.size.y*k);
+  }
+  const warnings={
+    breakfast:'La confiture te ralentit · Café, ça glisse',
+    'garage-workshop':'Huile, ça glisse','christmas-garden':'Glace, ça glisse'
+  };
+  assert.equal(canvas.description,warnings[course.trackID ?? course.id]);
+  const signs=canvas.description?.split(' · ').length ?? 0;
+  checkSigns(signs);
   const legs=engine.catalog.minimapLegs[course.id];
   assert.equal(legs.length,4);
   // Leaving the route must not move any gate or rotate the driver's arrow.
@@ -279,6 +326,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     draw(free,true);
     assert.equal(bg.chevron,null);
     assert.deepEqual(bg.route,[],'no prescribed line in free laps');
+    checkSigns(signs);
     assert.deepEqual(bg.leg,[]);
     assert.deepEqual(bg.numbers,['1','2','3']);
     assert.equal(bg.halos.length,1);
@@ -317,8 +365,10 @@ draw(shortcut,true);
 near(canvas.lastCenter[0],238);
 assert(!canvas.hidden);
 // An older WebAssembly bundle still provides an accurate plain map.
-const offline=makeMinimap(canvas,{tracks:engine.catalog.tracks});
+const offline=makeMinimap(canvas,{tracks:engine.catalog.tracks.map(({mapSurfaces,...t})=>t)});
 offline(shortcut,true);
+assert.deepEqual(bg.ground,[]);
+assert.equal(canvas.description,undefined);
 assert.deepEqual(bg.leg,[]);
 assert.equal(bg.chevron,null);
 assert(bg.route.length>0 && bg.halos.length===1);
