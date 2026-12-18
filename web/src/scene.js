@@ -499,7 +499,7 @@ export async function makeRaceRenderer(canvas) {
   }
   function showroom(driver,kit,signal,paint) {
     return prepareShowroom(driver,kit,signal,{
-      renderer, loader, light:quality.light, disposeTree, paint,
+      renderer, loader, light:quality.light, disposeTree, paint, calm:preferences.calm,
       environment:()=>studioEnvironment(renderer,lighting.breakfast)
     });
   }

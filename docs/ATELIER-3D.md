@@ -1717,6 +1717,8 @@ Dans le garage, ouvrir le portrait du pilote, puis **Voir en 3D** et **Gros plan
 
 La [caméra Web](../web/src/showroom.js) et le [plateau Apple](../Sources/TurboMiette/RaceWorld.swift) passent de 80 à 34 cm de champ vertical en 4:3 et visent chaque siège depuis 15° à droite du capot. Le côté annoncé tient compte de cet angle. Changer de pilote conserve le cadrage et l’angle du plateau. Le bouton de recentrage ramène le plateau à 0° et garde le zoom. Revenir à l’illustration termine la visite. Sur Apple, la loupe arrête aussi le tour automatique.
 
+**Un regard vers la caméra sur le Web.** En gros plan, faire pivoter la voiture à la main ou par pas de 45°. Le pilote tourne légèrement la tête vers le visiteur et Pampy penche la sienne du côté opposé au casque de Malia. En passant derrière le siège, les têtes reviennent progressivement dans l’axe. Le cadrage voiture et les options de réduction des animations du jeu ou du système rétablissent la pose du modèle. Le garage ne dessine aucune image supplémentaire au repos.
+
 Le [test des maillages](../web/scripts/test-showroom.mjs) vérifie la marge des têtes et de Pampy sur un tour complet. Sur le Web, la bascule réutilise la scène et la résolution existantes. Le [contrôle mémoire](../web/scripts/qualify-showroom-memory.mjs) compte les images rendues et les ressources après fermeture. Pour tester les deux joueurs et la manette simulée, lancer les commandes suivantes avec l’adresse du jeu compilé dans `URL`.
 
 ```sh
@@ -1736,7 +1738,9 @@ Dans la galerie 3D et l’atelier de peinture, chaque équipage retrouve sa coul
 
 Le [dessin commun](../Sources/TurboMiette/GarageBackdrop.json) contient les huit palettes et les tracés dans un cadre de 512 × 384. Les [pochoirs](../web/scripts/bake-garage-backdrop.mjs) utilisent le remplissage pair-impair pour les découpes. Sur le [Web](../web/src/showroom.js), les treize couches sont peintes à l’ouverture dans la texture de fond existante de 384 × 288 pixels. Elles ne demandent aucun téléchargement à la sélection ni redessin pendant la rotation. Sur [Apple](../Sources/TurboMiette/GarageBackdrop.swift), SwiftUI conserve les tracés préparés et le fond bleu prend le relais si la fiche manque. Les commandes, les matériaux des voitures et la lumière sur les pilotes restent indépendants du fanion.
 
-Les 24 aperçus de l’atelier Web reprennent le cadrage du présentoir en laissant de la place au fanion. Deux exports locaux ont produit huit planches identiques octet par octet. La plus lourde occupe 20 408 octets sur les 32 Kio disponibles.
+Le [plateau Web](../web/src/garage-plinth.js) reprend le motif découpé du fanion entre deux filets de couleur. Une légère teinte sur le dessus s’estompe avant le damier. Les liserés des finitions Série, Raid et Sprint restent distincts. Chaque variante garde une texture de 128 × 128 pixels et 1 440 triangles.
+
+Les 24 aperçus de l’atelier Web reprennent le plateau et le fanion de chaque équipage. Deux exports locaux ont produit huit planches identiques octet par octet. La plus lourde occupe 20 518 octets sur les 32 Kio disponibles.
 
 **Manette Web.** Dans la galerie 3D des deux joueurs, L1 et R1 ou LB et RB font tourner le plateau de 45° sans déplacer la sélection. La croix sert toujours à parcourir les portraits. Les raccourcis apparaissent sur les cartes assez larges pendant la navigation à la manette. Un maintien, les deux boutons pressés ensemble ou une commande déjà enfoncée pendant le chargement ne déclenchent pas de pas supplémentaire.
 

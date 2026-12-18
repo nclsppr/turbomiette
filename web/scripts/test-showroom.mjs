@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
 import {makeGaragePlinth} from '../src/garage-plinth.js';
-import {frameShowroom,showroomCamera} from '../src/showroom.js';
+import {frameShowroom,portraitPose,showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,paintPanels,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
@@ -171,8 +171,18 @@ function checkPortrait(id,crew) {
   // centre on the car's longitudinal axis from the first camera matrix.
   const matrix=new Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse);
   const centre=-matrix.elements[12]/matrix.elements[0];
-  checkFraming(crew.getObjectByName('Driver head'),matrix.elements,centre);
-  if(id==='malia')checkFraming(crew.getObjectByName('Pampy golden retriever passenger'),matrix.elements,centre);
+  const pose=portraitPose(crew);
+  const heads=[crew.getObjectByName('Driver head')];
+  if(id==='malia') heads.push(crew.getObjectByName('Pampy golden retriever passenger'));
+  const rest=heads.map(h=>h.quaternion.clone());
+  for(const head of heads) checkFraming(head,matrix.elements,centre);
+  pose(0,true);
+  const initial=heads.map(h=>h.quaternion.clone());
+  // A slight roll away from Malia, with her own helmet level.
+  if(id==='malia') {
+    assert(new Vector3(0,1,0).applyQuaternion(initial[1]).z<-.10);
+    assert(Math.abs(new Vector3(0,1,0).applyQuaternion(initial[0]).z)<.01);
+  }
   const up=new Vector3(0,1,0), start=lens.position.clone().setX(lens.position.x-centre);
   for(let deg=0;deg<360;deg++) {
     const angle=deg*Math.PI/180;
@@ -183,7 +193,21 @@ function checkPortrait(id,crew) {
     const v=offset.applyAxisAngle(up,-angle);
     const sector=Math.round(Math.atan2(v.z,v.x)*4/Math.PI);
     assert.equal(showroomSide(deg,true),sides[(sector+8)%8],id+' '+deg+'°');
+    pose(angle,true);
+    for(const [i,head] of heads.entries()) {
+      const face=new Vector3(1,0,0).applyQuaternion(head.quaternion);
+      assert(face.x>.97 && face.y>=0 && face.z*v.z>=0,id+' wrong bearing '+deg);
+      if(v.x>.38 && Math.abs(v.z)>.5) assert(Math.abs(face.z)>.06,id+' not looking at viewer');
+      if(v.x<-1.03) assert(head.quaternion.angleTo(rest[i])<.003,id+' rear view');
+      // Include both maximum turns and the intermediate drag positions.
+      if(deg%15===0) checkFraming(head,matrix.elements,centre);
+    }
   }
+  pose(Math.PI*2,true);
+  for(const [i,head] of heads.entries()) assert(initial[i].angleTo(head.quaternion)<1e-6,id+' drift');
+  pose(Math.PI/4,false);
+  for(const [i,head] of heads.entries()) assert(rest[i].equals(head.quaternion),id+' rest pose');
+  crew.updateWorldMatrix(true,true);
   frameShowroom(lens);
   assert(lens.projectionMatrix.equals(camera.projectionMatrix) && lens.position.equals(camera.position) &&
     lens.quaternion.equals(camera.quaternion),id+' restore the original view');
@@ -192,8 +216,8 @@ function checkPortrait(id,crew) {
 // The upper deck must stay just below the contact decal. Count real
 // triangles and pair the edges by position, across UV and normal splits.
 // Only the lower lip of this single-sided turntable should be open.
-function checkPlinth(kit,accent) {
-  const plinth=makeGaragePlinth(kit);
+function checkPlinth(kit,accent,team) {
+  const plinth=makeGaragePlinth(kit,team);
   checkFraming(plinth);
   const {position,normal,uv}=plinth.geometry.attributes;
   const indices=plinth.geometry.index.array;
@@ -235,16 +259,36 @@ function checkPlinth(kit,accent) {
     assert.equal(ink(x,35),accent);
     assert.notEqual(ink(x,46),ink(x,57));
   }
-  assert.equal(ink(64,104),accent);
-  assert.notEqual(ink(80,104),accent);
+  let badge='';
+  if(team) {
+    const stripe=parseInt(team.accent,16), foil=parseInt(team.foil,16);
+    assert.equal(ink(45,102),stripe);
+    assert.equal(ink(82,107),stripe);
+    // Compare the silhouettes independently of paint. A single recoloured
+    // star wouldn't distinguish eight teams. Leave room around each badge.
+    for(let y=93;y<117;y++)for(let x=55;x<73;x++) {
+      const stamped=ink(x,y)===foil;
+      if(stamped)assert(x>55 && x<72 && y>93 && y<116,'Clipped badge');
+      badge+=stamped?'#':'.';
+    }
+    assert(badge.includes('#'));
+  } else {
+    assert.equal(ink(64,104),accent);
+    assert.notEqual(ink(80,104),accent);
+  }
+  const deck=ink(64,24);
   plinth.geometry.dispose();
   plinth.material.map.dispose();
   plinth.material.dispose();
+  return {badge,deck};
 }
-checkPlinth('classic',0xffd06b);
-checkPlinth('raid',0xfff0cf);
-checkPlinth('sprint',0x48eedc);
-console.log('Enamel garage plinth, 3 finishes, 360 tire positions per kit, closed seams and framing OK');
+for(const [kit,accent] of [['classic',0xffd06b],['raid',0xfff0cf],['sprint',0x48eedc]]) {
+  const stock=checkPlinth(kit,accent);
+  const panels=teams.map(team=>checkPlinth(kit,accent,team));
+  assert.equal(new Set(panels.map(panel=>panel.badge)).size,teams.length);
+  assert.equal(new Set([stock,...panels].map(panel=>panel.deck)).size,teams.length+1);
+}
+console.log('Enamel garage plinth, 8 team badges, 3 finishes, 360 tire positions, closed seams and framing OK');
 
 // Compare the indexed faces of the actual lenses, including the separate
 // headlamp tints on Rita. A lit material alone is not proof that its light
@@ -306,7 +350,6 @@ for (const {id,factoryPaint} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
   assert(installCrew(car,id,crew),id);
-  checkPortrait(id,crew);
   // Two seats may start from the very same GLB, including shared materials.
   const first=paintPanels(car.clone(true),factoryPaint,catalog.paints[1].color);
   const second=paintPanels(car.clone(true),factoryPaint,catalog.paints[2].color);
@@ -337,8 +380,10 @@ for (const {id,factoryPaint} of catalog.drivers) {
   }
   // Simplification edits shared geometries. Use fresh assets for each profile.
   await checkLensPaint(car,id,false);
+  checkPortrait(id,car);
   const mobile=await model('models/cars/'+id);
   assert(installCrew(mobile,id,await model('studio/'+id)));
   await checkLensPaint(mobile,id,true);
+  checkPortrait(id,mobile);
 }
 console.log(catalog.drivers.length,'cars and two kits framed at every angle. Studio, Raid and Sprint keep rear lamps and turbo clear.');
