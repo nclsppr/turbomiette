@@ -150,21 +150,36 @@ final class TurboMietteUITests: XCTestCase {
         // cannot satisfy a wait on this simulator.
         let probe = UUID().uuidString
         app.launchEnvironment["TM_PROMENADE_PROBE"] = probe
+        let frames = (1...3).map { round in
+            XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.promenade.\(probe).\(round).frame")
+        }
         let rounds = (1...3).map { round in
             XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.promenade.\(probe).\(round)")
         }
         #endif
         app.launch()
         for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45), title)
-            XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].exists)
-            XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].exists)
+            var opening: TimeInterval = 45
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // The title can appear while RealityView is still changing rooms.
+            // Share the existing title deadline with the first live scene tick.
+            let entered = ProcessInfo.processInfo.systemUptime
+            print("TM_PROMENADE round=\(index + 1) step=opening")
+            XCTAssertEqual(XCTWaiter.wait(for: [frames[index]], timeout: opening), .completed, "\(title): missing scene update")
+            opening -= ProcessInfo.processInfo.systemUptime - entered
+            XCTAssertGreaterThan(opening, 0, title)
+            print("TM_PROMENADE round=\(index + 1) step=frame")
+            #endif
+            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: opening), title)
+            XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].firstMatch.exists)
+            XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists)
             var remaining: TimeInterval = 240
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             // XCUITest queried the moving forest 87 times before a single
             // snapshot blocked for 137 s. Share the original deadline with
             // the engine, then check the actual UI once the race is over.
             let start = ProcessInfo.processInfo.systemUptime
+            print("TM_PROMENADE round=\(index + 1) step=hud")
             let result = XCTWaiter.wait(for: [rounds[index]], timeout: remaining)
             XCTAssertEqual(result, .completed, "\(title): no end-of-round signal")
             remaining -= ProcessInfo.processInfo.systemUptime - start

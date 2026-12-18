@@ -86,9 +86,16 @@ def interrupted_forest_round(events, capture_time):
     round_two = 'Checking existence of `"COUPE 2/3" StaticText`'
     if ops[-3:] != [round_two, hud, "Interface orientation changed to Portrait"]:
         return False
+    # The first scene update and the title share a 45 s deadline.
+    forest = [op for op in ops if op.startswith("Waiting ") and '"MIETTES EN SOUS-BOIS"' in op]
+    if len(forest) != 1:
+        return False
+    title = re.fullmatch(r'Waiting (\d+\.\d+)s for "MIETTES EN SOUS-BOIS" StaticText to exist', forest[0])
+    if not title or not 0 < float(title[1]) <= 45:
+        return False
     milestones = ["Launch fr.pieper.turbomiette", 'Checking existence of `"COUPE 1/3" StaticText`', hud,
                   "Added attachment named 'Promenade-podium-1'", 'Tap "nextRoundButton" Button',
-                  "Synthesize event", 'Waiting 45.0s for "MIETTES EN SOUS-BOIS" StaticText to exist', round_two, hud]
+                  "Synthesize event", forest[0], round_two, hud]
     actions = ("Launch ", "Terminate ", "Tap ", "Added attachment named ", 'Checking existence of `"COUPE ')
     if [op for op in ops if op in milestones or op.startswith(actions)] != milestones:
         return False
@@ -380,6 +387,9 @@ class JourneyProgress:
             cup = "Promenade" if test == PROMENADE else "Saison"
             for i in range(1, 4):
                 self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
+                if test == PROMENADE:
+                    for step, label in (("opening", "Ouverture"), ("frame", "Première mise à jour"), ("hud", "Tableau de bord")):
+                        self.events[f"TM_PROMENADE round={i} step={step}"] = f"{label} · manche {i}/3"
         else:
             self.events = {'Tap "startRaceButton" Button': "Départ demandé",
                            'Tap "pauseButton" Button': "Pause demandée",

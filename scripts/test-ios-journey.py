@@ -281,6 +281,9 @@ class JourneyTests(unittest.TestCase):
     def test_only_known_controls_and_podiums_are_reported(self):
         for test, event, label in (
             (check["PROMENADE"], "Added attachment named 'Promenade-podium-2'", "Capture du podium 2/3"),
+            (check["PROMENADE"], "TM_PROMENADE round=1 step=opening", "Ouverture · manche 1/3"),
+            (check["PROMENADE"], "TM_PROMENADE round=2 step=frame", "Première mise à jour · manche 2/3"),
+            (check["PROMENADE"], "TM_PROMENADE round=3 step=hud", "Tableau de bord · manche 3/3"),
             (check["SEASON"], "Added attachment named 'Saison-podium-3'", "Capture du podium 3/3"),
             ("testSelectTimeTrialAndDriveFromTheCircuitMenu", 'Tap "pauseButton" Button', "Pause demandée"),
         ):
@@ -288,6 +291,8 @@ class JourneyTests(unittest.TestCase):
             progress.note = Mock()
             progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
             progress.observe("   t = 12.43s Added attachment named 'Promenade-podium-4'")
+            progress.observe("TM_PROMENADE round=4 step=frame")
+            progress.observe("TM_PROMENADE round=2 step=private")
             progress.observe("   t = 12.44s Tap \"private\" Button")
             progress.observe(f"   t =   12.45s     {event}")
             self.assertEqual([call.args[0] for call in progress.note.call_args_list],
@@ -698,6 +703,16 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
                 self.assertFalse(matches(*args, 13637, stamp))
         for app in (None, 13638):
             self.assertFalse(matches(*args, app, resume_capture(160)))
+
+    def test_promenade_title_only_uses_time_left_after_scene_update(self):
+        matches = check["matches_xctest_failure"]
+        for seconds, valid in (("43.8", True), ("0.5", True), ("0.0", False), ("45.1", False), ("nan", False)):
+            with self.subTest(seconds=seconds):
+                log = PROMENADE_SECOND_LOG.replace("Waiting 45.0s", f"Waiting {seconds}s")
+                self.assertEqual(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)), valid)
+        timeout = PROMENADE_SECOND_LOG.replace("fr.pieper.turbomiette crashed",
+                                               "XCTAssertEqual failed - MIETTES EN SOUS-BOIS: no end-of-round signal")
+        self.assertFalse(matches(check["PROMENADE"], timeout, 13637, 13637, resume_capture(160)))
 
     def test_promenade_second_round_rejects_unrelated_actions_and_failures(self):
         matches = check["matches_xctest_failure"]

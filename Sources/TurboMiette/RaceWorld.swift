@@ -822,7 +822,9 @@ struct RaceRealityView: View {
             world.camera.removeFromParent()
             content.add(world.camera)
             content.add(world.root)
+            #if !os(iOS) || !targetEnvironment(simulator)
             await StudioLighting.prepareEnvironment(on: world.root)
+            #endif
             guard !Task.isCancelled, world === session.world else { return }
             world.prepareCockpitLighting()
             content.renderingEffects.motionBlur = .disabled
@@ -831,12 +833,23 @@ struct RaceRealityView: View {
             content.renderingEffects.antialiasing = .multisample4X
             #endif
             content.renderingEffects.depthOfField = .disabled
-            session.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak session] event in
-                MainActor.assumeIsolated { session?.tick(dt: event.deltaTime) }
+            session.subscription = content.subscribe(to: SceneEvents.Update.self) { [weak session, weak world] event in
+                MainActor.assumeIsolated {
+                    guard let session, let world, world === session.world else { return }
+                    session.tick(dt: event.deltaTime)
+                }
             }
         }
         #if !os(tvOS)
         .realityViewCameraControls(.none)
+        #endif
+        #if os(iOS) && targetEnvironment(simulator)
+        // A virtual GPU can take a long time to upload the room panorama.
+        // Start with the direct lights and let the view own the optional
+        // probe task. Leaving this room cancels its pending installation.
+        .task(id: ObjectIdentifier(session.world)) { [world = session.world] in
+            await StudioLighting.prepareEnvironment(on: world.root)
+        }
         #endif
         .background {
             if !session.supportsCockpit, OutdoorArt.Setting(rawValue: session.engine.track.id) == nil {

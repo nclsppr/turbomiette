@@ -295,6 +295,7 @@ final class GameSession: ObservableObject {
     #if DEBUG && os(iOS) && targetEnvironment(simulator)
     // Opt in per process. No process identifiers or payloads cross the simulator.
     private static var cameraProbe = ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"].flatMap { UUID(uuidString: $0) }
+    private var firstFrameRound = 0
     private static let cupProbe = ProcessInfo.processInfo.environment["TM_PROMENADE_PROBE"].flatMap { UUID(uuidString: $0) }
     #endif
 
@@ -430,6 +431,13 @@ final class GameSession: ObservableObject {
             hudElapsed = 0
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             // Real SceneEvents.Update, after the world and HUD have both advanced.
+            if let probe = Self.cupProbe, demo, engine.mode == .promenadeCup,
+               firstFrameRound != engine.roundNumber {
+                firstFrameRound = engine.roundNumber
+                let topic = "fr.pieper.turbomiette.promenade.\(probe.uuidString).\(firstFrameRound).frame"
+                let name = CFNotificationName(rawValue: topic as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            }
             if let probe = Self.cameraProbe {
                 Self.cameraProbe = nil
                 let name = CFNotificationName(rawValue: "fr.pieper.turbomiette.camera.\(probe.uuidString)" as CFString)
