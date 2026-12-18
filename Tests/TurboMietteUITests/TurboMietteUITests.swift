@@ -40,20 +40,39 @@ final class TurboMietteUITests: XCTestCase {
 
     func testSelectTimeTrialAndDriveFromTheCircuitMenu() throws {
         continueAfterFailure = false
-        let app = launchGame()
+        let app = XCUIApplication()
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        let ready = firstSceneUpdate(in: app)
+        #endif
+        launchGame(app)
         tap("playButton", in: app)
         tap("chooseTrackButton", in: app)
         tap("raceModePicker", in: app)
         tap("Contre-la-montre", in: app)
         tap("startRaceButton", in: app)
-        XCTAssertTrue(app.staticTexts["CHRONO"].waitForExistence(timeout: 45))
+        var remaining: TimeInterval = 45
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        // A tap can return before the scene has updated. Wait without
+        // repeatedly snapshotting the HUD, inside the existing title budget.
+        let start = ProcessInfo.processInfo.systemUptime
+        print("TM_TRIAL step=tapped")
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: remaining), .completed, "Missing scene update")
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        remaining -= elapsed
+        XCTAssertGreaterThan(remaining, 0)
+        print("TM_TRIAL step=frame ms=\(Int(elapsed * 1000))")
+        #endif
+        XCTAssertTrue(app.staticTexts["CHRONO"].waitForExistence(timeout: remaining))
+        print("TM_TRIAL step=title")
         let steering = app.buttons["Gauche"]
         XCTAssertTrue(steering.waitForExistence(timeout: 10))
         let racers = app.descendants(matching: .any)
         XCTAssertTrue(racers["racerHUD-player0"].exists)
         XCTAssertFalse(racers["racerHUD-player1"].exists)
+        print("TM_TRIAL step=hud")
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 20))
         steering.press(forDuration: 0.25)
+        print("TM_TRIAL step=steer")
         assertPauseAndResume(in: app)
         app.terminate()
     }
@@ -325,10 +344,7 @@ final class TurboMietteUITests: XCTestCase {
             let track = trackArgument.isEmpty ? "cuisine" : trackArgument
             print("TM_COCKPIT track=\(track) step=launch")
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
-            // Listen before launching, even if the first HUD tick precedes launch() returning.
-            let probe = UUID().uuidString
-            app.launchEnvironment["TM_CAMERA_PROBE"] = probe
-            let ready = XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
+            let ready = firstSceneUpdate(in: app)
             #endif
             app.launch()
             XCTAssertTrue(app.buttons["track-\(index)"].wait(for: \.isSelected, toEqual: true, timeout: 5), track)
@@ -883,11 +899,20 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    private func launchGame() -> XCUIApplication {
+    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    // Subscribe before launch, even if the first HUD update precedes the tap returning.
+    private func firstSceneUpdate(in app: XCUIApplication) -> XCTDarwinNotificationExpectation {
+        let probe = UUID().uuidString
+        app.launchEnvironment["TM_CAMERA_PROBE"] = probe
+        return XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
+    }
+    #endif
+
+    @discardableResult
+    private func launchGame(_ app: XCUIApplication = XCUIApplication()) -> XCUIApplication {
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
-        let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons["playButton"].waitForExistence(timeout: 20))

@@ -336,6 +336,30 @@ class JourneyTests(unittest.TestCase):
                           "Menu prêt 5/6", "Première mise à jour 5/6", "Habitacle complet au relevé 2 · circuit 5/6",
                           "Changement de caméra 5/6", "Circuit terminé 5/6"])
 
+    def test_trial_records_the_post_delivery_wait_and_first_frame_only_in_its_case(self):
+        for test in (check["TRIAL"], check["LESSON"]):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            for event in (f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.",
+                          "    t = 37.00s Synthesize event",
+                          '    t = 40.94s Tap "startRaceButton" Button',
+                          "    t = 40.94s Wait for fr.pieper.turbomiette to idle",
+                          "    t = 41.28s Synthesize event",
+                          "    t = 41.60s Wait for fr.pieper.turbomiette to idle",
+                          "TM_TRIAL step=tapped", "TM_TRIAL step=frame ms=-3",
+                          "TM_TRIAL step=frame ms=125 private", "TM_TRIAL step=frame ms=45000",
+                          "TM_TRIAL step=frame ms=125", "TM_TRIAL step=title", "TM_TRIAL step=hud",
+                          "TM_TRIAL step=steer", "    t = 76.25s Synthesize event",
+                          "Test Case 'unrelated' started.", "TM_TRIAL step=frame ms=9"):
+                progress.observe(event)
+            expected = ["Début du parcours XCTest", "Départ demandé"]
+            if test == check["TRIAL"]:
+                expected.extend(["Envoi du toucher de départ à 41.28 s",
+                                 "Attente de stabilité après le toucher à 41.60 s",
+                                 "Retour du toucher de départ", "Première mise à jour confirmée après 125 ms d’attente",
+                                 "Titre CHRONO visible", "Tableau de bord solo vérifié", "Direction actionnée"])
+            self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
+
     def test_interrupted_xcode_preserves_notices_before_export(self):
         console = io.BytesIO()
         proof = check["PROOF"] / "progress.txt"
@@ -612,7 +636,43 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.assertIn(f"platform=iOS Simulator,id={device}", args)
             self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", args)
 
-    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self):
+    def test_export_interruption_keeps_the_filtered_summary_but_cannot_pass(self):
+        self.statuses = [0]
+        tool = self.tool
+
+        def interrupted(args, **kwargs):
+            if args[1:4] == ["xcresulttool", "export", "diagnostics"]:
+                raise KeyboardInterrupt
+            return tool(args, **kwargs)
+
+        self.tool = interrupted
+        with patch("time.monotonic", side_effect=[100, 100, 107.5]), self.assertRaises(KeyboardInterrupt):
+            self.play("27.0")
+        root = check["PROOF"]
+        summary = json.loads((root / "summary.json").read_text())
+        self.assertEqual(summary["result"], "Passed")
+        self.assertNotIn("testFailures", summary)
+        self.assertIn("Export des diagnostics XCTest · +7.5 s", (root / "progress.txt").read_text().splitlines()[-1])
+        self.assertEqual(len(self.attempts), 1)
+
+    def test_unreadable_summary_still_collects_diagnostics_and_stops(self):
+        tool = self.tool
+
+        def unreadable(args, **kwargs):
+            if args[1:3] == ["xcresulttool", "get"]:
+                return "?"
+            return tool(args, **kwargs)
+
+        self.tool = unreadable
+        with self.assertRaises(json.JSONDecodeError):
+            self.play("27.0")
+        root = check["PROOF"]
+        self.assertTrue(json.loads((root / "diagnostic.json").read_text())["crashes"])
+        self.assertFalse((root / "summary.json").exists())
+        self.assertEqual(len(self.attempts), 1)
+
+    @patch("time.monotonic", return_value=1.0)
+    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self, clock):
         self.play()
         self.assert_replay_reuses_build()
         self.assertIn(["xcrun", "simctl", "create", "Turbo Miette XPC", MODEL,
@@ -624,8 +684,11 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.assertEqual(summary["attempt"], i)
             self.assertEqual((path / "progress.txt").read_text().splitlines(), [
                 f"iOS · Essai {i} · Lancement de xcodebuild",
-                f"iOS · Essai {i} · Export des diagnostics XCTest",
-                f"iOS · Essai {i} · Résultats collectés",
+                f"iOS · Essai {i} · Fin de xcodebuild (code {65 if i == 1 else 0}), lecture du résumé · +0.0 s",
+                f"iOS · Essai {i} · Export des diagnostics XCTest · +0.0 s",
+                f"iOS · Essai {i} · Lecture des rapports du simulateur · +0.0 s",
+                f"iOS · Essai {i} · Export des captures · +0.0 s",
+                f"iOS · Essai {i} · Résultats collectés · +0.0 s",
             ])
             self.assertEqual(summary["result"], "Failed" if i == 1 else "Passed")
             self.assertEqual((path / "scene.png").read_text(), str(i))

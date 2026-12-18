@@ -18,6 +18,7 @@ verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
+TRIAL = "testSelectTimeTrialAndDriveFromTheCircuitMenu"
 SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
 HOUSE = "testHouseCupRebuildsTheCourseForTheSecondRoom"
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
@@ -411,9 +412,9 @@ class JourneyProgress:
         self.active = False
         self.seen = set()
         self.events = {}
-        self.timed = {}
+        self.trial = test == TRIAL
+        self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
         if test == CAMERAS:
-            self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
             tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
             for i, track in enumerate(tracks, 1):
                 for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
@@ -442,6 +443,11 @@ class JourneyProgress:
             self.events = {'Tap "startRaceButton" Button': "Départ demandé",
                            'Tap "pauseButton" Button': "Pause demandée",
                            'Tap "resumeButton" Button': "Reprise demandée"}
+            if self.trial:
+                self.events.update({"TM_TRIAL step=tapped": "Retour du toucher de départ",
+                                    "TM_TRIAL step=title": "Titre CHRONO visible",
+                                    "TM_TRIAL step=hud": "Tableau de bord solo vérifié",
+                                    "TM_TRIAL step=steer": "Direction actionnée"})
 
     def note(self, label):
         if label in self.seen:
@@ -460,10 +466,21 @@ class JourneyProgress:
                 self.note("Début du parcours XCTest")
         elif self.active:
             event = re.sub(r"^\s*t =\s*\d+\.\d+s\s+", "", line)
+            if self.trial:
+                if event == 'Tap "startRaceButton" Button':
+                    self.timed["Synthesize event"] = "Envoi du toucher de départ"
+                elif event == "TM_TRIAL step=tapped":
+                    self.timed.clear()
+                elif match := re.fullmatch(r"TM_TRIAL step=frame ms=([0-9]{1,5})", event):
+                    if int(match[1]) < 45000:
+                        self.note(f"Première mise à jour confirmée après {match[1]} ms d’attente")
             if event in self.timed:
                 tick = re.fullmatch(r"\s*t =\s*(\d{1,4}\.\d{2})s\s+.+", line)
                 if tick:
                     self.note(f"{self.timed.pop(event)} à {tick[1]} s")
+                    # XCTest checks idleness both before and after delivery.
+                    if event == "Synthesize event":
+                        self.timed["Wait for fr.pieper.turbomiette to idle"] = "Attente de stabilité après le toucher"
             if event in self.events:
                 self.note(self.events[event])
 
@@ -506,29 +523,40 @@ def journey(udid, build, retry=False):
     progress = JourneyProgress(test, retry)
     progress.note("Lancement de xcodebuild")
     status = run_xcode(command, log, progress)
-    progress.note("Export des diagnostics XCTest")
-
+    # Record the test verdict before exporting the potentially large bundle.
+    # No verdict replaces the crash, memory or attachment checks below.
     tool = ["xcrun", "xcresulttool"]
-    exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
-                               "--output-path", build / "ui-diagnostics"]).returncode == 0
-    report, incidents = collect(build, udid, started)
-    if test == CAMERAS and exported:
-        report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
-    details = json.dumps(report, indent=2)
-    (PROOF / "diagnostic.json").write_text(details + "\n")
-    print(details, flush=True)
-    summary = json.loads(subprocess.check_output([*tool, "get", "test-results", "summary", "--path", bundle]))
-    clean = {k: summary.get(k) for k in COUNTS}
-    values = tuple(clean.values())
-    clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
-                 revision=os.environ["GITHUB_SHA"], test=test, attempt=2 if retry else 1)
-    (PROOF / "summary.json").write_text(json.dumps(clean, indent=2) + "\n")
+    end = time.monotonic()
+
+    def phase(label):
+        progress.note(f"{label} · +{time.monotonic() - end:.1f} s")
+
+    phase(f"Fin de xcodebuild (code {status}), lecture du résumé")
+    try:
+        summary = json.loads(subprocess.check_output([*tool, "get", "test-results", "summary", "--path", bundle]))
+        clean = {k: summary.get(k) for k in COUNTS}
+        values = tuple(clean.values())
+        clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
+                     revision=os.environ["GITHUB_SHA"], test=test, attempt=2 if retry else 1)
+        (PROOF / "summary.json").write_text(json.dumps(clean, indent=2) + "\n")
+    finally:
+        phase("Export des diagnostics XCTest")
+        exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
+                                   "--output-path", build / "ui-diagnostics"]).returncode == 0
+        phase("Lecture des rapports du simulateur")
+        report, incidents = collect(build, udid, started)
+        if test == CAMERAS and exported:
+            report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
+        details = json.dumps(report, indent=2)
+        (PROOF / "diagnostic.json").write_text(details + "\n")
+        print(details, flush=True)
+    phase("Export des captures")
     images = build / "ui-images"
     subprocess.run([*tool, "export", "attachments", "--filter", "*.png", "--path", bundle,
                     "--output-path", images], check=True)
     for image in images.rglob("*.png"):
         shutil.copy(image, PROOF)
-    progress.note("Résultats collectés")
+    phase("Résultats collectés")
 
     if (status == 0 and values == ("Passed", 1, 0, 0, 1) and not summary.get("testFailures")
             and not report["crashes"] and not report["jetsam"]):

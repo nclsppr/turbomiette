@@ -117,9 +117,10 @@ jobs:
       cancel-in-progress: false
     name: iOS ${{ matrix.runtime }} · ${{ matrix.journey.label }}
     runs-on: xcode-27
-    # The six-room run can finish XCTest and upload its evidence just
-    # before 30 minutes. Leave room for the runner to close the simulator.
-    timeout-minutes: ${{ matrix.journey.id == 'cockpit' && 32 || 30 }}
+    # On 27.0 the separate build and cold boot used up to 7 minutes
+    # before the 30-minute journey even started. Reserve time for them
+    # and the upload. Keep the journey step and XCTest deadlines intact.
+    timeout-minutes: ${{ matrix.runtime == '27.0' && 40 || matrix.journey.id == 'cockpit' && 32 || 30 }}
     strategy:
       fail-fast: false
       matrix:
