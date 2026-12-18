@@ -426,6 +426,14 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.play()
         self.assertEqual(len(self.attempts), 1)
 
+    def test_27_0_omits_ide_index_but_still_runs_xctest(self):
+        self.statuses = [0]
+        self.play(runtime="27.0")
+        command, = self.attempts
+        self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", command)
+        self.assertEqual(command[-1], "test")
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", command)
+
     def test_pass_needs_no_replay(self):
         self.statuses = [0]
         self.play()
@@ -436,6 +444,7 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         self.play()
         self.assertEqual(len(self.attempts), 2)
         for args, device in zip(self.attempts, (UDID, FRESH)):
+            self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", args)
             self.assertIn(f"platform=iOS Simulator,id={device}", args)
             self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", args)
         self.assertIn(["xcrun", "simctl", "create", "Turbo Miette XPC", MODEL,

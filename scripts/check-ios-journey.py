@@ -410,7 +410,7 @@ def journey(udid, build, retry=False):
                "-jobs", "2", "-parallel-testing-enabled", "NO",
                "-maximum-concurrent-test-simulator-destinations", "1",
                f"-only-testing:TurboMietteUITests/TurboMietteUITests/{test}",
-               "CODE_SIGNING_ALLOWED=NO", "test"]
+               "CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", "test"]
     progress = JourneyProgress(test, retry)
     progress.note("Lancement de xcodebuild")
     status = run_xcode(command, log, progress)
