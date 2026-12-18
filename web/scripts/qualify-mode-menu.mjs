@@ -68,6 +68,10 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await page.locator('[data-mode=season] .cup-itinerary svg:visible').count(),2);
   assert.ok(await page.locator('.cup-itinerary img[src^="data:"] + svg').isHidden());
   await page.click('[data-mode=season]');
+  await page.click('#tracks [data-course=etoile-polaire]');
+  await checkPlan('.map-zoom img');
+  assert.equal(await page.locator('.map-choose').count(),0);
+  await page.keyboard.press('Escape');
   await page.unroute(missing);
 
   await chooseMode(page,'sprint');
@@ -642,9 +646,25 @@ export async function qualifyModeMenu(browser,site,catalog) {
           const go=box('go'), sound=box('sound');
           return go.bottom+scrollY+6<=innerHeight && go.height>=44 && sound.right<go.left &&
             box('grand-prix').top>=go.bottom && document.documentElement.scrollWidth<=innerWidth &&
-            [...document.querySelectorAll('#tracks button')].every(b=>b.disabled && getComputedStyle(b).opacity==='1');
+            [...document.querySelectorAll('#tracks button')].every(b=>{
+              const stamp=b.querySelector('.cup-plan').getBoundingClientRect();
+              const rect=b.getBoundingClientRect();
+              return !b.disabled && b.getAttribute('aria-haspopup')==='dialog' && getComputedStyle(b).opacity==='1' &&
+                stamp.width>=24 && stamp.left>=rect.left+rect.width/2+10 && stamp.right<=rect.right &&
+                stamp.bottom<=b.querySelector('span').getBoundingClientRect().top;
+            });
         }),lang+' season ticket and Start at '+width+'×'+height);
       }
+      const before=await state();
+      const last=tracks.last();
+      assert.equal(await last.getAttribute('aria-label'),tr('Étoile polaire',lang)+' · '+tr('Manche',lang)+' 3/3 · '+tr('Mini-carte',lang));
+      await last.tap();
+      assert.equal(await page.getAttribute('.map-view','aria-pressed'),'true');
+      assert.equal(await page.locator('.map-choose').count(),0);
+      await page.keyboard.press('Escape');
+      assert.ok(await last.evaluate(b=>b===document.activeElement));
+      assert.equal(await tracks.first().getAttribute('aria-current'),'step');
+      assert.deepEqual(await state(),before);
     }
     await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);

@@ -131,7 +131,8 @@ byId('hearts').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-expanded', String(!note.hidden));
   if (!note.hidden) note.scrollIntoView({block:'nearest'});
 });
-byId('enlarge-circuit').addEventListener('click', openEvent => {
+byId('enlarge-circuit').addEventListener('click', event => openCircuit(event.currentTarget));
+function openCircuit(trigger, stop) {
   const map = new Image();
   const zoom = makeButton('', event => {
     const bounds = map.getBoundingClientRect();
@@ -151,10 +152,10 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   zoom.append(map);
   // Browsing never writes the garage selection, even on a locked cup itinerary.
   const route = courses;
-  let index = route.findIndex(course => course.trackID === trackID);
-  showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
+  let index = stop ?? route.findIndex(course => course.trackID === trackID);
+  showPanel('circuit', tr(route[index]?.name ?? byId('track-name').textContent), [zoom], [['Fermer',closePanel]]);
   // A tap or accessibility action may activate the button without giving it focus.
-  focusTrigger = openEvent.currentTarget;
+  focusTrigger = trigger;
   if (index < 0) {
     map.src=byId('track-image').src;
     map.alt=byId('track-image').alt;
@@ -165,7 +166,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   // Keep the chosen view while browsing. A missing poster only forces the
   // route for that course, with no effect on the next one or the start.
   const picks = byId('tracks').children;
-  let showPlan=false;
+  let showPlan=stop!==undefined;
   const view=makeButton('',()=>{
     showPlan=!showPlan;
     drawMap();
@@ -233,9 +234,8 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   caption.setAttribute('aria-live','polite');
   caption.setAttribute('aria-atomic','true');
   byId('panel-title').replaceChildren(caption);
-  // The thumbnails own the route, its lock and the distinct storage keys
-  // for classic and special courses. Only an explicit choice activates one.
-  const choose = picks[index].disabled ? null : makeButton('Choisir', () => {
+  // Cup stops can open their own plans, but never change the grid.
+  const choose = cupCourses(catalog,modeTrigger.value) ? null : makeButton('Choisir', () => {
     picks[index].click();
     closePanel();
   }, 'map-choose');
@@ -260,7 +260,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   actions.prepend(view,tour,arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
   if (choose) close.before(choose);
   preview(0);
-});
+}
 function browseCircuit(key, pad=false) {
   if (!panel.open || modalKind!=='circuit') return false;
   const horizontal=key==='ArrowLeft' || key==='ArrowRight';
@@ -336,7 +336,11 @@ function chooseTrack(id) {
   trackID = id;
   previewCircuit(course, courseDescription(course));
   byId('enlarge-circuit').setAttribute('aria-description',course.name);
-  for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  for (const b of byId('tracks').children) {
+    const current = b.dataset.id === id;
+    if (b.hasAttribute('aria-haspopup')) b.setAttribute('aria-current',current ? 'step' : 'false');
+    else b.setAttribute('aria-pressed',String(current));
+  }
   restoreChoice(byId('tracks'));
   campaign?.garage(config());
 }
@@ -362,7 +366,7 @@ function tabStop(bar,active) {
   for (const pick of bar.children) pick.tabIndex=pick===active && !pick.disabled ? 0 : -1;
 }
 function restoreChoice(bar) {
-  const selected=bar.querySelector('[aria-pressed=true]');
+  const selected=bar.querySelector('[aria-pressed=true],[aria-current=step]');
   tabStop(bar,selected);
   if (bar===portraits) framePortrait(selected);
 }
@@ -476,7 +480,6 @@ function changeMode(preferredTrack) {
   byId('online-board').hidden = !catalog || seasonal || sprint;
   if (!catalog) return;
   const itinerary = cupCourses(catalog,mode);
-  const fixed = !!itinerary || sprint;
   const key = mode === 'special' ? 'special-track' : 'track';
   const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ?? catalog.tracks;
   courses = seasonal ? catalog.season.stages.map(stage => ({
@@ -486,11 +489,12 @@ function changeMode(preferredTrack) {
   byId('tracks').hidden = sprint;
   byId('tracks').replaceChildren(...courses.map((course,index) => {
     const b = makeButton('', () => {
+      if (itinerary) return openCircuit(b,index);
       clearStageLink();
       store(key, course.trackID);
       chooseTrack(course.trackID);
     });
-    b.disabled = fixed;
+    b.disabled = sprint;
     b.dataset.id = course.trackID;
     b.dataset.course = course.id;
     b.setAttribute('aria-description', courseDescription(course));
@@ -498,16 +502,23 @@ function changeMode(preferredTrack) {
     image.alt = '';
     showCourseImage(image,course);
     const label = document.createElement('span');
-    if (itinerary) label.dataset.order = index+1;
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
     // Voice control must be able to match the printed place as well as
     // the race title. Special stages already print their full title.
-    b.setAttribute('aria-label',label.textContent===course.name ? course.name : label.textContent+' · '+course.name);
+    const name = label.textContent===course.name ? course.name : label.textContent+' · '+course.name;
     b.append(image, label);
+    if (itinerary) {
+      b.setAttribute('aria-haspopup','dialog');
+      b.setAttribute('aria-label',name+' · Manche '+(index+1)+'/'+courses.length+' · Mini-carte');
+      label.dataset.order = index+1;
+      b.insertAdjacentHTML('beforeend','<svg aria-hidden="true" class="cup-plan" viewBox="0 0 34 24">'+
+        '<path d="M1 5 10 1 24 5 33 1V19L24 23 10 19 1 23Z"/><path d="M10 1V19M24 5V23"/>'+
+        '<text x="17" y="17" text-anchor="middle">'+(index+1)+'</text></svg>');
+    } else b.setAttribute('aria-label',name);
     return b;
   }));
   const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
-  const selected = !fixed && courses.find(c => c.trackID === remembered);
+  const selected = !itinerary && !sprint && courses.find(c => c.trackID === remembered);
   previewDriver(catalog.drivers.find(d=>d.id===driverID));
   chooseTrack((selected || courses[0]).trackID);
 }

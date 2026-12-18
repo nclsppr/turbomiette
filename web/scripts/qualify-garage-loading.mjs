@@ -105,7 +105,14 @@ async function checkDelayedCatalog(page,site) {
   assert.ok(!await page.isChecked('#duel'));
   assert.ok(await page.isVisible('#online-board'));
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
-  assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
+  const start=page.getByRole('button',{name:'Square · Pelle Position · Manche 1/3 · Mini-carte',exact:true});
+  assert.equal(await start.getAttribute('aria-current'),'step');
+  await start.press('End');
+  await page.keyboard.press('Enter');
+  assert.match(await page.textContent('#panel-title'),/Mon beau dérapage/);
+  assert.equal(await page.locator('.map-choose').count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.textContent('#track-name'),'Pelle Position');
   await page.route('**/api/leaderboard?*', route => route.fulfill({json:{
     track:'sandbox-square',difficulty:'picnic',rules:3,entries:[],updatedAt:0
   }}));

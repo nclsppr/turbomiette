@@ -202,7 +202,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   overflow:hidden; background:#1b3078; border:2px solid #526ab3; border-radius:11px; line-height:1; color:white; }
 #garage .tracks img { display:block; width:100%; aspect-ratio:8/5; max-height:11cqw; object-fit:contain; }
 #garage .tracks span { padding:7px 0 8px; font-size:clamp(12px,2.2cqw,15px); white-space:normal; text-wrap:balance; }
-#garage .tracks button[aria-pressed=true] { border-color:var(--yellow); background:var(--yellow); color:var(--ink); box-shadow:0 0 0 1px var(--yellow); }
+#garage .tracks button:is([aria-pressed=true],[aria-current=step]) { border-color:var(--yellow); background:var(--yellow); color:var(--ink); box-shadow:0 0 0 1px var(--yellow); }
 /* Stay inside the 4px gutter, even beside the yellow selection. */
 #garage #tracks button:is(:focus-visible,.pad-focus:focus) {
   outline:3px dashed var(--cyan) !important; outline-offset:1px; z-index:1;
@@ -262,7 +262,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
    the dashed focus ring, the player badges and the completed-stage tick. */
 .drivers .crew-pick[aria-pressed=true] { position:relative; }
 .drivers .crew-pick[aria-pressed=true]::before,
-#garage .tracks button[aria-pressed=true]::before {
+#garage .tracks button:is([aria-pressed=true],[aria-current=step])::before {
   content:''; position:absolute; top:0; left:50%; transform:translateX(-50%);
   width:20px; height:10px; pointer-events:none; forced-color-adjust:none;
   background:conic-gradient(from -45deg at 50% 65%,var(--yellow) 90deg,var(--ink) 90deg);
@@ -958,8 +958,8 @@ dialog.workshop { container:workshop / inline-size; }
   /* Cups use three labels. Keep the six image-only buttons in other modes. */
   #garage .tracks:has(> :nth-child(3):last-child) img { display:none; }
   /* Without a thumbnail keep the pointer above the two-line caption. */
-  #garage .tracks:has(> :nth-child(3):last-child) button[aria-pressed=true] { overflow:visible; }
-  #garage .tracks:has(> :nth-child(3):last-child) button[aria-pressed=true]::before { top:-7px; }
+  #garage .tracks:has(> :nth-child(3):last-child) button:is([aria-pressed=true],[aria-current=step]) { overflow:visible; }
+  #garage .tracks:has(> :nth-child(3):last-child) button:is([aria-pressed=true],[aria-current=step])::before { top:-7px; }
   #garage .tracks .completed::after { position:static; align-self:center; padding:0 3px; }
   #garage .track-box:has(.stage-laps) .tracks .completed span { padding-block:1px; }
 }

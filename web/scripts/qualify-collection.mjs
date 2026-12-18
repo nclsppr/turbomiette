@@ -221,15 +221,15 @@ try {
     }).map(b=>b.dataset.id));
     assert.deepEqual(marked,[id]);
   }
-  async function checkMaps(ids, start = 0) {
+  async function checkMaps(ids, start = 0, cup = false) {
     const trigger = page.locator('#enlarge-circuit');
     const zoom = page.locator('.map-zoom');
-    const selected = page.locator('#tracks [aria-pressed=true]');
+    const selected = page.locator(cup ? '#tracks [aria-current=step]' : '#tracks [aria-pressed=true]');
     assert.equal(await trigger.getAttribute('aria-description'),await page.textContent('#track-name'));
     // Activate without giving the trigger focus, as some touch browsers do.
     await page.locator('#mode').focus();
     await trigger.evaluate(button=>button.click());
-    const canChoose=await selected.isEnabled();
+    const canChoose=!cup;
     const choose=page.locator('.map-choose');
     assert.equal(await choose.count(),canChoose ? 1 : 0,'Only selectable courses can change the start from the preview');
     async function checkPage(index) {
@@ -293,12 +293,36 @@ try {
     assert.ok(await trigger.evaluate(button=>button===document.activeElement));
     assert.equal(await selected.getAttribute('data-course'),ids[start]);
     assert.equal(await decodedSource(poster),artwork(ids[start]));
+    if (!cup) return;
+
+    // Each fixed stop can be inspected without choosing a new start.
+    const saved=()=>page.evaluate(()=>['track','special-track'].map(k=>localStorage.getItem('turbo-ui-'+k)));
+    const before=await saved();
+    const stops=page.locator('#tracks button[aria-haspopup=dialog]:enabled');
+    assert.equal(await stops.count(),ids.length);
+    for (const [i,id] of ids.entries()) {
+      const stop=stops.nth(i);
+      await stop.click();
+      assert.equal(await decodedSource(zoom.locator('img')),routePreview(layouts.find(c=>c.id===id)));
+      assert.equal(await view.getAttribute('aria-pressed'),'true');
+      assert.equal(await choose.count(),0);
+      assert.equal(await car.count(),0);
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await decodedSource(zoom.locator('img')),routePreview(layouts.find(c=>c.id===ids[(i+1)%ids.length])));
+      await page.keyboard.press('Escape');
+      assert.ok(await stop.evaluate(b=>b===document.activeElement));
+      assert.equal(await selected.getAttribute('data-course'),ids[start]);
+      assert.equal(await decodedSource(poster),artwork(ids[start]));
+      assert.deepEqual(await saved(),before);
+    }
   }
   async function checkStageThumbnails(seasonal) {
-    for(const {trackID,id,title} of stages) {
+    const cup=['season','promenadeCup'].includes(await readMode(page));
+    for(const [index,{trackID,id,title}] of stages.entries()) {
       const classic=engine.catalog.tracks.find(track=>track.id===trackID);
       const place=await trackButton(trackID).locator('span').textContent();
-      assert.equal(await trackButton(trackID).getAttribute('aria-label'),seasonal?title:place+' · '+classic.name);
+      const name=seasonal?title:place+' · '+classic.name;
+      assert.equal(await trackButton(trackID).getAttribute('aria-label'),cup?name+' · Manche '+(index+1)+'/3 · Mini-carte':name);
       assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
     }
   }
@@ -769,6 +793,16 @@ try {
   await chooseMode(page,'season');
   await page.locator('#enlarge-circuit').focus();
   await pressPad(13);
+  assert.equal(await focusedCourse(),stages[0].id);
+  await pressPad(14);
+  assert.equal(await focusedCourse(),stages.at(-1).id);
+  await pressPad(0);
+  assert.equal(await page.locator('.map-view').getAttribute('aria-pressed'),'true');
+  assert.match(await page.textContent('#panel-title'),/Étoile polaire/);
+  await pressPad(1);
+  await padFocus('#tracks button:last-child');
+  await checkPointer(tracks,stages[0].trackID);
+  await pressPad(13);
   assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
   // Opening the chapter inserts its three objectives above Start. Keep
   // the entire gamepad outline visible when the dialog closes.
@@ -891,11 +925,11 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#panel .map-car').waitFor({state:'detached'});
   assert.equal(await readMode(page),'houseCup');
-  await checkMaps(engine.catalog.cups.houseCup);
+  await checkMaps(engine.catalog.cups.houseCup,0,true);
   await chooseMode(page,'season');
   assert.equal(await readMode(page),'season');
   assert.equal(await page.locator('#tracks .completed').count(),1);
-  assert.equal(await page.locator('#tracks button:disabled').count(),3);
+  assert.equal(await page.locator('#tracks button[aria-current=step]').count(),1);
   await page.click('#profile-button');
   assert.match(await page.innerText('.gp-score'),/Coupe des flocons · 1 \/ 3/);
   await page.locator('.gp-tabs button').nth(1).click();
@@ -907,9 +941,9 @@ try {
   assert.ok(await page.locator('#duel').isDisabled());
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
-  await checkMaps(stages.map(stage=>stage.id));
+  await checkMaps(stages.map(stage=>stage.id),0,true);
   await chooseMode(page,'promenadeCup');
-  await checkMaps(engine.catalog.cups.promenadeCup);
+  await checkMaps(engine.catalog.cups.promenadeCup,0,true);
   await checkStageThumbnails(false);
   assert.equal(await page.locator('.stage-laps,.stage-brief').count(),0);
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
