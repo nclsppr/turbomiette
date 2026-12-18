@@ -535,29 +535,62 @@ export function honours(player) {
 const chip = color => '#'+color.toString(16).padStart(6,'0');
 
 // Use the replay art on static panels, never in the race rendering loop.
+function carDetail(driver,bodyKit,color,seat) {
+  return {driverID:driver.id,colour:chip(color || driver.factoryPaint),bodyKit,
+    seat,rim:seat ? duelColours[seat-1] : '#fff'};
+}
+
 function enamelCar(canvas,driver,bodyKit,color,seat) {
   const ctx=canvas.getContext('2d');
   if (!ctx) return;
   const scale=canvas.width/32;
   ctx.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2);
   ctx.clearRect(-16,-12,32,24);
-  paintCar(ctx,{driverID:driver.id,colour:chip(color || driver.factoryPaint),bodyKit,
-    seat,rim:seat ? duelColours[seat-1] : '#fff'});
+  paintCar(ctx,carDetail(driver,bodyKit,color,seat));
   return true;
 }
 
-function paintCanvas(scale) {
+function paintCanvas(scale,height=24) {
   const canvas=element('canvas');
   canvas.width=32*scale;
-  canvas.height=24*scale;
+  canvas.height=height*scale;
   canvas.setAttribute('aria-hidden','true');
   return canvas;
 }
 
-export function mapCar(driver,kit,paint,duel) {
-  const toy=paintCanvas(7);
+// Keep both cars on one printable token. The 192² pair fits within the
+// solo 224 × 168 pixel budget and takes one transform even when zoomed.
+export function mapCars(drivers,kit,paints) {
+  const [first,second]=drivers;
+  const toy=second ? paintCanvas(6,32) : paintCanvas(7);
   toy.className='map-car';
-  if (enamelCar(toy,driver,kit,paint,duel?1:null)) return toy;
+  if (!second) {
+    if (enamelCar(toy,first,kit,paints[0]?.[first.id],null)) return toy;
+    return;
+  }
+  const ctx=toy.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(6,6);
+  drivers.forEach((driver,i)=>{
+    // One or two studs on the tail also distinguish identical paints.
+    ctx.save();
+    ctx.translate(0,8+i*16);
+    ctx.fillStyle='#081639';
+    ctx.beginPath();
+    ctx.roundRect(.5,i ? -5 : -3,8,i ? 10 : 6,3);
+    ctx.fill();
+    ctx.fillStyle=duelColours[i];
+    for (const y of i ? [-2,2] : [0]) {
+      ctx.beginPath();
+      ctx.arc(3.5,y,1.55,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.translate(18,0);
+    ctx.scale(.7,.7);
+    paintCar(ctx,carDetail(driver,i ? 'classic' : kit,paints[i]?.[driver.id],i+1));
+    ctx.restore();
+  });
+  return toy;
 }
 
 // Names and times are already announced by the podium or replay button.

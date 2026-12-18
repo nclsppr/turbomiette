@@ -69,6 +69,8 @@ export function mapTour(panel,zoom,button,toy,calm) {
   reading.setAttribute('role','status');
   button.after(reading);
   let legs=[],sprint,index=-1,frame,last,distance=0;
+  // The map gives the canvas 10% of its width and preserves its aspect ratio.
+  const toyHeight=32*toy.height/toy.width;
   const manual=()=>calm || reduced.matches;
   function target(i) {
     if (sprint) return tr('Arrivée à la porte 1');
@@ -98,8 +100,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
   }
   function place() {
     const {x,y,angle}=legs[index].pose(distance);
-    // The toy occupies 32 × 24 of the map's 320 × 200 units at any zoom.
-    toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/24-50)+'%) rotate('+angle+'rad)'+(manual() && legs[index].length<85 ? ' scale(.64)' : '');
+    toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/toyHeight-50)+'%) rotate('+angle+'rad)'+(manual() && legs[index].length<85 ? ' scale(.64)' : '');
   }
   function advance() {
     if (++index===legs.length) {

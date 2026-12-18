@@ -41,9 +41,11 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await car.count(),0);
   assert.equal(await tour.getAttribute('aria-label'),'Gate 1 · Minimap');
   const stops=new Set();
+  assert.doesNotMatch(await tour.getAttribute('aria-description'),/P[12] driver/);
   for (const gate of ['Gate 1','Gate 2','Gate 3','Finish']) {
     await tour.click();
     assert.equal(await page.textContent('.map-reading'),gate);
+    assert.ok(await car.evaluate(c=>c.width===224 && c.height===168));
     stops.add(await car.evaluate(c=>c.style.transform));
     assert.ok(await page.locator('#panel-actions').evaluate(a=>a.scrollWidth<=a.clientWidth+1));
   }
@@ -77,6 +79,9 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
   await tour.click();
   assert.equal(await page.textContent('.map-reading'),'Finish at gate 1');
+  assert.match(await tour.getAttribute('aria-description'),/^P1 driver · .+ · P2 driver · .+/);
+  assert.equal(await car.count(),1);
+  assert.ok(await car.evaluate(c=>c.width===c.height && c.width*c.height<=224*168));
   await tour.click();
   assert.equal(await car.count(),0);
   await page.keyboard.press('Escape');
@@ -158,8 +163,42 @@ async function checkDuelPaint(page,url,catalog) {
   await page.click('#enlarge-circuit');
   await page.click('.map-view');
   await page.click('.map-tour');
-  assert.match(await page.getAttribute('.map-tour','aria-description'),/Pampy · La Bricabrac · Framboise/);
-  await checkBody(page.locator('.map-car'),'Framboise');
+  const pair=page.locator('.map-car');
+  assert.equal(await page.getAttribute('.map-tour','aria-description'),
+    'Pilote J1 · Malia Doux et Pampy · La Bricabrac · Framboise · Pilote J2 · Malia Doux et Pampy · La Bricabrac · Menthe');
+  // The two painted cars share one rotating canvas, even without the poster.
+  // Count the studs separately so both places remain distinct in grayscale.
+  assert.equal(await pair.count(),1);
+  const halves=await pair.evaluate((c,paints)=>{
+    const ctx=c.getContext('2d');
+    return paints.map((paint,i)=>{
+      const w=c.width,h=c.height/2;
+      const rgba=ctx.getImageData(0,i*h,w,h).data;
+      let body=0,rim=0,studs=0,lit=false;
+      for (let y=0;y<h;y++) {
+        let row=false;
+        for (let x=0;x<w;x++) {
+          const j=(y*w+x)*4;
+          const rgb=rgba[j]<<16 | rgba[j+1]<<8 | rgba[j+2];
+          if (rgba[j+3]!==255) continue;
+          if (rgb===paint) body++;
+          if (rgb===(i ? 0xffe43b : 0x62f5f2)) {
+            if (x<w/5) row=true;
+            else rim++;
+          }
+        }
+        if (row && !lit) studs++;
+        lit=row;
+      }
+      return [body>w*h*.02,rim>w*h*.02,studs];
+    });
+  },[colour('Framboise'),colour('Menthe')]);
+  assert.deepEqual(halves,[[true,true,1],[true,true,2]]);
+  const parked=await pair.evaluate(c=>c.style.transform);
+  await page.click('.map-zoom');
+  assert.equal(await pair.evaluate(c=>c.style.transform),parked);
+  await page.click('.map-tour');
+  assert.equal(await pair.count(),0);
   await close();
   await page.click('#crew-2');
   await page.click('.crew-toggle');
