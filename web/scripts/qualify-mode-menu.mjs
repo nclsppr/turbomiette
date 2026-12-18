@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
-import {routePreview} from '../src/route-preview.js';
+import {routeOutline,routePreview} from '../src/route-preview.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
@@ -43,6 +43,8 @@ async function checkMissingPoster(page,url,catalog) {
   await page.click('#mode');
   await page.click('[data-mode=cups]');
   await checkPlan('[data-mode=season] .cup-itinerary img');
+  assert.equal(await page.locator('[data-mode=season] .cup-itinerary svg:visible').count(),2);
+  assert.ok(await page.locator('.cup-itinerary img[src^="data:"] + svg').isHidden());
   await page.click('[data-mode=season]');
   await page.unroute(missing);
 
@@ -271,6 +273,14 @@ export async function qualifyModeMenu(browser,site,catalog) {
       .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
   }
   async function itinerary(lang) {
+    const stamps=panel.locator('.cup-itinerary svg');
+    assert.deepEqual(await stamps.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+      catalog.season.stages.map(routeOutline));
+    assert.ok(await stamps.evaluateAll(items=>items.every(el=>{
+      const box=el.getBoundingClientRect(), photo=el.previousElementSibling.getBoundingClientRect();
+      return el.closest('[data-mode]').dataset.mode==='season' && box.width>=24 && box.height>=14 &&
+        box.top>photo.top && box.left>photo.left && box.bottom<=photo.bottom && box.right<=photo.right;
+    })),lang+' three special routes inside the artwork');
     for (const id of cups) {
       const stops=routes[id].map(key=>tr(names.get(key),lang));
       assert.equal(await card(id).getAttribute('aria-description'),

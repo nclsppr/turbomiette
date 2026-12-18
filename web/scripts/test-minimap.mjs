@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {makeMinimap} from '../src/minimap.js';
-import {routePreview} from '../src/route-preview.js';
+import {routeOutline,routePreview} from '../src/route-preview.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 
@@ -15,7 +15,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   assert.deepEqual([...svg.matchAll(/>([1-3])<\/text>/g)].map(m=>m[1]),['1','2','3']);
   assert.ok(svg.includes('href="#arrow"') && svg.includes('fill="url(#flag)"'));
   assert.ok(!svg.includes('NaN') && !svg.includes('Infinity'));
-  plans.add(svg.match(/id="lap" d="([^"]+)"/)[1]);
+  const outline=routeOutline(course);
+  assert.equal(outline,svg.match(/id="lap" d="([^"]+)"/)[1]);
+  plans.add(outline);
 }
 assert.equal(plans.size,9);
 const kitchen=engine.catalog.tracks.find(t=>t.id==='breakfast');
@@ -23,6 +25,7 @@ const sprint=decodeURIComponent(routePreview({...kitchen,sprintLeg:engine.catalo
 assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
 assert.equal(routePreview({...kitchen,route:[{},...kitchen.route]}),null);
+assert.equal(routeOutline({...kitchen,route:[{},...kitchen.route]}),null);
 
 // Record positions at the 2D canvas boundary, independently of a font or GPU.
 function surface() {

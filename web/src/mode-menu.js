@@ -1,5 +1,6 @@
 import './mode-menu.css';
 import {showCourseImage, showRacePhoto} from './studio.js';
+import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
@@ -103,6 +104,18 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       img.alt = '';
       showCourseImage(img,course);
       stop.append(img);
+      // Promenade and Flocons share three rooms. Stamp only the special
+      // routes, unless the fallback already shows the complete map.
+      const path=id==='season' && routeOutline(course);
+      if (path) {
+        const stamp=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        stamp.setAttribute('viewBox','0 0 320 200');
+        stamp.setAttribute('focusable','false');
+        const line=document.createElementNS(stamp.namespaceURI,'path');
+        line.setAttribute('d',path);
+        stamp.append(line);
+        stop.append(stamp);
+      }
       strip.append(stop);
       return (index+1)+'. '+stop.title;
     });

@@ -1806,6 +1806,8 @@ Les [contrôles des cartes](../web/scripts/test-minimap.mjs) distinguent neuf bo
 
 ## Du choix de la coupe à la grille
 
+Dans **Modes de jeu → Coupes**, les trois vignettes de la Coupe des flocons portent chacune un écusson bleu avec le tracé de la spéciale. Il reprend la ligne de la mini-carte pour distinguer les courses dans les mêmes décors que la Coupe en promenade. Si une image manque, le plan complet remplace la photo et son écusson.
+
 Les sept modes du [garage Web](../web/index.html) partagent les mêmes reflets et contours. Le trophée étoilé ouvre « Coupes ». Une fois le choix validé, la maison dorée, la feuille verte ou le flocon bleu reste sur le bouton du garage. Les trois étapes sont numérotées dans le menu et sur les vignettes du garage. Les deux étapes suivantes restent en couleur. La flèche marque le départ et la coche indique une spéciale déjà terminée.
 
 Le [menu des coupes](../web/src/mode-menu.js) tire les images et les noms du catalogue de course, y compris quand celui-ci arrive après l’ouverture du menu. Le lecteur d’écran reçoit l’ordre des trois courses en français ou en anglais. Sur les écrans courts, le son et le départ partagent une ligne au-dessus du barème de la Coupe des flocons. Une reprise disponible, un défi ou un avertissement de profil conserve sa place avant le départ.
