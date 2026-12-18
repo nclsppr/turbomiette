@@ -133,11 +133,18 @@ async function checkDuelPaint(page,url,catalog) {
   await page.click('.crew-toggle');
   await page.locator('.crew-gallery').getByText('Vue 3D indisponible',{exact:true}).waitFor();
   await checkCard('.crew-photo','Menthe',2);
+  // Recover the original art on an explicit re-selection, without a detour
+  // through a different driver or resetting either player's paint.
+  await page.unroute(blocked);
+  await page.click('.crew-gallery [data-id=malia]');
+  for (const target of ['.crew-photo','#second-image']) {
+    await page.locator(target+'[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
+  }
+  await checkCard('#vehicle-image','Framboise',1);
   await page.click('.crew-gallery [data-id=prune]');
   await page.locator('.crew-gallery [data-id=prune] img[src^="data:"]').evaluate(img=>img.decode());
   await page.locator('.crew-photo').evaluate(img=>img.decode());
   assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/prune.webp'));
-  await page.unroute(blocked);
   await page.click('.crew-gallery [data-id=malia]');
   await page.locator('.crew-photo').evaluate(img=>img.decode());
   assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/malia.webp'));
@@ -155,6 +162,8 @@ async function checkDuelPaint(page,url,catalog) {
   await page.click('#language');
   await profile(1);
   await checkCard('#vehicle-image','Menthe',1);
+  await page.click('#drivers [data-id=malia]');
+  await page.locator('#vehicle-image[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
   assert.match(await page.getAttribute('#crew-1','aria-description'),/Mint/);
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Raspberry/);
   await open();

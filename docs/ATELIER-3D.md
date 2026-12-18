@@ -1792,7 +1792,7 @@ Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation ré
 
 Dans la [galerie Web](../web/src/studio.js), la miniature indique la peinture choisie à côté de l’illustration d’origine. En duel, chaque joueur garde sa couleur et son liseré, même si les deux choisissent Malia et Pampy. La miniature s’efface pendant la visite en 3D.
 
-Si l’illustration manque, le garage assemble une carte avec le portrait et le bolide peint. Les initiales remplacent un portrait absent. À l’arrivée, la carte du vainqueur et les boutons du ralenti reprennent la configuration de la course. Les médailles manquantes laissent place à des médaillons numérotés.
+Si l’illustration manque, le garage assemble une carte avec le portrait et le bolide peint. Les initiales remplacent un portrait absent. Choisir de nouveau le même pilote permet de retrouver son illustration dès que la connexion revient. À l’arrivée, la carte du vainqueur et les boutons du ralenti reprennent la configuration de la course. Les médailles manquantes laissent place à des médaillons numérotés.
 
 Les essais du [menu](../web/scripts/qualify-mode-menu.mjs) bloquent séparément les images et les modèles puis changent de profil. Le [test du podium](../web/scripts/qualify-resilience.mjs) vérifie le vainqueur, les rangs et le chrono, y compris en couleurs forcées.
 

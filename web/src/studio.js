@@ -136,6 +136,22 @@ function showCrew(image,driver,kit='classic',color,seat) {
   if (!sameDriver) image.src=crewArtwork(driver.id);
 }
 
+// Retry only on a deliberate selection. Keep the card visible until the
+// poster is ready, and discard it if the player changed seats or drivers.
+export async function retryCrew(image) {
+  const preview=previews.get(image);
+  if (!preview?.missing || preview.retrying) return;
+  preview.retrying=true;
+  const poster=new Image();
+  poster.src=crewArtwork(preview.driver.id);
+  try {
+    await poster.decode();
+    if (previews.get(image)!==preview) return;
+    previews.set(image,{...preview,missing:false,retrying:false});
+    image.src=poster.src;
+  } catch { preview.retrying=false; }
+}
+
 export function driverPortrait(driver, select, full=false) {
   const pick=button('',select,'crew-pick');
   pick.dataset.id=driver.id;
@@ -421,7 +437,11 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
     else stop();
   }
   for (const driver of drivers) {
-    row.append(driverPortrait(driver,()=>{ choose(driver.id); render(driver); },true));
+    row.append(driverPortrait(driver,()=>{
+      choose(driver.id);
+      if (driver===current) void retryCrew(image);
+      render(driver);
+    },true));
   }
   row.addEventListener('keydown',event=>{
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

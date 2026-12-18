@@ -12,7 +12,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -386,6 +386,7 @@ function chooseDriver(id) {
   restoreChoice(portraits);
   store('driver', id);
   campaign?.garage(config());
+  void retryCrew(byId('vehicle-image'));
 }
 const switchTracks = byId('switch-tracks');
 const isSeasonal = mode => mode === 'season' || mode === 'special';
@@ -1138,7 +1139,11 @@ duel.addEventListener('change',()=>{
     if (room>0 && overflow>0) scrollBy(0,Math.min(room,overflow));
   });
 });
-secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});
+secondDriver.addEventListener('change',()=>{
+  store('second-driver',secondDriver.value);
+  updateDuel();
+  void retryCrew(byId('second-image'));
+});
 for (const id of ['controls-1','controls-2']) {
   byId(id).value = pref(id,'local') === 'pad' ? 'pad' : 'local';
   byId(id).addEventListener('change',()=>{store(id,byId(id).value);updateDuel();});
