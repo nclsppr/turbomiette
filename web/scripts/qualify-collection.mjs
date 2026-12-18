@@ -245,6 +245,9 @@ try {
       await page.keyboard.press('ArrowRight');
     }
     const view=page.getByRole('button',{name:'Mini-carte',exact:true});
+    const tour=page.locator('.map-tour');
+    const car=zoom.locator('.map-car');
+    assert.ok(await tour.isHidden());
     const layouts=[...engine.catalog.tracks,...engine.catalog.season.stages];
     await view.press('Enter');
     for(let i=0;i<ids.length;i++) {
@@ -258,6 +261,23 @@ try {
       };
       assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]+(hints[id]??''));
       assert.equal(await view.getAttribute('aria-pressed'),'true');
+      assert.equal(await car.count(),0);
+      assert.equal(await tour.getAttribute('title'),'Aperçu');
+      if (i===0) {
+        await tour.press('Enter');
+        const position=()=>car.evaluate(c=>c.style.transform);
+        const first=await position();
+        assert.equal(await tour.getAttribute('title'),'Pause');
+        await page.waitForFunction(x=>document.querySelector('.map-car').style.transform!==x,first);
+        await tour.press('Enter');
+        const parked=await position();
+        assert.equal(await tour.getAttribute('title'),'Reprendre');
+        await zoom.press('Enter');
+        assert.equal(await position(),parked);
+        await tour.press('Enter');
+        assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+        assert.equal(await tour.getAttribute('title'),'Pause');
+      }
       assert.equal(await selected.getAttribute('data-course'),ids[start]);
       await page.keyboard.press('ArrowRight');
     }
@@ -951,18 +971,22 @@ try {
     await page.locator('#panel').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
     const landscapeZoom=await page.addStyleTag({content:'html {font-size:200%}'});
     const nextMap=page.getByRole('button',{name:tr('Carte suivante',lang)});
-    let target;
-    for (let i=0;i<engine.catalog.tracks.length;i++) {
-      await nextMap.click();
-      const box=await nextMap.boundingBox();
-      target??=box;
-      assert.deepEqual(box,target,'Next map must stay under the finger in '+lang);
-      assert.ok(await nextMap.evaluate(next=>{
-        const panel=next.closest('dialog'), map=panel.querySelector('#panel-body');
-        return map.clientWidth>=300 && parseFloat(getComputedStyle(panel.querySelector('h2')).fontSize)>=32 &&
-          [...panel.querySelectorAll('#panel-actions button')].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44) &&
-          [panel,map].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1);
-      }),'Full circuit and controls at 200% in '+lang);
+    for (const plan of [false,true]) {
+      if (plan) await page.click('.map-view');
+      let target;
+      for (let i=0;i<engine.catalog.tracks.length;i++) {
+        await nextMap.click();
+        const box=await nextMap.boundingBox();
+        target??=box;
+        assert.deepEqual(box,target,'Next map must stay under the finger in '+lang);
+        assert.ok(await nextMap.evaluate((next,count)=>{
+          const panel=next.closest('dialog'), map=panel.querySelector('#panel-body');
+          const controls=panel.querySelectorAll('#panel-actions button:not([hidden])');
+          return controls.length===count && map.clientWidth>=300 && parseFloat(getComputedStyle(panel.querySelector('h2')).fontSize)>=32 &&
+            [...controls].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44) &&
+            [panel,map].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1);
+        },plan?6:5),'Full circuit and controls at 200% in '+lang);
+      }
     }
     await page.keyboard.press('Escape');
     await landscapeZoom.evaluate(el=>el.remove());

@@ -2,9 +2,40 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {makeMinimap} from '../src/minimap.js';
-import {routeOutline,routePreview} from '../src/route-preview.js';
+import {mapLegs} from '../src/map-tour.js';
+import {projectRoute,routeOutline,routePreview} from '../src/route-preview.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+
+// Drive through the actual gate crossings, which can be off the centres
+// of the numbered pins. Only a full lap joins the last gate to the start.
+function checkMapTour(course) {
+  const legs=engine.catalog.minimapLegs[course.id];
+  const tour=mapLegs(course,legs);
+  const {project,pins}=projectRoute(course);
+  assert.equal(tour.length,course.sprintLeg ? 1 : 4);
+  for (const [i,leg] of tour.entries()) {
+    const points=legs[i].map(project);
+    assert.deepEqual(leg.target,pins[i]);
+    const parked=leg.pose(leg.park);
+    assert.ok(pins.every(([x,y])=>Math.hypot(x-parked.x,y-parked.y)>21),course.id);
+    if (!course.sprintLeg) assert.deepEqual(points.at(-1),tour[(i+1)%4].points[0]);
+    let distance=0;
+    for (const [j,[x,y]] of points.entries()) {
+      const car=leg.pose(distance);
+      assert.ok(Math.hypot(car.x-x,car.y-y)<1e-6 && Number.isFinite(car.angle),course.id);
+      if (j===points.length-1) break;
+      const [u,v]=points[j+1];
+      const span=Math.hypot(u-x,v-y);
+      const mid=leg.pose(distance+span/2);
+      assert.ok(Math.hypot(mid.x-(x+u)/2,mid.y-(y+v)/2)<1e-6,course.id);
+      // Away from bends the bonnet must point along the straight.
+      if (span>10) assert.ok(Math.cos(mid.angle-Math.atan2(v-y,u-x))>.999,course.id);
+      distance+=span;
+    }
+    assert.ok(distance>0 && Math.abs(leg.length-distance)<1e-6);
+  }
+}
 
 // The paper preview belongs to the layout, not just its room. A sprint
 // never closes the loop or points the player towards a second gate.
@@ -16,6 +47,7 @@ const surfaces={
 };
 const printed=svg=>Array.from(svg.matchAll(/data-surface="(\w+)"/g),m=>m[1]);
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
+  checkMapTour(course);
   const svg=decodeURIComponent(routePreview(course));
   assert.match(svg,/id="lap" d="M[0-9., ]+Z"/);
   assert.deepEqual([...svg.matchAll(/>([1-3])<\/text>/g)].map(m=>m[1]),['1','2','3']);
@@ -37,7 +69,15 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
 }
 assert.equal(plans.size,9);
 const kitchen=engine.catalog.tracks.find(t=>t.id==='breakfast');
-const sprint=decodeURIComponent(routePreview({...kitchen,sprintLeg:engine.catalog.minimapLegs.breakfast[0]}));
+const kitchenLegs=engine.catalog.minimapLegs.breakfast;
+const shortCourse={...kitchen,sprintLeg:kitchenLegs[0]};
+checkMapTour(shortCourse);
+assert.deepEqual(mapLegs(kitchen),[]);
+const start=kitchenLegs[0][0];
+for (const bad of [[],[start,start],[start,{x:NaN,y:0}],[start,{x:1e9,y:0}],[start,null]]) {
+  assert.deepEqual(mapLegs(kitchen,[...kitchenLegs.slice(0,3),bad]),[]);
+}
+const sprint=decodeURIComponent(routePreview(shortCourse));
 assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
 assert.deepEqual(printed(sprint),['toast','ruler']);

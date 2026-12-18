@@ -1810,6 +1810,14 @@ Dans **Mini-carte**, la fraise, la tasse, la tartine, la goutte d’huile et le 
 
 Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimensions et rotations des surfaces du moteur une fois au chargement. Le [dessin](../web/src/route-surfaces.js) reprend les mêmes sols pour les spéciales et les projette sur leur propre tracé. Il ne crée aucun objet dans la scène de course. Un ancien moteur sans ces données conserve le plan simple.
 
+### Suivre son bolide sur le plan
+
+Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. Le bolide de J1, avec sa carrosserie et sa peinture, suit les miettes jusqu’à la porte entourée de vert. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi.
+
+Avec **Réduire les animations** dans le jeu ou dans le système, chaque appui montre le tronçon suivant à l’arrêt. Le lecteur d’écran annonce la porte ou l’arrivée. **Retour** retire les miettes et le bolide.
+
+Le [parcours](../web/src/map-tour.js) utilise les tronçons de la mini-carte de course et la projection du [plan](../web/src/route-preview.js). Les [tests](../web/scripts/test-minimap.mjs) vérifient les 37 tronçons des neuf boucles et du sprint court. Aucun moteur de course ne démarre pour cet aperçu. Seule la transformation de la miniature change à chaque image.
+
 ## Du choix de la coupe à la grille
 
 Dans **Modes de jeu → Coupes**, les trois vignettes de la Coupe des flocons portent chacune un écusson bleu avec le tracé de la spéciale. Il reprend la ligne de la mini-carte pour distinguer les courses dans les mêmes décors que la Coupe en promenade. Si une image manque, le plan complet remplace la photo et son écusson.

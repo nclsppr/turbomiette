@@ -3,6 +3,7 @@ import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
+import {mapTour} from './map-tour.js';
 import {mapSurfaces} from './route-surfaces.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
@@ -13,7 +14,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCar, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -175,6 +176,11 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   const label=document.createElement('span');
   label.textContent=view.title;
   view.append(label);
+  const tour=document.createElement('button');
+  tour.type='button';
+  tour.className='map-tour';
+  tour.hidden=true;
+  let follow;
   function drawMap() {
     const course=route[index];
     const source=picks[index].querySelector('img').src;
@@ -182,6 +188,15 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     view.setAttribute('aria-pressed',String(showPlan));
     zoom.setAttribute('aria-pressed','false');
     function describe(plan) {
+      if (plan && !follow) {
+        const driver=catalog.drivers.find(d=>d.id===driverID);
+        const car=mapCar(driver,campaign.bodyKit,campaign.paints[0]?.[driverID],duel.checked);
+        if (car) {
+          tour.setAttribute('aria-description',byId('crew-1').getAttribute('aria-description'));
+          follow=mapTour(panel,zoom,tour,car,preferences.calm);
+        }
+      }
+      follow?.(plan && course,catalog.minimapLegs?.[course.id]);
       const details=[tr(courseDescription(course))];
       if (plan) for (const {kind} of mapSurfaces(course)) {
         const hint=surfaceHint(kind);
@@ -194,6 +209,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     showCourseImage(map,course,{
       plan:showPlan,source,
       onFallback:()=>{
+        if (!panel.open || !zoom.isConnected) return;
         describe(true);
         view.setAttribute('aria-pressed','true');
         view.disabled=true;
@@ -204,7 +220,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   const actions = byId('panel-actions');
   const close = actions.firstElementChild;
   if (route.length<2) {
-    actions.prepend(view);
+    actions.prepend(view,tour);
     drawMap();
     return;
   }
@@ -237,7 +253,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   close.textContent = '×';
   close.setAttribute('aria-label',tr('Fermer'));
   close.title = tr('Fermer');
-  actions.prepend(view,arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
+  actions.prepend(view,tour,arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
   if (choose) close.before(choose);
   preview(0);
 });

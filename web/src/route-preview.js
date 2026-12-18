@@ -11,7 +11,7 @@ const rooms=new Map([
 const ink='#091443';
 const round=value=>Math.round(value*10)/10;
 
-function projectRoute(course) {
+export function projectRoute(course) {
   const {sprintLeg,gateGeometry}=course ?? {};
   const sprint=sprintLeg!==undefined;
   const route=sprint ? sprintLeg : course?.route;
@@ -36,13 +36,7 @@ export function routeOutline(course) {
   return projectRoute(course)?.path ?? null;
 }
 
-export function routePreview(course) {
-  const plan=projectRoute(course);
-  if (!plan) return null;
-  const {points,pins,sprint,path}=plan;
-  const {floor,lane}=terrainArt(course,plan);
-  const [light,shade]=rooms.get(course.trackID ?? course.id) ?? ['#94d2ff','#3b54b1'];
-
+export function routeArrows({points,pins,sprint}) {
   // Aim along real straights, leaving space for the pins and previous arrows.
   const segments=sprint ? points.length-1 : points.length;
   const taken=pins.slice();
@@ -59,10 +53,21 @@ export function routePreview(course) {
       arrow=[cx,cy,round(Math.atan2(v-y,u-x)*180/Math.PI)];
     }
     if (!arrow) break;
-    const [x,y,angle]=arrow;
-    taken.push([x,y]);
-    arrows.push(`<use href="#arrow" transform="translate(${x} ${y}) rotate(${angle})"/>`);
+    taken.push(arrow);
+    arrows.push(arrow);
   }
+  return arrows;
+}
+
+export function routePreview(course) {
+  const plan=projectRoute(course);
+  if (!plan) return null;
+  const {pins,sprint,path}=plan;
+  const {floor,lane}=terrainArt(course,plan);
+  const [light,shade]=rooms.get(course.trackID ?? course.id) ?? ['#94d2ff','#3b54b1'];
+
+  const arrows=routeArrows(plan).map(([x,y,angle])=>
+    `<use href="#arrow" transform="translate(${x} ${y}) rotate(${angle})"/>`);
   const flag=`<rect x="-18" y="-12" width="36" height="28" rx="4"/><rect x="-16" y="-12" width="32" height="24" fill="url(#flag)" stroke="${ink}" stroke-width="3"/>`;
   const badges=pins.map(([x,y],i)=>{
     if (sprint && i===1) return `<g transform="translate(${x} ${y})">
