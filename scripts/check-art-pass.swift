@@ -525,6 +525,7 @@ import simd
             ([14.1, 0.026, -9], .cloth, "forest-picnic", 0.026),
             ([1, -0.01, -1], .sand, "sandbox-square", 0.026),
             ([14.18, 0.161, -14.4], .sand, "sandbox-square", 0.026),
+            ([14.18, 0.161, -14.4], .earth, "sandbox-square", 0.161),
             ([10.72, 0.026, -15.92], .wood, "sandbox-square", 0.206),
             ([15.52, 0.026, -17.44], .wood, "forest-picnic", 0.166)
         ]
@@ -534,6 +535,26 @@ import simd
             }
             let actual = RacingVFX.tireHeight(point, on: surface, track: course)
             try require(abs(actual - expected) < 0.00001, "\(context) wrong tire height on \(trackID) \(surface)")
+        }
+        guard let detour = SeasonChampionship.current.stages.first(where: { $0.id == "grand-detour" })?.track else {
+            throw Failure(description: "\(context) missing forest special")
+        }
+        for course in [BreakfastTrack.forestPicnic, detour] {
+            // Straddle each side of the root with the chassis halfway up the slope.
+            for side: Float in [-1, 1] {
+                let north = 17.44 + side * 1.44
+                let soil = SIMD3<Float>(15.52, 0.166, -(north + side * 0.146))
+                let wood = SIMD3<Float>(15.52, 0.166, -(north - side * 0.146))
+                func material(_ wheel: SIMD3<Float>) -> SurfaceKind {
+                    course.surface(at: TMVector(x: Double(wheel.x), y: -Double(wheel.z)) * HouseholdScale.coreUnitsPerWorldUnit)
+                }
+                try require(material(soil) == .earth && material(wood) == .wood,
+                            "\(context) test wheels must straddle the root")
+                let leaf = RacingVFX.tireHeight(soil, on: .earth, track: course)
+                let chip = RacingVFX.tireHeight(wood, on: .wood, track: course)
+                try require(abs(leaf - 0.026) < 0.00001 && abs(chip - 0.166) < 0.00001,
+                            "\(context) earth must leave the ground beside the raised root")
+            }
         }
         let ramps: [(SIMD3<Float>, SIMD3<Float>)] = [
             ([19.07, 0.076, -15.2], [-0.5, 0.05, 0]),

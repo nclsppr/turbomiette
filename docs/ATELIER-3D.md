@@ -1882,6 +1882,8 @@ Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et 
 
 ## Sous les roues du square et de la forêt sur Apple
 
+Sur les deux flancs de la racine de **Miettes en sous-bois** et du **Grand détour**, une roue peut déjà toucher la terre pendant que l’autre roule encore sur le bois. Les feuilles partent du sol et les copeaux restent sur la pente. Le contrôle des hauteurs dans `scripts/check-art-pass.swift` couvre les deux côtés sur les deux tracés.
+
 Dans [RacingVFX](../Sources/TurboMiette/RacingVFX.swift), le sable de Pelle Position et de Seau express reste au niveau du sol quand une roue monte sur la planche. Les copeaux épousent le relief de la planche et de la racine, y compris dans Le grand détour. Le calcul utilise l’altitude du circuit au départ et à la fin du trajet prévu. Il se fait une seule fois par projection et garde les limites de 72 et 20 particules.
 
 Sur Mac, `bash scripts/check-art-pass.sh` rejoue le passage de Lola sur la planche dans Seau express avec la graine 42. Le [contrôle RealityKit](../scripts/check-art-pass.swift) vérifie que le premier grain côté sable rebondit à 0,012 unité du sol aux trois quarts de sa durée de vie. Il vérifie aussi la montée et la descente des copeaux sur les deux spéciales et les deux rampes de la chambre.

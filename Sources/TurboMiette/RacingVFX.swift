@@ -298,9 +298,10 @@ final class RacingVFX {
     }
 
     /// The centre of the chassis and a rear tire can be on different decks.
-    /// The grain bounces on flat sand even if the other wheel is on the plank.
+    /// Sand and earth stay on the ground beside the plank or the root.
     static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, track: BreakfastTrack) -> Float {
         if kind == .sand { return track.id == "sandbox-square" ? launchHeight : max(launchHeight, wheel.y) }
+        if kind == .earth && track.id == "forest-picnic" { return launchHeight }
         if kind == .ruler {
             let deck = Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
             return max(deck + launchHeight, wheel.y)
