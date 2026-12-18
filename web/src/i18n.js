@@ -20,7 +20,10 @@ export function tr(source, locale=language) {
   const exact = dictionary.get(source);
   if (exact) return exact;
   if (!/\p{L}/u.test(source)) return source;
-  return source.replace(pattern, match=>dictionary.get(match));
+  // A challenge can stay open while switching languages. Keep the
+  // original milliseconds and localize only the displayed seconds.
+  const text = source.replace(pattern, match=>dictionary.get(match));
+  return text.includes(',') ? text.replace(/\b(\d+),(\d{3} s)\b/g,'$1.$2') : text;
 }
 
 // Switch in place to preserve unsaved progress, focus, live form values and

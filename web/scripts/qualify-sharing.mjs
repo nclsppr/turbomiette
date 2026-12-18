@@ -93,6 +93,13 @@ try {
   assert.ok(await page.locator('#ghost-option').isHidden());
   const target=page.locator('.ghost-challenge');
   assert.ok(await target.locator('.ghost-icon').isVisible());
+  const seconds=(run.trial.splitsMs.at(-1)/1000).toFixed(3)+' s';
+  const clock=target.locator('b');
+  assert.equal(await clock.textContent(),seconds.replace('.',','));
+  await page.locator('#language').click();
+  assert.equal(await clock.textContent(),seconds);
+  await page.locator('#language').click();
+  assert.equal(await clock.textContent(),seconds.replace('.',','));
   await page.setViewportSize({width:844,height:390});
   assert.ok(await target.evaluate(line=>{
     const clock=line.querySelector('b'), text=document.createRange();
