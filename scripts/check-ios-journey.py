@@ -77,6 +77,24 @@ def waiting_for_first_podium(operations):
     return check in polling and all(op in allowed for op in polling)
 
 
+def interrupted_forest_round(events, capture_time):
+    # The second Promenade race waits for the engine without polling the UI.
+    # Only accept a driver loss between the forest HUD and the return to
+    # portrait, before XCTest even queries the second podium.
+    ops = [op for _, op in events]
+    hud = 'Checking existence of `"racerHUD-player1" Any`'
+    round_two = 'Checking existence of `"COUPE 2/3" StaticText`'
+    if ops[-3:] != [round_two, hud, "Interface orientation changed to Portrait"]:
+        return False
+    milestones = ["Launch fr.pieper.turbomiette", 'Checking existence of `"COUPE 1/3" StaticText`', hud,
+                  "Added attachment named 'Promenade-podium-1'", 'Tap "nextRoundButton" Button',
+                  "Synthesize event", 'Waiting 45.0s for "MIETTES EN SOUS-BOIS" StaticText to exist', round_two, hud]
+    actions = ("Launch ", "Terminate ", "Tap ", "Added attachment named ", 'Checking existence of `"COUPE ')
+    if [op for op in ops if op in milestones or op.startswith(actions)] != milestones:
+        return False
+    return during(events, capture_time, -2, -1)
+
+
 def interrupted_pause_tap(events, capture_time):
     # The simulator may vanish while XCTest waits for the game to idle.
     # Require the first camera launch, both monitoring failures, then only
@@ -280,7 +298,8 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         return app_pid == pid and interrupted_camera_wait(events, capture_time, pid)
     operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
-        return app_pid is not None and pid == app_pid and waiting_for_first_podium(operations)
+        return (app_pid is not None and pid == app_pid
+                and (waiting_for_first_podium(operations) or interrupted_forest_round(events, capture_time)))
     if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
         # The crash may arrive after XCTest has started its own teardown.
         while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):

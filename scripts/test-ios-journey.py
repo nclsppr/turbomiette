@@ -169,6 +169,19 @@ PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["P
     t =  87.71s Checking `Expect predicate `existsNoRetry == 1` for object "nextRoundButton" Button`
     t =  87.71s Checking existence of `"nextRoundButton" Button`
 <unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
+PROMENADE_SECOND_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
+    t =     0.01s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     1.63s Launch fr.pieper.turbomiette
+    t =    41.92s Checking existence of `"COUPE 1/3" StaticText`
+    t =    42.33s Checking existence of `"racerHUD-player1" Any`
+    t =   111.86s Added attachment named 'Promenade-podium-1'
+    t =   114.01s Tap "nextRoundButton" Button
+    t =   114.76s Synthesize event
+    t =   118.06s Waiting 45.0s for "MIETTES EN SOUS-BOIS" StaticText to exist
+    t =   119.28s Checking existence of `"COUPE 2/3" StaticText`
+    t =   119.40s Checking existence of `"racerHUD-player1" Any`
+    t =   187.02s Interface orientation changed to Portrait
+<unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
 APP_LINE = "2026-12-13 11:18:18.123456+0000 TurboMiette[13637:1791] render"
 IPS = {"procName": "TurboMiette", "pid": 13637,
        "termination": {"namespace": "METAL", "code": 102},
@@ -638,6 +651,56 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
                 self.assertFalse(matches(test, "\n".join([before, event, error]), 13637))
         self.assertFalse(matches(TEST, TEARDOWN_LOG.replace("circuit-duel", "circuit-solo"), 13637))
         self.assertFalse(matches(CAMERAS, SNAPSHOT_LOG.replace("resumeButton", "pauseButton"), 13637))
+
+    def test_promenade_second_round_requires_same_process_and_time_window(self):
+        matches = check["matches_xctest_failure"]
+        args = check["PROMENADE"], PROMENADE_SECOND_LOG, 13637
+        for when in (119.40, 187.019999):
+            self.assertTrue(matches(*args, 13637, resume_capture(when)))
+        for stamp in (None, "invalid", resume_capture(119.399999), resume_capture(187.02), resume_capture(200)):
+            with self.subTest(stamp=stamp):
+                self.assertFalse(matches(*args, 13637, stamp))
+        for app in (None, 13638):
+            self.assertFalse(matches(*args, app, resume_capture(160)))
+
+    def test_promenade_second_round_rejects_unrelated_actions_and_failures(self):
+        matches = check["matches_xctest_failure"]
+        for old, new in (("Promenade-podium-1", "Promenade-podium-2"),
+                         ('Tap "nextRoundButton"', 'Tap "quitButton"'),
+                         ("MIETTES EN SOUS-BOIS", "PELLE POSITION"),
+                         ("COUPE 2/3", "COUPE 3/3"),
+                         ("119.40s Checking existence", "119.40s Swipe up"),
+                         ("Interface orientation changed to Portrait", "Interface orientation changed to Landscape Left"),
+                         ("fr.pieper.turbomiette crashed", "XCTAssertTrue failed")):
+            with self.subTest(old=old):
+                log = PROMENADE_SECOND_LOG.replace(old, new)
+                self.assertFalse(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)))
+        before, error = PROMENADE_SECOND_LOG.rsplit("\n", 1)
+        for event in ("error: XCTAssertTrue failed", '    t = 165.0s Tap "pauseButton" Button',
+                      "    t = 170.0s Launch fr.pieper.turbomiette"):
+            with self.subTest(event=event):
+                log = "\n".join([before, event, error])
+                self.assertFalse(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)))
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_metal_loss_replays_the_full_cup(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(160)
+        self.play()
+        self.assert_replay_reuses_build()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_without_crash_report_is_fatal(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash = None
+        self.reject()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_requires_the_metal_xpc_frame(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(160)
+        self.crash["threads"][0]["frames"][0]["symbol"] = "unrelated"
+        self.reject()
 
     def test_promenade_driver_loss_linked_by_xcresult(self):
         self.test, self.log = check["PROMENADE"], PROMENADE_LOG
