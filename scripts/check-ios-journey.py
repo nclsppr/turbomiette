@@ -18,6 +18,7 @@ SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
+HOUSE = "testHouseCupRebuildsTheCourseForTheSecondRoom"
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
@@ -307,7 +308,7 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
         return (app_pid is not None and pid == app_pid
                 and (waiting_for_first_podium(operations) or interrupted_forest_round(events, capture_time)))
-    if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
+    if test == HOUSE and message == "fr.pieper.turbomiette crashed":
         # The crash may arrive after XCTest has started its own teardown.
         while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):
             operations.pop()
@@ -383,13 +384,21 @@ class JourneyProgress:
             tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
             for i, track in enumerate(tracks, 1):
                 self.events[f"TM_COCKPIT track={track} step=launch"] = f"Ouverture du circuit {i}/6"
-        elif test in (PROMENADE, SEASON):
-            cup = "Promenade" if test == PROMENADE else "Saison"
-            for i in range(1, 4):
-                self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
-                if test == PROMENADE:
-                    for step, label in (("opening", "Ouverture"), ("frame", "Première mise à jour"), ("hud", "Tableau de bord")):
-                        self.events[f"TM_PROMENADE round={i} step={step}"] = f"{label} · manche {i}/3"
+        elif test in (PROMENADE, SEASON, HOUSE):
+            if test == HOUSE:
+                self.events["Added attachment named 'Coupe-classement-premiere-manche'"] = "Capture du podium de la cuisine"
+                self.events["Added attachment named 'Coupe-deuxieme-circuit-duel'"] = "Capture du duel dans la chambre"
+            else:
+                cup = "Promenade" if test == PROMENADE else "Saison"
+                for i in range(1, 4):
+                    self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
+            if test in (PROMENADE, HOUSE):
+                for i in range(1, 3 if test == HOUSE else 4):
+                    self.events[f"TM_CUP round={i} step=opening"] = f"Ouverture · manche {i}/3"
+                    self.events[f"TM_CUP round={i} step=frame"] = f"Première mise à jour · manche {i}/3"
+                    if test == PROMENADE or i == 1:
+                        self.events[f"TM_CUP round={i} step=hud"] = f"Tableau de bord · manche {i}/3"
+                        self.events[f"TM_CUP round={i} step=finish"] = f"Signal de fin · manche {i}/3"
         else:
             self.events = {'Tap "startRaceButton" Button': "Départ demandé",
                            'Tap "pauseButton" Button': "Pause demandée",

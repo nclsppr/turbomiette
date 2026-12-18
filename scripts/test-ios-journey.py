@@ -278,12 +278,26 @@ class JourneyTests(unittest.TestCase):
                          ["::notice::" + message for message in expected])
         self.assertFalse((check["PROOF"] / "summary.json").exists())
 
+    def test_duel_follows_first_podium_and_second_room_only(self):
+        progress = check["JourneyProgress"](TEST, False)
+        progress.note = Mock()
+        progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {TEST}]' started.")
+        for event in ("TM_CUP round=1 step=opening", "TM_CUP round=1 step=frame", "TM_CUP round=1 step=hud",
+                      "TM_CUP round=1 step=finish", "Added attachment named 'Coupe-classement-premiere-manche'",
+                      "TM_CUP round=2 step=frame", "TM_CUP round=2 step=finish", "TM_CUP round=3 step=frame",
+                      "Added attachment named 'Coupe-deuxieme-circuit-duel'"):
+            progress.observe(event)
+        self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                         ["Début du parcours XCTest", "Ouverture · manche 1/3", "Première mise à jour · manche 1/3",
+                          "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
+                          "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
+
     def test_only_known_controls_and_podiums_are_reported(self):
         for test, event, label in (
             (check["PROMENADE"], "Added attachment named 'Promenade-podium-2'", "Capture du podium 2/3"),
-            (check["PROMENADE"], "TM_PROMENADE round=1 step=opening", "Ouverture · manche 1/3"),
-            (check["PROMENADE"], "TM_PROMENADE round=2 step=frame", "Première mise à jour · manche 2/3"),
-            (check["PROMENADE"], "TM_PROMENADE round=3 step=hud", "Tableau de bord · manche 3/3"),
+            (check["PROMENADE"], "TM_CUP round=1 step=opening", "Ouverture · manche 1/3"),
+            (check["PROMENADE"], "TM_CUP round=2 step=frame", "Première mise à jour · manche 2/3"),
+            (check["PROMENADE"], "TM_CUP round=3 step=hud", "Tableau de bord · manche 3/3"),
             (check["SEASON"], "Added attachment named 'Saison-podium-3'", "Capture du podium 3/3"),
             ("testSelectTimeTrialAndDriveFromTheCircuitMenu", 'Tap "pauseButton" Button', "Pause demandée"),
         ):
@@ -291,8 +305,8 @@ class JourneyTests(unittest.TestCase):
             progress.note = Mock()
             progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
             progress.observe("   t = 12.43s Added attachment named 'Promenade-podium-4'")
-            progress.observe("TM_PROMENADE round=4 step=frame")
-            progress.observe("TM_PROMENADE round=2 step=private")
+            progress.observe("TM_CUP round=4 step=frame")
+            progress.observe("TM_CUP round=2 step=private")
             progress.observe("   t = 12.44s Tap \"private\" Button")
             progress.observe(f"   t =   12.45s     {event}")
             self.assertEqual([call.args[0] for call in progress.note.call_args_list],
