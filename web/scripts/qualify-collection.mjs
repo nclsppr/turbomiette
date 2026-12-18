@@ -870,7 +870,27 @@ try {
   }
   await checkMaps(engine.catalog.tracks.map(track=>track.id),engine.catalog.tracks.length-1);
   await trackButton(initialTrack).click();
-  await chooseMode(page,'houseCup');
+  // The shared dialog queues a close event. Open the map before that event
+  // is delivered and verify the *new* tour still moves after dispatch.
+  const tourStart=await page.evaluate(async()=>{
+    const click=selector=>document.querySelector(selector).click();
+    click('#mode');
+    click('[data-mode=cups]');
+    const closed=new Promise(resolve=>document.querySelector('#panel').addEventListener('close',resolve,{once:true}));
+    click('[data-mode=houseCup]');
+    click('#enlarge-circuit');
+    click('.map-view');
+    click('.map-tour');
+    const initial=document.querySelector('.map-car').style.transform;
+    await closed;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return initial;
+  });
+  assert.equal(await page.locator('#panel[open] .map-car').count(),1,'a late menu close must not remove the new tour');
+  assert.notEqual(await page.locator('.map-car').evaluate(c=>c.style.transform),tourStart);
+  await page.keyboard.press('Escape');
+  await page.locator('#panel .map-car').waitFor({state:'detached'});
+  assert.equal(await readMode(page),'houseCup');
   await checkMaps(engine.catalog.cups.houseCup);
   await chooseMode(page,'season');
   assert.equal(await readMode(page),'season');

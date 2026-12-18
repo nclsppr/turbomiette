@@ -14,7 +14,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCar, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -189,10 +189,14 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     zoom.setAttribute('aria-pressed','false');
     function describe(plan) {
       if (plan && !follow) {
-        const driver=catalog.drivers.find(d=>d.id===driverID);
-        const car=mapCar(driver,campaign.bodyKit,campaign.paints[0]?.[driverID],duel.checked);
+        const ids=duel.checked ? [driverID,secondDriver.value] : [driverID];
+        const car=mapCars(ids.map(id=>catalog.drivers.find(d=>d.id===id)),campaign.bodyKit,campaign.paints);
         if (car) {
-          tour.setAttribute('aria-description',byId('crew-1').getAttribute('aria-description'));
+          const describeSeat=(seat,photo)=>[byId(seat===1?'first-seat':'second-seat').textContent,
+            byId(photo).alt,tr(byId('crew-'+seat).dataset.paint)].filter(Boolean).join(' · ');
+          tour.setAttribute('aria-description',duel.checked ?
+            describeSeat(1,'vehicle-image')+' · '+describeSeat(2,'second-image') :
+            byId('crew-1').getAttribute('aria-description'));
           follow=mapTour(panel,zoom,tour,car,preferences.calm);
         }
       }
