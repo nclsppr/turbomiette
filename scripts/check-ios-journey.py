@@ -373,7 +373,7 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
 
 
 def boot_simulator(udid):
-    # A completed migration doesn't imply a responsive app registry or display.
+    # A completed migration doesn't imply a responsive display.
     # Probe only 27.0, within the existing five minutes and before any game launch.
     if os.environ["IOS_RUNTIME"] != "27.0":
         subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
@@ -385,17 +385,12 @@ def boot_simulator(udid):
     stage = "bootstatus"
     try:
         subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
-        registry = time.monotonic()
-        timings["bootSeconds"] = round(registry - start, 3)
-        stage = "listapps"
-        if registry >= deadline:
-            raise SystemExit("Délai de démarrage du simulateur épuisé")
-        subprocess.run([*SIMCTL, "listapps", udid], check=True, timeout=deadline - registry,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Query the framebuffer directly. Enumerating installed apps can
+        # consume most of this budget without checking a single frame.
         screen = time.monotonic()
-        timings["registrySeconds"] = round(screen - registry, 3)
+        timings["bootSeconds"] = round(screen - start, 3)
         stage = "display"
-        remaining = min(display["DISPLAY_TIMEOUT"], deadline - screen)
+        remaining = deadline - screen
         if remaining <= 0 or not display["display_ready"](udid, remaining):
             raise SystemExit("Affichage iOS indisponible avant XCTest")
         timings["displaySeconds"] = round(time.monotonic() - screen, 3)

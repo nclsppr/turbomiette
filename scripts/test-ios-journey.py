@@ -246,7 +246,7 @@ class JourneyTests(unittest.TestCase):
             check["main"]()
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
-    def test_boot_checks_registry_and_a_private_frame_within_one_budget(self):
+    def test_boot_checks_a_private_frame_within_one_budget(self):
         now = 0
         probes = []
 
@@ -259,10 +259,6 @@ class JourneyTests(unittest.TestCase):
             self.commands.append(args[2])
             if args[2] == "bootstatus":
                 now += 265
-            elif args[2] == "listapps":
-                self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
-                self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
-                now += 5
             elif args[2] == "io":
                 self.assertEqual(args[4], "screenshot")
                 path = args[-1]
@@ -275,15 +271,15 @@ class JourneyTests(unittest.TestCase):
         with patch("time.monotonic", lambda: now), patch("time.sleep"), \
              patch("subprocess.run", side_effect=simulate), redirect_stdout(io.StringIO()):
             check["boot_simulator"](UDID)
-        self.assertEqual(self.commands, ["bootstatus", "listapps", "io", "io"])
+        self.assertEqual(self.commands, ["bootstatus", "io", "io"])
         self.assertFalse(any(path.exists() for path in probes))
         report, = check["PROOF"].iterdir()
         self.assertEqual(json.loads(report.read_text()), {
-            "bootSeconds": 265, "registrySeconds": 5, "displaySeconds": 2, "elapsedSeconds": 272, "stage": "ready"})
+            "bootSeconds": 265, "displaySeconds": 2, "elapsedSeconds": 267, "stage": "ready"})
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_boot_failure_never_launches_the_game_or_retries_xctest(self):
-        for stage in ("bootstatus", "listapps", "display"):
+        for stage in ("bootstatus", "display"):
             with self.subTest(stage=stage):
                 def simulate(args, **kwargs):
                     if args[2] == stage:
@@ -293,11 +289,21 @@ class JourneyTests(unittest.TestCase):
                      patch.dict(check["display"], display_ready=Mock(return_value=False)), \
                      self.assertRaises(SystemExit if stage == "display" else subprocess.TimeoutExpired):
                     check["boot_simulator"](UDID)
-                self.assertEqual([call.args[0][2] for call in run.call_args_list],
-                                 ["bootstatus"] if stage == "bootstatus" else ["bootstatus", "listapps"])
+                run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
                 report = json.loads((check["PROOF"] / "simulator.json").read_text())
                 self.assertEqual(report["stage"], stage)
                 self.assertNotIn(UDID, str(report))
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_cold_27_0_display_gets_the_remaining_time_without_an_app_inventory(self):
+        # The interrupted time trial took 93 s to boot, then spent 185 s in
+        # listapps. Only the screen is needed before starting XCTest.
+        ready = Mock(return_value=True)
+        with patch("subprocess.run") as run, patch("time.monotonic", side_effect=[0, 93, 147, 147]), \
+             patch.dict(check["display"], display_ready=ready), redirect_stdout(io.StringIO()):
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+        ready.assert_called_once_with(UDID, 207)
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_boot_cannot_borrow_the_test_budget(self):
