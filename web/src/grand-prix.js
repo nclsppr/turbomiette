@@ -109,7 +109,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
         const stage=catalog.season.stages.find(s=>s.id===button.dataset.course);
         button.classList.toggle('completed',done);
         // A check mark alone is silent. Keep each sentence separate so the
-        // language switch can translate it in place, even on disabled stages.
+        // language switch can translate it in place, including previews of later rounds.
         if (!details) {
           details=tag('small',null,'stage-brief');
           details.id='brief-'+stage.id;
