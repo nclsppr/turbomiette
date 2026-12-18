@@ -54,7 +54,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     displayedCamera = view.cameraMode;
     displayedFallback = view.cockpitUnavailable;
     onState({ ...state, input, reduced: motion.matches || preferences.calm, backend: view.backend, cameraMode: displayedCamera,
-      cockpitUnavailable: displayedFallback, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
+      cockpitUnavailable: displayedFallback, ghostEnabled:view.ghostEnabled, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
   }
   async function finishRecord(token) {
     if (!demo && state.mode === 'timeTrial') {

@@ -99,7 +99,7 @@ function surface() {
       assert.equal(name,'aria-label');this.labels++;this.label=value;
     },
     removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
-    clearRect(){this.paints++; this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
+    clearRect(){this.paints++; this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
@@ -120,6 +120,10 @@ function surface() {
     },
     fill(path){
       if (path) {
+        if (this.fillStyle==='#83f6ff') {
+          assert.ok(this.cut,'mask gate numbers and finish under the ghost');
+          this.ghost=this.lastCenter;
+        }
         if (path.patch) this.ground.push([this.lastCenter,this.lastRotation,...path.patch]);
         if (path.discs.length) this.signs.push(this.lastCenter);
         return;
@@ -338,6 +342,44 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   }
   assert.deepEqual(seen,[...Array(initial.laps).fill([1,2,3,0]).flat(),'done'],course.id);
   if (!course.trackID) {
+    // Record a real run, then steer away from it. Project the reference
+    // using the same independently recovered coordinates as the gates.
+    const trial={track:course.id,mode:'timeTrial',driver:'lola',seed:42};
+    engine.start(trial);
+    for (let i=0;i<1200;i++) if (engine.step(.25,{},1.6,true,true).phase==='finished') break;
+    const record=engine.lastTrialJSON();
+    assert.ok(engine.validGhost(record,12),course.id);
+    engine.start({...trial,ghost:record});
+    let live;
+    for (let i=0;i<150;i++) {
+      const s=engine.step(.1,{steering:1},1.6,true);
+      draw({...s,ghostEnabled:true},true);
+      if (canvas.ghost) { live=s; break; }
+    }
+    assert.ok(live,course.id+' missing replay');
+    checkPoint(canvas.ghost,live.ghost);
+    checkPoint(canvas.lastCenter,live.racers[0]);
+    const personal=[warnings[course.id],'Fantôme du record'].filter(Boolean).join(' · ');
+    assert.equal(canvas.description,personal);
+    const paints=bg.paints, labels=canvas.labels;
+    for (const change of [{ghost:null},{ghost:live.racers[0]},{phase:'countdown'},{phase:'finished'},
+        {racers:[{...live.racers[0],x:8000,y:-8000}],ghost:{x:7000,y:-7000}}]) {
+      draw({...live,ghostEnabled:true,...change},true);
+      assert.equal(canvas.ghost,null);
+      assert.equal(canvas.description,personal);
+    }
+    draw({...live,friendChallenge:true,ghostEnabled:true},true);
+    checkPoint(canvas.ghost,live.ghost);
+    assert.equal(canvas.description,[warnings[course.id],'Fantôme reçu'].filter(Boolean).join(' · '));
+    for (const change of [{ghostEnabled:false},{referenceTime:null},{mode:'championship'}]) {
+      draw({...live,ghostEnabled:true,...change},true);
+      assert.equal(canvas.ghost,null);
+      assert.equal(canvas.description,warnings[course.id]);
+    }
+    assert.equal(bg.paints,paints,'no backdrop redraw for a moving ghost');
+    assert.equal(canvas.labels,labels,'no new gate announcement for a ghost');
+    assert.equal(canvas.stack.length,0);
+
     engine.start({track:course.id,mode:'freeLaps',seed:42});
     const free=engine.step(0);
     draw(free,false);

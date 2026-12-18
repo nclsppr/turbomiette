@@ -1,4 +1,4 @@
-import { readMode } from './choose-mode.mjs';
+import { chooseMode, readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -49,6 +49,9 @@ try {
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.locator('#sound').uncheck();
+  await chooseMode(page,'timeTrial');
+  assert.ok(await page.locator('#ghost-option .ghost-icon').isVisible());
+  await page.locator('#ghost').uncheck();
   await page.evaluate(({key,data})=>localStorage.setItem(key,data),{key,data:data[key]});
   await click('Profils et options');
   await profiles.locator('summary').click();
@@ -88,14 +91,40 @@ try {
   assert.equal(await readMode(page),'timeTrial');
   await page.getByText('Défi hors classement',{exact:false}).waitFor();
   assert.ok(await page.locator('#ghost-option').isHidden());
+  const target=page.locator('.ghost-challenge');
+  assert.ok(await target.locator('.ghost-icon').isVisible());
+  await page.setViewportSize({width:844,height:390});
+  assert.ok(await target.evaluate(line=>{
+    const clock=line.querySelector('b'), text=document.createRange();
+    text.selectNodeContents(clock);
+    return line.scrollWidth<=line.clientWidth && text.getClientRects().length===1;
+  }),'keep the time and unit together');
   await capture('ami');
+  await page.locator('#race-options summary').click();
+  await page.locator('#view').selectOption('cockpit');
   await page.locator('#go').click();
   await page.waitForFunction(()=>!document.querySelector('#race').hidden && document.querySelector('#signal').textContent==='');
+  // Deliberately take a different line. The imported replay stays on
+  // the map even with the personal ghost preference switched off.
+  await page.locator('#minimap').waitFor({state:'visible'});
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(()=>{
+    const map=document.querySelector('#minimap');
+    const pixels=map.getContext('2d').getImageData(0,0,map.width,map.height).data;
+    let ice=0;
+    for (let i=0;i<pixels.length;i+=4) {
+      if (pixels[i]===131 && pixels[i+1]===246 && pixels[i+2]===255 && pixels[i+3]===255) ice++;
+    }
+    return ice>90;
+  },null,{polling:120});
+  await page.keyboard.up('ArrowLeft');
+  assert.match(await page.locator('#minimap').getAttribute('aria-description'),/Café, ça glisse · Fantôme reçu$/);
   await capture('fantome');
   await page.locator('#pause').click();
   await click('Retour au garage');
   await click('Retirer le fantôme ami');
   assert.ok(await page.locator('#ghost-option').isVisible());
+  assert.ok(!await page.locator('#ghost').isChecked());
   assert.deepEqual(requests,[],'no ticket or publication during friend challenge or offline transfer');
   assert.equal(await page.evaluate(async()=>(await indexedDB.databases()).some(db=>db.name==='TurboMietteRecords')),false);
   assert.deepEqual(errors,[]);

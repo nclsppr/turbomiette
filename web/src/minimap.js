@@ -1,5 +1,6 @@
 import {gateColour} from './gate-palette.js';
 import {gateStep,gateMessage,surfaceHint} from './gate-cue.js';
+import {drawGhostMarker} from './ghost-marker.js';
 import {drawGround} from './minimap-ground.js';
 
 // Match RaceMinimap.swift. Positions come from Core, markers use a 176-unit
@@ -114,16 +115,21 @@ function chevron(ctx, leg, gates, active) {
 
 // The 11 CSS px inner corner radius spans at most 29 drawing units on
 // the smallest (98 px content) canvas. Keep the full outline inside the arc.
-function placeMarker(ctx, point, player, width, height) {
+function pinMarker(point, player, width, height) {
   const inset=player?18:7, radius=29, limit=radius-(player?16.5:6.5);
   const x=Math.max(inset,Math.min(width-inset,point[0]));
   const y=Math.max(inset,Math.min(height-inset,point[1]));
   const cx=Math.max(radius,Math.min(width-radius,x));
   const cy=Math.max(radius,Math.min(height-radius,y));
   const dx=x-cx, dy=y-cy;
-  if (dx*dx+dy*dy<=limit*limit) return ctx.translate(x,y);
-  const k=limit/Math.hypot(dx,dy);
-  ctx.translate(cx+k*dx,cy+k*dy);
+  // Reuse the fresh projection, never the original pose from Core.
+  if (dx*dx+dy*dy<=limit*limit) {
+    point[0]=x; point[1]=y;
+  } else {
+    const k=limit/Math.hypot(dx,dy);
+    point[0]=cx+k*dx; point[1]=cy+k*dy;
+  }
+  return point;
 }
 
 function playerMarker(ctx,heading,step) {
@@ -160,7 +166,7 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, point, scale, gates, rivalArea;
+  let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, cachedReplay, point, scale, gates, rivalArea;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     const hidden=!visible || !circuit?.route?.length;
@@ -182,11 +188,19 @@ export function makeMinimap(canvas, catalog) {
       cachedStep=step;
       canvas.setAttribute('aria-label','Mini-carte · '+gateMessage(player,step));
     }
-    if (layoutChanged) {
-      cachedCourse=circuit; cachedFree=free;
+    // A friend challenge enables its own replay without changing the
+    // saved preference. Keep this description stable between poses.
+    const replay=state.mode==='timeTrial' && state.ghostEnabled && state.referenceTime!=null
+      ? (state.friendChallenge ? 'Fantôme reçu' : 'Fantôme du record') : null;
+    if (layoutChanged || cachedReplay!==replay) {
+      cachedReplay=replay;
       const hints=(circuit.mapSurfaces ?? []).map(p=>surfaceHint(p.kind)?.detail).filter(Boolean);
+      if (replay) hints.push(replay);
       if (hints.length) canvas.setAttribute('aria-description',hints.join(' · '));
       else canvas.removeAttribute('aria-description');
+    }
+    if (layoutChanged) {
+      cachedCourse=circuit; cachedFree=free;
       const marks=free ? [{x:0,y:0},circuit.size] : [...circuit.route,...circuit.checkpoints,circuit.finish];
       const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
       const west=Math.min(...xs), east=Math.max(...xs), south=Math.min(...ys), north=Math.max(...ys);
@@ -239,7 +253,7 @@ export function makeMinimap(canvas, catalog) {
         const r=state.racers[i];
         if (r.eliminated) continue;
         ctx.save();
-        placeMarker(ctx,point(r),false,size,canvas.height);
+        ctx.translate(...pinMarker(point(r),false,size,canvas.height));
         ctx.beginPath();
         ctx.arc(0,0,5,0,Math.PI*2);
         ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
@@ -247,10 +261,23 @@ export function makeMinimap(canvas, catalog) {
       }
       ctx.restore();
     }
-    // The player's own arrow and rescue symbols always take priority.
     if (!player.eliminated) {
+      const here=pinMarker(point(player),true,size,canvas.height);
+      if (replay && state.phase==='racing' && state.ghost) {
+        const [x,y]=pinMarker(point(state.ghost),true,size,canvas.height);
+        // Keep the face clear of the driver's arrow, even if both have
+        // been pinned to the same edge after cutting a corner.
+        if (Math.hypot(x-here[0],y-here[1])>18) {
+          ctx.save();
+          ctx.clip(rivalArea,'evenodd');
+          ctx.translate(x,y);
+          drawGhostMarker(ctx);
+          ctx.restore();
+        }
+      }
+      // The player's own arrow and rescue symbols always take priority.
       ctx.save();
-      placeMarker(ctx,point(player),true,size,canvas.height);
+      ctx.translate(...here);
       playerMarker(ctx,player.heading,step);
       ctx.restore();
     }

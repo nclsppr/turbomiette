@@ -510,6 +510,7 @@ export async function makeRaceRenderer(canvas) {
       setCamera(mode === 'cockpit' ? 'overhead' : 'cockpit');
       return mode;
     },
+    get ghostEnabled() { return withGhost; },
     get cameraMode() { return cameraMode(); },
     get cockpitUnavailable() { return !!current?.cockpitUnavailable; },
     dispose() { clear(); renderer.dispose(); } };
