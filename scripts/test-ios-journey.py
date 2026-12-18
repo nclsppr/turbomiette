@@ -245,6 +245,91 @@ class JourneyTests(unittest.TestCase):
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
 
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_checks_registry_and_a_private_frame_within_one_budget(self):
+        now = 0
+        probes = []
+
+        def simulate(args, **kwargs):
+            nonlocal now
+            self.assertTrue(kwargs["check"])
+            self.assertEqual(args[:2], ["xcrun", "simctl"])
+            self.assertEqual(args[3], UDID)
+            self.assertLessEqual(now + kwargs["timeout"], 300)
+            self.commands.append(args[2])
+            if args[2] == "bootstatus":
+                now += 265
+            elif args[2] == "listapps":
+                self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
+                self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
+                now += 5
+            elif args[2] == "io":
+                self.assertEqual(args[4], "screenshot")
+                path = args[-1]
+                self.assertNotIn(check["PROOF"].resolve(), path.resolve().parents)
+                probes.append(path)
+                png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + b"private" + b"\0\0\0\0IEND\xaeB\x60\x82"
+                path.write_bytes(png[:-5] if len(probes) == 1 else png)
+                now += 1
+
+        with patch("time.monotonic", lambda: now), patch("time.sleep"), \
+             patch("subprocess.run", side_effect=simulate), redirect_stdout(io.StringIO()):
+            check["boot_simulator"](UDID)
+        self.assertEqual(self.commands, ["bootstatus", "listapps", "io", "io"])
+        self.assertFalse(any(path.exists() for path in probes))
+        report, = check["PROOF"].iterdir()
+        self.assertEqual(json.loads(report.read_text()), {
+            "bootSeconds": 265, "registrySeconds": 5, "displaySeconds": 2, "elapsedSeconds": 272, "stage": "ready"})
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_failure_never_launches_the_game_or_retries_xctest(self):
+        for stage in ("bootstatus", "listapps", "display"):
+            with self.subTest(stage=stage):
+                def simulate(args, **kwargs):
+                    if args[2] == stage:
+                        raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+                with patch("subprocess.run", side_effect=simulate) as run, redirect_stdout(io.StringIO()), \
+                     patch.dict(check["display"], display_ready=Mock(return_value=False)), \
+                     self.assertRaises(SystemExit if stage == "display" else subprocess.TimeoutExpired):
+                    check["boot_simulator"](UDID)
+                self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                                 ["bootstatus"] if stage == "bootstatus" else ["bootstatus", "listapps"])
+                report = json.loads((check["PROOF"] / "simulator.json").read_text())
+                self.assertEqual(report["stage"], stage)
+                self.assertNotIn(UDID, str(report))
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_cannot_borrow_the_test_budget(self):
+        with patch("subprocess.run") as run, patch("time.monotonic", side_effect=[0, 300, 300]), \
+             redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.2"})
+    def test_27_2_still_only_waits_for_bootstatus(self):
+        with patch("subprocess.run") as run:
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+        self.assertFalse(check["PROOF"].exists())
+
+    def test_camera_setup_and_provisional_instruments_are_reported_without_raw_logs(self):
+        progress = check["JourneyProgress"](CAMERAS, False)
+        progress.note = Mock()
+        for line in (f"Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.",
+                     "    t =   233.01s Set Up", "    t =   283.46s     Open fr.pieper.turbomiette",
+                     "    t =   401.00s Open fr.pieper.turbomiette", "TM_COCKPIT track=--forest-picnic step=start",
+                     "TM_COCKPIT track=--forest-picnic step=controls", "TM_INSTRUMENTS track=--forest-picnic recovered=1",
+                     "TM_INSTRUMENTS track=--forest-picnic recovered=2 private",
+                     "TM_INSTRUMENTS track=--forest-picnic recovered=2",
+                     "TM_COCKPIT track=--forest-picnic step=switch", "TM_COCKPIT track=--forest-picnic step=complete",
+                     "Test Case 'unrelated' started.", "TM_COCKPIT track=--christmas-garden step=complete"):
+            progress.observe(line)
+        self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                         ["Début du parcours XCTest", "Préparation XCTest à 233.01 s", "Première ouverture à 283.46 s",
+                          "Menu prêt 5/6", "Première mise à jour 5/6", "Habitacle complet au relevé 2 · circuit 5/6",
+                          "Changement de caméra 5/6", "Circuit terminé 5/6"])
+
     def test_interrupted_xcode_preserves_notices_before_export(self):
         console = io.BytesIO()
         proof = check["PROOF"] / "progress.txt"

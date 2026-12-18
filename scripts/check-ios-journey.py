@@ -12,6 +12,7 @@ import time
 import uuid
 
 diagnostics = runpy.run_path(str(Path(__file__).with_name("summarize-ios-termination.py")))
+display = runpy.run_path(str(Path(__file__).with_name("simulator-display.py")))
 collect = diagnostics["collect"]
 verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
@@ -371,6 +372,41 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
                (reason, f"{title} ({reason})", f"{title}: {reason}") for f in failures)
 
 
+def boot_simulator(udid):
+    # A completed migration doesn't imply a responsive app registry or display.
+    # Probe only 27.0, within the existing five minutes and before any game launch.
+    if os.environ["IOS_RUNTIME"] != "27.0":
+        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
+        return
+    PROOF.mkdir(parents=True, exist_ok=True)
+    timings = {}
+    start = time.monotonic()
+    deadline = start + 300
+    stage = "bootstatus"
+    try:
+        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
+        registry = time.monotonic()
+        timings["bootSeconds"] = round(registry - start, 3)
+        stage = "listapps"
+        if registry >= deadline:
+            raise SystemExit("Délai de démarrage du simulateur épuisé")
+        subprocess.run([*SIMCTL, "listapps", udid], check=True, timeout=deadline - registry,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        screen = time.monotonic()
+        timings["registrySeconds"] = round(screen - registry, 3)
+        stage = "display"
+        remaining = min(display["DISPLAY_TIMEOUT"], deadline - screen)
+        if remaining <= 0 or not display["display_ready"](udid, remaining):
+            raise SystemExit("Affichage iOS indisponible avant XCTest")
+        timings["displaySeconds"] = round(time.monotonic() - screen, 3)
+        stage = "ready"
+    finally:
+        timings["stage"] = stage
+        timings["elapsedSeconds"] = round(time.monotonic() - start, 3)
+        (PROOF / "simulator.json").write_text(json.dumps(timings, indent=2) + "\n")
+        print(f"::notice::Préparation iOS · {json.dumps(timings)}", flush=True)
+
+
 class JourneyProgress:
     """Keep a few safe milestones even if the job never reaches xcresulttool."""
 
@@ -380,10 +416,18 @@ class JourneyProgress:
         self.active = False
         self.seen = set()
         self.events = {}
+        self.timed = {}
         if test == CAMERAS:
+            self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
             tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
             for i, track in enumerate(tracks, 1):
-                self.events[f"TM_COCKPIT track={track} step=launch"] = f"Ouverture du circuit {i}/6"
+                for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
+                                    ("controls", "Première mise à jour"), ("switch", "Changement de caméra"),
+                                    ("complete", "Circuit terminé")):
+                    self.events[f"TM_COCKPIT track={track} step={step}"] = f"{label} {i}/6"
+                for sample in (2, 3):
+                    self.events[f"TM_INSTRUMENTS track={track} recovered={sample}"] = (
+                        f"Habitacle complet au relevé {sample} · circuit {i}/6")
         elif test in (PROMENADE, SEASON, HOUSE):
             if test == HOUSE:
                 self.events["Added attachment named 'Coupe-classement-premiere-manche'"] = "Capture du podium de la cuisine"
@@ -421,6 +465,10 @@ class JourneyProgress:
                 self.note("Début du parcours XCTest")
         elif self.active:
             event = re.sub(r"^\s*t =\s*\d+\.\d+s\s+", "", line)
+            if event in self.timed:
+                tick = re.fullmatch(r"\s*t =\s*(\d{1,4}\.\d{2})s\s+.+", line)
+                if tick:
+                    self.note(f"{self.timed.pop(event)} à {tick[1]} s")
             if event in self.events:
                 self.note(self.events[event])
 
@@ -534,7 +582,7 @@ def main(prepare=False):
     if fresh == udid:
         raise SystemExit("Le simulateur de reprise doit être neuf")
     try:
-        subprocess.run([*SIMCTL, "bootstatus", fresh, "-b"], check=True, timeout=300)
+        boot_simulator(fresh)
         journey(fresh, Path(".build/replay"), retry=True)
     finally:
         subprocess.run([*SIMCTL, "shutdown", fresh])
@@ -542,6 +590,9 @@ def main(prepare=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["--prepare"]):
-        raise SystemExit("Usage: check-ios-journey.py [--prepare]")
-    main(prepare=len(sys.argv) == 2)
+    if sys.argv[1:] == ["--boot"]:
+        boot_simulator(os.environ["IOS_UDID"])
+    elif sys.argv[1:] in ([], ["--prepare"]):
+        main(prepare=len(sys.argv) == 2)
+    else:
+        raise SystemExit("Usage: check-ios-journey.py [--prepare | --boot]")

@@ -8,6 +8,7 @@ on:
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
       - "scripts/*tv-simulator.py"
+      - "scripts/simulator-display.py"
       - "scripts/*apple-release.py"
       - "scripts/tv-brand.cjs"
       - "Tests/**"
@@ -26,6 +27,7 @@ on:
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
       - "scripts/*tv-simulator.py"
+      - "scripts/simulator-display.py"
       - "scripts/*apple-release.py"
       - "scripts/tv-brand.cjs"
       - "Tests/**"
@@ -182,11 +184,7 @@ jobs:
           echo "IOS_PREBUILT_UDID=$IOS_UDID" >> "$GITHUB_ENV"
       - name: Attendre le démarrage de l’iPhone avant de lancer XCTest
         timeout-minutes: 6
-        run: |
-          python3 - <<'PY'
-          import os, subprocess
-          subprocess.run(["xcrun", "simctl", "bootstatus", os.environ["IOS_UDID"], "-b"], check=True, timeout=300)
-          PY
+        run: python3 scripts/check-ios-journey.py --boot
       - name: Jouer le parcours sur iPhone simulé
         timeout-minutes: 30
         run: |

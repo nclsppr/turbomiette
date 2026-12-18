@@ -7,7 +7,6 @@ import re
 import runpy
 import subprocess
 import sys
-import tempfile
 import time
 import uuid
 
@@ -20,7 +19,10 @@ SAMPLE = re.compile(
     r"p95_ms=(\d+\.\d+) footprint_mib=(-1|\d+) thermal=(\d+) p99_ms=(\d+\.\d+)"
 )
 WARM_WINDOWS = 2
-DISPLAY_TIMEOUT = 60
+display = runpy.run_path(str(Path(__file__).with_name("simulator-display.py")))
+DISPLAY_TIMEOUT = display["DISPLAY_TIMEOUT"]
+display_ready = display["display_ready"]
+screenshot = display["screenshot"]
 
 
 def scene_windows(text):
@@ -64,34 +66,6 @@ def metal_disconnect(bundle, log, report, incidents):
     return (proc == "TurboMietteTV" and type(pid) is int and str(pid) == launches[0]
             and "TM_PROFILE_READY" in log.splitlines()
             and diagnostics["verified_metal_xpc"](report))
-
-
-def screenshot(device, path, timeout):
-    try:
-        subprocess.run([*SIMCTL, "io", device, "screenshot", path], check=True, timeout=timeout)
-        # Reject empty or truncated captures even if simctl exited successfully.
-        with path.open("rb") as png:
-            if png.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
-                return False
-            png.seek(-12, 2)
-            return png.read() == b"\0\0\0\0IEND\xaeB\x60\x82"
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-def display_ready(device):
-    # bootstatus does not guarantee that the virtual display can serve a
-    # capture. Prime it before launching the game, outside the proof directory.
-    deadline = time.monotonic() + DISPLAY_TIMEOUT
-    with tempfile.TemporaryDirectory() as directory:
-        while time.monotonic() < deadline:
-            path = Path(directory) / f"{uuid.uuid4()}.png"
-            if screenshot(device, path, max(0.01, deadline - time.monotonic())):
-                return True
-            remaining = deadline - time.monotonic()
-            if remaining > 0:
-                time.sleep(min(1, remaining))
-    return False
 
 
 def write_diagnostic(output, camera, evidence, report):
