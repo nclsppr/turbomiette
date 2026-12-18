@@ -111,6 +111,8 @@ En solo, la vue aérienne suit la hauteur du sol pendant le passage en vue pilot
 
 Après une arrivée avec une porte manquante, **Reviens** guide vers l’entrée de la porte. À distance, la flèche suit la portion du parcours qui précède cette porte pour rejoindre notamment les règles de la cuisine et éviter le flanc du lit. À contresens, elle vise les chevrons au sol. **Traverse** prend le relais du côté de l’entrée. Seul le moteur de course peut valider un passage. Les tours libres sans porte manquée gardent la visée directe.
 
+En vue pilote sur le Web, l’anneau jaune de la porte manquée se découpe en quatre traits pendant **Reviens**. Il se referme dès que **Traverse** apparaît, même en tours libres. Le numéro reste visible jusqu’au franchissement. La forme de l’anneau distingue les deux consignes sans animation ni changement de couleur.
+
 Le Web et Apple lisent la cible de chaque joueur dans `RaceEngine.gateGuidance(for:)`. Le panneau du cockpit Web utilise le même cap que la petite flèche et le dessine selon huit orientations. Les consignes de chute et de reprise ont priorité. La flèche directionnelle laisse place à une flèche vers le bas pendant la chute. Chaque message est disponible en français et en anglais. Le navigateur ne répète pas la consigne dans la zone d’annonce quand le cap seul change.
 
 Les [anneaux](../scripts/studio3d/rescue.mjs) portent des triangles tournés vers l’intérieur à la chute et des chevrons tournés vers l’extérieur à la reprise. Une paire de textures de 19 348 octets est partagée entre les joueurs. Le mode mouvement réduit conserve les repères fixes. Si le chargement échoue, un anneau géométrique prend le relais. Les fenêtres de chute et de reprise viennent toujours de `recoveryVisual`.
@@ -1055,9 +1057,13 @@ Sur les 23 vues fixes de Chromium en WebGL 2 logiciel, par rapport à `60948c5`,
 
 ### Guider dans les virages courts sur la mini-carte
 
-Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux formats Apple](../Sources/TurboMietteCore/Minimap.swift) et la [mini-carte Web](../web/src/minimap.js) tiennent compte de l’orientation des deux branches du chevron. Seule la porte active porte un halo. Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) et [Web](../web/scripts/test-minimap.mjs) mesurent indépendamment la distance du bord de chaque badge aux deux traits, contour inclus. Le chevron reste sur un seul segment du tracé et disparaît pendant un sauvetage.
+Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux formats Apple](../Sources/TurboMietteCore/Minimap.swift) et la [mini-carte Web](../web/src/minimap.js) tiennent compte de l’orientation des deux branches du chevron. Seule la porte active porte un halo. Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) et [Web](../web/scripts/test-minimap.mjs) mesurent indépendamment la distance du bord de chaque badge aux deux traits, contour inclus. Le chevron suit la direction d’un seul segment du tracé et disparaît pendant un sauvetage.
 
-Le Web passe de 32 à 33 tronçons fléchés sur 36. Sur les 36 comparaisons de canevas sous Chromium, seule l’approche de la porte 3 du garage change. Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
+Sur le Web, les 36 tronçons des six circuits et des trois spéciales ont désormais une flèche. Sur les approches du damier de la cuisine et du garage, ainsi que de la porte 2 dans la chambre, les deux badges occupent presque tout le virage. Le chevron se décale alors de 20 unités sur le côté, perpendiculairement au segment, en conservant sa taille. Le calcul se fait quand le fond de carte change. Il ne touche ni aux portes ni au guidage du moteur.
+
+Sur les 36 comparaisons de canevas avec `1da2414` en course guidée, les 33 flèches déjà en place gardent le même rendu dans Chromium et WebKit sous Linux. Le [contrôle Chromium](../web/scripts/qualify-race-effects.mjs) vérifie aussi que chaque flèche disparaît en cas de chute et que chaque porte retrouve son anneau continu au retour du bon côté.
+
+Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
 
 ### Dégager le ruban dans les virages et raccorder le câble du garage
 
