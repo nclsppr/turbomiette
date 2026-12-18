@@ -12,7 +12,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, showCourseImage} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver, raceCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap} from './minimap.js';
@@ -511,7 +511,10 @@ function populate() {
         secondDriver.value=id;
         secondDriver.dispatchEvent(new Event('change'));
       };
-      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic',config,campaign.paints[seat-1]);
+      openGallery=crewGallery(catalog,selected,select,engine.showroom,config,{
+        kit:seat===1 ? campaign.bodyKit : 'classic', paints:campaign.paints[seat-1],
+        seat:duel.checked ? seat : null
+      });
       showPanel('crew',label.textContent,[openGallery.gallery],[['Fermer',closePanel]]);
       // Safari does not focus buttons on a tap.
       focusTrigger=trigger;
@@ -559,8 +562,15 @@ function racePodium(state, circuit) {
     prize.className = 'podium-prize';
     if (result.medal) {
       const image = document.createElement('img');
-      image.src = gameAssetURL('./art/medals/' + result.medal + '.webp');
       image.alt = result.medalName;
+      image.onerror = () => {
+        // Keep the official rank and medal accessible even without the artwork.
+        image.remove();
+        prize.dataset.place = result.rank;
+        prize.setAttribute('role','img');
+        prize.setAttribute('aria-label',result.medalName);
+      };
+      image.src = gameAssetURL('./art/medals/' + result.medal + '.webp');
       prize.append(image);
       item.dataset.medal = result.medal;
     } else {
@@ -634,10 +644,7 @@ function finish(s) {
       photo.alt='';
       // A clean sweep already has its crew in the trophy banner.
       if (round?.champion===winner) showCourseImage(photo,course);
-      else {
-        photo.onerror=()=>photo.remove();
-        photo.src=crewArtwork(winner.driverID);
-      }
+      else showRacePhoto(photo,catalog,winner,s.duel);
       heading.className='victory-lane';
       heading.append(photo);
     }
@@ -684,7 +691,7 @@ function finish(s) {
     standings.setAttribute('aria-labelledby',heading.id);
     content.push(standings);
   }
-  const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID)) :
+  const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID),catalog,s.duel) :
     s.mode==='special' ? 'Épreuve spéciale' : chapter ? 'Grand Prix' : trial ? 'Ton chrono' :
     free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);

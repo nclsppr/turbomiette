@@ -1,5 +1,5 @@
 import './mode-menu.css';
-import {showCourseImage, crewArtwork} from './studio.js';
+import {showCourseImage, showRacePhoto} from './studio.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
@@ -38,17 +38,9 @@ function emblem(id) {
   return svg;
 }
 
-function illustration(url) {
-  const img = new Image();
-  img.alt = '';
-  img.onerror = () => img.remove();
-  img.src = url;
-  return img;
-}
-
 // Keep the series winner in the fixed title. The blue lane below it
 // belongs to the winner of the individual race, often a different driver.
-export function cupTitle(mode,round,winner) {
+export function cupTitle(mode,round,winner,catalog,duel) {
   const card = document.createElement('span');
   card.className = 'cup-title';
   card.dataset.mode = mode;
@@ -57,7 +49,9 @@ export function cupTitle(mode,round,winner) {
   if (round.champion) {
     card.classList.add('cup-victory');
     name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
-    card.append(illustration(crewArtwork(round.champion.driverID)));
+    const photo=new Image();
+    showRacePhoto(photo,catalog,round.champion,duel);
+    card.append(photo);
   } else card.append(text('small',round.label));
   return card;
 }

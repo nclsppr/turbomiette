@@ -1788,6 +1788,14 @@ Avec le texte à 200 %, deux changements de format entre deux images peuvent ren
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
 
+## Retrouver son bolide dans la galerie et à l’arrivée
+
+Dans la [galerie Web](../web/src/studio.js), la miniature indique la peinture choisie à côté de l’illustration d’origine. En duel, chaque joueur garde sa couleur et son liseré, même si les deux choisissent Malia et Pampy. La miniature s’efface pendant la visite en 3D.
+
+Si l’illustration manque, le garage assemble une carte avec le portrait et le bolide peint. Les initiales remplacent un portrait absent. À l’arrivée, la carte du vainqueur et les boutons du ralenti reprennent la configuration de la course. Les médailles manquantes laissent place à des médaillons numérotés.
+
+Les essais du [menu](../web/scripts/qualify-mode-menu.mjs) bloquent séparément les images et les modèles puis changent de profil. Le [test du podium](../web/scripts/qualify-resilience.mjs) vérifie le vainqueur, les rangs et le chrono, y compris en couleurs forcées.
+
 ## Lire les parcours dans le garage Web
 
 Ouvre l’illustration du circuit et active **Mini-carte** avec le bouton en forme de plan plié. Les flèches indiquent le sens de la course. Les portes portent leurs numéros et leurs couleurs de piste. Le damier marque l’arrivée. En Duel express, le plan s’arrête à la porte 1. Le zoom et les flèches de navigation restent disponibles. Seul **Choisir** modifie le départ, et les itinéraires de coupe restent fixes.
