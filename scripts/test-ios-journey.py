@@ -440,13 +440,22 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         self.assertEqual(len(self.attempts), 1)
         self.assertFalse(any("create" in command for command in self.commands))
 
-    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self):
-        self.play()
+    def assert_replay_reuses_build(self):
         self.assertEqual(len(self.attempts), 2)
-        for args, device in zip(self.attempts, (UDID, FRESH)):
+        expected = [(UDID, "test", ".build"), (FRESH, "test-without-building", ".build/replay")]
+        for args, (device, action, folder) in zip(self.attempts, expected):
+            self.assertEqual(args[-1], action)
+            self.assertEqual(args[args.index("-scheme") + 1], "TurboMiette")
+            self.assertEqual(args[args.index("-configuration") + 1], "Debug")
+            self.assertEqual(args[args.index("-derivedDataPath") + 1], ".build/ui")
+            self.assertEqual(args[args.index("-resultBundlePath") + 1], f"{folder}/modes.xcresult")
             self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", args)
             self.assertIn(f"platform=iOS Simulator,id={device}", args)
-            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", args)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", args)
+
+    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self):
+        self.play()
+        self.assert_replay_reuses_build()
         self.assertIn(["xcrun", "simctl", "create", "Turbo Miette XPC", MODEL,
                        "com.apple.CoreSimulator.SimRuntime.iOS-27-2"], self.commands)
         self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
@@ -480,10 +489,7 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
     def test_stall_before_discovery_replays_the_whole_season(self):
         self.runner_stall()
         self.play()
-        self.assertEqual(len(self.attempts), 2)
-        for command, device in zip(self.attempts, [UDID, FRESH]):
-            self.assertIn(f"platform=iOS Simulator,id={device}", command)
-            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
+        self.assert_replay_reuses_build()
         root = check["PROOF"]
         self.assertTrue((root / "initial" / "diagnostic.json").exists())
         self.assertFalse((root / "initial" / "scene.png").exists())
@@ -546,8 +552,15 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
     def test_driver_loss_during_camera_resume_snapshot(self):
         self.test, self.log = CAMERAS, SNAPSHOT_LOG
         self.play()
-        self.assertEqual(len(self.attempts), 2)
-        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+        self.assert_replay_reuses_build()
+
+    def test_replay_xcode_error_is_fatal_without_rebuilding(self):
+        self.test, self.log = CAMERAS, SNAPSHOT_LOG
+        self.statuses = [65, 66]
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assert_replay_reuses_build()
+        self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
 
     @patch("time.time", return_value=TEST_START.timestamp())
     def test_metal_loss_during_camera_hittability_lookup(self, _):

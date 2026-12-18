@@ -404,13 +404,17 @@ def journey(udid, build, retry=False):
     build.mkdir(parents=True, exist_ok=True)
     PROOF.mkdir(parents=True, exist_ok=True)
     started = time.time()
+    # Both approved interruptions occur after the UI test runner launched,
+    # even if discovery stalled. Reuse this job's Debug products on the new
+    # simulator of the same runtime. Xcode must fail if a product is missing.
+    action = "test-without-building" if retry else "test"
     command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
                "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
                "-derivedDataPath", ".build/ui", "-resultBundlePath", str(bundle),
                "-jobs", "2", "-parallel-testing-enabled", "NO",
                "-maximum-concurrent-test-simulator-destinations", "1",
                f"-only-testing:TurboMietteUITests/TurboMietteUITests/{test}",
-               "CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", "test"]
+               "CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", action]
     progress = JourneyProgress(test, retry)
     progress.note("Lancement de xcodebuild")
     status = run_xcode(command, log, progress)
