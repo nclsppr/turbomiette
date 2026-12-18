@@ -114,7 +114,13 @@ export function mapTour(panel,zoom,button,toy,calm) {
     const ring=index===3 ? '<rect x="'+(x-22)+'" y="'+(y-18)+'" width="44" height="37" rx="6"/>' :
       '<circle cx="'+x+'" cy="'+y+'" r="22"/>';
     const dots=crumbs.map(([a,b])=>'<circle cx="'+a+'" cy="'+b+'" r="1.8"/>');
-    guide.innerHTML='<g>'+dots.join('')+'</g>'+ring;
+    // The printed pin is centred on the arch. A car may cross off-centre.
+    // Change the enamel only when a new leg starts, never on each frame.
+    const passed=legs.slice(0,index).map(({target:[a,b]})=>
+      '<g class="map-passed" transform="translate('+a+' '+b+')">'+
+      '<circle r="18"/><path d="M-8 0L-3 6L9 -7"/></g>');
+    guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+passed.join('')+
+      '<g class="map-rim">'+ring+'</g>'+ring;
     reading.textContent=target(index);
     if (!toy.isConnected) zoom.append(guide,toy);
   }
