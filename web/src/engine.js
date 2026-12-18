@@ -39,6 +39,10 @@ export async function createEngine(source) {
     return decoder.decode(new Uint8Array(api.memory.buffer, pointer, api.tm_json_length()));
   }
   const catalog = JSON.parse(readJSON(api.tm_catalog()));
+  // The three special layouts change the route, never the room's floor.
+  for (const stage of catalog.season?.stages ?? []) {
+    stage.mapSurfaces=catalog.tracks.find(track=>track.id===stage.trackID)?.mapSurfaces;
+  }
   const modes = catalog.modes;
   const drivers = new Map(catalog.drivers.map(driver => [driver.id, driver]));
   const stages = new Map((catalog.season?.stages ?? []).map(stage=>[stage.id,{

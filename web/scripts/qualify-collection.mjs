@@ -251,6 +251,12 @@ try {
       const id=ids[(start+i)%ids.length];
       const source=await decodedSource(zoom.locator('img'));
       assert.equal(source,routePreview(layouts.find(c=>c.id===id)),id+' route');
+      const hints={
+        breakfast:' · La confiture te ralentit · Café, ça glisse',
+        'garage-workshop':' · Huile, ça glisse',
+        'christmas-garden':' · Glace, ça glisse','etoile-polaire':' · Glace, ça glisse'
+      };
+      assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]+(hints[id]??''));
       assert.equal(await view.getAttribute('aria-pressed'),'true');
       assert.equal(await selected.getAttribute('data-course'),ids[start]);
       await page.keyboard.press('ArrowRight');

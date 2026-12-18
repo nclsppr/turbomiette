@@ -1804,6 +1804,12 @@ Le [dessin du plan](../web/src/route-preview.js) utilise les points du moteur et
 
 Les [contrôles des cartes](../web/scripts/test-minimap.mjs) distinguent neuf boucles et le tronçon du Sprint. Les essais du [garage](../web/scripts/qualify-collection.mjs) parcourent les plans au clavier. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) coupe le chargement de l’image d’Étoile polaire et vérifie que la spéciale conserve son propre parcours dans la Coupe des flocons.
 
+### Repérer les matières avant le départ
+
+Dans **Mini-carte**, la fraise, la tasse, la tartine, la goutte d’huile et le patin indiquent où les retrouver sur la piste. Les deux règles, le tapis étoilé, la planche, la nappe à carreaux et la racine servent de repères. Les indications de glisse ou de ralentissement sont reprises dans la description accessible du plan, y compris si l’illustration manque. Le Duel express montre uniquement la première règle et la tartine.
+
+Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimensions et rotations des surfaces du moteur une fois au chargement. Le [dessin](../web/src/route-surfaces.js) reprend les mêmes sols pour les spéciales et les projette sur leur propre tracé. Il ne crée aucun objet dans la scène de course. Un ancien moteur sans ces données conserve le plan simple.
+
 ## Du choix de la coupe à la grille
 
 Dans **Modes de jeu → Coupes**, les trois vignettes de la Coupe des flocons portent chacune un écusson bleu avec le tracé de la spéciale. Il reprend la ligne de la mini-carte pour distinguer les courses dans les mêmes décors que la Coupe en promenade. Si une image manque, le plan complet remplace la photo et son écusson.
@@ -1907,6 +1913,8 @@ Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/fini
 Dans Pelle Position et Seau express, la roue encore sur le sable projette les grains depuis le sol même si la caisse monte sur la planche. Le [test de contact](../web/scripts/test-contact.mjs) isole un essieu à cheval sur le bois et le sable avec Lola. Au premier rebond, le centre du grain retrouve une hauteur de 0,012 unité de scène. Avant correction, la même pose à 60 Hz donnait 0,147.
 
 Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planche et de la racine de Miettes en sous-bois et du Grand détour. Comme pour les rampes de la chambre, il calcule la hauteur de départ et la montée éventuelle au lancement du copeau. Le test compare le bas des particules aux triangles des décors à 60 et 120 Hz, en qualité normale et allégée. Les textures, le nombre maximal de particules et les règles de conduite restent inchangés.
+
+Sur les deux parcours en forêt, le test reproduit aussi une réception à cheval sur chacun des flancs de la racine, dans les deux sens et les deux qualités de rendu. La roue sur la terre projette les feuilles au ras du sol pendant que celle sur le bois lance ses copeaux depuis la pente.
 
 ## Deux équipages dans le garage Web
 

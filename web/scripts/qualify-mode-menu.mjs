@@ -32,10 +32,12 @@ async function checkMissingPoster(page,url,catalog) {
   await page.click('#enlarge-circuit');
   const toggle=page.getByRole('button',{name:'Minimap',exact:true});
   await checkPlan('.map-zoom img');
+  assert.match(await page.getAttribute('.map-zoom','aria-description'),/ · Slippery ice$/);
   assert.ok(await toggle.isDisabled());
   assert.equal(await toggle.getAttribute('aria-pressed'),'true');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.doesNotMatch(await page.getAttribute('.map-zoom','aria-description'),/Slippery ice/);
   assert.ok(await toggle.isEnabled());
   assert.ok((await page.getAttribute('.map-zoom img','src')).includes(catalog.season.stages[1].id+'.webp'));
   await page.keyboard.press('Escape');

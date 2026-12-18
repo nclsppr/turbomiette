@@ -134,6 +134,13 @@ private struct BrowserArtwork {
 }
 
 private struct BrowserTrack: Encodable {
+    // Garage maps only. Special stages reuse these same surfaces.
+    struct MapSurface: Encodable {
+        let kind: String
+        let center, size: TMVector
+        let rotation: Double
+    }
+    let mapSurfaces: [MapSurface]
     let props: [BrowserProp]
     let id, name, subtitle: String
     let size, finish: TMVector
@@ -146,6 +153,9 @@ private struct BrowserTrack: Encodable {
     init(_ track: BreakfastTrack) {
         id = track.id; name = track.name; subtitle = track.subtitle
         size = track.size; finish = track.finishLine.center; laps = track.lapsToFinish
+        mapSurfaces = track.hazards.map {
+            MapSurface(kind: $0.kind.rawValue, center: $0.center, size: $0.size, rotation: $0.rotation)
+        }
         props = track.obstacles.map { BrowserProp($0, on: track) }
         gateGeometry = (track.checkpoints + [track.finishLine]).map { SeasonGate($0, track: track) }
         route = track.route; checkpoints = track.checkpoints.map(\.center)

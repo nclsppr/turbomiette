@@ -2,7 +2,8 @@ import {supportsDuel} from './engine.js';
 import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
-import {makeGateCue, makeCockpitGuide, pauseGuidance} from './gate-cue.js';
+import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
+import {mapSurfaces} from './route-surfaces.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
@@ -180,11 +181,20 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     view.disabled=false;
     view.setAttribute('aria-pressed',String(showPlan));
     zoom.setAttribute('aria-pressed','false');
-    map.alt=tr(courseDescription(course));
-    zoom.setAttribute('aria-description',map.alt);
+    function describe(plan) {
+      const details=[tr(courseDescription(course))];
+      if (plan) for (const {kind} of mapSurfaces(course)) {
+        const hint=surfaceHint(kind);
+        if (hint) details.push(tr(hint.detail));
+      }
+      map.alt=details.join(' · ');
+      zoom.setAttribute('aria-description',map.alt);
+    }
+    describe(showPlan);
     showCourseImage(map,course,{
       plan:showPlan,source,
       onFallback:()=>{
+        describe(true);
         view.setAttribute('aria-pressed','true');
         view.disabled=true;
       }
