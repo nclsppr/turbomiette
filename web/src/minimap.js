@@ -6,13 +6,21 @@ import {drawGround} from './minimap-ground.js';
 // canvas height so the active outline stays inside the 22-unit margin.
 const ink='#091443', paper='#f5f8ff', yellow='#ffe43b', mint='#b8ed27', cyan='#00dcec';
 
-function badge(ctx, x, y, number, active, passed) {
+function badge(ctx, x, y, number, active, passed, returning=false) {
   ctx.beginPath();
   if (number) ctx.arc(x,y,11,0,Math.PI*2);
   else ctx.rect(x-10,y-7.5,20,15);
   if (active) {
     ctx.strokeStyle=ink;ctx.lineWidth=15;ctx.stroke();
+    // A broken halo means the driver must return to the entry side.
+    // Close it again when the same gate can be crossed head-on.
+    if (returning) {
+      ctx.save();
+      ctx.lineCap='butt';
+      ctx.setLineDash([11*Math.PI/4,11*Math.PI/4]);
+    }
     ctx.strokeStyle=yellow;ctx.lineWidth=10;ctx.stroke();
+    if (returning) ctx.restore();
   }
   ctx.strokeStyle=ink;ctx.lineWidth=4;ctx.stroke();
   // Keep the yellow route ring outside the dark edge of the enamel disc.
@@ -35,9 +43,19 @@ function chevron(ctx, leg, gates, active) {
   // The finish halo reaches 20 units. Leave 14 for the outlined notch
   // and one clear. Keep the original midpoint wherever it fits.
   let best=35*35, mark, tight, scale=1;
-  function consider(a,b,t) {
+  function consider(a,b,t,offset=0) {
     const dx=b[0]-a[0], dy=b[1]-a[1];
-    const cx=a[0]+t*dx, cy=a[1]+t*dy;
+    let cx=a[0]+t*dx, cy=a[1]+t*dy;
+    if (offset) {
+      // Slide perpendicular to this straight, keeping the same heading.
+      const k=offset/Math.hypot(dx,dy);
+      cx-=dy*k; cy+=dx*k;
+      // The outlined arrow fits a radius of 14. Reserve one clear unit
+      // even at the rounded corners of the smallest canvas (radius 29).
+      const cornerX=Math.max(29-cx,0,cx-(256-29));
+      const cornerY=Math.max(29-cy,0,cy-(176-29));
+      if (Math.hypot(cornerX,cornerY)>14) return;
+    }
     let gap=Infinity;
     for (const [gx,gy] of gates) gap=Math.min(gap,(cx-gx)**2+(cy-gy)**2);
     if (gap>=best) {
@@ -66,14 +84,21 @@ function chevron(ctx, leg, gates, active) {
     const a=leg[i-1], b=leg[i];
     if (Math.hypot(b[0]-a[0],b[1]-a[1])>=12) consider(a,b,.5);
   }
-  if (!mark) {
+  function scan(offset) {
     // Try the shoulders of each straight on the handful of crowded legs.
     // The tip and tail extend four units. Keep both inside the segment.
     for (let i=1;i<leg.length;i++) {
       const a=leg[i-1], b=leg[i], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if (length<12) continue;
-      for (let d=5;d<=length-5;d++) consider(a,b,d/length);
+      for (let d=5;d<=length-5;d++) consider(a,b,d/length,offset);
     }
+  }
+  if (!mark) scan(0);
+  // A pair of close badges can cover the entire bend. Only then place
+  // the arrow alongside the ribbon (6 units of border + 14 for the mark).
+  if (!mark && !tight) {
+    scan(20);
+    scan(-20);
   }
   mark ??= tight;
   if (!mark) return;
@@ -135,7 +160,7 @@ export function makeMinimap(canvas, catalog) {
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
-  let cachedCourse, cachedFree, cachedTarget, cachedDirection, cachedStep, point, scale, gates, rivalArea;
+  let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, point, scale, gates, rivalArea;
   return (state, visible) => {
     const circuit=state.seasonTrack ?? tracks.get(state.track);
     const hidden=!visible || !circuit?.route?.length;
@@ -146,7 +171,9 @@ export function makeMinimap(canvas, catalog) {
     // Core resets the checkpoint count on crossing the finish, including the
     // final lap. Don't send a finished driver back to the first gate.
     const next=player.finished ? count+1 : player.eliminated ? -1 : state.nextGate ? state.nextGate-1 : count;
-    const step=gateStep(player), direction=!free && !player.missedCheckpoint && step==='route';
+    const step=gateStep(player);
+    const guided=!free && !player.missedCheckpoint && step==='route';
+    const cue=guided ? 'route' : step==='return' ? 'return' : null;
     const layoutChanged=circuit!==cachedCourse || free!==cachedFree;
     const changed=layoutChanged || next!==cachedTarget;
     if (changed || step!==cachedStep) {
@@ -178,8 +205,8 @@ export function makeMinimap(canvas, catalog) {
       const [x,y]=gates[count];
       rivalArea.rect(x-11,y-8.5,22,17);
     }
-    if (changed || direction!==cachedDirection) {
-      cachedTarget=next; cachedDirection=direction;
+    if (changed || cue!==cachedCue) {
+      cachedTarget=next; cachedCue=cue;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
       drawGround(bg,circuit,point,scale);
@@ -197,11 +224,11 @@ export function makeMinimap(canvas, catalog) {
           leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
           bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
           bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
-          if (direction) chevron(bg,leg,gates,next);
+          if (guided) chevron(bg,leg,gates,next);
         }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
-      for (let i=0;i<count;i++) badge(bg,...gates[i],i+1,next===i,i<next);
+      for (let i=0;i<count;i++) badge(bg,...gates[i],i+1,next===i,i<next,cue==='return');
       badge(bg,...gates[count],0,next===count,false);
     }
     ctx.clearRect(0,0,size,canvas.height);ctx.drawImage(backdrop,0,0);

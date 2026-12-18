@@ -108,9 +108,13 @@ function surface() {
     rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];this.badges.push(this.shape.slice(1));},
     fillRect(...box){this.checks++;this.blocks.push(box);},
     fillText(text){this.numbers.push(text);},
+    setLineDash(dash){this.dash=dash;},
     stroke(){
       if (this.strokeStyle!=='#ffe43b') return;
-      if (this.shape) this.halos.push(this.shape);
+      if (this.shape) {
+        this.halos.push(this.shape);
+        this.haloDash=this.dash;
+      }
       else if (this.lineWidth===5) this.chevron=this.points;
       else { assert.equal(this.lineWidth,8); this.leg=this.points; }
     },
@@ -124,7 +128,9 @@ function surface() {
     },
     translate(x,y){this.lastCenter=[x,y];},
     rotate(a){assert.ok(!this.cut);this.lastRotation=a;},
-    drawImage(){},stack:[],save(){this.stack.push(this.cut);},restore(){this.cut=this.stack.pop();},
+    drawImage(){},stack:[],
+    save(){this.stack.push([this.cut,this.dash]);},
+    restore(){[this.cut,this.dash]=this.stack.pop();},
     clip(path,rule){assert.equal(rule,'evenodd');this.cut=path;this.latest=path;}
   };
 }
@@ -157,6 +163,8 @@ function checkSigns(count) {
   }
 }
 
+// Only three bends require a side marker. The other 33 stay on the line.
+const sideMarks=new Map([['breakfast:3',20],['unicorn-bedroom:1',-20],['garage-workshop:3',-20]]);
 const visible=new Set();
 function checkDirection(course,index) {
   const [left,tip,right]=bg.chevron;
@@ -165,11 +173,18 @@ function checkDirection(course,index) {
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   near(dist(left,right),16);
   near(dist(back,tip),8);
+  // Recover the foot of the perpendicular from the drawn arrow, then
+  // check it against the original segment and the real forward tangent.
+  const side=sideMarks.get(course+':'+index) ?? 0;
+  const foot=[center[0]+side*(tip[1]-back[1])/8,center[1]-side*(tip[0]-back[0])/8];
+  const [x,y]=center;
+  assert.ok(Math.hypot(Math.max(0,Math.abs(x-128)-99),Math.max(0,Math.abs(y-88)-59))<=14);
+  for (const sign of bg.signs) assert.ok(dist(center,sign)>28,course+' clear of surface signs');
   const j=bg.leg.findIndex((b,i,leg)=>i &&
-    Math.abs(dist(leg[i-1],center)+dist(center,b)-dist(leg[i-1],b))<1e-6);
-  assert.ok(j>0,course+' notch must be on the highlighted route');
+    Math.abs(dist(leg[i-1],foot)+dist(foot,b)-dist(leg[i-1],b))<1e-6);
+  assert.ok(j>0,course+' notch must follow the highlighted route');
   const a=bg.leg[j-1], b=bg.leg[j];
-  assert.ok(Math.min(dist(a,center),dist(b,center))>=5-1e-6,'clear of bends');
+  assert.ok(Math.min(dist(a,foot),dist(b,foot))>=5-1e-6,'clear of bends');
   for(const axis of [0,1]) near(tip[axis]-back[axis],8*(b[axis]-a[axis])/dist(a,b));
   for (const [i,gate] of bg.badges.entries()) {
     const radius=(i===3?12.5:11)+(i===index?7.5:2);
@@ -256,8 +271,13 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     checkPoint(canvas.lastCenter,car);
   }
   stage({missedCheckpoint:true,returningToGate:true},'Porte 1 · Reviens');
-  const back=bg.paints;
+  assert.deepEqual(bg.haloDash,[11*Math.PI/4,11*Math.PI/4]);
+  assert.equal(bg.dash,undefined,'dashes must not bleed into the number or the next gate');
+  const returning=bg.paints;
   stage({missedCheckpoint:true},'Porte 1 · Traverse');
+  assert.equal(bg.paints,returning+1,'close the halo on the same gate');
+  assert.equal(bg.haloDash,undefined);
+  const back=bg.paints;
   stage({missedCheckpoint:true,falling:true,rescueMark:{}},'Chute !');
   assert.equal(canvas.lastRotation,null);
   assert.deepEqual(canvas.discs,[[0,0,13]]);
@@ -306,15 +326,14 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     draw(state,true);
     assert.equal(canvas.labels,labels,'stable accessible label');
     assert.equal(bg.paints,paints,'cache while the same gate remains active');
-    if(bg.chevron) {
-      checkDirection(course.id,player.gates);
-      const original=bg.chevron;
-      for(const change of [{missedCheckpoint:true},{falling:true},{recovery:1},{eliminated:true}]) {
-        draw({...state,racers:[{...player,...change}]},true);
-        assert.equal(bg.chevron,null);
-        draw(state,true);
-        assert.deepEqual(bg.chevron,original);
-      }
+    assert.ok(bg.chevron,course.id+' to '+state.nextGate);
+    checkDirection(course.id,player.gates);
+    const originalMark=bg.chevron;
+    for(const change of [{missedCheckpoint:true},{falling:true},{recovery:1},{eliminated:true}]) {
+      draw({...state,racers:[{...player,...change}]},true);
+      assert.equal(bg.chevron,null);
+      draw(state,true);
+      assert.deepEqual(bg.chevron,originalMark);
     }
   }
   assert.deepEqual(seen,[...Array(initial.laps).fill([1,2,3,0]).flat(),'done'],course.id);
@@ -331,11 +350,17 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.deepEqual(bg.numbers,['1','2','3']);
     assert.equal(bg.halos.length,1);
     assert.equal(bg.checks,6);
+    for (const returningToGate of [true,false]) {
+      draw({...free,racers:[{...free.racers[0],missedCheckpoint:true,returningToGate}]},true);
+      assert.equal(!!bg.haloDash,returningToGate);
+      assert.deepEqual(bg.route,[]);
+      assert.equal(bg.chevron,null);
+    }
   }
 }
 const noSpace=[...engine.catalog.tracks,...engine.catalog.season.stages].flatMap(course=>
   [0,1,2,3].map(i=>course.id+':'+i).filter(key=>!visible.has(key)));
-assert.deepEqual(noSpace,['breakfast:3','unicorn-bedroom:1','garage-workshop:3']);
+assert.deepEqual(noSpace,[]);
 // Steer off the rulers for a tenth of a second. The 3D mark disappears before the
 // fall ends, then returns on the supported surface with unchanged progress.
 for (const reduced of [false,true]) {

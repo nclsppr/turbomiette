@@ -74,6 +74,24 @@ try {
             throw Error('Obscured route on '+course.id+' to '+nextGate+' at pixel '+i/4);
         }
         if (ground<100) throw Error('Missing terrain on '+course.id+' to '+nextGate);
+
+        // Isolate the chevron by switching to the recovery state with
+        // the driver marker covered by the same corner mask in both
+        // frames. A missed gate also needs a distinct return halo.
+        const cue=extra=>{
+          drawMap({...state,racers:[{...player,nextGate,...extra}]},true);
+          ctx.clearRect(map.width-40,0,40,40);
+          return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+        };
+        const differences=(a,b)=>a.reduce((n,p,i)=>n+(p!==b[i]),0);
+        const normal=cue({}), fall=cue({falling:true});
+        if (differences(normal,fall)<100) throw Error('Missing chevron on '+course.id+' to '+nextGate);
+        if (nextGate) {
+          const crossing=cue({missedCheckpoint:true});
+          const returning=cue({missedCheckpoint:true,returningToGate:true});
+          if (differences(crossing,returning)<100 || differences(crossing,cue({missedCheckpoint:true})))
+            throw Error('Missing or stale return halo on '+course.id+' to '+nextGate);
+        }
       }
       const base=snapshot([player]);
       const changed=racers=>snapshot(racers).some((pixel,i)=>pixel!==base[i]);
