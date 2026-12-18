@@ -317,6 +317,21 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   font-weight: 750;
 }
 .podium-prize::before { content: attr(data-place); }
+/* The stamped number keeps the same footprint as the missing medal. */
+[data-medal] .podium-prize[data-place] {
+  width:min(100%,35px); aspect-ratio:1; border-radius:50%; border:2px solid currentColor;
+  font:italic 800 clamp(20px,1.3rem,26px)/1 var(--display); color:var(--ink);
+  background:linear-gradient(140deg,#fff9 25%,transparent 26% 65%,#0002 66%),var(--metal);
+  box-shadow:inset 0 0 0 2px #fff9,inset 0 0 0 3px #13193655,0 2px #13193640;
+}
+[data-medal$="-gold"] .podium-prize[data-place] {
+  --metal:#ffcf37; width:min(100%,58px); font-size:clamp(27px,1.8rem,34px);
+}
+[data-medal="silver"] .podium-prize { --metal:#becfea; }
+[data-medal="bronze"] .podium-prize { --metal:#ed995f; }
+@media (forced-colors:active) {
+  [data-medal] .podium-prize[data-place] { color:CanvasText; background:Canvas; box-shadow:none; }
+}
 .podium-prize img { display: block; width: 35px; height: 35px; object-fit: contain; }
 [data-medal$="-gold"] .podium-prize img { width: 58px; height: 58px; }
 .podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }

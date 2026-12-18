@@ -10,7 +10,7 @@ const rooms=new Map([
 const ink='#091443';
 const round=value=>Math.round(value*10)/10;
 
-export function routePreview(course) {
+function projectRoute(course) {
   const {sprintLeg,gateGeometry}=course ?? {};
   const sprint=sprintLeg!==undefined;
   const route=sprint ? sprintLeg : course?.route;
@@ -27,6 +27,18 @@ export function routePreview(course) {
   if (!(w>0 && h>0 && scale>0 && Number.isFinite(scale))) return null;
   const project=p=>[round(160+(p.x-west-w/2)*scale),round(100-(p.y-south-h/2)*scale)];
   const points=route.map(project), pins=gates.map(project);
+  return {points,pins,sprint,path:`M${points.join(' ')}${sprint ? '' : 'Z'}`};
+}
+
+// Use exactly the garage map's line on the small cup stamps.
+export function routeOutline(course) {
+  return projectRoute(course)?.path ?? null;
+}
+
+export function routePreview(course) {
+  const plan=projectRoute(course);
+  if (!plan) return null;
+  const {points,pins,sprint,path}=plan;
   const [light,shade]=rooms.get(course.trackID ?? course.id) ?? ['#94d2ff','#3b54b1'];
 
   // Aim along real straights, leaving space for the pins and previous arrows.
@@ -69,7 +81,7 @@ export function routePreview(course) {
       <linearGradient id="floor" x2=".45" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${shade}"/></linearGradient>
       <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1.5" fill="white"/></pattern>
       <pattern id="flag" y="-12" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="white"/><path d="M0 0h8v8H0zM8 8h8v8H8z"/></pattern>
-      <path id="lap" d="M${points.join(' ')}${sprint ? '' : 'Z'}" fill="none"/>
+      <path id="lap" d="${path}" fill="none"/>
       <path id="arrow" d="M-5 -9L5 0L-5 9" stroke="${ink}" stroke-width="7" fill="none"/>
     </defs>
     <rect width="320" height="200" fill="url(#floor)"/><rect width="320" height="200" fill="url(#dots)" opacity=".3"/>

@@ -49,9 +49,107 @@ function renderRatings(container,driver) {
   }
 }
 
-function showCrew(image,driver) {
+function monogram(ctx,driver) {
+  const letters=driver.id==='malia' ? 'MP' : driver.name.split(' ').map(word=>word[0]).join('');
+  ctx.fillStyle='#092166';
+  ctx.fillRect(0,0,256,256);
+  ctx.textAlign='center';
+  ctx.font='italic 900 124px sans-serif';
+  ctx.fillStyle=driver.color;
+  ctx.fillText(letters,125,169);
+  ctx.fillStyle='white';
+  ctx.fillText(letters,125,160);
+}
+
+// The crew illustration and the 3D model can fail independently. Compose
+// a small card from the garage portrait and the replay car only on error.
+function crewCard(driver,portrait,kit,color,seat) {
+  const card=paintCanvas(20);
+  const ctx=card.getContext('2d');
+  if (!ctx) return portrait?.src;
+  const rim=seat ? duelColours[seat-1] : '#fff';
+  const sky=ctx.createLinearGradient(0,0,450,480);
+  sky.addColorStop(0,'#305ee8');
+  sky.addColorStop(1,'#071844');
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,640,480);
+  ctx.save();
+  ctx.rotate(-.22);
+  ctx.fillStyle='#ffffff19';
+  for (let i=0;i<3;i++) ctx.fillRect(8,324+i*30,640,15);
+  for (let i=0;i<7;i++) for (let j=0;j<3;j++) {
+    if ((i+j)%2===0) ctx.fillRect(360+i*32,182+j*32,32,32);
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(186,192,150,0,Math.PI*2);
+  ctx.fillStyle='#092166';
+  ctx.fill();
+  ctx.strokeStyle=rim;
+  ctx.lineWidth=13;
+  ctx.stroke();
+  ctx.clip();
+  if (portrait?.naturalWidth) ctx.drawImage(portrait,36,42,300,300);
+  else {
+    ctx.translate(58,64);
+    monogram(ctx,driver);
+  }
+  ctx.restore();
+
+  // Draw the shadow once under the complete car, not under each accessory.
+  const toy=paintCanvas(12);
+  if (enamelCar(toy,driver,kit,color,seat)) {
+    ctx.translate(438,322);
+    ctx.rotate(-.18);
+    ctx.shadowColor='#02092caa';
+    ctx.shadowBlur=12;
+    ctx.shadowOffsetY=10;
+    ctx.drawImage(toy,-toy.width/2,-toy.height/2);
+  }
+  return card.toDataURL();
+}
+
+const previews=new WeakMap();
+function showCrew(image,driver,kit='classic',color,seat) {
+  const previous=previews.get(image);
+  const sameDriver=previous?.driver===driver;
+  if (sameDriver && previous.kit===kit && previous.color===color && previous.seat===seat) return;
+  const preview={driver,kit,color,seat};
+  previews.set(image,preview);
   image.alt=crewDescription(driver);
-  image.src=crewArtwork(driver.id);
+  async function fallback() {
+    image.onerror=null;
+    preview.missing=true;
+    const portrait=byId('drivers').querySelector('[data-id="'+driver.id+'"] img');
+    if (portrait && !portrait.complete) await portrait.decode().catch(()=>{});
+    // The player may have changed driver or profile during decode.
+    if (previews.get(image)!==preview) return;
+    const card=crewCard(driver,portrait,kit,color,seat);
+    if (card) image.src=card;
+  }
+  if (sameDriver && previous.missing) return void fallback();
+  image.onerror=()=>{
+    if (image.complete && !image.naturalWidth) void fallback();
+  };
+  if (!sameDriver) image.src=crewArtwork(driver.id);
+}
+
+// Retry only on a deliberate selection. Keep the card visible until the
+// poster is ready, and discard it if the player changed seats or drivers.
+export async function retryCrew(image) {
+  const preview=previews.get(image);
+  if (!preview?.missing || preview.retrying) return;
+  preview.retrying=true;
+  const poster=new Image();
+  poster.src=crewArtwork(preview.driver.id);
+  try {
+    await poster.decode();
+    if (previews.get(image)!==preview) return;
+    previews.set(image,{...preview,missing:false,retrying:false});
+    image.src=poster.src;
+  } catch { preview.retrying=false; }
 }
 
 export function driverPortrait(driver, select, full=false) {
@@ -64,6 +162,15 @@ export function driverPortrait(driver, select, full=false) {
   pick.setAttribute('aria-description',pick.dataset.details);
   pick.title=crewDescription(driver);
   const portrait=element('img');
+  portrait.onerror=()=>{
+    portrait.onerror=null;
+    const canvas=element('canvas');
+    canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d');
+    if (!ctx) return;
+    monogram(ctx,driver);
+    portrait.src=canvas.toDataURL();
+  };
   portrait.src='./art/'+driver.id+'.webp';
   portrait.alt='';
   pick.append(portrait);
@@ -105,7 +212,6 @@ function describePreview(driver,seat) {
 }
 
 export function previewDriver(driver,seat=1) {
-  showCrew(byId(seat===2?'second-image':'vehicle-image'),driver);
   describePreview(driver,seat);
   if (seat===2) {
     byId('second-vehicle-name').textContent=driver.vehicleName;
@@ -235,10 +341,12 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
 }
 
 // Keep the same selection and saved preference in the garage and in the gallery.
-export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) {
+export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,seat}) {
+  const {drivers}=catalog;
   const gallery=element('div',null,'crew-gallery');
   const stage=element('div',null,'crew-stage');
   const image=element('img',null,'crew-photo');
+  const finish=element('div',null,'crew-finish');
   image.width=1024;image.height=768;
   const caption=element('div',null,'crew-caption');
   caption.setAttribute('aria-live','polite');
@@ -310,7 +418,17 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   }
   function render(driver) {
     current=driver;
-    showCrew(image,driver);
+    const color=paints?.[driver.id];
+    showCrew(image,driver,kit,color,seat);
+    finish.replaceChildren();
+    // The poster keeps the original livery. Show the saved paint on the
+    // player's own miniature, including in a same-driver duel.
+    const paint=color && catalog.paints.find(item=>item.color===color);
+    if (paint) {
+      const car=paintCanvas(5);
+      if (enamelCar(car,driver,kit,color,seat)) finish.append(car);
+      finish.append(element('span',paint.name));
+    }
     const ratings=element('div',null,'crew-ratings');
     renderRatings(ratings,driver);
     caption.replaceChildren(element('strong',crewName(driver)),element('span',driver.vehicleName),ratings);
@@ -319,7 +437,11 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
     else stop();
   }
   for (const driver of drivers) {
-    row.append(driverPortrait(driver,()=>{ choose(driver.id); render(driver); },true));
+    row.append(driverPortrait(driver,()=>{
+      choose(driver.id);
+      if (driver===current) void retryCrew(image);
+      render(driver);
+    },true));
   }
   row.addEventListener('keydown',event=>{
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -334,7 +456,7 @@ export function crewGallery(drivers,selected,choose,showroom,kit,lineup,paints) 
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');
   // The keyboard and gamepad follow DOM order across the controls.
-  stage.append(image,left,status,right);
+  stage.append(image,finish,left,status,right);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
   return {gallery,stop,toggle,pollShoulders};
@@ -430,6 +552,14 @@ function paintCanvas(scale) {
   canvas.height=24*scale;
   canvas.setAttribute('aria-hidden','true');
   return canvas;
+}
+
+// Names and times are already announced by the podium or replay button.
+export function showRacePhoto(image,catalog,car,duel) {
+  const driver=catalog.drivers.find(d=>d.id===car.driverID);
+  const seat=duel && car.playerIndex!=null ? car.playerIndex+1 : null;
+  showCrew(image,driver,car.bodyKit,car.paint,seat);
+  image.alt='';
 }
 
 // A rematch can swap lanes, and a resumed race need not match the garage.
@@ -566,9 +696,10 @@ export function vehicleKits(catalog,showroom) {
     } catch { /* Missing or corrupt paint choices leave the factory finish. */ }
   }
   const paints=owner=>owner===2 ? [] : [finishes[owner],finishes[1-owner]];
-  function markPaint(driver,seat,profile) {
+  function markPaint(driver,seat,profile,kit,duel) {
     const preview=byId('crew-'+seat);
     const color=profile?.[driver.id];
+    showCrew(byId(seat===2?'second-image':'vehicle-image'),driver,kit,color,duel ? seat : null);
     if (color) {
       preview.dataset.paint=colors.find(item=>item.color===color).name;
       preview.title=preview.dataset.paint;
@@ -595,8 +726,8 @@ export function vehicleKits(catalog,showroom) {
   function update(owner,p,d,second) {
     const selected=chosen(owner,p);
     const [firstPaint,secondPaint]=paints(owner);
-    markPaint(d,1,firstPaint);
-    if (second) markPaint(second,2,secondPaint);
+    markPaint(d,1,firstPaint,selected,!!second);
+    if (second) markPaint(second,2,secondPaint,'classic',true);
     const trigger=byId('workshop');
     trigger.dataset.kit=selected;
     byId('workshop-kit').textContent=selected==='classic'?'Atelier':lines.find(([id])=>id===selected)[1];
@@ -610,7 +741,7 @@ export function vehicleKits(catalog,showroom) {
       const title=element('h2','Atelier des bolides');title.id='workshop-title';
       heading.append(title,button('Fermer',()=>panel.close()));
       const hero=element('div',null,'kit-hero');
-      const picture=element('img'); showCrew(picture,d);
+      const picture=element('img'); showCrew(picture,d,selected,firstPaint?.[d.id],second ? 1 : null);
       const bio=element('div');
       bio.append(element('strong',crewName(d)),element('b',d.vehicleName),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
@@ -656,7 +787,7 @@ export function vehicleKits(catalog,showroom) {
           const go=button('',()=>{
             preview=paintShop(panel,showroom,colors,{
               driver,kit,profile,index,seat,
-              changed:()=>markPaint(driver,slot+1,profile),
+              changed:()=>markPaint(driver,slot+1,profile,kit,!!second),
               close:()=>{stopPreview();panel.close();}
             });
           });

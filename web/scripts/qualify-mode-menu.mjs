@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
-import {routePreview} from '../src/route-preview.js';
+import {routeOutline,routePreview} from '../src/route-preview.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
@@ -43,6 +43,8 @@ async function checkMissingPoster(page,url,catalog) {
   await page.click('#mode');
   await page.click('[data-mode=cups]');
   await checkPlan('[data-mode=season] .cup-itinerary img');
+  assert.equal(await page.locator('[data-mode=season] .cup-itinerary svg:visible').count(),2);
+  assert.ok(await page.locator('.cup-itinerary img[src^="data:"] + svg').isHidden());
   await page.click('[data-mode=season]');
   await page.unroute(missing);
 
@@ -61,6 +63,9 @@ async function checkMissingPoster(page,url,catalog) {
 async function checkDuelPaint(page,url,catalog) {
   url.searchParams.set('lang','fr');
   await page.route('**/models/cars/*.glb*',route=>route.abort());
+  const blocked='**/art/vehicles/malia.webp*';
+  await page.route(blocked,route=>route.abort());
+  await page.route('**/art/prune.webp*',route=>route.abort());
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.locator('#drivers [data-id=malia]').click();
@@ -82,6 +87,28 @@ async function checkDuelPaint(page,url,catalog) {
       return count>c.width*c.height*.02;
     },rgb),name+' on the miniature');
   }
+  async function checkCard(selector,name,seat) {
+    const image=page.locator(selector+'[src^="data:image/png"]');
+    const language=await page.locator('html').getAttribute('lang');
+    assert.equal(await image.getAttribute('alt'),tr('Malia Doux et Pampy',language)+' · La Bricabrac');
+    const rgb=colour(name);
+    assert.ok(await image.evaluate(async (img,{rgb,seat})=>{
+      await img.decode();
+      if (img.naturalWidth!==640 || img.naturalHeight!==480) return false;
+      const card=document.createElement('canvas');
+      card.width=640;card.height=480;
+      const ctx=card.getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pixels=ctx.getImageData(0,0,640,480).data;
+      let body=0,rim=0;
+      for(let i=0;i<pixels.length;i+=4) {
+        const code=pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2];
+        if (code===rgb) body++;
+        if (code===(seat===1 ? 0x62f5f2 : 0xffe43b)) rim++;
+      }
+      return body>1000 && rim>1000;
+    },{rgb,seat}),selector+' displays '+name+' for J'+seat);
+  }
   async function profile(index) {
     await page.click('#profile-button');
     await page.locator('.gp-tabs button').nth(index).click();
@@ -102,6 +129,30 @@ async function checkDuelPaint(page,url,catalog) {
     assert.ok((await page.getAttribute('#crew-'+(i+1),'aria-description')).includes('Pampy · La Bricabrac · '+name+' · '));
   }
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
+  await checkCard('#vehicle-image','Framboise',1);
+  await checkCard('#second-image','Menthe',2);
+  await page.click('#crew-2');
+  await page.click('.crew-toggle');
+  await page.locator('.crew-gallery').getByText('Vue 3D indisponible',{exact:true}).waitFor();
+  await checkCard('.crew-photo','Menthe',2);
+  // Recover the original art on an explicit re-selection, without a detour
+  // through a different driver or resetting either player's paint.
+  await page.unroute(blocked);
+  await page.click('.crew-gallery [data-id=malia]');
+  for (const target of ['.crew-photo','#second-image']) {
+    await page.locator(target+'[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
+  }
+  await checkCard('#vehicle-image','Framboise',1);
+  await page.click('.crew-gallery [data-id=prune]');
+  await page.locator('.crew-gallery [data-id=prune] img[src^="data:"]').evaluate(img=>img.decode());
+  await page.locator('.crew-photo').evaluate(img=>img.decode());
+  assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/prune.webp'));
+  await page.click('.crew-gallery [data-id=malia]');
+  await page.locator('.crew-photo').evaluate(img=>img.decode());
+  assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/malia.webp'));
+  assert.equal(await page.locator('.crew-finish').textContent(),'Menthe');
+  await checkBody(page.locator('.crew-finish canvas'),'Menthe');
+  await close();
   await page.setViewportSize({width:320,height:640});
   await open();
   assert.deepEqual(await actions.locator('small').allTextContents(),['Framboise','Menthe']);
@@ -112,6 +163,9 @@ async function checkDuelPaint(page,url,catalog) {
   await page.setViewportSize({width:844,height:390});
   await page.click('#language');
   await profile(1);
+  await checkCard('#vehicle-image','Menthe',1);
+  await page.click('#drivers [data-id=malia]');
+  await page.locator('#vehicle-image[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
   assert.match(await page.getAttribute('#crew-1','aria-description'),/Mint/);
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Raspberry/);
   await open();
@@ -219,6 +273,14 @@ export async function qualifyModeMenu(browser,site,catalog) {
       .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
   }
   async function itinerary(lang) {
+    const stamps=panel.locator('.cup-itinerary svg');
+    assert.deepEqual(await stamps.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+      catalog.season.stages.map(routeOutline));
+    assert.ok(await stamps.evaluateAll(items=>items.every(el=>{
+      const box=el.getBoundingClientRect(), photo=el.previousElementSibling.getBoundingClientRect();
+      return el.closest('[data-mode]').dataset.mode==='season' && box.width>=24 && box.height>=14 &&
+        box.top>photo.top && box.left>photo.left && box.bottom<=photo.bottom && box.right<=photo.right;
+    })),lang+' three special routes inside the artwork');
     for (const id of cups) {
       const stops=routes[id].map(key=>tr(names.get(key),lang));
       assert.equal(await card(id).getAttribute('aria-description'),

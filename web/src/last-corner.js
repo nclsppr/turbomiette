@@ -2,7 +2,7 @@ import {finishView, drawFinish} from './finish-art.js';
 import {driverFinish} from './race-finish.js';
 import {duelColours} from './duel-colours.js';
 import {tr} from './i18n.js';
-import {crewArtwork} from './studio.js';
+import {showRacePhoto} from './studio.js';
 import {markPadFocus} from './pad-menu.js';
 
 const hidden=car=>car.eliminated || car.falling || car.recovery>0;
@@ -35,15 +35,13 @@ export function finishRecorder() {
   return {reset,record,clip:i=>clips[i] ?? frames};
 }
 
-function seatButton(state,seat,language) {
+function seatButton(state,seat,language,catalog) {
   const car=state.racers[seat], finish=driverFinish(state,car,language);
   const button=document.createElement('button'), photo=new Image();
   button.type='button';
   button.style.setProperty('--seat',duelColours[seat]);
-  photo.alt='';
   photo.loading='lazy';
-  photo.onerror=()=>photo.remove();
-  photo.src=crewArtwork(car.driverID);
+  showRacePhoto(photo,catalog,car,true);
   const seatName=tr('Joueur '+(seat+1),language);
   const badge=document.createElement('b'), name=document.createElement('span'), time=document.createElement('strong');
   badge.textContent=tr('J'+(seat+1),language);
@@ -85,7 +83,7 @@ export function lastCorner() {
       viewer.className='gp-viewer';
       choices.className='gp-seats';
       for (const seat of seats) {
-        const button=seatButton(state,seat,language);
+        const button=seatButton(state,seat,language,catalog);
         button.onclick=()=>{
           if (seat===view.focus) return;
           const playing=timer!==undefined && !reduced();
