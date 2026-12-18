@@ -1,6 +1,7 @@
 // A voluntary, unranked comparison. The fragment is never sent with the HTTP request.
 // Neither player identity, replay, ticket nor a personal identifier enters the URL.
 import {shareGhost, receiveGhost, profileTransfer} from './sharing.js';
+import {ghostIcon} from './ghost-marker.js';
 import {rulesFor} from './online-records.js';
 export function parseChallenge(hash,catalog) {
   if (!hash.startsWith('#defi=') || hash.length>160) return null;
@@ -13,6 +14,7 @@ export function parseChallenge(hash,catalog) {
 export function localChallenges(catalog) {
   const byId=id=>document.getElementById(id);
   const el=(name,label)=>{const item=document.createElement(name);item.textContent=label;return item;};
+  byId('ghost-option').append(ghostIcon());
   const duel=parseChallenge(location.hash,catalog);
   let friend=null;
   function match({mode,driver,track,difficulty}) {
@@ -23,8 +25,9 @@ export function localChallenges(catalog) {
     return profileTransfer(book,catalog,refresh,validResume);
   }
   const formatted=ms=>(ms/1000).toFixed(3).replace('.',',')+' s';
-  const name=challenge=>catalog.drivers.find(d=>d.id===challenge.driver).name+' · '+
-    catalog.tracks.find(c=>c.id===challenge.track).name;
+  const driverName=challenge=>catalog.drivers.find(d=>d.id===challenge.driver).name;
+  const trackName=challenge=>catalog.tracks.find(c=>c.id===challenge.track).name;
+  const name=challenge=>driverName(challenge)+' · '+trackName(challenge);
   const week=Math.floor((Date.now()+3*86400000)/(7*86400000));
   const weekly={track:catalog.tracks[week%catalog.tracks.length].id,
     driver:catalog.drivers[(week+Math.floor(week/catalog.tracks.length))%catalog.drivers.length].id,difficulty:'picnic'};
@@ -58,7 +61,10 @@ export function localChallenges(catalog) {
     byId('mode-rule').hidden=active;
     if(active) byId('ghost-option').hidden=true;
     if(friend) {
-      const line=el('p','Fantôme ami · '+name(friend)+' · '+formatted(friend.ms));
+      const line=el('p',''), details=el('span','');
+      line.className='ghost-challenge';
+      details.append(el('strong','Fantôme ami · '+driverName(friend)),el('br',''),trackName(friend));
+      line.append(ghostIcon(),details,el('b',formatted(friend.ms)));
       const action=el('button',active?'Retirer le fantôme ami':'Préparer le défi');
       action.className='gp-button';action.type='button';
       action.onclick=()=>{

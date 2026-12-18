@@ -100,6 +100,25 @@ try {
         if (changed([player,car]) || !changed([car])) throw Error('Minimap priority on '+course.id);
       }
       if (!changed([player,{...driver,x:-10000,y:-10000}])) throw Error('Hidden rival on '+course.id);
+      if (!course.trackID) {
+        // The larger replay silhouette can overlap an arch. Its eyes
+        // and outline must never replace a digit or a finish square.
+        const trial={...start,racers:[player],phase:'racing',mode:'timeTrial',referenceTime:60};
+        const marks=[...course.route,...course.gateGeometry];
+        const xs=marks.map(p=>p.x), ys=marks.map(p=>p.y);
+        const scale=Math.min(212/(Math.max(...xs)-Math.min(...xs)),132/(Math.max(...ys)-Math.min(...ys)));
+        for (const [index,ghost] of course.gateGeometry.entries()) {
+          drawMap({...trial,ghostEnabled:true,ghost},true);
+          const pixels=new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+          const x=128+(ghost.x-(Math.min(...xs)+Math.max(...xs))/2)*scale;
+          const y=88-(ghost.y-(Math.min(...ys)+Math.max(...ys))/2)*scale;
+          for (let j=-7;j<=7;j++) for (let i=-9;i<=9;i++) {
+            if (index<course.checkpoints.length && i*i+j*j>100) continue;
+            const k=(Math.floor(y)+j)*map.width+Math.floor(x)+i;
+            if (pixels[k]!==base[k]) throw Error('Replay over gate '+index+' on '+course.id);
+          }
+        }
+      }
     }
     const settings = raceSettings();
     function toggle(name) {

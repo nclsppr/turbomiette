@@ -1828,6 +1828,14 @@ Le tapis étoilé, les deux bandes du pont, la nappe à carreaux et la racine pe
 
 Le [test de projection](../web/scripts/test-minimap.mjs) contrôle les positions, les marges des symboles et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels avec et sans ces repères sur les quatre tronçons de chacun des neuf parcours.
 
+### Le fantôme du contre-la-montre
+
+Dans le garage Web, un [petit fantôme bleu](../web/src/ghost-marker.js) accompagne **Fantôme du record**. Pour un défi reçu, le même dessin figure à côté du pilote et du circuit. Un cartouche garde le temps et son unité sur une ligne. Le défi affiche son propre fantôme même si le record personnel est masqué. Retirer le défi rend la main au réglage du joueur.
+
+En vue pilote, le fantôme suit la trajectoire enregistrée sur la mini-carte. Il s’efface près de la flèche du joueur, en l’absence de position et à l’arrivée. Les numéros des portes et le damier restent lisibles. La description accessible précise l’origine du fantôme sans répéter l’annonce de la porte. Le déplacement réutilise le fond du plan et les positions déjà calculées par le moteur.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) enregistre et rejoue un chrono sur chacun des six circuits. Dans Chromium, les contrôles vérifient les [portes et le damier](../web/scripts/qualify-race-effects.mjs) et le [défi reçu](../web/scripts/qualify-sharing.mjs) avec le record personnel masqué.
+
 ### Suivre son bolide sur le plan
 
 Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. Un liseré sombre détache cet anneau du décor. À chaque changement de tronçon, une coche remplace le numéro de la porte franchie, comme sur la mini-carte en course. Les numéros reviennent à la fin de l’aperçu. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.
