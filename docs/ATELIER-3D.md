@@ -2042,6 +2042,12 @@ Toutes les particules de contact partagent une géométrie. Sur la confiture, un
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare la position de chaque particule du joueur sur le café, la confiture et l’huile, seul puis avec un et cinq rivaux au turbo. Il vérifie aussi la forme des gouttes et l’âge des jets conservés après plusieurs tours de la réserve.
 
+## Les neuf manches dans le choix des coupes Web
+
+Après « Modes de jeu » puis « Coupes », chaque vignette numérotée porte le nom de la manche. On peut ainsi distinguer les trois spéciales des trois circuits en promenade au toucher, sans survol. Les noms viennent du catalogue, dans l’ordre des courses. Quand le texte agrandi manque de place, les noms passent à côté des images. La description accessible du bouton annonce déjà les trois noms et leur ordre.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les légendes françaises et anglaises, les plans de repli, les tracés des spéciales et la séparation entre le texte et les images. Le [test de chargement](../web/scripts/qualify-garage-loading.mjs) ouvre le choix avant que le catalogue soit disponible et vérifie les neuf légendes et le maintien du focus à son arrivée.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

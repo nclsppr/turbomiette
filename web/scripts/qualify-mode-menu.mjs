@@ -78,6 +78,7 @@ async function checkMissingPoster(page,url,catalog) {
   await page.click('#mode');
   await page.click('[data-mode=cups]');
   await checkPlan('[data-mode=season] .cup-itinerary img');
+  assert.equal(await page.locator('[data-mode=season] .cup-stop-name').last().innerText(),'North Star');
   assert.equal(await page.locator('[data-mode=season] .cup-itinerary svg:visible').count(),2);
   assert.ok(await page.locator('.cup-itinerary img[src^="data:"] + svg').isHidden());
   await page.click('[data-mode=season]');
@@ -390,7 +391,17 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.equal(await card(id).getAttribute('aria-description'),
         stops.map((name,i)=>(i+1)+'. '+name).join(', '));
       assert.deepEqual(await card(id).locator('.cup-itinerary > span').evaluateAll(rows=>
-        rows.map(row=>[row.dataset.order,row.title])),stops.map((name,i)=>[String(i+1),name]));
+        rows.map(row=>[row.dataset.order,row.title,row.querySelector('.cup-stop-name').innerText])),
+        stops.map((name,i)=>[String(i+1),name,name]));
+      assert.ok(await card(id).locator('.cup-itinerary').evaluate(strip=>{
+        if(strip.getAttribute('aria-hidden')!=='true')return false;
+        return [...strip.children].every(stop=>{
+          const label=stop.querySelector('.cup-stop-name'), box=label.getBoundingClientRect();
+          const photo=stop.querySelector('img').getBoundingClientRect();
+          return box.height>0 && label.scrollWidth<=label.clientWidth+1 &&
+            (box.top>=photo.bottom || box.left>=photo.right);
+        });
+      }),id+' captions are separate from the photos and already spoken by the button');
     }
   }
   async function ticket(id) {
@@ -545,6 +556,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await trigger.press('Enter');
     await page.keyboard.press('Enter');
     await rotateOnLastChoice('season');
+    await itinerary('fr');
     // Force a compact layout and its reversal in one frame, so the two
     // resize notifications can coalesce regardless of the CI frame rate.
     await page.keyboard.press('Home');
