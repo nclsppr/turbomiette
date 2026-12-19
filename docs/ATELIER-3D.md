@@ -2048,6 +2048,12 @@ Après « Modes de jeu » puis « Coupes », chaque vignette numérotée porte l
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les légendes françaises et anglaises, les plans de repli, les tracés des spéciales et la séparation entre le texte et les images. Le [test de chargement](../web/scripts/qualify-garage-loading.mjs) ouvre le choix avant que le catalogue soit disponible et vérifie les neuf légendes et le maintien du focus à son arrivée.
 
+## Les projections entre deux pas du moteur Web
+
+Pour doser les projections, chaque essieu conserve l’accélération de la dernière mise à jour de la course. Si deux images représentent le même instant, la force du jet reste stable pendant que les particules déjà lancées poursuivent leur vol. Un changement de caméra efface la mesure. Les pneus, les feux et les suspensions utilisent ainsi le même temps de course.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue le départ de Malia dans la cuisine. À 0,4 seconde de course, la troisième miette montait environ 7 % plus haut à 240 Hz simulés qu’à 120 Hz. Le test compare la hauteur de son arc à 120, 144 et 240 Hz, puis compte les grains lors d’un dérapage à accélération constante jusqu’à 360 Hz simulés. Ces essais ne mesurent pas la fréquence d’un écran physique.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

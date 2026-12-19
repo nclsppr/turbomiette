@@ -260,7 +260,7 @@ function wheelDust(scene,state,light,cars) {
   scene.add(mesh);
   const pool = Array.from({length:capacity},()=>({age:1,life:0,rival:false,launch:new T.Matrix4()}));
   const ordered=light ? null : new Array(capacity);
-  const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
+  const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null,acceleration:0}));
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler();
@@ -317,7 +317,7 @@ function wheelDust(scene,state,light,cars) {
     for(let i=roundedLimit-players;i<jets;i++)ordered[i].life=0;
   }
   let cockpit=false;
-  return (state,dt,driverView,reduced,low) => {
+  return (state,dt,driverView,reduced,low,motionDt) => {
     // A change of view must not leave the hidden player's exhaust in
     // front of the camera, or simulate a landing on return to overview.
     if (reduced || driverView!==cockpit) {
@@ -372,13 +372,17 @@ function wheelDust(scene,state,light,cars) {
         continue;
       }
       const jet=rolling && p.boosting;
-      let landing=false, previousSpeed, emitGrains=false, rivalSlot;
+      let landing=false, emitGrains=false, rivalSlot;
       if(axle) {
         const airborne=p.jumpHeight>=.02;
         landing=axle.airborne && !airborne;
-        previousSpeed=axle.speed??p.speed;
         axle.airborne=airborne;
-        axle.speed=p.speed;
+        // A new display frame can repeat the same physics sample. Keep
+        // its acceleration while the grains continue to fly on frame time.
+        if(axle.speed===null || motionDt>0) {
+          axle.acceleration=axle.speed===null ? 0 : Math.min(1,Math.abs(p.speed-axle.speed)/(motionDt*500));
+          axle.speed=p.speed;
+        }
         emitGrains=landing || (!airborne && rolling && p.speed>=80 &&
           (p.boosting || Math.abs(p.drift)>=.09 || p.speed>=160));
         if(!emitGrains && !jet)continue;
@@ -397,8 +401,7 @@ function wheelDust(scene,state,light,cars) {
       rotation.setFromEuler(angles.set(p.chassisBank??p.bank??0,p.heading,p.pitch??0,'YZX'));
       if(emitGrains) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
-        const acceleration=Math.min(1,Math.abs(p.speed-previousSpeed)/(dt*500));
-        const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*acceleration);
+        const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*axle.acceleration);
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
         for(let n=0;n<grains;n++) {
@@ -546,11 +549,11 @@ export function raceEffects(scene,state,light,cars) {
   if (state.duel) humans.push(humanMarker(scene,1,true));
   const dust = wheelDust(scene,state,light,cars);
   const prints = makeTirePrints(scene,state);
-  return (state,input,dt,height,driverView,reduced,low,overview) => {
+  return (state,input,dt,height,driverView,reduced,low,overview,motionDt=dt) => {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);
     humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
     prints?.(state,dt,reduced || driverView,low);
-    dust(state,dt,driverView,reduced,low);
+    dust(state,dt,driverView,reduced,low,motionDt);
   };
 }
