@@ -111,7 +111,9 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     // already. Wrap only when crossing the seam or returning after a gap.
     const arc = Math.abs(delta) <= Math.PI ? delta : Math.atan2(Math.sin(delta), Math.cos(delta));
     const rate = elapsed > 0 ? arc / elapsed : 0;
-    const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
+    // Like VehicleMotion.swift, unwind the front axle while the car can
+    // still change heading in flight. Keep sampling heading for touchdown.
+    const steer = airborne ? 0 : Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
     car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * steeringBlend;
     if (elapsed > 0) {
       if (car.airborne && !airborne) car.compression = -suspensionTravel;

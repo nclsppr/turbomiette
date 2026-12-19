@@ -206,6 +206,35 @@ console.log('Malia and Pampy: steering, landing, zero-time comfort switch, react
       assert(Math.abs(expected.dot(node.quaternion))>1-1e-12,node.name);
     }
   }
+  // Keep turning across the heading seam in mid-air, then touch down
+  // without a new turn. Only the next grounded input should steer again.
+  for (const hz of [30, 60, 120]) {
+    const dt = 1/hz;
+    let heading = 2.8;
+    frame(heading,330,0,true,dt);
+    frame(heading,330,0,false,dt);
+    frame(heading += 3*dt,330,0,false,dt);
+    assert(car.steering>0 && car.roll<0);
+    for (let i=1;i<=hz/2;i++) {
+      const { steering, wheelAngle } = car;
+      heading += 3*dt;
+      if (heading>Math.PI) heading -= 2*Math.PI;
+      frame(heading,330,Math.sin(Math.PI*i/(hz/2+1)),false,dt);
+      assert(car.steering>0 && car.steering<steering, 'ease steering back while airborne');
+      assert.equal(car.roll,0);
+      assert.notEqual(car.wheelAngle,wheelAngle);
+      checkHeads();
+    }
+    assert(car.steering<.001);
+    frame(heading,330,0,false,dt);
+    assert(car.compression<0 && car.steering<.001 && car.roll===0);
+    checkHeads();
+    frame(heading-3*dt,330,0,false,dt);
+    assert(car.steering<0 && car.roll>0);
+    checkHeads();
+    frame(heading,330,0,true,dt);
+  }
+
   frame(0,150,0);
   frame(.03,150,0);
   assert(car.steering>0 && car.steering<.31);
