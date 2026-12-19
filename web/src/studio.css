@@ -402,16 +402,49 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
 /* Keep the clock and points at the player's text size, even when the
    podium shares the available width with the winner's portrait. */
-#panel-body :is(.race-podium,#duel-gap,#cup-heading,#cup-heading + ol) {
+#panel-body :is(.race-podium,#duel-gap,#cup-heading,ol[aria-labelledby="cup-heading"]) {
   font-size:1rem; overflow-wrap:anywhere;
 }
-#panel-body #cup-heading + ol { padding-inline-start:1.5em; }
+#panel-body ol[aria-labelledby="cup-heading"] { padding-inline-start:1.5em; }
 #panel-body .race-podium { container:podium / inline-size; }
-.podium-time::before { content:'· '; }
-@container podium (max-width:15em) {
-  .race-podium li { line-height:1.18; }
-  .podium-time { display:block; color:var(--blue); }
-  .podium-time::before { content:none; }
+.podium-details {
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:.4em;
+}
+.podium-time { color:var(--blue); }
+@media (min-height:541px) and (max-height:720px) {
+  #panel-body .victory-lane:has(+ #duel-gap) { min-height:0; }
+  .victory-lane:has(+ #duel-gap) img { max-height:76px; }
+}
+.podium-seat {
+  display:inline-flex; align-items:center; gap:.3em; vertical-align:baseline;
+  font-weight:800; line-height:1.1; white-space:nowrap; color:#131936; background:var(--seat);
+  border:1px solid currentColor; border-radius:.35em; padding:.04em .23em;
+  forced-color-adjust:none;
+}
+.podium-seat::before {
+  content:""; width:.28em; height:.28em; background:currentColor; border-radius:50%;
+}
+.podium-seat[data-seat="2"]::before {
+  transform:translateY(-.2em); box-shadow:0 .4em currentColor;
+}
+.podium-car { display:none; }
+@container podium (min-width:17em) {
+  #panel-body .race-podium:not(.sprint-times) li:has(.podium-car) {
+    grid-template-columns:var(--prize,58px) clamp(36px,13cqi,52px) minmax(0,1fr);
+    column-gap:5px;
+  }
+  .podium-car { display:block; width:100%; height:auto; forced-color-adjust:none; }
+}
+@container podium (min-width:17em) and (max-width:22em) {
+  #panel-body .race-podium:not(.sprint-times) li:has(.podium-car) {
+    --prize:44px; column-gap:3px; padding-inline:2px;
+  }
+  .race-podium .podium-prize img { max-width:44px; max-height:44px; }
+  .podium-details strong { font-size:1rem; }
+}
+@container podium (max-width:19em) {
+  .podium-details { display:block; line-height:1.18; }
+  .podium-details strong,.podium-time { display:block; }
 }
 @container podium (max-width:10em) {
   .race-podium li { grid-template-columns:44px minmax(0,1fr); gap:6px; padding-inline:5px; }
@@ -422,7 +455,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .online-board:is(:focus-visible,.pad-focus:focus) {
   outline:3px solid #135ada; outline-offset:-4px; border-radius:9px;
 }
-#cup-heading + ol { scroll-margin-top:42px; }
+ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
 /* Keep the exit in reach while a live or cached ranking fills in. */
 #panel[open][data-kind=records] { max-width:calc(100vw - 24px); font-size:1rem; }
 #panel[data-kind=records] #panel-actions { grid-template-columns:1fr; }
@@ -490,7 +523,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
 }
 @media (min-width:560px) and (max-height:374px) {
   #panel:has(#duel-gap,.victory-lane + .race-podium) { padding-block:8px; }
-  :is(#duel-gap,.victory-lane) + .race-podium:not(.sprint-times) li { grid-template-columns:44px minmax(0,1fr); padding-block:1px; }
+  :is(#duel-gap,.victory-lane) + .race-podium:not(.sprint-times) li { --prize:44px; grid-template-columns:var(--prize) minmax(0,1fr); padding-block:1px; }
   :is(#duel-gap,.victory-lane) + .race-podium .podium-prize img { max-width:44px; max-height:44px; }
   #panel-body :is(#duel-gap,.victory-lane) + .race-podium + h3 { margin-top:4px; }
 }

@@ -1896,6 +1896,14 @@ Au podium Web, le trophée du garage accompagne le numéro de manche. Le bouton 
 
 Le [test de reprise](../web/scripts/qualify-grand-prix.mjs) ouvre Étoile polaire avec Rita puis essaie une grille remplacée dans un autre onglet et une grille dont le score est incohérent. Le garage vérifie la version du profil et la validité de la grille auprès du moteur avant de toucher au pilote. La reprise valide retrouve Lola dans la chambre et retire le lien de la spéciale. La Coupe des flocons reste une épreuve en une session.
 
+### Retrouver son bolide au classement
+
+Sur le Web, chaque ligne du podium associe le rang, le bolide et le temps officiel. La [miniature](../web/src/studio.js) reprend le modèle et la peinture de la course. Le [classement](../web/src/ui.js) retrouve le bolide par son identifiant de course, même si les deux joueurs ont choisi Malia et Pampy. Le turquoise à un point de J1 et le jaune à deux points de J2 restent visibles au classement général, même quand les points de la coupe changent l’ordre des joueurs.
+
+À 560 × 320, les temps passent sous les noms. Quand la largeur du classement descend sous 17 em, les miniatures s’effacent pour laisser la place au texte agrandi. Les lecteurs d’écran disposent du nom du bolide et de la peinture choisie dans la description de la ligne. Les quatre dessins fixes de 96 × 72 pixels utilisent le tracé du garage sans charger de modèle ni ajouter de rendu 3D.
+
+Le [test en duel](../web/scripts/qualify-duel.mjs) vérifie les peintures Framboise et Menthe dans les pixels et les descriptions en anglais, les deux repères sur les deux classements et les quatre chronos à 560 × 320 puis à 200 %. Le [test en solo](../web/scripts/qualify-browser.mjs) vérifie les quatre miniatures sans badge de joueur et les médailles officielles.
+
 ### Empreintes dans le sable, la terre et la neige
 
 Les [empreintes Web](../web/src/tire-prints.js) partagent le calcul de l’orientation de l’essieu arrière. En ligne droite, chaque nouvelle marque réutilise ce calcul. Les deux pneus gardent leur propre contact, notamment sur le bord de la glace. Le [test de contact](../web/scripts/test-contact.mjs) couvre aussi un virage qui traverse la limite entre +π et −π en duel. Les textures, la capacité du tampon de marques et la physique restent inchangées.
