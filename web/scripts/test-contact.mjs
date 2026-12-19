@@ -258,7 +258,13 @@ for (const hz of [60,120]) {
     step(crossing,{},dt,640,false,false,light);
     const parked={...crossing,racers:[{...crossing.racers[0],speed:0,boosting:false}]};
     for (let i=1;i<48;i++) step(parked,{},dt,640,false,false,light);
-    assert.equal(trail.count,1);
+    // At this crossing a rival can boost alongside the single grain.
+    const jets=crossing.racers.slice(1).filter(r=>r.boosting && !r.finished && !r.falling && !r.eliminated);
+    assert.equal(trail.count,1+jets.length);
+    for(let j=0;j<jets.length;j++) {
+      const jet=new Color().fromBufferAttribute(trail.geometry.attributes.color,j+1);
+      assert.equal(jet.getHex(),0x71f8ff);
+    }
     const y=trail.geometry.attributes.poseOrigin.getY(0);
     assert.ok(Math.abs(y-.012)<1e-6,'grain bounced at '+y+' on the sand, '+hz+' Hz, low='+light);
   }
@@ -272,6 +278,48 @@ const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduc
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>new Color().fromBufferAttribute(dust.geometry.attributes.color,i).getHex();
 const originAt=(mesh,i)=>new Vector3().fromBufferAttribute(mesh.geometry.attributes.poseOrigin,i);
+// The player and the rival can drive the same model. The pilot must
+// only see the other exhaust and must never inherit the hidden axle.
+for (const low of [false,true]) {
+  const world=new Scene();
+  const driver={...p,x:0,y:0,heading:0,jumpHeight:0,boosting:true,speed:180};
+  const rival={...driver,id:'other',playerIndex:null,x:210,height:.6,chassisLift:.027,
+    chassisBank:.12,heading:.4,pitch:-.2,jumpHeight:.5};
+  const cars=new Map([[rival.id,{pose:{visible:true}}]]);
+  const race={...state,racers:[driver,rival]};
+  const step=raceEffects(world,race,low,cars);
+  const trail=world.getObjectByName('Tire debris');
+  const tick=(pilot,reduced=false,dt=.01)=>step(race,{},dt,640,pilot,reduced,low);
+  tick(false);
+  assert.equal(trail.count,3,'player grain and two exhausts');
+  tick(true);
+  assert.equal(trail.count,1,'only the other car emits in the cockpit');
+  const nozzle=new Vector3(-.32-.67*.01,.09,-.08)
+    .applyEuler(new Euler(rival.chassisBank,rival.heading,rival.pitch,'YZX'));
+  nozzle.add(new Vector3(2.1,.627+.022*4*(.01/.22)*(1-.01/.22),0));
+  assert(nozzle.distanceTo(originAt(trail,0))<1e-6);
+  tick(true);
+  assert.equal(trail.count,1,'keep the regular cadence');
+  tick(true,true);
+  assert(!trail.visible && trail.count===0);
+  for (const key of ['falling','finished','eliminated','rescueLift']) {
+    rival[key]=1;
+    tick(true,false,.08);
+    assert.equal(trail.count,0,key);
+    rival[key]=0;
+  }
+  cars.get(rival.id).pose.visible=false;
+  tick(true,false,.08);
+  assert.equal(trail.count,0);
+  cars.get(rival.id).pose.visible=true;
+  rival.jumpHeight=0;
+  rival.boosting=false;
+  tick(true,false,.08);
+  assert.equal(trail.count,0,'no debris or touchdown from a rival');
+  tick(false,false,.08);
+  assert.equal(trail.count,2,'ordinary player contact on returning to overview');
+}
+
 // Reconstruct the four columns read by the vertex shader, including the
 // fixed affine row. Tests below inspect orientation, stretch and volume.
 function debrisPose(mesh,i,matrix) {
@@ -1352,6 +1400,32 @@ for(const drift of [0,.8]) {
   assert.deepEqual(economy(true),expected.slice(0,20),'keep the newest live particles across fallback');
   for(let i=0;i<14;i++)economy(true);
   assert.deepEqual(economy(false),[],'discarded particles never return');
+}
+
+// Fill every slot with fresh snow before a rival hits the turbo.
+for(const low of [false,true]) {
+  const world=new Scene();
+  const driver={...p,x:0,y:0,heading:0,speed:0,boosting:false,drift:0,
+    rearLeftSurface:'snow',rearRightSurface:'snow'};
+  const rival={...driver,id:'other',playerIndex:null,x:270};
+  const race={...state,racers:[driver,rival]}, step=raceEffects(world,race,low);
+  const trail=world.getObjectByName('Tire debris');
+  const tick=dt=>step(race,{},dt,640,false,false,low);
+  for(let i=0;i<(low?10:15);i++) {
+    driver.jumpHeight=.3;
+    tick(.0001);
+    driver.jumpHeight=0;
+    tick(.0001);
+  }
+  assert.equal(trail.count,low?20:60);
+  rival.boosting=true;
+  tick(.08);
+  assert.equal(trail.count,low?20:60);
+  for(let i=0;i<trail.count;i++)assert(originAt(trail,i).x<1,'preserve the player’s snow');
+  tick(.5);
+  tick(.08);
+  assert.equal(trail.count,1);
+  assert(originAt(trail,0).x>2,'resume the rival jet once space is available');
 }
 
 // A burst on landing writes both sides of the axle. Label each burst by

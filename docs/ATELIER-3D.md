@@ -2030,6 +2030,12 @@ Le moteur met à jour la conduite à 120 Hz et la démonstration à 60 Hz. Sur u
 
 Le [test des feux](../web/scripts/test-car-lights.mjs) compare les matériaux et les mouvements des concurrents pendant vingt secondes dans la cuisine à 120, 144 et 240 Hz simulés, puis la démonstration à 60 et 120 Hz. Il couvre les huit modèles et le changement de phase. Ces fréquences sont des entrées de test. La cadence sur appareil reste à mesurer.
 
+## Jets de turbo des adversaires sur le Web
+
+En vue pilote, le jet bleu à l’arrière du bolide qui précède signale son accélération au turbo. En vue aérienne, les adversaires partagent les 60 particules des joueurs, ou 20 en qualité allégée. Les roues et les buses des joueurs passent en premier. Les rivaux occupent seulement les places libres sans décaler les émissions des roues, même en duel ou au passage en qualité allégée. Les bolides hors champ écartés par le rendu, en chute, en secours ou hors course cessent d’émettre.
+
+Changer de caméra efface les anciennes trajectoires pour garder le pare-brise dégagé. La réduction des animations coupe les jets dans les deux vues. Le [test de contact](../web/scripts/test-contact.mjs) vérifie la position de la buse en pente, le passage entre les vues, la priorité des projections de neige quand la réserve est pleine et le rebond d’un grain de sable à côté d’un jet dans Seau express. Le [test du duel](../web/scripts/test-duel-markers.mjs) compare les positions des particules des deux joueurs avec et sans adversaires au turbo.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
