@@ -329,12 +329,14 @@ function wheelDust(scene,state,light) {
       const previousSpeed=axle.speed??p.speed;
       axle.airborne=airborne;
       axle.speed=p.speed;
-      if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
+      // The tire threshold must not silence the exhaust during a boosted start.
       const jet=rolling && p.boosting;
-      if(airborne && !jet)continue;
+      const emitGrains=landing || (!airborne && rolling && p.speed>=80 &&
+        (p.boosting || Math.abs(p.drift)>=.09 || p.speed>=160));
+      if(!emitGrains && !jet)continue;
       const chassisHeight=p.height+(p.chassisLift??0);
       rotation.setFromEuler(angles.set(p.chassisBank??p.bank??0,p.heading,p.pitch??0,'YZX'));
-      if(!airborne) {
+      if(emitGrains) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
         const acceleration=Math.min(1,Math.abs(p.speed-previousSpeed)/(dt*500));
         const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*acceleration);

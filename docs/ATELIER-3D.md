@@ -2014,6 +2014,12 @@ Sur les deux parcours en forêt, le test reproduit aussi une réception à cheva
 
 Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
 
+## Départ au turbo et braquage en saut sur le Web
+
+Le jet des buses peut apparaître dès le premier intervalle d’émission avec turbo, même sous 80 cm/s. Ce seuil reste celui des projections des pneus en roulage. Le [test de contact](../web/scripts/test-contact.mjs) distingue le jet seul du jet accompagné de grains dans les deux qualités, et contrôle la cadence entre deux émissions.
+
+Quand un bolide quitte le sol, les roues avant se redressent progressivement et les regards de l’équipage reviennent dans l’axe, comme dans `VehicleMotion.swift`. Les pneus continuent de tourner. Le suivi du cap reste actif, pour que la rotation en vol ne provoque pas un coup de volant à la réception. Le [test des mouvements](../web/scripts/test-vehicle-motion.mjs) vérifie le saut en virage, le passage de ±π, les poses de Malia et Pampy, la compression et la reprise du braquage à 30, 60 et 120 Hz.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

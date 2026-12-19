@@ -1239,6 +1239,25 @@ for(const heading of [-2.7,.4]) for(const hz of [60,120]) {
   }
 }
 
+// Turbo can engage at the start, before the tires lift any debris.
+for(const low of [false,true]) for(const [speed,boosting,count] of [
+  [40,false,0],[40,true,1],[79,true,1],[80,true,2]
+]) {
+  const world=new Scene();
+  const racer={...p,speed,boosting,drift:0,heading:0,pitch:0,bank:0,jumpHeight:0};
+  const sample={...state,racers:[racer]};
+  const step=raceEffects(world,sample,low);
+  const trail=world.getObjectByName('Tire debris');
+  step(sample,{},.01,640,false,false,low);
+  assert.equal(trail.count,count,`speed ${speed}, boosting ${boosting}, low ${low}`);
+  if(boosting) {
+    const jet=originAt(trail,count-1);
+    assert(Math.abs(jet.x-(racer.x/100-.32-.67*.01))<1e-6);
+  }
+  step(sample,{},.01,640,false,false,low);
+  assert.equal(trail.count,count,'no extra jet between ticks');
+}
+
 // No wheel contact in mid-air. Neither nozzle can inherit a stale pose
 // from the last grounded wheel or the previous turbo emission.
 {
