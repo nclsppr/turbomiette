@@ -284,6 +284,38 @@ function wheelDust(scene,state,light,cars) {
     }
     return g;
   }
+  const roundedLimit=Math.floor(capacity*chipIndices/dropIndices);
+  // Fresh particles belong to the latest car pose, even after a stall.
+  function nextAge(g,dt) {
+    return g.age===0 ? Math.min(dt,.1) : g.age+dt;
+  }
+  // The whole batch uses one silhouette. When player effects would
+  // still fit the round mesh, shorten the oldest rival plumes first.
+  function trimPlumes(dt) {
+    let players=0, jets=0, liquid=false;
+    for(let i=0;i<total;i++) {
+      const g=pool[active[i]];
+      if(nextAge(g,dt)>=g.life)continue;
+      if(g.rival)ordered[jets++]=g;
+      else {
+        players++;
+        if(!g.power && g.surface.stretch)liquid=true;
+      }
+    }
+    if(!liquid || players>roundedLimit || players+jets<=roundedLimit)return;
+    // Reuse the quality switch's scratch space. Slot order changes as
+    // the pool wraps and is not a reliable indication of a jet's age.
+    for(let i=1;i<jets;i++) {
+      const jet=ordered[i];
+      let j=i;
+      while(j>0 && ordered[j-1].age>jet.age) {
+        ordered[j]=ordered[j-1];
+        j--;
+      }
+      ordered[j]=jet;
+    }
+    for(let i=roundedLimit-players;i<jets;i++)ordered[i].life=0;
+  }
   let cockpit=false;
   return (state,dt,driverView,reduced,low) => {
     // A change of view must not leave the hidden player's exhaust in
@@ -430,14 +462,13 @@ function wheelDust(scene,state,light,cars) {
     // Keep sampling the axles even at rest. An empty pool still has to
     // detect a landing between emission ticks, or a boost in mid-air.
     if (!mesh.visible && !total) { mesh.count=0; return; }
+    if(liquids && !low && total>roundedLimit)trimPlumes(dt);
     let count=0, first=limit, last=-1, hasDrop=false;
     for(let i=0;i<total;i++) {
       const slot=active[i], g=pool[slot];
-      // A fresh particle belongs to the current car pose, even after
-      // a stall. Bound its first step like RacingVFX, then age normally.
-      g.age+=g.age===0 ? Math.min(dt,.1) : dt;
+      g.age=nextAge(g,dt);
+      if(g.age>=g.life)continue;
       const t=g.age/g.life;
-      if(t>=1)continue;
       // Compact in place, in step with the packed vertex data.
       active[count]=slot;
       const arc=4*t*(1-t);
@@ -497,7 +528,7 @@ function wheelDust(scene,state,light,cars) {
       // Never exceed the original 8 triangles per pool slot. Keep the
       // coarser outline on dry ground and after a quality downgrade.
       if(liquids) {
-        const smooth=hasDrop && !low && count*dropIndices<=limit*chipIndices;
+        const smooth=hasDrop && !low && count<=roundedLimit;
         mesh.geometry.setDrawRange(smooth ? chipIndices : 0,smooth ? dropIndices : chipIndices);
       }
       // Every live matrix was rewritten. Even if rendering skipped a frame,

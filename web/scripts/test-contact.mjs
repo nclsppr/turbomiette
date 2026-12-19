@@ -1120,6 +1120,43 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
   assert.equal(geometry.drawRange.count,24);
 }
 
+// In a liquid drift one extra jet used to switch every droplet from
+// 20 to 8 triangles for a single frame, even with just one rival.
+for(const surface of ['jam','coffee','oil']) {
+  const driver={...p,x:0,y:0,speed:220,heading:0,jumpHeight:0,boosting:true,drift:.8,
+    rearLeftSurface:surface,rearRightSurface:surface};
+  const others=Array.from({length:5},(_,i)=>({...driver,id:'rival'+i,playerIndex:null}));
+  function sample(rivals) {
+    const world=new Scene(), race={...state,track:surface==='oil'?'garage-workshop':'breakfast',
+      racers:[driver,...others.slice(0,rivals)]};
+    const step=raceEffects(world,race,false), trail=world.getObjectByName('Tire debris');
+    return tick=>{
+      step(race,{},.04,640,false,false,false);
+      const {drawRange}=trail.geometry;
+      assert.equal(drawRange.count,60,surface+' with '+rivals+' rivals on tick '+tick);
+      assert(trail.count*drawRange.count<=480*3);
+      const player=[], jets=[];
+      for(let i=0;i<trail.count;i++) {
+        const pos=originAt(trail,i);
+        if(pos.x<1)player.push(pos);
+        else jets.push(Math.round(pos.x));
+      }
+      return {player,jets:jets.sort((a,b)=>b-a)};
+    };
+  }
+  for(const rivals of [1,5]) {
+    const solo=sample(0), pack=sample(rivals);
+    for(let tick=2;tick<=34;tick++) {
+      // A metre per tick identifies the launch of each rival jet.
+      for(const car of others)car.x=tick*100;
+      const {player}=solo(tick), result=pack(tick);
+      assert.deepEqual(result.player,player);
+      const kept=Math.min(24-player.length,Math.min(5,tick-1)*rivals);
+      assert.deepEqual(result.jets,Array.from({length:kept},(_,i)=>tick-Math.floor(i/rivals)));
+    }
+  }
+}
+
 // A liquid's long axis follows its flight, independent of later turns,
 // surface changes and render quality. Estimate tangents from the rendered
 // centres, not from a second copy of the renderer's velocity equations.
