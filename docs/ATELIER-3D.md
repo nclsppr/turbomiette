@@ -2036,6 +2036,12 @@ En vue pilote, le jet bleu à l’arrière du bolide qui précède signale son a
 
 Changer de caméra efface les anciennes trajectoires pour garder le pare-brise dégagé. La réduction des animations coupe les jets dans les deux vues. Le [test de contact](../web/scripts/test-contact.mjs) vérifie la position de la buse en pente, le passage entre les vues, la priorité des projections de neige quand la réserve est pleine et le rebond d’un grain de sable à côté d’un jet dans Seau express. Le [test du duel](../web/scripts/test-duel-markers.mjs) compare les positions des particules des deux joueurs avec et sans adversaires au turbo.
 
+## Stabilité des gouttes au milieu du peloton Web
+
+Toutes les particules de contact partagent une géométrie. Sur la confiture, un seul adversaire au turbo pouvait faire passer le total de 24 à 25 puis à 24 particules. Les gouttes du joueur devenaient anguleuses pendant une image. Quand les effets des joueurs tiennent dans les 24 places à 20 triangles, les jets adverses les plus anciens disparaissent en premier. Le lot reste limité à 480 triangles. Les grandes gerbes des joueurs et le profil allégé conservent leur forme à 8 triangles.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare la position de chaque particule du joueur sur le café, la confiture et l’huile, seul puis avec un et cinq rivaux au turbo. Il vérifie aussi la forme des gouttes et l’âge des jets conservés après plusieurs tours de la réserve.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
