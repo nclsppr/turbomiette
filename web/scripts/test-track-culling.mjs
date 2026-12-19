@@ -1064,7 +1064,8 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
 // The tilted camera can put high flakes and leaves right over a car at a
 // different ground position. Frame the entire field to keep instance order.
 for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
-  const root=new T.Group(), step=sceneryMotion(root,id,false);
+  const ghost={visible:false,position:new T.Vector3(),paintMaterial:{opacity:.64}};
+  const root=new T.Group(), step=sceneryMotion(root,id,false,ghost);
   const [field]=root.children, {snowPose,poseOrigin}=field.geometry.attributes;
   const buffer=snowPose ?? poseOrigin.data;
   const stride=buffer.stride ?? buffer.itemSize;
@@ -1123,5 +1124,36 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     assert.deepEqual(buffer.updateRanges,[{start:0,count:stride*count}]);
     step(0,false,low,null,camera,racers);
     assert.equal(buffer.version,version+(low?1:2),'unchanged pause writes nothing');
+  }
+
+  // The replay uses the spare seat only in solo overhead view. The same
+  // frozen weather must respond immediately to the replay preference.
+  racers.length=1;
+  racers[0]=driver(1,0);
+  for(const low of [false,true]) {
+    const redraw=()=>step(0,false,low,null,camera,racers);
+    const p=driver(0,0);
+    ghost.position.set(p.x/100,p.height+p.chassisLift+p.rescueLift,-p.y/100);
+    ghost.visible=true;
+    redraw();
+    assert.equal(field.count,low?budget/2:budget);
+    assert.equal(scale(buffer.array,0),0,'clear the projected ghost in '+id);
+    assert.equal(scale(buffer.array,1),0,'keep the driver clear in '+id);
+    const frame=buffer.version;
+    redraw();
+    assert.equal(buffer.version,frame);
+    // At 16 % opacity the same soft edge moves to 40 % of its
+    // original radius. Keep the simulation and camera stationary.
+    ghost.position.x+=.925*.4;
+    ghost.paintMaterial.opacity=.16;
+    redraw();
+    assert(Math.abs(scale(buffer.array,0)/scale(original,0)-.5)<.00001);
+    ghost.paintMaterial.opacity=.64;
+    redraw();
+    assert.equal(scale(buffer.array,0),0);
+    ghost.visible=false;
+    redraw();
+    assert.deepEqual(buffer.array.subarray(0,stride),original.subarray(0,stride));
+    assert.equal(scale(buffer.array,1),0);
   }
 }

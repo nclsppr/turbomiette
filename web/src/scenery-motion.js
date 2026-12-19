@@ -112,7 +112,7 @@ function clipsWeather({normal:{x,y,z},constant}) {
   return constant+x*(x>0?-3:33)+Math.min(0,10*y)+z*(z>0?-25:3)<0;
 }
 
-function makeWeather(track,winter) {
+function makeWeather(track,winter,ghost) {
   // A fixed seed keeps the snowfall independent of the racing RNG.
   let seed=127;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -154,13 +154,14 @@ function makeWeather(track,winter) {
   }
   const depth=[4.5,9,13.5,17.4];
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
-  let lastView=null, lastLimit=0, sampled=-1, fading=false;
+  let lastView=null, lastLimit=0, lastOpacity=0, sampled=-1, fading=false;
   return (time,eye,low,camera,racers,carClip)=>{
     if(!time) { field.visible=false; sampled=-1; return; }
     // A shadow pass must not replace the camera's visible prefix.
     const cull=camera && !track.matrixWorldNeedsUpdate && !track.parent?.matrixWorldNeedsUpdate;
     const limit=low ? capacity/2 : capacity;
     const clearCars=!eye && camera?.isOrthographicCamera && racers;
+    const opacity=clearCars && ghost?.visible ? ghost.paintMaterial.opacity : 0;
     // When the cars were culled this frame, both the camera transform and
     // its world-to-clip matrix are current. The field still uses local space.
     if(!carClip && (cull || clearCars))camera.updateWorldMatrix(false,false);
@@ -168,7 +169,7 @@ function makeWeather(track,winter) {
       const clip=lastView===viewA ? viewB : viewA;
       if(carClip)clip.multiplyMatrices(carClip,track.matrixWorld);
       else clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
-      if(time===sampled && limit===lastLimit && lastView && clip.equals(lastView))return;
+      if(time===sampled && limit===lastLimit && opacity===lastOpacity && lastView && clip.equals(lastView))return;
       lastView=clip;
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
       planeCount=4;
@@ -178,6 +179,7 @@ function makeWeather(track,winter) {
       }
     } else lastView=null;
     lastLimit=limit;
+    lastOpacity=opacity;
     // A paused view change only changes the selection. Freeze the fade
     // sampled at the last simulation step, just like the positions.
     if(time!==sampled) {
@@ -187,7 +189,7 @@ function makeWeather(track,winter) {
     }
     // Project each human once onto the two axes of the overhead camera.
     // Use the visible body height, including a lift back onto the track.
-    let used=0;
+    let used=0, secondWeight=1;
     if(clearCars) {
       right.setFromMatrixColumn(camera.matrixWorld,0);
       up.setFromMatrixColumn(camera.matrixWorld,1);
@@ -197,6 +199,13 @@ function makeWeather(track,winter) {
         drivers[used++]=point.dot(right);
         drivers[used++]=point.dot(up);
         if(used===drivers.length)break;
+      }
+      // In time trial the spare seat protects the visible replay. Scale
+      // the cleared area with its opacity as the player catches up.
+      if(opacity>0 && used===2) {
+        drivers[used++]=ghost.position.dot(right);
+        drivers[used++]=ghost.position.dot(up);
+        secondWeight=1/opacity;
       }
     }
     let breeze,sx,cx,sz,cz,t,flow;
@@ -272,7 +281,8 @@ function makeWeather(track,winter) {
         let nearest=1.2*1.2;
         for(let j=0;j<used;j+=2) {
           const dx=x-drivers[j], dy=y-drivers[j+1];
-          nearest=Math.min(nearest,dx*dx+dy*dy);
+          const distance2=dx*dx+dy*dy;
+          nearest=Math.min(nearest,j===0 ? distance2 : distance2*secondWeight);
         }
         // A close duel should leave one soft clearing, even side by side.
         if(nearest<1.2*1.2)size*=T.MathUtils.smoothstep(Math.sqrt(nearest),.65,1.2);
@@ -294,7 +304,7 @@ function makeWeather(track,winter) {
   };
 }
 
-export function sceneryMotion(track,id,initialLow) {
+export function sceneryMotion(track,id,initialLow,ghost) {
   const joints=[],bulbs=[];
   track.traverse(node=>{
     if(!node.name.startsWith('Live'))return;
@@ -310,7 +320,7 @@ export function sceneryMotion(track,id,initialLow) {
     } else joints.push(node);
   });
   const winter=id==='christmas-garden';
-  const weather=winter || id==='forest-picnic' ? makeWeather(track,winter) : null;
+  const weather=winter || id==='forest-picnic' ? makeWeather(track,winter,ghost) : null;
   let time=0,resting=true;
   return (dt,reduced,low=initialLow,eye,camera,racers,carClip)=>{
     if(reduced) {
