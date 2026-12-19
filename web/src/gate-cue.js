@@ -1,3 +1,4 @@
+import {ghostIcon} from './ghost-marker.js';
 import {tr} from './i18n.js';
 import {gateColour} from './gate-palette.js';
 import {startSignal} from './start-signal.js';
@@ -138,7 +139,7 @@ export function pauseProgress(state,car,language) {
   return {badge,spoken,gates};
 }
 
-export function pauseGuidance(state) {
+export function pauseGuidance(state,plan) {
   const group=document.createElement('div');
   group.id='pause-guidance';
   group.tabIndex=0;
@@ -231,8 +232,24 @@ export function pauseGuidance(state) {
       turn.append(arrow,direction);
       row.append(turn);
     }
+    if (plan) {
+      const course=document.createElement('h4');
+      course.textContent=tr(plan.title);
+      row.prepend(course);
+      if (plan.leader || plan.replay) {
+        const key=document.createElement('p');
+        key.className='pause-key';
+        if (plan.leader) {
+          key.classList.add('pause-leader');
+          key.style.setProperty('--paint',plan.leader.color);
+          key.textContent=tr('En tête')+' · '+tr(plan.leader.name);
+        } else key.append(ghostIcon(),tr(plan.replay));
+        row.append(key);
+      }
+    }
     group.append(row);
   }
+  if (plan) group.append(plan.map);
   return group;
 }
 

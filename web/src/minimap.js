@@ -203,7 +203,7 @@ function playerMarker(ctx,heading,step) {
   if (!landing) { ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke(); }
 }
 
-export function makeMinimap(canvas, catalog) {
+export function makeMinimap(canvas, catalog, {pause=false}={}) {
   const size=256, pad=22;
   const backdrop=document.createElement('canvas');
   canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
@@ -226,23 +226,26 @@ export function makeMinimap(canvas, catalog) {
     const cue=guided ? 'route' : step==='return' ? 'return' : null;
     const layoutChanged=circuit!==cachedCourse || free!==cachedFree;
     const changed=layoutChanged || next!==cachedTarget;
-    if (changed || step!==cachedStep) {
+    if (pause || changed || step!==cachedStep) {
       // The live gate cue owns announcements. Describe this image on focus
       // without notifying assistive technology on every animation frame.
       cachedStep=step;
-      canvas.setAttribute('aria-label','Mini-carte · '+gateMessage(player,step));
+      canvas.setAttribute('aria-label',pause ? 'Mini-carte' : 'Mini-carte · '+gateMessage(player,step));
     }
     // A friend challenge enables its own replay without changing the
     // saved preference. Keep this description stable between poses.
     const replay=state.mode==='timeTrial' && state.ghostEnabled && state.referenceTime!=null
       ? (state.friendChallenge ? 'Fantôme reçu' : 'Fantôme du record') : null;
     const leader=leadingRival(state,player);
-    if (layoutChanged || cachedReplay!==replay || cachedLeader!==leader?.name) {
+    // The pause canvas can be detached during a language change. Restore
+    // its source text on each opening, even when the layout is unchanged.
+    if (pause || layoutChanged || cachedReplay!==replay || cachedLeader!==leader?.name) {
       cachedLeader=leader?.name;
       cachedReplay=replay;
       const hints=(circuit.mapSurfaces ?? []).map(p=>surfaceHint(p.kind)?.detail).filter(Boolean);
-      if (replay) hints.push(replay);
-      if (leader) hints.push('En tête',leader.name);
+      // In pause the adjacent text already names the gate and the rival.
+      if (!pause && replay) hints.push(replay);
+      if (!pause && leader) hints.push('En tête',leader.name);
       if (hints.length) canvas.setAttribute('aria-description',hints.join(' · '));
       else canvas.removeAttribute('aria-description');
     }
@@ -325,5 +328,23 @@ export function makeMinimap(canvas, catalog) {
       playerMarker(ctx,player.heading,step);
       ctx.restore();
     }
+    if (pause) return {map:canvas, title:circuit.title ?? circuit.name, leader, replay};
+  };
+}
+
+// A separate, reusable canvas keeps the cockpit cache and its visibility
+// untouched. Only draw at pause time, including in the overhead camera.
+export function makePauseMap(catalog) {
+  let draw;
+  return state=>{
+    // The two seats can have different targets, including in a sprint.
+    if (state.duel) return null;
+    if (!draw) {
+      const map=document.createElement('canvas');
+      map.className='pause-map';
+      map.setAttribute('role','img');
+      draw=makeMinimap(map,catalog,{pause:true});
+    }
+    return draw(state,true);
   };
 }

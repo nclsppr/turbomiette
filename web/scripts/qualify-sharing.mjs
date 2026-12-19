@@ -128,6 +128,9 @@ try {
   assert.match(await page.locator('#minimap').getAttribute('aria-description'),/Café, ça glisse · Fantôme reçu$/);
   await capture('fantome');
   await page.locator('#pause').click();
+  assert.equal(await page.locator('#pause-guidance .pause-key').innerText(),'Fantôme reçu');
+  assert.ok(await page.locator('.pause-key .ghost-icon').isVisible());
+  assert.equal(await page.locator('.pause-map').getAttribute('aria-description'),'La confiture te ralentit · Café, ça glisse');
   await click('Retour au garage');
   await click('Retirer le fantôme ami');
   assert.ok(await page.locator('#ghost-option').isVisible());

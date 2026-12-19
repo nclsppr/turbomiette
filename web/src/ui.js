@@ -17,7 +17,7 @@ import {makeTurboGauge} from './turbo-gauge.js';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
-import {makeMinimap} from './minimap.js';
+import {makeMinimap, makePauseMap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
 import {preferences, raceSettings} from './race-settings.js';
@@ -44,7 +44,7 @@ const rules = {
 const heldInputs = new Map();
 const pulseTimers = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
-let drawMinimap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
+let drawMinimap, drawPauseMap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', focusTrigger, modalKind;
 let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
@@ -925,7 +925,8 @@ function showPause() {
   } else {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
-    if (engine.pausedRace) content.push(pauseGuidance(engine.pausedRace));
+    const state=engine.pausedRace;
+    if (state) content.push(pauseGuidance(state,drawPauseMap(state)));
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);
@@ -1227,6 +1228,7 @@ async function initialize() {
     catalog=engine.catalog;
     picker.ready(catalog);
     drawMinimap=makeMinimap(byId('minimap'),catalog);
+    drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
