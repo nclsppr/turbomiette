@@ -169,6 +169,19 @@ PROMENADE_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["P
     t =  87.71s Checking `Expect predicate `existsNoRetry == 1` for object "nextRoundButton" Button`
     t =  87.71s Checking existence of `"nextRoundButton" Button`
 <unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
+PROMENADE_SECOND_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}]' started.
+    t =     0.01s Start Test at {TEST_START:%Y-%m-%d %H:%M:%S.%f}
+    t =     1.63s Launch fr.pieper.turbomiette
+    t =    41.92s Checking existence of `"COUPE 1/3" StaticText`
+    t =    42.33s Checking existence of `"racerHUD-player1" Any`
+    t =   111.86s Added attachment named 'Promenade-podium-1'
+    t =   114.01s Tap "nextRoundButton" Button
+    t =   114.76s Synthesize event
+    t =   118.06s Waiting 45.0s for "MIETTES EN SOUS-BOIS" StaticText to exist
+    t =   119.28s Checking existence of `"COUPE 2/3" StaticText`
+    t =   119.40s Checking existence of `"racerHUD-player1" Any`
+    t =   187.02s Interface orientation changed to Portrait
+<unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
 APP_LINE = "2026-12-13 11:18:18.123456+0000 TurboMiette[13637:1791] render"
 IPS = {"procName": "TurboMiette", "pid": 13637,
        "termination": {"namespace": "METAL", "code": 102},
@@ -192,7 +205,7 @@ class JourneyTests(unittest.TestCase):
         self.app_log = None
         self.system_log, self.failures = "", []
 
-    def xcode(self, args, log):
+    def xcode(self, args, log, progress):
         self.attempts.append(args)
         self.status = self.statuses[len(self.attempts)-1]
         log.write_text(self.log if self.status else "success")
@@ -231,6 +244,188 @@ class JourneyTests(unittest.TestCase):
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_checks_a_private_frame_within_one_budget(self):
+        now = 0
+        probes = []
+
+        def simulate(args, **kwargs):
+            nonlocal now
+            self.assertTrue(kwargs["check"])
+            self.assertEqual(args[:2], ["xcrun", "simctl"])
+            self.assertEqual(args[3], UDID)
+            self.assertLessEqual(now + kwargs["timeout"], 300)
+            self.commands.append(args[2])
+            if args[2] == "bootstatus":
+                now += 265
+            elif args[2] == "io":
+                self.assertEqual(args[4], "screenshot")
+                path = args[-1]
+                self.assertNotIn(check["PROOF"].resolve(), path.resolve().parents)
+                probes.append(path)
+                png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + b"private" + b"\0\0\0\0IEND\xaeB\x60\x82"
+                path.write_bytes(png[:-5] if len(probes) == 1 else png)
+                now += 1
+
+        with patch("time.monotonic", lambda: now), patch("time.sleep"), \
+             patch("subprocess.run", side_effect=simulate), redirect_stdout(io.StringIO()):
+            check["boot_simulator"](UDID)
+        self.assertEqual(self.commands, ["bootstatus", "io", "io"])
+        self.assertFalse(any(path.exists() for path in probes))
+        report, = check["PROOF"].iterdir()
+        self.assertEqual(json.loads(report.read_text()), {
+            "bootSeconds": 265, "displaySeconds": 2, "elapsedSeconds": 267, "stage": "ready"})
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_failure_never_launches_the_game_or_retries_xctest(self):
+        for stage in ("bootstatus", "display"):
+            with self.subTest(stage=stage):
+                def simulate(args, **kwargs):
+                    if args[2] == stage:
+                        raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+                with patch("subprocess.run", side_effect=simulate) as run, redirect_stdout(io.StringIO()), \
+                     patch.dict(check["display"], display_ready=Mock(return_value=False)), \
+                     self.assertRaises(SystemExit if stage == "display" else subprocess.TimeoutExpired):
+                    check["boot_simulator"](UDID)
+                run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+                report = json.loads((check["PROOF"] / "simulator.json").read_text())
+                self.assertEqual(report["stage"], stage)
+                self.assertNotIn(UDID, str(report))
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_cold_27_0_display_gets_the_remaining_time_without_an_app_inventory(self):
+        # The interrupted time trial took 93 s to boot, then spent 185 s in
+        # listapps. Only the screen is needed before starting XCTest.
+        ready = Mock(return_value=True)
+        with patch("subprocess.run") as run, patch("time.monotonic", side_effect=[0, 93, 147, 147]), \
+             patch.dict(check["display"], display_ready=ready), redirect_stdout(io.StringIO()):
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+        ready.assert_called_once_with(UDID, 207)
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_boot_cannot_borrow_the_test_budget(self):
+        with patch("subprocess.run") as run, patch("time.monotonic", side_effect=[0, 300, 300]), \
+             redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.2"})
+    def test_27_2_still_only_waits_for_bootstatus(self):
+        with patch("subprocess.run") as run:
+            check["boot_simulator"](UDID)
+        run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
+        self.assertFalse(check["PROOF"].exists())
+
+    def test_camera_setup_and_provisional_instruments_are_reported_without_raw_logs(self):
+        progress = check["JourneyProgress"](CAMERAS, False)
+        progress.note = Mock()
+        for line in (f"Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.",
+                     "    t =   233.01s Set Up", "    t =   283.46s     Open fr.pieper.turbomiette",
+                     "    t =   401.00s Open fr.pieper.turbomiette", "TM_COCKPIT track=--forest-picnic step=start",
+                     "TM_COCKPIT track=--forest-picnic step=controls", "TM_INSTRUMENTS track=--forest-picnic recovered=1",
+                     "TM_INSTRUMENTS track=--forest-picnic recovered=2 private",
+                     "TM_INSTRUMENTS track=--forest-picnic recovered=2",
+                     "TM_COCKPIT track=--forest-picnic step=switch", "TM_COCKPIT track=--forest-picnic step=complete",
+                     "Test Case 'unrelated' started.", "TM_COCKPIT track=--christmas-garden step=complete"):
+            progress.observe(line)
+        self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                         ["Début du parcours XCTest", "Préparation XCTest à 233.01 s", "Première ouverture à 283.46 s",
+                          "Menu prêt 5/6", "Première mise à jour 5/6", "Habitacle complet au relevé 2 · circuit 5/6",
+                          "Changement de caméra 5/6", "Circuit terminé 5/6"])
+
+    def test_trial_records_the_post_delivery_wait_and_first_frame_only_in_its_case(self):
+        for test in (check["TRIAL"], check["LESSON"]):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            for event in (f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.",
+                          "    t = 37.00s Synthesize event",
+                          '    t = 40.94s Tap "startRaceButton" Button',
+                          "    t = 40.94s Wait for fr.pieper.turbomiette to idle",
+                          "    t = 41.28s Synthesize event",
+                          "    t = 41.60s Wait for fr.pieper.turbomiette to idle",
+                          "TM_TRIAL step=tapped", "TM_TRIAL step=frame ms=-3",
+                          "TM_TRIAL step=frame ms=125 private", "TM_TRIAL step=frame ms=45000",
+                          "TM_TRIAL step=frame ms=125", "TM_TRIAL step=title", "TM_TRIAL step=hud",
+                          "TM_TRIAL step=steer", "    t = 76.25s Synthesize event",
+                          "Test Case 'unrelated' started.", "TM_TRIAL step=frame ms=9"):
+                progress.observe(event)
+            expected = ["Début du parcours XCTest", "Départ demandé"]
+            if test == check["TRIAL"]:
+                expected.extend(["Envoi du toucher de départ à 41.28 s",
+                                 "Attente de stabilité après le toucher à 41.60 s",
+                                 "Retour du toucher de départ", "Première mise à jour confirmée après 125 ms d’attente",
+                                 "Titre CHRONO visible", "Tableau de bord solo vérifié", "Direction actionnée"])
+            self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
+
+    def test_interrupted_xcode_preserves_notices_before_export(self):
+        console = io.BytesIO()
+        proof = check["PROOF"] / "progress.txt"
+        start = b"TM_COCKPIT track=cuisine step=launch\n"
+        case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.\n".encode()
+
+        def interrupted():
+            yield start  # Before this case, not a milestone.
+            self.assertNotIn("circuit", proof.read_text())
+            yield case
+            yield b"/Users/private/path \xff\n"
+            yield start
+            yield start
+            yield b"TM_COCKPIT track=--bedroom step=launch private\n"
+            yield b"Test Case 'unrelated' started.\n"
+            yield b"TM_COCKPIT track=--workshop step=launch\n"
+            self.assertIn(b"circuit 1/6", console.getvalue())  # Already flushed.
+            raise KeyboardInterrupt
+
+        with patch.dict(os.environ, {"TEST_NAME": CAMERAS}), patch("subprocess.Popen") as process, \
+             redirect_stdout(io.TextIOWrapper(console, encoding="utf-8")) as stream:
+            process.return_value.__enter__.return_value.stdout = interrupted()
+            with self.assertRaises(KeyboardInterrupt):
+                check["journey"](UDID, Path(".build"))
+            lines = stream.buffer.getvalue().decode(errors="replace").splitlines()
+        expected = ["iOS · Essai 1 · Lancement de xcodebuild",
+                    "iOS · Essai 1 · Début du parcours XCTest",
+                    "iOS · Essai 1 · Ouverture du circuit 1/6"]
+        self.assertEqual(proof.read_text().splitlines(), expected)
+        self.assertEqual([line for line in lines if line.startswith("::notice::")],
+                         ["::notice::" + message for message in expected])
+        self.assertFalse((check["PROOF"] / "summary.json").exists())
+
+    def test_duel_follows_first_podium_and_second_room_only(self):
+        progress = check["JourneyProgress"](TEST, False)
+        progress.note = Mock()
+        progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {TEST}]' started.")
+        for event in ("TM_CUP round=1 step=opening", "TM_CUP round=1 step=frame", "TM_CUP round=1 step=hud",
+                      "TM_CUP round=1 step=finish", "Added attachment named 'Coupe-classement-premiere-manche'",
+                      "TM_CUP round=2 step=frame", "TM_CUP round=2 step=finish", "TM_CUP round=3 step=frame",
+                      "Added attachment named 'Coupe-deuxieme-circuit-duel'"):
+            progress.observe(event)
+        self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                         ["Début du parcours XCTest", "Ouverture · manche 1/3", "Première mise à jour · manche 1/3",
+                          "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
+                          "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
+
+    def test_only_known_controls_and_podiums_are_reported(self):
+        for test, event, label in (
+            (check["PROMENADE"], "Added attachment named 'Promenade-podium-2'", "Capture du podium 2/3"),
+            (check["PROMENADE"], "TM_CUP round=1 step=opening", "Ouverture · manche 1/3"),
+            (check["PROMENADE"], "TM_CUP round=2 step=frame", "Première mise à jour · manche 2/3"),
+            (check["PROMENADE"], "TM_CUP round=3 step=hud", "Tableau de bord · manche 3/3"),
+            (check["SEASON"], "Added attachment named 'Saison-podium-3'", "Capture du podium 3/3"),
+            ("testSelectTimeTrialAndDriveFromTheCircuitMenu", 'Tap "pauseButton" Button', "Pause demandée"),
+        ):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
+            progress.observe("   t = 12.43s Added attachment named 'Promenade-podium-4'")
+            progress.observe("TM_CUP round=4 step=frame")
+            progress.observe("TM_CUP round=2 step=private")
+            progress.observe("   t = 12.44s Tap \"private\" Button")
+            progress.observe(f"   t =   12.45s     {event}")
+            self.assertEqual([call.args[0] for call in progress.note.call_args_list],
+                             ["Début du parcours XCTest", label])
 
     def test_first_camera_launch_timeout_stays_fatal_even_if_menu_was_active(self):
         self.test, self.crash = CAMERAS, None
@@ -378,18 +573,108 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.play()
         self.assertEqual(len(self.attempts), 1)
 
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
+    def test_preparation_builds_once_for_the_selected_simulator(self):
+        with patch("subprocess.run") as run:
+            check["main"](prepare=True)
+            run.assert_called_once()
+            build = run.call_args.args[0]
+            self.assertTrue(run.call_args.kwargs["check"])
+            self.assertEqual(build[-1], "build-for-testing")
+            self.assertNotIn("-resultBundlePath", build)
+        self.statuses = [0]
+        with patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID}):
+            self.play(runtime="27.0")
+        command, = self.attempts
+        for flag in ("-project", "-scheme", "-configuration", "-destination", "-derivedDataPath", "-jobs"):
+            self.assertEqual(command[command.index(flag)+1], build[build.index(flag)+1])
+        self.assertIn(f"platform=iOS Simulator,id={UDID}", build)
+        self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", build)
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", command)
+        self.assertEqual(command[-1], "test-without-building")
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
+    def test_failed_preparation_stops_before_simulator_or_retry(self):
+        with patch("subprocess.run", side_effect=subprocess.CalledProcessError(65, "xcodebuild")) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                check["main"](prepare=True)
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-1], "build-for-testing")
+
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID})
+    def test_27_2_keeps_build_and_test_together(self):
+        self.statuses = [0]
+        self.play()
+        command, = self.attempts
+        self.assertEqual(command[-1], "test")
+
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": FRESH})
+    def test_27_0_omits_ide_index_but_still_runs_xctest(self):
+        self.statuses = [0]
+        self.play(runtime="27.0")
+        command, = self.attempts
+        self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", command)
+        self.assertEqual(command[-1], "test")
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", command)
+
     def test_pass_needs_no_replay(self):
         self.statuses = [0]
         self.play()
         self.assertEqual(len(self.attempts), 1)
         self.assertFalse(any("create" in command for command in self.commands))
 
-    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self):
-        self.play()
+    def assert_replay_reuses_build(self):
         self.assertEqual(len(self.attempts), 2)
-        for args, device in zip(self.attempts, (UDID, FRESH)):
+        expected = [(UDID, "test", ".build"), (FRESH, "test-without-building", ".build/replay")]
+        for args, (device, action, folder) in zip(self.attempts, expected):
+            self.assertEqual(args[-1], action)
+            self.assertEqual(args[args.index("-scheme") + 1], "TurboMiette")
+            self.assertEqual(args[args.index("-configuration") + 1], "Debug")
+            self.assertEqual(args[args.index("-derivedDataPath") + 1], ".build/ui")
+            self.assertEqual(args[args.index("-resultBundlePath") + 1], f"{folder}/modes.xcresult")
+            self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", args)
             self.assertIn(f"platform=iOS Simulator,id={device}", args)
-            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", args)
+            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", args)
+
+    def test_export_interruption_keeps_the_filtered_summary_but_cannot_pass(self):
+        self.statuses = [0]
+        tool = self.tool
+
+        def interrupted(args, **kwargs):
+            if args[1:4] == ["xcresulttool", "export", "diagnostics"]:
+                raise KeyboardInterrupt
+            return tool(args, **kwargs)
+
+        self.tool = interrupted
+        with patch("time.monotonic", side_effect=[100, 100, 107.5]), self.assertRaises(KeyboardInterrupt):
+            self.play("27.0")
+        root = check["PROOF"]
+        summary = json.loads((root / "summary.json").read_text())
+        self.assertEqual(summary["result"], "Passed")
+        self.assertNotIn("testFailures", summary)
+        self.assertIn("Export des diagnostics XCTest · +7.5 s", (root / "progress.txt").read_text().splitlines()[-1])
+        self.assertEqual(len(self.attempts), 1)
+
+    def test_unreadable_summary_still_collects_diagnostics_and_stops(self):
+        tool = self.tool
+
+        def unreadable(args, **kwargs):
+            if args[1:3] == ["xcresulttool", "get"]:
+                return "?"
+            return tool(args, **kwargs)
+
+        self.tool = unreadable
+        with self.assertRaises(json.JSONDecodeError):
+            self.play("27.0")
+        root = check["PROOF"]
+        self.assertTrue(json.loads((root / "diagnostic.json").read_text())["crashes"])
+        self.assertFalse((root / "summary.json").exists())
+        self.assertEqual(len(self.attempts), 1)
+
+    @patch("time.monotonic", return_value=1.0)
+    def test_replay_same_journey_on_new_device_and_retain_both_proofs(self, clock):
+        self.play()
+        self.assert_replay_reuses_build()
         self.assertIn(["xcrun", "simctl", "create", "Turbo Miette XPC", MODEL,
                        "com.apple.CoreSimulator.SimRuntime.iOS-27-2"], self.commands)
         self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
@@ -397,6 +682,14 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         for i, path in enumerate([root / "initial", root], 1):
             summary = json.loads((path / "summary.json").read_text())
             self.assertEqual(summary["attempt"], i)
+            self.assertEqual((path / "progress.txt").read_text().splitlines(), [
+                f"iOS · Essai {i} · Lancement de xcodebuild",
+                f"iOS · Essai {i} · Fin de xcodebuild (code {65 if i == 1 else 0}), lecture du résumé · +0.0 s",
+                f"iOS · Essai {i} · Export des diagnostics XCTest · +0.0 s",
+                f"iOS · Essai {i} · Lecture des rapports du simulateur · +0.0 s",
+                f"iOS · Essai {i} · Export des captures · +0.0 s",
+                f"iOS · Essai {i} · Résultats collectés · +0.0 s",
+            ])
             self.assertEqual(summary["result"], "Failed" if i == 1 else "Passed")
             self.assertEqual((path / "scene.png").read_text(), str(i))
             self.assertNotIn("13637", (path / "diagnostic.json").read_text())
@@ -418,10 +711,7 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
     def test_stall_before_discovery_replays_the_whole_season(self):
         self.runner_stall()
         self.play()
-        self.assertEqual(len(self.attempts), 2)
-        for command, device in zip(self.attempts, [UDID, FRESH]):
-            self.assertIn(f"platform=iOS Simulator,id={device}", command)
-            self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
+        self.assert_replay_reuses_build()
         root = check["PROOF"]
         self.assertTrue((root / "initial" / "diagnostic.json").exists())
         self.assertFalse((root / "initial" / "scene.png").exists())
@@ -484,8 +774,15 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
     def test_driver_loss_during_camera_resume_snapshot(self):
         self.test, self.log = CAMERAS, SNAPSHOT_LOG
         self.play()
-        self.assertEqual(len(self.attempts), 2)
-        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{CAMERAS}", self.attempts[1])
+        self.assert_replay_reuses_build()
+
+    def test_replay_xcode_error_is_fatal_without_rebuilding(self):
+        self.test, self.log = CAMERAS, SNAPSHOT_LOG
+        self.statuses = [65, 66]
+        with self.assertRaises(SystemExit):
+            self.play()
+        self.assert_replay_reuses_build()
+        self.assertEqual(self.commands[-1], ["xcrun", "simctl", "delete", FRESH])
 
     @patch("time.time", return_value=TEST_START.timestamp())
     def test_metal_loss_during_camera_hittability_lookup(self, _):
@@ -563,6 +860,66 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
                 self.assertFalse(matches(test, "\n".join([before, event, error]), 13637))
         self.assertFalse(matches(TEST, TEARDOWN_LOG.replace("circuit-duel", "circuit-solo"), 13637))
         self.assertFalse(matches(CAMERAS, SNAPSHOT_LOG.replace("resumeButton", "pauseButton"), 13637))
+
+    def test_promenade_second_round_requires_same_process_and_time_window(self):
+        matches = check["matches_xctest_failure"]
+        args = check["PROMENADE"], PROMENADE_SECOND_LOG, 13637
+        for when in (119.40, 187.019999):
+            self.assertTrue(matches(*args, 13637, resume_capture(when)))
+        for stamp in (None, "invalid", resume_capture(119.399999), resume_capture(187.02), resume_capture(200)):
+            with self.subTest(stamp=stamp):
+                self.assertFalse(matches(*args, 13637, stamp))
+        for app in (None, 13638):
+            self.assertFalse(matches(*args, app, resume_capture(160)))
+
+    def test_promenade_title_only_uses_time_left_after_scene_update(self):
+        matches = check["matches_xctest_failure"]
+        for seconds, valid in (("43.8", True), ("0.5", True), ("0.0", False), ("45.1", False), ("nan", False)):
+            with self.subTest(seconds=seconds):
+                log = PROMENADE_SECOND_LOG.replace("Waiting 45.0s", f"Waiting {seconds}s")
+                self.assertEqual(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)), valid)
+        timeout = PROMENADE_SECOND_LOG.replace("fr.pieper.turbomiette crashed",
+                                               "XCTAssertEqual failed - MIETTES EN SOUS-BOIS: no end-of-round signal")
+        self.assertFalse(matches(check["PROMENADE"], timeout, 13637, 13637, resume_capture(160)))
+
+    def test_promenade_second_round_rejects_unrelated_actions_and_failures(self):
+        matches = check["matches_xctest_failure"]
+        for old, new in (("Promenade-podium-1", "Promenade-podium-2"),
+                         ('Tap "nextRoundButton"', 'Tap "quitButton"'),
+                         ("MIETTES EN SOUS-BOIS", "PELLE POSITION"),
+                         ("COUPE 2/3", "COUPE 3/3"),
+                         ("119.40s Checking existence", "119.40s Swipe up"),
+                         ("Interface orientation changed to Portrait", "Interface orientation changed to Landscape Left"),
+                         ("fr.pieper.turbomiette crashed", "XCTAssertTrue failed")):
+            with self.subTest(old=old):
+                log = PROMENADE_SECOND_LOG.replace(old, new)
+                self.assertFalse(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)))
+        before, error = PROMENADE_SECOND_LOG.rsplit("\n", 1)
+        for event in ("error: XCTAssertTrue failed", '    t = 165.0s Tap "pauseButton" Button',
+                      "    t = 170.0s Launch fr.pieper.turbomiette"):
+            with self.subTest(event=event):
+                log = "\n".join([before, event, error])
+                self.assertFalse(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)))
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_metal_loss_replays_the_full_cup(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(160)
+        self.play()
+        self.assert_replay_reuses_build()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_without_crash_report_is_fatal(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash = None
+        self.reject()
+
+    @patch("time.time", return_value=TEST_START.timestamp())
+    def test_promenade_second_round_requires_the_metal_xpc_frame(self, _):
+        self.test, self.log, self.app_log = check["PROMENADE"], PROMENADE_SECOND_LOG, APP_LINE
+        self.crash["captureTime"] = resume_capture(160)
+        self.crash["threads"][0]["frames"][0]["symbol"] = "unrelated"
+        self.reject()
 
     def test_promenade_driver_loss_linked_by_xcresult(self):
         self.test, self.log = check["PROMENADE"], PROMENADE_LOG

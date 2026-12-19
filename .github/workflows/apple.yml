@@ -8,6 +8,7 @@ on:
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
       - "scripts/*tv-simulator.py"
+      - "scripts/simulator-display.py"
       - "scripts/*apple-release.py"
       - "scripts/tv-brand.cjs"
       - "Tests/**"
@@ -26,6 +27,7 @@ on:
       - "scripts/build.sh"
       - "scripts/check-tv-simulator.sh"
       - "scripts/*tv-simulator.py"
+      - "scripts/simulator-display.py"
       - "scripts/*apple-release.py"
       - "scripts/tv-brand.cjs"
       - "Tests/**"
@@ -115,9 +117,10 @@ jobs:
       cancel-in-progress: false
     name: iOS ${{ matrix.runtime }} · ${{ matrix.journey.label }}
     runs-on: xcode-27
-    # The six-room run can finish XCTest and upload its evidence just
-    # before 30 minutes. Leave room for the runner to close the simulator.
-    timeout-minutes: ${{ matrix.journey.id == 'cockpit' && 32 || 30 }}
+    # On 27.0 the separate build and cold boot used up to 7 minutes
+    # before the 30-minute journey even started. Reserve time for them
+    # and the upload. Keep the journey step and XCTest deadlines intact.
+    timeout-minutes: ${{ matrix.runtime == '27.0' && 40 || matrix.journey.id == 'cockpit' && 32 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -154,8 +157,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Attendre le démarrage de l’iPhone avant de lancer XCTest
-        timeout-minutes: 6
+      - name: Identifier l’iPhone du parcours
         run: |
           python3 - <<'PY'
           import json, os, subprocess, uuid
@@ -170,13 +172,20 @@ jobs:
           if not phone:
               raise SystemExit(f"iPhone 18 Pro sous iOS {runtime} indisponible")
           udid = str(uuid.UUID(phone["udid"])).upper()
-          # Booting a cold simulator inside XCTest can exhaust the runner's launch timeout.
-          subprocess.run([*simctl, "bootstatus", udid, "-b"], check=True, timeout=300)
           with open(os.environ["GITHUB_ENV"], "a") as env:
               print(f"IOS_UDID={udid}", file=env)
               print(f"IOS_DEVICE_TYPE={phone.get('deviceTypeIdentifier', '')}", file=env)
               print(f"IOS_WAS_COLD={phone.get('state') == 'Shutdown'}", file=env)
           PY
+      # Record the build duration separately even if XCTest later times out.
+      - name: Compiler les tests avant le démarrage de l’iPhone
+        if: matrix.runtime == '27.0'
+        run: |
+          python3 scripts/check-ios-journey.py --prepare
+          echo "IOS_PREBUILT_UDID=$IOS_UDID" >> "$GITHUB_ENV"
+      - name: Attendre le démarrage de l’iPhone avant de lancer XCTest
+        timeout-minutes: 6
+        run: python3 scripts/check-ios-journey.py --boot
       - name: Jouer le parcours sur iPhone simulé
         timeout-minutes: 30
         run: |

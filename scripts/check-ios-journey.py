@@ -12,12 +12,15 @@ import time
 import uuid
 
 diagnostics = runpy.run_path(str(Path(__file__).with_name("summarize-ios-termination.py")))
+display = runpy.run_path(str(Path(__file__).with_name("simulator-display.py")))
 collect = diagnostics["collect"]
 verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
+TRIAL = "testSelectTimeTrialAndDriveFromTheCircuitMenu"
 SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
+HOUSE = "testHouseCupRebuildsTheCourseForTheSecondRoom"
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
 LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
@@ -75,6 +78,31 @@ def waiting_for_first_podium(operations):
     allowed = {check, 'Checking `Expect predicate `existsNoRetry == 1` for object "nextRoundButton" Button`',
                "Capturing element debug description", "Interface orientation changed to Portrait"}
     return check in polling and all(op in allowed for op in polling)
+
+
+def interrupted_forest_round(events, capture_time):
+    # The second Promenade race waits for the engine without polling the UI.
+    # Only accept a driver loss between the forest HUD and the return to
+    # portrait, before XCTest even queries the second podium.
+    ops = [op for _, op in events]
+    hud = 'Checking existence of `"racerHUD-player1" Any`'
+    round_two = 'Checking existence of `"COUPE 2/3" StaticText`'
+    if ops[-3:] != [round_two, hud, "Interface orientation changed to Portrait"]:
+        return False
+    # The first scene update and the title share a 45 s deadline.
+    forest = [op for op in ops if op.startswith("Waiting ") and '"MIETTES EN SOUS-BOIS"' in op]
+    if len(forest) != 1:
+        return False
+    title = re.fullmatch(r'Waiting (\d+\.\d+)s for "MIETTES EN SOUS-BOIS" StaticText to exist', forest[0])
+    if not title or not 0 < float(title[1]) <= 45:
+        return False
+    milestones = ["Launch fr.pieper.turbomiette", 'Checking existence of `"COUPE 1/3" StaticText`', hud,
+                  "Added attachment named 'Promenade-podium-1'", 'Tap "nextRoundButton" Button',
+                  "Synthesize event", forest[0], round_two, hud]
+    actions = ("Launch ", "Terminate ", "Tap ", "Added attachment named ", 'Checking existence of `"COUPE ')
+    if [op for op in ops if op in milestones or op.startswith(actions)] != milestones:
+        return False
+    return during(events, capture_time, -2, -1)
 
 
 def interrupted_pause_tap(events, capture_time):
@@ -280,8 +308,9 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         return app_pid == pid and interrupted_camera_wait(events, capture_time, pid)
     operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
-        return app_pid is not None and pid == app_pid and waiting_for_first_podium(operations)
-    if test == "testHouseCupRebuildsTheCourseForTheSecondRoom" and message == "fr.pieper.turbomiette crashed":
+        return (app_pid is not None and pid == app_pid
+                and (waiting_for_first_podium(operations) or interrupted_forest_round(events, capture_time)))
+    if test == HOUSE and message == "fr.pieper.turbomiette crashed":
         # The crash may arrive after XCTest has started its own teardown.
         while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):
             operations.pop()
@@ -344,13 +373,139 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
                (reason, f"{title} ({reason})", f"{title}: {reason}") for f in failures)
 
 
-def run_xcode(command, log):
+def boot_simulator(udid):
+    # A completed migration doesn't imply a responsive display.
+    # Probe only 27.0, within the existing five minutes and before any game launch.
+    if os.environ["IOS_RUNTIME"] != "27.0":
+        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
+        return
+    PROOF.mkdir(parents=True, exist_ok=True)
+    timings = {}
+    start = time.monotonic()
+    deadline = start + 300
+    stage = "bootstatus"
+    try:
+        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
+        # Query the framebuffer directly. Enumerating installed apps can
+        # consume most of this budget without checking a single frame.
+        screen = time.monotonic()
+        timings["bootSeconds"] = round(screen - start, 3)
+        stage = "display"
+        remaining = deadline - screen
+        if remaining <= 0 or not display["display_ready"](udid, remaining):
+            raise SystemExit("Affichage iOS indisponible avant XCTest")
+        timings["displaySeconds"] = round(time.monotonic() - screen, 3)
+        stage = "ready"
+    finally:
+        timings["stage"] = stage
+        timings["elapsedSeconds"] = round(time.monotonic() - start, 3)
+        (PROOF / "simulator.json").write_text(json.dumps(timings, indent=2) + "\n")
+        print(f"::notice::Préparation iOS · {json.dumps(timings)}", flush=True)
+
+
+class JourneyProgress:
+    """Keep a few safe milestones even if the job never reaches xcresulttool."""
+
+    def __init__(self, test, retry):
+        self.case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started."
+        self.attempt = 2 if retry else 1
+        self.active = False
+        self.seen = set()
+        self.events = {}
+        self.trial = test == TRIAL
+        self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
+        if test == CAMERAS:
+            tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
+            for i, track in enumerate(tracks, 1):
+                for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
+                                    ("controls", "Première mise à jour"), ("switch", "Changement de caméra"),
+                                    ("complete", "Circuit terminé")):
+                    self.events[f"TM_COCKPIT track={track} step={step}"] = f"{label} {i}/6"
+                for sample in (2, 3):
+                    self.events[f"TM_INSTRUMENTS track={track} recovered={sample}"] = (
+                        f"Habitacle complet au relevé {sample} · circuit {i}/6")
+        elif test in (PROMENADE, SEASON, HOUSE):
+            if test == HOUSE:
+                self.events["Added attachment named 'Coupe-classement-premiere-manche'"] = "Capture du podium de la cuisine"
+                self.events["Added attachment named 'Coupe-deuxieme-circuit-duel'"] = "Capture du duel dans la chambre"
+            else:
+                cup = "Promenade" if test == PROMENADE else "Saison"
+                for i in range(1, 4):
+                    self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
+            if test in (PROMENADE, HOUSE):
+                for i in range(1, 3 if test == HOUSE else 4):
+                    self.events[f"TM_CUP round={i} step=opening"] = f"Ouverture · manche {i}/3"
+                    self.events[f"TM_CUP round={i} step=frame"] = f"Première mise à jour · manche {i}/3"
+                    if test == PROMENADE or i == 1:
+                        self.events[f"TM_CUP round={i} step=hud"] = f"Tableau de bord · manche {i}/3"
+                        self.events[f"TM_CUP round={i} step=finish"] = f"Signal de fin · manche {i}/3"
+        else:
+            self.events = {'Tap "startRaceButton" Button': "Départ demandé",
+                           'Tap "pauseButton" Button': "Pause demandée",
+                           'Tap "resumeButton" Button': "Reprise demandée"}
+            if self.trial:
+                self.events.update({"TM_TRIAL step=tapped": "Retour du toucher de départ",
+                                    "TM_TRIAL step=title": "Titre CHRONO visible",
+                                    "TM_TRIAL step=hud": "Tableau de bord solo vérifié",
+                                    "TM_TRIAL step=steer": "Direction actionnée"})
+
+    def note(self, label):
+        if label in self.seen:
+            return
+        message = f"iOS · Essai {self.attempt} · {label}"
+        print(f"::notice::{message}", flush=True)
+        with (PROOF / "progress.txt").open("a" if self.seen else "w", encoding="utf-8") as proof:
+            print(message, file=proof)
+        self.seen.add(label)
+
+    def observe(self, line):
+        # No device, process, file path or unfiltered log text in notices.
+        if line.startswith("Test Case "):
+            self.active = line == self.case
+            if self.active:
+                self.note("Début du parcours XCTest")
+        elif self.active:
+            event = re.sub(r"^\s*t =\s*\d+\.\d+s\s+", "", line)
+            if self.trial:
+                if event == 'Tap "startRaceButton" Button':
+                    self.timed["Synthesize event"] = "Envoi du toucher de départ"
+                elif event == "TM_TRIAL step=tapped":
+                    self.timed.clear()
+                elif match := re.fullmatch(r"TM_TRIAL step=frame ms=([0-9]{1,5})", event):
+                    if int(match[1]) < 45000:
+                        self.note(f"Première mise à jour confirmée après {match[1]} ms d’attente")
+            if event in self.timed:
+                tick = re.fullmatch(r"\s*t =\s*(\d{1,4}\.\d{2})s\s+.+", line)
+                if tick:
+                    self.note(f"{self.timed.pop(event)} à {tick[1]} s")
+                    # XCTest checks idleness both before and after delivery.
+                    if event == "Synthesize event":
+                        self.timed["Wait for fr.pieper.turbomiette to idle"] = "Attente de stabilité après le toucher"
+            if event in self.events:
+                self.note(self.events[event])
+
+
+def run_xcode(command, log, progress):
     # Keep the live CI console, including when a simulator hangs.
     with log.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
         for line in proc.stdout:
             output.write(line)
             sys.stdout.buffer.write(line)
+            progress.observe(line.decode(errors="replace").rstrip("\r\n"))
         return proc.wait()
+
+
+def xcode_command(udid, action, bundle=None):
+    command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
+               "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
+               "-derivedDataPath", ".build/ui"]
+    if bundle is not None:
+        command += ["-resultBundlePath", str(bundle)]
+    command += ["-jobs", "2"]
+    if bundle is not None:
+        command += ["-parallel-testing-enabled", "NO", "-maximum-concurrent-test-simulator-destinations", "1",
+                    "-only-testing:TurboMietteUITests/TurboMietteUITests/" + os.environ["TEST_NAME"]]
+    return command + ["CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", action]
 
 
 def journey(udid, build, retry=False):
@@ -360,35 +515,48 @@ def journey(udid, build, retry=False):
     build.mkdir(parents=True, exist_ok=True)
     PROOF.mkdir(parents=True, exist_ok=True)
     started = time.time()
-    command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
-               "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
-               "-derivedDataPath", ".build/ui", "-resultBundlePath", str(bundle),
-               "-jobs", "2", "-parallel-testing-enabled", "NO",
-               "-maximum-concurrent-test-simulator-destinations", "1",
-               f"-only-testing:TurboMietteUITests/TurboMietteUITests/{test}",
-               "CODE_SIGNING_ALLOWED=NO", "test"]
-    status = run_xcode(command, log)
-
+    # A 27.0 preparation step and the single authorised retry both use
+    # this job's Debug products. Missing products must fail the test.
+    prepared = os.environ.get("IOS_PREBUILT_UDID") == udid and os.environ["IOS_RUNTIME"] == "27.0"
+    action = "test-without-building" if retry or prepared else "test"
+    command = xcode_command(udid, action, bundle)
+    progress = JourneyProgress(test, retry)
+    progress.note("Lancement de xcodebuild")
+    status = run_xcode(command, log, progress)
+    # Record the test verdict before exporting the potentially large bundle.
+    # No verdict replaces the crash, memory or attachment checks below.
     tool = ["xcrun", "xcresulttool"]
-    exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
-                               "--output-path", build / "ui-diagnostics"]).returncode == 0
-    report, incidents = collect(build, udid, started)
-    if test == CAMERAS and exported:
-        report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
-    details = json.dumps(report, indent=2)
-    (PROOF / "diagnostic.json").write_text(details + "\n")
-    print(details, flush=True)
-    summary = json.loads(subprocess.check_output([*tool, "get", "test-results", "summary", "--path", bundle]))
-    clean = {k: summary.get(k) for k in COUNTS}
-    values = tuple(clean.values())
-    clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
-                 revision=os.environ["GITHUB_SHA"], test=test, attempt=2 if retry else 1)
-    (PROOF / "summary.json").write_text(json.dumps(clean, indent=2) + "\n")
+    end = time.monotonic()
+
+    def phase(label):
+        progress.note(f"{label} · +{time.monotonic() - end:.1f} s")
+
+    phase(f"Fin de xcodebuild (code {status}), lecture du résumé")
+    try:
+        summary = json.loads(subprocess.check_output([*tool, "get", "test-results", "summary", "--path", bundle]))
+        clean = {k: summary.get(k) for k in COUNTS}
+        values = tuple(clean.values())
+        clean.update(device="iPhone 18 Pro (Simulator)", os="iOS " + os.environ["IOS_RUNTIME"],
+                     revision=os.environ["GITHUB_SHA"], test=test, attempt=2 if retry else 1)
+        (PROOF / "summary.json").write_text(json.dumps(clean, indent=2) + "\n")
+    finally:
+        phase("Export des diagnostics XCTest")
+        exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
+                                   "--output-path", build / "ui-diagnostics"]).returncode == 0
+        phase("Lecture des rapports du simulateur")
+        report, incidents = collect(build, udid, started)
+        if test == CAMERAS and exported:
+            report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
+        details = json.dumps(report, indent=2)
+        (PROOF / "diagnostic.json").write_text(details + "\n")
+        print(details, flush=True)
+    phase("Export des captures")
     images = build / "ui-images"
     subprocess.run([*tool, "export", "attachments", "--filter", "*.png", "--path", bundle,
                     "--output-path", images], check=True)
     for image in images.rglob("*.png"):
         shutil.copy(image, PROOF)
+    phase("Résultats collectés")
 
     if (status == 0 and values == ("Passed", 1, 0, 0, 1) and not summary.get("testFailures")
             and not report["crashes"] and not report["jetsam"]):
@@ -409,8 +577,13 @@ def journey(udid, build, retry=False):
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 
 
-def main():
+def main(prepare=False):
     udid = os.environ["IOS_UDID"]
+    if prepare:
+        if os.environ["IOS_RUNTIME"] != "27.0":
+            raise SystemExit("La compilation séparée concerne uniquement iOS 27.0")
+        subprocess.run(xcode_command(udid, "build-for-testing"), check=True)
+        return
     if journey(udid, Path(".build")):
         return
     print("::notice::Un seul nouvel essai sur un iPhone vierge.", flush=True)
@@ -432,7 +605,7 @@ def main():
     if fresh == udid:
         raise SystemExit("Le simulateur de reprise doit être neuf")
     try:
-        subprocess.run([*SIMCTL, "bootstatus", fresh, "-b"], check=True, timeout=300)
+        boot_simulator(fresh)
         journey(fresh, Path(".build/replay"), retry=True)
     finally:
         subprocess.run([*SIMCTL, "shutdown", fresh])
@@ -440,4 +613,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--boot"]:
+        boot_simulator(os.environ["IOS_UDID"])
+    elif sys.argv[1:] in ([], ["--prepare"]):
+        main(prepare=len(sys.argv) == 2)
+    else:
+        raise SystemExit("Usage: check-ios-journey.py [--prepare | --boot]")
