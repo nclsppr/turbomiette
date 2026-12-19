@@ -115,21 +115,23 @@ try {
   // the map even with the personal ghost preference switched off.
   await page.locator('#minimap').waitFor({state:'visible'});
   await page.keyboard.down('ArrowLeft');
-  await page.waitForFunction(()=>{
-    const map=document.querySelector('#minimap');
+  function visibleGhost(selector) {
+    const map=document.querySelector(selector);
     const pixels=map.getContext('2d').getImageData(0,0,map.width,map.height).data;
     let ice=0;
     for (let i=0;i<pixels.length;i+=4) {
       if (pixels[i]===131 && pixels[i+1]===246 && pixels[i+2]===255 && pixels[i+3]===255) ice++;
     }
     return ice>90;
-  },null,{polling:120});
+  }
+  await page.waitForFunction(visibleGhost,'#minimap',{polling:120});
   await page.keyboard.up('ArrowLeft');
   assert.match(await page.locator('#minimap').getAttribute('aria-description'),/Café, ça glisse · Fantôme reçu$/);
   await capture('fantome');
   await page.locator('#pause').click();
   assert.equal(await page.locator('#pause-guidance .pause-key').innerText(),'Fantôme reçu');
   assert.ok(await page.locator('.pause-key .ghost-icon').isVisible());
+  assert.ok(await page.evaluate(visibleGhost,'.pause-map'),'the replay is visible on the map itself');
   assert.equal(await page.locator('.pause-map').getAttribute('aria-description'),'La confiture te ralentit · Café, ça glisse');
   await click('Retour au garage');
   await click('Retirer le fantôme ami');
