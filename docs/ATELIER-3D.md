@@ -2060,6 +2060,12 @@ En contre-la-montre, le fantôme du record ou du défi s’estompe à proximité
 
 Depuis `web`, `node scripts/test-ghost-art.mjs` vérifie les modèles de base et Studio, les deux niveaux de détail, le rapprochement et l’éloignement dans les deux vues, le masquage et la réactivation. Pour le contrôle visuel, rattraper son propre temps sur la table du petit déjeuner et vérifier que le fantôme se confond progressivement avec la route, puis reprend sa teinte en s’éloignant.
 
+## Retrouver le fantôme sur le plan de pause Web
+
+Lorsqu’un fantôme passe sur une porte, son visage pouvait disparaître sous le numéro. Sur le plan de pause du contre-la-montre, le fantôme du record ou du défi se décale maintenant si un autre repère occupe sa place. Un trait le relie alors à sa position, même quand les deux bolides se superposent. En course, la mini-carte garde la priorité au joueur et aux numéros pour éviter les déplacements brusques.
+
+Le [test de la mini-carte](../web/scripts/test-minimap.mjs) vérifie les trois portes, l’arrivée et la position du joueur sur chacun des six circuits, avec un record personnel puis un défi reçu. Le [parcours de partage](../web/scripts/qualify-sharing.mjs) contrôle aussi les pixels du fantôme sur le plan de pause.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -414,6 +414,30 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     const personal=[warnings[course.id],'Fantôme du record'].filter(Boolean).join(' · ');
     assert.equal(canvas.description,personal);
     const paints=bg.paints, labels=canvas.labels;
+    // On a frozen map keep the replay's face outside the badge masks,
+    // with a stem pointing to its gate or to the shared player position.
+    const freeze=makeMinimap(surface(),engine.catalog,{pause:true});
+    const trialMap={...live,ghostEnabled:true}, activeGate=(live.nextGate||4)-1;
+    for (const friendChallenge of [false,true]) {
+      for (const [i,ghost] of [...course.checkpoints,course.finish,live.racers[0]].entries()) {
+        const {map:c,replay}=freeze({...trialMap,ghost,friendChallenge},true);
+        assert.equal(replay,friendChallenge?'Fantôme reçu':'Fantôme du record');
+        const [u,v]=c.ghost;
+        assert.ok(Math.hypot(u-c.lastCenter[0],v-c.lastCenter[1])>=33);
+        for (const [j,[a,b]] of c.badges.entries()) {
+          assert.ok(Math.hypot(u-a,v-b)>=(j===activeGate?36.5:31.5),course.id+' replay clear of gate '+j);
+        }
+        assert.ok(c.signs.every(([a,b])=>Math.hypot(u-a,v-b)>=30.5));
+        assert.ok(Math.hypot(Math.max(29-u,0,u-227),Math.max(29-v,0,v-147))<=12.5);
+        assert.deepEqual(c.stem,[i<4?c.badges[i]:c.lastCenter,c.ghost]);
+        assert.equal(c.stack.length,0);
+      }
+    }
+    for (const change of [{ghost:null},{ghostEnabled:false},{referenceTime:null},{phase:'finished'}]) {
+      const {map}=freeze({...trialMap,...change},true);
+      assert.equal(map.ghost,null);
+      assert.equal(map.stem,null);
+    }
     for (const change of [{ghost:null},{ghost:live.racers[0]},{phase:'countdown'},{phase:'finished'},
         {racers:[{...live.racers[0],x:8000,y:-8000}],ghost:{x:7000,y:-7000}}]) {
       draw({...live,ghostEnabled:true,...change},true);

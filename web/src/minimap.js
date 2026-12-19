@@ -182,7 +182,7 @@ function onRibbon(route,sprint,x,y,reach) {
 }
 
 // On a frozen map two drivers can share a pixel. Anchor the callout
-// at the car, moving only its diamond (14) or crown (16.5).
+// at the car, moving only its diamond (14), crown or ghost (16.5).
 function markerSpot([x,y],here,occupied,route,sprint,reach) {
   function clear(u,v) {
     const dx=Math.max(29-u,0,u-(256-29)), dy=Math.max(29-v,0,v-(176-29));
@@ -206,12 +206,16 @@ function markerSpot([x,y],here,occupied,route,sprint,reach) {
   return nearest ?? [x,y];
 }
 
-function markerStem(ctx,[x,y],[u,v]) {
+function pauseMarker(ctx,anchor,here,occupied,route,sprint,reach) {
+  if (here) occupied.push([...here,16.5]);
+  const position=markerSpot(anchor,here,occupied,route,sprint,reach);
+  const [x,y]=anchor, [u,v]=position;
   if (x!==u || y!==v) {
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
     ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.stroke();
     ctx.strokeStyle=paper;ctx.lineWidth=2;ctx.stroke();
   }
+  return position;
 }
 
 function peerMarker(ctx,seat,[u,v]) {
@@ -354,7 +358,8 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       const [x,y]=gates[count];
       badgeArea.rect(x-11,y-8.5,22,17);
     }
-    const occupied=pause && (duel || leader) ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
+    const ghost=replay && state.phase==='racing' && state.ghost;
+    const occupied=pause && (duel || leader || ghost) ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
     if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
@@ -401,26 +406,22 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       }
       if (peer || leader) {
         const anchor=pinMarker(point(peer ?? leader),!!leader,size,canvas.height);
-        let position=anchor;
-        if (pause) {
-          if (here) occupied.push([...here,16.5]);
-          position=markerSpot(anchor,here,occupied,route,sprint,peer ? 14 : 16.5);
-          markerStem(ctx,anchor,position);
-        }
+        const position=pause ? pauseMarker(ctx,anchor,here,occupied,route,sprint,peer ? 14 : 16.5) : anchor;
         if (peer) peerMarker(ctx,peer.playerIndex,position);
         else rivalMarker(ctx,leader.color,position,true);
       }
       ctx.restore();
     }
     if (here) {
-      if (replay && state.phase==='racing' && state.ghost) {
-        const [x,y]=pinMarker(point(state.ghost),true,size,canvas.height);
-        // Keep the face clear of the driver's arrow, even if both have
-        // been pinned to the same edge after cutting a corner.
-        if (Math.hypot(x-here[0],y-here[1])>18) {
+      if (ghost) {
+        const anchor=pinMarker(point(ghost),true,size,canvas.height);
+        // Only separate overlapping markers on a frozen map. A moving
+        // callout in the HUD would jump from side to side at every gate.
+        if (pause || Math.hypot(anchor[0]-here[0],anchor[1]-here[1])>18) {
           ctx.save();
           ctx.clip(rivalArea,'evenodd');
-          ctx.translate(x,y);
+          const position=pause ? pauseMarker(ctx,anchor,here,occupied,route,sprint,16.5) : anchor;
+          ctx.translate(...position);
           drawGhostMarker(ctx);
           ctx.restore();
         }
