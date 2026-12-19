@@ -394,7 +394,7 @@ export async function makeRaceRenderer(canvas) {
     const livery = primary.paint ? {...kit,paint:primary.paint} : kit;
     current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
-      scenery:sceneryMotion(track,state.track,lightProfile),
+      scenery:sceneryMotion(track,state.track,lightProfile,ghost),
       effects:raceEffects(scene,state,lightProfile,cars),course,
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,

@@ -2066,6 +2066,12 @@ Lorsqu’un fantôme passe sur une porte, son visage pouvait disparaître sous l
 
 Le [test de la mini-carte](../web/scripts/test-minimap.mjs) vérifie les trois portes, l’arrivée et la position du joueur sur chacun des six circuits, avec un record personnel puis un défi reçu. Le [parcours de partage](../web/scripts/qualify-sharing.mjs) contrôle aussi les pixels du fantôme sur le plan de pause.
 
+## Le fantôme sous les feuilles et la neige du Web
+
+En contre-la-montre sur **Miettes en sous-bois** et **Mon beau dérapage**, la caméra aérienne peut projeter une feuille ou un flocon sur le bolide du record. Le décor utilise la place libre du second joueur pour réduire les particules devant la silhouette. La surface dégagée suit l’opacité du fantôme. Si on le désactive, les particules retrouvent leur taille sans attendre la reprise de la course.
+
+Le [test des décors](../web/scripts/test-track-culling.mjs) vérifie la projection à deux hauteurs, le fondu, les deux niveaux de détail et la désactivation en pause. Les trajectoires du vent et de la neige, les deux places du duel et les budgets de dessin restent identiques.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
