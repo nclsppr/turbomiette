@@ -7,6 +7,9 @@ import uuid
 
 SIMCTL = ["xcrun", "simctl"]
 DISPLAY_TIMEOUT = 60
+# A cold iOS 27.0 frame can take 89 s. Leave room to restart a stuck
+# simctl process without extending the boot deadline or tvOS's 60 s.
+PROBE_TIMEOUT = 120
 
 
 def screenshot(device, path, timeout):
@@ -27,11 +30,13 @@ def display_ready(device, timeout=DISPLAY_TIMEOUT):
     # capture. Prime it before launching the game, outside the proof directory.
     deadline = time.monotonic() + timeout
     with tempfile.TemporaryDirectory() as directory:
-        while time.monotonic() < deadline:
+        while True:
             path = Path(directory) / f"{uuid.uuid4()}.png"
-            if screenshot(device, path, max(0.01, deadline - time.monotonic())):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            if screenshot(device, path, min(PROBE_TIMEOUT, remaining)):
                 return True
             remaining = deadline - time.monotonic()
             if remaining > 0:
                 time.sleep(min(1, remaining))
-    return False

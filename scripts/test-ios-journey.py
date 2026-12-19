@@ -278,6 +278,42 @@ class JourneyTests(unittest.TestCase):
             "bootSeconds": 265, "displaySeconds": 2, "elapsedSeconds": 267, "stage": "ready"})
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
+    def test_stalled_screen_probe_can_recover_without_extending_boot(self):
+        for recover in (True, False):
+            with self.subTest(recover=recover):
+                now = 0
+                timeouts = []
+
+                def advance(seconds):
+                    nonlocal now
+                    now += seconds
+
+                def simulate(args, *, check, timeout):
+                    self.assertTrue(check)
+                    if args[2] == "bootstatus":
+                        advance(83)
+                        return
+                    self.assertEqual(args[2:5], ["io", UDID, "screenshot"])
+                    timeouts.append(timeout)
+                    if len(timeouts) == 1 or not recover:
+                        advance(timeout)
+                        raise subprocess.TimeoutExpired(args, timeout)
+                    advance(89)
+                    args[-1].write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + b"\0\0\0\0IEND\xaeB\x60\x82")
+
+                with patch("time.monotonic", lambda: now), patch("time.sleep", side_effect=advance), \
+                     patch("subprocess.run", side_effect=simulate), redirect_stdout(io.StringIO()):
+                    if recover:
+                        check["boot_simulator"](UDID)
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "Affichage iOS indisponible"):
+                            check["boot_simulator"](UDID)
+                report = json.loads((check["PROOF"] / "simulator.json").read_text())
+                self.assertEqual(timeouts, [120, 96])
+                self.assertEqual(report["stage"], "ready" if recover else "display")
+                self.assertEqual(report["elapsedSeconds"], 293 if recover else 300)
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_boot_failure_never_launches_the_game_or_retries_xctest(self):
         for stage in ("bootstatus", "display"):
             with self.subTest(stage=stage):
