@@ -21,7 +21,7 @@ export function sprintTimes(total,second) {
   return {time,split:seconds(first)+' +\u00a0'+seconds(sum-first)+'\u00a0s'};
 }
 
-function secondsText(ticks,language,precision=2) {
+export function secondsText(ticks,language,precision=2) {
   const scale=10 ** precision;
   const number=(ticks/scale).toFixed(precision).replace('.',language==='en'?'.':',');
   const singular=language==='en' ? ticks===scale : ticks<2*scale;

@@ -162,15 +162,24 @@ function course(ctx,{room,route,gates}) {
   gates.forEach((pair,i)=>gate(ctx,pair,i+1,i===gates.length-1));
 }
 
-function trail(ctx,path,from,to) {
+function trail(ctx,path,from,to,start) {
   ctx.beginPath();
-  let connected=false;
+  let connected=!!start;
+  if (start) ctx.moveTo(...start);
   for (let i=from;i<=to;i++) {
     if (!path[i]) { connected=false; continue; }
     if (connected) ctx.lineTo(...path[i]);
     else ctx.moveTo(...path[i]);
     connected=true;
   }
+}
+
+// Minimum separation over a whole linear move. Use relative motion
+// against another car, and just the disc's motion against a fixed post.
+function clearance(x,y,vx,vy) {
+  const length2=vx*vx+vy*vy;
+  const t=length2 ? Math.max(0,Math.min(1,-(x*vx+y*vy)/length2)) : 0;
+  return Math.hypot(x+t*vx,y+t*vy);
 }
 
 // Pick one callout direction for the whole clip so the number cannot
@@ -194,12 +203,17 @@ function seatOffset({path,history,project,focus,gates}) {
         if (!path[i]) continue;
         const x=path[i][0]+dx, y=path[i][1]+dy;
         if (x<9 || x>341 || y<9 || y>167) { cost=Infinity; break; }
-        if (rival[i]) cost+=Math.max(0,24-Math.hypot(x-rival[i][0],y-rival[i][1]));
-        for (const [px,py] of posts) cost+=Math.max(0,12-Math.hypot(x-px,y-py));
+        const end=path[i+1] ?? path[i];
+        const vx=end[0]-path[i][0],vy=end[1]-path[i][1];
+        if (rival[i]) {
+          const [rx,ry]=rival[i], [sx,sy]=rival[i+1] ?? rival[i];
+          cost+=Math.max(0,24-clearance(x-rx,y-ry,vx-(sx-rx),vy-(sy-ry)));
+        }
+        for (const [px,py] of posts) cost+=Math.max(0,12-clearance(x-px,y-py,vx,vy));
         if (length2) {
           const t=Math.max(0,Math.min(1,((x-ax)*u+(y-ay)*v)/length2));
           cost+=Math.max(0,13-Math.hypot(x-ax-u*t,y-ay-v*t));
-          cost+=Math.max(0,19-Math.hypot(x-flag[0]-7,y-flag[1]+15));
+          cost+=Math.max(0,19-clearance(x-flag[0]-7,y-flag[1]+15,vx,vy));
         }
       }
       if (cost<least) { best=[dx,dy]; least=cost; }
@@ -209,7 +223,25 @@ function seatOffset({path,history,project,focus,gates}) {
   return best;
 }
 
-export function drawFinish(ctx,view,index) {
+function between(a,b,t) {
+  return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+}
+
+// Heading can cross ±π. Hold at a broken trail until the recorded
+// disappearance, and never interpolate from an invisible rescue pose.
+function drawCar(ctx,view,poses,next,i,t,point) {
+  const car=poses[i], target=next?.[i];
+  if (car.hidden) return;
+  let heading=car.heading;
+  if (target && !target.hidden) {
+    const delta=target.heading-heading;
+    heading+=t*Math.atan2(Math.sin(delta),Math.cos(delta));
+    point??=between(view.project(car),view.project(target),t);
+  }
+  view.toys(ctx,i,point ?? view.project(car),heading);
+}
+
+export function drawFinish(ctx,view,index,blend=0) {
   // Allocate the map only when the player opens the replay.
   if (!view.map) {
     const map=document.createElement('canvas');
@@ -224,16 +256,21 @@ export function drawFinish(ctx,view,index) {
   if (view.map) ctx.drawImage(view.map,0,0,350,176);
   else course(ctx,view);
   ctx.lineJoin='round';
-  trail(ctx,view.path,index,view.path.length-1);
+  const poses=view.history[index].cars;
+  const next=blend>0 ? view.history[index+1]?.cars : null;
+  const a=view.path[index], b=view.path[index+1];
+  const split=next && a && b ? between(a,b,blend) : null;
+  const point=split ?? a;
+  trail(ctx,view.path,split ? index+1 : index,view.path.length-1,split);
   ctx.setLineDash([3,4]);
   stroke(ctx,'#b5eaff',2);
   ctx.setLineDash([]);
   trail(ctx,view.path,0,index);
+  if (split) ctx.lineTo(...split);
   stroke(ctx,ink,5);
   stroke(ctx,view.cars[view.focus].rim,3);
-  const poses=view.history[index].cars;
-  const toy=view.toys ??= replayCars(view.cars);
-  const point=view.path[index],car=view.cars[view.focus];
+  view.toys ??= replayCars(view.cars);
+  const car=view.cars[view.focus];
   const offset=point && view.cars[1]?.seat===1 && (view.offset ??= seatOffset(view));
   // Run the leader behind both cars. Keep the selected car on top in
   // a photo finish, even if both players chose the same livery.
@@ -245,10 +282,10 @@ export function drawFinish(ctx,view,index) {
     stroke(ctx,car.rim,2);
   }
   for (let i=poses.length-1;i>=0;i--) {
-    if (i!==view.focus && !poses[i].hidden) toy(ctx,i,view.project(poses[i]),poses[i].heading);
+    if (i!==view.focus) drawCar(ctx,view,poses,next,i,blend);
   }
   if (!point) return;
-  toy(ctx,view.focus,point,poses[view.focus].heading);
+  drawCar(ctx,view,poses,next,view.focus,blend,point);
   if (offset) {
     const x=point[0]+offset[0], y=point[1]+offset[1];
     ctx.beginPath();

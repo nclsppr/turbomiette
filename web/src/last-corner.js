@@ -1,5 +1,5 @@
 import {finishView, drawFinish} from './finish-art.js';
-import {driverFinish} from './race-finish.js';
+import {driverFinish,secondsText} from './race-finish.js';
 import {tr} from './i18n.js';
 import {podiumSeat,raceCrew} from './studio.js';
 import {markPadFocus} from './pad-menu.js';
@@ -75,7 +75,7 @@ export function lastCorner() {
     clock.setAttribute('aria-hidden','true');
     controls.append(seek,playback,clock);
     const buttons=[];
-    let frame=0, timer, history, last, view;
+    let frame, playhead, timer, history, last, duration, view;
     const choices=state.duel ? document.createElement('div') : null;
     if (choices) {
       const viewer=document.createElement('div');
@@ -106,6 +106,8 @@ export function lastCorner() {
     function select(seat) {
       history=clip(seat);
       last=history.length-1;
+      frame=undefined;
+      duration=elapsed(last);
       const toys=view?.toys;
       view=finishView(history,state,catalog,seat);
       view.toys=toys;
@@ -123,35 +125,52 @@ export function lastCorner() {
       }
     }
     if (!choices) select(seats[0]);
-    const elapsed=i=>(history[i].time-history[0].time).toFixed(2);
-    function draw(i) {
-      frame=i;
-      seek.value=String(i);
-      const time=elapsed(i)+' / '+elapsed(last)+' s';
-      clock.textContent=time;
-      seek.setAttribute('aria-valuetext',time);
-      drawFinish(ctx,view,i);
+    function elapsed(i) {
+      return secondsText(Math.round((history[i].time-history[0].time)*100),language);
+    }
+    function draw(i,time=history[i].time) {
+      // Keep the slider on recorded samples. Intermediate poses only
+      // update the canvas, never the accessible text or the shared clip.
+      if (frame!==i) {
+        frame=i;
+        seek.value=String(i);
+        const at=elapsed(i);
+        clock.textContent=at.number+' / '+duration.number+' s';
+        seek.setAttribute('aria-valuetext',at.spoken+' '+tr('sur',language)+' '+duration.spoken);
+      }
+      playhead=time;
+      const span=i<last ? history[i+1].time-history[i].time : 0;
+      drawFinish(ctx,view,i,span>0 ? (time-history[i].time)/span : 0);
     }
     function pause() {
       cancelAnimationFrame(timer);
       timer=undefined;
       playback.hidden=Boolean(calm);
+      playback.className='gp-button';
       playback.textContent=frame===last?'Relire l’extrait':'Reprendre';
     }
     function play() {
       if (reduced()) { pause(); return; }
       if (frame===last) draw(0);
-      const start=performance.now(), origin=history[frame].time;
+      const start=performance.now(), origin=playhead;
+      let tick=0;
+      playback.className='gp-button is-playing';
       playback.textContent='Pause';
       function advance(now) {
         if (!box.isConnected || !box.open || !box.closest('dialog[open]') || reduced()) {
           pause();
           return;
         }
-        const t=origin+(now-start)/1000;
-        let next=frame;
-        while (next<last && history[next+1].time<=t) next++;
-        if (next!==frame) draw(next);
+        // Up to 30 draws/s, even on a 120 Hz screen. Skip missed ticks
+        // after a stall, but always draw the exact finish before stopping.
+        const t=Math.min(history[last].time,origin+(now-start)/1000);
+        const due=Math.floor((now-start)*30/1000);
+        if (due>tick || t===history[last].time) {
+          tick=due;
+          let next=frame;
+          while (next<last && history[next+1].time<=t) next++;
+          draw(next,t);
+        }
         if (frame<last) timer=requestAnimationFrame(advance);
         else pause();
       }

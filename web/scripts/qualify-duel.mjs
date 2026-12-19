@@ -659,6 +659,7 @@ try {
     await slider.press('Home');
     await slider.press('ArrowRight');
     assert.equal(await slider.inputValue(),'1');
+    assert.match(await slider.getAttribute('aria-valuetext'),/^\d\.\d{2} seconds? of \d\.\d{2} seconds?$/);
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }
   await snapshot('duel-replay');
