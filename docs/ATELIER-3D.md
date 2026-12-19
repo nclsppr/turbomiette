@@ -1978,6 +1978,10 @@ Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les forme
 
 À l’ouverture du ralenti, le lecteur prépare une planche de 96 × 72 pixels par voiture, partagée entre les deux points de vue. Il ne charge aucun modèle supplémentaire. Chaque image reprend une vignette par voiture visible. Le [fond du plan](../web/src/finish-art.js) est peint une fois par cadrage. Chaque spéciale garde le motif de son décor et les coordonnées de son propre parcours.
 
+Pendant la lecture automatique, les miniatures se déplacent entre deux relevés selon le temps réellement écoulé. Leur cap suit le plus petit angle, y compris au passage de ±π. Le trait de couleur et le pointillé se rejoignent sous le bolide. Le numéro du duel garde ses distances avec les montants et le rival sur le segment parcouru. Une chute coupe le trait et suspend l’interpolation du bolide concerné.
+
+Le lecteur vise au plus 30 dessins par seconde, saute les images en retard et montre toujours la dernière position enregistrée. La pause conserve l’instant intermédiaire. Le curseur, le temps et sa lecture en français ou en anglais avancent par relevé. Avec la réduction des animations, l’extrait reste manuel. Le nombre de poses enregistrées et le rendu pendant la course restent inchangés.
+
 Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
 
 ## Du garage à la ligne de départ

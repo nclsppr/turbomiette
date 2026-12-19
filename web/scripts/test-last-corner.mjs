@@ -91,18 +91,22 @@ for (const layout of catalog.tracks) {
     let disc,offset;
     const canvas={beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},drawImage(){},
       arc(x,y){disc=[x,y];},fill(){},fillText(n){assert.equal(n,String(seat+1));}};
-    for (let i=clip.length-1;i>=0;i--) {
+    // Include the swept path of the number between recorded positions.
+    for (let step=8*(clip.length-1);step>=0;step--) {
+      const i=Math.floor(step/8), blend=step/8-i;
       disc=null;
-      drawFinish(canvas,view,i);
+      drawFinish(canvas,view,i,blend);
       if (!view.path[i]) { assert.equal(disc,null); continue; }
-      const [x,y]=disc,[cx,cy]=view.path[i];
+      const position=(a,b)=>a.map((v,j)=>b ? v+(b[j]-v)*blend : v);
+      const [x,y]=disc,[cx,cy]=position(view.path[i],view.path[i+1]);
       offset??=[x-cx,y-cy];
       near(x-cx,offset[0]); near(y-cy,offset[1]);
       assert.ok(x>=9 && x<=341 && y>=9 && y<=167);
       assert.ok(Math.hypot(x-cx,y-cy)>=24);
       const other=clip[i].cars[1-seat];
       if (!other.hidden) {
-        const [u,v]=view.project(other);
+        const next=clip[i+1]?.cars[1-seat];
+        const [u,v]=position(view.project(other),next && !next.hidden && view.project(next));
         assert.ok(Math.hypot(x-u,y-v)>=24,layout.id+' rival');
       }
       for (const [u,v] of view.gates.flat()) assert.ok(Math.hypot(x-u,y-v)>=12,layout.id+' post');
@@ -150,6 +154,46 @@ for (const [i,driver] of catalog.drivers.entries()) {
   assert.equal(new Set([standard[i],artwork(driver.id,'raid'),artwork(driver.id,'sprint')]).size,3);
 }
 
+// Interpolate both seats on the short arc. Each side of a rescue gap
+// stays on its own segment, even when only the other car can move.
+{
+  const history=[
+    {cars:[{x:0,y:0,heading:3},{x:30,y:0,heading:-3}]},
+    {cars:[{x:40,y:0,heading:-3},{x:10,y:0,heading:3}]},
+    {cars:[{x:2000,y:0,heading:0,hidden:true},{x:30,y:0,heading:3}]},
+    {cars:[{x:80,y:0,heading:0},{x:40,y:0,heading:3}]}
+  ];
+  const original=structuredClone(history);
+  const state={duel:true,racers:[{playerIndex:0},{playerIndex:1}]};
+  const view=finishView(history,state,catalog);
+  let cars=[],paths=[],disc;
+  view.map={};
+  view.toys=(_,i,point,heading)=>cars.push({i,point,heading});
+  const canvas={beginPath(){this.path=[];},moveTo(...p){this.path.push(p);},lineTo(...p){this.path.push(p);},
+    stroke(){paths.push(this.path);},setLineDash(){},drawImage(){},arc(x,y){disc=[x,y];},fill(){},fillText(){}};
+  drawFinish(canvas,view,0,.5);
+  const mid=view.project({x:20,y:0});
+  assert.deepEqual(cars.map(c=>c.i),[1,0]);
+  for (const car of cars) {
+    assert.deepEqual(car.point,mid);
+    near(car.heading,car.i===0?Math.PI:-Math.PI);
+  }
+  assert.deepEqual(paths[0][0],mid);
+  assert.deepEqual(paths[1].at(-1),mid);
+  assert.deepEqual(paths[3][0],mid);
+  assert.deepEqual(disc,mid.map((x,i)=>x+view.offset[i]));
+  cars=[]; paths=[];
+  drawFinish(canvas,view,1,.5);
+  assert.deepEqual(cars[1].point,view.path[1]);
+  assert.deepEqual(cars[0].point,mid);
+  assert.deepEqual(paths[0],[view.path[1],view.path[3]]);
+  cars=[]; disc=null;
+  drawFinish(canvas,view,2,.5);
+  assert.deepEqual(cars.map(c=>c.i),[1]);
+  assert.equal(disc,null);
+  assert.deepEqual(history,original);
+}
+
 // Observe the actual recorded path on both sides of the slider. The fall
 // and landing occur within one normal sampling interval. The off-map
 // pose must neither shrink the view nor add a shortcut across the board.
@@ -191,6 +235,8 @@ assert.deepEqual(strokes[1],path);
 seek.valueAsNumber=0;
 seek.oninput();
 assert.deepEqual(strokes[2],path);
+assert.equal(seek['aria-valuetext'],'0,00 seconde sur 0,21 seconde');
+assert.equal(panel.children[2].children[2].textContent,'0,00 / 0,21 s');
 assert.equal(finishView([{cars:[racer]}],end,catalog).cars[0].colour,'#013a97');
 // A special borrows another circuit's scenery but has its own spoken name.
 const titles={'Seau express':'Bucket Express','Le grand détour':'The Long Way Round','Étoile polaire':'North Star'};
@@ -203,6 +249,59 @@ for (const {state,replay} of stages) {
     assert.ok(spoken.startsWith((lang==='en'?titles[title]:title)+' · '),spoken);
     assert.ok(spoken.includes(lang==='en'?'Replay of the last':'Reconstitution des dernières'),spoken);
   }
+}
+// Playback uses the actual intervals, not the sample index. Pausing
+// halfway to the next sample must not rewind on the first resumed frame.
+{
+  const clock=globalThis.performance;
+  let now=1000, raf;
+  globalThis.performance={now:()=>now};
+  globalThis.requestAnimationFrame=callback=>{raf=callback; return 1;};
+  globalThis.cancelAnimationFrame=()=>{raf=undefined;};
+  const motion={matches:false};
+  globalThis.matchMedia=()=>motion;
+  document.documentElement={lang:'en'};
+  const replay=lastCorner();
+  for (const s of [sample(0,0),sample(.2,40),sample(.25,60),{...end,roundTime:.4}]) replay.record(s);
+  const box=replay.panel(false,end,catalog);
+  box.open=box.isConnected=true;
+  box.closest=()=>box;
+  box.ontoggle();
+  const [slider,button,time]=box.children[2].children;
+  assert.equal(button.className,'gp-button is-playing');
+  const tip=()=>strokes.at(-1).at(-1)[1];
+  const count=strokes.length;
+  for (let i=1;i<=12;i++) raf(now+i*1000/120);
+  assert.equal(strokes.length-count,6,'three draws in 100 ms at 120 Hz');
+  near(tip(),85);
+  assert.equal(slider.value,'0');
+  button.onclick();
+  assert.equal(button.className,'gp-button');
+  assert.equal(raf,undefined);
+  now+=2000;
+  button.onclick();
+  raf(now+50);
+  near(tip(),115);
+  raf(now+125);
+  near(tip(),175);
+  assert.equal(slider.value,'1');
+  assert.equal(slider['aria-valuetext'],'0.20 seconds of 0.40 seconds');
+  assert.equal(time.textContent,'0.20 / 0.40 s');
+  motion.matches=true;
+  raf(now+170);
+  assert.equal(raf,undefined);
+  near(tip(),175);
+  slider.valueAsNumber=2;
+  slider.oninput();
+  near(tip(),205);
+  motion.matches=false;
+  button.onclick();
+  raf(now+500);
+  near(tip(),325);
+  assert.equal(slider.value,slider.max);
+  assert.equal(raf,undefined);
+  globalThis.performance=clock;
+  delete globalThis.requestAnimationFrame;
 }
 clip.record(sample(0,0,{},'countdown'));
 assert.equal(clip.panel(false,end,catalog),null);

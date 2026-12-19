@@ -293,7 +293,7 @@ try {
   await seek.press('ArrowRight');
   await pollInput();
   assert.equal(await seek.inputValue(),'1');
-  assert.ok(await seek.getAttribute('aria-valuetext'));
+  assert.match(await seek.getAttribute('aria-valuetext'),/^\d,\d{2} secondes? sur \d,\d{2} secondes?$/);
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);
   await page.keyboard.press('Escape');
