@@ -707,6 +707,7 @@ try {
     });
   }),'large ranking names and times fit on a narrow phone');
   await board.evaluate(el=>{el.closest('#panel-body').scrollTop=0;});
+  assert.equal(await board.locator('li img:visible').count(),0);
   assert.ok(await rowVisible(board.locator('li').first()),'first rank fits below the update time');
   for(let step=0;step<16 && !await rowVisible(board.locator('li').last());step++) await pressPad(13);
   assert.ok(await rowVisible(board.locator('li').last()),'read the last card with a gamepad');
@@ -716,6 +717,32 @@ try {
   await pressPad(1);
   await boardZoom.evaluate(el=>el.remove());
   await padFocus('#online-board');
+
+  // Distinct milliseconds must not look like a tie. Preserve the server's
+  // order for true ties and show the same entries on an offline revisit.
+  const drivers=['rita','papi','lola','bob','malia','gigi','baron','prune','malia','rita'];
+  const times=[32050,32051,32059,32059,33000,34990,37005,40000,60001,66200];
+  let offline=false;
+  await page.route('**/api/leaderboard?*',route=>{
+    if (offline) return route.abort();
+    const {track,difficulty,rules}=Object.fromEntries(new URL(route.request().url()).searchParams);
+    const entries=drivers.map((driver,i)=>({alias:'Brioche A000'+i,driver,timeMs:times[i]}));
+    return route.fulfill({json:{track,difficulty,rules:Number(rules),updatedAt:Date.now(),entries}});
+  },{times:2});
+  for (offline of [false,true]) {
+    await pressPad(0);
+    const rows=board.locator('li');
+    await rows.last().waitFor();
+    assert.match(await board.locator('p').innerText(),offline ? /Dernier classement reçu/ : /Mis à jour le/);
+    assert.deepEqual((await rows.locator('strong').allTextContents()).slice(0,4),
+      ['0:32.050','0:32.051','0:32.059','0:32.059']);
+    assert.match(await rows.nth(1).getAttribute('aria-label'),/arrivé en 32,051 secondes/);
+    assert.ok(await rowVisible(rows.first()) && await rowVisible(rows.last()));
+    assert.deepEqual(await rows.locator('img').evaluateAll(images=>images.map(img=>
+      img.offsetWidth && !img.alt && new URL(img.src).pathname)),drivers.map(id=>'/art/'+id+'.webp'));
+    await pressPad(1);
+    await padFocus('#online-board');
+  }
   await pressPad(1);
   assert.ok(await page.locator('#difficulty').isHidden());
   await padFocus('#race-options summary');

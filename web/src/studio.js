@@ -628,19 +628,25 @@ export function raceMiniature(catalog,car,duel,scale=3) {
   return {toy,seat,name:crewName(driver),vehicle:driver.vehicleName,paint};
 }
 
+// Match the garage roster even for a cached board from a different release.
+export function crewPortrait(driverID) {
+  const button=[...byId('drivers').children].find(node=>node.dataset.id===driverID);
+  const source=button?.querySelector('img');
+  if (!source || (source.complete && !source.naturalWidth)) return null;
+  const portrait=source.cloneNode();
+  portrait.alt='';
+  portrait.onerror=()=>portrait.remove();
+  return portrait;
+}
+
 export function raceCrew(catalog,car,duel,scale=4) {
   const info=raceMiniature(catalog,car,duel,scale);
   const {toy,seat}=info;
   const badge=element('i',null,'crew-badge');
   badge.setAttribute('aria-hidden','true');
   if (seat) badge.style.setProperty('--seat',duelColours[seat-1]);
-  const source=byId('drivers').querySelector('[data-id="'+car.driverID+'"] img');
-  if (source && (!source.complete || source.naturalWidth)) {
-    const portrait=source.cloneNode();
-    portrait.alt='';
-    portrait.onerror=()=>portrait.remove();
-    badge.append(portrait);
-  }
+  const portrait=crewPortrait(car.driverID);
+  if (portrait) badge.append(portrait);
   if (toy) badge.append(toy);
   return {badge,...info};
 }

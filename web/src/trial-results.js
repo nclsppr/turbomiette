@@ -2,6 +2,7 @@ import {publishTrial,readBoard,retryPending} from './online-records.js';
 import {trialGap} from './trial-gap.js';
 import {lapTime,trialFinish} from './race-finish.js';
 import {tr} from './i18n.js';
+import {crewPortrait} from './studio.js';
 
 function element(tag,text) {
   const node=document.createElement(tag); node.textContent=text; return node;
@@ -24,14 +25,20 @@ export function boardView(track,difficulty,driverName,category) {
     const list=element('ol','');
     list.setAttribute('role','list');
     list.translate=false; // Driver names and published nicknames are identifiers.
+    // The server orders by milliseconds. Use a single precision for the
+    // whole table so close runs remain distinct and the clocks line up.
+    const precision=board.entries.some(row=>row.timeMs%10) ? 3 : 2;
     for (const [i,row] of board.entries.entries()) {
       const item=element('li','');
       const driver=driverName(row.driver);
-      const finish=trialFinish(row.timeMs,document.documentElement.lang);
+      const finish=trialFinish(row.timeMs,document.documentElement.lang,precision);
       item.setAttribute('aria-label',[tr('Position')+' '+(i+1),row.alias,driver,finish.spoken].join(', '));
       const names=element('span',row.alias);
       names.append(element('small',driver));
-      item.append(element('b',i+1),names,element('strong',finish.time));
+      const portrait=crewPortrait(row.driver);
+      item.append(element('b',i+1));
+      if (portrait) item.append(portrait);
+      item.append(names,element('strong',finish.time));
       list.append(item);
     }
     section.append(list);

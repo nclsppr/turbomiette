@@ -1910,9 +1910,15 @@ Le [test en duel](../web/scripts/qualify-duel.mjs) vérifie les peintures Frambo
 
 ### Retrouver ses trois tours au contre-la-montre
 
-Sur le Web, le [chrono d’arrivée](../web/src/race-finish.js) et le top 10 affichent et annoncent les centièmes à partir des millisecondes officielles. Avec Malia au jardin de Noël, le dernier passage à 66 200 ms donne 1:06.20. Convertir d’abord 32 050 ms en secondes pouvait aussi faire afficher 0:32.04 au classement. À l’arrivée, l’[écart au fantôme](../web/src/trial-gap.js) compare les deux temps arrondis séparément à la milliseconde, comme le moteur le fait pour les secteurs. Les enregistrements et le classement restent inchangés.
+Sur le Web, le [chrono d’arrivée](../web/src/race-finish.js) affiche et annonce les centièmes à partir des millisecondes officielles. Avec Malia au jardin de Noël, le dernier passage à 66 200 ms donne 1:06.20. Convertir d’abord 32 050 ms en secondes pouvait aussi faire afficher 0:32.04 au classement. À l’arrivée, l’[écart au fantôme](../web/src/trial-gap.js) compare les deux temps arrondis séparément à la milliseconde, comme le moteur le fait pour les secteurs. Les enregistrements et le classement restent inchangés.
 
 La [fiche](../web/src/trial-results.js) montre le bolide de la course, le total et chaque tour au millième. Le texte « Meilleur tour » accompagne la couleur et reprend le choix du moteur, y compris le premier des deux tours à 21,900 s en cas d’égalité. Le [test de course](../web/scripts/qualify-time-trial.mjs) utilise la démonstration, vérifie les durées lues en français et en anglais, puis parcourt la fiche agrandie à 200 % à la manette simulée. Depuis `web`, lancer `node scripts/qualify-time-trial.mjs http://127.0.0.1:8080/ chrome` puis la même commande avec `webkit` sur la version construite et servie localement.
+
+### Distinguer les chronos du top 10
+
+Le [classement Web](../web/src/trial-results.js) reprend les portraits du garage à côté des pseudonymes. Quand la largeur disponible passe sous 16,5 em, le portrait s’efface pour laisser les noms et le temps lisibles. Le serveur classe les courses à la milliseconde. Dès qu’une ligne a besoin de cette précision, les dix temps s’affichent et se lisent au millième. L’ordre reçu reste intact, y compris lors d’une égalité exacte.
+
+Le [test du garage](../web/scripts/qualify-collection.mjs) simule un classement avec les huit pilotes, 32 050 ms, 32 051 ms et deux temps de 32 059 ms. Il vérifie les portraits, les temps et les libellés accessibles, puis rouvre le même classement avec le réseau coupé. Les scores de production restent hors de cet essai.
 
 ### Empreintes dans le sable, la terre et la neige
 

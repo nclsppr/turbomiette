@@ -231,6 +231,8 @@ assert.deepEqual(trialFinish(80070,'en'),{title:'Finished',time:'1:20.07',spoken
 assert.deepEqual(lapTime(60234,'fr'),{time:'1:00.234',spoken:'1 minute 0,234 seconde'});
 assert.deepEqual(lapTime(20233,'en'),{time:'0:20.233',spoken:'20.233 seconds'});
 assert.equal(trialFinish(59999,'fr').time,'0:59.99');
+assert.deepEqual(trialFinish(32051,'fr',3),{title:'Arrivé',time:'0:32.051',spoken:'arrivé en 32,051 secondes'});
+assert.deepEqual(trialFinish(60001,'en',3),{title:'Finished',time:'1:00.001',spoken:'finished in 1 minute 0.001 seconds'});
 assert.equal(trialFinish(60000,'fr').time,'1:00.00');
 
 // A timer may still be running for the other player, even during a fall.
