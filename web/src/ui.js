@@ -5,7 +5,7 @@ import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
 import {mapSurfaces} from './route-surfaces.js';
-import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
+import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, sprintTimes, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
@@ -674,23 +674,23 @@ function showSprint(s) {
   heading.textContent = winner ? entrantName(s,winner,true)+' · '+tr(first ? 'En tête' : 'Victoire !')+photo : tr('Égalité !');
   const list = document.createElement('ol');
   list.className = 'race-podium sprint-times';
+  list.tabIndex = 0;
+  list.setAttribute('role','list');
   list.setAttribute('aria-label',tr(first ? 'Première manche' : 'Temps cumulé'));
   for (const [i,id] of s.racerIDs.entries()) {
     const item = document.createElement('li');
     const crew = raceCrew(catalog,s.racers[i],true);
     const name = document.createElement('strong');
-    name.textContent = tr('J'+(i+1))+' · '+tr(crew.name);
+    name.append(podiumSeat(i+1,true),' ',tr(crew.name));
     item.setAttribute('aria-description',[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · '));
+    const second = first ? null : s.results.find(r=>r.id===id).finishTime;
+    const times = sprintTimes(s.sprintTotals[id],second);
     const total = document.createElement('b');
-    total.textContent = s.sprintTotals[id].toFixed(3)+' s';
+    total.textContent = times.time;
     item.append(crew.badge,name,total);
-    if (!first) {
+    if (times.split) {
       const split = document.createElement('small');
-      const second = s.results.find(r=>r.id===id).finishTime;
-      const sum = Math.round(s.sprintTotals[id]*1000);
-      const initial = Math.round((s.sprintTotals[id]-second)*1000);
-      // Show splits that add up at the displayed precision.
-      split.textContent = (initial/1000).toFixed(3)+' + '+((sum-initial)/1000).toFixed(3)+' s';
+      split.textContent = times.split;
       item.append(split);
     }
     item.dataset.winner = String(id===winner);

@@ -105,7 +105,11 @@ try {
     assert.deepEqual(await entries.evaluateAll(rows=>rows.map(r=>r.getAttribute('aria-description'))),
       finishes.map(f=>'La Bricabrac · '+f));
     const rows=await results.locator('.sprint-times strong').allTextContents();
-    assert.deepEqual(rows.map(x=>x.slice(0,2)),safari?['P1','P2']:['J1','J2']);
+    const tags=entries.locator('.podium-seat');
+    assert.deepEqual(await tags.allTextContents(),safari?['P1','P2']:['J1','J2']);
+    assert.deepEqual(await tags.evaluateAll(els=>els.map(el=>[
+      getComputedStyle(el).backgroundColor,getComputedStyle(el,'::before').boxShadow!=='none'
+    ])),[['rgb(98, 245, 242)',false],['rgb(255, 228, 59)',true]]);
     assert.ok(rows.every(x=>x.includes(safari?'Malia Doux and Pampy':'Malia Doux et Pampy')));
     assert.equal(await results.locator('.sprint-times small').count(),heat===2?2:0);
     assert.ok(!await results.locator('#cup-heading').count());
@@ -118,6 +122,31 @@ try {
       [...el.querySelectorAll('li')].every(row=>row.scrollWidth<=row.clientWidth+1)),
     'both times, splits and the recap must fit above the buttons');
     await capture('heat-'+heat);
+    // A narrow column used to push the last digits beyond the results dialog.
+    const podium=results.locator('.sprint-times');
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    for (const [width,height] of [[560,320],[320,650]]) {
+      await page.setViewportSize({width,height});
+      await podium.focus();
+      assert.ok(await podium.evaluate(list=>{
+        const body=list.parentElement;
+        return document.activeElement===list && body.scrollWidth<=body.clientWidth+1 &&
+          [...list.children].every(row=>{
+            const clock=row.querySelector('b');
+            return row.scrollWidth<=row.clientWidth+1 &&
+              clock.offsetHeight<=parseFloat(getComputedStyle(clock).lineHeight)+1;
+          });
+      }),'read both results at '+width+'px and double text size');
+    }
+    if (heat===2) {
+      const splits=await entries.locator('small').allTextContents();
+      for (const [i,split] of splits.entries()) {
+        const [a,b]=split.split('+').map(part=>Math.round(parseFloat(part)*1000));
+        assert.equal(a+b,Math.round(parseFloat(times[i])*1000));
+      }
+      await capture('results-large');
+    }
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';});
     await page.setViewportSize({width:844,height:390});
     await results.locator('#panel-actions button').first().tap();
   }

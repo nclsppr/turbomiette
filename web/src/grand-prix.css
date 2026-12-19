@@ -89,10 +89,19 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
 }
 .sprint-times li[data-winner=true] { border-radius:10px; background:#fff099; }
 .sprint-times strong { grid-column:2/-1; overflow-wrap:anywhere; }
+.sprint-times .podium-seat { vertical-align:middle; }
 .sprint-times b { font-size:1.15rem; white-space:nowrap; }
-.sprint-times small { justify-self:end; }
+.sprint-times small { justify-self:end; overflow-wrap:normal; }
 @container podium (max-width:320px) {
   .sprint-times .crew-badge { font-size:.95rem; }
   #panel-body .sprint-times li { padding:5px 4px; }
   .sprint-times small { font-size:.85rem; }
+}
+/* At large text sizes the split needs the full width of the row.
+   Keep the crew with its total when they fit, never split a stopwatch. */
+@container podium (max-width:17em) {
+  #panel-body .sprint-times li { display:flex; flex-wrap:wrap; align-items:center; row-gap:3px; }
+  .sprint-times strong { order:-1; flex-basis:100%; font-size:1rem; }
+  .sprint-times .crew-badge { font-size:16px; flex-shrink:0; }
+  .sprint-times b,.sprint-times small { margin-inline-start:auto; }
 }
