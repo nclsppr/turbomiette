@@ -593,7 +593,15 @@ export function mapCars(drivers,kit,paints) {
   return toy;
 }
 
-// Names and times are already announced by the podium or replay button.
+// The podium and replay use the same colour, number and dot pattern.
+export function podiumSeat(seat,compact=false) {
+  const tag=element('span',(compact ? 'J' : 'Joueur ')+seat,'podium-seat');
+  tag.dataset.seat=seat;
+  tag.style.setProperty('--seat',duelColours[seat-1]);
+  return tag;
+}
+
+// Names and times are already announced by the podium.
 export function showRacePhoto(image,catalog,car,duel) {
   const driver=catalog.drivers.find(d=>d.id===car.driverID);
   const seat=duel && car.playerIndex!=null ? car.playerIndex+1 : null;

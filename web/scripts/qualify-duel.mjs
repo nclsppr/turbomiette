@@ -529,21 +529,23 @@ try {
       ]),[n===1?'rgb(98, 245, 242)':'rgb(255, 228, 59)',n===2]);
     }
   }
-  for (const [seat,driver,finish,paint] of [[1,'Lola Pop','Raspberry',0xfd2466],[2,'Papi Biscotte','Mint',0x0cd399]]) {
+  function hasPaint(canvas,rgb) {
+    const {width,height}=canvas;
+    const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+    let count=0;
+    for (let i=0;i<data.length;i+=4) {
+      if (data[i+3]===255 && (data[i]<<16|data[i+1]<<8|data[i+2])===rgb) count++;
+    }
+    return count>width*height*.02;
+  }
+  const crews=[[1,'Lola Pop','Raspberry',0xfd2466],[2,'Papi Biscotte','Mint',0x0cd399]];
+  for (const [seat,driver,finish,paint] of crews) {
     const row=podium.locator('li').filter({hasText:driver});
     const points=standings.locator('li').filter({hasText:driver});
     assert.equal(await row.locator('.podium-seat').textContent(),'P'+seat);
     assert.equal(await points.locator('.podium-seat').textContent(),'Player '+seat);
     assert.ok((await row.getAttribute('aria-description')).endsWith(' · '+finish));
-    assert.ok(await row.locator('.podium-car').evaluate((canvas,rgb)=>{
-      const {width,height}=canvas;
-      const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
-      let count=0;
-      for (let i=0;i<data.length;i+=4) {
-        if (data[i+3]===255 && (data[i]<<16|data[i+1]<<8|data[i+2])===rgb) count++;
-      }
-      return count>width*height*.02;
-    },paint),'paint for '+driver);
+    assert.ok(await row.locator('.podium-car').evaluate(hasPaint,paint),'paint for '+driver);
   }
   for (const [width,height] of [[800,400],[640,360],[560,320]]) {
     await page.setViewportSize({width,height});
@@ -593,6 +595,9 @@ try {
   // A change of viewpoint updates the same canvas and accessible slider.
   const summary=page.getByText('Replay the duel',{exact:true});
   const replay=page.locator('.gp-viewer'), seats=replay.locator('.gp-seats button');
+  const plan=replay.locator('canvas[role=img]');
+  const toys=seats.locator('.crew-badge canvas[aria-hidden=true]');
+  assert.equal(await toys.count(),0,'no replay cars drawn on the unopened podium');
   await summary.press('Enter');
   await replay.locator('.gp-seats [aria-pressed=true]:focus').waitFor();
   assert.equal(await seats.count(),2);
@@ -602,17 +607,31 @@ try {
   assert.ok(await replay.evaluate(el=>el.parentElement.parentElement.scrollWidth<=
     el.parentElement.parentElement.clientWidth+1 && [...el.querySelectorAll('button[aria-pressed]')].every(
       b=>b.clientHeight>=44 && b.scrollWidth<=b.clientWidth+1)),'duel clips at double text size');
+  await page.setViewportSize({width:320,height:650});
+  assert.ok(await seats.evaluateAll(buttons=>buttons.every(button=>{
+    const time=button.querySelector('strong');
+    return time.clientHeight>0 && time.clientHeight<=parseFloat(getComputedStyle(time).lineHeight)+1 &&
+      time.scrollWidth<=time.clientWidth+1 && button.scrollWidth<=button.clientWidth+1;
+  })),'both official times fit on one line at 320px and double text size');
+  await page.setViewportSize({width:560,height:320});
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
-  for (const seat of [0,1]) {
-    const driver=seat?'Papi Biscotte':'Lola Pop';
-    const label='Player '+(seat+1)+', '+driver;
+  assert.equal(await toys.count(),2);
+  const firstToy=await toys.first().elementHandle();
+  for (const [number,driver,finish,paint] of crews) {
+    const seat=number-1, label='Player '+number+', '+driver;
     const button=seats.nth(seat);
     await button.tap();
+    assert.equal(await button.locator('.podium-seat').textContent(),'P'+number);
+    assert.ok((await button.getAttribute('aria-description')).endsWith(' · '+finish));
+    assert.equal(await button.locator('strong').textContent(),
+      await podium.locator('li').filter({hasText:driver}).locator('.podium-time').textContent());
+    assert.ok(await toys.nth(seat).isVisible());
+    assert.ok(await toys.nth(seat).evaluate(hasPaint,paint),'replay paint for '+driver);
     assert.ok((await button.getAttribute('aria-label')).startsWith(label));
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await seats.nth(1-seat).getAttribute('aria-pressed'),'false');
-    assert.equal(await replay.locator('canvas').count(),1);
-    assert.ok((await replay.locator('canvas').getAttribute('aria-label')).includes(label));
+    assert.equal(await plan.count(),1);
+    assert.ok((await plan.getAttribute('aria-label')).includes(label));
     const slider=replay.getByRole('slider',{name:'Replay position, '+label});
     assert.equal(await slider.inputValue(),await slider.getAttribute('max'));
     await slider.press('Home');
@@ -629,6 +648,7 @@ try {
   assert.ok(await insidePause(summary));
   await menu(0,0);
   await replay.locator('.gp-seats .pad-focus:focus').waitFor();
+  assert.ok(await toys.first().evaluate((el,first)=>el===first,firstToy),'reuse car on reopening');
   assert.ok(await seats.nth(1).evaluate(el=>el===document.activeElement));
   await menu(0,13);
   const range=replay.locator('input:focus');
