@@ -1,4 +1,5 @@
 import {supportsDuel} from './engine.js';
+import {duelColours} from './duel-colours.js';
 import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
@@ -14,7 +15,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, previewCircuit, previewDriver, raceCrew, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, previewCircuit, previewDriver, raceCrew, raceMiniature, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
@@ -587,14 +588,32 @@ function populate() {
   byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
+// The finish order and the cup standings can differ from the grid.
+function entrantSeat(s,id) {
+  const index=s.racerIDs.indexOf(id);
+  return s.duel && (index===0 || index===1) ? index+1 : null;
+}
 function entrantName(s, id, compact=false) {
-  const index = s.racerIDs.indexOf(id);
-  if (!s.duel || (index!==0 && index!==1)) return driverName(id);
-  return (compact ? 'J' : 'Joueur ')+(index+1)+' · '+driverName(id);
+  const seat=entrantSeat(s,id);
+  return (seat ? (compact ? 'J' : 'Joueur ')+seat+' · ' : '')+driverName(id);
+}
+function podiumName(s,id,compact=false) {
+  const name=document.createDocumentFragment();
+  const seat=entrantSeat(s,id);
+  if (seat) {
+    const tag=document.createElement('span');
+    tag.className='podium-seat';
+    tag.dataset.seat=seat;
+    tag.style.setProperty('--seat',duelColours[seat-1]);
+    tag.textContent=(compact ? 'J' : 'Joueur ')+seat;
+    name.append(tag,' · ');
+  }
+  name.append(driverName(id));
+  return name;
 }
 function leaderboard(rows) {
   const ol = document.createElement('ol');
-  for (const row of rows) { const li=document.createElement('li'); li.textContent=row; ol.append(li); }
+  for (const row of rows) { const li=document.createElement('li'); li.append(row); ol.append(li); }
   return ol;
 }
 function racePodium(state, circuit) {
@@ -606,7 +625,7 @@ function racePodium(state, circuit) {
   list.setAttribute('aria-label','Classement de ' + circuit);
   for (const result of state.results) {
     const item = document.createElement('li');
-    const name = entrantName(state,result.id,true);
+    const car = state.racers.find(r=>r.id===result.id);
     const finish = raceFinish(result.isDNF,result.finishTime,document.documentElement.lang);
     const time = result.isDNF ? finish.title : finish.time;
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
@@ -630,14 +649,24 @@ function racePodium(state, circuit) {
     } else {
       prize.dataset.place = result.rank ? result.rank + 'ᵉ' : '—';
     }
+    item.append(prize);
+    if (car) {
+      const {toy,vehicle,paint}=raceMiniature(catalog,car,state.duel);
+      item.setAttribute('aria-description',[vehicle,paint].filter(Boolean).join(' · '));
+      if (toy) {
+        toy.className='podium-car';
+        item.append(toy);
+      }
+    }
     const details = document.createElement('span');
+    details.className = 'podium-details';
     const driver = document.createElement('strong');
-    driver.textContent = name;
+    driver.append(podiumName(state,result.id,true));
     const finishTime = document.createElement('span');
     finishTime.className = 'podium-time';
     finishTime.textContent = time;
     details.append(driver, ' ', finishTime);
-    item.append(prize, details);
+    item.append(details);
     list.append(item);
   }
   return list;
@@ -740,7 +769,11 @@ function finish(s) {
     if (s.phase === 'finished' && s.winnerID) {
       content.push(paragraph(entrantName(s,s.winnerID) + (s.mode==='season'?' remporte la Coupe des flocons.':cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
-    const standings = leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : '')));
+    const standings = leaderboard(s.standings.map(r=>{
+      const row=podiumName(s,r.id);
+      row.append(' · '+r.points+' pt'+(r.points>1?'s':''));
+      return row;
+    }));
     standings.tabIndex = 0;
     standings.setAttribute('aria-labelledby',heading.id);
     content.push(standings);

@@ -494,6 +494,10 @@ try {
   url.searchParams.set('lang','en');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:560,height:320});
+  await page.evaluate(()=>{
+    localStorage.setItem('turbo-ui-paint-0',JSON.stringify({lola:0xfd2466}));
+    localStorage.setItem('turbo-ui-paint-1',JSON.stringify({papi:0x0cd399}));
+  });
   await page.goto(url.href);
   await click('Lola Pop');
   await chooseMode(page,'championship');
@@ -512,6 +516,35 @@ try {
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'duel-gap');
   assert.match(await page.locator('#duel-gap').getAttribute('aria-label'),/Player [12] ahead of Player [12]/);
   await page.evaluate(()=>document.fonts.ready);
+  // Identify the car by driver, independently of finish order or points.
+  const standings=page.locator('ol[aria-labelledby="cup-heading"]');
+  for (const list of [podium,standings]) {
+    const seats=list.locator('.podium-seat');
+    assert.equal(await seats.count(),2);
+    for (const n of [1,2]) {
+      const tag=list.locator('.podium-seat[data-seat="'+n+'"]');
+      assert.deepEqual(await tag.evaluate(el=>[
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el,'::before').boxShadow!=='none'
+      ]),[n===1?'rgb(98, 245, 242)':'rgb(255, 228, 59)',n===2]);
+    }
+  }
+  for (const [seat,driver,finish,paint] of [[1,'Lola Pop','Raspberry',0xfd2466],[2,'Papi Biscotte','Mint',0x0cd399]]) {
+    const row=podium.locator('li').filter({hasText:driver});
+    const points=standings.locator('li').filter({hasText:driver});
+    assert.equal(await row.locator('.podium-seat').textContent(),'P'+seat);
+    assert.equal(await points.locator('.podium-seat').textContent(),'Player '+seat);
+    assert.ok((await row.getAttribute('aria-description')).endsWith(' · '+finish));
+    assert.ok(await row.locator('.podium-car').evaluate((canvas,rgb)=>{
+      const {width,height}=canvas;
+      const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+      let count=0;
+      for (let i=0;i<data.length;i+=4) {
+        if (data[i+3]===255 && (data[i]<<16|data[i+1]<<8|data[i+2])===rgb) count++;
+      }
+      return count>width*height*.02;
+    },paint),'paint for '+driver);
+  }
   for (const [width,height] of [[800,400],[640,360],[560,320]]) {
     await page.setViewportSize({width,height});
     const shown=await page.locator('#panel-body').evaluate(body=>{
@@ -525,7 +558,11 @@ try {
           button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
     });
     assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+    assert.equal(await podium.locator('.podium-car:visible').count(),4);
   }
+  assert.ok(await podium.evaluate(list=>[...list.children].every(row=>
+    row.querySelector('.podium-time').getBoundingClientRect().top>=
+    row.querySelector('strong').getBoundingClientRect().bottom-1)));
   await snapshot('duel-podium');
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
   assert.equal(await page.locator('#panel-body h3 + ol:not(.race-podium) li').count(),4);
@@ -544,6 +581,7 @@ try {
           clock.left>=bounds.left && clock.right<=bounds.right && clock.bottom<=bounds.bottom;
       });
   }),'times, margins and points must follow text enlargement without clipping');
+  assert.equal(await podium.locator('.podium-car:visible').count(),0);
   await snapshot('duel-podium-large');
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));

@@ -602,9 +602,17 @@ export function showRacePhoto(image,catalog,car,duel) {
 }
 
 // A rematch can swap lanes, and a resumed race need not match the garage.
-export function raceCrew(catalog,car,duel) {
+export function raceMiniature(catalog,car,duel,scale=3) {
   const driver=catalog.drivers.find(d=>d.id===car.driverID);
-  const seat=duel ? car.playerIndex+1 : null;
+  const seat=duel && car.playerIndex!=null ? car.playerIndex+1 : null;
+  const canvas=paintCanvas(scale);
+  const toy=enamelCar(canvas,driver,car.bodyKit,car.paint,seat) ? canvas : null;
+  const paint=car.paint && catalog.paints?.find(p=>p.color===car.paint)?.name;
+  return {toy,seat,name:crewName(driver),vehicle:driver.vehicleName,paint};
+}
+
+export function raceCrew(catalog,car,duel) {
+  const {toy,seat,...info}=raceMiniature(catalog,car,duel,4);
   const badge=element('i',null,'crew-badge');
   badge.setAttribute('aria-hidden','true');
   if (seat) badge.style.setProperty('--seat',duelColours[seat-1]);
@@ -615,10 +623,8 @@ export function raceCrew(catalog,car,duel) {
     portrait.onerror=()=>portrait.remove();
     badge.append(portrait);
   }
-  const toy=paintCanvas(4);
-  if (enamelCar(toy,driver,car.bodyKit,car.paint,seat)) badge.append(toy);
-  const paint=car.paint && catalog.paints?.find(p=>p.color===car.paint)?.name;
-  return {badge,name:crewName(driver),vehicle:driver.vehicleName,paint};
+  if (toy) badge.append(toy);
+  return {badge,...info};
 }
 
 function paintLabel(seat) {
