@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
-import {alignVehicle} from '../src/vehicle-motion.js';
+import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
 import {bedroomRampHeight,makeTireContact,placeTireContact} from '../src/tire-contact.js';
 import {makeTirePrints} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
@@ -20,6 +20,33 @@ const css=registerHooks({load(url,ctx,next) {
 const {raceEffects}=await import('../src/race-effects.js');
 css.deregister();
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+
+// At the same simulation tick the third crumb should follow the same
+// arc, even when the screen presents a pose twice. Undo its first frame
+// of flight to compare launch heights rather than render intervals.
+function thirdCrumb(hz) {
+  engine.start({track:'breakfast',driver:'malia',seed:42});
+  const world=new Scene(), frame=raceEffects(world,engine.step(0),false);
+  const trail=world.getObjectByName('Tire debris'), clock={}, dt=1/hz;
+  for(let i=0;i<6*hz;i++) {
+    const race=engine.step(dt,{},1.6,false,false);
+    frame(race,{},dt,640,false,false,false,undefined,vehicleStep(clock,race,dt));
+    if(trail.count<3)continue;
+    const u=dt/(.34*(1+.12*Math.sin(3*2.399963)));
+    return {time:race.roundTime,speed:race.racers[0].speed,
+      rise:(trail.geometry.attributes.poseOrigin.getY(2)-.026)/(4*u*(1-u))};
+  }
+  assert.fail('no third crumb at '+hz+' Hz');
+}
+const launch=thirdCrumb(120);
+assert(launch.rise>.08 && launch.rise<.09);
+for(const hz of [144,240]) {
+  const sample=thirdCrumb(hz);
+  assert.equal(sample.time,launch.time);
+  assert.equal(sample.speed,launch.speed);
+  assert(Math.abs(sample.rise-launch.rise)<1e-6,hz+' Hz rise '+sample.rise+' vs '+launch.rise);
+}
+
 {
   const one=makeTireContact(), two=makeTireContact(one);
   const map=one.material.alphaMap;
@@ -278,6 +305,28 @@ const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduc
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>new Color().fromBufferAttribute(dust.geometry.attributes.color,i).getHex();
 const originAt=(mesh,i)=>new Vector3().fromBufferAttribute(mesh.geometry.attributes.poseOrigin,i);
+
+// With a constant drift, the measured acceleration tips the spray over
+// the two-grain threshold. The last two launches can fall on repeat poses.
+for(const hz of [120,144,240,360]) {
+  const driver={...p,heading:0,drift:.4,boosting:false,jumpHeight:0,
+    rearLeftSurface:'toast',rearRightSurface:'toast'};
+  const race={...state,track:'breakfast',racers:[driver]}, clock={}, world=new Scene();
+  const step=raceEffects(world,race,false), trail=world.getObjectByName('Tire debris');
+  const bursts=[];
+  for(let n=0;n<=Math.floor(.17*hz);n++) {
+    race.roundTime=Math.floor(n*120/hz)/120;
+    driver.speed=180+300*race.roundTime;
+    const before=trail.count;
+    step(race,{},1/hz,640,false,false,false,undefined,vehicleStep(clock,race,1/hz));
+    if(trail.count!==before)bursts.push(trail.count-before);
+  }
+  assert.deepEqual(bursts,[1,2,2,2,2],hz+' Hz spray on a steady drift');
+  step(race,{},1/hz,640,true,false,false,undefined,0);
+  step(race,{},1/hz,640,false,false,false,undefined,0);
+  assert.equal(trail.count,1,'returning to the axle clears its previous acceleration');
+}
+
 // The player and the rival can drive the same model. The pilot must
 // only see the other exhaust and must never inherit the hidden axle.
 for (const low of [false,true]) {

@@ -482,7 +482,7 @@ export async function makeRaceRenderer(canvas) {
     current.surround?.(c,overview);
     current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,current.cullCars ? clip : null);
     current.course(state,driverView);
-    current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
+    current.effects(state,input,dt,height,driverView,reduced,quality.light,overview,step);
     if (state.phase === 'roundOver' && current.nextTrack) {
       current.prefetch = prefetchTrack(current.nextTrack);
       current.nextTrack = null;
