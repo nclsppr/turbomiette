@@ -170,24 +170,23 @@ function rivalMarker(ctx, colour, position, first) {
 }
 
 // A displaced label on the ribbon could suggest a different race position.
-// Leave space for the six-unit outer stroke and the diamond's outline.
-function onRibbon(route,sprint,x,y) {
+// Leave space for the six-unit outer stroke and the marker's outline.
+function onRibbon(route,sprint,x,y,reach) {
   for (let i=sprint?1:0;i<route.length;i++) {
     const [a,b]=route[i-1] ?? route.at(-1);
     const dx=route[i][0]-a, dy=route[i][1]-b;
     const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy || 1)));
-    if ((x-a-t*dx)**2+(y-b-t*dy)**2<20**2) return true;
+    if ((x-a-t*dx)**2+(y-b-t*dy)**2<(6+reach)**2) return true;
   }
   return false;
 }
 
-// A paused duel can put both drivers on the same pixel. Keep the pin
-// anchored to the car and move only its diamond to a clear spot.
-function peerSpot([x,y],here,occupied,route,sprint) {
+// On a frozen map two drivers can share a pixel. Anchor the callout
+// at the car, moving only its diamond (14) or crown (16.5).
+function markerSpot([x,y],here,occupied,route,sprint,reach) {
   function clear(u,v) {
-    // The diamond spans 10 units plus 3 for the outline and 1 for ink bleed.
     const dx=Math.max(29-u,0,u-(256-29)), dy=Math.max(29-v,0,v-(176-29));
-    return dx*dx+dy*dy<=15*15 && !occupied.some(([a,b,r])=>(a-u)**2+(b-v)**2<(r+14)**2);
+    return dx*dx+dy*dy<=(29-reach)**2 && !occupied.some(([a,b,r])=>(a-u)**2+(b-v)**2<(r+reach)**2);
   }
   if (clear(x,y)) return [x,y];
   const away=here ? Math.atan2(y-here[1],x-here[0]) : -Math.PI/2;
@@ -200,19 +199,22 @@ function peerSpot([x,y],here,occupied,route,sprint) {
       const angle=away+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/8;
       const u=x+radius*Math.cos(angle), v=y+radius*Math.sin(angle);
       if (!clear(u,v)) continue;
-      if (!onRibbon(route,sprint,u,v)) return [u,v];
+      if (!onRibbon(route,sprint,u,v,reach)) return [u,v];
       nearest ??= [u,v];
     }
   }
   return nearest ?? [x,y];
 }
 
-function peerMarker(ctx,seat,[x,y],[u,v]) {
+function markerStem(ctx,[x,y],[u,v]) {
   if (x!==u || y!==v) {
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
     ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.stroke();
     ctx.strokeStyle=paper;ctx.lineWidth=2;ctx.stroke();
   }
+}
+
+function peerMarker(ctx,seat,[u,v]) {
   ctx.save();
   ctx.translate(u,v);
   ctx.beginPath();
@@ -352,7 +354,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       const [x,y]=gates[count];
       badgeArea.rect(x-11,y-8.5,22,17);
     }
-    const occupied=duel ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
+    const occupied=pause && (duel || leader) ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
     if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
@@ -397,12 +399,17 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
         occupied?.push([...position,6.5]);
         rivalMarker(ctx,r.color,position,false);
       }
-      if (peer) {
-        if (here) occupied.push([...here,16.5]);
-        const anchor=pinMarker(point(peer),false,size,canvas.height);
-        peerMarker(ctx,peer.playerIndex,anchor,peerSpot(anchor,here,occupied,route,sprint));
+      if (peer || leader) {
+        const anchor=pinMarker(point(peer ?? leader),!!leader,size,canvas.height);
+        let position=anchor;
+        if (pause) {
+          if (here) occupied.push([...here,16.5]);
+          position=markerSpot(anchor,here,occupied,route,sprint,peer ? 14 : 16.5);
+          markerStem(ctx,anchor,position);
+        }
+        if (peer) peerMarker(ctx,peer.playerIndex,position);
+        else rivalMarker(ctx,leader.color,position,true);
       }
-      if (leader) rivalMarker(ctx,leader.color,pinMarker(point(leader),true,size,canvas.height),true);
       ctx.restore();
     }
     if (here) {

@@ -288,6 +288,10 @@ try {
   await page.locator('#pause-guidance').waitFor();
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
   assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  const badges=page.locator('#pause-guidance .pause-crew');
+  assert.equal(await badges.count(),2);
+  assert.ok(await badges.evaluateAll(nodes=>nodes.every(b=>b.getAttribute('aria-hidden')==='true' &&
+    b.querySelector('img')?.src.endsWith('/art/lola.webp') && b.querySelector('canvas')?.width===96)));
   const maps=page.locator('#pause-guidance > div > canvas.pause-map');
   assert.deepEqual(await maps.evaluateAll(nodes=>nodes.map(c=>c.getAttribute('aria-label'))),
     ['Mini-carte · Joueur 1','Mini-carte · Joueur 2']);
@@ -338,6 +342,10 @@ try {
   const guidance=page.getByRole('group',{name:'Guidage au volant'});
   await guidance.waitFor();
   await snapshot('pause-duel-compact');
+  assert.ok(await badges.evaluateAll(nodes=>nodes.every(node=>{
+    const box=node.querySelector('canvas').getBoundingClientRect();
+    return box.width>=30 && box.right<=node.nextElementSibling.getBoundingClientRect().left;
+  })),'compact crews fit beside the two seat labels');
   assert.ok(await maps.evaluateAll(nodes=>nodes.length===2 && nodes.every(c=>c.clientWidth>=100)));
   const insidePause=node=>node.evaluate(el=>{
     const body=el.closest('#panel-body').getBoundingClientRect(), row=el.getBoundingClientRect();

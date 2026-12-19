@@ -572,6 +572,28 @@ assert.equal(right.halos[0][0],'finish');
 assert.equal(paused(shortcut).map,left);
 assert.equal(left.label,'Mini-carte');
 assert.equal(left.peer,null,'no duel marker in solo');
+// The moving map keeps the crown under gate numbers. On a frozen map
+// the paint must remain visible even when the leader is on a gate or player.
+for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
+  const config=course.trackID ? {mode:'special',specialStageID:course.id} : {track:course.id};
+  engine.start({...config,seed:42});
+  const state=engine.step(0), layout=state.seasonTrack ?? course;
+  const [player,first,...pack]=state.racers;
+  for (const [i,spot] of [...layout.checkpoints,layout.finish,player].entries()) {
+    const leader={...first,x:spot.x,y:spot.y,rank:1};
+    const plan=paused({...state,phase:'racing',racers:[{...player,rank:2},leader,...pack]});
+    const c=plan.map, [x,y]=c.crown;
+    assert.equal(plan.leader,leader);
+    assert.equal(c.fills.at(-2),leader.color);
+    assert.ok(Math.hypot(x-c.lastCenter[0],y-c.lastCenter[1])>=33,course.id+' clear of player');
+    for (const [u,v] of c.badges.slice(0,4)) {
+      assert.ok(Math.hypot(x-u,y-v)>=31.5,course.id+' crown clear of gate '+i);
+    }
+    assert.ok(c.signs.every(([u,v])=>Math.hypot(x-u,y-v)>=30.5));
+    assert.ok(Math.hypot(Math.max(29-x,0,x-227),Math.max(29-y,0,y-147))<=12.5);
+    assert.deepEqual(c.stem,[i<4 ? c.badges[i] : c.lastCenter,c.crown]);
+  }
+}
 assert.equal(buffers,2);
 assert.equal(makePauseMap({...engine.catalog,minimapLegs:undefined})(heat),undefined);
 console.log('Minimap positions, direction, recovery, gate sequence, finish, duel, sprint and cache verified');

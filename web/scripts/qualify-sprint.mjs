@@ -156,6 +156,12 @@ try {
   const maps=page.locator('#pause-guidance > div > canvas.pause-map');
   const label=safari?'Minimap · Player ':'Mini-carte · Joueur ';
   assert.deepEqual(await maps.evaluateAll(nodes=>nodes.map(c=>c.getAttribute('aria-label'))),[label+'1',label+'2']);
+  await checkCars(page.locator('#pause-guidance .pause-crew'));
+  const readings=await page.locator('#pause-guidance .pause-reading').allTextContents();
+  for (const [seat,paint] of finishes.entries()) {
+    assert.ok(readings[seat].includes('Pampy, La Bricabrac · '+paint),readings[seat]);
+    assert.ok(readings[seat].includes((safari?'Player ':'Joueur ')+(seat+1)));
+  }
   await capture('pause');
   assert.deepEqual(await page.locator('#pause-guidance > div > span').allTextContents(),[finish,finish]);
   await page.locator('#panel-actions button').last().click();

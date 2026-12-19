@@ -955,7 +955,7 @@ function showPause() {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
     const state=engine.pausedRace;
-    if (state) content.push(pauseGuidance(state,drawPauseMap(state)));
+    if (state) content.push(pauseGuidance(state,drawPauseMap(state),car=>raceCrew(catalog,car,state.duel,3)));
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);
