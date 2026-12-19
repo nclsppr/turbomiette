@@ -333,6 +333,9 @@ def metal_disconnect(test, log, diagnostic, incidents, app_pid=None):
             and verified_metal_xpc(diagnostic) and matches_xctest_failure(test, log, pid, app_pid, capture_time))
 
 
+RUNNER_LAUNCH = re.compile(r"[\d+: .-]+ TurboMietteUITests-Runner\[([1-9]\d*):\d+\] \[Default\] Running tests\.\.\.")
+
+
 def stalled_season_runner(test, log, report, incidents, failures, images):
     """Xcode 27.2 aborted its own runner before discovering a single test."""
     if (test != SEASON or os.environ["IOS_RUNTIME"] != "27.2" or incidents or report["crashes"]
@@ -354,7 +357,7 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
     if len(lines) < 10 or log.count("TurboMietteUITests-Runner[") != 1 or log.count("Testing failed:") != 1:
         return False
     launch, elapsed, start, end, results, bundle, *terminal = lines[-10:]
-    runner = re.fullmatch(r"[\d+: .-]+ TurboMietteUITests-Runner\[([1-9]\d*):\d+\] \[Default\] Running tests\.\.\.", launch)
+    runner = RUNNER_LAUNCH.fullmatch(launch)
     if not runner:
         return False
     timing = r"[\d: .-]+ xcodebuild\[\d+:\d+\] \[MT\] IDETestOperationsObserverDebug: "
@@ -460,7 +463,18 @@ class JourneyProgress:
 
     def observe(self, line):
         # No device, process, file path or unfiltered log text in notices.
-        if line.startswith("Test Case "):
+        # Xcode can lose its runner before a single test case starts.
+        # Report only fixed messages, without enabling case events or retries.
+        if RUNNER_LAUNCH.fullmatch(line):
+            self.note("Processus de test démarré")
+        elif re.fullmatch(r"[\d: .-]+ xcodebuild\[\d+:\d+\]\s+IDETestOperationsObserverDebug: "
+                          r"Failure collecting diagnostics from simulator: Timed out after \d+\.\d+ seconds "
+                          r"while waiting for a response from the invoked process", line):
+            self.note("Délai dépassé pendant la collecte des diagnostics du simulateur")
+        elif re.fullmatch(r"\s*TurboMietteUITests-Runner \(\d+\) encountered an error "
+                          r"\(Test crashed with signal kill before establishing connection\.\)", line):
+            self.note("Processus de test arrêté avant la connexion XCTest")
+        elif line.startswith("Test Case "):
             self.active = line == self.case
             if self.active:
                 self.note("Début du parcours XCTest")
@@ -487,7 +501,9 @@ class JourneyProgress:
 
 def run_xcode(command, log, progress):
     # Keep the live CI console, including when a simulator hangs.
-    with log.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+    env = dict(os.environ, NSUnbufferedIO="YES")
+    with log.open("wb") as output, subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as proc:
         for line in proc.stdout:
             output.write(line)
             sys.stdout.buffer.write(line)

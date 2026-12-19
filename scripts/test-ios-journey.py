@@ -360,6 +360,30 @@ class JourneyTests(unittest.TestCase):
                                  "Titre CHRONO visible", "Tableau de bord solo vérifié", "Direction actionnée"])
             self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
 
+    def test_interruption_before_xctest_has_distinct_filtered_milestones(self):
+        launch = STALL_LOG.splitlines()[1]
+        timeout = ("2026-12-19 18:14:54.780 xcodebuild[6362:25041]  IDETestOperationsObserverDebug: "
+                   "Failure collecting diagnostics from simulator: Timed out after 600.0 seconds "
+                   "while waiting for a response from the invoked process")
+        killed = ("\tTurboMietteUITests-Runner (14956) encountered an error "
+                  "(Test crashed with signal kill before establishing connection.)")
+        progress = check["JourneyProgress"](check["PROMENADE"], False)
+        check["PROOF"].mkdir(parents=True, exist_ok=True)
+        with redirect_stdout(io.StringIO()) as console:
+            for line in (launch, timeout, killed):
+                progress.observe(line + " private")
+                progress.observe(line.replace("TurboMietteUITests-Runner", "AnotherRunner")
+                                 .replace("xcodebuild", "OtherTool"))
+            self.assertFalse(console.getvalue())
+            for line in (launch, launch, timeout, killed, "TM_CUP round=1 step=opening"):
+                progress.observe(line)
+        expected = ["iOS · Essai 1 · Processus de test démarré",
+                    "iOS · Essai 1 · Délai dépassé pendant la collecte des diagnostics du simulateur",
+                    "iOS · Essai 1 · Processus de test arrêté avant la connexion XCTest"]
+        self.assertFalse(progress.active)
+        self.assertEqual(console.getvalue().splitlines(), ["::notice::" + line for line in expected])
+        self.assertEqual((check["PROOF"] / "progress.txt").read_text().splitlines(), expected)
+
     def test_interrupted_xcode_preserves_notices_before_export(self):
         console = io.BytesIO()
         proof = check["PROOF"] / "progress.txt"
@@ -384,6 +408,8 @@ class JourneyTests(unittest.TestCase):
             process.return_value.__enter__.return_value.stdout = interrupted()
             with self.assertRaises(KeyboardInterrupt):
                 check["journey"](UDID, Path(".build"))
+            self.assertEqual(process.call_args.kwargs["env"]["NSUnbufferedIO"], "YES")
+            self.assertEqual(process.call_args.kwargs["env"]["TEST_NAME"], CAMERAS)
             lines = stream.buffer.getvalue().decode(errors="replace").splitlines()
         expected = ["iOS · Essai 1 · Lancement de xcodebuild",
                     "iOS · Essai 1 · Début du parcours XCTest",
