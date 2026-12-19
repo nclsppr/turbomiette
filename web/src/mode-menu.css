@@ -135,17 +135,26 @@
 .event-list strong { font:italic 800 max(26px,1.25rem)/1 var(--display); text-transform:uppercase; padding-right:8px; }
 .event-list small { font-size:max(13px,.8125rem); font-weight:800; color:var(--blue); }
 .event-list [data-mode=cups]::after { border-color:var(--blue); }
-/* Leave room for the selection tick, even on short landscape phones. */
-.cup-itinerary { display:flex; align-items:center; margin-left:auto; padding-right:18px; width:46%; flex:none; }
-.cup-itinerary > span { position:relative; width:34%; }
-.cup-itinerary > span + span { margin-left:-1%; }
-.cup-itinerary > span:first-child { transform:rotate(-3deg); }
-.cup-itinerary > span:last-child { transform:rotate(3deg); }
+/* Keep each round's name just below its poster, outside the map stamp. */
+.cup-itinerary {
+  container:itinerary / inline-size;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+  margin-left:auto; padding-right:18px; width:50%; flex:none;
+}
+.cup-itinerary > span { position:relative; display:grid; grid-template-rows:auto 1fr; gap:6px; }
+.cup-stop-photo { position:relative; }
+@media (min-width:701px) and (min-height:521px) {
+  .cup-itinerary > span:first-child .cup-stop-photo { transform:rotate(-2deg); }
+  .cup-itinerary > span:last-child .cup-stop-photo { transform:rotate(2deg); }
+}
+.cup-stop-name {
+  text-align:center; text-wrap:balance; font:700 max(14px,.875rem)/1 var(--display);
+}
 .cup-itinerary img {
-  display:block; width:100%; aspect-ratio:1.32; object-fit:cover;
+  display:block; width:100%; aspect-ratio:1.6; object-fit:cover;
   border:2px solid var(--ink); border-radius:9px; box-shadow:0 2px 0 var(--ink);
 }
-.cup-itinerary > span > svg {
+.cup-stop-photo > svg {
   position:absolute; right:3%; bottom:3%; width:48%; height:auto; max-height:55%;
   background:linear-gradient(160deg,#075bae,#07164c); border:2px solid var(--rim);
   border-radius:26% / 40%; box-shadow:0 1px 0 1px var(--ink);
@@ -153,10 +162,10 @@
 }
 .cup-itinerary img[src^="data:"] + svg { display:none; }
 @media (forced-colors:active) {
-  .cup-itinerary > span > svg { background:Canvas; stroke:CanvasText; border-color:CanvasText; }
+  .cup-stop-photo > svg { background:Canvas; stroke:CanvasText; border-color:CanvasText; }
 }
 .cup-itinerary > span::before {
-  content:attr(data-order); position:absolute; top:-3px; left:-3px;
+  content:attr(data-order); position:absolute; z-index:1; top:-3px; left:-3px;
   display:grid; place-items:center; width:21px; height:21px; border-radius:50%;
   color:var(--ink); background:var(--rim,#ffe352); border:2px solid var(--ink);
   font:italic 800 16px/1 var(--display);
@@ -207,7 +216,16 @@
   .event-list strong { font-size:max(19px,1.125rem); }
   .event-list button > svg { width:34px; height:34px; }
   .event-list button > span:first-of-type > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .cup-itinerary img { height:clamp(42px,14svh,54px); }
+  .cup-itinerary img { height:clamp(32px,10svh,42px); }
+}
+@media (max-width:359px) and (max-height:600px) {
+  [data-kind=cups] .event-list button { padding-block:4px; gap:6px; }
+}
+@media (min-width:540px) and (max-height:414px) {
+  [data-kind=cups] .event-list button { padding-block:2px; }
+  .cup-itinerary { width:54%; }
+  .cup-itinerary > span { gap:4px; }
+  .cup-stop-name { font-size:max(12px,.75rem); }
 }
 
 /* At large text sizes give long names a full row, even in landscape.
@@ -233,6 +251,18 @@
 }
 @media (min-width:540px) and (min-height:415px) and (max-height:520px) {
   .cup-itinerary img { max-height:16svh; }
+  [data-kind=cups] .event-list button { padding-block:6px; }
+}
+
+/* Large type can make a round's name wider than the postcard. Pair
+   pictures and labels down the page instead of splitting words. */
+@container itinerary (width < 10.5rem) {
+  .cup-itinerary > span {
+    grid-column:1/-1; grid-template-columns:27% minmax(0,1fr);
+    grid-template-rows:auto; align-items:center;
+  }
+  .cup-itinerary img { height:clamp(34px,10svh,50px); }
+  .cup-stop-name { text-align:left; text-wrap:pretty; }
 }
 
 .event-list [data-mode=sprint] { grid-column:1/-1; }

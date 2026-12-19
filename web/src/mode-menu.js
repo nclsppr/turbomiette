@@ -101,7 +101,9 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const img = new Image();
       img.alt = '';
       showCourseImage(img,course);
-      stop.append(img);
+      const poster=document.createElement('span');
+      poster.className='cup-stop-photo';
+      poster.append(img);
       // Promenade and Flocons share three rooms. Stamp only the special
       // routes, unless the fallback already shows the complete map.
       const path=id==='season' && routeOutline(course);
@@ -112,8 +114,13 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
         const line=document.createElementNS(stamp.namespaceURI,'path');
         line.setAttribute('d',path);
         stamp.append(line);
-        stop.append(stamp);
+        poster.append(stamp);
       }
+      // Keep captions clear of the route stamp, even when a poster
+      // falls back to the full map. The button already describes all stops.
+      const caption=text('span',stop.title);
+      caption.className='cup-stop-name';
+      stop.append(poster,caption);
       strip.append(stop);
       return (index+1)+'. '+stop.title;
     });
