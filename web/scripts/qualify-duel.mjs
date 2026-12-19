@@ -288,6 +288,10 @@ try {
   await page.locator('#pause-guidance').waitFor();
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
   assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  const maps=page.locator('#pause-guidance > div > canvas.pause-map');
+  assert.deepEqual(await maps.evaluateAll(nodes=>nodes.map(c=>c.getAttribute('aria-label'))),
+    ['Mini-carte · Joueur 1','Mini-carte · Joueur 2']);
+  await snapshot('pause-duel');
   const clock=page.locator('#pause-guidance .pause-clock');
   const frozen=await clock.textContent();
   assert.match(frozen,/^\d+:\d{2}\.\d{2}$/);
@@ -333,6 +337,8 @@ try {
   await menu(1);
   const guidance=page.getByRole('group',{name:'Guidage au volant'});
   await guidance.waitFor();
+  await snapshot('pause-duel-compact');
+  assert.ok(await maps.evaluateAll(nodes=>nodes.length===2 && nodes.every(c=>c.clientWidth>=100)));
   const insidePause=node=>node.evaluate(el=>{
     const body=el.closest('#panel-body').getBoundingClientRect(), row=el.getBoundingClientRect();
     return row.top>=body.top-1 && row.bottom<=body.bottom+1 && row.height>0;
@@ -353,6 +359,7 @@ try {
   assert.ok(await insidePause(guidance));
   const zoom=await page.addStyleTag({content:'#pause-guidance {font-size:32px}'});
   assert.ok(!await insidePause(guidance));
+  assert.ok(await guidance.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'no horizontal scroll at 200%');
   await menu(1,13);
   assert.ok(await guidance.evaluate(el=>el===document.activeElement && el.parentElement.scrollTop>0));
   await menu(1,12);

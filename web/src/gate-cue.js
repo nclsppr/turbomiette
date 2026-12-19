@@ -151,6 +151,13 @@ export function pauseGuidance(state,plan) {
   group.setAttribute('aria-labelledby',caption.id);
   caption.textContent=tr('Guidage au volant');
   header.append(caption);
+  if (plan?.seats) {
+    group.classList.add('duel-plan');
+    const track=document.createElement('span');
+    track.className='pause-track';
+    track.textContent=tr(plan.title);
+    header.append(track);
+  }
   const clock=pauseClock(state,language);
   const watch=clock ? null : finishWatch(state,language);
   if (clock || watch) {
@@ -232,7 +239,9 @@ export function pauseGuidance(state,plan) {
       turn.append(arrow,direction);
       row.append(turn);
     }
-    if (plan) {
+    if (plan?.seats) {
+      row.append(plan.seats[car.playerIndex]);
+    } else if (plan) {
       const course=document.createElement('h4');
       course.textContent=tr(plan.title);
       row.prepend(course);
@@ -249,7 +258,7 @@ export function pauseGuidance(state,plan) {
     }
     group.append(row);
   }
-  if (plan) group.append(plan.map);
+  if (plan?.map) group.append(plan.map);
   return group;
 }
 

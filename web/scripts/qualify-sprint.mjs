@@ -124,6 +124,10 @@ try {
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.endsWith('1/2'));
   await page.click('#pause');
   await page.locator('#pause-guidance').waitFor();
+  const maps=page.locator('#pause-guidance > div > canvas.pause-map');
+  const label=safari?'Minimap · Player ':'Mini-carte · Joueur ';
+  assert.deepEqual(await maps.evaluateAll(nodes=>nodes.map(c=>c.getAttribute('aria-label'))),[label+'1',label+'2']);
+  await capture('pause');
   assert.deepEqual(await page.locator('#pause-guidance > div > span').allTextContents(),[finish,finish]);
   await page.locator('#panel-actions button').last().click();
   await chooseMode(page,'championship');
