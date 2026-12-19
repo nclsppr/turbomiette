@@ -1966,6 +1966,8 @@ La grille Web associe le portrait de chaque équipage à une miniature peinte de
 
 Dans le [Duel express](../web/scripts/qualify-sprint.mjs), les deux classements conservent ce repère quand les joueurs échangent leurs places sur la piste. Le test choisit deux fois Malia et Pampy, vérifie la peinture Framboise pour J1 et Menthe pour J2 sur la grille et après les deux manches, puis lance la revanche. À 560 × 320, les temps cumulés, les deux chronos et la légende tiennent au-dessus des boutons.
 
+Un point sur fond cyan signale J1 et deux points sur fond jaune signalent J2, même après l’échange des places. Au clavier, le classement reçoit le focus pour permettre le défilement. Quand la place manque, chaque nom occupe sa propre ligne et le détail des manches passe sous le total. Comme sur Apple, le [calcul des temps](../web/src/race-finish.js) arrondit le cumul une seule fois en millisecondes et en déduit la part de la seconde manche. Le test contrôle les deux formats à 200 % de taille de texte (560 × 320 et 320 × 650) et vérifie que les deux temps affichés s’additionnent au millième près.
+
 ## Peintures du garage et de l’atelier Web
 
 En duel, le liseré cyan ou jaune et le titre du nuancier indiquent qui repeint son bolide. La teinte suit le profil même si les deux joueurs ont choisi Malia et Pampy. La pastille du bouton 3D et sa description reprennent la peinture personnalisée. La finition « Série » rétablit la couleur du constructeur.

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {driverFinish,duelGap,finishWatch,pauseClock,timeText} from '../src/race-finish.js';
+import {driverFinish,duelGap,finishWatch,pauseClock,sprintTimes,timeText} from '../src/race-finish.js';
 import {createEngine} from '../src/engine.js';
 import {ControllerSeats,bindings,readControls} from '../src/controls.js';
+
+// At half a millisecond a direct toFixed(3) can disagree with the splits.
+assert.deepEqual(sprintTimes(5.4261),{time:'5.426 s'});
+assert.deepEqual(sprintTimes(10.7805,5.3544),{time:'10.781 s',split:'5.426 +\u00a05.355\u00a0s'});
 
 const pads=[0,1,2].map(index=>({id:'DualSense',index,axes:[0],buttons:Array.from({length:16},()=>({pressed:false}))}));
 const seats=new ControllerSeats(['pad','pad'],pads);

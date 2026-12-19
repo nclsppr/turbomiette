@@ -6,6 +6,17 @@ export function timeText(seconds, precision = 1) {
   return Math.floor(ticks / (60 * scale)) + ':' + ((ticks % (60 * scale)) / scale).toFixed(precision).padStart(3 + precision, '0');
 }
 
+// Same rounding as SpecialRaceResult.swift. Preserve the first displayed
+// time and derive the second from the total in integer milliseconds.
+export function sprintTimes(total,second) {
+  const seconds=ms=>(ms/1000).toFixed(3);
+  const sum=Math.round(total*1000);
+  const time=seconds(sum)+' s';
+  if (second==null) return {time};
+  const first=Math.round((total-second)*1000);
+  return {time,split:seconds(first)+' +\u00a0'+seconds(sum-first)+'\u00a0s'};
+}
+
 function secondsText(ticks,language) {
   const number=(ticks/100).toFixed(2).replace('.',language==='en'?'.':',');
   const singular=language==='en' ? ticks===100 : ticks<200;
