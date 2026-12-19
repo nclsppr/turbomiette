@@ -667,7 +667,7 @@ try {
   // Keep this independent of the live ranking and its time of update.
   await page.route('**/api/leaderboard?*',route=>{
     const {track,difficulty,rules}=Object.fromEntries(new URL(route.request().url()).searchParams);
-    const entries=Array.from({length:10},(_,i)=>({alias:'Biscuit A000'+i,driver:'malia',timeMs:35210+i*500}));
+    const entries=Array.from({length:10},(_,i)=>({alias:'Biscuit A000'+i,driver:'malia',timeMs:i===0?32050:35210+i*500}));
     return route.fulfill({json:{track,difficulty,rules:Number(rules),updatedAt:Date.now(),entries}});
   },{times:1});
   await page.locator('#online-board').focus();
@@ -680,6 +680,8 @@ try {
     return row.top>=box.top && row.bottom<=box.bottom && el.scrollWidth<=el.clientWidth;
   });
   assert.ok(await rowVisible(board.locator('li').first()) && await rowVisible(board.locator('li').last()));
+  assert.equal(await board.locator('li').first().locator('strong').textContent(),'0:32.05');
+  assert.match(await board.locator('li').first().getAttribute('aria-label'),/arrivé en 32,05 secondes/);
   assert.match(await board.locator('li').last().getAttribute('aria-label'),/Position 10, Biscuit A0009, Malia Doux, arrivé en 39,71 secondes/);
   await page.keyboard.press('Shift+Tab');
   assert.ok(await board.evaluate(el=>el===document.activeElement));

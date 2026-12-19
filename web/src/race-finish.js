@@ -2,7 +2,11 @@ import {tr} from './i18n.js';
 
 export function timeText(seconds, precision = 1) {
   if (seconds == null || !Number.isFinite(seconds)) return '—';
-  const scale = 10 ** precision, ticks = Math.floor(Math.max(0, seconds) * scale);
+  return clockText(Math.floor(Math.max(0, seconds) * 10 ** precision),precision);
+}
+
+function clockText(ticks,precision) {
+  const scale=10 ** precision;
   return Math.floor(ticks / (60 * scale)) + ':' + ((ticks % (60 * scale)) / scale).toFixed(precision).padStart(3 + precision, '0');
 }
 
@@ -17,9 +21,10 @@ export function sprintTimes(total,second) {
   return {time,split:seconds(first)+' +\u00a0'+seconds(sum-first)+'\u00a0s'};
 }
 
-function secondsText(ticks,language) {
-  const number=(ticks/100).toFixed(2).replace('.',language==='en'?'.':',');
-  const singular=language==='en' ? ticks===100 : ticks<200;
+function secondsText(ticks,language,precision=2) {
+  const scale=10 ** precision;
+  const number=(ticks/scale).toFixed(precision).replace('.',language==='en'?'.':',');
+  const singular=language==='en' ? ticks===scale : ticks<2*scale;
   return {number,spoken:number+' '+tr(singular?'seconde':'secondes',language)};
 }
 
@@ -45,12 +50,16 @@ export function duelGap(state,language) {
 // as a time of day. Use the same hundredth as the finish line and podium.
 function raceDuration(seconds,language) {
   if (!Number.isFinite(seconds) || seconds<0) return null;
-  const ticks=Math.floor(seconds*100);
-  const minutes=Math.floor(ticks/6000);
-  const part=ticks%6000;
+  return duration(Math.floor(seconds*100),2,language);
+}
+
+function duration(ticks,precision,language) {
+  const minute=60*10**precision;
+  const minutes=Math.floor(ticks/minute);
+  const part=ticks%minute;
   const prefix=minutes ? minutes+(minutes===1?' minute':' minutes') : '';
-  const tail=minutes && !part ? '' : secondsText(part,language).spoken;
-  return {time:timeText(seconds,2),spoken:[prefix,tail].filter(Boolean).join(' ')};
+  const tail=minutes && !part ? '' : secondsText(part,language,precision).spoken;
+  return {time:clockText(ticks,precision),spoken:[prefix,tail].filter(Boolean).join(' ')};
 }
 
 // In pause and between two human finishes, read the same hundredths.
@@ -62,17 +71,36 @@ export function pauseClock(state,language) {
   return clock && {time:clock.time,spoken:tr('Temps écoulé',language)+', '+clock.spoken};
 }
 
-export function raceFinish(isDNF,seconds,language) {
+function finishLabel(isDNF,clock,language) {
   const title=tr(isDNF?'Abandon':'Arrivé',language);
-  const duration=isDNF ? null : raceDuration(seconds,language);
-  if (!duration) return {title,time:'—',spoken:isDNF?tr('Course non terminée',language):title};
-  return {title,time:duration.time,spoken:tr('arrivé en',language)+' '+duration.spoken};
+  if (!clock) return {title,time:'—',spoken:isDNF?tr('Course non terminée',language):title};
+  return {title,time:clock.time,spoken:tr('arrivé en',language)+' '+clock.spoken};
+}
+
+export function raceFinish(isDNF,seconds,language) {
+  return finishLabel(isDNF,isDNF ? null : raceDuration(seconds,language),language);
+}
+
+// Trial splits and leaderboard entries already use integer milliseconds.
+// Going via seconds drops a hundredth on values such as 32 050 ms.
+export function trialFinish(ms,language) {
+  const valid=Number.isSafeInteger(ms) && ms>=0;
+  return finishLabel(false,valid ? duration(Math.floor(ms/10),2,language) : null,language);
+}
+
+export function lapTime(ms,language) {
+  return duration(ms,3,language);
 }
 
 export function driverFinish(state,car,language) {
   if (!car.finished && !car.eliminated) return null;
   const result=state.results.find(item=>item.id===car.id);
-  return raceFinish(car.eliminated || result?.isDNF, result?.finishTime, language);
+  const dnf=car.eliminated || result?.isDNF;
+  if (!dnf && state.mode==='timeTrial') {
+    const ms=state.trial?.splitsMs?.at(-1);
+    if (Number.isSafeInteger(ms) && ms>=0) return trialFinish(ms,language);
+  }
+  return raceFinish(dnf,result?.finishTime,language);
 }
 
 // The camera follows the remaining drivers once a player crosses the line.

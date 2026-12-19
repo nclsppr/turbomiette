@@ -9,11 +9,11 @@ import {tr} from '../src/i18n.js';
 import {garageSeats} from '../src/studio.js';
 import {gateMessage,gateStep,gripWarning,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 import {makeStartSignal, startSignal} from '../src/start-signal.js';
-import {driverFinish,duelGap,finishWatch,makeRaceClock,pauseClock,raceFinish} from '../src/race-finish.js';
+import {driverFinish,duelGap,finishWatch,lapTime,makeRaceClock,pauseClock,raceFinish,trialFinish} from '../src/race-finish.js';
 import {makeRaceLap, raceLap} from '../src/race-lap.js';
 import {makeRacePlace, racePlace} from '../src/race-place.js';
 import {turboGaugeText} from '../src/turbo-gauge.js';
-import {makeTrialGap, trialGap} from '../src/trial-gap.js';
+import {makeTrialGap, trialDelta, trialGap} from '../src/trial-gap.js';
 import messages from '../../Sources/TurboMiette/Translations.json' with {type:'json'};
 
 const root = fileURLToPath(new URL('../../',import.meta.url));
@@ -225,6 +225,13 @@ const finishes=[
   return {isDNF,seconds,language,title,spoken};
 });
 assert.equal(raceFinish(false,NaN,'en').time,'—');
+assert.equal(trialFinish(null,'fr').time,'—');
+assert.deepEqual(trialFinish(32050,'fr'),{title:'Arrivé',time:'0:32.05',spoken:'arrivé en 32,05 secondes'});
+assert.deepEqual(trialFinish(80070,'en'),{title:'Finished',time:'1:20.07',spoken:'finished in 1 minute 20.07 seconds'});
+assert.deepEqual(lapTime(60234,'fr'),{time:'1:00.234',spoken:'1 minute 0,234 seconde'});
+assert.deepEqual(lapTime(20233,'en'),{time:'0:20.233',spoken:'20.233 seconds'});
+assert.equal(trialFinish(59999,'fr').time,'0:59.99');
+assert.equal(trialFinish(60000,'fr').time,'1:00.00');
 
 // A timer may still be running for the other player, even during a fall.
 // Once only rivals remain, count them without predicting when they will finish.
@@ -479,6 +486,14 @@ assert.equal(writes.at(-1),'Égalité avec le fantôme ami.');
 update({...attempt,checkpointDelta:-0.001},'en');
 assert.equal(badge.dataset.step,'ahead');
 assert.equal(writes.at(-1),'Ahead of your personal best · 1 millisecond');
+const closeFinish={...attempt,checkpointDelta:4/60,referenceTime:66+10/60,friendChallenge:true};
+assert.equal(trialDelta(closeFinish),4/60);
+const complete={...closeFinish,trial:{splitsMs:[66233]}};
+assert.equal(trialDelta(complete),0.066);
+assert.equal(trialDelta({...complete,referenceTime:null}),4/60);
+update(complete,'fr');
+assert.equal(badge.textContent,'Retard 66 ms');
+assert.equal(writes.at(-1),'Retard sur le fantôme ami · 66 millisecondes');
 update({...attempt,mode:'freeLaps'},'fr');
 assert.equal(writes.at(-1),'');
 assert.equal(badge.textContent,'');

@@ -464,7 +464,39 @@ dialog:has(.race-podium,.online-board) #panel-title {
   .race-podium .podium-prize img { max-width:44px; max-height:44px; }
 }
 
-#panel-body > ol[tabindex="0"]:is(:focus-visible,.pad-focus:focus),
+/* The total uses the finish-line precision. Lap times keep all three
+   digits to distinguish very close finishes. */
+.trial-sheet { font-variant-numeric:tabular-nums; line-height:1.15; }
+.trial-total {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; padding:8px 12px;
+  color:white; background:linear-gradient(115deg,#091b53,#103bc6); border-radius:11px;
+}
+.trial-total .crew-badge { font-size:16px; flex:none; }
+.trial-total strong { flex:1 1 8em; }
+.trial-total small { display:block; font-size:.82em; font-weight:600; color:#dceaff; }
+.trial-total time { margin-left:auto; color:var(--yellow); font-size:1.6em; font-weight:900; }
+.trial-sheet dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:6px 0 0; }
+.trial-sheet dl > div {
+  display:flex; flex-direction:column; justify-content:space-between; gap:4px;
+  padding:7px; background:#e1e9fc; border:1px solid #98add2; border-radius:9px;
+}
+.trial-sheet dt { font-weight:700; }
+.trial-actions > button {
+  min-height:44px; padding:6px 12px; max-width:100%; border:2px solid var(--blue); border-radius:10px;
+  background:white; color:var(--blue); font-weight:800; overflow-wrap:anywhere;
+}
+.trial-actions > button:is(:hover,:focus-visible,.pad-focus) { background:var(--blue); color:white; }
+.trial-sheet time { display:block; }
+.trial-sheet dd { margin:0; font-size:1.2em; font-weight:900; }
+.trial-sheet .best-lap { background:var(--yellow); border:2px solid var(--ink); padding:6px; }
+.best-lap small { display:block; font-size:.88em; }
+@container podium (max-width:22em) {
+  .trial-total .crew-badge { font-size:14px; }
+  .trial-sheet dl { grid-template-columns:1fr; }
+  .trial-sheet dl > div { flex-direction:row; flex-wrap:wrap; align-items:center; }
+  .trial-sheet dd { margin-left:auto; }
+}
+#panel-body > :is(ol,.trial-sheet)[tabindex="0"]:is(:focus-visible,.pad-focus:focus),
 .online-board:is(:focus-visible,.pad-focus:focus) {
   outline:3px solid #135ada; outline-offset:-4px; border-radius:9px;
 }

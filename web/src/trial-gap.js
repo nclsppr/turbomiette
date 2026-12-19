@@ -26,12 +26,22 @@ export function trialGap(delta, friend, language = document.documentElement.lang
   };
 }
 
+// TimeTrialAttempt rounds each split before subtracting. Do the same
+// at the line, keeping the live checkpoint delta until the run is complete.
+export function trialDelta(state) {
+  const finish=state.trial?.splitsMs?.at(-1);
+  if (Number.isSafeInteger(finish) && Number.isFinite(state.referenceTime)) {
+    return (finish-Math.round(state.referenceTime*1000))/1000;
+  }
+  return state.checkpointDelta;
+}
+
 // The next gate already owns the live announcement. Keep the gap readable
 // on demand, with no repeated mutations while the clock is running.
 export function makeTrialGap(badge, description) {
   let previous, opponent, locale;
   return (state, language = document.documentElement.lang) => {
-    const delta = state.mode === 'timeTrial' ? state.checkpointDelta : null;
+    const delta = state.mode === 'timeTrial' ? trialDelta(state) : null;
     if (Object.is(previous,delta) && opponent === state.friendChallenge && locale === language) return;
     previous = delta;
     opponent = state.friendChallenge;
