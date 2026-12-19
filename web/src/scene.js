@@ -4,7 +4,7 @@ import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius } from './vehicle-motion.js';
+import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleStep } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -456,6 +456,7 @@ export async function makeRaceRenderer(canvas) {
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       carView.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
     }
+    const step = vehicleStep(current, state, dt);
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
@@ -473,8 +474,8 @@ export async function makeRaceRenderer(canvas) {
       }
       alignVehicle(car, racer);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
-      car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
-      updateVehicleMotion(car, racer, dt, reduced);
+      car.lights(racer,controls,state.phase === 'racing',step,car.lastSpeed);
+      updateVehicleMotion(car, racer, step, reduced);
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
