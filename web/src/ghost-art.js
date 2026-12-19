@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu';
 import { VehicleGroup } from './vehicle-motion.js';
 
+const ghostOpacity = .64;
+
 // Replay poses are rigid. Bake only positions, two inks and winding once, after
 // the driver, suspension and optional kit have been assembled at rest.
 export function makeGhost(car) {
@@ -59,21 +61,26 @@ export function makeGhost(car) {
     transparent:true, colorWrite:false, depthWrite:true
   }));
   const paint = new T.Mesh(geometry, new T.MeshBasicMaterial({
-    vertexColors:true, toneMapped:false, transparent:true, opacity:.64,
+    vertexColors:true, toneMapped:false, transparent:true, opacity:ghostOpacity,
     depthFunc:T.EqualDepth, depthWrite:false
   }));
   depth.renderOrder = 1;
   paint.renderOrder = 2;
   ghost.name = 'Time trial ghost';
   ghost.visible = false;
+  ghost.paintMaterial = paint.material;
   ghost.add(depth, paint);
   return ghost;
 }
 
 export function updateGhost(ghost, pose, player, cockpit, enabled) {
-  // Match RaceWorld. Keep the camera clear when the two replay lines coincide.
-  ghost.visible = enabled && !!pose && Math.hypot(pose.x-player.x, pose.y-player.y) > (cockpit ? 53 : 12);
+  // Preserve RaceWorld's camera clearance. Ease in over the next 40
+  // track units using distance alone, including on a paused camera swap.
+  const clearance = cockpit ? 53 : 12;
+  const distance = enabled && pose ? Math.hypot(pose.x-player.x, pose.y-player.y) : 0;
+  ghost.visible = distance > clearance;
   if (!ghost.visible) return;
+  ghost.paintMaterial.opacity = ghostOpacity * T.MathUtils.smoothstep(distance, clearance, clearance + 40);
   ghost.position.set(pose.x / 100, pose.height, -pose.y / 100);
   // A cached WASM without terrain angles still plays the original ghost.
   ghost.rotation.set(pose.bank ?? 0, pose.heading, pose.pitch ?? 0, 'YZX');
