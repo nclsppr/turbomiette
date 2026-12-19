@@ -42,7 +42,7 @@ function badge(ctx, x, y, number, active, passed, returning=false) {
 
 // A fixed notch in the active line shows the legal direction, even in a
 // monochrome view. Use a real segment tangent, never a chord across a bend.
-function chevron(ctx, leg, gates, active, badges) {
+function chevron(ctx, leg, gates, active, badges, occupied) {
   // The finish halo reaches 20 units. Leave 14 for the outlined notch
   // and one clear. Keep the original midpoint wherever it fits.
   let best=35*35, mark, tight, scale=1;
@@ -106,6 +106,7 @@ function chevron(ctx, leg, gates, active, badges) {
   mark ??= tight;
   if (!mark) return;
   const {cx,cy,dx,dy}=mark, length=Math.hypot(dx,dy);
+  occupied?.push([cx,cy,14]);
   const fx=dx/length, fy=dy/length;
   const at=(u,v)=>[cx+u*fx-v*fy,cy+u*fy+v*fx];
   ctx.beginPath();
@@ -168,6 +169,66 @@ function rivalMarker(ctx, colour, position, first) {
   ctx.restore();
 }
 
+// A displaced label on the ribbon could suggest a different race position.
+// Leave space for the six-unit outer stroke and the diamond's outline.
+function onRibbon(route,sprint,x,y) {
+  for (let i=sprint?1:0;i<route.length;i++) {
+    const [a,b]=route[i-1] ?? route.at(-1);
+    const dx=route[i][0]-a, dy=route[i][1]-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy || 1)));
+    if ((x-a-t*dx)**2+(y-b-t*dy)**2<20**2) return true;
+  }
+  return false;
+}
+
+// A paused duel can put both drivers on the same pixel. Keep the pin
+// anchored to the car and move only its diamond to a clear spot.
+function peerSpot([x,y],here,occupied,route,sprint) {
+  function clear(u,v) {
+    // The diamond spans 10 units plus 3 for the outline and 1 for ink bleed.
+    const dx=Math.max(29-u,0,u-(256-29)), dy=Math.max(29-v,0,v-(176-29));
+    return dx*dx+dy*dy<=15*15 && !occupied.some(([a,b,r])=>(a-u)**2+(b-v)**2<(r+14)**2);
+  }
+  if (clear(x,y)) return [x,y];
+  const away=here ? Math.atan2(y-here[1],x-here[0]) : -Math.PI/2;
+  let nearest;
+  // Try both sides of the outward direction. On a tight bend, keep
+  // the leader line short even if only the ribbon has space.
+  for (let radius=16;radius<=96;radius+=8) {
+    if (radius>48 && nearest) break;
+    for (let i=0;i<16;i++) {
+      const angle=away+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/8;
+      const u=x+radius*Math.cos(angle), v=y+radius*Math.sin(angle);
+      if (!clear(u,v)) continue;
+      if (!onRibbon(route,sprint,u,v)) return [u,v];
+      nearest ??= [u,v];
+    }
+  }
+  return nearest ?? [x,y];
+}
+
+function peerMarker(ctx,seat,[x,y],[u,v]) {
+  if (x!==u || y!==v) {
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+    ctx.strokeStyle=ink;ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle=paper;ctx.lineWidth=2;ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(u,v);
+  ctx.beginPath();
+  ctx.moveTo(0,-10);ctx.lineTo(10,0);ctx.lineTo(0,10);ctx.lineTo(-10,0);ctx.closePath();
+  ctx.lineJoin='round';
+  ctx.strokeStyle=paper;ctx.lineWidth=6;ctx.stroke();
+  ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle=duelColours[seat];ctx.fill();
+  // One or two pips match the garage, even when a rival has the same paint.
+  ctx.fillStyle=ink;
+  for (const offset of seat===0 ? [0] : [-3,3]) {
+    ctx.beginPath();ctx.arc(offset,0,2,0,2*Math.PI);ctx.fill();
+  }
+  ctx.restore();
+}
+
 function leadingRival(state,player) {
   if (state.phase!=='racing' || state.duel || state.mode==='timeTrial' || state.mode==='sprint' ||
       player.rank===1 || player.finished || player.eliminated) return;
@@ -223,7 +284,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
   let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, cachedReplay, cachedLeader;
-  let point, scale, gates, badgeArea, rivalArea;
+  let point, scale, gates, route, badgeArea, rivalArea;
   let shortCourse;
   return (state, visible, seat=0) => {
     const duel=pause && state.duel;
@@ -278,6 +339,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       scale=Math.min((size-2*pad)/Math.max(east-west,1),(canvas.height-2*pad)/Math.max(north-south,1));
       point=({x,y})=>[(x-(east+west)*.5)*scale+size*.5,((north+south)*.5-y)*scale+canvas.height*.5];
       gates=[...circuit.checkpoints,circuit.finish].map(point);
+      route=free ? [] : circuit.route.map(point);
       // A competitor may cross the target before the player. Let dots
       // travel behind the numbers and the flag, above the route itself.
       badgeArea=new Path2D();
@@ -290,15 +352,16 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       const [x,y]=gates[count];
       badgeArea.rect(x-11,y-8.5,22,17);
     }
+    const occupied=duel ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
     if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
-      drawGround(bg,circuit,point,scale);
+      drawGround(bg,circuit,point,scale,occupied);
       if (!free) {
         bg.beginPath();
-        circuit.route.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
+        route.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
         if (!sprint) bg.closePath();
         bg.strokeStyle=ink;bg.lineWidth=8;bg.stroke();
         bg.strokeStyle=paper;bg.lineWidth=4;bg.stroke();
@@ -310,7 +373,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
           leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
           bg.strokeStyle=ink;bg.lineWidth=12;bg.stroke();
           bg.strokeStyle=yellow;bg.lineWidth=8;bg.stroke();
-          if (guided) rivalArea=chevron(bg,leg,gates,next,badgeArea) ?? badgeArea;
+          if (guided) rivalArea=chevron(bg,leg,gates,next,badgeArea,occupied) ?? badgeArea;
         }
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
@@ -321,20 +384,28 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       ctx.clearRect(0,0,size,canvas.height);
       ctx.drawImage(backdrop,0,0);
     }
+    const here=player.eliminated || (duel && player.finished) ? null : pinMarker(point(player),true,size,canvas.height);
     if (state.racers.length>1) {
+      let peer;
       ctx.save();
       ctx.clip(rivalArea,'evenodd');
       for (let i=state.racers.length-1;i>=0;i--) {
         const r=state.racers[i];
         if (r===player || r.eliminated || r===leader || (duel && r.finished)) continue;
-        const colour=duel && r.playerIndex!=null ? duelColours[r.playerIndex] : r.color;
-        rivalMarker(ctx,colour,pinMarker(point(r),false,size,canvas.height),false);
+        if (duel && r.playerIndex!=null) { peer=r; continue; }
+        const position=pinMarker(point(r),false,size,canvas.height);
+        occupied?.push([...position,6.5]);
+        rivalMarker(ctx,r.color,position,false);
+      }
+      if (peer) {
+        if (here) occupied.push([...here,16.5]);
+        const anchor=pinMarker(point(peer),false,size,canvas.height);
+        peerMarker(ctx,peer.playerIndex,anchor,peerSpot(anchor,here,occupied,route,sprint));
       }
       if (leader) rivalMarker(ctx,leader.color,pinMarker(point(leader),true,size,canvas.height),true);
       ctx.restore();
     }
-    if (!player.eliminated && !(duel && player.finished)) {
-      const here=pinMarker(point(player),true,size,canvas.height);
+    if (here) {
       if (replay && state.phase==='racing' && state.ghost) {
         const [x,y]=pinMarker(point(state.ghost),true,size,canvas.height);
         // Keep the face clear of the driver's arrow, even if both have

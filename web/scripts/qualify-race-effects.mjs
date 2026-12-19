@@ -46,6 +46,7 @@ try {
     // for over a second. Compare actual canvas pixels, including the finish.
     const {makeMinimap,makePauseMap}=await import('/src/minimap.js');
     const pauseMap=makePauseMap(engine.catalog);
+    const differences=(a,b)=>a.reduce((n,p,i)=>n+(p!==b[i]),0);
     let frozenMap;
     const map=document.createElement('canvas');
     const ctx=map.getContext('2d',{willReadFrequently:true});
@@ -101,7 +102,6 @@ try {
           ctx.clearRect(map.width-40,0,40,40);
           return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
         };
-        const differences=(a,b)=>a.reduce((n,p,i)=>n+(p!==b[i]),0);
         const normal=cue({}), fall=cue({falling:true});
         if (differences(normal,fall)<100) throw Error('Missing chevron on '+course.id+' to '+nextGate);
         // Locate the yellow stroke from the two rendered frames, independent
@@ -143,6 +143,10 @@ try {
       const behind={...start,phase:'racing',racers:[{...player,rank:2},lead]};
       if (pauseMap(behind).leader!==lead || pauseMap(start).leader)
         throw Error('Wrong pause leader on '+course.id);
+      const duelPixels=(peer,ai=[])=>{
+        const c=pauseMap({...start,duel:true,racers:[player,{...peer,playerIndex:1},...ai]}).seats[0];
+        return new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);
+      };
       if (!course.trackID) {
         // Advancing P2 alone must leave P1's pixels untouched, even if
         // both racers have the same driver, paint, position and heading.
@@ -151,6 +155,14 @@ try {
         const [p1,p2]=paired(1), [same,advanced]=paired(2);
         if (p1.every((v,i)=>v===p2[i]) || p1.some((v,i)=>v!==same[i]) || p2.every((v,i)=>v===advanced[i]))
           throw Error('Mixed duel maps on '+course.id);
+        // Baron Beurre has the same yellow as P2. Compare identical
+        // positions with a yellow opponent, a human, and an empty map.
+        const absent={...lead,eliminated:true};
+        const baron=duelPixels(absent,[{...lead,playerIndex:null,color:'#ffe43b'}]);
+        if (differences(duelPixels(lead),baron)<100)
+          throw Error('P2 looks like Baron Beurre on '+course.id);
+        if (differences(duelPixels(player),duelPixels(absent))<100)
+          throw Error('P2 hidden by P1 in the corner on '+course.id);
       }
       drawMap(behind,true);
       const corner=ctx.getImageData(0,map.height-34,34,34).data;
@@ -165,17 +177,25 @@ try {
       for (const [index,ghost] of course.gateGeometry.entries()) {
         const x=128+(ghost.x-cx)*scale;
         const y=88-(ghost.y-cy)*scale;
-        const checkBadge=options=>{
-          drawMap({...start,phase:'racing',...options},true);
-          const pixels=new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+        const checkPixels=pixels=>{
           for (let j=-7;j<=7;j++) for (let i=-9;i<=9;i++) {
             if (index<course.gateGeometry.length-1 && i*i+j*j>100) continue;
             const k=(Math.floor(y)+j)*map.width+Math.floor(x)+i;
             if (pixels[k]!==base[k]) throw Error('Obscured gate '+index+' on '+course.id);
           }
         };
+        const checkBadge=options=>{
+          drawMap({...start,phase:'racing',...options},true);
+          checkPixels(new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer));
+        };
         checkBadge({racers:[{...player,rank:2},{...driver,x:ghost.x,y:ghost.y,rank:1}]});
-        if (!course.trackID) checkBadge({racers:[player],mode:'timeTrial',referenceTime:60,ghostEnabled:true,ghost});
+        if (!course.trackID) {
+          checkBadge({racers:[player],mode:'timeTrial',referenceTime:60,ghostEnabled:true,ghost});
+          const atGate=duelPixels({...lead,x:ghost.x,y:ghost.y});
+          checkPixels(atGate);
+          if (differences(atGate,duelPixels({...lead,eliminated:true}))<100)
+            throw Error('P2 hidden by gate '+index+' on '+course.id);
+        }
       }
     }
     // Check that only first place in a running solo race wears the crown.

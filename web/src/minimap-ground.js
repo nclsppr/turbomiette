@@ -37,7 +37,7 @@ function sign(ctx,kind,rim,x,y) {
   }
 }
 
-export function drawGround(ctx,course,point,scale) {
+export function drawGround(ctx,course,point,scale,occupied) {
   const room=course.trackID ?? course.id;
   for (const {kind,center,size,rotation} of course.mapSurfaces ?? []) {
     if (!Object.hasOwn(paints,kind)) continue;
@@ -95,6 +95,10 @@ export function drawGround(ctx,course,point,scale) {
     if (Object.hasOwn(signs,kind)) {
       ctx.save();
       sign(ctx,kind,rim,x,y);
+      if (occupied) {
+        const [dx,dy]=signs[kind];
+        occupied.push([x+dx,y+dy,14]);
+      }
       ctx.restore();
     }
   }

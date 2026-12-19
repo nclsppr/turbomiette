@@ -100,17 +100,22 @@ function surface() {
       assert.equal(name,'aria-label');this.labels++;this.label=value;
     },
     removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
-    clearRect(){this.paints++; this.crown=null;this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];},
+    clearRect(){this.paints++; this.crown=null;this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];this.pips=[];this.peer=null;this.stem=null;},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
     closePath(){if (this.points.length>4) this.route=this.points;},
-    arc(x,y,r){if (r===5) assert.ok(this.cut); else assert.ok(!this.cut);this.discs.push([x,y,r]);this.shape=['gate',x,y];this.badges.push([x,y]);},
+    arc(x,y,r){
+      if (r===2) { assert.ok(this.cut);this.pips.push(x);return; }
+      if (r===5) assert.ok(this.cut); else assert.ok(!this.cut);
+      this.discs.push([x,y,r]);this.shape=['gate',x,y];this.badges.push([x,y]);
+    },
     rect(x,y,w,h){this.shape=['finish',x+w/2,y+h/2];this.badges.push(this.shape.slice(1));},
     fillRect(...box){this.checks++;this.blocks.push(box);},
     fillText(text){this.numbers.push(text);},
     setLineDash(dash){this.dash=dash;},
     stroke(){
+      if (this.cut && this.points.length===2) this.stem=this.points;
       if (this.strokeStyle!=='#ffe43b') return;
       if (this.shape) {
         this.halos.push(this.shape);
@@ -133,6 +138,7 @@ function surface() {
         if (path.discs.length) this.signs.push(this.lastCenter);
         return;
       }
+      if (this.cut && this.points.length===4) this.peer=this.lastCenter;
       this.lastFill=this.fillStyle;this.fills.push(this.fillStyle);
     },
     translate(x,y){this.lastCenter=[x,y];},
@@ -495,7 +501,32 @@ const paused=makePauseMap(engine.catalog);
 const setup={track:'breakfast',driver:'lola',secondDriver:'lola',seed:42};
 engine.start({...setup,mode:'championship'});
 const duel=engine.step(0);
-const [one,two]=duel.racers;
+const [one,two,baron]=duel.racers;
+assert.equal(baron.color,'#ffe43b');
+const grid=paused(duel);
+for (const [i,c] of grid.seats.entries()) {
+  assert.deepEqual(c.pips,i===0?[-3,3]:[0]);
+  assert.equal(c.discs.filter(d=>d[2]===5).length,2,'only the two computer drivers use dots');
+  assert.deepEqual(c.stem[1],c.peer);
+  assert.ok(Math.abs(c.peer[1]-c.leg[0][1])>=20,'callout clear of the kitchen starting straight');
+  assert.ok(Math.hypot(c.lastCenter[0]-c.peer[0],c.lastCenter[1]-c.peer[1])>=30.5);
+}
+// At a clear position the diamond itself is the pin. The map in free
+// laps uses the table edges, independent of the racing line.
+const centre={x:kitchen.size.x/2,y:kitchen.size.y/2};
+const open=paused({...duel,mode:'freeLaps',racers:[one,{...two,...centre}]}).seats[0];
+assert.deepEqual(open.peer,[128,88]);
+assert.equal(open.stem,null);
+// Both cars may be pinned to one corner after cutting across the table.
+for (const x of [-9000,9000]) for (const y of [-9000,9000]) {
+  const pair=paused({...duel,racers:duel.racers.map(car=>({...car,x,y}))});
+  for (const c of pair.seats) {
+    const [u,v]=c.peer;
+    assert.ok(Math.hypot(Math.max(29-u,0,u-227),Math.max(29-v,0,v-147))<=15);
+    assert.ok(Math.hypot(u-c.lastCenter[0],v-c.lastCenter[1])>=30.5);
+    assert.ok(c.signs.every(([a,b])=>Math.hypot(u-a,v-b)>=28));
+  }
+}
 const missed={...two,nextGate:3,heading:1.1,missedCheckpoint:true,returningToGate:true};
 const [left,right]=paused({...duel,racers:[missed,{...one,heading:.33}]}).seats;
 assert.deepEqual([left.label,right.label],['Mini-carte · Joueur 1','Mini-carte · Joueur 2']);
@@ -512,6 +543,8 @@ paused({...duel,racers:[{...one,eliminated:true},{...two,nextGate:0}]});
 assert.deepEqual(left.halos,[]);
 assert.deepEqual(right.halos[0],['finish',...right.badges[3]]);
 assert.ok(!right.fills.includes('#62f5f2'));
+assert.equal(right.peer,null);
+assert.deepEqual(right.pips,[]);
 paused({...duel,mode:'freeLaps'});
 assert.ok([left,right].every(c=>!c.route.length && !c.leg.length && c.numbers.length===3));
 
@@ -530,6 +563,7 @@ for (const c of pair.seats) {
   assert.ok(c.chevron);
 }
 paused({...heat,racers:[{...heat.racers[0],finished:true},{...missed,nextGate:1}]});
+assert.equal(right.peer,null,'finished opponent leaves no marker');
 assert.deepEqual(left.leg,[],'no second leg for a sprint winner');
 assert.deepEqual(left.halos,[]);
 assert.ok(!left.fills.includes('#62f5f2'));
@@ -537,6 +571,7 @@ assert.ok(right.haloDash.length===2 && !right.chevron);
 assert.equal(right.halos[0][0],'finish');
 assert.equal(paused(shortcut).map,left);
 assert.equal(left.label,'Mini-carte');
+assert.equal(left.peer,null,'no duel marker in solo');
 assert.equal(buffers,2);
 assert.equal(makePauseMap({...engine.catalog,minimapLegs:undefined})(heat),undefined);
 console.log('Minimap positions, direction, recovery, gate sequence, finish, duel, sprint and cache verified');
