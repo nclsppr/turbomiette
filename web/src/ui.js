@@ -775,6 +775,7 @@ function renderCamera(s) {
 function renderState(s) {
   const previous = lastState;
   lastState = s; if (!racing) return;
+  if (previous?.phase !== s.phase) race.dataset.phase = s.phase;
   if (previous?.backend !== s.backend) race.dataset.backend = s.backend;
   if (previous?.cameraMode !== s.cameraMode || previous?.cockpitUnavailable !== s.cockpitUnavailable) renderCamera(s);
   const watch = s.results.length ? finishWatch(s,document.documentElement.lang) : null;

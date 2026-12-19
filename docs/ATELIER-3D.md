@@ -1065,6 +1065,14 @@ Sur les 36 comparaisons de canevas avec `1da2414` en course guidée, les 33 flè
 
 Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
 
+### Garder le sens de course et repérer le premier
+
+Sur la [mini-carte Web](../web/src/minimap.js), le chevron jaune garde la priorité sur les concurrents et le fantôme. Son contour en V s’ajoute au masque des numéros et du damier lors du dessin du fond. Il disparaît avec la flèche, en particulier lors d’un sauvetage. Le joueur et le signe de retour en piste restent au premier plan.
+
+En course solo, une couronne sur la plaque de rang indique que le joueur mène. Quand un rival le dépasse, la couronne entoure le point de couleur du premier sur le plan en vue pilote. La description accessible donne son nom en français ou en anglais, sans déclencher d’annonce supplémentaire à chaque image. Le classement vient du moteur. Les duels et les chronos gardent leurs repères habituels.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) vérifie les dépassements, les coins arrondis et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) place un rival puis le premier sur les 36 chevrons, ainsi que le fantôme sur les 24 tronçons du contre-la-montre. Sur `999ed9f`, le fantôme centré recouvrait les 1 536 pixels jaunes isolés en comparant le plan normal à celui d’une chute. Après correction, les 1 536 restent visibles dans le même essai local.
+
 ### Dégager le ruban dans les virages et raccorder le câble du garage
 
 Le coquillage sous le râteau de Pelle Position masquait la bande turquoise avant la première porte. Neuf cartes classiques et trois cartes de spéciales ont été décalées dans les axes du virage. Le [placement partagé](../Sources/TurboMietteCore/RouteTape.swift) conserve les emplacements du modèle Web d’origine, y compris le sapin sur la rive opposée dans le jardin. Les tracés, les portes, les collisions et les empreintes de course restent inchangés.
