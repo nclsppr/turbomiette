@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { driverFinish } from '../src/race-finish.js';
 import { makeRaceLap } from '../src/race-lap.js';
 import { makeTurboGauge } from '../src/turbo-gauge.js';
 import { createEngine, supportsDuel } from '../src/engine.js';
@@ -277,3 +278,21 @@ assert.ok(Math.abs(state.checkpointDelta) < 1 / 60);
 engine.start({...trial,driver:'rita',ghost});
 assert.equal(engine.step(0).referenceTime ?? null, null);
 console.log('Contre-la-montre · personal ghost, same-race delta and incompatible driver verified');
+
+// The raw simulation clock can still be just below 66.20 on this frame.
+// The last gate, the results and the shared run must use the same split.
+engine.start({...trial,driver:'malia',track:'christmas-garden'});
+const phases=new Set();
+for(let tick=0;tick<1000;tick++){
+  const frame=engine.step(.25,{},1.65,true,true);
+  if(frame.phase!=='finishing' && frame.phase!=='finished') continue;
+  phases.add(frame.phase);
+  assert.equal(frame.trial.splitsMs.at(-1),66200);
+  assert.equal(driverFinish(frame,frame.racers[0],'fr').time,'1:06.20');
+  if(frame.phase==='finished'){
+    assert.deepEqual(frame.trial.lapsMs,[22400,21900,21900]);
+    assert.equal(frame.trial.bestLapIndex,1);
+    break;
+  }
+}
+assert.deepEqual([...phases],['finishing','finished']);

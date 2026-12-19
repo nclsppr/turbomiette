@@ -9,14 +9,14 @@ import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, sprintTim
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
-import {makeTrialGap, trialGap} from './trial-gap.js';
+import {makeTrialGap, trialDelta, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
 import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
-import {boardView,trialResultView} from './trial-results.js';
+import {boardView,trialResultView,trialSheet} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
@@ -706,7 +706,10 @@ function finish(s) {
   const round = cupRound(catalog,s);
   const content = [];
   if (trial) {
-    content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
+    const car=s.racers[0];
+    const finish=driverFinish(s,car,document.documentElement.lang);
+    if (finish && s.trial?.lapsMs?.length && s.trial.splitsMs?.length) content.push(trialSheet(s.trial,raceCrew(catalog,car,false),finish));
+    else content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
   } else {
     const course = s.seasonTrack ?? catalog.tracks.find(track => track.id === s.track);
     const circuit = course.title ?? course.name;
@@ -751,7 +754,7 @@ function finish(s) {
     if (recordText[s.recordStatus]) content.push(paragraph(recordText[s.recordStatus]));
   }
   if (trial) {
-    const gap = trialGap(s.checkpointDelta,s.friendChallenge);
+    const gap = trialGap(trialDelta(s),s.friendChallenge);
     if (gap) content.push(paragraph(gap.summary));
   }
   if (!trial && !free && !chapter && s.mode!=='special' && s.standings.length) {
