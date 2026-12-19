@@ -83,9 +83,10 @@ export function raceFinish(isDNF,seconds,language) {
 
 // Trial splits and leaderboard entries already use integer milliseconds.
 // Going via seconds drops a hundredth on values such as 32 050 ms.
-export function trialFinish(ms,language) {
-  const valid=Number.isSafeInteger(ms) && ms>=0;
-  return finishLabel(false,valid ? duration(Math.floor(ms/10),2,language) : null,language);
+export function trialFinish(ms,language,precision=2) {
+  if (!Number.isSafeInteger(ms) || ms<0) return finishLabel(false,null,language);
+  const clock=precision===3 ? duration(ms,3,language) : duration(Math.floor(ms/10),2,language);
+  return finishLabel(false,clock,language);
 }
 
 export function lapTime(ms,language) {

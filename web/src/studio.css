@@ -512,6 +512,14 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
   padding:4px 7px; background:#edf1fc; border-radius:8px; font-weight:800; line-height:1.12; font-variant-numeric:tabular-nums; }
 .online-board li b { display:grid; place-items:center; width:1.75em; aspect-ratio:1; color:white;
   background:var(--blue); border-radius:50%; font:italic 800 1.05em/1 var(--display); }
+.online-board li img { display:none; }
+@container records (min-width:16.5em) {
+  .online-board li:has(img) { grid-template-columns:auto auto minmax(0,1fr) auto; gap:5px; }
+  .online-board li img {
+    display:block; width:2em; height:2em; border-radius:50%; background:var(--blue);
+    box-shadow:0 0 0 1px white; object-fit:cover;
+  }
+}
 .online-board li:first-child { background:linear-gradient(110deg,#ffdf40,#fff0a9); }
 .online-board li:nth-child(2) { background:#d5e3f6; }
 .online-board li:nth-child(3) { background:#ffd7aa; }
