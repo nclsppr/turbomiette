@@ -1870,16 +1870,6 @@ Une tasse pour le café, une goutte pour l’huile, un flocon pour la glace et u
 
 Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/finish-art.js) choisit une direction fixe pour tout l’extrait en tenant compte du rival, des montants et du damier. Ce calcul a lieu à l’affichage du duel et laisse le rendu 3D inchangé. Le [test des arrivées](../web/scripts/test-last-corner.mjs) suit les deux points de vue sur les six circuits avec deux Lola en version Sprint. Il vérifie aussi que le nom accessible du plan reprend le titre de chaque spéciale en français et en anglais.
 
-## Sable et copeaux sur les reliefs extérieurs du Web
-
-Dans Pelle Position et Seau express, la roue encore sur le sable projette les grains depuis le sol même si la caisse monte sur la planche. Le [test de contact](../web/scripts/test-contact.mjs) isole un essieu à cheval sur le bois et le sable avec Lola. Au premier rebond, le centre du grain retrouve une hauteur de 0,012 unité de scène. Avant correction, la même pose à 60 Hz donnait 0,147.
-
-Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planche et de la racine de Miettes en sous-bois et du Grand détour. Comme pour les rampes de la chambre, il calcule la hauteur de départ et la montée éventuelle au lancement du copeau. Le test compare le bas des particules aux triangles des décors à 60 et 120 Hz, en qualité normale et allégée. Les textures, le nombre maximal de particules et les règles de conduite restent inchangés.
-
-## Deux équipages dans le garage Web
-
-Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
-
 ## Sous les roues du square et de la forêt sur Apple
 
 Sur les deux flancs de la racine de **Miettes en sous-bois** et du **Grand détour**, une roue peut déjà toucher la terre pendant que l’autre roule encore sur le bois. Les feuilles partent du sol et les copeaux restent sur la pente. Le contrôle des hauteurs dans `scripts/check-art-pass.swift` couvre les deux côtés sur les deux tracés.
@@ -1901,6 +1891,16 @@ La commande `python3 scripts/check-ios-journey.py --boot` vérifie sur 27.0 que 
 **Du départ à la première image du chrono.** Sur [iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/50301739307/artifacts/17239301745), le dernier repère indiquait seulement « Départ demandé ». Le journal distingue désormais l’envoi du toucher, l’attente de stabilité et le retour de la commande. Le test Debug sur simulateur attend ensuite le signal de mise à jour du monde et du tableau de bord, comme le contrôle des caméras. La durée enregistrée mesure l’attente après le retour de la commande. Elle peut être nulle si la scène a déjà avancé. Le signal et la lecture du titre CHRONO partagent toujours 45 secondes. Le test vérifie ensuite le pilote unique, la direction, la pause et la reprise.
 
 Sur le [duel interrompu](https://github.com/nclsppr/turbomiette/actions/runs/50301739307/artifacts/17232833296), le dernier jalon suit la capture dans la chambre et précède la fin de la collecte. Le résumé XCTest filtré est désormais enregistré avant l’export des diagnostics. Les temps indiqués à partir de la fin de xcodebuild distinguent la lecture du résumé, l’export, la recherche des incidents et la copie des captures. Un résumé favorable ne suffit pas à valider un parcours interrompu. Sur 27.0, le plafond du job passe à 40 minutes pour inclure la compilation séparée, le démarrage et le dépôt des preuves. Le parcours conserve son plafond de 30 minutes. Les délais de jeu, les règles de reprise et les plafonds 27.2 sont inchangés.
+
+## Sable et copeaux sur les reliefs extérieurs du Web
+
+Dans Pelle Position et Seau express, la roue encore sur le sable projette les grains depuis le sol même si la caisse monte sur la planche. Le [test de contact](../web/scripts/test-contact.mjs) isole un essieu à cheval sur le bois et le sable avec Lola. Au premier rebond, le centre du grain retrouve une hauteur de 0,012 unité de scène. Avant correction, la même pose à 60 Hz donnait 0,147.
+
+Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planche et de la racine de Miettes en sous-bois et du Grand détour. Comme pour les rampes de la chambre, il calcule la hauteur de départ et la montée éventuelle au lancement du copeau. Le test compare le bas des particules aux triangles des décors à 60 et 120 Hz, en qualité normale et allégée. Les textures, le nombre maximal de particules et les règles de conduite restent inchangés.
+
+## Deux équipages dans le garage Web
+
+Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
 
 ## Reproduire les exports
 
