@@ -592,11 +592,11 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   box-shadow:inset 0 0 0 1px #8592b3;
 }
 @container pause (min-width: 25em) {
-  #pause-guidance:has(.pause-map) {
+  #pause-guidance:has(> .pause-map) {
     display:grid; grid-template-columns:minmax(0,1fr) 39%; column-gap:14px; align-items:center;
   }
   #pause-guidance header { grid-column:1/-1; }
-  #pause-guidance:has(.pause-map) > div { gap:8px; }
+  #pause-guidance:has(> .pause-map) > div { gap:8px; }
   .pause-map { width:100%; margin:6px 0 3px; }
 }
 @media (max-height: 540px) {
@@ -604,7 +604,21 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 }
 @media (max-height: 360px) {
   .pause-map { max-width:140px; }
-  #pause-guidance:has(.pause-map) > div { row-gap:3px; }
+  #pause-guidance:has(> .pause-map) > div { row-gap:3px; }
+}
+#panel[data-kind=pause]:has(.duel-plan) { width:min(600px,calc(100vw - 24px)); }
+.pause-track { font-size:.9em; color:var(--cyan); overflow-wrap:anywhere; }
+#pause-guidance.duel-plan .pause-map { margin:0 auto; width:min(100%,160px); }
+#pause-guidance.duel-plan { container:duel / inline-size; }
+@container duel (min-width:24em) {
+  #pause-guidance.duel-plan > div {
+    display:grid; grid-template-columns:minmax(0,1fr) auto clamp(100px,calc(60svh - 92px),170px);
+    gap:3px 10px; padding:4px 0; align-content:center;
+  }
+  .duel-plan .pause-progress { grid-column:1 / 3; align-self:end; }
+  .duel-plan .pause-map { grid-area:1 / 3 / 3 / 4; }
+  .duel-plan > div > :is(strong,span) { align-self:start; }
+  .duel-plan > div > span:last-of-type:not(:has(+ strong)) { grid-column:1 / 3; }
 }
 #pause-guidance header {
   display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px;

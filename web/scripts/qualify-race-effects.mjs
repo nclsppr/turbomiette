@@ -141,8 +141,17 @@ try {
       // A crowned car in a clear corner keeps its original paint.
       const lead={...driver,rank:1,x:-10000,y:-10000,color:'#ff2fa8'};
       const behind={...start,phase:'racing',racers:[{...player,rank:2},lead]};
-      if (pauseMap(behind).leader!==lead || pauseMap(start).leader || pauseMap({...behind,duel:true}))
-        throw Error('Wrong pause leader or shared-screen map on '+course.id);
+      if (pauseMap(behind).leader!==lead || pauseMap(start).leader)
+        throw Error('Wrong pause leader on '+course.id);
+      if (!course.trackID) {
+        // Advancing P2 alone must leave P1's pixels untouched, even if
+        // both racers have the same driver, paint, position and heading.
+        const paired=nextGate=>pauseMap({...start,duel:true,racers:[driver,{...driver,playerIndex:1,nextGate}]})
+          .seats.map(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data);
+        const [p1,p2]=paired(1), [same,advanced]=paired(2);
+        if (p1.every((v,i)=>v===p2[i]) || p1.some((v,i)=>v!==same[i]) || p2.every((v,i)=>v===advanced[i]))
+          throw Error('Mixed duel maps on '+course.id);
+      }
       drawMap(behind,true);
       const corner=ctx.getImageData(0,map.height-34,34,34).data;
       let gold=0,paint=0;

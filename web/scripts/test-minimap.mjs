@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
-import {makeMinimap} from '../src/minimap.js';
+import {makeMinimap,makePauseMap} from '../src/minimap.js';
 import {mapLegs} from '../src/map-tour.js';
 import {projectRoute,routeOutline,routePreview} from '../src/route-preview.js';
 
@@ -96,6 +96,7 @@ function surface() {
     paints:0, labels:0, descriptions:0, getContext(){return this;},
     setAttribute(name,value){
       if (name==='aria-description') { this.descriptions++;this.description=value;return; }
+      if (name==='role') { assert.equal(value,'img');return; }
       assert.equal(name,'aria-label');this.labels++;this.label=value;
     },
     removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
@@ -486,4 +487,56 @@ assert.equal(canvas.description,undefined);
 assert.deepEqual(bg.leg,[]);
 assert.equal(bg.chevron,null);
 assert(bg.route.length>0 && bg.halos.length===1);
-console.log('Minimap positions, direction, recovery, gate sequence, finish and cache verified on six tracks and three specials');
+// Two identical cars can owe different gates. Position in the array, paint
+// and the top-level nextGate must never pick the other driver's target.
+let buffers=0;
+document.createElement=tag=>{assert.equal(tag,'canvas');buffers++;return surface();};
+const paused=makePauseMap(engine.catalog);
+const setup={track:'breakfast',driver:'lola',secondDriver:'lola',seed:42};
+engine.start({...setup,mode:'championship'});
+const duel=engine.step(0);
+const [one,two]=duel.racers;
+const missed={...two,nextGate:3,heading:1.1,missedCheckpoint:true,returningToGate:true};
+const [left,right]=paused({...duel,racers:[missed,{...one,heading:.33}]}).seats;
+assert.deepEqual([left.label,right.label],['Mini-carte · Joueur 1','Mini-carte · Joueur 2']);
+assert.deepEqual([left.lastFill,right.lastFill],['#62f5f2','#ffe43b']);
+assert.ok(left.fills.includes('#ffe43b') && right.fills.includes('#62f5f2'));
+near(left.lastRotation,-.33);
+near(right.lastRotation,-1.1);
+assert.deepEqual(left.numbers,['1','2','3']);
+assert.deepEqual(right.numbers,['3']);
+assert.ok(left.chevron && !right.chevron && right.haloDash.length===2);
+assert.deepEqual(left.halos[0].slice(1),left.badges[0]);
+assert.deepEqual(right.halos[0].slice(1),right.badges[2]);
+paused({...duel,racers:[{...one,eliminated:true},{...two,nextGate:0}]});
+assert.deepEqual(left.halos,[]);
+assert.deepEqual(right.halos[0],['finish',...right.badges[3]]);
+assert.ok(!right.fills.includes('#62f5f2'));
+paused({...duel,mode:'freeLaps'});
+assert.ok([left,right].every(c=>!c.route.length && !c.leg.length && c.numbers.length===3));
+
+engine.start({...setup,mode:'sprint'});
+const heat=engine.step(0);
+const pair=paused(heat);
+assert.equal(pair.seats[0],left);
+assert.equal(pair.seats[1],right);
+for (const c of pair.seats) {
+  assert.deepEqual(c.numbers,[]);
+  assert.equal(c.checks,6);
+  assert.equal(c.halos[0][0],'finish');
+  assert.equal(c.leg.length,kitchenLegs[0].length);
+  assert.deepEqual(c.route,[],'no closed loop in the sprint');
+  assert.equal(c.signs.length,0,'no jam or coffee after the finish');
+  assert.ok(c.chevron);
+}
+paused({...heat,racers:[{...heat.racers[0],finished:true},{...missed,nextGate:1}]});
+assert.deepEqual(left.leg,[],'no second leg for a sprint winner');
+assert.deepEqual(left.halos,[]);
+assert.ok(!left.fills.includes('#62f5f2'));
+assert.ok(right.haloDash.length===2 && !right.chevron);
+assert.equal(right.halos[0][0],'finish');
+assert.equal(paused(shortcut).map,left);
+assert.equal(left.label,'Mini-carte');
+assert.equal(buffers,2);
+assert.equal(makePauseMap({...engine.catalog,minimapLegs:undefined})(heat),undefined);
+console.log('Minimap positions, direction, recovery, gate sequence, finish, duel, sprint and cache verified');

@@ -1,3 +1,5 @@
+import {duelColours} from './duel-colours.js';
+import {mapSurfaces} from './route-surfaces.js';
 import {gateColour} from './gate-palette.js';
 import {gateStep,gateMessage,surfaceHint} from './gate-cue.js';
 import {drawGhostMarker} from './ghost-marker.js';
@@ -148,7 +150,7 @@ function pinMarker(point, large, width, height) {
 // Keep the rival’s paint at the centre of the crown, even for a yellow
 // car. The tips and their outline fit the same corners as the player.
 let crown;
-function rivalMarker(ctx, car, position, first) {
+function rivalMarker(ctx, colour, position, first) {
   ctx.save();
   ctx.translate(...position);
   ctx.strokeStyle=ink;
@@ -162,7 +164,7 @@ function rivalMarker(ctx, car, position, first) {
   }
   ctx.beginPath();
   ctx.arc(0,0,5,0,Math.PI*2);
-  ctx.fillStyle=car.color;ctx.fill();ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle=colour;ctx.fill();ctx.lineWidth=3;ctx.stroke();
   ctx.restore();
 }
 
@@ -175,7 +177,7 @@ function leadingRival(state,player) {
   }
 }
 
-function playerMarker(ctx,heading,step) {
+function playerMarker(ctx,heading,step,colour=cyan) {
   // A 16-unit radius fits at the pinned corners. Wait until touchdown
   // to show the heading, then keep it inside the re-entry ring.
   const falling=step==='fall', landing=step==='land';
@@ -183,7 +185,7 @@ function playerMarker(ctx,heading,step) {
     ctx.beginPath();
     ctx.arc(0,0,13,0,Math.PI*2);
     ctx.strokeStyle=paper;ctx.lineWidth=6;ctx.stroke();
-    ctx.fillStyle=falling?cyan:ink;ctx.fill();
+    ctx.fillStyle=falling?colour:ink;ctx.fill();
     if (falling) {
       ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();
       ctx.fillStyle=ink;
@@ -199,28 +201,46 @@ function playerMarker(ctx,heading,step) {
   if (!landing) {
     ctx.lineJoin='round';ctx.strokeStyle=paper;ctx.lineWidth=7;ctx.stroke();
   }
-  ctx.fillStyle=cyan;ctx.fill();
+  ctx.fillStyle=colour;ctx.fill();
   if (!landing) { ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke(); }
+}
+
+// The sprint has no return leg. Its only gate is the finish line.
+function sprintMap(track,legs) {
+  const route=legs?.[track.id]?.[0];
+  if (!route?.length || !track.gateGeometry?.[0]) return;
+  return {...track,route,checkpoints:[],finish:track.checkpoints[0],
+    mapSurfaces:mapSurfaces({...track,sprintLeg:route})};
 }
 
 export function makeMinimap(canvas, catalog, {pause=false}={}) {
   const size=256, pad=22;
-  const backdrop=document.createElement('canvas');
-  canvas.width=backdrop.width=size; canvas.height=backdrop.height=176;
+  // Only the moving HUD needs a cached background. A frozen seat draws
+  // straight onto its own canvas, keeping two seats within two buffers.
+  const backdrop=pause ? canvas : document.createElement('canvas');
+  canvas.width=size; canvas.height=176;
+  if (!pause) { backdrop.width=size; backdrop.height=canvas.height; }
   const ctx=canvas.getContext('2d'), bg=backdrop.getContext('2d');
   const tracks=new Map(catalog.tracks.map(track=>[track.id,track]));
   let cachedCourse, cachedFree, cachedTarget, cachedCue, cachedStep, cachedReplay, cachedLeader;
   let point, scale, gates, badgeArea, rivalArea;
-  return (state, visible) => {
-    const circuit=state.seasonTrack ?? tracks.get(state.track);
+  let shortCourse;
+  return (state, visible, seat=0) => {
+    const duel=pause && state.duel;
+    const sprint=duel && state.mode==='sprint';
+    const track=state.seasonTrack ?? tracks.get(state.track);
+    const circuit=sprint && track ? (shortCourse ??= sprintMap(track,catalog.minimapLegs)) : track;
     const hidden=!visible || !circuit?.route?.length;
     if (canvas.hidden!==hidden) canvas.hidden=hidden;
     if (canvas.hidden || !ctx || !bg) return;
     const free=state.mode==='freeLaps';
-    const player=state.racers[0], count=circuit.checkpoints.length;
+    const player=duel ? state.racers.find(car=>car.playerIndex===seat) : state.racers[0];
+    if (!player) return;
+    const count=circuit.checkpoints.length;
+    const target=duel ? player.nextGate : state.nextGate;
     // Core resets the checkpoint count on crossing the finish, including the
     // final lap. Don't send a finished driver back to the first gate.
-    const next=player.finished ? count+1 : player.eliminated ? -1 : state.nextGate ? state.nextGate-1 : count;
+    const next=player.finished ? count+1 : player.eliminated ? -1 : target ? target-1 : count;
     const step=gateStep(player);
     const guided=!free && !player.missedCheckpoint && step==='route';
     const cue=guided ? 'route' : step==='return' ? 'return' : null;
@@ -230,7 +250,8 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       // The live gate cue owns announcements. Describe this image on focus
       // without notifying assistive technology on every animation frame.
       cachedStep=step;
-      canvas.setAttribute('aria-label',pause ? 'Mini-carte' : 'Mini-carte · '+gateMessage(player,step));
+      const label=duel ? 'Joueur '+(seat+1) : pause ? '' : gateMessage(player,step);
+      canvas.setAttribute('aria-label',label ? 'Mini-carte · '+label : 'Mini-carte');
     }
     // A friend challenge enables its own replay without changing the
     // saved preference. Keep this description stable between poses.
@@ -269,7 +290,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       const [x,y]=gates[count];
       badgeArea.rect(x-11,y-8.5,22,17);
     }
-    if (changed || cue!==cachedCue) {
+    if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
       bg.clearRect(0,0,size,canvas.height);
@@ -278,12 +299,12 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       if (!free) {
         bg.beginPath();
         circuit.route.forEach((v,i)=>{const [x,y]=point(v); if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
-        bg.closePath();
+        if (!sprint) bg.closePath();
         bg.strokeStyle=ink;bg.lineWidth=8;bg.stroke();
         bg.strokeStyle=paper;bg.lineWidth=4;bg.stroke();
         // Core splits the exact route at each gate. Older offline engines
         // still show the complete route and the active gate ring.
-        const leg=catalog.minimapLegs?.[circuit.id]?.[next]?.map(point);
+        const leg=next>=0 && next<=count && catalog.minimapLegs?.[circuit.id]?.[next]?.map(point);
         if (leg) {
           bg.beginPath();
           leg.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
@@ -294,21 +315,25 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
       for (let i=0;i<count;i++) badge(bg,...gates[i],i+1,next===i,i<next,cue==='return');
-      badge(bg,...gates[count],0,next===count,false);
+      badge(bg,...gates[count],0,next===count,false,sprint && cue==='return');
     }
-    ctx.clearRect(0,0,size,canvas.height);ctx.drawImage(backdrop,0,0);
+    if (!pause) {
+      ctx.clearRect(0,0,size,canvas.height);
+      ctx.drawImage(backdrop,0,0);
+    }
     if (state.racers.length>1) {
       ctx.save();
       ctx.clip(rivalArea,'evenodd');
-      for (let i=state.racers.length-1;i>0;i--) {
+      for (let i=state.racers.length-1;i>=0;i--) {
         const r=state.racers[i];
-        if (r.eliminated || r===leader) continue;
-        rivalMarker(ctx,r,pinMarker(point(r),false,size,canvas.height),false);
+        if (r===player || r.eliminated || r===leader || (duel && r.finished)) continue;
+        const colour=duel && r.playerIndex!=null ? duelColours[r.playerIndex] : r.color;
+        rivalMarker(ctx,colour,pinMarker(point(r),false,size,canvas.height),false);
       }
-      if (leader) rivalMarker(ctx,leader,pinMarker(point(leader),true,size,canvas.height),true);
+      if (leader) rivalMarker(ctx,leader.color,pinMarker(point(leader),true,size,canvas.height),true);
       ctx.restore();
     }
-    if (!player.eliminated) {
+    if (!player.eliminated && !(duel && player.finished)) {
       const here=pinMarker(point(player),true,size,canvas.height);
       if (replay && state.phase==='racing' && state.ghost) {
         const [x,y]=pinMarker(point(state.ghost),true,size,canvas.height);
@@ -325,26 +350,30 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       // The player's own arrow and rescue symbols always take priority.
       ctx.save();
       ctx.translate(...here);
-      playerMarker(ctx,player.heading,step);
+      playerMarker(ctx,player.heading,step,duel ? duelColours[seat] : cyan);
       ctx.restore();
     }
     if (pause) return {map:canvas, title:circuit.title ?? circuit.name, leader, replay};
   };
 }
 
-// A separate, reusable canvas keeps the cockpit cache and its visibility
-// untouched. Only draw at pause time, including in the overhead camera.
+// Reuse the first seat for solo. Never infer a player's target from the
+// other seat, even when both drivers and their paint are identical.
 export function makePauseMap(catalog) {
-  let draw;
-  return state=>{
-    // The two seats can have different targets, including in a sprint.
-    if (state.duel) return null;
-    if (!draw) {
+  const views=[];
+  function view(seat) {
+    if (!views[seat]) {
       const map=document.createElement('canvas');
       map.className='pause-map';
       map.setAttribute('role','img');
-      draw=makeMinimap(map,catalog,{pause:true});
+      views[seat]=makeMinimap(map,catalog,{pause:true});
     }
-    return draw(state,true);
+    return views[seat];
+  }
+  return state=>{
+    const first=view(0)(state,true);
+    if (!state.duel || !first) return first;
+    const second=view(1)(state,true,1);
+    return second ? {title:first.title,seats:[first.map,second.map]} : null;
   };
 }
