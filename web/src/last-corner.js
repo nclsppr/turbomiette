@@ -1,8 +1,7 @@
 import {finishView, drawFinish} from './finish-art.js';
 import {driverFinish} from './race-finish.js';
-import {duelColours} from './duel-colours.js';
 import {tr} from './i18n.js';
-import {showRacePhoto} from './studio.js';
+import {podiumSeat,raceCrew} from './studio.js';
 import {markPadFocus} from './pad-menu.js';
 
 const hidden=car=>car.eliminated || car.falling || car.recovery>0;
@@ -37,18 +36,17 @@ export function finishRecorder() {
 
 function seatButton(state,seat,language,catalog) {
   const car=state.racers[seat], finish=driverFinish(state,car,language);
-  const button=document.createElement('button'), photo=new Image();
+  const crew=raceCrew(catalog,car,true);
+  const button=document.createElement('button');
   button.type='button';
-  button.style.setProperty('--seat',duelColours[seat]);
-  photo.loading='lazy';
-  showRacePhoto(photo,catalog,car,true);
   const seatName=tr('Joueur '+(seat+1),language);
-  const badge=document.createElement('b'), name=document.createElement('span'), time=document.createElement('strong');
-  badge.textContent=tr('J'+(seat+1),language);
+  const name=document.createElement('span'), time=document.createElement('strong');
+  name.className='gp-driver';
   name.textContent=car.name;
   time.textContent=car.eliminated ? tr('Abandon',language) : finish?.time ?? '—';
   button.setAttribute('aria-label',[seatName,car.name,finish?.spoken].filter(Boolean).join(', '));
-  button.append(photo,badge,name,time);
+  button.setAttribute('aria-description',[crew.vehicle,crew.paint].filter(Boolean).join(' · '));
+  button.append(crew.badge,podiumSeat(seat+1,true),name,time);
   return button;
 }
 
@@ -78,10 +76,16 @@ export function lastCorner() {
     controls.append(seek,playback,clock);
     const buttons=[];
     let frame=0, timer, history, last, view;
-    if (state.duel) {
-      const viewer=document.createElement('div'), choices=document.createElement('div');
+    const choices=state.duel ? document.createElement('div') : null;
+    if (choices) {
+      const viewer=document.createElement('div');
       viewer.className='gp-viewer';
       choices.className='gp-seats';
+      viewer.append(choices,canvas,controls);
+      box.append(title,viewer);
+    } else box.append(title,canvas,controls);
+    // Draw the painted badges once, only if the duel replay is opened.
+    function prepareSeats() {
       for (const seat of seats) {
         const button=seatButton(state,seat,language,catalog);
         button.onclick=()=>{
@@ -95,9 +99,7 @@ export function lastCorner() {
         choices.append(button);
         buttons[seat]=button;
       }
-      viewer.append(choices,canvas,controls);
-      box.append(title,viewer);
-    } else box.append(title,canvas,controls);
+    }
     const ctx=canvas.getContext('2d');
     if (!ctx) return null;
     ctx.scale(2,2);
@@ -120,7 +122,7 @@ export function lastCorner() {
         seek.setAttribute('aria-label',label);
       }
     }
-    select(seats[0]);
+    if (!choices) select(seats[0]);
     const elapsed=i=>(history[i].time-history[0].time).toFixed(2);
     function draw(i) {
       frame=i;
@@ -160,6 +162,10 @@ export function lastCorner() {
     box.ontoggle=()=>{
       pause();
       if (!box.open) return;
+      if (!view) {
+        prepareSeats();
+        select(seats[0]);
+      }
       if (reduced()) draw(last);
       else { draw(0); play(); }
       // A short podium can scroll the summary out of sight. Follow the

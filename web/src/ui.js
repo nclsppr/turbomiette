@@ -1,5 +1,4 @@
 import {supportsDuel} from './engine.js';
-import {duelColours} from './duel-colours.js';
 import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
@@ -15,7 +14,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, previewCircuit, previewDriver, raceCrew, raceMiniature, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
@@ -600,14 +599,7 @@ function entrantName(s, id, compact=false) {
 function podiumName(s,id,compact=false) {
   const name=document.createDocumentFragment();
   const seat=entrantSeat(s,id);
-  if (seat) {
-    const tag=document.createElement('span');
-    tag.className='podium-seat';
-    tag.dataset.seat=seat;
-    tag.style.setProperty('--seat',duelColours[seat-1]);
-    tag.textContent=(compact ? 'J' : 'Joueur ')+seat;
-    name.append(tag,' · ');
-  }
+  if (seat) name.append(podiumSeat(seat,compact),' · ');
   name.append(driverName(id));
   return name;
 }
