@@ -569,6 +569,43 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   background:var(--ink); color:var(--paper); border-radius:12px;
   padding:0 12px 3px; font-weight:800;
 }
+#panel[data-kind=pause]:has(.pause-map) { width:min(540px,calc(100vw - 28px)); }
+#panel[data-kind=pause] #panel-body:has(.pause-map) { container: pause / inline-size; }
+#pause-guidance h4 {
+  flex-basis:100%; margin:0; color:var(--cyan); font-size:1.1em; line-height:1.15; overflow-wrap:anywhere;
+}
+#pause-guidance .pause-key {
+  display:flex; gap:5px; align-items:center; flex-basis:100%; font-size:.875em; line-height:1.2;
+}
+.pause-leader::before {
+  content:""; flex:none; width:20px; height:20px;
+  clip-path:polygon(0 20%,27% 42%,50% 3%,73% 42%,100% 20%,91% 100%,9% 100%);
+  background:radial-gradient(circle at 50% 63%,var(--paint) 3px,#091443 3.5px 5px,#ffe43b 5.5px);
+  forced-color-adjust:none;
+}
+.pause-map {
+  display:block; margin:0 auto 6px; width:min(100%,208px); height:auto; border-radius:12px;
+  forced-color-adjust:none;
+  background-color:#182e64;
+  background-image:linear-gradient(#7999ff19 1px,transparent 1px),linear-gradient(90deg,#7999ff19 1px,transparent 1px);
+  background-size:16px 16px;
+  box-shadow:inset 0 0 0 1px #8592b3;
+}
+@container pause (min-width: 25em) {
+  #pause-guidance:has(.pause-map) {
+    display:grid; grid-template-columns:minmax(0,1fr) 39%; column-gap:14px; align-items:center;
+  }
+  #pause-guidance header { grid-column:1/-1; }
+  #pause-guidance:has(.pause-map) > div { gap:8px; }
+  .pause-map { width:100%; margin:6px 0 3px; }
+}
+@media (max-height: 540px) {
+  .pause-map { max-width:170px; margin-inline:auto; }
+}
+@media (max-height: 360px) {
+  .pause-map { max-width:140px; }
+  #pause-guidance:has(.pause-map) > div { row-gap:3px; }
+}
 #pause-guidance header {
   display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px;
   margin-inline:-12px; padding:5px 12px; border-radius:12px 12px 0 0;

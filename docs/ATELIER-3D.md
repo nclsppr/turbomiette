@@ -1836,6 +1836,14 @@ Le tapis étoilé, les deux bandes du pont, la nappe à carreaux et la racine pe
 
 Le [test de projection](../web/scripts/test-minimap.mjs) contrôle les positions, les marges des symboles et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels avec et sans ces repères sur les quatre tronçons de chacun des neuf parcours.
 
+### Retrouver la prochaine porte pendant la pause
+
+En solo sur le Web, **Pause** affiche le nom du parcours et son plan en vue aérienne comme en vue pilote. La flèche cyan situe le bolide sur le plan. La consigne de virage se lit depuis le volant. La couronne reprend la peinture du concurrent en tête et son nom figure sous la consigne. En contre-la-montre, un petit fantôme identifie le record ou le défi reçu. Les tours libres conservent les portes sans imposer de trajectoire. En duel, chacun garde son propre guidage.
+
+Le [plan en pause](../web/src/minimap.js) utilise les positions de l’image arrêtée. Le tableau de bord en course peut avoir jusqu’à 75 ms de retard. Le premier arrêt en solo crée deux canevas de 256 × 176 pixels, dont un pour le fond. Les pauses suivantes les réutilisent. La reprise conserve la caméra et le rendu 3D ne change pas.
+
+Le [contrôle graphique](../web/scripts/qualify-race-effects.mjs) compare les pixels des 36 tronçons aux plans du cockpit. Les [essais tactiles](../web/scripts/qualify-input.mjs) vérifient les commandes à 200 % et les couleurs forcées. Le [test bilingue](../web/scripts/qualify-language.mjs) repasse par l’aide entre deux courses pour vérifier la traduction des avertissements du sol même lorsque le plan est détaché du dialogue.
+
 ### Le fantôme du contre-la-montre
 
 Dans le garage Web, un [petit fantôme bleu](../web/src/ghost-marker.js) accompagne **Fantôme du record**. Pour un défi reçu, le même dessin figure à côté du pilote et du circuit. Un cartouche garde le temps et son unité sur une ligne. Le défi affiche son propre fantôme même si le record personnel est masqué. Retirer le défi rend la main au réglage du joueur.

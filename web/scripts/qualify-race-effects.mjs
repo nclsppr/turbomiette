@@ -44,7 +44,9 @@ try {
 
     // A rival at the centre of a gate used to erase its number, sometimes
     // for over a second. Compare actual canvas pixels, including the finish.
-    const {makeMinimap}=await import('/src/minimap.js');
+    const {makeMinimap,makePauseMap}=await import('/src/minimap.js');
+    const pauseMap=makePauseMap(engine.catalog);
+    let frozenMap;
     const map=document.createElement('canvas');
     const ctx=map.getContext('2d',{willReadFrequently:true});
     const drawMap=makeMinimap(map,engine.catalog);
@@ -72,6 +74,15 @@ try {
         withoutGround({...state,seasonTrack:state.seasonTrack && {...state.seasonTrack,mapSurfaces:[]}},true);
         const a=flat.getImageData(0,0,map.width,map.height).data;
         const b=ctx.getImageData(0,0,map.width,map.height).data;
+        // The pause panel owns a separate canvas and follows the actual
+        // stage, including a different leg from the previous HUD update.
+        const plan=pauseMap(state);
+        frozenMap ??= plan.map;
+        if (plan.map===map || plan.map!==frozenMap || plan.title!==(course.title ?? course.name))
+          throw Error('Wrong pause map on '+course.id);
+        const paused=plan.map.getContext('2d').getImageData(0,0,map.width,map.height).data;
+        if (paused.some((value,i)=>Math.abs(value-b[i])>2))
+          throw Error('Pause map differs from cockpit on '+course.id+' to '+nextGate);
         let ground=0;
         for (let i=0;i<a.length;i+=4) {
           if (!a[i+3] && b[i+3]===255) ground++;
@@ -129,7 +140,10 @@ try {
       if (!changed([player,{...driver,x:-10000,y:-10000}])) throw Error('Hidden rival on '+course.id);
       // A crowned car in a clear corner keeps its original paint.
       const lead={...driver,rank:1,x:-10000,y:-10000,color:'#ff2fa8'};
-      drawMap({...start,phase:'racing',racers:[{...player,rank:2},lead]},true);
+      const behind={...start,phase:'racing',racers:[{...player,rank:2},lead]};
+      if (pauseMap(behind).leader!==lead || pauseMap(start).leader || pauseMap({...behind,duel:true}))
+        throw Error('Wrong pause leader or shared-screen map on '+course.id);
+      drawMap(behind,true);
       const corner=ctx.getImageData(0,map.height-34,34,34).data;
       let gold=0,paint=0;
       for (let i=0;i<corner.length;i+=4) {
