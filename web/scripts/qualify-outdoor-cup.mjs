@@ -11,7 +11,10 @@ url.searchParams.set('demo', '1');
 const tracks = ['sandbox-square', 'forest-picnic', 'christmas-garden'];
 const names = ['Pelle Position', 'Miettes en sous-bois', 'Mon beau dérapage'];
 await mkdir(directory, { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({
+  ...(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {channel:'chrome'}),
+  args:process.env.BROWSER_QA_SOFTWARE ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
+});
 const page = await browser.newPage({ viewport: {width: 960, height: 620} });
 const errors = [], audio = new Set(), stages = [];
 page.on('pageerror', e => errors.push(e.message));
@@ -21,9 +24,13 @@ page.on('response', r => {
   if (path.includes('/audio/')) audio.add(path);
 });
 try {
+  await page.addInitScript(()=>{
+    localStorage.setItem('turbo-ui-paint-0',JSON.stringify({lola:0xfd2466}));
+  });
   await page.goto(url.href);
   await page.getByRole('button', {name:'Prendre le départ'}).waitFor();
   await page.locator('#sound').check();
+  await page.click('#drivers [data-id=lola]');
   await chooseMode(page,'promenadeCup');
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
@@ -49,6 +56,17 @@ try {
       assert.equal(await page.locator('.next-course').count(),0);
       const champion=await page.locator('#cup-heading + p').textContent();
       assert.ok((await page.locator('.cup-victory strong span').textContent()).startsWith(champion.split(' remporte')[0]));
+    }
+    // In this demo Lola wins the last race and the cup. Her portrait moves
+    // to the gold banner, leaving the course itself in the blue one.
+    const banner=index===tracks.length-1 ? '.cup-victory' : '.victory-lane';
+    const crew=page.locator(banner+' .crew-badge');
+    assert.equal(await crew.locator('img').getAttribute('src'),'./art/lola.webp');
+    assert.equal(await crew.locator('.podium-seat').count(),0);
+    assert.equal(await crew.locator('canvas:visible').count(),1);
+    if (index===tracks.length-1) {
+      assert.equal(await page.locator('.victory-lane .crew-badge').count(),0);
+      assert.ok((await page.locator('.victory-lane img').getAttribute('src')).includes('/'+track+'.webp'));
     }
     await page.screenshot({path:join(directory,track + '-podium.png')});
     stages.push({track,order});

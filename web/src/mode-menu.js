@@ -1,5 +1,5 @@
 import './mode-menu.css';
-import {showCourseImage, showRacePhoto} from './studio.js';
+import {racePhoto, showCourseImage} from './studio.js';
 import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
@@ -50,9 +50,7 @@ export function cupTitle(mode,round,winner,catalog,duel) {
   if (round.champion) {
     card.classList.add('cup-victory');
     name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
-    const photo=new Image();
-    showRacePhoto(photo,catalog,round.champion,duel);
-    card.append(photo);
+    card.append(racePhoto(catalog,round.champion,duel));
   } else card.append(text('small',round.label));
   return card;
 }

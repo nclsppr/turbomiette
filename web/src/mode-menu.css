@@ -32,7 +32,8 @@
 }
 .cup-victory strong { font-size:max(17px,1rem); color:#133891; }
 .cup-victory strong span { display:block; color:var(--ink); font-size:max(23px,1rem); text-wrap:balance; }
-.cup-victory img {
+.cup-victory .crew-badge { margin-left:auto; font-size:28px; }
+.cup-victory > img {
   width:29%; max-height:76px; margin-left:auto; object-fit:contain;
   background:#062096; border-radius:12px; transform:rotate(-3deg);
   border:2px solid var(--ink); box-shadow:0 2px 0 #09144355;
@@ -55,7 +56,8 @@
   .cup-title,.next-course { gap:6px; }
   .cup-title { padding:4px 8px; min-height:40px; font-size:max(20px,1rem); }
   .cup-title svg { width:32px; height:32px; }
-  .cup-victory img { max-height:48px; width:22%; }
+  .cup-victory > img { max-height:48px; width:22%; }
+  .cup-victory .crew-badge { font-size:20px; }
   .next-course img { height:36px; }
   .next-course strong,.cup-victory strong span { font-size:max(19px,1rem); }
 }
@@ -73,7 +75,7 @@
   .cup-title { flex-wrap:wrap; gap:2px 5px; }
   .cup-title strong { flex:1; }
   .cup-title small { width:100%; text-align:left; }
-  .cup-victory img { display:none; }
+  .cup-victory > :is(img,.crew-badge) { display:none; }
 }
 #config .event { min-width:0; container:event / inline-size; }
 #mode {

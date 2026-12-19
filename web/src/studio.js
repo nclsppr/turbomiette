@@ -601,12 +601,21 @@ export function podiumSeat(seat,compact=false) {
   return tag;
 }
 
-// Names and times are already announced by the podium.
-export function showRacePhoto(image,catalog,car,duel) {
+// A factory poster cannot show a custom finish or distinguish two seats
+// with the same driver. Use the actual winner, even after a lane swap.
+export function racePhoto(catalog,car,duel) {
+  if (car.paint || car.bodyKit || (duel && car.playerIndex!=null)) {
+    const {badge,toy,seat}=raceCrew(catalog,car,duel,6);
+    if (toy) {
+      if (seat) badge.append(podiumSeat(seat,true));
+      return badge;
+    }
+  }
+  const image=new Image();
   const driver=catalog.drivers.find(d=>d.id===car.driverID);
-  const seat=duel && car.playerIndex!=null ? car.playerIndex+1 : null;
-  showCrew(image,driver,car.bodyKit,car.paint,seat);
+  showCrew(image,driver,car.bodyKit,car.paint);
   image.alt='';
+  return image;
 }
 
 // A rematch can swap lanes, and a resumed race need not match the garage.
@@ -619,8 +628,9 @@ export function raceMiniature(catalog,car,duel,scale=3) {
   return {toy,seat,name:crewName(driver),vehicle:driver.vehicleName,paint};
 }
 
-export function raceCrew(catalog,car,duel) {
-  const {toy,seat,...info}=raceMiniature(catalog,car,duel,4);
+export function raceCrew(catalog,car,duel,scale=4) {
+  const info=raceMiniature(catalog,car,duel,scale);
+  const {toy,seat}=info;
   const badge=element('i',null,'crew-badge');
   badge.setAttribute('aria-hidden','true');
   if (seat) badge.style.setProperty('--seat',duelColours[seat-1]);

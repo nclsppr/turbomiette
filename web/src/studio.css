@@ -391,12 +391,24 @@ dialog:has(.race-podium,.online-board) #panel-title {
   align-items:center; background:linear-gradient(125deg,#0b2366,#022bb0 75%); color:white; border-radius:11px;
   overflow:hidden; padding:0 6px 0 15px; margin:9px 0; min-height:84px; font:italic 800 clamp(19px,4vw,25px)/1.02 var(--display);
   text-transform:uppercase; }
+:is(.victory-lane,.cup-victory) .crew-badge {
+  width:4.2em; height:2.5em; flex:none; text-align:left; forced-color-adjust:none;
+}
+:is(.victory-lane,.cup-victory) .crew-badge img { display:block; }
+:is(.victory-lane,.cup-victory) .crew-badge canvas {
+  bottom:.15em; right:.1em; width:2.45em; transform:rotate(-9deg);
+}
+.victory-lane .crew-badge { font-size:clamp(20px,7.5vw,36px); margin:.18em .12em; }
+:is(.victory-lane,.cup-victory) .podium-seat {
+  position:absolute; top:0; right:.3em; font:800 .5em/1.1 Barlow,sans-serif;
+}
 .victory-lane::before { content:''; position:absolute; inset:0; z-index:-1; background:var(--check) 0 0/24px 24px;
   opacity:.1; mask-image:linear-gradient(90deg,black,transparent 58%); }
-.victory-lane img { width:44%; max-height:105px; object-fit:contain; mask-image:linear-gradient(90deg,transparent 0,black 10%); }
+.victory-lane > img { width:44%; max-height:105px; object-fit:contain; mask-image:linear-gradient(90deg,transparent 0,black 10%); }
 @media(max-height:600px) {
   #panel-body .victory-lane { min-height:0; margin:3px 0 6px; padding-left:10px; font-size:18px; }
-  .victory-lane img { height:54px; width:33%; }
+  .victory-lane > img { height:54px; width:33%; }
+  .victory-lane .crew-badge { font-size:21px; }
   dialog:has(.race-podium,.online-board) #panel-title { padding:7px 10px; }
 }
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
@@ -413,7 +425,8 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .podium-time { color:var(--blue); }
 @media (min-height:541px) and (max-height:720px) {
   #panel-body .victory-lane:has(+ #duel-gap) { min-height:0; }
-  .victory-lane:has(+ #duel-gap) img { max-height:76px; }
+  .victory-lane:has(+ #duel-gap) > img { max-height:76px; }
+  .victory-lane:has(+ #duel-gap) .crew-badge { font-size:26px; }
 }
 .podium-seat {
   display:inline-flex; align-items:center; gap:.3em; vertical-align:baseline;
@@ -513,7 +526,8 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
     grid-area:1 / 1; flex-direction:column; justify-content:center; text-align:center; overflow-wrap:anywhere;
     margin:0 0 6px; padding:6px; font-size:1.25rem;
   }
-  #panel-body:has(#duel-gap,.victory-lane + .race-podium) .victory-lane img { width:100%; height:clamp(60px,22svh,104px); }
+  .victory-lane .crew-badge { font-size:clamp(22px,8svh,36px); }
+  #panel-body:has(#duel-gap,.victory-lane + .race-podium) .victory-lane > img { width:100%; height:clamp(60px,22svh,104px); }
   #panel-body :is(#duel-gap,.victory-lane) + .race-podium { grid-area:1 / 2; margin:0; }
   #panel-body #duel-gap { grid-area:2 / 1; margin:0; justify-content:center; }
   #duel-gap strong { margin-left:0; }

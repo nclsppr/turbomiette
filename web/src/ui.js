@@ -14,7 +14,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, retryCrew, showCourseImage, showRacePhoto} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
@@ -715,13 +715,14 @@ function finish(s) {
     const leader=s.results.find(result=>result.rank===1 && !result.isDNF);
     const winner=leader && s.racers.find(car=>car.id===leader.id);
     if(winner) {
-      const photo=document.createElement('img');
-      photo.alt='';
-      // A clean sweep already has its crew in the trophy banner.
-      if (round?.champion===winner) showCourseImage(photo,course);
-      else showRacePhoto(photo,catalog,winner,s.duel);
       heading.className='victory-lane';
-      heading.append(photo);
+      // A clean sweep already has its crew in the trophy banner.
+      if (round?.champion===winner) {
+        const photo=new Image();
+        photo.alt='';
+        showCourseImage(photo,course);
+        heading.append(photo);
+      } else heading.append(racePhoto(catalog,winner,s.duel));
     }
     content.push(heading);
     const gap=duelGap(s,document.documentElement.lang);

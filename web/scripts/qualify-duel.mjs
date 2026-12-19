@@ -547,6 +547,15 @@ try {
     assert.ok((await row.getAttribute('aria-description')).endsWith(' · '+finish));
     assert.ok(await row.locator('.podium-car').evaluate(hasPaint,paint),'paint for '+driver);
   }
+  const winner=podium.locator('li').first();
+  const portrait=page.locator('.victory-lane .crew-badge[aria-hidden=true]');
+  const seat=await winner.locator('.podium-seat').textContent();
+  assert.equal(await portrait.locator('.podium-seat').textContent(),seat);
+  const paint=crews.find(([n])=>'P'+n===seat)[3];
+  const toy=portrait.locator('canvas');
+  assert.ok(await toy.evaluate(hasPaint,paint),'victory paint matches the first finisher');
+  assert.deepEqual(await toy.evaluate(el=>[el.width,el.height]),[192,144]);
+  await portrait.locator('img').evaluate(img=>img.decode());
   for (const [width,height] of [[800,400],[640,360],[560,320]]) {
     await page.setViewportSize({width,height});
     const shown=await page.locator('#panel-body').evaluate(body=>{
@@ -560,6 +569,11 @@ try {
           button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
     });
     assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+    assert.ok(await portrait.evaluate(el=>{
+      const face=el.querySelector('img').getBoundingClientRect();
+      const car=el.querySelector('canvas').getBoundingClientRect();
+      return face.width>0 && car.width>0 && car.left>face.left+face.width*.68;
+    }),'the car must leave the winning driver visible');
     assert.equal(await podium.locator('.podium-car:visible').count(),4);
   }
   assert.ok(await podium.evaluate(list=>[...list.children].every(row=>

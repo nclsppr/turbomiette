@@ -1896,6 +1896,10 @@ Au podium Web, le trophée du garage accompagne le numéro de manche. Le bouton 
 
 Le [test de reprise](../web/scripts/qualify-grand-prix.mjs) ouvre Étoile polaire avec Rita puis essaie une grille remplacée dans un autre onglet et une grille dont le score est incohérent. Le garage vérifie la version du profil et la validité de la grille auprès du moteur avant de toucher au pilote. La reprise valide retrouve Lola dans la chambre et retire le lien de la spéciale. La Coupe des flocons reste une épreuve en une session.
 
+Quand l’équipage a changé de peinture ou de carrosserie, le bandeau de victoire associe son portrait du garage à son bolide de course. En duel, le numéro et les points de couleur distinguent les deux places, même avec deux équipages identiques. La [vignette](../web/src/studio.js) de 192 × 144 pixels est dessinée une fois à l’arrivée, sans nouvelle scène 3D. En solo, un bolide de série conserve son illustration d’origine.
+
+Le [test du duel](../web/scripts/qualify-duel.mjs) compare la peinture et le numéro du vainqueur avec la première ligne du podium et vérifie que le bolide laisse le visage visible. Le [test de la Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) suit Lola en Framboise du square au jardin de Noël. Quand elle gagne aussi la coupe, son équipage apparaît une seule fois dans le bandeau doré.
+
 ### Retrouver son bolide au classement
 
 Sur le Web, chaque ligne du podium associe le rang, le bolide et le temps officiel. La [miniature](../web/src/studio.js) reprend le modèle et la peinture de la course. Le [classement](../web/src/ui.js) retrouve le bolide par son identifiant de course, même si les deux joueurs ont choisi Malia et Pampy. Le turquoise à un point de J1 et le jaune à deux points de J2 restent visibles au classement général, même quand les points de la coupe changent l’ordre des joueurs.
