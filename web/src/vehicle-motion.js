@@ -83,6 +83,16 @@ export function alignVehicle(car, racer) {
   orient(car.pose, racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll);
 }
 
+// Physics runs at 120 Hz (demo samples at 60 Hz). On faster displays
+// several frames can share one pose. The race clock stops while cars
+// coast after the finish, so use render time outside the timed phase.
+export function vehicleStep(scene, state, dt) {
+  const previous = scene.motionTime;
+  const now = state.phase === 'racing' ? state.roundTime : undefined;
+  scene.motionTime = now;
+  return dt > 0 && now >= previous ? now - previous : dt;
+}
+
 // All cars in a frame share the same elapsed time. Cache only its response
 // factors, never a car's motion. A pause or a frame-rate change replaces them.
 let lastStep, steeringBlend, compressionDecay, tiltBlend, rollBlend;

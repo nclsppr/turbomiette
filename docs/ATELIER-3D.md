@@ -2024,6 +2024,12 @@ Le jet des buses peut apparaître dès le premier intervalle d’émission avec 
 
 Quand un bolide quitte le sol, les roues avant se redressent progressivement et les regards de l’équipage reviennent dans l’axe, comme dans `VehicleMotion.swift`. Les pneus continuent de tourner. Le suivi du cap reste actif, pour que la rotation en vol ne provoque pas un coup de volant à la réception. Le [test des mouvements](../web/scripts/test-vehicle-motion.mjs) vérifie le saut en virage, le passage de ±π, les poses de Malia et Pampy, la compression et la reprise du braquage à 30, 60 et 120 Hz.
 
+## Feux stop et mouvements entre deux images Web
+
+Le moteur met à jour la conduite à 120 Hz et la démonstration à 60 Hz. Sur un écran plus rapide, deux images peuvent donc montrer le même instant. Les feux stop des concurrents gardent alors leur état, les roues et la suspension leur pose. Au prochain changement de vitesse, le calcul utilise le temps de course écoulé. Le frein du joueur reste immédiat et les bolides continuent de rouler après l’arrêt du chronomètre à l’arrivée.
+
+Le [test des feux](../web/scripts/test-car-lights.mjs) compare les matériaux et les mouvements des concurrents pendant vingt secondes dans la cuisine à 120, 144 et 240 Hz simulés, puis la démonstration à 60 et 120 Hz. Il couvre les huit modèles et le changement de phase. Ces fréquences sont des entrées de test. La cadence sur appareil reste à mesurer.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

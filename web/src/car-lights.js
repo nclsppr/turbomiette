@@ -30,7 +30,7 @@ export function carLights(brakes,jets) {
   return (racer,controls,racing,dt,lastSpeed) => {
     const braking = racing && !racer.finished && !racer.falling && (controls
       ? !!controls.brake
-      : dt > 0 && racer.speed > 10 && lastSpeed - racer.speed > 90 * dt);
+      : dt === 0 ? !!stop : racer.speed > 10 && lastSpeed - racer.speed > 90 * dt);
     const boosting = !!racer.boosting;
     if (braking !== stop) {
       paint(red,braking ? 0xff315c : 0xe92246,braking ? 2.4 : .28);
