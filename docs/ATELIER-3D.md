@@ -1850,6 +1850,10 @@ Le [test de projection](../web/scripts/test-minimap.mjs) couvre le départ avec 
 
 Le [contrôle graphique](../web/scripts/qualify-race-effects.mjs) compare les pixels des 36 tronçons aux plans du cockpit. Les [essais tactiles](../web/scripts/qualify-input.mjs) vérifient les commandes à 200 % et les couleurs forcées. Le [test bilingue](../web/scripts/qualify-language.mjs) repasse par l’aide entre deux courses pour vérifier la traduction des avertissements du sol même lorsque le plan est détaché du dialogue.
 
+**Reconnaître son équipage.** La [fiche de pause](../web/src/gate-cue.js) associe le portrait du garage au modèle et à la peinture de la course. Quand la hauteur disponible dépasse 540 px, le nom de l’équipage et celui du bolide apparaissent aussi à côté de la miniature. Les lecteurs d’écran disposent de ces indications à toutes les tailles, avec le numéro du joueur. Le [test du Duel express](../web/scripts/qualify-sprint.mjs) distingue les deux Bricabrac de Malia et Pampy en Framboise et en Menthe jusque dans les pixels des vignettes.
+
+**Voir qui mène.** Sur le plan de pause en solo, une porte pouvait recouvrir entièrement la peinture du premier rival. La [mini-carte](../web/src/minimap.js) décale maintenant la couronne en cas de conflit et la relie à la position du bolide par un trait. Le calcul se fait à l’ouverture de la pause. Le [test](../web/scripts/test-minimap.mjs) place le leader sur les trois portes, le damier puis la flèche du joueur pour chacun des six circuits et des trois spéciales.
+
 ### Le fantôme du contre-la-montre
 
 Dans le garage Web, un [petit fantôme bleu](../web/src/ghost-marker.js) accompagne **Fantôme du record**. Pour un défi reçu, le même dessin figure à côté du pilote et du circuit. Un cartouche garde le temps et son unité sur une ligne. Le défi affiche son propre fantôme même si le record personnel est masqué. Retirer le défi rend la main au réglage du joueur.

@@ -661,7 +661,17 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 #pause-guidance > div + div b { background:var(--yellow); }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
 #pause-guidance .grip-detail { margin-left:auto; color:var(--grip-tint,#ffbf68); font-size:.9em; }
-#pause-guidance i {
+#pause-guidance .pause-crew {
+  display:flex; align-items:center; flex:1 0 100%; gap:7px; overflow-wrap:anywhere; line-height:1.15;
+}
+#pause-guidance .crew-badge { flex:none; font-size:14px; }
+#pause-guidance .pause-crew > span > span { display:block; color:#c4d7ff; font-size:.88em; font-weight:600; }
+@media (max-height:540px) {
+  #pause-guidance .pause-crew { flex:none; }
+  #pause-guidance .crew-badge { font-size:12px; }
+  #pause-guidance .pause-crew > span { display:none; }
+}
+#pause-guidance strong i {
   flex:none; width:1em; height:1em; background:currentColor;
   clip-path:polygon(50% 5%,95% 90%,50% 70%,5% 90%);
 }

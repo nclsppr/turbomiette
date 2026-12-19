@@ -139,7 +139,7 @@ export function pauseProgress(state,car,language) {
   return {badge,spoken,gates};
 }
 
-export function pauseGuidance(state,plan) {
+export function pauseGuidance(state,plan,crewFor) {
   const group=document.createElement('div');
   group.id='pause-guidance';
   group.tabIndex=0;
@@ -174,11 +174,25 @@ export function pauseGuidance(state,plan) {
   const drivers=state.racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
     const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1,language,state.mode);
-    const progress=pauseProgress(state,car);
+    // Read the saved grid, including each player's own paint after a lane swap.
+    const crew=crewFor(car);
+    const name=tr(crew.name);
+    const model=[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · ');
+    const progress=pauseProgress(state,{...car,name:name+', '+model},language);
     const finish=driverFinish(state,car,language);
     const row=document.createElement('div');
     const summary=document.createElement('div');
     summary.className='pause-progress';
+    const identity=document.createElement('span');
+    identity.className='pause-crew';
+    identity.setAttribute('aria-hidden','true');
+    const label=document.createElement('span');
+    label.textContent=name;
+    const vehicle=document.createElement('span');
+    vehicle.textContent=model;
+    label.append(vehicle);
+    identity.append(crew.badge,label);
+    summary.append(identity);
     if (player) {
       const seat=document.createElement('b');
       seat.setAttribute('aria-hidden','true');

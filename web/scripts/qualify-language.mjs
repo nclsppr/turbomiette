@@ -147,6 +147,11 @@ try {
   assert.equal(await map.getAttribute('aria-label'),'Minimap');
   assert.equal(await map.getAttribute('aria-description'),'Jam slows you down · Slippery coffee');
   assert.equal(await dialog.locator('#pause-guidance h4').textContent(),'Toast on the Run');
+  const crew=dialog.locator('.pause-crew');
+  assert.equal(await crew.locator('img').count(),1);
+  assert.match(await crew.locator('span').first().innerText(),/Lola Pop/);
+  const model=await crew.locator('span span').textContent();
+  assert.ok(model && (await dialog.locator('.pause-reading').textContent()).includes(model+', Player 1'));
   // Opening help detaches the frozen map before the language change.
   // Reusing it on the same track must refresh even the non-live hints.
   await dialog.getByRole('button',{name:'Back to garage'}).click();
