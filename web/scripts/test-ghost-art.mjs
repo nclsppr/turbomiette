@@ -47,6 +47,8 @@ for (const light of [false,true]) for (const studio of [false,true]) {
     assert(!depth.castShadow && !paint.castShadow);
     assert.equal(depth.geometry,paint.geometry);
     assert.equal(paint.geometry.index.count,count,file);
+    updateGhost(ghost,{x:32,y:0,height:0,heading:0},{x:0,y:0},false,true);
+    assert.equal(paint.material.opacity,.32,file);
     // Compaction can bring a complete ghost under the 16-bit index limit.
     // Compare the actual indexed triangles, including mirrored parts.
     const g=paint.geometry;
@@ -119,6 +121,40 @@ for (let i=0; i<2000; i++) {
   if (Math.abs(pose.bank)>.01) banked = true;
 }
 assert(ramps.every(r=>r.seen) && banked);
+
+// Approaching a ghost must reveal the road continuously. Rewind the
+// same distances obliquely, switch cameras and hide the replay at rest.
+{
+  const [depth,paint]=ghost.children, material=paint.material;
+  function opacity(dx,dy,cockpit,enabled=true) {
+    const pose={x:player.x+dx,y:player.y+dy,height:.3,heading:1};
+    updateGhost(ghost,pose,player,cockpit,enabled);
+    assert.equal(ghost.children.length,2);
+    assert.equal(depth.geometry,paint.geometry);
+    assert.equal(paint.material,material);
+    return ghost.visible ? material.opacity : 0;
+  }
+  for(const [cockpit,limit] of [[false,12],[true,53]]) {
+    const outward=[];
+    for(let gap=0;gap<=40;gap++) {
+      const alpha=opacity(limit+gap,0,cockpit);
+      if(gap)assert(alpha>outward.at(-1) && alpha-outward.at(-1)<.025);
+      outward.push(alpha);
+    }
+    assert.equal(outward[0],0);
+    assert.equal(outward[20],.32);
+    assert.equal(outward[40],.64);
+    assert.equal(opacity(limit+150,0,cockpit),.64);
+    for(let gap=40;gap>=0;gap--) {
+      const d=limit+gap;
+      assert(Math.abs(opacity(-.6*d,.8*d,cockpit)-outward[gap])<1e-12);
+    }
+  }
+  assert.equal(opacity(73,0,true,false),0);
+  assert.equal(opacity(73,0,true),.32);
+  assert.equal(opacity(73,0,false),.64);
+  assert.equal(opacity(73,0,true),.32);
+}
 
 // Cached engines that omit the trailing angles must reset the previous tilt.
 for (const [cockpit,limit] of [[false,12],[true,53]]) {

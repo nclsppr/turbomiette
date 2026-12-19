@@ -2054,6 +2054,12 @@ Pour doser les projections, chaque essieu conserve l’accélération de la dern
 
 Le [test de contact](../web/scripts/test-contact.mjs) rejoue le départ de Malia dans la cuisine. À 0,4 seconde de course, la troisième miette montait environ 7 % plus haut à 240 Hz simulés qu’à 120 Hz. Le test compare la hauteur de son arc à 120, 144 et 240 Hz, puis compte les grains lors d’un dérapage à accélération constante jusqu’à 360 Hz simulés. Ces essais ne mesurent pas la fréquence d’un écran physique.
 
+## Voir la route en rattrapant le fantôme Web
+
+En contre-la-montre, le fantôme du record ou du défi s’estompe à proximité du bolide. Les seuils de masquage restent à 12 unités en vue haute et 53 en cockpit. Sur les 40 unités suivantes, l’opacité passe progressivement de 0 à 64 % avec une pente nulle aux deux extrémités. À mi-distance, elle vaut 32 %. La distance seule commande le fondu, y compris lors d’un changement de caméra en pause. Les deux passes partagent toujours la même géométrie.
+
+Depuis `web`, `node scripts/test-ghost-art.mjs` vérifie les modèles de base et Studio, les deux niveaux de détail, le rapprochement et l’éloignement dans les deux vues, le masquage et la réactivation. Pour le contrôle visuel, rattraper son propre temps sur la table du petit déjeuner et vérifier que le fantôme se confond progressivement avec la route, puis reprend sa teinte en s’éloignant.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
