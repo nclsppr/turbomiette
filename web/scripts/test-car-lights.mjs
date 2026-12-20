@@ -91,7 +91,8 @@ function run(hz,demo,reference) {
     }));
     frames[tick]=rivals.map((car,j)=>{
       const r=s.racers[j+1];
-      car.update(r,null,true,dt,car.lastSpeed);
+      car.update(r,null,s.phase==='racing',dt,car.lastSpeed);
+      if (coasting) assert.equal(car.stopping(),false,'brake lamps off past the line');
       updateVehicleMotion(car,r,dt,false);
       const pose=[car.stopping(),car.wheelAngle,car.steering,car.tilt,car.roll,car.compression,car.salute];
       if (reference) {
