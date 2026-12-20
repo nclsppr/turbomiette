@@ -932,6 +932,26 @@ function treadCenter(mesh,stamp) {
       opacity(1.59+.1*5.5/20.5,(2+.75)/4)
     ],'age new prints from their exact contact time and old prints by the whole step');
   }
+  // When the quality drops between two simulation samples, trim both
+  // wheels immediately, without ageing the retained marks.
+  {
+    const {state,step,read}=fixture();
+    for(let i=0;i<20;i++) {
+      state.racers[0].x+=25;
+      step(state,.04,false,false);
+    }
+    const full=read();
+    assert.equal(full.length,48);
+    step(state,1/240,false,true,0);
+    assert.equal(read().length,24);
+    assert.deepEqual(read().slice(0,8),full.slice(0,8));
+    assert.deepEqual(read().slice(12,20),full.slice(24,32));
+    const before=read().map(v=>v[0]);
+    state.racers[0].x+=60;
+    step(state,.151,false,true,.15);
+    assert.deepEqual(read().map(v=>v[0]),before,
+      'a long display frame breaks contact even if the physics interval rounds down');
+  }
   // Fill both trails, then let only the left wheel lose contact. Existing
   // marks must age just like the right track, even on resuming the trail.
   {
@@ -1023,6 +1043,44 @@ function treadCenter(mesh,stamp) {
     assert.equal(makeTirePrints(scene,{track}),null);
     assert.equal(scene.children.length,0);
   }
+}
+
+// Compare the actual uploads at the same race tick, including duplicate
+// poses on fast screens. The stamp must not age between physics samples.
+function printFrames(track,hz,demo,reference) {
+  engine.start({track,mode:'championship',driver:'malia',seed:42});
+  const scene=new Scene(), frame=raceEffects(scene,engine.step(0),false);
+  const mesh=scene.getObjectByName('Tire prints'), clock={}, samples=[];
+  const {treadNear,treadStyle}=mesh.geometry.attributes, corners=treadNear.data;
+  const dt=1/hz;
+  let repeated=0;
+  for(let i=0;i<7*hz;i++) {
+    const race=engine.step(dt,{},1.6,false,demo);
+    const step=vehicleStep(clock,race,dt);
+    const position=corners.version, color=treadStyle.version;
+    frame(race,{},dt,640,false,false,false,undefined,step);
+    if(race.phase!=='racing')continue;
+    const tick=Math.round(race.roundTime*(demo?60:120));
+    if(!reference) {
+      samples[tick]=[corners.array.slice(0,8*mesh.count),treadStyle.array.slice(0,4*mesh.count)];
+      continue;
+    }
+    if(step===0 && mesh.visible) {
+      repeated++;
+      assert.equal(corners.version,position,'no movement between samples');
+      assert.equal(treadStyle.version,color,'no fade between samples');
+    }
+    const [vertices,style]=reference[tick];
+    assert.deepEqual(corners.array.subarray(0,8*mesh.count),vertices);
+    assert.deepEqual(treadStyle.array.subarray(0,4*mesh.count),style);
+  }
+  if(reference)assert(repeated>0,track+' repeats visible marks at '+hz+' Hz');
+  return samples;
+}
+for(const track of ['sandbox-square','forest-picnic','christmas-garden']) {
+  const frames=printFrames(track,120,false);
+  for(const hz of [144,240])printFrames(track,hz,false,frames);
+  printFrames(track,120,true,printFrames(track,60,true));
 }
 
 // Run the actual rear-wheel probes on all six outdoor layouts. Only the

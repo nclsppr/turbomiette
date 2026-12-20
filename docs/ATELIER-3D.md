@@ -2078,6 +2078,12 @@ Après une pause, le temps de la première image vaut zéro. Le changement de ca
 
 Le [test de visibilité](../web/scripts/test-track-culling.mjs) place la caméra à 30 cm d’une particule et vérifie dans les deux profils sa disparition au pare-brise, l’absence de nouvel envoi si la vue reste fixe et le retour exact du champ aérien. Sur deux reprises locales avec Baron, Chromium WebGL 2 logiciel en profil allégé donne avant et après 67 appels et 90 736 triangles en forêt, 105 appels et 171 541 triangles au jardin. Les deux images aériennes restent identiques au pixel près. Ces relevés portent sur deux poses fixes.
 
+## Empreintes et écrans rapides sur le Web
+
+Dans le sable, la terre et la neige, les [empreintes](../web/src/tire-prints.js) vieillissent au rythme des positions de l’essieu. Quand un écran rapide affiche plusieurs fois la même position, le dessin et l’opacité restent fixes. Les grains déjà en vol continuent leur course. Un retard d’affichage supérieur à 150 ms interrompt le tracé et une baisse de qualité limite immédiatement le nombre de marques à 24 au lieu de 48.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets et l’opacité à chaque instant de course à 120, 144 et 240 Hz simulés, puis en démonstration à 60 et 120 Hz. Sur un relevé local de 16 secondes avec Malia au square à 240 Hz, 1 118 images répétaient une position avec des traces visibles. Le tampon de couleur demandait 1 048 mises à jour pendant ces répétitions et n’en demande plus aucune. Ce relevé mesure les demandes d’envoi de Three.js, sans chronométrage du GPU.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

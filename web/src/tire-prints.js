@@ -144,8 +144,8 @@ export function makeTirePrints(scene,state) {
   mesh.visible=false;
   scene.add(mesh);
 
-  let round=state.round;
-  return (state,dt,hide,low)=>{
+  let round=state.round, lastLow=false;
+  return (state,frameDt,hide,low,dt=frameDt)=>{
     if(hide || round!==state.round || state.phase!=='racing') {
       round=state.round;
       for(const wheel of wheels)wheel.count=wheel.remaining=0;
@@ -153,7 +153,10 @@ export function makeTirePrints(scene,state) {
       mesh.visible=false;
       return;
     }
-    if(state.paused || !(dt>0) || !Number.isFinite(dt))return;
+    if(state.paused || !(frameDt>0) || !Number.isFinite(frameDt))return;
+    // Even a repeated pose must respect a newly lowered draw budget.
+    if(dt===0 && (!low || lastLow))return;
+    lastLow=low;
     let marks=0, firstPos=capacity, endPos=0, firstColor=capacity, endColor=0;
     // Both tires use the axle's orientation, including on a straight with
     // several new stamps. Contact, spacing and cornering stay independent.
@@ -163,7 +166,8 @@ export function makeTirePrints(scene,state) {
       const limit=low?age.length/2:age.length;
       const right=i%2===1;
       let added=0;
-      if(dt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
+      // Detect a rendering stall before rounding to whole physics steps.
+      if(frameDt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
           p.jumpHeight>=.02 || p.rescueLift>0 || (right?p.rearRightSurface:p.rearLeftSurface)!==surface) {
         wheel.remaining=0;
       } else {
