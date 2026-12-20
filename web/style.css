@@ -21,6 +21,8 @@ footer a:hover{text-decoration-color:var(--yellow)}
 #race{position:fixed;inset:0;overflow:hidden;background:#112355;touch-action:none;user-select:none;-webkit-user-select:none}#screen{width:100%;height:100%;display:block;outline:none}.hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:start;justify-content:space-between;pointer-events:none;color:white}.timing{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#10172de6;border-radius:10px;padding:9px 12px;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}.timing strong{font-size:24px;color:var(--yellow)}.race-actions{display:flex;gap:5px;pointer-events:auto}.race-actions button{min-height:44px;padding:7px 12px;background:#10172def}.boost-meter{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#10172ddf;color:white;border-radius:20px;display:flex;align-items:center;gap:7px;padding:7px 11px}#signal{position:absolute;top:24%;left:0;right:0;text-align:center;color:#fff9e6;font-size:clamp(28px,6vw,72px);font-weight:950;text-shadow:0 3px 2px #12162d}.touch{display:none;pointer-events:none;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));justify-content:space-between}
 dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28px));max-height:88svh;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 #0c143a;padding:25px;overscroll-behavior:contain}dialog::backdrop{background:#0b1536b8}dialog h2{font-size:32px;margin-bottom:14px}dialog p,dialog li{line-height:1.45}dialog p+p{margin-top:8px}dialog ol{padding-left:23px}#panel-actions{display:grid;gap:10px;margin-top:18px}#panel-actions .outline{background:transparent;color:var(--ink);border-color:var(--ink)}
 @media(max-width:640px){.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}}
+/* Keep Pause reachable when the camera label expands to Réessayer. */
+#race[data-duel=false] .race-actions:has(#camera[title]) { flex-wrap:wrap; justify-content:flex-end; }
 /* Use the existing 44px target without taking width from the race clock. */
 #camera:not([title]) {
   display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -159,7 +161,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 
 /* In portrait the wide finish plate extends behind the instruments.
    Dock them on the bonnet, above the touch controls. */
-@media (max-width:510px) and (min-height:560px) and (max-aspect-ratio:3/4) {
+@media (max-width:510px) and (min-height:480px) and (max-aspect-ratio:3/4) {
   #race[data-camera=cockpit] { --dial-bottom:max(76px,calc(env(safe-area-inset-bottom) + 62px)); }
   #race[data-camera=cockpit] .boost-meter,
   #race[data-camera=cockpit] #cockpit-guide {
@@ -174,6 +176,16 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   }
   #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
     top:calc(100% + 96px);
+  }
+  /* Short phones have less room above the dials. Put the objective
+     immediately under the clock and leave the next line for the start. */
+  @media (max-height:559px) {
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
+      top:calc(100% + 10px);
+    }
+    #race[data-camera=cockpit]:has(:is(#coach,#grand-prix-hud):not([hidden])) #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
+      top:calc(100% + 96px);
+    }
   }
 }
 

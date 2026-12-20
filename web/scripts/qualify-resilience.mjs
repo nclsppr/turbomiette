@@ -136,6 +136,23 @@ try {
   await page.getByText('Réessayer', {exact:true}).waitFor();
   assert.ok(await page.locator('#camera svg').isHidden());
   assert.equal(await page.locator('#camera').getAttribute('aria-description'),'Vue aérienne · Vue pilote indisponible. Réessayer.');
+  // A longer retry label and enlarged text must not push Pause off a phone.
+  const initialViewport = page.viewportSize();
+  const largeText = await page.addStyleTag({content:'html { font-size:32px }'});
+  for (const [width,height] of [[320,568],[390,844]]) {
+    await page.setViewportSize({width,height});
+    for (const id of ['camera','pause']) {
+      const reachable = await page.locator('#'+id).evaluate(button => {
+        const box = button.getBoundingClientRect();
+        const center = document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+        return box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight &&
+          box.width>=44 && box.height>=44 && button.contains(center);
+      });
+      assert.ok(reachable, id+' must be reachable with 200% text at '+width);
+    }
+  }
+  await largeText.evaluate(style => style.remove());
+  await page.setViewportSize(initialViewport);
   // A cached 404 can reject the next attempt before another frame sees
   // the pending load. Exercise that race without relying on network speed.
   const rejected=await page.evaluate(async()=>{
@@ -158,6 +175,14 @@ try {
   await waitCamera('cockpit');
   await checkCamera('cockpit','Vue pilote');
   assert.equal(await page.locator('#camera').getAttribute('title'),null);
+  // Restoring the cockpit also restores the single row of controls.
+  await page.setViewportSize({width:320,height:480});
+  await page.locator('#minimap').waitFor({state:'visible'});
+  assert.ok(await page.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect();
+    return box('camera').top===box('pause').top && box('pause').bottom<=box('minimap').top;
+  }), 'camera and pause clear the minimap after retry');
+  await page.setViewportSize(initialViewport);
   // The cockpit is now cached. The HUD must switch on the next race frame,
   // even when its normal update interval (75 ms) has not elapsed.
   const modes = await page.evaluate(async () => {
@@ -400,7 +425,7 @@ try {
   await sign.waitFor();
   assert.equal(await sign.getAttribute('aria-hidden'),'true');
   for(const [width,height,compact=false] of [
-    [568,320],[320,568,true],[390,844,true],[480,320],[640,360],[1024,768],[844,390]
+    [568,320],[320,480,true],[360,540,true],[320,568,true],[390,844,true],[480,320],[640,360],[1024,768],[844,390]
   ]) {
     await page.setViewportSize({width,height});
     const hits=await sign.evaluate((el,narrow)=>{

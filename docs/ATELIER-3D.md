@@ -2138,6 +2138,12 @@ Sur **Dodo Rodéo** à 1 024 × 320, la flèche de Lola pouvait passer sous une 
 
 Le [test des repères](../web/scripts/test-duel-markers.mjs) rejoue la séparation des pilotes sur les six circuits à 320 pixels de haut, en largeurs 560, 1 024 et 1 200, avec une variante qui réserve 34 pixels au bord inférieur. Il vérifie les noms et les flèches, le cadrage au départ et le retour en solo.
 
+## Reprendre la vue pilote sur petit écran
+
+Si le chargement du cockpit échoue, « Réessayer » remplace « Vue ». Dans la Coupe Maison à 320 × 568 et à 200 % de texte, le bord droit de « Pause » atteignait 410 px. La [rangée d’actions](../web/style.css) peut maintenant se répartir sur deux lignes pendant cette erreur. Après la reprise, les deux boutons retrouvent leur place côte à côte.
+
+En portrait à partir de 480 px de haut, sur les écrans de 510 px de large au maximum dont la largeur ne dépasse pas les trois quarts de la hauteur, la jauge de turbo, le guide et la mini-carte se placent au-dessus des touches. Le numéro et la plaque de la porte restent dégagés. Le [parcours de reprise](../web/scripts/qualify-resilience.mjs) simule l’échec de chargement, vérifie la cible de chaque bouton à 200 % puis contrôle le retour du cockpit. Les essais de visibilité des portes couvrent aussi 320 × 480 et 360 × 540.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
