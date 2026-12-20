@@ -1075,6 +1075,28 @@ function treadCenter(mesh,stamp) {
     step(state,.1,false,false);
     assert.deepEqual(read(),[],'no connection after hiding');
   }
+  // A duel can already be coasting while a player is still moving
+  // without an individual finish flag. Age both trails in place.
+  for (const low of [false,true]) {
+    const {state,step,read}=fixture(true,['malia','gigi']);
+    for(const racer of state.racers)racer.x+=35;
+    step(state,.05,false,low);
+    const stamps=read();
+    assert.equal(stamps.length,4);
+    state.phase='finishing';
+    state.paused=true;
+    step(state,2,false,low);
+    assert.deepEqual(read(),stamps,'pause keeps the last marks at the line');
+    state.paused=false;
+    for(const racer of state.racers)racer.x+=35;
+    step(state,.1,false,low);
+    const faded=read();
+    assert.deepEqual(faded.map(v=>v.slice(0,2)),stamps.map(v=>v.slice(0,2)));
+    assert(faded.every((v,i)=>v[2]<stamps[i][2]));
+    state.phase='roundOver';
+    step(state,0,false,low);
+    assert.deepEqual(read(),[],'clear the trail before the next grid');
+  }
   for(const gap of [{jumpHeight:.1},{falling:true},{rescueLift:.15},{eliminated:true},{finished:true},
                      {rearLeftSurface:null,rearRightSurface:'ice'},{rearLeftSurface:undefined,rearRightSurface:undefined}]) {
     const {state,step,read}=fixture();
@@ -1149,6 +1171,28 @@ for(const track of ['sandbox-square','forest-picnic','christmas-garden']) {
   const frames=printFrames(track,120,false);
   for(const hz of [144,240])printFrames(track,hz,false,frames);
   printFrames(track,120,true,printFrames(track,60,true));
+}
+
+// Cross the line with fresh snow, sand and earth prints. The clock
+// advances in finishing even though the race time is already frozen.
+for(const route of [{track:'christmas-garden'},{mode:'special',specialStageID:'seau-express'},
+                    {mode:'special',specialStageID:'grand-detour'}]) {
+  engine.start({...route,driver:'baron',seed:2});
+  const scene=new Scene(), frame=raceEffects(scene,engine.step(0),false);
+  const mesh=scene.getObjectByName('Tire prints'), clock={};
+  let previous=0, coast=0;
+  for(let i=0;i<120*60;i++) {
+    const race=engine.step(1/60,{},1.6,false,true);
+    frame(race,{},1/60,640,false,false,false,undefined,vehicleStep(clock,race,1/60));
+    if(race.phase==='finishing') {
+      if(!coast)assert(previous>0 && mesh.count>0,race.track+' erased its prints at the finish');
+      assert(mesh.count<=previous,'new marks after the line');
+      if(++coast===121)break;
+    }
+    previous=mesh.count;
+  }
+  assert.equal(coast,121);
+  assert(!mesh.visible && mesh.count===0,'prints expire during the coast');
 }
 
 // Run the actual rear-wheel probes on all six outdoor layouts. Only the
