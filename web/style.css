@@ -156,6 +156,27 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   }
 }
 
+/* At large text sizes the full Grand Prix instruction must fit between
+   the instruments and the touch controls, even after a rotation. */
+@media (max-width:640px) {
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
+    left:2px; transform:none; max-width:min(24em,100% - 4px); padding-block:4px;
+    font-family:Barlow,system-ui,sans-serif; font-weight:600; line-height:1.1;
+  }
+  @media (max-height:360px) {
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
+      font-family:var(--display); font-weight:800; font-style:italic;
+    }
+  }
+  /* Reserve the launch word's line even if the guide is off. */
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=false] ~ #grand-prix-hud {
+    top:calc(100% + 106px);
+  }
+  #race[data-camera=cockpit]:has(#grand-prix-hud:not([hidden])) #cockpit-guide[data-enabled=false] ~ #signal-reading.launch {
+    position:absolute; top:calc(100% + 60px); font-size:24px;
+  }
+}
+
 /* Let the timing row wrap on narrow phones without covering the lap time. */
 #race[data-camera=cockpit] .boost-meter{position:absolute;top:calc(100% + 8px);bottom:auto;left:0;transform:none}
 
@@ -180,11 +201,16 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   /* Short phones have less room above the dials. Put the objective
      immediately under the clock and leave the next line for the start. */
   @media (max-height:559px) {
-    #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #coach,
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
       top:calc(100% + 10px);
     }
-    #race[data-camera=cockpit]:has(:is(#coach,#grand-prix-hud):not([hidden])) #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
+    #race[data-camera=cockpit]:has(#coach:not([hidden])) #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {
       top:calc(100% + 96px);
+    }
+    /* The launch word and the steering guide are never shown together. */
+    #race[data-camera=cockpit]:has(#grand-prix-hud:not([hidden])) #cockpit-guide[data-enabled] ~ #signal-reading.launch {
+      position:fixed; top:auto; bottom:calc(var(--dial-bottom) + 76px);
     }
   }
 }

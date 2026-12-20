@@ -44,6 +44,64 @@ async function back() {
   await page.locator('#pause').click();
   await click('Retour au garage');
 }
+async function startGrandPrix(page,gates=true) {
+  // Sample both states inside the page, even on a slow first frame.
+  await page.evaluate(()=>{
+    const cue=document.querySelector('#signal-reading'), hint=document.querySelector('#grand-prix-hud');
+    const observer=new MutationObserver(()=>{
+      if (!cue.classList.contains('launch') || hint.hidden) return;
+      window.launchHint=hint.getBoundingClientRect().toJSON();
+      window.launchWord=cue.getBoundingClientRect().toJSON();
+      observer.disconnect();
+    });
+    observer.observe(cue,{attributes:true,attributeFilter:['class']});
+  });
+  await page.locator('#go').click();
+  if(gates)await page.locator('#cockpit-guide').waitFor();
+  else await page.waitForFunction(()=>window.launchWord && !document.querySelector('#signal-reading.launch'));
+  const launch=await page.evaluate(()=>window.launchHint);
+  const hint=await page.locator('#grand-prix-hud').boundingBox();
+  assert.ok(launch && hint && hint.y>=launch.y-1 && hint.y<=launch.y+1 && hint.x===launch.x,
+    'Grand Prix objectives stay in place when the launch word gives way to the guide');
+  return {hint,launch,word:await page.evaluate(()=>window.launchWord)};
+}
+async function checkLargeText(gates) {
+  const phone=await browser.newPage({viewport:{width:320,height:480},hasTouch:true});
+  phone.setDefaultTimeout(90000);
+  phone.on('pageerror',error=>errors.push(error.message));
+  const start=new URL(url);
+  start.hash='';
+  if(!gates)await phone.addInitScript(()=>localStorage.setItem('turbo-ui-race-settings',JSON.stringify({gates:false})));
+  await phone.goto(start.href);
+  await phone.locator('#sound').uncheck();
+  await chooseMode(phone,'grandPrix');
+  await phone.locator('#race-options summary').click();
+  await phone.selectOption('#view','cockpit');
+  await phone.addStyleTag({content:'html{font-size:32px}'});
+  const {launch,word}=await startGrandPrix(phone,gates);
+  assert.equal(await phone.locator('#cockpit-guide').isVisible(),gates);
+  const boost=await phone.locator('#first-hud .boost-meter').boundingBox();
+  assert.ok(word.height>0 && launch.bottom<=word.top && word.bottom<=boost.y,
+    'Launch word fits between the Grand Prix objective and turbo');
+  for(const [width,height] of [[320,480],[320,568],[360,540],[480,320],[568,320],[640,360]]) {
+    await phone.setViewportSize({width,height});
+    const objective=phone.locator('#grand-prix-hud');
+    assert.match(await objective.innerText(),/★ [0-3]\/3 .+Lola/);
+    const collisions=await objective.evaluate((el,gates)=>{
+      const a=el.getBoundingClientRect();
+      const obstacles=['.timing','.race-actions','#first-hud .boost-meter','#minimap','.touch'];
+      if(gates)obstacles.push('#cockpit-guide');
+      return obstacles.filter(selector=>{
+        const b=document.querySelector(selector).getBoundingClientRect();
+        return !b.width || (a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom);
+      });
+    },gates);
+    assert.deepEqual(collisions,[],`Missing or covered controls at ${width}×${height} (gates=${gates})`);
+    assert.ok(await objective.evaluate(el=>el.scrollWidth<=el.clientWidth &&
+      el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().left>=0));
+  }
+  await phone.close();
+}
 try {
   await page.addInitScript(data=>{
     if(localStorage.getItem('turbo-miette.progress.v1')===null)
@@ -127,30 +185,16 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#race-options summary').click();
   await page.selectOption('#view','cockpit');
-  // Sample both states inside the page, even on a slow first frame.
-  await page.evaluate(()=>{
-    const cue=document.querySelector('#signal-reading'), hint=document.querySelector('#grand-prix-hud');
-    const observer=new MutationObserver(()=>{
-      if (!cue.classList.contains('launch') || hint.hidden) return;
-      window.launchHint=hint.getBoundingClientRect().toJSON();
-      observer.disconnect();
-    });
-    observer.observe(cue,{attributes:true,attributeFilter:['class']});
-  });
-  await page.locator('#go').click();
-  await page.locator('#cockpit-guide').waitFor();
-  const launch=await page.evaluate(()=>window.launchHint);
-  const hint=await page.locator('#grand-prix-hud').boundingBox();
-  assert.ok(launch && hint && hint.y>=launch.y-1 && hint.y<=launch.y+1 && hint.x===launch.x,
-    'Grand Prix objectives stay in place when the launch word gives way to the guide');
+  const {hint}=await startGrandPrix(page);
   const sign=await page.locator('#cockpit-guide').boundingBox();
   assert.ok(hint.y>=sign.y+sign.height,'objectives below the guide');
   assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);
   await capture('lola');
   await back();
   assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.backup'),key),data[key+'.backup']);
+  for(const gates of [true,false])await checkLargeText(gates);
   assert.deepEqual(errors,[]);
-  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint passed.');
+  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and 200% cockpit text passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;
