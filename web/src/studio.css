@@ -45,7 +45,8 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 /* Let the map stay in reach when the second player opens their controls. */
 @media(min-width:540px) and (orientation:landscape) {
   .grid:has(#duel:checked, details[open], #grand-prix:not(:empty)) .track-box {
-    position:sticky; top:6px; align-self:start;
+    align-self:start;
+    &.fits-screen { position:sticky; top:6px; }
   }
 }
 #garage .track-box { background:#0a1a54; container-type:inline-size; display:flex; flex-direction:column; justify-content:space-between; }

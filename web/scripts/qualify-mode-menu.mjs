@@ -609,6 +609,14 @@ export async function qualifyModeMenu(browser,site,catalog) {
     // At 200% text, landscape can push the course strip below the fold.
     // Follow the pending choice, leaving the confirmed start unchanged.
     const tracks=page.locator('#tracks button');
+    async function lastTrackInView(context) {
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.ok(await tracks.last().evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return document.activeElement===el && box.top>=4 && box.bottom<=innerHeight-4;
+      }),context+' must keep the last course and its focus ring visible');
+      assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+    }
     for (const mode of ['championship','special']) {
       await page.setViewportSize({width:320,height:568});
       await chooseMode(page,mode);
@@ -618,14 +626,9 @@ export async function qualifyModeMenu(browser,site,catalog) {
       if (mode==='special') await pressPad(14); // Wrap to the last stage.
       else await page.keyboard.press('End');
       await page.setViewportSize({width:568,height:320});
-      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      await lastTrackInView(mode+' after rotation');
       await largeTrackNames();
       await wholeWords('#mode strong');
-      assert.ok(await tracks.last().evaluate(el=>{
-        const box=el.getBoundingClientRect();
-        return document.activeElement===el && box.top>=4 && box.bottom<=innerHeight-4;
-      }),mode+' and its focus ring must stay visible after rotation');
-      assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
       await page.keyboard.press('ArrowUp');
       assert.ok(await tracks.nth(-2).evaluate(el=>el===document.activeElement));
       await page.keyboard.press('ArrowDown');
@@ -638,6 +641,16 @@ export async function qualifyModeMenu(browser,site,catalog) {
         return box.top>=0 && box.bottom<=innerHeight;
       }),'Start stays reachable after the last course');
       assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+      if (mode==='championship') {
+        // The taller second panel used to pin the last row below the screen.
+        await page.check('#duel');
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        await page.evaluate(()=>scrollTo(0,0));
+        await tracks.first().focus();
+        await page.keyboard.press('End');
+        await lastTrackInView('Two drivers in landscape');
+        await page.uncheck('#duel');
+      }
     }
     await chooseMode(page,'sprint');
     // The sprint replaces ratings only. Both previews must be distinct
