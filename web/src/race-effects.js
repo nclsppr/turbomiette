@@ -237,7 +237,7 @@ function grainGeometry(liquids) {
 
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
-function wheelDust(scene,state,light) {
+function wheelDust(scene,state,light,cars) {
   const capacity = light ? 20 : 60;
   const liquids = !light && (state.track==='breakfast' || state.track==='garage-workshop');
   const geometry=grainGeometry(liquids);
@@ -258,9 +258,9 @@ function wheelDust(scene,state,light) {
   // positions change. These palette entries are shared and immutable.
   const tones=new Array(capacity);
   scene.add(mesh);
-  const pool = Array.from({length:capacity},()=>({age:1,life:0,launch:new T.Matrix4()}));
+  const pool = Array.from({length:capacity},()=>({age:1,life:0,rival:false,launch:new T.Matrix4()}));
   const ordered=light ? null : new Array(capacity);
-  const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null}));
+  const axles = Array.from({length:state.duel?2:1},()=>({airborne:false,speed:null,acceleration:0}));
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler();
@@ -270,8 +270,9 @@ function wheelDust(scene,state,light) {
   // packed colours and draw order stay stable. Most slots are idle.
   const active=new Uint8Array(capacity);
   let total=0;
-  function emit() {
-    const slot=next++ % limit, g=pool[slot];
+  function emit(rivalSlot) {
+    const slot=rivalSlot ?? next++ % limit, g=pool[slot];
+    g.rival=rivalSlot!==undefined;
     // A burst can wrap onto a still-live slot. It is already indexed.
     if(g.age>=g.life) {
       let index=total++;
@@ -283,24 +284,65 @@ function wheelDust(scene,state,light) {
     }
     return g;
   }
-  return (state,dt,hide,low) => {
-    if (hide) {
+  const roundedLimit=Math.floor(capacity*chipIndices/dropIndices);
+  // Fresh particles belong to the latest car pose, even after a stall.
+  function nextAge(g,dt) {
+    return g.age===0 ? Math.min(dt,.1) : g.age+dt;
+  }
+  // The whole batch uses one silhouette. When player effects would
+  // still fit the round mesh, shorten the oldest rival plumes first.
+  function trimPlumes(dt) {
+    let players=0, jets=0, liquid=false;
+    for(let i=0;i<total;i++) {
+      const g=pool[active[i]];
+      if(nextAge(g,dt)>=g.life)continue;
+      if(g.rival)ordered[jets++]=g;
+      else {
+        players++;
+        if(!g.power && g.surface.stretch)liquid=true;
+      }
+    }
+    if(!liquid || players>roundedLimit || players+jets<=roundedLimit)return;
+    // Reuse the quality switch's scratch space. Slot order changes as
+    // the pool wraps and is not a reliable indication of a jet's age.
+    for(let i=1;i<jets;i++) {
+      const jet=ordered[i];
+      let j=i;
+      while(j>0 && ordered[j-1].age>jet.age) {
+        ordered[j]=ordered[j-1];
+        j--;
+      }
+      ordered[j]=jet;
+    }
+    for(let i=roundedLimit-players;i<jets;i++)ordered[i].life=0;
+  }
+  let cockpit=false;
+  return (state,dt,driverView,reduced,low,motionDt) => {
+    // A change of view must not leave the hidden player's exhaust in
+    // front of the camera, or simulate a landing on return to overview.
+    if (reduced || driverView!==cockpit) {
+      cockpit=driverView;
       if (mesh.visible) for (const grain of pool) grain.life=0;
       for(const axle of axles) { axle.airborne=false; axle.speed=null; }
       mesh.visible=false;
       mesh.count=untilEmission=total=0;
-      return;
+      side=1;
+      if (reduced) return;
     }
     if (!(dt>0) || !Number.isFinite(dt) || state.paused) return;
     const budget = low ? 20 : capacity;
     if(budget<limit) {
       // A quality change can happen anywhere around the ring. Keep the
-      // newest live trail, packing older or expired slots at the next write.
+      // newest player trails first, then fill spare slots with rival jets.
       let kept=0, free=limit;
-      for(let i=1;i<=limit;i++) {
-        const g=pool[(next+limit-i)%limit];
-        if(kept<budget && g.age+dt<g.life) ordered[kept++]=g;
-        else { g.life=0; ordered[--free]=g; }
+      for(let pass=0;pass<2;pass++) {
+        const rivals=pass===1;
+        for(let i=1;i<=limit;i++) {
+          const g=pool[(next+limit-i)%limit];
+          if(g.rival!==rivals)continue;
+          if(kept<budget && g.age+dt<g.life) ordered[kept++]=g;
+          else { g.life=0; ordered[--free]=g; }
+        }
       }
       for(let i=0;i<limit;i++) {
         const slot=i<budget ? (next+budget-1-i)%budget : i;
@@ -319,25 +361,47 @@ function wheelDust(scene,state,light) {
       untilEmission=untilEmission<=-1 ? 1 : Math.min(1,untilEmission+1);
       side*=-1;
     }
-    const previous=next;
-    for(let i=0;i<axles.length;i++) {
+    let searched=0;
+    // Only human drivers have tire samples. Check the rest of the grid
+    // on emission ticks, after serving the players from the same pool.
+    const racerCount=rolling ? state.racers.length : axles.length;
+    for(let i=cockpit ? axles.length : 0;i<racerCount;i++) {
       const p=state.racers[i], axle=axles[i];
       if(state.phase!=='racing' || p.finished || p.falling || p.eliminated || p.rescueLift>0) {
-        axle.airborne=false; axle.speed=null; continue;
+        if(axle) { axle.airborne=false; axle.speed=null; }
+        continue;
       }
-      const airborne=p.jumpHeight>=.02, landing=axle.airborne && !airborne;
-      const previousSpeed=axle.speed??p.speed;
-      axle.airborne=airborne;
-      axle.speed=p.speed;
-      if(!landing && (!rolling || p.speed<80 || (!p.boosting && Math.abs(p.drift)<.09 && p.speed<160)))continue;
       const jet=rolling && p.boosting;
-      if(airborne && !jet)continue;
+      let landing=false, emitGrains=false, rivalSlot;
+      if(axle) {
+        const airborne=p.jumpHeight>=.02;
+        landing=axle.airborne && !airborne;
+        axle.airborne=airborne;
+        // A new display frame can repeat the same physics sample. Keep
+        // its acceleration while the grains continue to fly on frame time.
+        if(axle.speed===null || motionDt>0) {
+          axle.acceleration=axle.speed===null ? 0 : Math.min(1,Math.abs(p.speed-axle.speed)/(motionDt*500));
+          axle.speed=p.speed;
+        }
+        emitGrains=landing || (!airborne && rolling && p.speed>=80 &&
+          (p.boosting || Math.abs(p.drift)>=.09 || p.speed>=160));
+        if(!emitGrains && !jet)continue;
+      } else {
+        if(!jet || cars?.get(p.id)?.pose.visible===false)continue;
+        // Scan backwards once per tick. Keep the player cursor (and
+        // hence the launch scatter) identical to a race without rivals.
+        while(searched<limit) {
+          const slot=(next+limit-1-searched)%limit;
+          searched++;
+          if(pool[slot].age>=pool[slot].life) { rivalSlot=slot; break; }
+        }
+        if(rivalSlot===undefined)break;
+      }
       const chassisHeight=p.height+(p.chassisLift??0);
       rotation.setFromEuler(angles.set(p.chassisBank??p.bank??0,p.heading,p.pitch??0,'YZX'));
-      if(!airborne) {
+      if(emitGrains) {
         const c=Math.cos(p.heading),s=Math.sin(p.heading);
-        const acceleration=Math.min(1,Math.abs(p.speed-previousSpeed)/(dt*500));
-        const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*acceleration);
+        const force=landing ? 1 : Math.min(1,Math.abs(p.drift)+.35*axle.acceleration);
         // A touchdown lifts a short fan from both tires, even between emission ticks.
         const grains=landing ? (low?2:4) : !low && force>.55 ? 2 : 1;
         for(let n=0;n<grains;n++) {
@@ -354,21 +418,35 @@ function wheelDust(scene,state,light) {
           origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
           g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
           g.y=chassisHeight+origin.y;
-          // The square's sand is flat. A tire beside the raised plank
-          // must launch and bounce on that floor, even when the other
-          // wheel has already lifted the chassis.
+          // A tire beside the plank or root launches at ground level
+          // even while the other wheel is lifting the chassis. Older
+          // engines without per-wheel data keep the forest body pose.
           if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
+          else if(material==='earth' && state.track==='forest-picnic')g.y=launchHeight;
+          // Table and toast share a palette. Only explicit rear wheel
+          // samples can distinguish the two KitchenLayout contact planes.
+          else if(state.track==='breakfast' && (material==='table' || material==='toast')) {
+            g.y=launchHeight+(material==='toast' ? .01375*8 : 0);
+          }
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
-          else if(state.track==='unicorn-bedroom')g.y=Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
+          else if(state.track==='unicorn-bedroom') {
+            // UnicornBedroomLayout.bed and the rug both shed cloth. On
+            // the way down, the axle can still be on the flat mattress.
+            const bed=material==='cloth' && g.x>=1.6 && g.x<=8.8 && -g.z>=13.2 && -g.z<=29.2;
+            g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
+          }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           if(deck && surface===surfaces.wood) {
             // The axle may still be on the ramp when the chassis is level.
             // Fit a baseline above both ends of the chip's flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            g.y=Math.max(g.y,deck(g.x,-g.z,g.y)+launchHeight);
+            const plane=deck(g.x,-g.z,g.y);
+            // A zero sample can also mean the car is below the ramp.
+            g.y=material==='wood' && deck===bedroomRampHeight && plane>0
+              ? plane+launchHeight : Math.max(g.y,plane+launchHeight);
             const end=deck(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
           }
@@ -385,7 +463,7 @@ function wheelDust(scene,state,light) {
         }
       }
       if(jet) {
-        const g=emit();
+        const g=emit(rivalSlot);
         g.age=0;g.life=.22;g.power=true;
         // The nozzle and thrust follow the smoothed chassis pose across
         // crests. Build the axes just once, before the car moves on.
@@ -399,15 +477,14 @@ function wheelDust(scene,state,light) {
     }
     // Keep sampling the axles even at rest. An empty pool still has to
     // detect a landing between emission ticks, or a boost in mid-air.
-    if (!mesh.visible && next===previous) { mesh.count=0; return; }
+    if (!mesh.visible && !total) { mesh.count=0; return; }
+    if(liquids && !low && total>roundedLimit)trimPlumes(dt);
     let count=0, first=limit, last=-1, hasDrop=false;
     for(let i=0;i<total;i++) {
       const slot=active[i], g=pool[slot];
-      // A fresh particle belongs to the current car pose, even after
-      // a stall. Bound its first step like RacingVFX, then age normally.
-      g.age+=g.age===0 ? Math.min(dt,.1) : dt;
+      g.age=nextAge(g,dt);
+      if(g.age>=g.life)continue;
       const t=g.age/g.life;
-      if(t>=1)continue;
       // Compact in place, in step with the packed vertex data.
       active[count]=slot;
       const arc=4*t*(1-t);
@@ -467,7 +544,7 @@ function wheelDust(scene,state,light) {
       // Never exceed the original 8 triangles per pool slot. Keep the
       // coarser outline on dry ground and after a quality downgrade.
       if(liquids) {
-        const smooth=hasDrop && !low && count*dropIndices<=limit*chipIndices;
+        const smooth=hasDrop && !low && count<=roundedLimit;
         mesh.geometry.setDrawRange(smooth ? chipIndices : 0,smooth ? dropIndices : chipIndices);
       }
       // Every live matrix was rewritten. Even if rendering skipped a frame,
@@ -480,16 +557,17 @@ function wheelDust(scene,state,light) {
   };
 }
 
-export function raceEffects(scene,state,light) {
+export function raceEffects(scene,state,light,cars) {
   const humans = [humanMarker(scene,0,state.duel)];
   if (state.duel) humans.push(humanMarker(scene,1,true));
-  const dust = wheelDust(scene,state,light);
+  const dust = wheelDust(scene,state,light,cars);
   const prints = makeTirePrints(scene,state);
-  return (state,input,dt,height,driverView,reduced,low,overview) => {
+  return (state,input,dt,height,driverView,reduced,low,overview,motionDt=dt) => {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);
     humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
-    prints?.(state,dt,reduced || driverView,low);
-    dust(state,dt,reduced || driverView,low);
+    // Prints stay with the axle sample. Airborne debris keeps flying on frame time.
+    prints?.(state,dt,reduced || driverView,low,motionDt);
+    dust(state,dt,driverView,reduced,low,motionDt);
   };
 }

@@ -18,6 +18,39 @@ globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const width=560, height=320, aspect=width/height;
+// Rivals must never shorten or deflect either player's trail, including
+// when the render budget falls in the middle of a simultaneous boost.
+engine.start({track:'christmas-garden',driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
+const grid=engine.step(0);
+assert(grid.duel);
+for(const light of [true,false]) {
+  function sample(rivals) {
+    const scene=new Scene();
+    const racers=(rivals ? [0,100,500,600] : [0,100]).map((x,i)=>({
+      ...grid.racers[i%2],id:'car-'+i,playerIndex:i<2?i:null,
+      x,y:0,speed:180,heading:0,boosting:true,drift:0,
+      rearLeftSurface:'snow',rearRightSurface:'snow'
+    }));
+    const race={...grid,phase:'racing',racers}, draw=raceEffects(scene,race,light);
+    const trail=scene.getObjectByName('Tire debris');
+    return tick=>{
+      const low=light || tick>=8;
+      draw(race,{second:{}},low ? .08 : .04,height,false,false,low);
+      if(!tick)assert.equal(trail.count,rivals ? 6 : 4);
+      const origin=trail.geometry.attributes.poseOrigin;
+      const players=[];
+      for(let i=0;i<trail.count;i++)if(origin.getX(i)<3)
+        players.push([origin.getX(i),origin.getY(i),origin.getZ(i)]);
+      assert(trail.count<=(low?20:60));
+      return players;
+    };
+  }
+  const alone=sample(false), pack=sample(true);
+  for(let tick=0;tick<16;tick++) {
+    assert.deepEqual(pack(tick),alone(tick),'player trails on tick '+tick+', light='+light);
+  }
+}
+
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
   const config=course.trackID ? {mode:'special',specialStageID:course.id} : {track:course.id};
   engine.start({...config,driver:'malia',seed:42});

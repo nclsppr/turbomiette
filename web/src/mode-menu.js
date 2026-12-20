@@ -1,5 +1,6 @@
 import './mode-menu.css';
-import {circuitArtwork, crewArtwork} from './studio.js';
+import {racePhoto, showCourseImage} from './studio.js';
+import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
@@ -38,17 +39,9 @@ function emblem(id) {
   return svg;
 }
 
-function illustration(url) {
-  const img = new Image();
-  img.alt = '';
-  img.onerror = () => img.remove();
-  img.src = url;
-  return img;
-}
-
 // Keep the series winner in the fixed title. The blue lane below it
 // belongs to the winner of the individual race, often a different driver.
-export function cupTitle(mode,round,winner) {
+export function cupTitle(mode,round,winner,catalog,duel) {
   const card = document.createElement('span');
   card.className = 'cup-title';
   card.dataset.mode = mode;
@@ -57,7 +50,7 @@ export function cupTitle(mode,round,winner) {
   if (round.champion) {
     card.classList.add('cup-victory');
     name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
-    card.append(illustration(crewArtwork(round.champion.driverID)));
+    card.append(racePhoto(catalog,round.champion,duel));
   } else card.append(text('small',round.label));
   return card;
 }
@@ -67,8 +60,19 @@ export function nextCourse(course) {
   ticket.className = 'next-course';
   const copy = document.createElement('span');
   copy.append(text('small','Manche suivante'),text('strong',course.title ?? course.name));
-  ticket.append(illustration(circuitArtwork(course.id)),copy);
+  const image=new Image();
+  image.alt='';
+  showCourseImage(image,course);
+  ticket.append(image,copy);
   return ticket;
+}
+
+// On a short screen with large type, aligning the bottom of a tall
+// card when moving up can hide its name above the list.
+function revealChoice(button) {
+  const body = button.closest('#panel-body');
+  const tall = body && button.offsetHeight > body.clientHeight;
+  button.scrollIntoView({block:tall ? 'start' : 'nearest'});
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
@@ -79,7 +83,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   // Follow keyboard and pad focus, even if only the text size changes.
   const resize = new ResizeObserver(()=>{
     const active = document.activeElement;
-    if (active.matches('#panel[open] .event-list button')) active.scrollIntoView({block:'nearest'});
+    if (active.matches('#panel[open] .event-list button')) revealChoice(active);
   });
   document.getElementById('panel').addEventListener('close',event=>{
     if (!event.currentTarget.open) resize.disconnect();
@@ -104,8 +108,27 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       stop.title = course.title ?? course.name;
       const img = new Image();
       img.alt = '';
-      img.src = circuitArtwork(course.id);
-      stop.append(img);
+      showCourseImage(img,course);
+      const poster=document.createElement('span');
+      poster.className='cup-stop-photo';
+      poster.append(img);
+      // Promenade and Flocons share three rooms. Stamp only the special
+      // routes, unless the fallback already shows the complete map.
+      const path=id==='season' && routeOutline(course);
+      if (path) {
+        const stamp=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        stamp.setAttribute('viewBox','0 0 320 200');
+        stamp.setAttribute('focusable','false');
+        const line=document.createElementNS(stamp.namespaceURI,'path');
+        line.setAttribute('d',path);
+        stamp.append(line);
+        poster.append(stamp);
+      }
+      // Keep captions clear of the route stamp, even when a poster
+      // falls back to the full map. The button already describes all stops.
+      const caption=text('span',stop.title);
+      caption.className='cup-stop-name';
+      stop.append(poster,caption);
       strip.append(stop);
       return (index+1)+'. '+stop.title;
     });
@@ -153,7 +176,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
     lastMode = group.firstElementChild.dataset.mode;
     target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest'});
+    revealChoice(target);
   }
 
   trigger.onclick = () => {
@@ -168,7 +191,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const list = document.querySelector('#panel[open][data-kind=cups] .event-list');
       if (list) {
         for (const row of list.children) illustrations(row);
-        if (list.contains(document.activeElement)) document.activeElement.scrollIntoView({block:'nearest'});
+        if (list.contains(document.activeElement)) revealChoice(document.activeElement);
       }
     },
     back:()=>open('modes',true),
@@ -191,7 +214,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       } else if (active.parentElement===list) next = toolbarTarget(active,key);
       if (!next) return false;
       next.focus({preventScroll:true});
-      next.scrollIntoView({block:'nearest'});
+      revealChoice(next);
       return true;
     }
   };

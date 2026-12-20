@@ -88,12 +88,16 @@ async function checkDelayedCatalog(page,site) {
     await page.click('#mode');
     await page.click('[data-mode=cups]');
     assert.equal(await page.locator('.cup-itinerary img').count(),0);
+    assert.equal(await page.locator('.cup-stop-name').count(),0);
     assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),null);
     assert.deepEqual(errors, []);
   } finally { resumeDownload(); }
   await page.locator('#go:enabled').waitFor();
   assert.ok(await page.isEnabled('#profile-button') && await page.isEnabled('#workshop'));
   assert.equal(await page.locator('.cup-itinerary img').count(),9);
+  assert.equal(await page.locator('.cup-stop-name').count(),9);
+  assert.deepEqual(await page.locator('[data-mode=season] .cup-stop-name').allTextContents(),
+    ['Seau express','Le grand détour','Étoile polaire']);
   assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),
     '1. Seau express, 2. Le grand détour, 3. Étoile polaire');
   assert.equal(await page.locator('#mode use').getAttribute('href'),'#event-promenadeCup');
@@ -105,7 +109,14 @@ async function checkDelayedCatalog(page,site) {
   assert.ok(!await page.isChecked('#duel'));
   assert.ok(await page.isVisible('#online-board'));
   assert.equal(await page.locator('#track-name').textContent(), 'Pelle Position');
-  assert.ok(await page.getByRole('button',{name:'Square · Pelle Position',exact:true}).isDisabled());
+  const start=page.getByRole('button',{name:'Square · Pelle Position · Manche 1/3 · Mini-carte',exact:true});
+  assert.equal(await start.getAttribute('aria-current'),'step');
+  await start.press('End');
+  await page.keyboard.press('Enter');
+  assert.match(await page.textContent('#panel-title'),/Mon beau dérapage/);
+  assert.equal(await page.locator('.map-choose').count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.textContent('#track-name'),'Pelle Position');
   await page.route('**/api/leaderboard?*', route => route.fulfill({json:{
     track:'sandbox-square',difficulty:'picnic',rules:3,entries:[],updatedAt:0
   }}));

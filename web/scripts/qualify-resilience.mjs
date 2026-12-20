@@ -89,6 +89,8 @@ try {
     }));
     Object.defineProperty(navigator, 'getGamepads', {value: () => window.pads});
   });
+  await page.route('**/art/medals/*.webp*',route=>route.fulfill({status:404}));
+  await page.route('**/art/vehicles/lola.webp*',route=>route.fulfill({status:404}));
   await page.goto(url.href);
   await page.locator('#sound').uncheck();
   await chooseMode(page,'houseCup');
@@ -182,6 +184,7 @@ try {
   const places = await page.evaluate(() => [...window.afterFinish]);
   assert.equal(places.length, 1, JSON.stringify(places));
   const winner = page.locator('.race-podium li:first-child');
+  await page.locator('.victory-lane img[src^="data:image/png"]').evaluate(img=>img.decode());
   assert.equal(await winner.locator('strong').textContent(), 'Lola Pop');
   const official = await winner.locator('.podium-time').textContent();
   assert.match(official, /^0:(\d{2})\.(\d{2})$/);
@@ -199,6 +202,33 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   const podium=page.locator('.race-podium');
   const standings=page.getByRole('list',{name:'Classement général'});
+  // A DNF earns no medal. The other rows retain the number of the actual
+  // finishing place, including when the browser removes gradients.
+  const rows=podium.locator('li');
+  const medals=['breakfast-gold','silver','bronze'];
+  const labels=['Médaille d’or','Médaille d’argent','Médaille de bronze'];
+  for (const [i,time] of (await rows.locator('.podium-time').allTextContents()).entries()) {
+    const row=rows.nth(i), prize=row.locator('.podium-prize');
+    if (i>=3 || time==='Abandon') {
+      assert.equal(await row.getAttribute('data-medal'),null);
+      assert.equal(await prize.getAttribute('data-place'),time==='Abandon'?'—':'4ᵉ');
+      continue;
+    }
+    assert.equal(await row.getAttribute('data-medal'),medals[i]);
+    await row.getByRole('img',{name:labels[i],exact:true}).and(prize).waitFor();
+    assert.equal(await prize.getAttribute('data-place'),String(i+1));
+    assert.equal(await prize.locator('img').count(),0);
+  }
+  assert.equal(await winner.getAttribute('aria-label'),
+    'Lola Pop, Position 1, Médaille d’or, arrivé en '+official.slice(2).replace('.',',')+' secondes');
+  await page.emulateMedia({forcedColors:'active'});
+  assert.ok(await podium.locator('[data-medal] .podium-prize').evaluateAll(prizes=>prizes.length>0 && prizes.every(el=>{
+    const style=getComputedStyle(el), box=el.getBoundingClientRect();
+    return getComputedStyle(el,'::before').content===JSON.stringify(el.dataset.place) &&
+      style.color!==style.backgroundColor && style.borderStyle==='solid' &&
+      box.width>=35 && box.width===box.height && el.scrollWidth<=el.clientWidth;
+  })));
+  await page.emulateMedia({forcedColors:'none'});
   assert.equal(await podium.evaluate(list=>{
     const panel=list.parentElement.getBoundingClientRect();
     const winner=list.previousElementSibling.getBoundingClientRect();
@@ -263,7 +293,7 @@ try {
   await seek.press('ArrowRight');
   await pollInput();
   assert.equal(await seek.inputValue(),'1');
-  assert.ok(await seek.getAttribute('aria-valuetext'));
+  assert.match(await seek.getAttribute('aria-valuetext'),/^\d,\d{2} secondes? sur \d,\d{2} secondes?$/);
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);
   await page.keyboard.press('Escape');
@@ -313,6 +343,8 @@ try {
   assert.equal(await page.locator('#intro-name').textContent(),'Dodo Rodéo');
   assert.match(await page.locator('#intro-art img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.equal(await page.locator('#intro-crew span').count(),1);
+  assert.equal(await page.locator('#intro-crew small').textContent(),'La Popcornette');
+  assert.ok(await page.locator('#intro-crew canvas').isVisible());
   assert.ok(await page.locator('#hud-time').isHidden());
   assert.ok(await page.locator('#pause').isVisible());
   if (!disconnectAtPodium) await page.evaluate(() => {

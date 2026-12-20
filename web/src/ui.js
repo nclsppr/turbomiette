@@ -2,20 +2,22 @@ import {supportsDuel} from './engine.js';
 import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
-import {makeGateCue, makeCockpitGuide, pauseGuidance} from './gate-cue.js';
-import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, timeText} from './race-finish.js';
+import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
+import {mapTour} from './map-tour.js';
+import {mapSurfaces} from './route-surfaces.js';
+import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, sprintTimes, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
 import {makeRaceLap} from './race-lap.js';
 import {makeRacePlace} from './race-place.js';
-import {makeTrialGap, trialGap} from './trial-gap.js';
+import {makeTrialGap, trialDelta, trialGap} from './trial-gap.js';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, markDrivers, previewCircuit, previewDriver} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
-import {boardView,trialResultView} from './trial-results.js';
-import {makeMinimap} from './minimap.js';
+import {boardView,trialResultView,trialSheet} from './trial-results.js';
+import {makeMinimap, makePauseMap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
 import {preferences, raceSettings} from './race-settings.js';
@@ -42,7 +44,7 @@ const rules = {
 const heldInputs = new Map();
 const pulseTimers = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
-let drawMinimap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
+let drawMinimap, drawPauseMap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', focusTrigger, modalKind;
 let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
@@ -129,11 +131,9 @@ byId('hearts').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-expanded', String(!note.hidden));
   if (!note.hidden) note.scrollIntoView({block:'nearest'});
 });
-byId('enlarge-circuit').addEventListener('click', openEvent => {
-  const poster = byId('track-image');
+byId('enlarge-circuit').addEventListener('click', event => openCircuit(event.currentTarget));
+function openCircuit(trigger, stop) {
   const map = new Image();
-  map.src = poster.src;
-  map.alt = poster.alt;
   const zoom = makeButton('', event => {
     const bounds = map.getBoundingClientRect();
     const body = byId('panel-body');
@@ -149,24 +149,105 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
   }, 'map-zoom');
   zoom.setAttribute('aria-pressed','false');
   zoom.setAttribute('aria-label', 'Agrandir le circuit');
-  zoom.setAttribute('aria-description', map.alt);
   zoom.append(map);
   // Browsing never writes the garage selection, even on a locked cup itinerary.
   const route = courses;
-  let index = route.findIndex(course => course.trackID === trackID);
-  showPanel('circuit', byId('track-name').textContent, [zoom], [['Fermer',closePanel]]);
+  let index = stop ?? route.findIndex(course => course.trackID === trackID);
+  showPanel('circuit', tr(route[index]?.name ?? byId('track-name').textContent), [zoom], [['Fermer',closePanel]]);
   // A tap or accessibility action may activate the button without giving it focus.
-  focusTrigger = openEvent.currentTarget;
-  if (index < 0 || route.length < 2) return;
+  focusTrigger = trigger;
+  if (index < 0) {
+    map.src=byId('track-image').src;
+    map.alt=byId('track-image').alt;
+    zoom.setAttribute('aria-description',map.alt);
+    return;
+  }
+
+  // Keep the chosen view while browsing. A missing poster only forces the
+  // route for that course, with no effect on the next one or the start.
+  const picks = byId('tracks').children;
+  let showPlan=stop!==undefined;
+  const view=makeButton('',()=>{
+    showPlan=!showPlan;
+    drawMap();
+  },'map-view');
+  view.setAttribute('aria-label',tr('Mini-carte'));
+  view.title=tr('Mini-carte');
+  view.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>';
+  const label=document.createElement('span');
+  label.textContent=view.title;
+  view.append(label);
+  const tour=document.createElement('button');
+  tour.type='button';
+  tour.className='map-tour';
+  tour.hidden=true;
+  let follow;
+  function drawMap() {
+    const course=route[index];
+    const source=picks[index].querySelector('img').src;
+    zoom.setAttribute('aria-pressed','false');
+    let forced=false;
+    function describe() {
+      const plan=showPlan || forced;
+      const active=document.activeElement;
+      const pad=active.classList.contains('pad-focus');
+      view.disabled=forced;
+      view.setAttribute('aria-pressed',String(plan));
+      if (plan && !follow) {
+        const ids=duel.checked ? [driverID,secondDriver.value] : [driverID];
+        const car=mapCars(ids.map(id=>catalog.drivers.find(d=>d.id===id)),campaign.bodyKit,campaign.paints);
+        if (car) {
+          const describeSeat=(seat,photo)=>[byId(seat===1?'first-seat':'second-seat').textContent,
+            byId(photo).alt,tr(byId('crew-'+seat).dataset.paint)].filter(Boolean).join(' · ');
+          tour.setAttribute('aria-description',duel.checked ?
+            describeSeat(1,'vehicle-image')+' · '+describeSeat(2,'second-image') :
+            byId('crew-1').getAttribute('aria-description'));
+          follow=mapTour(panel,zoom,tour,car,preferences.calm);
+        }
+      }
+      follow?.(plan && course,catalog.minimapLegs?.[course.id]);
+      const details=[tr(courseDescription(course))];
+      if (plan) for (const {kind} of mapSurfaces(course)) {
+        const hint=surfaceHint(kind);
+        if (hint) details.push(tr(hint.detail));
+      }
+      map.alt=details.join(' · ');
+      zoom.setAttribute('aria-description',map.alt);
+
+      // Browsing past a missing poster can retire the focused control.
+      // Keep arrows in the dialog, including after a late image error.
+      if ((active===tour && tour.hidden) || (active===view && view.disabled)) {
+        const next=!view.disabled ? view : tour.hidden ? zoom : tour;
+        next.focus({preventScroll:true});
+        if (pad) markPadFocus(next);
+      }
+    }
+    showCourseImage(map,course,{
+      plan:showPlan,source,
+      onFallback:()=>{
+        if (!panel.open || !zoom.isConnected) return;
+        forced=true;
+        describe();
+      }
+    });
+    // A thumbnail already showing the fallback calls onFallback synchronously.
+    if (!forced) describe();
+    byId('panel-body').scrollTo(0,0);
+  }
+  const actions = byId('panel-actions');
+  const close = actions.firstElementChild;
+  if (route.length<2) {
+    actions.prepend(view,tour);
+    drawMap();
+    return;
+  }
 
   const caption = document.createElement('span');
   caption.setAttribute('aria-live','polite');
   caption.setAttribute('aria-atomic','true');
   byId('panel-title').replaceChildren(caption);
-  // The thumbnails own the route, its lock and the distinct storage keys
-  // for classic and special courses. Only an explicit choice activates one.
-  const picks = byId('tracks').children;
-  const choose = picks[index].disabled ? null : makeButton('Choisir', () => {
+  // Cup stops can open their own plans, but never change the grid.
+  const choose = cupCourses(catalog,modeTrigger.value) ? null : makeButton('Choisir', () => {
     picks[index].click();
     closePanel();
   }, 'map-choose');
@@ -177,11 +258,7 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
     caption.replaceChildren(position, tr(course.name));
     choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
-    zoom.setAttribute('aria-pressed','false');
-    map.src = circuitArtwork(course.id);
-    map.alt = tr(catalog.artworkDescriptions[course.id]);
-    zoom.setAttribute('aria-description', map.alt);
-    byId('panel-body').scrollTo(0,0);
+    drawMap();
   }
   function arrow(symbol, label, step) {
     const button = makeButton(symbol, () => preview(step), 'map-step');
@@ -189,15 +266,13 @@ byId('enlarge-circuit').addEventListener('click', openEvent => {
     button.title = tr(label);
     return button;
   }
-  const actions = byId('panel-actions');
-  const close = actions.firstElementChild;
   close.textContent = '×';
   close.setAttribute('aria-label',tr('Fermer'));
   close.title = tr('Fermer');
-  actions.prepend(arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
+  actions.prepend(view,tour,arrow('‹','Carte précédente',-1), arrow('›','Carte suivante',1));
   if (choose) close.before(choose);
   preview(0);
-});
+}
 function browseCircuit(key, pad=false) {
   if (!panel.open || modalKind!=='circuit') return false;
   const horizontal=key==='ArrowLeft' || key==='ArrowRight';
@@ -264,13 +339,20 @@ function updateDuel() {
   syncPlayers();
   campaign?.garage(config());
 }
+function courseDescription(course) {
+  return course.sprintLeg ? 'Arrivée à la porte 1' : catalog.artworkDescriptions[course.id];
+}
 function chooseTrack(id) {
   const course = courses.find(c => c.trackID === id);
   if (!course) return;
   trackID = id;
-  previewCircuit(course, catalog.artworkDescriptions[course.id]);
+  previewCircuit(course, courseDescription(course));
   byId('enlarge-circuit').setAttribute('aria-description',course.name);
-  for (const b of byId('tracks').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  for (const b of byId('tracks').children) {
+    const current = b.dataset.id === id;
+    if (b.hasAttribute('aria-haspopup')) b.setAttribute('aria-current',current ? 'step' : 'false');
+    else b.setAttribute('aria-pressed',String(current));
+  }
   restoreChoice(byId('tracks'));
   campaign?.garage(config());
 }
@@ -296,7 +378,7 @@ function tabStop(bar,active) {
   for (const pick of bar.children) pick.tabIndex=pick===active && !pick.disabled ? 0 : -1;
 }
 function restoreChoice(bar) {
-  const selected=bar.querySelector('[aria-pressed=true]');
+  const selected=bar.querySelector('[aria-pressed=true],[aria-current=step]');
   tabStop(bar,selected);
   if (bar===portraits) framePortrait(selected);
 }
@@ -350,6 +432,7 @@ function chooseDriver(id) {
   restoreChoice(portraits);
   store('driver', id);
   campaign?.garage(config());
+  void retryCrew(byId('vehicle-image'));
 }
 const switchTracks = byId('switch-tracks');
 const isSeasonal = mode => mode === 'season' || mode === 'special';
@@ -409,37 +492,45 @@ function changeMode(preferredTrack) {
   byId('online-board').hidden = !catalog || seasonal || sprint;
   if (!catalog) return;
   const itinerary = cupCourses(catalog,mode);
-  const fixed = !!itinerary || sprint;
   const key = mode === 'special' ? 'special-track' : 'track';
   const tracks = sprint ? catalog.tracks.filter(t=>t.id==='breakfast') : itinerary ?? catalog.tracks;
   courses = seasonal ? catalog.season.stages.map(stage => ({
     ...stage, name:stage.title, subtitle:stage.brief
   })) : tracks.map(track => ({...track, trackID:track.id}));
+  if (sprint) courses[0].sprintLeg=catalog.minimapLegs.breakfast[0];
   byId('tracks').hidden = sprint;
   byId('tracks').replaceChildren(...courses.map((course,index) => {
     const b = makeButton('', () => {
+      if (itinerary) return openCircuit(b,index);
       clearStageLink();
       store(key, course.trackID);
       chooseTrack(course.trackID);
     });
-    b.disabled = fixed;
+    b.disabled = sprint;
     b.dataset.id = course.trackID;
     b.dataset.course = course.id;
-    b.setAttribute('aria-description', catalog.artworkDescriptions[course.id]);
+    b.setAttribute('aria-description', courseDescription(course));
     const image = new Image();
     image.alt = '';
-    image.src = circuitArtwork(course.id);
+    showCourseImage(image,course);
     const label = document.createElement('span');
-    if (itinerary) label.dataset.order = index+1;
     label.textContent = seasonal ? course.name : trackLabels[course.id] ?? course.name;
     // Voice control must be able to match the printed place as well as
     // the race title. Special stages already print their full title.
-    b.setAttribute('aria-label',label.textContent===course.name ? course.name : label.textContent+' · '+course.name);
+    const name = label.textContent===course.name ? course.name : label.textContent+' · '+course.name;
     b.append(image, label);
+    if (itinerary) {
+      b.setAttribute('aria-haspopup','dialog');
+      b.setAttribute('aria-label',name+' · Manche '+(index+1)+'/'+courses.length+' · Mini-carte');
+      label.dataset.order = index+1;
+      b.insertAdjacentHTML('beforeend','<svg aria-hidden="true" class="cup-plan" viewBox="0 0 34 24">'+
+        '<path d="M1 5 10 1 24 5 33 1V19L24 23 10 19 1 23Z"/><path d="M10 1V19M24 5V23"/>'+
+        '<text x="17" y="17" text-anchor="middle">'+(index+1)+'</text></svg>');
+    } else b.setAttribute('aria-label',name);
     return b;
   }));
   const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
-  const selected = !fixed && courses.find(c => c.trackID === remembered);
+  const selected = !itinerary && !sprint && courses.find(c => c.trackID === remembered);
   previewDriver(catalog.drivers.find(d=>d.id===driverID));
   chooseTrack((selected || courses[0]).trackID);
 }
@@ -452,10 +543,19 @@ function populate() {
   setupChoices(byId('tracks'));
   // Large text or a rotation can move the whole course strip. Keep the
   // pending keyboard or pad choice visible without selecting it on resize.
-  new ResizeObserver(()=>{
+  const trackBox=garage.querySelector('.track-box');
+  function fitTracks() {
+    if (garage.hidden) return;
+    // A pinned panel needs both six-pixel gutters. Otherwise the last
+    // row can stay below the viewport even when it receives focus.
+    trackBox.classList.toggle('fits-screen',trackBox.offsetHeight+12<=innerHeight);
     const pick=byId('tracks').querySelector('button:is(:focus-visible,.pad-focus:focus)');
     pick?.scrollIntoView({block:'nearest'});
-  }).observe(garage);
+  }
+  const observer=new ResizeObserver(fitTracks);
+  observer.observe(garage);
+  observer.observe(trackBox);
+  window.addEventListener('resize',fitTracks);
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
     const trigger=byId('crew-'+seat);
@@ -474,7 +574,10 @@ function populate() {
         secondDriver.value=id;
         secondDriver.dispatchEvent(new Event('change'));
       };
-      openGallery=crewGallery(catalog.drivers,selected,select,engine.showroom,seat===1?campaign.bodyKit:'classic',config,campaign.paints[seat-1]);
+      openGallery=crewGallery(catalog,selected,select,engine.showroom,config,{
+        kit:seat===1 ? campaign.bodyKit : 'classic', paints:campaign.paints[seat-1],
+        seat:duel.checked ? seat : null
+      });
       showPanel('crew',label.textContent,[openGallery.gallery],[['Fermer',closePanel]]);
       // Safari does not focus buttons on a tap.
       focusTrigger=trigger;
@@ -493,14 +596,25 @@ function populate() {
   byId('go').textContent = 'Prendre le départ';
 }
 function driverName(id) { return catalog?.drivers.find(d=>d.id===id.replace(/-p2$/,''))?.name ?? id; }
+// The finish order and the cup standings can differ from the grid.
+function entrantSeat(s,id) {
+  const index=s.racerIDs.indexOf(id);
+  return s.duel && (index===0 || index===1) ? index+1 : null;
+}
 function entrantName(s, id, compact=false) {
-  const index = s.racerIDs.indexOf(id);
-  if (!s.duel || (index!==0 && index!==1)) return driverName(id);
-  return (compact ? 'J' : 'Joueur ')+(index+1)+' · '+driverName(id);
+  const seat=entrantSeat(s,id);
+  return (seat ? (compact ? 'J' : 'Joueur ')+seat+' · ' : '')+driverName(id);
+}
+function podiumName(s,id,compact=false) {
+  const name=document.createDocumentFragment();
+  const seat=entrantSeat(s,id);
+  if (seat) name.append(podiumSeat(seat,compact),' · ');
+  name.append(driverName(id));
+  return name;
 }
 function leaderboard(rows) {
   const ol = document.createElement('ol');
-  for (const row of rows) { const li=document.createElement('li'); li.textContent=row; ol.append(li); }
+  for (const row of rows) { const li=document.createElement('li'); li.append(row); ol.append(li); }
   return ol;
 }
 function racePodium(state, circuit) {
@@ -512,7 +626,7 @@ function racePodium(state, circuit) {
   list.setAttribute('aria-label','Classement de ' + circuit);
   for (const result of state.results) {
     const item = document.createElement('li');
-    const name = entrantName(state,result.id,true);
+    const car = state.racers.find(r=>r.id===result.id);
     const finish = raceFinish(result.isDNF,result.finishTime,document.documentElement.lang);
     const time = result.isDNF ? finish.title : finish.time;
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
@@ -522,21 +636,38 @@ function racePodium(state, circuit) {
     prize.className = 'podium-prize';
     if (result.medal) {
       const image = document.createElement('img');
-      image.src = gameAssetURL('./art/medals/' + result.medal + '.webp');
       image.alt = result.medalName;
+      image.onerror = () => {
+        // Keep the official rank and medal accessible even without the artwork.
+        image.remove();
+        prize.dataset.place = result.rank;
+        prize.setAttribute('role','img');
+        prize.setAttribute('aria-label',result.medalName);
+      };
+      image.src = gameAssetURL('./art/medals/' + result.medal + '.webp');
       prize.append(image);
       item.dataset.medal = result.medal;
     } else {
       prize.dataset.place = result.rank ? result.rank + 'ᵉ' : '—';
     }
+    item.append(prize);
+    if (car) {
+      const {toy,vehicle,paint}=raceMiniature(catalog,car,state.duel);
+      item.setAttribute('aria-description',[vehicle,paint].filter(Boolean).join(' · '));
+      if (toy) {
+        toy.className='podium-car';
+        item.append(toy);
+      }
+    }
     const details = document.createElement('span');
+    details.className = 'podium-details';
     const driver = document.createElement('strong');
-    driver.textContent = name;
+    driver.append(podiumName(state,result.id,true));
     const finishTime = document.createElement('span');
     finishTime.className = 'podium-time';
     finishTime.textContent = time;
     details.append(driver, ' ', finishTime);
-    item.append(prize, details);
+    item.append(details);
     list.append(item);
   }
   return list;
@@ -552,24 +683,23 @@ function showSprint(s) {
   heading.textContent = winner ? entrantName(s,winner,true)+' · '+tr(first ? 'En tête' : 'Victoire !')+photo : tr('Égalité !');
   const list = document.createElement('ol');
   list.className = 'race-podium sprint-times';
+  list.tabIndex = 0;
+  list.setAttribute('role','list');
   list.setAttribute('aria-label',tr(first ? 'Première manche' : 'Temps cumulé'));
   for (const [i,id] of s.racerIDs.entries()) {
     const item = document.createElement('li');
-    const portrait = new Image();
-    portrait.src = gameAssetURL('./art/'+s.driverIDs[i]+'.webp');
-    portrait.alt = '';
+    const crew = raceCrew(catalog,s.racers[i],true);
     const name = document.createElement('strong');
-    name.textContent = entrantName(s,id,true);
+    name.append(podiumSeat(i+1,true),' ',tr(crew.name));
+    item.setAttribute('aria-description',[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · '));
+    const second = first ? null : s.results.find(r=>r.id===id).finishTime;
+    const times = sprintTimes(s.sprintTotals[id],second);
     const total = document.createElement('b');
-    total.textContent = s.sprintTotals[id].toFixed(3)+' s';
-    item.append(portrait,name,total);
-    if (!first) {
+    total.textContent = times.time;
+    item.append(crew.badge,name,total);
+    if (times.split) {
       const split = document.createElement('small');
-      const second = s.results.find(r=>r.id===id).finishTime;
-      const sum = Math.round(s.sprintTotals[id]*1000);
-      const initial = Math.round((s.sprintTotals[id]-second)*1000);
-      // Show splits that add up at the displayed precision.
-      split.textContent = (initial/1000).toFixed(3)+' + '+((sum-initial)/1000).toFixed(3)+' s';
+      split.textContent = times.split;
       item.append(split);
     }
     item.dataset.winner = String(id===winner);
@@ -585,21 +715,26 @@ function finish(s) {
   const round = cupRound(catalog,s);
   const content = [];
   if (trial) {
-    content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
+    const car=s.racers[0];
+    const finish=driverFinish(s,car,document.documentElement.lang);
+    if (finish && s.trial?.lapsMs?.length && s.trial.splitsMs?.length) content.push(trialSheet(s.trial,raceCrew(catalog,car,false),finish));
+    else content.push(leaderboard(s.results.map(r => (r.name || driverName(r.id)) + ' · ' + timeText(r.finishTime,2))));
   } else {
-    const circuit = s.seasonTrack?.title ?? catalog.tracks.find(track => track.id === s.track).name;
+    const course = s.seasonTrack ?? catalog.tracks.find(track => track.id === s.track);
+    const circuit = course.title ?? course.name;
     const heading = document.createElement('h3');
     heading.textContent = circuit;
     const leader=s.results.find(result=>result.rank===1 && !result.isDNF);
     const winner=leader && s.racers.find(car=>car.id===leader.id);
     if(winner) {
-      const photo=document.createElement('img');
-      photo.alt='';
-      // A clean sweep already has its crew in the trophy banner.
-      photo.src=round?.champion===winner ? circuitArtwork(s.seasonStatus?.stageID ?? s.track) : crewArtwork(winner.driverID);
-      photo.onerror=()=>photo.remove();
       heading.className='victory-lane';
-      heading.append(photo);
+      // A clean sweep already has its crew in the trophy banner.
+      if (round?.champion===winner) {
+        const photo=new Image();
+        photo.alt='';
+        showCourseImage(photo,course);
+        heading.append(photo);
+      } else heading.append(racePhoto(catalog,winner,s.duel));
     }
     content.push(heading);
     const gap=duelGap(s,document.documentElement.lang);
@@ -628,7 +763,7 @@ function finish(s) {
     if (recordText[s.recordStatus]) content.push(paragraph(recordText[s.recordStatus]));
   }
   if (trial) {
-    const gap = trialGap(s.checkpointDelta,s.friendChallenge);
+    const gap = trialGap(trialDelta(s),s.friendChallenge);
     if (gap) content.push(paragraph(gap.summary));
   }
   if (!trial && !free && !chapter && s.mode!=='special' && s.standings.length) {
@@ -639,12 +774,16 @@ function finish(s) {
     if (s.phase === 'finished' && s.winnerID) {
       content.push(paragraph(entrantName(s,s.winnerID) + (s.mode==='season'?' remporte la Coupe des flocons.':cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
-    const standings = leaderboard(s.standings.map(r => entrantName(s,r.id) + ' · ' + r.points + ' pt' + (r.points > 1 ? 's' : '')));
+    const standings = leaderboard(s.standings.map(r=>{
+      const row=podiumName(s,r.id);
+      row.append(' · '+r.points+' pt'+(r.points>1?'s':''));
+      return row;
+    }));
     standings.tabIndex = 0;
     standings.setAttribute('aria-labelledby',heading.id);
     content.push(standings);
   }
-  const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID)) :
+  const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID),catalog,s.duel) :
     s.mode==='special' ? 'Épreuve spéciale' : chapter ? 'Grand Prix' : trial ? 'Ton chrono' :
     free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);
@@ -674,6 +813,7 @@ function renderCamera(s) {
 function renderState(s) {
   const previous = lastState;
   lastState = s; if (!racing) return;
+  if (previous?.phase !== s.phase) race.dataset.phase = s.phase;
   if (previous?.backend !== s.backend) race.dataset.backend = s.backend;
   if (previous?.cameraMode !== s.cameraMode || previous?.cockpitUnavailable !== s.cockpitUnavailable) renderCamera(s);
   const watch = s.results.length ? finishWatch(s,document.documentElement.lang) : null;
@@ -823,7 +963,8 @@ function showPause() {
   } else {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
-    if (engine.pausedRace) content.push(pauseGuidance(engine.pausedRace));
+    const state=engine.pausedRace;
+    if (state) content.push(pauseGuidance(state,drawPauseMap(state),car=>raceCrew(catalog,car,state.duel,3)));
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);
@@ -843,9 +984,11 @@ function showGrid(state) {
   const poster = card?.querySelector('img');
   // Only reuse illustrations already requested by the garage. A missing
   // poster must not slow down the start or leave the previous round on view.
-  if (poster && (!poster.complete || poster.naturalWidth)) {
-    const image = poster.cloneNode();
-    image.onerror = () => image.remove();
+  if (poster) {
+    const image = new Image();
+    image.alt='';
+    const layout=courses.find(c=>c.id===course.id) ?? course;
+    showCourseImage(image,layout,{source:poster.src});
     byId('intro-art').replaceChildren(image);
   }
   const round = cupRound(catalog,state);
@@ -853,15 +996,11 @@ function showGrid(state) {
   byId('intro-name').textContent = tr(state.mode==='sprint' ? 'Arrivée à la porte 1' : course.title ?? course.name);
   byId('intro-crew').replaceChildren(...state.racers.slice(0,state.duel ? 2 : 1).map((driver,i)=>{
     const row = document.createElement('span');
-    const source = byId('drivers').querySelector('[data-id="'+driver.driverID+'"] img');
-    if (source && (!source.complete || source.naturalWidth)) {
-      const portrait = source.cloneNode();
-      portrait.alt = '';
-      portrait.onerror = () => portrait.remove();
-      row.append(portrait);
-    }
+    const crew = raceCrew(catalog,driver,state.duel);
     const seat = state.duel ? tr('J'+(i+1))+' · ' : '';
-    row.append(seat+driver.name);
+    const model = document.createElement('small');
+    model.textContent = [tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · ');
+    row.append(crew.badge,seat+tr(crew.name)+' ',model);
     return row;
   }));
   byId('grid-intro').hidden = false;
@@ -1093,7 +1232,11 @@ duel.addEventListener('change',()=>{
     if (room>0 && overflow>0) scrollBy(0,Math.min(room,overflow));
   });
 });
-secondDriver.addEventListener('change',()=>{store('second-driver',secondDriver.value);updateDuel();});
+secondDriver.addEventListener('change',()=>{
+  store('second-driver',secondDriver.value);
+  updateDuel();
+  void retryCrew(byId('second-image'));
+});
 for (const id of ['controls-1','controls-2']) {
   byId(id).value = pref(id,'local') === 'pad' ? 'pad' : 'local';
   byId(id).addEventListener('change',()=>{store(id,byId(id).value);updateDuel();});
@@ -1123,6 +1266,7 @@ async function initialize() {
     catalog=engine.catalog;
     picker.ready(catalog);
     drawMinimap=makeMinimap(byId('minimap'),catalog);
+    drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }

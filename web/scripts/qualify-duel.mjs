@@ -288,6 +288,14 @@ try {
   await page.locator('#pause-guidance').waitFor();
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'pause-guidance');
   assert.deepEqual(await page.locator('#pause-guidance b').allTextContents(),['Joueur 1','Joueur 2']);
+  const badges=page.locator('#pause-guidance .pause-crew');
+  assert.equal(await badges.count(),2);
+  assert.ok(await badges.evaluateAll(nodes=>nodes.every(b=>b.getAttribute('aria-hidden')==='true' &&
+    b.querySelector('img')?.src.endsWith('/art/lola.webp') && b.querySelector('canvas')?.width===96)));
+  const maps=page.locator('#pause-guidance > div > canvas.pause-map');
+  assert.deepEqual(await maps.evaluateAll(nodes=>nodes.map(c=>c.getAttribute('aria-label'))),
+    ['Mini-carte · Joueur 1','Mini-carte · Joueur 2']);
+  await snapshot('pause-duel');
   const clock=page.locator('#pause-guidance .pause-clock');
   const frozen=await clock.textContent();
   assert.match(frozen,/^\d+:\d{2}\.\d{2}$/);
@@ -333,6 +341,12 @@ try {
   await menu(1);
   const guidance=page.getByRole('group',{name:'Guidage au volant'});
   await guidance.waitFor();
+  await snapshot('pause-duel-compact');
+  assert.ok(await badges.evaluateAll(nodes=>nodes.every(node=>{
+    const box=node.querySelector('canvas').getBoundingClientRect();
+    return box.width>=30 && box.right<=node.nextElementSibling.getBoundingClientRect().left;
+  })),'compact crews fit beside the two seat labels');
+  assert.ok(await maps.evaluateAll(nodes=>nodes.length===2 && nodes.every(c=>c.clientWidth>=100)));
   const insidePause=node=>node.evaluate(el=>{
     const body=el.closest('#panel-body').getBoundingClientRect(), row=el.getBoundingClientRect();
     return row.top>=body.top-1 && row.bottom<=body.bottom+1 && row.height>0;
@@ -353,6 +367,7 @@ try {
   assert.ok(await insidePause(guidance));
   const zoom=await page.addStyleTag({content:'#pause-guidance {font-size:32px}'});
   assert.ok(!await insidePause(guidance));
+  assert.ok(await guidance.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'no horizontal scroll at 200%');
   await menu(1,13);
   assert.ok(await guidance.evaluate(el=>el===document.activeElement && el.parentElement.scrollTop>0));
   await menu(1,12);
@@ -487,6 +502,10 @@ try {
   url.searchParams.set('lang','en');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:560,height:320});
+  await page.evaluate(()=>{
+    localStorage.setItem('turbo-ui-paint-0',JSON.stringify({lola:0xfd2466}));
+    localStorage.setItem('turbo-ui-paint-1',JSON.stringify({papi:0x0cd399}));
+  });
   await page.goto(url.href);
   await click('Lola Pop');
   await chooseMode(page,'championship');
@@ -505,6 +524,46 @@ try {
   assert.equal(await page.locator('#panel').getAttribute('aria-describedby'),'duel-gap');
   assert.match(await page.locator('#duel-gap').getAttribute('aria-label'),/Player [12] ahead of Player [12]/);
   await page.evaluate(()=>document.fonts.ready);
+  // Identify the car by driver, independently of finish order or points.
+  const standings=page.locator('ol[aria-labelledby="cup-heading"]');
+  for (const list of [podium,standings]) {
+    const seats=list.locator('.podium-seat');
+    assert.equal(await seats.count(),2);
+    for (const n of [1,2]) {
+      const tag=list.locator('.podium-seat[data-seat="'+n+'"]');
+      assert.deepEqual(await tag.evaluate(el=>[
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el,'::before').boxShadow!=='none'
+      ]),[n===1?'rgb(98, 245, 242)':'rgb(255, 228, 59)',n===2]);
+    }
+  }
+  function hasPaint(canvas,rgb) {
+    const {width,height}=canvas;
+    const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+    let count=0;
+    for (let i=0;i<data.length;i+=4) {
+      if (data[i+3]===255 && (data[i]<<16|data[i+1]<<8|data[i+2])===rgb) count++;
+    }
+    return count>width*height*.02;
+  }
+  const crews=[[1,'Lola Pop','Raspberry',0xfd2466],[2,'Papi Biscotte','Mint',0x0cd399]];
+  for (const [seat,driver,finish,paint] of crews) {
+    const row=podium.locator('li').filter({hasText:driver});
+    const points=standings.locator('li').filter({hasText:driver});
+    assert.equal(await row.locator('.podium-seat').textContent(),'P'+seat);
+    assert.equal(await points.locator('.podium-seat').textContent(),'Player '+seat);
+    assert.ok((await row.getAttribute('aria-description')).endsWith(' · '+finish));
+    assert.ok(await row.locator('.podium-car').evaluate(hasPaint,paint),'paint for '+driver);
+  }
+  const winner=podium.locator('li').first();
+  const portrait=page.locator('.victory-lane .crew-badge[aria-hidden=true]');
+  const seat=await winner.locator('.podium-seat').textContent();
+  assert.equal(await portrait.locator('.podium-seat').textContent(),seat);
+  const paint=crews.find(([n])=>'P'+n===seat)[3];
+  const toy=portrait.locator('canvas');
+  assert.ok(await toy.evaluate(hasPaint,paint),'victory paint matches the first finisher');
+  assert.deepEqual(await toy.evaluate(el=>[el.width,el.height]),[192,144]);
+  await portrait.locator('img').evaluate(img=>img.decode());
   for (const [width,height] of [[800,400],[640,360],[560,320]]) {
     await page.setViewportSize({width,height});
     const shown=await page.locator('#panel-body').evaluate(body=>{
@@ -518,7 +577,16 @@ try {
           button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
     });
     assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+    assert.ok(await portrait.evaluate(el=>{
+      const face=el.querySelector('img').getBoundingClientRect();
+      const car=el.querySelector('canvas').getBoundingClientRect();
+      return face.width>0 && car.width>0 && car.left>face.left+face.width*.68;
+    }),'the car must leave the winning driver visible');
+    assert.equal(await podium.locator('.podium-car:visible').count(),4);
   }
+  assert.ok(await podium.evaluate(list=>[...list.children].every(row=>
+    row.querySelector('.podium-time').getBoundingClientRect().top>=
+    row.querySelector('strong').getBoundingClientRect().bottom-1)));
   await snapshot('duel-podium');
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
   assert.equal(await page.locator('#panel-body h3 + ol:not(.race-podium) li').count(),4);
@@ -537,6 +605,7 @@ try {
           clock.left>=bounds.left && clock.right<=bounds.right && clock.bottom<=bounds.bottom;
       });
   }),'times, margins and points must follow text enlargement without clipping');
+  assert.equal(await podium.locator('.podium-car:visible').count(),0);
   await snapshot('duel-podium-large');
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));
@@ -548,6 +617,9 @@ try {
   // A change of viewpoint updates the same canvas and accessible slider.
   const summary=page.getByText('Replay the duel',{exact:true});
   const replay=page.locator('.gp-viewer'), seats=replay.locator('.gp-seats button');
+  const plan=replay.locator('canvas[role=img]');
+  const toys=seats.locator('.crew-badge canvas[aria-hidden=true]');
+  assert.equal(await toys.count(),0,'no replay cars drawn on the unopened podium');
   await summary.press('Enter');
   await replay.locator('.gp-seats [aria-pressed=true]:focus').waitFor();
   assert.equal(await seats.count(),2);
@@ -557,22 +629,37 @@ try {
   assert.ok(await replay.evaluate(el=>el.parentElement.parentElement.scrollWidth<=
     el.parentElement.parentElement.clientWidth+1 && [...el.querySelectorAll('button[aria-pressed]')].every(
       b=>b.clientHeight>=44 && b.scrollWidth<=b.clientWidth+1)),'duel clips at double text size');
+  await page.setViewportSize({width:320,height:650});
+  assert.ok(await seats.evaluateAll(buttons=>buttons.every(button=>{
+    const time=button.querySelector('strong');
+    return time.clientHeight>0 && time.clientHeight<=parseFloat(getComputedStyle(time).lineHeight)+1 &&
+      time.scrollWidth<=time.clientWidth+1 && button.scrollWidth<=button.clientWidth+1;
+  })),'both official times fit on one line at 320px and double text size');
+  await page.setViewportSize({width:560,height:320});
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
-  for (const seat of [0,1]) {
-    const driver=seat?'Papi Biscotte':'Lola Pop';
-    const label='Player '+(seat+1)+', '+driver;
+  assert.equal(await toys.count(),2);
+  const firstToy=await toys.first().elementHandle();
+  for (const [number,driver,finish,paint] of crews) {
+    const seat=number-1, label='Player '+number+', '+driver;
     const button=seats.nth(seat);
     await button.tap();
+    assert.equal(await button.locator('.podium-seat').textContent(),'P'+number);
+    assert.ok((await button.getAttribute('aria-description')).endsWith(' · '+finish));
+    assert.equal(await button.locator('strong').textContent(),
+      await podium.locator('li').filter({hasText:driver}).locator('.podium-time').textContent());
+    assert.ok(await toys.nth(seat).isVisible());
+    assert.ok(await toys.nth(seat).evaluate(hasPaint,paint),'replay paint for '+driver);
     assert.ok((await button.getAttribute('aria-label')).startsWith(label));
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await seats.nth(1-seat).getAttribute('aria-pressed'),'false');
-    assert.equal(await replay.locator('canvas').count(),1);
-    assert.ok((await replay.locator('canvas').getAttribute('aria-label')).includes(label));
+    assert.equal(await plan.count(),1);
+    assert.ok((await plan.getAttribute('aria-label')).includes(label));
     const slider=replay.getByRole('slider',{name:'Replay position, '+label});
     assert.equal(await slider.inputValue(),await slider.getAttribute('max'));
     await slider.press('Home');
     await slider.press('ArrowRight');
     assert.equal(await slider.inputValue(),'1');
+    assert.match(await slider.getAttribute('aria-valuetext'),/^\d\.\d{2} seconds? of \d\.\d{2} seconds?$/);
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }
   await snapshot('duel-replay');
@@ -584,6 +671,7 @@ try {
   assert.ok(await insidePause(summary));
   await menu(0,0);
   await replay.locator('.gp-seats .pad-focus:focus').waitFor();
+  assert.ok(await toys.first().evaluate((el,first)=>el===first,firstToy),'reuse car on reopening');
   assert.ok(await seats.nth(1).evaluate(el=>el===document.activeElement));
   await menu(0,13);
   const range=replay.locator('input:focus');

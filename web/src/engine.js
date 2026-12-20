@@ -39,6 +39,10 @@ export async function createEngine(source) {
     return decoder.decode(new Uint8Array(api.memory.buffer, pointer, api.tm_json_length()));
   }
   const catalog = JSON.parse(readJSON(api.tm_catalog()));
+  // The three special layouts change the route, never the room's floor.
+  for (const stage of catalog.season?.stages ?? []) {
+    stage.mapSurfaces=catalog.tracks.find(track=>track.id===stage.trackID)?.mapSurfaces;
+  }
   const modes = catalog.modes;
   const drivers = new Map(catalog.drivers.map(driver => [driver.id, driver]));
   const stages = new Map((catalog.season?.stages ?? []).map(stage=>[stage.id,{
@@ -187,7 +191,7 @@ export async function createEngine(source) {
       car.nextGate = car.gates === data[22] ? 0 : car.gates + 1;
       car.lap = Math.min(car.laps + 1, data[23]);
     }
-    return { ...meta, tires:player.tires, phase, countdown: Math.max(1, Math.ceil(data[1])), roundTime: data[2], racers,
+    return { ...meta, tires:player.tires, phase, countdown: Math.max(1, Math.ceil(data[1])), phaseTime: data[1], roundTime: data[2], racers,
       camera: { x: data[4] / 100, z: -data[5] / 100, y: data[6], height: data[7], eye: [data[8], data[9], data[10]],
         forward: [data[11], data[12], data[13]], fov: data[14],
         steeringWheelAngle: data[soundIndex + 11], speedNeedleAngle: data[soundIndex + 12] },

@@ -3,11 +3,13 @@ import {readFile} from 'node:fs/promises';
 import {Texture} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {vehicleStep,updateVehicleMotion} from '../src/vehicle-motion.js';
 import {carLights} from '../src/car-lights.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path, import.meta.url));
-const {catalog} = await createEngine(await asset('runtime/race.wasm'));
+const engine = await createEngine(await asset('runtime/race.wasm'));
+const {catalog} = engine;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({name:'skipImages', loadTexture:async () => new Texture()}));
 
@@ -26,12 +28,14 @@ function setup(car) {
     assert.equal(blue.emissiveIntensity,boost ? 3 : 0);
     assert.equal(lamps.getObjectByProperty('isMesh',true).material,red);
   };
-  return {update,check};
+  return {update,check,stopping:()=>red.emissiveIntensity===2.4};
 }
 
+const models=new Map();
 for (const {id} of catalog.drivers) {
   const bytes = await asset('models/cars/'+id+'.glb');
   const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+  models.set(id,scene);
   const twin = scene.clone(true), first = setup(scene), second = setup(twin);
   const racer = {speed:150, boosting:false};
   first.update(racer,{brake:true},true,1/60,150);
@@ -42,6 +46,14 @@ for (const {id} of catalog.drivers) {
   first.check(false,false);
   second.update(racer,null,true,1/60,200);
   second.check(true,false);
+  // No new speed sample. Preserve the rival's decision but still react
+  // to a turbo change, a human release and a switch out of racing.
+  second.update({...racer,boosting:true},null,true,0,150);
+  second.check(true,true);
+  first.update(racer,{brake:true},true,0,150);
+  first.check(true,false);
+  first.update(racer,{brake:false},true,0,150);
+  first.check(false,false);
   second.update(racer,null,false,1/60,200);
   second.check(false,false);
   second.update({...racer,falling:true},{brake:true},true,1/60,200);
@@ -52,3 +64,55 @@ for (const {id} of catalog.drivers) {
   second.check(true,false);
 }
 console.log(catalog.drivers.length,'pairs of identical cars, independent brake and turbo lights OK');
+
+// Compare the actual GLB lamps and secondary movement to one draw per
+// simulation sample. The same racer can be redrawn between physics steps.
+function run(hz,demo,reference) {
+  engine.start({track:'breakfast',driver:'malia',seed:42});
+  const clock={}, frames=[];
+  let rivals, held=0, coastSteps=0, podium=false;
+  // Drive the demo through the finish. During the coast only phaseTime
+  // advances. Publishing the results resets it to zero.
+  for (let i=0;i<(demo?60:20)*hz;i++) {
+    const s=engine.step(1/hz,{},1.6,false,demo);
+    const dt=vehicleStep(clock,s,1/hz);
+    if (s.phase==='roundOver') {
+      assert.equal(dt,1/hz);
+      podium=true;
+      break;
+    }
+    const coasting=s.phase==='finishing';
+    if (!coasting && s.phase!=='racing') continue;
+    if (coasting && dt>0) coastSteps++;
+    const tick=Math.round((s.roundTime+(coasting?s.phaseTime:0))*(demo?60:120));
+    rivals??=s.racers.slice(1).map(r=>({
+      ...setup(models.get(r.driverID).clone(true)),pose:{visible:false}, wheels:[],
+      steering:0,wheelAngle:0,compression:0,tilt:0,roll:0
+    }));
+    frames[tick]=rivals.map((car,j)=>{
+      const r=s.racers[j+1];
+      car.update(r,null,s.phase==='racing',dt,car.lastSpeed);
+      if (coasting) assert.equal(car.stopping(),false,'brake lamps off past the line');
+      updateVehicleMotion(car,r,dt,false);
+      const pose=[car.stopping(),car.wheelAngle,car.steering,car.tilt,car.roll,car.compression,car.salute];
+      if (reference) {
+        assert.deepEqual(pose,reference[tick][j],r.driverID+' at '+hz+' Hz, tick '+tick);
+        if (dt===0 && pose[0]) held++;
+      }
+      return pose;
+    });
+  }
+  if (demo) assert(coastSteps>1 && podium,'keep rolling until the podium');
+  if (reference) assert(held>0,'exercise a repeated braking pose');
+  return frames;
+}
+const race=run(120,false);
+for (const hz of [144,240]) run(hz,false,race);
+const demo=run(60,true);
+for (const hz of [120,240]) run(hz,true,demo);
+const clock={};
+for (const [phase,roundTime,expected] of [
+  ['racing',4,.02],['racing',4,0],['racing',4.025,.025],
+  ['finishing',4.025,.02],['countdown',0,.02],['racing',0,.02]
+]) assert(Math.abs(vehicleStep(clock,{phase,roundTime},.02)-expected)<1e-10);
+console.log('Rival brakes and poses follow the same simulation samples at 60–240 Hz');

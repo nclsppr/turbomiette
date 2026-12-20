@@ -4,10 +4,327 @@ import {pathToFileURL} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {createEngine} from '../src/engine.js';
 import {tr} from '../src/i18n.js';
+import {projectRoute,routeOutline,routePreview} from '../src/route-preview.js';
 import {chooseMode} from './choose-mode.mjs';
 
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
+
+// A failed poster must not send a special back to the room’s standard map.
+async function checkMissingPoster(page,url,catalog) {
+  const missing='**/art/etoile-polaire.webp*';
+  await page.route(missing,route=>route.abort());
+  url.searchParams.set('lang','en');
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  const plan=routePreview(catalog.season.stages.at(-1));
+  async function checkPlan(selector,expected=plan) {
+    const src=await page.locator(selector+'[src^="data:image/svg+xml"]').evaluate(async img=>{
+      await img.decode();
+      return img.currentSrc;
+    });
+    assert.equal(src,expected,selector);
+  }
+  await chooseMode(page,'special');
+  await page.click('[data-course=etoile-polaire]');
+  await checkPlan('[data-course=etoile-polaire] img');
+  await checkPlan('#track-image');
+  await page.click('#enlarge-circuit');
+  const toggle=page.getByRole('button',{name:'Minimap',exact:true});
+  await checkPlan('.map-zoom img');
+  assert.match(await page.getAttribute('.map-zoom','aria-description'),/ · Slippery ice$/);
+  assert.ok(await toggle.isDisabled());
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  // No automatic motion, even if the artwork fallback opened the plan.
+  const tour=page.locator('.map-tour');
+  const car=page.locator('.map-car');
+  assert.equal(await car.count(),0);
+  assert.equal(await tour.getAttribute('aria-label'),'Gate 1 · Minimap');
+  const stops=new Set();
+  const {pins}=projectRoute(catalog.season.stages.at(-1));
+  const passed=page.locator('.map-guide .map-passed');
+  assert.doesNotMatch(await tour.getAttribute('aria-description'),/P[12] driver/);
+  for (const [index,gate] of ['Gate 1','Gate 2','Gate 3','Finish'].entries()) {
+    await tour.click();
+    assert.equal(await page.textContent('.map-reading'),gate);
+    assert.deepEqual(await passed.evaluateAll(marks=>marks.map(m=>{
+      const {e,f}=m.transform.baseVal.getItem(0).matrix;
+      return [e,f].map(n=>Math.round(n*10)/10);
+    })),pins.slice(0,index),'Only passed gates get a check mark');
+    assert.ok(await car.evaluate(c=>c.width===224 && c.height===168));
+    stops.add(await car.evaluate(c=>c.style.transform));
+    assert.ok(await page.locator('#panel-actions').evaluate(a=>a.scrollWidth<=a.clientWidth+1));
+  }
+  assert.equal(stops.size,4);
+  await tour.click();
+  assert.equal(await car.count(),0);
+  assert.equal(await passed.count(),0);
+  // The fallback enables the tour but disables the poster toggle. Moving
+  // to a real poster does the reverse. Never leave focus on a hidden button.
+  await tour.press('Enter');
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await toggle.evaluate(b=>document.activeElement===b));
+  assert.equal(await car.count(),0);
+  assert.ok(await tour.isHidden());
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.doesNotMatch(await page.getAttribute('.map-zoom','aria-description'),/Slippery ice/);
+  assert.ok(await toggle.isEnabled());
+  assert.ok((await page.getAttribute('.map-zoom img','src')).includes(catalog.season.stages[1].id+'.webp'));
+  await page.keyboard.press('ArrowRight');
+  await checkPlan('.map-zoom img');
+  assert.ok(await tour.evaluate(b=>document.activeElement===b));
+  await page.keyboard.press('Escape');
+  await checkPlan('#track-image');
+  await page.click('#mode');
+  await page.click('[data-mode=cups]');
+  await checkPlan('[data-mode=season] .cup-itinerary img');
+  assert.equal(await page.locator('[data-mode=season] .cup-stop-name').last().innerText(),'North Star');
+  assert.equal(await page.locator('[data-mode=season] .cup-itinerary svg:visible').count(),2);
+  assert.ok(await page.locator('.cup-itinerary img[src^="data:"] + svg').isHidden());
+  await page.click('[data-mode=season]');
+  await page.click('#tracks [data-course=etoile-polaire]');
+  await checkPlan('.map-zoom img');
+  assert.equal(await page.locator('.map-choose').count(),0);
+  const pad=await garagePad(page);
+  await tour.focus();
+  await pad(14); // The explicit plan stays in place on the previous round.
+  assert.ok(await tour.evaluate(b=>document.activeElement===b));
+  await pad(12);
+  await pad(0); // Request the poster.
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  await pad(15);
+  await checkPlan('.map-zoom img');
+  assert.ok(await page.locator('.map-tour.pad-focus:focus').count());
+  await pad(14);
+  assert.ok(await page.locator('.map-view.pad-focus:focus').count());
+  const next=page.locator('.map-step').last();
+  await next.press('Enter');
+  assert.ok(await next.evaluate(b=>document.activeElement===b));
+  await pad(1);
+  assert.equal(await page.getAttribute('#tracks [aria-current=step]','data-course'),catalog.season.stages[0].id);
+  assert.ok(await page.locator('#tracks [data-course=etoile-polaire]:focus').count());
+  await page.unroute(missing);
+
+  await chooseMode(page,'sprint');
+  await page.click('#enlarge-circuit');
+  await toggle.click();
+  const kitchen=catalog.tracks.find(t=>t.id==='breakfast');
+  const sprint=routePreview({...kitchen,sprintLeg:catalog.minimapLegs.breakfast[0]});
+  await checkPlan('.map-zoom img',sprint);
+  assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
+  await tour.click();
+  assert.equal(await page.textContent('.map-reading'),'Finish at gate 1');
+  assert.equal(await passed.count(),0,'Sprint finishes at the first gate');
+  assert.match(await tour.getAttribute('aria-description'),/^P1 driver · .+ · P2 driver · .+/);
+  assert.equal(await car.count(),1);
+  assert.ok(await car.evaluate(c=>c.width===c.height && c.width*c.height<=224*168));
+  await tour.click();
+  assert.equal(await car.count(),0);
+  await page.keyboard.press('Escape');
+}
+
+// Paint follows the saved profile. The outline and label follow the seat,
+// even when both players picked the same crew and the GLB is unavailable.
+async function checkDuelPaint(page,url,catalog) {
+  url.searchParams.set('lang','fr');
+  await page.route('**/models/cars/*.glb*',route=>route.abort());
+  const blocked='**/art/vehicles/malia.webp*';
+  await page.route(blocked,route=>route.abort());
+  await page.route('**/art/prune.webp*',route=>route.abort());
+  await page.goto(url.href);
+  await page.locator('#go:enabled').waitFor();
+  await page.locator('#drivers [data-id=malia]').click();
+  await chooseMode(page,'sprint');
+  await page.selectOption('#second-driver','malia');
+  const dialog=page.locator('.workshop[open]');
+  const actions=dialog.locator('.paint-actions button');
+  const open=()=>page.click('#workshop');
+  const close=()=>page.keyboard.press('Escape');
+  const colour=name=>catalog.paints.find(p=>p.name===name).color;
+  async function checkBody(canvas,name) {
+    const rgb=colour(name) || catalog.drivers.find(d=>d.id==='malia').factoryPaint;
+    assert.ok(await canvas.evaluate((c,rgb)=>{
+      const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let count=0;
+      for (let i=0;i<pixels.length;i+=4) {
+        if ((pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2])===rgb && pixels[i+3]===255) count++;
+      }
+      return count>c.width*c.height*.02;
+    },rgb),name+' on the miniature');
+  }
+  async function checkCard(selector,name,seat) {
+    const image=page.locator(selector+'[src^="data:image/png"]');
+    const language=await page.locator('html').getAttribute('lang');
+    assert.equal(await image.getAttribute('alt'),tr('Malia Doux et Pampy',language)+' · La Bricabrac');
+    const rgb=colour(name);
+    assert.ok(await image.evaluate(async (img,{rgb,seat})=>{
+      await img.decode();
+      if (img.naturalWidth!==640 || img.naturalHeight!==480) return false;
+      const card=document.createElement('canvas');
+      card.width=640;card.height=480;
+      const ctx=card.getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pixels=ctx.getImageData(0,0,640,480).data;
+      let body=0,rim=0;
+      for(let i=0;i<pixels.length;i+=4) {
+        const code=pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2];
+        if (code===rgb) body++;
+        if (code===(seat===1 ? 0x62f5f2 : 0xffe43b)) rim++;
+      }
+      return body>1000 && rim>1000;
+    },{rgb,seat}),selector+' displays '+name+' for J'+seat);
+  }
+  async function profile(index) {
+    await page.click('#profile-button');
+    await page.locator('.gp-tabs button').nth(index).click();
+    await close();
+  }
+  for (const [i,name] of ['Framboise','Menthe'].entries()) {
+    await open();
+    await actions.nth(i).click();
+    const label='Peinture J'+(i+1);
+    assert.equal(await dialog.locator('h2').textContent(),label);
+    assert.equal(await dialog.locator('.paint-tray').getAttribute('aria-label'),label);
+    const fallback=dialog.locator('.paint-fallback');
+    await fallback.waitFor();
+    await checkBody(fallback,'Série');
+    await dialog.getByRole('button',{name,exact:true}).click();
+    await checkBody(fallback,name);
+    await close();
+    assert.ok((await page.getAttribute('#crew-'+(i+1),'aria-description')).includes('Pampy · La Bricabrac · '+name+' · '));
+  }
+  assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
+  await checkCard('#vehicle-image','Framboise',1);
+  await checkCard('#second-image','Menthe',2);
+  await page.click('#enlarge-circuit');
+  await page.click('.map-view');
+  await page.click('.map-tour');
+  const pair=page.locator('.map-car');
+  assert.equal(await page.getAttribute('.map-tour','aria-description'),
+    'Pilote J1 · Malia Doux et Pampy · La Bricabrac · Framboise · Pilote J2 · Malia Doux et Pampy · La Bricabrac · Menthe');
+  // The two painted cars share one rotating canvas, even without the poster.
+  // Count the studs separately so both places remain distinct in grayscale.
+  assert.equal(await pair.count(),1);
+  const halves=await pair.evaluate((c,paints)=>{
+    const ctx=c.getContext('2d');
+    return paints.map((paint,i)=>{
+      const w=c.width,h=c.height/2;
+      const rgba=ctx.getImageData(0,i*h,w,h).data;
+      let body=0,rim=0,studs=0,lit=false;
+      for (let y=0;y<h;y++) {
+        let row=false;
+        for (let x=0;x<w;x++) {
+          const j=(y*w+x)*4;
+          const rgb=rgba[j]<<16 | rgba[j+1]<<8 | rgba[j+2];
+          if (rgba[j+3]!==255) continue;
+          if (rgb===paint) body++;
+          if (rgb===(i ? 0xffe43b : 0x62f5f2)) {
+            if (x<w/5) row=true;
+            else rim++;
+          }
+        }
+        if (row && !lit) studs++;
+        lit=row;
+      }
+      return [body>w*h*.02,rim>w*h*.02,studs];
+    });
+  },[colour('Framboise'),colour('Menthe')]);
+  assert.deepEqual(halves,[[true,true,1],[true,true,2]]);
+  const parked=await pair.evaluate(c=>c.style.transform);
+  await page.click('.map-zoom');
+  assert.equal(await pair.evaluate(c=>c.style.transform),parked);
+  await page.click('.map-tour');
+  assert.equal(await pair.count(),0);
+  await close();
+  await page.click('#crew-2');
+  await page.click('.crew-toggle');
+  await page.locator('.crew-gallery').getByText('Vue 3D indisponible',{exact:true}).waitFor();
+  await checkCard('.crew-photo','Menthe',2);
+  // Recover the original art on an explicit re-selection, without a detour
+  // through a different driver or resetting either player's paint.
+  await page.unroute(blocked);
+  await page.click('.crew-gallery [data-id=malia]');
+  for (const target of ['.crew-photo','#second-image']) {
+    await page.locator(target+'[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
+  }
+  await checkCard('#vehicle-image','Framboise',1);
+  await page.click('.crew-gallery [data-id=prune]');
+  await page.locator('.crew-gallery [data-id=prune] img[src^="data:"]').evaluate(img=>img.decode());
+  await page.locator('.crew-photo').evaluate(img=>img.decode());
+  assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/prune.webp'));
+  await page.click('.crew-gallery [data-id=malia]');
+  await page.locator('.crew-photo').evaluate(img=>img.decode());
+  assert.ok((await page.getAttribute('.crew-photo','src')).includes('/vehicles/malia.webp'));
+  assert.equal(await page.locator('.crew-finish').textContent(),'Menthe');
+  await checkBody(page.locator('.crew-finish canvas'),'Menthe');
+  await close();
+  await page.setViewportSize({width:320,height:640});
+  await open();
+  assert.deepEqual(await actions.locator('small').allTextContents(),['Framboise','Menthe']);
+  assert.ok(await actions.evaluateAll(buttons=>buttons.every(b=>b.scrollWidth<=b.clientWidth && b.clientHeight>=40)));
+  await checkBody(actions.first().locator('canvas'),'Framboise');
+  await checkBody(actions.last().locator('canvas'),'Menthe');
+  await close();
+  await page.setViewportSize({width:844,height:390});
+  await page.click('#language');
+  await profile(1);
+  await checkCard('#vehicle-image','Menthe',1);
+  await page.click('#drivers [data-id=malia]');
+  await page.locator('#vehicle-image[src*="/vehicles/malia.webp"]').evaluate(img=>img.decode());
+  assert.match(await page.getAttribute('#crew-1','aria-description'),/Mint/);
+  assert.match(await page.getAttribute('#second-driver','aria-description'),/Raspberry/);
+  await open();
+  assert.deepEqual(await actions.locator('small').allTextContents(),['Mint','Raspberry']);
+  await actions.last().click();
+  assert.equal(await dialog.locator('h2').textContent(),'P2 paint');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await dialog.locator('.paint-name strong').textContent(),'Stock');
+  await close();
+  assert.equal(await page.getAttribute('#crew-2','data-paint'),null);
+  await profile(2);
+  assert.equal(await page.locator('.crew-preview[data-paint]').count(),0);
+  await open();
+  assert.equal(await actions.count(),0);
+  await close();
+  await profile(1);
+  await chooseMode(page,'timeTrial');
+  await open();
+  assert.equal(await actions.count(),1);
+  assert.equal(await actions.locator('small').textContent(),'Mint');
+  await actions.click();
+  assert.equal(await dialog.locator('h2').textContent(),'Paint');
+  if (page.context().browser().browserType().name()==='chromium') {
+    await page.setViewportSize({width:568,height:320});
+    for (const colorScheme of ['light','dark']) {
+      await page.emulateMedia({forcedColors:'active',colorScheme});
+      assert.ok(await dialog.locator('.paint-chip').evaluateAll(chips=>chips.length===5 && chips.every(chip=>
+        getComputedStyle(chip,'::before').content===JSON.stringify(chip.getAttribute('aria-label')) &&
+        getComputedStyle(chip).borderStyle!=='none' && chip.scrollWidth<=chip.clientWidth)));
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await dialog.locator('.paint-chip:focus').getAttribute('aria-label'),'Mint');
+    }
+    // A restored colour in the third row must stay inside the scrollable
+    // dialog, including the focus outline, on a short portrait screen.
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await close();
+    for (const [width,height] of [[375,500],[510,420]]) {
+      await page.setViewportSize({width,height});
+      await open();
+      await actions.click();
+      assert.ok(await dialog.evaluate(panel=>{
+        const selected=panel.querySelector('.paint-chip:last-child[aria-pressed=true]:focus');
+        if (!selected) return false;
+        const chip=selected.getBoundingClientRect(), bounds=panel.getBoundingClientRect();
+        return chip.top>=bounds.top+4 && chip.bottom<=bounds.bottom-4;
+      }),'keep the restored colour in view at '+width+'×'+height);
+      await close();
+    }
+    await page.emulateMedia({forcedColors:null,colorScheme:null});
+  } else await close();
+}
 
 // Run in a fresh browser context so the language, two seats and stored cup
 // leave the collection's own career and controls unchanged.
@@ -28,6 +345,15 @@ export async function qualifyModeMenu(browser,site,catalog) {
   const card=id=>panel.locator('button[data-mode="'+id+'"]');
   const focus=id=>card(id).evaluate(el=>el===document.activeElement);
   const onAction=()=>panel.locator('#panel-actions button').evaluate(el=>el===document.activeElement);
+  async function largeTrackNames() {
+    assert.ok(await page.locator('#tracks button').evaluateAll(choices=>choices.length>0 && choices.every(b=>{
+      const name=b.querySelector('span'), label=name.getBoundingClientRect();
+      const stamp=b.querySelector('.cup-plan')?.getBoundingClientRect();
+      return label.height>0 && parseFloat(getComputedStyle(name).fontSize)>=24 &&
+        name.scrollWidth<=name.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
+        (!stamp || (stamp.width>=24 && (stamp.left>=label.right || stamp.bottom<=label.top)));
+    })), 'At 200% every course needs a full-size label clear of its round number');
+  }
   async function rotateOnLastChoice(id) {
     await page.setViewportSize({width:844,height:390});
     await page.keyboard.press('End');
@@ -43,7 +369,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     }),id+' and its focus ring must stay visible after rotation');
   }
   async function wholeWords(selector) {
-    assert.ok(await panel.locator(selector).evaluate(el=>{
+    assert.ok(await page.locator(selector).evaluate(el=>{
       const range=document.createRange();
       return [...el.textContent.matchAll(/\S+/g)].every(word=>{
         range.setStart(el.firstChild,word.index);
@@ -61,12 +387,30 @@ export async function qualifyModeMenu(browser,site,catalog) {
       .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
   }
   async function itinerary(lang) {
+    const stamps=panel.locator('.cup-itinerary svg');
+    assert.deepEqual(await stamps.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+      catalog.season.stages.map(routeOutline));
+    assert.ok(await stamps.evaluateAll(items=>items.every(el=>{
+      const box=el.getBoundingClientRect(), photo=el.previousElementSibling.getBoundingClientRect();
+      return el.closest('[data-mode]').dataset.mode==='season' && box.width>=24 && box.height>=14 &&
+        box.top>photo.top && box.left>photo.left && box.bottom<=photo.bottom && box.right<=photo.right;
+    })),lang+' three special routes inside the artwork');
     for (const id of cups) {
       const stops=routes[id].map(key=>tr(names.get(key),lang));
       assert.equal(await card(id).getAttribute('aria-description'),
         stops.map((name,i)=>(i+1)+'. '+name).join(', '));
       assert.deepEqual(await card(id).locator('.cup-itinerary > span').evaluateAll(rows=>
-        rows.map(row=>[row.dataset.order,row.title])),stops.map((name,i)=>[String(i+1),name]));
+        rows.map(row=>[row.dataset.order,row.title,row.querySelector('.cup-stop-name').innerText])),
+        stops.map((name,i)=>[String(i+1),name,name]));
+      assert.ok(await card(id).locator('.cup-itinerary').evaluate(strip=>{
+        if(strip.getAttribute('aria-hidden')!=='true')return false;
+        return [...strip.children].every(stop=>{
+          const label=stop.querySelector('.cup-stop-name'), box=label.getBoundingClientRect();
+          const photo=stop.querySelector('img').getBoundingClientRect();
+          return box.height>0 && label.scrollWidth<=label.clientWidth+1 &&
+            (box.top>=photo.bottom || box.left>=photo.right);
+        });
+      }),id+' captions are separate from the photos and already spoken by the button');
     }
   }
   async function ticket(id) {
@@ -214,6 +558,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(!await page.isChecked('#duel'),'respect the explicit switch to solo');
     await page.check('#duel');
     await page.addStyleTag({content:'html {font-size:200%}'});
+    await largeTrackNames();
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');
     await rotateOnLastChoice('sprint');
@@ -221,6 +566,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await trigger.press('Enter');
     await page.keyboard.press('Enter');
     await rotateOnLastChoice('season');
+    await itinerary('fr');
     // Force a compact layout and its reversal in one frame, so the two
     // resize notifications can coalesce regardless of the CI frame rate.
     await page.keyboard.press('Home');
@@ -234,7 +580,20 @@ export async function qualifyModeMenu(browser,site,catalog) {
     });
     await checkLastChoice('season');
     assert.equal(await card('promenadeCup').getAttribute('aria-pressed'),'true');
-    await page.keyboard.press('ArrowUp');
+    // At 200% a cup can be taller than the whole list. Moving back up
+    // must reveal its name, even when all three pictures cannot fit.
+    await page.setViewportSize({width:320,height:320});
+    for (const pad of [false,true]) {
+      await page.keyboard.press('End');
+      if (pad) await pressPad(12);
+      else await page.keyboard.press('ArrowUp');
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.ok(await card('promenadeCup').evaluate(el=>{
+        const title=el.querySelector('strong').getBoundingClientRect();
+        const box=el.closest('#panel-body').getBoundingClientRect();
+        return el===document.activeElement && title.top>=box.top && title.bottom<=box.bottom;
+      }),'show the focused cup title with '+(pad?'gamepad':'keyboard'));
+    }
     await page.setViewportSize({width:320,height:480});
     await wholeWords('#panel-title');
     await page.keyboard.press('ArrowUp');
@@ -258,23 +617,53 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await garage();
     await ticket('season');
     assert.deepEqual(await state(),{mode:'season',saved:'season',duel:false,courses:routes.season});
+    await largeTrackNames();
+    await wholeWords('#mode strong');
     // At 200% text, landscape can push the course strip below the fold.
     // Follow the pending choice, leaving the confirmed start unchanged.
     const tracks=page.locator('#tracks button');
-    for (const mode of ['championship','special']) {
-      await page.setViewportSize({width:320,height:568});
-      await chooseMode(page,mode);
-      await page.evaluate(()=>scrollTo(0,0));
-      await tracks.first().focus();
-      if (mode==='special') await pressPad(14); // Wrap to the last stage.
-      else await page.keyboard.press('End');
-      await page.setViewportSize({width:568,height:320});
+    async function lastTrackInView(context) {
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       assert.ok(await tracks.last().evaluate(el=>{
         const box=el.getBoundingClientRect();
         return document.activeElement===el && box.top>=4 && box.bottom<=innerHeight-4;
-      }),mode+' and its focus ring must stay visible after rotation');
+      }),context+' must keep the last course and its focus ring visible');
       assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+    }
+    for (const mode of ['championship','special']) {
+      await page.setViewportSize({width:320,height:568});
+      await chooseMode(page,mode);
+      await page.evaluate(()=>scrollTo(0,0));
+      await largeTrackNames();
+      await tracks.first().focus();
+      if (mode==='special') await pressPad(14); // Wrap to the last stage.
+      else await page.keyboard.press('End');
+      await page.setViewportSize({width:568,height:320});
+      await lastTrackInView(mode+' after rotation');
+      await largeTrackNames();
+      await wholeWords('#mode strong');
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await tracks.nth(-2).evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
+      assert.ok(await tracks.first().evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('End');
+      await page.locator('#go').focus();
+      assert.ok(await page.locator('#go').evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return box.top>=0 && box.bottom<=innerHeight;
+      }),'Start stays reachable after the last course');
+      assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+      if (mode==='championship') {
+        // The taller second panel used to pin the last row below the screen.
+        await page.check('#duel');
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        await page.evaluate(()=>scrollTo(0,0));
+        await tracks.first().focus();
+        await page.keyboard.press('End');
+        await lastTrackInView('Two drivers in landscape');
+        await page.uncheck('#duel');
+      }
     }
     await chooseMode(page,'sprint');
     // The sprint replaces ratings only. Both previews must be distinct
@@ -353,12 +742,30 @@ export async function qualifyModeMenu(browser,site,catalog) {
           const go=box('go'), sound=box('sound');
           return go.bottom+scrollY+6<=innerHeight && go.height>=44 && sound.right<go.left &&
             box('grand-prix').top>=go.bottom && document.documentElement.scrollWidth<=innerWidth &&
-            [...document.querySelectorAll('#tracks button')].every(b=>b.disabled && getComputedStyle(b).opacity==='1');
+            [...document.querySelectorAll('#tracks button')].every(b=>{
+              const stamp=b.querySelector('.cup-plan').getBoundingClientRect();
+              const rect=b.getBoundingClientRect();
+              return !b.disabled && b.getAttribute('aria-haspopup')==='dialog' && getComputedStyle(b).opacity==='1' &&
+                stamp.width>=24 && stamp.left>=rect.left+rect.width/2+10 && stamp.right<=rect.right &&
+                stamp.bottom<=b.querySelector('span').getBoundingClientRect().top;
+            });
         }),lang+' season ticket and Start at '+width+'×'+height);
       }
+      const before=await state();
+      const last=tracks.last();
+      assert.equal(await last.getAttribute('aria-label'),tr('Étoile polaire',lang)+' · '+tr('Manche',lang)+' 3/3 · '+tr('Mini-carte',lang));
+      await last.tap();
+      assert.equal(await page.getAttribute('.map-view','aria-pressed'),'true');
+      assert.equal(await page.locator('.map-choose').count(),0);
+      await page.keyboard.press('Escape');
+      assert.ok(await last.evaluate(b=>b===document.activeElement));
+      assert.equal(await tracks.first().getAttribute('aria-current'),'step');
+      assert.deepEqual(await state(),before);
     }
+    await checkMissingPoster(page,url,catalog);
+    await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: nine cup illustrations, focus, duel, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 

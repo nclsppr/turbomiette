@@ -111,6 +111,8 @@ En solo, la vue aérienne suit la hauteur du sol pendant le passage en vue pilot
 
 Après une arrivée avec une porte manquante, **Reviens** guide vers l’entrée de la porte. À distance, la flèche suit la portion du parcours qui précède cette porte pour rejoindre notamment les règles de la cuisine et éviter le flanc du lit. À contresens, elle vise les chevrons au sol. **Traverse** prend le relais du côté de l’entrée. Seul le moteur de course peut valider un passage. Les tours libres sans porte manquée gardent la visée directe.
 
+En vue pilote sur le Web, l’anneau jaune de la porte manquée se découpe en quatre traits pendant **Reviens**. Il se referme dès que **Traverse** apparaît, même en tours libres. Le numéro reste visible jusqu’au franchissement. La forme de l’anneau distingue les deux consignes sans animation ni changement de couleur.
+
 Le Web et Apple lisent la cible de chaque joueur dans `RaceEngine.gateGuidance(for:)`. Le panneau du cockpit Web utilise le même cap que la petite flèche et le dessine selon huit orientations. Les consignes de chute et de reprise ont priorité. La flèche directionnelle laisse place à une flèche vers le bas pendant la chute. Chaque message est disponible en français et en anglais. Le navigateur ne répète pas la consigne dans la zone d’annonce quand le cap seul change.
 
 Les [anneaux](../scripts/studio3d/rescue.mjs) portent des triangles tournés vers l’intérieur à la chute et des chevrons tournés vers l’extérieur à la reprise. Une paire de textures de 19 348 octets est partagée entre les joueurs. Le mode mouvement réduit conserve les repères fixes. Si le chargement échoue, un anneau géométrique prend le relais. Les fenêtres de chute et de reprise viennent toujours de `recoveryVisual`.
@@ -1055,9 +1057,21 @@ Sur les 23 vues fixes de Chromium en WebGL 2 logiciel, par rapport à `60948c5`,
 
 ### Guider dans les virages courts sur la mini-carte
 
-Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux formats Apple](../Sources/TurboMietteCore/Minimap.swift) et la [mini-carte Web](../web/src/minimap.js) tiennent compte de l’orientation des deux branches du chevron. Seule la porte active porte un halo. Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) et [Web](../web/scripts/test-minimap.mjs) mesurent indépendamment la distance du bord de chaque badge aux deux traits, contour inclus. Le chevron reste sur un seul segment du tracé et disparaît pendant un sauvetage.
+Quand le cercle de sécurité habituel ne tient pas, le [calcul commun aux formats Apple](../Sources/TurboMietteCore/Minimap.swift) et la [mini-carte Web](../web/src/minimap.js) tiennent compte de l’orientation des deux branches du chevron. Seule la porte active porte un halo. Les [tests Swift](../Tests/TurboMietteCoreTests/MinimapTests.swift) et [Web](../web/scripts/test-minimap.mjs) mesurent indépendamment la distance du bord de chaque badge aux deux traits, contour inclus. Le chevron suit la direction d’un seul segment du tracé et disparaît pendant un sauvetage.
 
-Le Web passe de 32 à 33 tronçons fléchés sur 36. Sur les 36 comparaisons de canevas sous Chromium, seule l’approche de la porte 3 du garage change. Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
+Sur le Web, les 36 tronçons des six circuits et des trois spéciales ont désormais une flèche. Sur les approches du damier de la cuisine et du garage, ainsi que de la porte 2 dans la chambre, les deux badges occupent presque tout le virage. Le chevron se décale alors de 20 unités sur le côté, perpendiculairement au segment, en conservant sa taille. Le calcul se fait quand le fond de carte change. Il ne touche ni aux portes ni au guidage du moteur.
+
+Sur les 36 comparaisons de canevas avec `1da2414` en course guidée, les 33 flèches déjà en place gardent le même rendu dans Chromium et WebKit sous Linux. Le [contrôle Chromium](../web/scripts/qualify-race-effects.mjs) vérifie aussi que chaque flèche disparaît en cas de chute et que chaque porte retrouve son anneau continu au retour du bon côté.
+
+Dans les projections Swift, le format compact 100 × 58 passe de 28 à 32, le format 136 × 78 de 32 à 33 et le format TV 210 × 110 de 32 à 34. Le damier de la cuisine bénéficie de la largeur supplémentaire sur TV. Vérifier encore la lisibilité à distance sur matériel Apple.
+
+### Garder le sens de course et repérer le premier
+
+Sur la [mini-carte Web](../web/src/minimap.js), le chevron jaune garde la priorité sur les concurrents et le fantôme. Son contour en V s’ajoute au masque des numéros et du damier lors du dessin du fond. Il disparaît avec la flèche, en particulier lors d’un sauvetage. Le joueur et le signe de retour en piste restent au premier plan.
+
+En course solo, une couronne sur la plaque de rang indique que le joueur mène. Quand un rival le dépasse, la couronne entoure le point de couleur du premier sur le plan en vue pilote. La description accessible donne son nom en français ou en anglais, sans déclencher d’annonce supplémentaire à chaque image. Le classement vient du moteur. Les duels et les chronos gardent leurs repères habituels.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) vérifie les dépassements, les coins arrondis et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) place un rival puis le premier sur les 36 chevrons, ainsi que le fantôme sur les 24 tronçons du contre-la-montre. Sur `999ed9f`, le fantôme centré recouvrait les 1 536 pixels jaunes isolés en comparant le plan normal à celui d’une chute. Après correction, les 1 536 restent visibles dans le même essai local.
 
 ### Dégager le ruban dans les virages et raccorder le câble du garage
 
@@ -1717,6 +1731,8 @@ Dans le garage, ouvrir le portrait du pilote, puis **Voir en 3D** et **Gros plan
 
 La [caméra Web](../web/src/showroom.js) et le [plateau Apple](../Sources/TurboMiette/RaceWorld.swift) passent de 80 à 34 cm de champ vertical en 4:3 et visent chaque siège depuis 15° à droite du capot. Le côté annoncé tient compte de cet angle. Changer de pilote conserve le cadrage et l’angle du plateau. Le bouton de recentrage ramène le plateau à 0° et garde le zoom. Revenir à l’illustration termine la visite. Sur Apple, la loupe arrête aussi le tour automatique.
 
+**Un regard vers la caméra sur le Web.** En gros plan, faire pivoter la voiture à la main ou par pas de 45°. Le pilote tourne légèrement la tête vers le visiteur et Pampy penche la sienne du côté opposé au casque de Malia. En passant derrière le siège, les têtes reviennent progressivement dans l’axe. Le cadrage voiture et les options de réduction des animations du jeu ou du système rétablissent la pose du modèle. Le garage ne dessine aucune image supplémentaire au repos.
+
 Le [test des maillages](../web/scripts/test-showroom.mjs) vérifie la marge des têtes et de Pampy sur un tour complet. Sur le Web, la bascule réutilise la scène et la résolution existantes. Le [contrôle mémoire](../web/scripts/qualify-showroom-memory.mjs) compte les images rendues et les ressources après fermeture. Pour tester les deux joueurs et la manette simulée, lancer les commandes suivantes avec l’adresse du jeu compilé dans `URL`.
 
 ```sh
@@ -1736,7 +1752,9 @@ Dans la galerie 3D et l’atelier de peinture, chaque équipage retrouve sa coul
 
 Le [dessin commun](../Sources/TurboMiette/GarageBackdrop.json) contient les huit palettes et les tracés dans un cadre de 512 × 384. Les [pochoirs](../web/scripts/bake-garage-backdrop.mjs) utilisent le remplissage pair-impair pour les découpes. Sur le [Web](../web/src/showroom.js), les treize couches sont peintes à l’ouverture dans la texture de fond existante de 384 × 288 pixels. Elles ne demandent aucun téléchargement à la sélection ni redessin pendant la rotation. Sur [Apple](../Sources/TurboMiette/GarageBackdrop.swift), SwiftUI conserve les tracés préparés et le fond bleu prend le relais si la fiche manque. Les commandes, les matériaux des voitures et la lumière sur les pilotes restent indépendants du fanion.
 
-Les 24 aperçus de l’atelier Web reprennent le cadrage du présentoir en laissant de la place au fanion. Deux exports locaux ont produit huit planches identiques octet par octet. La plus lourde occupe 20 408 octets sur les 32 Kio disponibles.
+Le [plateau Web](../web/src/garage-plinth.js) reprend le motif découpé du fanion entre deux filets de couleur. Une légère teinte sur le dessus s’estompe avant le damier. Les liserés des finitions Série, Raid et Sprint restent distincts. Chaque variante garde une texture de 128 × 128 pixels et 1 440 triangles.
+
+Les 24 aperçus de l’atelier Web reprennent le plateau et le fanion de chaque équipage. Deux exports locaux ont produit huit planches identiques octet par octet. La plus lourde occupe 20 518 octets sur les 32 Kio disponibles.
 
 **Manette Web.** Dans la galerie 3D des deux joueurs, L1 et R1 ou LB et RB font tourner le plateau de 45° sans déplacer la sélection. La croix sert toujours à parcourir les portraits. Les raccourcis apparaissent sur les cartes assez larges pendant la navigation à la manette. Un maintien, les deux boutons pressés ensemble ou une commande déjà enfoncée pendant le chargement ne déclenchent pas de pas supplémentaire.
 
@@ -1788,9 +1806,81 @@ Avec le texte à 200 %, deux changements de format entre deux images peuvent ren
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) conserve la rotation réelle de la fenêtre et simule aussi deux tailles de texte dans la même image. La dernière coupe et les 5 px du contour doivent rester visibles, sans changer la coupe choisie.
 
+## Retrouver son bolide dans la galerie et à l’arrivée
+
+Dans la [galerie Web](../web/src/studio.js), la miniature indique la peinture choisie à côté de l’illustration d’origine. En duel, chaque joueur garde sa couleur et son liseré, même si les deux choisissent Malia et Pampy. La miniature s’efface pendant la visite en 3D.
+
+Si l’illustration manque, le garage assemble une carte avec le portrait et le bolide peint. Les initiales remplacent un portrait absent. Choisir de nouveau le même pilote permet de retrouver son illustration dès que la connexion revient. À l’arrivée, la carte du vainqueur et les boutons du ralenti reprennent la configuration de la course. Les médailles manquantes laissent place à des médaillons numérotés.
+
+Les essais du [menu](../web/scripts/qualify-mode-menu.mjs) bloquent séparément les images et les modèles puis changent de profil. Le [test du podium](../web/scripts/qualify-resilience.mjs) vérifie le vainqueur, les rangs et le chrono, y compris en couleurs forcées.
+
+## Lire les parcours dans le garage Web
+
+Ouvre l’illustration du circuit et active **Mini-carte** avec le bouton en forme de plan plié. Les flèches indiquent le sens de la course. Les portes portent leurs numéros et leurs couleurs de piste. Le damier marque l’arrivée. En Duel express, le plan s’arrête à la porte 1. Le zoom et les flèches de navigation restent disponibles. Seul **Choisir** modifie le départ, et les itinéraires de coupe restent fixes.
+
+Le [dessin du plan](../web/src/route-preview.js) utilise les points du moteur et les centres des portes pour les six circuits et les trois spéciales. Une illustration indisponible déclenche ce dessin pour le seul parcours concerné, y compris sur les vignettes des coupes et la grille de départ. Les décors 3D et la simulation restent inchangés.
+
+Les [contrôles des cartes](../web/scripts/test-minimap.mjs) distinguent neuf boucles et le tronçon du Sprint. Les essais du [garage](../web/scripts/qualify-collection.mjs) parcourent les plans au clavier. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) coupe le chargement de l’image d’Étoile polaire et vérifie que la spéciale conserve son propre parcours dans la Coupe des flocons.
+
+### Repérer les matières avant le départ
+
+Dans **Mini-carte**, la fraise, la tasse, la tartine, la goutte d’huile et le patin indiquent où les retrouver sur la piste. Les deux règles, le tapis étoilé, la planche, la nappe à carreaux et la racine servent de repères. Les indications de glisse ou de ralentissement sont reprises dans la description accessible du plan, y compris si l’illustration manque. Le Duel express montre uniquement la première règle et la tartine.
+
+Le [catalogue Web](../web/Bridge/RaceBridge.swift) transmet les positions, dimensions et rotations des surfaces du moteur une fois au chargement. Le [dessin](../web/src/route-surfaces.js) reprend les mêmes sols pour les spéciales et les projette sur leur propre tracé. Il ne crée aucun objet dans la scène de course. Un ancien moteur sans ces données conserve le plan simple.
+
+### Reconnaître les sols au volant
+
+En vue pilote sur le Web, la mini-carte reprend les repères du garage. Une fraise signale la confiture qui ralentit. La tasse, la goutte et le flocon indiquent le café, l’huile et la glace qui font glisser. Un trait court relie chaque symbole à la zone, même quand la porte 1 masque presque toute la flaque du garage. La description accessible reprend ces effets en français et en anglais. Les annonces de passage restent celles du tableau de bord.
+
+Le tapis étoilé, les deux bandes du pont, la nappe à carreaux et la racine permettent aussi de reconnaître les lieux. Les [motifs](../web/src/minimap-ground.js) utilisent les dimensions et rotations de Core, avec le cadrage de chaque circuit, spéciale ou séance de tours libres. Le fond existant les garde en mémoire sous le tracé, les portes et les bolides. Aucun dessin supplémentaire à chaque image. Un moteur en cache sans données de sol conserve le plan simple.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) contrôle les positions, les marges des symboles et la réutilisation du fond. Le [test Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels avec et sans ces repères sur les quatre tronçons de chacun des neuf parcours.
+
+### Retrouver la prochaine porte pendant la pause
+
+En solo sur le Web, **Pause** affiche le nom du parcours et son plan en vue aérienne comme en vue pilote. La flèche cyan situe le bolide sur le plan. La consigne de virage se lit depuis le volant. La couronne reprend la peinture du concurrent en tête et son nom figure sous la consigne. En contre-la-montre, un petit fantôme identifie le record ou le défi reçu. Les tours libres conservent les portes sans imposer de trajectoire.
+
+En **duel**, chaque joueur retrouve son plan à côté de sa consigne. Une flèche cyan pour J1 et jaune pour J2 indique le cap, même avec deux bolides identiques. Chaque plan suit sa propre porte et son propre retour en piste. En **Duel express**, le damier marque la porte 1. Le tracé s’y arrête, y compris quand le premier joueur a fini et que le second roule encore.
+
+**Repérer l’autre joueur.** Sur chaque plan, un losange cerclé de blanc porte un point pour J1 ou deux pour J2, comme dans le garage. Les bolides pilotés par l’ordinateur gardent leurs pastilles rondes. On peut ainsi distinguer J2 de Baron Beurre même si les deux repères sont jaunes. Si le losange risque de masquer une voiture, une porte ou un panneau, un trait le relie à la position du bolide. Le jeu privilégie alors un emplacement hors du tracé.
+
+Le [plan en pause](../web/src/minimap.js) utilise les positions de l’image arrêtée. Le tableau de bord en course peut avoir jusqu’à 75 ms de retard. Chaque plan se dessine directement sur un canevas réutilisable de 256 × 176 pixels. Le premier sert aussi en solo et le second apparaît au premier duel. La reprise conserve la caméra et le rendu 3D ne change pas.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) couvre le départ avec deux Lola, les quatre coins du plan, le retour au solo et la disparition du repère à l’arrivée. Le [test du duel](../web/scripts/qualify-duel.mjs) vérifie les deux plans sur un écran de 560 × 320 pixels et la navigation à la manette avec le texte agrandi. Le [test du Duel express](../web/scripts/qualify-sprint.mjs) contrôle les libellés en français et en anglais.
+
+Le [contrôle graphique](../web/scripts/qualify-race-effects.mjs) compare les pixels des 36 tronçons aux plans du cockpit. Les [essais tactiles](../web/scripts/qualify-input.mjs) vérifient les commandes à 200 % et les couleurs forcées. Le [test bilingue](../web/scripts/qualify-language.mjs) repasse par l’aide entre deux courses pour vérifier la traduction des avertissements du sol même lorsque le plan est détaché du dialogue.
+
+**Reconnaître son équipage.** La [fiche de pause](../web/src/gate-cue.js) associe le portrait du garage au modèle et à la peinture de la course. Quand la hauteur disponible dépasse 540 px, le nom de l’équipage et celui du bolide apparaissent aussi à côté de la miniature. Les lecteurs d’écran disposent de ces indications à toutes les tailles, avec le numéro du joueur. Le [test du Duel express](../web/scripts/qualify-sprint.mjs) distingue les deux Bricabrac de Malia et Pampy en Framboise et en Menthe jusque dans les pixels des vignettes.
+
+**Voir qui mène.** Sur le plan de pause en solo, une porte pouvait recouvrir entièrement la peinture du premier rival. La [mini-carte](../web/src/minimap.js) décale maintenant la couronne en cas de conflit et la relie à la position du bolide par un trait. Le calcul se fait à l’ouverture de la pause. Le [test](../web/scripts/test-minimap.mjs) place le leader sur les trois portes, le damier puis la flèche du joueur pour chacun des six circuits et des trois spéciales.
+
+### Le fantôme du contre-la-montre
+
+Dans le garage Web, un [petit fantôme bleu](../web/src/ghost-marker.js) accompagne **Fantôme du record**. Pour un défi reçu, le même dessin figure à côté du pilote et du circuit. Un cartouche garde le temps et son unité sur une ligne. Le défi affiche son propre fantôme même si le record personnel est masqué. Retirer le défi rend la main au réglage du joueur.
+
+En vue pilote, le fantôme suit la trajectoire enregistrée sur la mini-carte. Il s’efface près de la flèche du joueur, en l’absence de position et à l’arrivée. Les numéros des portes et le damier restent lisibles. La description accessible précise l’origine du fantôme sans répéter l’annonce de la porte. Le déplacement réutilise le fond du plan et les positions déjà calculées par le moteur.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) enregistre et rejoue un chrono sur chacun des six circuits. Dans Chromium, les contrôles vérifient les [portes et le damier](../web/scripts/qualify-race-effects.mjs) et le [défi reçu](../web/scripts/qualify-sharing.mjs) avec le record personnel masqué.
+
+### Suivre son bolide sur le plan
+
+Dans le garage Web, agrandir le circuit, choisir **Mini-carte**, puis lancer **Aperçu**. En solo, le bolide choisi suit les miettes jusqu’à la porte entourée de vert. Un liseré sombre détache cet anneau du décor. À chaque changement de tronçon, une coche remplace le numéro de la porte franchie, comme sur la mini-carte en course. Les numéros reviennent à la fin de l’aperçu. La lecture fait un tour, ou s’arrête à la première porte en Sprint et en Duel express. Un zoom met le trajet en pause. **Reprendre** revient au plan entier. Changer de carte arrête la lecture et conserve le départ choisi. Si l’aperçu démarre dès la sélection d’une coupe, la fermeture différée du menu précédent laisse le nouvel aperçu en marche.
+
+En duel, les deux voitures roulent côte à côte. Un point cyan derrière J1 et deux points jaunes derrière J2 permettent de distinguer les places, même avec la même peinture. Le bouton annonce les deux équipages et leurs peintures. La carrosserie de J1 et la carrosserie de série de J2 reprennent la configuration de la grille. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie deux Bricabrac avec Malia et Pampy, l’une framboise et l’autre menthe, même sans les illustrations. Les deux voitures partagent une image de 192 × 192 pixels et un seul mouvement, dans le budget de la miniature solo de 224 × 168 pixels.
+
+Avec **Réduire les animations** dans le jeu ou dans le système, chaque appui montre le tronçon suivant à l’arrêt. Le lecteur d’écran annonce la porte ou l’arrivée. **Retour** retire les miettes, les coches et le bolide.
+
+Si une affiche manque, le plan la remplace. En feuilletant les circuits, le focus passe alors du bouton **Mini-carte** au bouton de lecture et revient sur **Mini-carte** quand l’affiche suivante apparaît. Le [test du garage](../web/scripts/qualify-mode-menu.mjs) vérifie les deux sens au clavier et à la manette simulée, ainsi que la position de chaque coche sur Étoile polaire.
+
+Le [parcours](../web/src/map-tour.js) utilise les tronçons de la mini-carte de course et la projection du [plan](../web/src/route-preview.js). Les [tests](../web/scripts/test-minimap.mjs) vérifient les 37 tronçons des neuf boucles et du sprint court. Aucun moteur de course ne démarre pour cet aperçu. Seule la transformation de la miniature change à chaque image.
+
 ## Du choix de la coupe à la grille
 
+Dans **Modes de jeu → Coupes**, les trois vignettes de la Coupe des flocons portent chacune un écusson bleu avec le tracé de la spéciale. Il reprend la ligne de la mini-carte pour distinguer les courses dans les mêmes décors que la Coupe en promenade. Si une image manque, le plan complet remplace la photo et son écusson.
+
 Les sept modes du [garage Web](../web/index.html) partagent les mêmes reflets et contours. Le trophée étoilé ouvre « Coupes ». Une fois le choix validé, la maison dorée, la feuille verte ou le flocon bleu reste sur le bouton du garage. Les trois étapes sont numérotées dans le menu et sur les vignettes du garage. Les deux étapes suivantes restent en couleur. La flèche marque le départ et la coche indique une spéciale déjà terminée.
+
+**Reconnaître chaque manche.** Dans le garage, toucher une vignette numérotée ouvre directement la mini-carte de la manche. On peut suivre les portes avec son bolide et feuilleter les autres plans. À la fermeture, le focus revient à la vignette qui a ouvert l’aperçu. La loupe ouvre toujours l’affiche. Le [test des neuf plans](../web/scripts/qualify-collection.mjs) vérifie chaque tracé, la première manche et les choix de circuit mémorisés.
 
 Le [menu des coupes](../web/src/mode-menu.js) tire les images et les noms du catalogue de course, y compris quand celui-ci arrive après l’ouverture du menu. Le lecteur d’écran reçoit l’ordre des trois courses en français ou en anglais. Sur les écrans courts, le son et le départ partagent une ligne au-dessus du barème de la Coupe des flocons. Une reprise disponible, un défi ou un avertissement de profil conserve sa place avant le départ.
 
@@ -1809,6 +1899,30 @@ Au podium Web, le trophée du garage accompagne le numéro de manche. Le bouton 
 À la finale, le bandeau doré montre qui remporte la coupe. Le bandeau bleu reste celui de la dernière course. Si le même équipage gagne les deux, la carte du circuit remplace son deuxième portrait. Le [test des Flocons](../web/scripts/test-season.mjs) rejoue notamment la graine 2 avec Lola. Papi finit premier sur Étoile polaire et Lola gagne la coupe avec dix points contre neuf.
 
 Le [test de reprise](../web/scripts/qualify-grand-prix.mjs) ouvre Étoile polaire avec Rita puis essaie une grille remplacée dans un autre onglet et une grille dont le score est incohérent. Le garage vérifie la version du profil et la validité de la grille auprès du moteur avant de toucher au pilote. La reprise valide retrouve Lola dans la chambre et retire le lien de la spéciale. La Coupe des flocons reste une épreuve en une session.
+
+Quand l’équipage a changé de peinture ou de carrosserie, le bandeau de victoire associe son portrait du garage à son bolide de course. En duel, le numéro et les points de couleur distinguent les deux places, même avec deux équipages identiques. La [vignette](../web/src/studio.js) de 192 × 144 pixels est dessinée une fois à l’arrivée, sans nouvelle scène 3D. En solo, un bolide de série conserve son illustration d’origine.
+
+Le [test du duel](../web/scripts/qualify-duel.mjs) compare la peinture et le numéro du vainqueur avec la première ligne du podium et vérifie que le bolide laisse le visage visible. Le [test de la Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) suit Lola en Framboise du square au jardin de Noël. Quand elle gagne aussi la coupe, son équipage apparaît une seule fois dans le bandeau doré.
+
+### Retrouver son bolide au classement
+
+Sur le Web, chaque ligne du podium associe le rang, le bolide et le temps officiel. La [miniature](../web/src/studio.js) reprend le modèle et la peinture de la course. Le [classement](../web/src/ui.js) retrouve le bolide par son identifiant de course, même si les deux joueurs ont choisi Malia et Pampy. Le turquoise à un point de J1 et le jaune à deux points de J2 restent visibles au classement général, même quand les points de la coupe changent l’ordre des joueurs.
+
+À 560 × 320, les temps passent sous les noms. Quand la largeur du classement descend sous 17 em, les miniatures s’effacent pour laisser la place au texte agrandi. Les lecteurs d’écran disposent du nom du bolide et de la peinture choisie dans la description de la ligne. Les quatre dessins fixes de 96 × 72 pixels utilisent le tracé du garage sans charger de modèle ni ajouter de rendu 3D.
+
+Le [test en duel](../web/scripts/qualify-duel.mjs) vérifie les peintures Framboise et Menthe dans les pixels et les descriptions en anglais, les deux repères sur les deux classements et les quatre chronos à 560 × 320 puis à 200 %. Le [test en solo](../web/scripts/qualify-browser.mjs) vérifie les quatre miniatures sans badge de joueur et les médailles officielles.
+
+### Retrouver ses trois tours au contre-la-montre
+
+Sur le Web, le [chrono d’arrivée](../web/src/race-finish.js) affiche et annonce les centièmes à partir des millisecondes officielles. Avec Malia au jardin de Noël, le dernier passage à 66 200 ms donne 1:06.20. Convertir d’abord 32 050 ms en secondes pouvait aussi faire afficher 0:32.04 au classement. À l’arrivée, l’[écart au fantôme](../web/src/trial-gap.js) compare les deux temps arrondis séparément à la milliseconde, comme le moteur le fait pour les secteurs. Les enregistrements et le classement restent inchangés.
+
+La [fiche](../web/src/trial-results.js) montre le bolide de la course, le total et chaque tour au millième. Le texte « Meilleur tour » accompagne la couleur et reprend le choix du moteur, y compris le premier des deux tours à 21,900 s en cas d’égalité. Le [test de course](../web/scripts/qualify-time-trial.mjs) utilise la démonstration, vérifie les durées lues en français et en anglais, puis parcourt la fiche agrandie à 200 % à la manette simulée. Depuis `web`, lancer `node scripts/qualify-time-trial.mjs http://127.0.0.1:8080/ chrome` puis la même commande avec `webkit` sur la version construite et servie localement.
+
+### Distinguer les chronos du top 10
+
+Le [classement Web](../web/src/trial-results.js) reprend les portraits du garage à côté des pseudonymes. Quand la largeur disponible passe sous 16,5 em, le portrait s’efface pour laisser les noms et le temps lisibles. Le serveur classe les courses à la milliseconde. Dès qu’une ligne a besoin de cette précision, les dix temps s’affichent et se lisent au millième. L’ordre reçu reste intact, y compris lors d’une égalité exacte.
+
+Le [test du garage](../web/scripts/qualify-collection.mjs) simule un classement avec les huit pilotes, 32 050 ms, 32 051 ms et deux temps de 32 059 ms. Il vérifie les portraits, les temps et les libellés accessibles, puis rouvre le même classement avec le réseau coupé. Les scores de production restent hors de cet essai.
 
 ### Empreintes dans le sable, la terre et la neige
 
@@ -1843,7 +1957,9 @@ node web/scripts/qualify-resilience.mjs 'http://localhost:8080/?renderer=webgl2'
 
 Au podium Web, « Revoir le duel » permet de retrouver le dernier virage de chaque joueur. Les deux boutons montrent les équipages et les temps officiels. Le numéro relié au bolide suivi complète les [couleurs de la course](../web/src/duel-colours.js), cyan pour J1 et jaune pour J2. Le curseur et le plan annoncent le joueur et son pilote. En mouvement réduit, changer de joueur affiche directement sa dernière image.
 
-Le [ralenti](../web/src/last-corner.js) partage les poses entre les deux extraits. À chaque arrivée ou abandon, il garde les 4,5 dernières secondes de ce joueur, dans la limite de 95 poses par extrait. Un seul plan est affiché à la fois. Le [test du garage](../web/scripts/test-last-corner.mjs) inverse les places de Malia et Lola avec plus de cinq secondes d’écart, puis vérifie deux Lola au coude-à-coude dans la cuisine. Le [test du podium](../web/scripts/qualify-duel.mjs) change de pilote au clavier et au toucher avec les animations réduites.
+À la première ouverture, chaque bouton associe le portrait du garage à la miniature peinte de la grille. Même avec deux pilotes identiques, on retrouve sa peinture et le repère du podium, un point pour J1 ou deux pour J2. Le lecteur d’écran dispose aussi du nom du bolide et de sa peinture. Les deux miniatures de 128 × 96 pixels sont réutilisées à chaque changement de joueur et à la réouverture. Les deux extraits partagent un seul canevas de lecture de 700 × 352 pixels.
+
+Le [ralenti](../web/src/last-corner.js) partage les poses entre les deux extraits. À chaque arrivée ou abandon, il garde les 4,5 dernières secondes de ce joueur, dans la limite de 95 poses par extrait. Un seul plan est affiché à la fois. Le [test du garage](../web/scripts/test-last-corner.mjs) inverse les places de Malia et Lola avec plus de cinq secondes d’écart, puis vérifie deux Lola au coude-à-coude dans la cuisine. Le [test du podium](../web/scripts/qualify-duel.mjs) change de pilote au clavier et au toucher avec les animations réduites. Il contrôle les peintures Framboise et Menthe sur le podium et dans le ralenti, ainsi que les deux chronos sur une ligne à 320 pixels de large avec le texte à 200 %.
 
 En **Duel express**, la première porte termine chaque manche. Les deux tableaux de bord affichent un damier sous son numéro. Une alerte d’adhérence reste prioritaire à cet endroit. La pause et les [annonces vocales](../web/src/gate-cue.js) précisent « Arrivée à la porte 1 ». La revanche, le changement de côté et la somme des deux chronos restent inchangés.
 
@@ -1862,7 +1978,27 @@ Les [huit bolides vus de dessus](../web/src/replay-cars.js) reprennent les forme
 
 À l’ouverture du ralenti, le lecteur prépare une planche de 96 × 72 pixels par voiture, partagée entre les deux points de vue. Il ne charge aucun modèle supplémentaire. Chaque image reprend une vignette par voiture visible. Le [fond du plan](../web/src/finish-art.js) est peint une fois par cadrage. Chaque spéciale garde le motif de son décor et les coordonnées de son propre parcours.
 
+Pendant la lecture automatique, les miniatures se déplacent entre deux relevés selon le temps réellement écoulé. Leur cap suit le plus petit angle, y compris au passage de ±π. Le trait de couleur et le pointillé se rejoignent sous le bolide. Le numéro du duel garde ses distances avec les montants et le rival sur le segment parcouru. Une chute coupe le trait et suspend l’interpolation du bolide concerné.
+
+Le lecteur vise au plus 30 dessins par seconde, saute les images en retard et montre toujours la dernière position enregistrée. La pause conserve l’instant intermédiaire. Le curseur, le temps et sa lecture en français ou en anglais avancent par relevé. Avec la réduction des animations, l’extrait reste manuel. Le nombre de poses enregistrées et le rendu pendant la course restent inchangés.
+
 Le focus rejoint le pilote suivi ou le curseur en solo. Depuis le lecteur, Échap et le bouton B de la manette ramènent au titre de l’extrait. Le classement reste ouvert. Les essais [duel](../web/scripts/qualify-duel.mjs) et [solo](../web/scripts/qualify-resilience.mjs) vérifient ce retour. Le [contrôle des instruments](../web/scripts/qualify-input.mjs) vérifie aussi le damier du Duel express dans les palettes système claire et sombre en contraste forcé, avec priorité aux alertes d’adhérence.
+
+## Du garage à la ligne de départ
+
+La grille Web associe le portrait de chaque équipage à une miniature peinte de son bolide. Le nom de la voiture et sa teinte personnalisée suivent le pilote dans le texte visible et dans l’annonce de départ. Le dessin réutilise celui du [ralenti](../web/src/replay-cars.js) pendant la préparation, sans charger un autre modèle 3D.
+
+Dans le [Duel express](../web/scripts/qualify-sprint.mjs), les deux classements conservent ce repère quand les joueurs échangent leurs places sur la piste. Le test choisit deux fois Malia et Pampy, vérifie la peinture Framboise pour J1 et Menthe pour J2 sur la grille et après les deux manches, puis lance la revanche. À 560 × 320, les temps cumulés, les deux chronos et la légende tiennent au-dessus des boutons.
+
+Un point sur fond cyan signale J1 et deux points sur fond jaune signalent J2, même après l’échange des places. Au clavier, le classement reçoit le focus pour permettre le défilement. Quand la place manque, chaque nom occupe sa propre ligne et le détail des manches passe sous le total. Comme sur Apple, le [calcul des temps](../web/src/race-finish.js) arrondit le cumul une seule fois en millisecondes et en déduit la part de la seconde manche. Le test contrôle les deux formats à 200 % de taille de texte (560 × 320 et 320 × 650) et vérifie que les deux temps affichés s’additionnent au millième près.
+
+## Peintures du garage et de l’atelier Web
+
+En duel, le liseré cyan ou jaune et le titre du nuancier indiquent qui repeint son bolide. La teinte suit le profil même si les deux joueurs ont choisi Malia et Pampy. La pastille du bouton 3D et sa description reprennent la peinture personnalisée. La finition « Série » rétablit la couleur du constructeur.
+
+Les boutons de l’atelier réutilisent les [huit miniatures du ralenti](../web/src/replay-cars.js). Si la vue 3D échoue, le nuancier montre la miniature dans la couleur choisie sans charger de deuxième modèle. En mode de contraste élevé, les noms des peintures remplacent les pastilles du nuancier.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) coupe le chargement des modèles pour vérifier le rendu des teintes Framboise et Menthe, inverse les profils, rétablit la finition de série au clavier et vérifie les modes invité et solo. Chromium vérifie aussi les couleurs système claires et sombres.
 
 ## Repères de course et d’arrivée sur le Web
 
@@ -1908,9 +2044,125 @@ Dans Pelle Position et Seau express, la roue encore sur le sable projette les gr
 
 Le [rendu](../web/src/race-effects.js) tient aussi compte des pentes de la planche et de la racine de Miettes en sous-bois et du Grand détour. Comme pour les rampes de la chambre, il calcule la hauteur de départ et la montée éventuelle au lancement du copeau. Le test compare le bas des particules aux triangles des décors à 60 et 120 Hz, en qualité normale et allégée. Les textures, le nombre maximal de particules et les règles de conduite restent inchangés.
 
+Sur les deux parcours en forêt, le test reproduit aussi une réception à cheval sur chacun des flancs de la racine, dans les deux sens et les deux qualités de rendu. La roue sur la terre projette les feuilles au ras du sol pendant que celle sur le bois lance ses copeaux depuis la pente.
+
 ## Deux équipages dans le garage Web
 
 Quand deux joueurs s’inscrivent, une étiquette cyan désigne le pilote J1 et une jaune le pilote J2. Les deux boutons 3D portent aussi le nom de leur place. En Duel express, la règle commune de vitesse et d’adhérence remplace uniquement les notes. Les portraits conservent le nom du bolide et celui de Pampy pour Malia. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) choisit deux fois Malia, passe de l’anglais au français et vérifie le retour des notes en coupe.
+
+## Départ au turbo et braquage en saut sur le Web
+
+Le jet des buses peut apparaître dès le premier intervalle d’émission avec turbo, même sous 80 cm/s. Ce seuil reste celui des projections des pneus en roulage. Le [test de contact](../web/scripts/test-contact.mjs) distingue le jet seul du jet accompagné de grains dans les deux qualités, et contrôle la cadence entre deux émissions.
+
+Quand un bolide quitte le sol, les roues avant se redressent progressivement et les regards de l’équipage reviennent dans l’axe, comme dans `VehicleMotion.swift`. Les pneus continuent de tourner. Le suivi du cap reste actif, pour que la rotation en vol ne provoque pas un coup de volant à la réception. Le [test des mouvements](../web/scripts/test-vehicle-motion.mjs) vérifie le saut en virage, le passage de ±π, les poses de Malia et Pampy, la compression et la reprise du braquage à 30, 60 et 120 Hz.
+
+## Feux stop et mouvements entre deux images Web
+
+Le moteur met à jour la conduite à 120 Hz et la démonstration à 60 Hz. Sur un écran plus rapide, deux images peuvent donc montrer le même instant. Les feux stop des concurrents gardent alors leur état, les roues et la suspension leur pose. Au prochain changement de vitesse, le calcul utilise le temps de course écoulé. Le frein du joueur reste immédiat et les bolides continuent de rouler après l’arrêt du chronomètre à l’arrivée.
+
+Le [test des feux](../web/scripts/test-car-lights.mjs) compare les matériaux et les mouvements des concurrents pendant vingt secondes dans la cuisine à 120, 144 et 240 Hz simulés, puis la démonstration à 60 et 120 Hz. Il couvre les huit modèles et le changement de phase. Ces fréquences sont des entrées de test. La cadence sur appareil reste à mesurer.
+
+## Jets de turbo des adversaires sur le Web
+
+En vue pilote, le jet bleu à l’arrière du bolide qui précède signale son accélération au turbo. En vue aérienne, les adversaires partagent les 60 particules des joueurs, ou 20 en qualité allégée. Les roues et les buses des joueurs passent en premier. Les rivaux occupent seulement les places libres sans décaler les émissions des roues, même en duel ou au passage en qualité allégée. Les bolides hors champ écartés par le rendu, en chute, en secours ou hors course cessent d’émettre.
+
+Changer de caméra efface les anciennes trajectoires pour garder le pare-brise dégagé. La réduction des animations coupe les jets dans les deux vues. Le [test de contact](../web/scripts/test-contact.mjs) vérifie la position de la buse en pente, le passage entre les vues, la priorité des projections de neige quand la réserve est pleine et le rebond d’un grain de sable à côté d’un jet dans Seau express. Le [test du duel](../web/scripts/test-duel-markers.mjs) compare les positions des particules des deux joueurs avec et sans adversaires au turbo.
+
+## Stabilité des gouttes au milieu du peloton Web
+
+Toutes les particules de contact partagent une géométrie. Sur la confiture, un seul adversaire au turbo pouvait faire passer le total de 24 à 25 puis à 24 particules. Les gouttes du joueur devenaient anguleuses pendant une image. Quand les effets des joueurs tiennent dans les 24 places à 20 triangles, les jets adverses les plus anciens disparaissent en premier. Le lot reste limité à 480 triangles. Les grandes gerbes des joueurs et le profil allégé conservent leur forme à 8 triangles.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare la position de chaque particule du joueur sur le café, la confiture et l’huile, seul puis avec un et cinq rivaux au turbo. Il vérifie aussi la forme des gouttes et l’âge des jets conservés après plusieurs tours de la réserve.
+
+## Les neuf manches dans le choix des coupes Web
+
+Après « Modes de jeu » puis « Coupes », chaque vignette numérotée porte le nom de la manche. On peut ainsi distinguer les trois spéciales des trois circuits en promenade au toucher, sans survol. Les noms viennent du catalogue, dans l’ordre des courses. Quand le texte agrandi manque de place, les noms passent à côté des images. La description accessible du bouton annonce déjà les trois noms et leur ordre.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les légendes françaises et anglaises, les plans de repli, les tracés des spéciales et la séparation entre le texte et les images. Le [test de chargement](../web/scripts/qualify-garage-loading.mjs) ouvre le choix avant que le catalogue soit disponible et vérifie les neuf légendes et le maintien du focus à son arrivée.
+
+## Les projections entre deux pas du moteur Web
+
+Pour doser les projections, chaque essieu conserve l’accélération de la dernière mise à jour de la course. Si deux images représentent le même instant, la force du jet reste stable pendant que les particules déjà lancées poursuivent leur vol. Un changement de caméra efface la mesure. Les pneus, les feux et les suspensions utilisent ainsi le même temps de course.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue le départ de Malia dans la cuisine. À 0,4 seconde de course, la troisième miette montait environ 7 % plus haut à 240 Hz simulés qu’à 120 Hz. Le test compare la hauteur de son arc à 120, 144 et 240 Hz, puis compte les grains lors d’un dérapage à accélération constante jusqu’à 360 Hz simulés. Ces essais ne mesurent pas la fréquence d’un écran physique.
+
+## Voir la route en rattrapant le fantôme Web
+
+En contre-la-montre, le fantôme du record ou du défi s’estompe à proximité du bolide. Les seuils de masquage restent à 12 unités en vue haute et 53 en cockpit. Sur les 40 unités suivantes, l’opacité passe progressivement de 0 à 64 % avec une pente nulle aux deux extrémités. À mi-distance, elle vaut 32 %. La distance seule commande le fondu, y compris lors d’un changement de caméra en pause. Les deux passes partagent toujours la même géométrie.
+
+Depuis `web`, `node scripts/test-ghost-art.mjs` vérifie les modèles de base et Studio, les deux niveaux de détail, le rapprochement et l’éloignement dans les deux vues, le masquage et la réactivation. Pour le contrôle visuel, rattraper son propre temps sur la table du petit déjeuner et vérifier que le fantôme se confond progressivement avec la route, puis reprend sa teinte en s’éloignant.
+
+## Retrouver le fantôme sur le plan de pause Web
+
+Lorsqu’un fantôme passe sur une porte, son visage pouvait disparaître sous le numéro. Sur le plan de pause du contre-la-montre, le fantôme du record ou du défi se décale maintenant si un autre repère occupe sa place. Un trait le relie alors à sa position, même quand les deux bolides se superposent. En course, la mini-carte garde la priorité au joueur et aux numéros pour éviter les déplacements brusques.
+
+Le [test de la mini-carte](../web/scripts/test-minimap.mjs) vérifie les trois portes, l’arrivée et la position du joueur sur chacun des six circuits, avec un record personnel puis un défi reçu. Le [parcours de partage](../web/scripts/qualify-sharing.mjs) contrôle aussi les pixels du fantôme sur le plan de pause.
+
+## Le fantôme sous les feuilles et la neige du Web
+
+En contre-la-montre sur **Miettes en sous-bois** et **Mon beau dérapage**, la caméra aérienne peut projeter une feuille ou un flocon sur le bolide du record. Le décor utilise la place libre du second joueur pour réduire les particules devant la silhouette. La surface dégagée suit l’opacité du fantôme. Si on le désactive, les particules retrouvent leur taille sans attendre la reprise de la course.
+
+Le [test des décors](../web/scripts/test-track-culling.mjs) vérifie la projection à deux hauteurs, le fondu, les deux niveaux de détail et la désactivation en pause. Les trajectoires du vent et de la neige, les deux places du duel et les budgets de dessin restent identiques.
+
+## Reprendre la course avec un pare-brise dégagé sur le Web
+
+Après une pause, le temps de la première image vaut zéro. Le changement de caméra conservait alors le dégagement de la vue précédente pendant une image. Les feuilles et les flocons restent à leur position de pause, mais leur taille dépend immédiatement de la nouvelle caméra. Au retour en vue aérienne, la zone dégagée suit à nouveau les bolides. Le mode de réduction des mouvements garde la météo coupée.
+
+Le [test de visibilité](../web/scripts/test-track-culling.mjs) place la caméra à 30 cm d’une particule et vérifie dans les deux profils sa disparition au pare-brise, l’absence de nouvel envoi si la vue reste fixe et le retour exact du champ aérien. Sur deux reprises locales avec Baron, Chromium WebGL 2 logiciel en profil allégé donne avant et après 67 appels et 90 736 triangles en forêt, 105 appels et 171 541 triangles au jardin. Les deux images aériennes restent identiques au pixel près. Ces relevés portent sur deux poses fixes.
+
+## Empreintes et écrans rapides sur le Web
+
+Dans le sable, la terre et la neige, les [empreintes](../web/src/tire-prints.js) vieillissent au rythme des positions de l’essieu. Quand un écran rapide affiche plusieurs fois la même position, le dessin et l’opacité restent fixes. Les grains déjà en vol continuent leur course. Un retard d’affichage supérieur à 150 ms interrompt le tracé et une baisse de qualité limite immédiatement le nombre de marques à 24 au lieu de 48.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets et l’opacité à chaque instant de course à 120, 144 et 240 Hz simulés, puis en démonstration à 60 et 120 Hz. Sur un relevé local de 16 secondes avec Malia au square à 240 Hz, 1 118 images répétaient une position avec des traces visibles. Le tampon de couleur demandait 1 048 mises à jour pendant ces répétitions et n’en demande plus aucune. Ce relevé mesure les demandes d’envoi de Three.js, sans chronométrage du GPU.
+
+## Lire une porte sous le bolide en pause sur le Web
+
+Sur le [plan de pause](../web/src/minimap.js), la flèche du pilote pouvait masquer le numéro, la coche ou le damier. En cas de chevauchement, un trait sous les badges relie le bolide à sa flèche décalée, qui conserve son cap. Le losange de l’autre joueur, la couronne et le fantôme tiennent compte de cette nouvelle place. La mini-carte en mouvement garde sa position directe. Le duel réutilise les deux mêmes canevas.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) place le pilote sur les trois portes et la ligne des six circuits et des trois spéciales, puis les deux pilotes sur une même porte. Le [contrôle Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels des badges à ceux du parcours dégagé et vérifie la concordance des deux cartes loin des portes.
+
+## Choisir un parcours avec le texte agrandi sur le Web
+
+Le garage gardait des libellés de 12 ou 13 pixels sur téléphone même avec le texte à 200 %. Les [choix de parcours](../web/src/studio.css) suivent maintenant la taille de texte du navigateur. Quand trois colonnes deviennent trop étroites, le garage place chaque nom entre sa vignette et son numéro de manche. En paysage étroit, le mode dispose de sa propre ligne pour éviter de couper « Championnat ». La liste peut nécessiter un défilement vertical.
+
+Les flèches haut et bas suivent la colonne. Gauche et droite permettent toujours de revenir de la première spéciale à la dernière et inversement. Le [test du garage](../web/scripts/qualify-mode-menu.mjs) vérifie à 200 % les noms, les numéros de manche, le retour du focus après rotation, la sélection conservée et l’accès au départ. En local sous Chromium et WebKit, les contrôles de taille en français et en anglais donnent au moins 24 pixels à 200 % sur les quatorze formats simulés de 320 × 480 à 1 440 × 900, dont 540 × 320 en paysage.
+
+## Atteindre le dernier circuit en duel sur le Web
+
+À 200 % en paysage, le haut du panneau des parcours restait fixe même quand les six lignes dépassaient la hauteur de l’écran. À 568 × 320 en duel, la touche Fin plaçait alors le focus sur le dernier circuit hors champ. Le [garage](../web/src/ui.js) garde désormais le panneau fixe seulement quand il tient entre les deux marges de six pixels. Sinon, la page défile avec le choix en cours. Le pilote peut parcourir les circuits sans changer sa sélection.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie en duel le dernier bouton et son contour de focus après la touche Fin. En local, le parcours du menu passe dans Chromium et WebKit. Sur huit formats simulés en français dans Chromium, à 100 et 200 % avec et sans les réglages ouverts, les douze cas de choix hors écran ou de contour rogné disparaissent.
+
+## Miettes sur le bord de la tartine et des règles sur le Web
+
+La table et le pain utilisent les mêmes couleurs de miettes. À l’approche du pain ou d’une règle, le bolide se soulève avant le passage de l’essieu arrière. Les [projections](../web/src/race-effects.js) partent désormais du niveau de chaque pneu quand le moteur indique la table ou la tartine. Sans cette information, les anciens moteurs gardent la hauteur du châssis. La trajectoire du bolide, la caméra et les jets de turbo restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) couvre une réception à cheval sur la croûte dans les deux sens et les approches de Lola à 60 et 120 Hz simulés. Dans une course locale avec la graine 42 à 120 Hz en qualité normale, 14 des 682 miettes émises sur la table partaient plus de 0,02 unité trop haut. Après correction, toutes partent au ras de la table avec la garde prévue de 0,026 unité. Le maximum de particules visibles reste de 16 dans ce relevé et de 8 en qualité allégée.
+
+## Roues sur les rampes et après la ligne d’arrivée sur le Web
+
+Dans **Dodo Rodéo**, les roues arrière sont encore sur la pente quand l’avant du bolide atteint le lit. Les [copeaux](../web/src/race-effects.js) partent de cette pente et les fibres du matelas restent à sa hauteur quand le nez plonge dans la descente. Le passage sous la rampe conserve sa garde. Le [test de contact](../web/scripts/test-contact.mjs) compare les départs de particules aux deux reliefs du modèle 3D pendant une course de Lola à 60 et 120 Hz simulés, en qualité normale et légère. Il couvre aussi les anciens moteurs sans information par roue.
+
+Après la ligne, le chrono de course se fige. Le [mouvement des bolides](../web/src/vehicle-motion.js) suit alors le temps de décélération fourni par le moteur. Les roues, le freinage et les suspensions restent synchronisés quand plusieurs images affichent la même position. Le [test des feux et des poses](../web/scripts/test-car-lights.mjs) compare les adversaires en démo à 60, 120 et 240 Hz simulés jusqu’au podium. Les limites de particules, les temps de course et la physique restent inchangés.
+
+## Lire le nom de la coupe en remontant la liste
+
+Sur un écran très court avec le texte à 200 %, la carte d’une coupe peut dépasser la hauteur du menu. En remontant depuis **Coupe des flocons**, on voyait les trois manches de **Coupe en promenade** sans toujours voir le nom de la coupe. Le [sélecteur](../web/src/mode-menu.js) aligne le haut des cartes trop grandes avec la liste. Pour les autres, il conserve le défilement minimal.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie que le nom complet de la coupe qui reçoit le focus est visible à 320 × 320, au clavier puis avec une manette simulée. La liste reste défilable pour consulter chaque manche.
+
+## Empreintes après la ligne sur le Web
+
+Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la première image de décélération. Les [empreintes](../web/src/tire-prints.js) déjà au sol continuent désormais de pâlir dans la neige, la terre et le sable. Pendant la décélération, aucune nouvelle empreinte ne se forme. La pause conserve les empreintes, le podium les efface. Le budget reste de 48 empreintes en qualité normale et 24 en qualité légère, à partager entre les deux joueurs en duel.
+
+Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
+
+## Volant du cockpit sur les écrans rapides du Web
+
+À 144 ou 240 Hz, le navigateur peut dessiner plusieurs fois la même position. Entre deux pas du moteur, le volant se redressait et la caméra poursuivait son mouvement. Le [pont Web](../web/Bridge/RaceBridge.swift) avance désormais le cockpit du temps simulé par le moteur. Après la ligne, il inclut le temps de décélération. Le cadrage du duel et la conduite restent inchangés.
+
+Le [test du cockpit](../web/scripts/test-race-camera.mjs) compare les positions, le cap, le volant, le compteur, le champ de vision et la direction du regard dans **Dodo Rodéo** à 120, 144 et 240 Hz. En démonstration, la référence est à 60 Hz. Dans **Mon beau dérapage**, le test vérifie aussi que le volant revient après la ligne au pas suivant, sans bouger pendant une pause.
 
 ## Reproduire les exports
 

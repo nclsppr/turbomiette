@@ -17,7 +17,8 @@ try {
     ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
   });
-  const page=await browser.newPage({viewport:{width:320,height:240}});
+  const page=await browser.newPage({viewport:{width:320,height:240},reducedMotion:'no-preference'});
+  await page.exposeFunction('reduceMotion',on=>page.emulateMedia({reducedMotion:on?'reduce':'no-preference'}));
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/showroom.html*',route=>route.fulfill({
@@ -37,9 +38,35 @@ try {
       const {textures,geometries,renderTargets,uniformBuffers,programs,total}=renderer.info.memory;
       return {textures,geometries,renderTargets,uniformBuffers,programs,total};
     };
+    // Read the two actual pivots at submission, including redraws from
+    // a change of system preference with no turn or resize.
+    const {preferences}=await import('/src/race-settings.js');
+    const render=renderer.render.bind(renderer);
+    let current,frames=0;
+    renderer.render=(scene,camera)=>{
+      const head=scene.getObjectByName('Driver head');
+      const dog=scene.getObjectByName('Pampy golden retriever passenger');
+      if(head && dog) {
+        current=[head.quaternion.toArray(),dog.quaternion.toArray()];
+        frames++;
+      }
+      return render(scene,camera);
+    };
+    async function motion(on) {
+      const query=matchMedia('(prefers-reduced-motion: reduce)');
+      if(query.matches===on) throw Error('Unexpected motion preference');
+      const changed=new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error('No motion change event')),10000);
+        query.addEventListener('change',()=>{clearTimeout(timeout);resolve();},{once:true});
+      });
+      await window.reduceMotion(on);
+      await changed;
+      await new Promise(requestAnimationFrame);
+    }
     const samples=[];
     try {
       for(let i=0;i<3;i++) {
+        preferences.calm=i===1;
         const selection=new AbortController();
         const draw=await view.showroom('malia','classic',selection.signal);
         function redraw(angle,width,near) {
@@ -53,18 +80,41 @@ try {
         const open=snapshot();
         // Reframing the same crew needs one frame per change, no extra
         // geometry or render targets. Repeat the observer notification.
+        const rest=current;
         const zoomed=[true,true,false,false].map(near=>redraw(0,360,near));
-        const reframed=snapshot();
+        const full=current;
+        redraw(45,360,true);
+        const turned=current, start=frames;
+        await motion(true);
+        const still=current, changes=frames-start;
+        redraw(90,360,true);
+        const reduced=current;
+        redraw(45,360,true);
+        await motion(false);
+        const resumed=current, reframed=snapshot();
+        // Change preferences again after closing the portrait.
         selection.abort();
-        await new Promise(requestAnimationFrame);
-        samples.push({open,closed:snapshot(),rendered,zoomed,reframed});
+        const end=frames;
+        await motion(true);
+        await motion(false);
+        samples.push({open,closed:snapshot(),rendered,zoomed,reframed,
+          rest,full,turned,still,changes,reduced,resumed,late:frames-end,calm:preferences.calm});
       }
       return samples;
     } finally { view.dispose(); }
   });
   assert.deepEqual(errors,[]);
   console.table(samples.map(sample=>sample.closed));
-  for(const {open,closed,rendered,zoomed,reframed} of samples) {
+  for(const {open,closed,rendered,zoomed,reframed,rest,full,turned,still,changes,reduced,resumed,late,calm} of samples) {
+    assert.equal(rest.length,2);
+    for(const [i,head] of rest.entries()) {
+      if(calm) assert.deepEqual(turned[i],head);
+      else assert.notDeepEqual(turned[i],head);
+    }
+    assert.equal(changes,calm?0:1,'System motion change should only redraw an active portrait');
+    assert.deepEqual(resumed,turned);
+    for(const pose of [full,still,reduced]) assert.deepEqual(pose,rest);
+    assert.equal(late,0,'Do not draw after closing the garage');
     assert.deepEqual(rendered,[true,false,true,false,true,true,false],'Only redraw a new pose or drawing-buffer size');
     assert.deepEqual(zoomed,[true,false,true,false],'Render zoom changes just once');
     assert.deepEqual(reframed,open,'Reframing should reuse the same graphics resources');

@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
-import {alignVehicle} from '../src/vehicle-motion.js';
+import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
 import {bedroomRampHeight,makeTireContact,placeTireContact} from '../src/tire-contact.js';
 import {makeTirePrints} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
@@ -20,6 +20,33 @@ const css=registerHooks({load(url,ctx,next) {
 const {raceEffects}=await import('../src/race-effects.js');
 css.deregister();
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
+
+// At the same simulation tick the third crumb should follow the same
+// arc, even when the screen presents a pose twice. Undo its first frame
+// of flight to compare launch heights rather than render intervals.
+function thirdCrumb(hz) {
+  engine.start({track:'breakfast',driver:'malia',seed:42});
+  const world=new Scene(), frame=raceEffects(world,engine.step(0),false);
+  const trail=world.getObjectByName('Tire debris'), clock={}, dt=1/hz;
+  for(let i=0;i<6*hz;i++) {
+    const race=engine.step(dt,{},1.6,false,false);
+    frame(race,{},dt,640,false,false,false,undefined,vehicleStep(clock,race,dt));
+    if(trail.count<3)continue;
+    const u=dt/(.34*(1+.12*Math.sin(3*2.399963)));
+    return {time:race.roundTime,speed:race.racers[0].speed,
+      rise:(trail.geometry.attributes.poseOrigin.getY(2)-.026)/(4*u*(1-u))};
+  }
+  assert.fail('no third crumb at '+hz+' Hz');
+}
+const launch=thirdCrumb(120);
+assert(launch.rise>.08 && launch.rise<.09);
+for(const hz of [144,240]) {
+  const sample=thirdCrumb(hz);
+  assert.equal(sample.time,launch.time);
+  assert.equal(sample.speed,launch.speed);
+  assert(Math.abs(sample.rise-launch.rise)<1e-6,hz+' Hz rise '+sample.rise+' vs '+launch.rise);
+}
+
 {
   const one=makeTireContact(), two=makeTireContact(one);
   const map=one.material.alphaMap;
@@ -258,7 +285,13 @@ for (const hz of [60,120]) {
     step(crossing,{},dt,640,false,false,light);
     const parked={...crossing,racers:[{...crossing.racers[0],speed:0,boosting:false}]};
     for (let i=1;i<48;i++) step(parked,{},dt,640,false,false,light);
-    assert.equal(trail.count,1);
+    // At this crossing a rival can boost alongside the single grain.
+    const jets=crossing.racers.slice(1).filter(r=>r.boosting && !r.finished && !r.falling && !r.eliminated);
+    assert.equal(trail.count,1+jets.length);
+    for(let j=0;j<jets.length;j++) {
+      const jet=new Color().fromBufferAttribute(trail.geometry.attributes.color,j+1);
+      assert.equal(jet.getHex(),0x71f8ff);
+    }
     const y=trail.geometry.attributes.poseOrigin.getY(0);
     assert.ok(Math.abs(y-.012)<1e-6,'grain bounced at '+y+' on the sand, '+hz+' Hz, low='+light);
   }
@@ -272,6 +305,70 @@ const draw=(dt=1/60,reduced=false,low=false)=>update(state,{},dt,640,false,reduc
 const dust=scene.getObjectByName('Tire debris');
 const tone=i=>new Color().fromBufferAttribute(dust.geometry.attributes.color,i).getHex();
 const originAt=(mesh,i)=>new Vector3().fromBufferAttribute(mesh.geometry.attributes.poseOrigin,i);
+
+// With a constant drift, the measured acceleration tips the spray over
+// the two-grain threshold. The last two launches can fall on repeat poses.
+for(const hz of [120,144,240,360]) {
+  const driver={...p,heading:0,drift:.4,boosting:false,jumpHeight:0,
+    rearLeftSurface:'toast',rearRightSurface:'toast'};
+  const race={...state,track:'breakfast',racers:[driver]}, clock={}, world=new Scene();
+  const step=raceEffects(world,race,false), trail=world.getObjectByName('Tire debris');
+  const bursts=[];
+  for(let n=0;n<=Math.floor(.17*hz);n++) {
+    race.roundTime=Math.floor(n*120/hz)/120;
+    driver.speed=180+300*race.roundTime;
+    const before=trail.count;
+    step(race,{},1/hz,640,false,false,false,undefined,vehicleStep(clock,race,1/hz));
+    if(trail.count!==before)bursts.push(trail.count-before);
+  }
+  assert.deepEqual(bursts,[1,2,2,2,2],hz+' Hz spray on a steady drift');
+  step(race,{},1/hz,640,true,false,false,undefined,0);
+  step(race,{},1/hz,640,false,false,false,undefined,0);
+  assert.equal(trail.count,1,'returning to the axle clears its previous acceleration');
+}
+
+// The player and the rival can drive the same model. The pilot must
+// only see the other exhaust and must never inherit the hidden axle.
+for (const low of [false,true]) {
+  const world=new Scene();
+  const driver={...p,x:0,y:0,heading:0,jumpHeight:0,boosting:true,speed:180};
+  const rival={...driver,id:'other',playerIndex:null,x:210,height:.6,chassisLift:.027,
+    chassisBank:.12,heading:.4,pitch:-.2,jumpHeight:.5};
+  const cars=new Map([[rival.id,{pose:{visible:true}}]]);
+  const race={...state,racers:[driver,rival]};
+  const step=raceEffects(world,race,low,cars);
+  const trail=world.getObjectByName('Tire debris');
+  const tick=(pilot,reduced=false,dt=.01)=>step(race,{},dt,640,pilot,reduced,low);
+  tick(false);
+  assert.equal(trail.count,3,'player grain and two exhausts');
+  tick(true);
+  assert.equal(trail.count,1,'only the other car emits in the cockpit');
+  const nozzle=new Vector3(-.32-.67*.01,.09,-.08)
+    .applyEuler(new Euler(rival.chassisBank,rival.heading,rival.pitch,'YZX'));
+  nozzle.add(new Vector3(2.1,.627+.022*4*(.01/.22)*(1-.01/.22),0));
+  assert(nozzle.distanceTo(originAt(trail,0))<1e-6);
+  tick(true);
+  assert.equal(trail.count,1,'keep the regular cadence');
+  tick(true,true);
+  assert(!trail.visible && trail.count===0);
+  for (const key of ['falling','finished','eliminated','rescueLift']) {
+    rival[key]=1;
+    tick(true,false,.08);
+    assert.equal(trail.count,0,key);
+    rival[key]=0;
+  }
+  cars.get(rival.id).pose.visible=false;
+  tick(true,false,.08);
+  assert.equal(trail.count,0);
+  cars.get(rival.id).pose.visible=true;
+  rival.jumpHeight=0;
+  rival.boosting=false;
+  tick(true,false,.08);
+  assert.equal(trail.count,0,'no debris or touchdown from a rival');
+  tick(false,false,.08);
+  assert.equal(trail.count,2,'ordinary player contact on returning to overview');
+}
+
 // Reconstruct the four columns read by the vertex shader, including the
 // fixed affine row. Tests below inspect orientation, stretch and volume.
 function debrisPose(mesh,i,matrix) {
@@ -438,7 +535,12 @@ console.log('Both rear tires in duel, split landings, overhangs, legacy debris, 
 
 // Straddle each raised surface on landing. One wheel is over the original
 // floor and the other must emit above the edge, irrespective of heading.
-for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicorn-bedroom','cloth',14.1,13.8]]) {
+for (const [track,material,x,north] of [
+  ['breakfast','ruler',12.4,2.16],
+  // Centre the axle on the long edge of the rotated slice.
+  ['breakfast','toast',17.2-.4*Math.sin(1.07),2.48+.4*Math.cos(1.07)],
+  ['unicorn-bedroom','cloth',14.1,13.8]
+]) {
   for (const light of [false,true]) for (const direction of [1,-1]) {
     const world=new Scene();
     const racer={...p,x:100*(x+direction*.18),y:100*north,height:0,heading:direction>0?0:Math.PI,
@@ -455,12 +557,61 @@ for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicor
     for (let i=0;i<trail.count;i++) {
       const height=poseOrigin.getY(i);
       if (-poseOrigin.getZ(i)<north) {
-        assert(height>.05 && height<.066,material+' launch above the raised edge');
+        if (material==='toast') assert(Math.abs(height-.136)<1e-6,'crumb on the raised crust');
+        else assert(height>.05 && height<.066,material+' launch above the raised edge');
         raised++;
       } else assert(Math.abs(height-.026)<1e-6,'other tire keeps its original height');
     }
     assert.equal(raised,trail.count/2);
   }
+}
+
+// A cached engine only knows the centre material. Keep the smoothed
+// chassis height instead of inferring a rear tire from the crumb colour.
+for (const surface of ['table','toast']) {
+  const world=new Scene();
+  const racer={...p,surface,height:0,chassisLift:.06,pitch:0,bank:0,speed:200,drift:0,
+    boosting:false,jumpHeight:0,rearLeftSurface:undefined,rearRightSurface:undefined};
+  const sample={...state,track:'breakfast',racers:[racer]};
+  raceEffects(world,sample,false)(sample,{},1e-7,640,false,false,false);
+  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-.086)<1e-6);
+}
+
+// A cached engine reporting only the centre surface cannot locate the
+// axle on either side of the crest. Preserve the original launch pose.
+for (const [surface,x,north] of [['wood',3.2,13.04],['cloth',8.76,15.2]]) {
+  const world=new Scene();
+  const racer={...p,surface,x:(x+.18)*100,y:north*100,height:4.03,heading:0,pitch:0,bank:0,
+    speed:200,drift:0,boosting:false,jumpHeight:0,rearLeftSurface:undefined,rearRightSurface:undefined};
+  const sample={...state,track:'unicorn-bedroom',racers:[racer]};
+  raceEffects(world,sample,false)(sample,{},1e-7,640,false,false,false);
+  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-4.056)<1e-6);
+}
+
+// The left or right tire can return to the soil while the other one is
+// halfway up the root. The centre of the chassis still rests on the wood.
+for (const low of [false,true]) for (const side of [-1,1]) for (const direction of [-1,1]) {
+  const x=15.52+direction*.18, north=17.44+side*1.44;
+  const leftOnSoil=direction===side;
+  const world=new Scene(), racer={...p,x:x*100,y:north*100,height:(x-14.64)*.28/1.76,
+    heading:direction===1 ? 0 : Math.PI,pitch:direction*Math.atan(.28/1.76),
+    speed:0,drift:0,bank:0,boosting:false,jumpHeight:.1,surface:'wood',
+    rearLeftSurface:leftOnSoil?'earth':'wood',rearRightSurface:leftOnSoil?'wood':'earth'};
+  const sample={...state,track:'forest-picnic',racers:[racer]}, frame=raceEffects(world,sample,low);
+  frame(sample,{},1/60,640,false,false,low);
+  racer.jumpHeight=0;
+  frame(sample,{},1e-7,640,false,false,low);
+  const trail=world.getObjectByName('Tire debris');
+  assert.equal(trail.count,low?2:4);
+  let leaves=0;
+  for (let i=0;i<trail.count;i++) {
+    const grain=originAt(trail,i);
+    if (Math.abs(-grain.z-17.44)>1.52) {
+      assert(Math.abs(grain.y-.026)<1e-6,'leaf at '+grain.y+' must start on the soil');
+      leaves++;
+    } else assert(Math.abs(grain.y-.166)<.002,'chip must stay on the elevated root');
+  }
+  assert.equal(leaves,trail.count/2);
 }
 
 // Compare the entire flight against the decoded decks and both rug layers.
@@ -515,15 +666,51 @@ for (const [track,probes,inks,stage] of [
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
     let checked=0, takeoffs=0, previous;
+    const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
+      if (ramps.length && approaches.size<2) {
+        // Isolate the first grain as Lola's nose leaves the bed or reaches
+        // it. The rear axle is still on the previous surface in both cases.
+        const car=race.racers[0], material=car.rearLeftSurface;
+        const uphill=car.height===4 && material==='wood';
+        const downhill=car.height>3 && car.height<4 && material==='cloth';
+        if ((uphill || downhill) && car.rearRightSurface===material && car.speed>=160 &&
+            car.jumpHeight===0 && !approaches.has(material)) {
+          const probe=new Scene();
+          raceEffects(probe,race,light)(race,{},1e-7,640,false,false,light);
+          const debris=probe.getObjectByName('Tire debris');
+          assert(debris.count>0);
+          const pos=originAt(debris,0);
+          const deck=uphill ? bedroomRampHeight(pos.x,-pos.z,pos.y) : 4;
+          assert(deck>3 && Math.abs(pos.y-deck-.026)<1e-6,material+' floated above '+deck+' at '+pos.y);
+          ray.ray.origin.set(pos.x,deck+.06,pos.z);
+          const [hit]=ray.intersectObject(glb.scene,true);
+          assert(hit && Math.abs(hit.point.y-deck)<.005,material+' launch plane '+deck+' vs mesh '+hit?.point.y);
+          approaches.add(material);
+        }
+      }
       if (track==='breakfast') {
         // Lola leaves the crust while the jump is still climbing. The
         // floor under her shadow drops by .11, but neither the body nor
         // the cockpit may follow that step or sink before the apex.
         const car=race.racers[0], body=car.height+car.chassisLift;
+        // At the front edge the body rises before the rear tires.
+        // Isolate the first emission on each approach, before the arc.
+        if (body>.02 && car.speed>=160 && car.jumpHeight===0 &&
+            car.rearLeftSurface==='table' && car.rearRightSurface==='table') {
+          const approach=car.chassisLift>0 ? 'crust' : car.height>.1 ? 'toast' : 'ruler';
+          if (!approaches.has(approach)) {
+            const probe=new Scene();
+            raceEffects(probe,race,light)(race,{},1e-7,640,false,false,light);
+            const debris=probe.getObjectByName('Tire debris');
+            assert(debris.count>0);
+            assert(Math.abs(originAt(debris,0).y-.026)<1e-6,'table crumb lifted by '+approach);
+            approaches.add(approach);
+          }
+        }
         if(previous && car.jumpHeight>previous.jumpHeight && car.height<previous.height) {
           const contact=makeTireContact();
           placeTireContact(contact,car,track);
@@ -559,8 +746,12 @@ for (const [track,probes,inks,stage] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
-    if(track==='breakfast')assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
+    if(track==='breakfast') {
+      assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
+      assert.deepEqual(approaches,new Set(['ruler','crust','toast']));
+    }
   }
 }
 console.log('Split axles, ruler, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
@@ -809,6 +1000,26 @@ function treadCenter(mesh,stamp) {
       opacity(1.59+.1*5.5/20.5,(2+.75)/4)
     ],'age new prints from their exact contact time and old prints by the whole step');
   }
+  // When the quality drops between two simulation samples, trim both
+  // wheels immediately, without ageing the retained marks.
+  {
+    const {state,step,read}=fixture();
+    for(let i=0;i<20;i++) {
+      state.racers[0].x+=25;
+      step(state,.04,false,false);
+    }
+    const full=read();
+    assert.equal(full.length,48);
+    step(state,1/240,false,true,0);
+    assert.equal(read().length,24);
+    assert.deepEqual(read().slice(0,8),full.slice(0,8));
+    assert.deepEqual(read().slice(12,20),full.slice(24,32));
+    const before=read().map(v=>v[0]);
+    state.racers[0].x+=60;
+    step(state,.151,false,true,.15);
+    assert.deepEqual(read().map(v=>v[0]),before,
+      'a long display frame breaks contact even if the physics interval rounds down');
+  }
   // Fill both trails, then let only the left wheel lose contact. Existing
   // marks must age just like the right track, even on resuming the trail.
   {
@@ -864,6 +1075,28 @@ function treadCenter(mesh,stamp) {
     step(state,.1,false,false);
     assert.deepEqual(read(),[],'no connection after hiding');
   }
+  // A duel can already be coasting while a player is still moving
+  // without an individual finish flag. Age both trails in place.
+  for (const low of [false,true]) {
+    const {state,step,read}=fixture(true,['malia','gigi']);
+    for(const racer of state.racers)racer.x+=35;
+    step(state,.05,false,low);
+    const stamps=read();
+    assert.equal(stamps.length,4);
+    state.phase='finishing';
+    state.paused=true;
+    step(state,2,false,low);
+    assert.deepEqual(read(),stamps,'pause keeps the last marks at the line');
+    state.paused=false;
+    for(const racer of state.racers)racer.x+=35;
+    step(state,.1,false,low);
+    const faded=read();
+    assert.deepEqual(faded.map(v=>v.slice(0,2)),stamps.map(v=>v.slice(0,2)));
+    assert(faded.every((v,i)=>v[2]<stamps[i][2]));
+    state.phase='roundOver';
+    step(state,0,false,low);
+    assert.deepEqual(read(),[],'clear the trail before the next grid');
+  }
   for(const gap of [{jumpHeight:.1},{falling:true},{rescueLift:.15},{eliminated:true},{finished:true},
                      {rearLeftSurface:null,rearRightSurface:'ice'},{rearLeftSurface:undefined,rearRightSurface:undefined}]) {
     const {state,step,read}=fixture();
@@ -900,6 +1133,66 @@ function treadCenter(mesh,stamp) {
     assert.equal(makeTirePrints(scene,{track}),null);
     assert.equal(scene.children.length,0);
   }
+}
+
+// Compare the actual uploads at the same race tick, including duplicate
+// poses on fast screens. The stamp must not age between physics samples.
+function printFrames(track,hz,demo,reference) {
+  engine.start({track,mode:'championship',driver:'malia',seed:42});
+  const scene=new Scene(), frame=raceEffects(scene,engine.step(0),false);
+  const mesh=scene.getObjectByName('Tire prints'), clock={}, samples=[];
+  const {treadNear,treadStyle}=mesh.geometry.attributes, corners=treadNear.data;
+  const dt=1/hz;
+  let repeated=0;
+  for(let i=0;i<7*hz;i++) {
+    const race=engine.step(dt,{},1.6,false,demo);
+    const step=vehicleStep(clock,race,dt);
+    const position=corners.version, color=treadStyle.version;
+    frame(race,{},dt,640,false,false,false,undefined,step);
+    if(race.phase!=='racing')continue;
+    const tick=Math.round(race.roundTime*(demo?60:120));
+    if(!reference) {
+      samples[tick]=[corners.array.slice(0,8*mesh.count),treadStyle.array.slice(0,4*mesh.count)];
+      continue;
+    }
+    if(step===0 && mesh.visible) {
+      repeated++;
+      assert.equal(corners.version,position,'no movement between samples');
+      assert.equal(treadStyle.version,color,'no fade between samples');
+    }
+    const [vertices,style]=reference[tick];
+    assert.deepEqual(corners.array.subarray(0,8*mesh.count),vertices);
+    assert.deepEqual(treadStyle.array.subarray(0,4*mesh.count),style);
+  }
+  if(reference)assert(repeated>0,track+' repeats visible marks at '+hz+' Hz');
+  return samples;
+}
+for(const track of ['sandbox-square','forest-picnic','christmas-garden']) {
+  const frames=printFrames(track,120,false);
+  for(const hz of [144,240])printFrames(track,hz,false,frames);
+  printFrames(track,120,true,printFrames(track,60,true));
+}
+
+// Cross the line with fresh snow, sand and earth prints. The clock
+// advances in finishing even though the race time is already frozen.
+for(const route of [{track:'christmas-garden'},{mode:'special',specialStageID:'seau-express'},
+                    {mode:'special',specialStageID:'grand-detour'}]) {
+  engine.start({...route,driver:'baron',seed:2});
+  const scene=new Scene(), frame=raceEffects(scene,engine.step(0),false);
+  const mesh=scene.getObjectByName('Tire prints'), clock={};
+  let previous=0, coast=0;
+  for(let i=0;i<120*60;i++) {
+    const race=engine.step(1/60,{},1.6,false,true);
+    frame(race,{},1/60,640,false,false,false,undefined,vehicleStep(clock,race,1/60));
+    if(race.phase==='finishing') {
+      if(!coast)assert(previous>0 && mesh.count>0,race.track+' erased its prints at the finish');
+      assert(mesh.count<=previous,'new marks after the line');
+      if(++coast===121)break;
+    }
+    previous=mesh.count;
+  }
+  assert.equal(coast,121);
+  assert(!mesh.visible && mesh.count===0,'prints expire during the coast');
 }
 
 // Run the actual rear-wheel probes on all six outdoor layouts. Only the
@@ -1044,6 +1337,43 @@ for(const [track,liquid] of [['breakfast',true],['garage-workshop',true],['chris
   racer.rearLeftSurface=racer.rearRightSurface='toast';
   tick(.1);tick(0);
   assert.equal(geometry.drawRange.count,24);
+}
+
+// In a liquid drift one extra jet used to switch every droplet from
+// 20 to 8 triangles for a single frame, even with just one rival.
+for(const surface of ['jam','coffee','oil']) {
+  const driver={...p,x:0,y:0,speed:220,heading:0,jumpHeight:0,boosting:true,drift:.8,
+    rearLeftSurface:surface,rearRightSurface:surface};
+  const others=Array.from({length:5},(_,i)=>({...driver,id:'rival'+i,playerIndex:null}));
+  function sample(rivals) {
+    const world=new Scene(), race={...state,track:surface==='oil'?'garage-workshop':'breakfast',
+      racers:[driver,...others.slice(0,rivals)]};
+    const step=raceEffects(world,race,false), trail=world.getObjectByName('Tire debris');
+    return tick=>{
+      step(race,{},.04,640,false,false,false);
+      const {drawRange}=trail.geometry;
+      assert.equal(drawRange.count,60,surface+' with '+rivals+' rivals on tick '+tick);
+      assert(trail.count*drawRange.count<=480*3);
+      const player=[], jets=[];
+      for(let i=0;i<trail.count;i++) {
+        const pos=originAt(trail,i);
+        if(pos.x<1)player.push(pos);
+        else jets.push(Math.round(pos.x));
+      }
+      return {player,jets:jets.sort((a,b)=>b-a)};
+    };
+  }
+  for(const rivals of [1,5]) {
+    const solo=sample(0), pack=sample(rivals);
+    for(let tick=2;tick<=34;tick++) {
+      // A metre per tick identifies the launch of each rival jet.
+      for(const car of others)car.x=tick*100;
+      const {player}=solo(tick), result=pack(tick);
+      assert.deepEqual(result.player,player);
+      const kept=Math.min(24-player.length,Math.min(5,tick-1)*rivals);
+      assert.deepEqual(result.jets,Array.from({length:kept},(_,i)=>tick-Math.floor(i/rivals)));
+    }
+  }
 }
 
 // A liquid's long axis follows its flight, independent of later turns,
@@ -1213,6 +1543,25 @@ for(const heading of [-2.7,.4]) for(const hz of [60,120]) {
   }
 }
 
+// Turbo can engage at the start, before the tires lift any debris.
+for(const low of [false,true]) for(const [speed,boosting,count] of [
+  [40,false,0],[40,true,1],[79,true,1],[80,true,2]
+]) {
+  const world=new Scene();
+  const racer={...p,speed,boosting,drift:0,heading:0,pitch:0,bank:0,jumpHeight:0};
+  const sample={...state,racers:[racer]};
+  const step=raceEffects(world,sample,low);
+  const trail=world.getObjectByName('Tire debris');
+  step(sample,{},.01,640,false,false,low);
+  assert.equal(trail.count,count,`speed ${speed}, boosting ${boosting}, low ${low}`);
+  if(boosting) {
+    const jet=originAt(trail,count-1);
+    assert(Math.abs(jet.x-(racer.x/100-.32-.67*.01))<1e-6);
+  }
+  step(sample,{},.01,640,false,false,low);
+  assert.equal(trail.count,count,'no extra jet between ticks');
+}
+
 // No wheel contact in mid-air. Neither nozzle can inherit a stale pose
 // from the last grounded wheel or the previous turbo emission.
 {
@@ -1307,6 +1656,32 @@ for(const drift of [0,.8]) {
   assert.deepEqual(economy(true),expected.slice(0,20),'keep the newest live particles across fallback');
   for(let i=0;i<14;i++)economy(true);
   assert.deepEqual(economy(false),[],'discarded particles never return');
+}
+
+// Fill every slot with fresh snow before a rival hits the turbo.
+for(const low of [false,true]) {
+  const world=new Scene();
+  const driver={...p,x:0,y:0,heading:0,speed:0,boosting:false,drift:0,
+    rearLeftSurface:'snow',rearRightSurface:'snow'};
+  const rival={...driver,id:'other',playerIndex:null,x:270};
+  const race={...state,racers:[driver,rival]}, step=raceEffects(world,race,low);
+  const trail=world.getObjectByName('Tire debris');
+  const tick=dt=>step(race,{},dt,640,false,false,low);
+  for(let i=0;i<(low?10:15);i++) {
+    driver.jumpHeight=.3;
+    tick(.0001);
+    driver.jumpHeight=0;
+    tick(.0001);
+  }
+  assert.equal(trail.count,low?20:60);
+  rival.boosting=true;
+  tick(.08);
+  assert.equal(trail.count,low?20:60);
+  for(let i=0;i<trail.count;i++)assert(originAt(trail,i).x<1,'preserve the player’s snow');
+  tick(.5);
+  tick(.08);
+  assert.equal(trail.count,1);
+  assert(originAt(trail,0).x>2,'resume the rival jet once space is available');
 }
 
 // A burst on landing writes both sides of the axle. Label each burst by

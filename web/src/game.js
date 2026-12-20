@@ -50,11 +50,18 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   function ghostKey() {
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
+  // Replays can be enabled by a shared challenge independently of the
+  // garage checkbox. Project the same state for the live and frozen HUD.
+  function raceSnapshot() {
+    return {...state, input, reduced:motion.matches || preferences.calm, backend:view.backend,
+      cameraMode:view.cameraMode, cockpitUnavailable:view.cockpitUnavailable, ghostEnabled:view.ghostEnabled,
+      demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime};
+  }
   function notify() {
-    displayedCamera = view.cameraMode;
-    displayedFallback = view.cockpitUnavailable;
-    onState({ ...state, input, reduced: motion.matches || preferences.calm, backend: view.backend, cameraMode: displayedCamera,
-      cockpitUnavailable: displayedFallback, demo, guest:!!options.guest, friendChallenge:!!options.friendGhost, rankedTicket, legacyTime });
+    const snapshot = raceSnapshot();
+    displayedCamera = snapshot.cameraMode;
+    displayedFallback = snapshot.cockpitUnavailable;
+    onState(snapshot);
   }
   async function finishRecord(token) {
     if (!demo && state.mode === 'timeTrial') {
@@ -159,7 +166,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   document.addEventListener('visibilitychange', visibility);
   return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, showroom: view.showroom, start, nextRound, stop, setPaused,
     // The regular HUD can trail the frozen frame by up to one 75 ms update.
-    get pausedRace() { return paused && running ? state : null; },
+    get pausedRace() { return paused && running ? raceSnapshot() : null; },
     flipCamera: view.flipCamera,
     setInput(value) { input = { ...emptyInput(), ...value }; },
     setSound(value) { audio.setEnabled(value); if (value && running && !paused) void audio.setTrack(state.track); },

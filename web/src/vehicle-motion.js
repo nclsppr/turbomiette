@@ -83,6 +83,20 @@ export function alignVehicle(car, racer) {
   orient(car.pose, racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll);
 }
 
+// Physics runs at 120 Hz (demo samples at 60 Hz). On faster displays
+// several frames can share one pose. Once the race clock stops, the
+// finishing clock starts at zero and tracks the same physics steps.
+export function vehicleStep(scene, state, dt) {
+  const previous = scene.motionTime;
+  let now;
+  if (state.phase === 'racing') now = state.roundTime;
+  else if (state.phase === 'finishing' && Number.isFinite(state.phaseTime)) {
+    now = state.roundTime + state.phaseTime;
+  }
+  scene.motionTime = now;
+  return dt > 0 && now >= previous ? now - previous : dt;
+}
+
 // All cars in a frame share the same elapsed time. Cache only its response
 // factors, never a car's motion. A pause or a frame-rate change replaces them.
 let lastStep, steeringBlend, compressionDecay, tiltBlend, rollBlend;
@@ -111,7 +125,9 @@ export function updateVehicleMotion(car, racer, dt, reduced) {
     // already. Wrap only when crossing the seam or returning after a gap.
     const arc = Math.abs(delta) <= Math.PI ? delta : Math.atan2(Math.sin(delta), Math.cos(delta));
     const rate = elapsed > 0 ? arc / elapsed : 0;
-    const steer = Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
+    // Like VehicleMotion.swift, unwind the front axle while the car can
+    // still change heading in flight. Keep sampling heading for touchdown.
+    const steer = airborne ? 0 : Math.atan2(.31 * rate, Math.max(.45, racer.speed / 100));
     car.steering += (MathUtils.clamp(steer, -.48, .48) - car.steering) * steeringBlend;
     if (elapsed > 0) {
       if (car.airborne && !airborne) car.compression = -suspensionTravel;

@@ -157,6 +157,10 @@ try {
   assert.ok(await page.getByRole('heading',{name:'Résultat de la manche',exact:true}).isVisible());
   const rows=await podium.locator('li').allTextContents();
   assert.equal(rows.length,4); assert(rows.some(row=>row.startsWith('Lola Pop') && !row.includes('Abandon')));
+  assert.equal(await podium.locator('.podium-seat').count(),0);
+  assert.equal(await podium.locator('.podium-car[aria-hidden="true"]').count(),4);
+  assert.ok(await podium.locator('.podium-car').evaluateAll(cars=>
+    cars.every(car=>car.width===96 && car.height===72)));
   const medals = await page.locator('.race-podium li').evaluateAll(async items => Promise.all(items.map(async item => {
     const image = item.querySelector('img');
     if (!image) return null;

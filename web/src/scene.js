@@ -4,7 +4,7 @@ import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius } from './vehicle-motion.js';
+import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleStep } from './vehicle-motion.js';
 import { carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -394,8 +394,8 @@ export async function makeRaceRenderer(canvas) {
     const livery = primary.paint ? {...kit,paint:primary.paint} : kit;
     current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
-      scenery:sceneryMotion(track,state.track,lightProfile),
-      effects:raceEffects(scene,state,lightProfile),course,
+      scenery:sceneryMotion(track,state.track,lightProfile,ghost),
+      effects:raceEffects(scene,state,lightProfile,cars),course,
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
@@ -456,6 +456,7 @@ export async function makeRaceRenderer(canvas) {
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       carView.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
     }
+    const step = vehicleStep(current, state, dt);
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
@@ -473,15 +474,15 @@ export async function makeRaceRenderer(canvas) {
       }
       alignVehicle(car, racer);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
-      car.lights(racer,controls,state.phase === 'racing',dt,car.lastSpeed);
-      updateVehicleMotion(car, racer, dt, reduced);
+      car.lights(racer,controls,state.phase === 'racing',step,car.lastSpeed);
+      updateVehicleMotion(car, racer, step, reduced);
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
     current.surround?.(c,overview);
     current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,current.cullCars ? clip : null);
     current.course(state,driverView);
-    current.effects(state,input,dt,height,driverView,reduced,quality.light,overview);
+    current.effects(state,input,dt,height,driverView,reduced,quality.light,overview,step);
     if (state.phase === 'roundOver' && current.nextTrack) {
       current.prefetch = prefetchTrack(current.nextTrack);
       current.nextTrack = null;
@@ -499,7 +500,7 @@ export async function makeRaceRenderer(canvas) {
   }
   function showroom(driver,kit,signal,paint) {
     return prepareShowroom(driver,kit,signal,{
-      renderer, loader, light:quality.light, disposeTree, paint,
+      renderer, loader, light:quality.light, disposeTree, paint, calm:preferences.calm,
       environment:()=>studioEnvironment(renderer,lighting.breakfast)
     });
   }
@@ -510,6 +511,7 @@ export async function makeRaceRenderer(canvas) {
       setCamera(mode === 'cockpit' ? 'overhead' : 'cockpit');
       return mode;
     },
+    get ghostEnabled() { return withGhost; },
     get cameraMode() { return cameraMode(); },
     get cockpitUnavailable() { return !!current?.cockpitUnavailable; },
     dispose() { clear(); renderer.dispose(); } };

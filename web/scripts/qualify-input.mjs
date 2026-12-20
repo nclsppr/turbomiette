@@ -147,16 +147,28 @@ try {
   await page.getByRole('heading',{name:'En pause'}).waitFor();
   await page.locator('[data-input=boost]').evaluate(b=>b.click());
   assert.equal(await page.locator('.is-held').count(),0,'pause cancels pulses and rejects stale activations');
+  const plan=page.locator('canvas.pause-map');
+  assert.equal(await page.locator('#pause-guidance h4').textContent(),'Dodo Rodéo');
+  assert.ok(await plan.isVisible() && await page.locator('#minimap').isHidden());
+  const snapshot=await plan.evaluate(map=>map.toDataURL());
   const frozen=await page.locator('#hud-time').textContent();
   await page.waitForTimeout(650);
   assert.equal(await page.locator('#hud-time').textContent(),frozen);
+  assert.equal(await plan.evaluate(map=>map.toDataURL()),snapshot);
+  await page.setViewportSize({width:568,height:320});
+  assert.ok(await page.locator('#panel-body').evaluate(body=>{
+    const map=body.querySelector('.pause-map').getBoundingClientRect();
+    const settings=body.querySelector('.race-settings summary').getBoundingClientRect();
+    return map.width>=140 && map.bottom<=settings.top && settings.bottom<=body.getBoundingClientRect().bottom;
+  }),'guidance and settings fit above the three actions');
   // Enlarged text used to push the camera and garage actions off the right edge.
   const largeText=await page.addStyleTag({content:'html {font-size:32px}'});
   for (const size of [{width:320,height:480},{width:500,height:320}]) {
     await page.setViewportSize(size);
     assert.ok(await page.locator('#panel').evaluate(panel=>{
       const actions=panel.querySelectorAll('#panel-actions button');
-      return actions.length===3 && panel.scrollWidth<=panel.clientWidth &&
+      const body=panel.querySelector('#panel-body');
+      return body.scrollWidth<=body.clientWidth && actions.length===3 && panel.scrollWidth<=panel.clientWidth &&
         panel.querySelector('#panel-body').clientHeight>=44 && [...actions].every(button=>{
           const box=button.getBoundingClientRect();
           return parseFloat(getComputedStyle(button).fontSize)>=32 && box.height>=44 &&
@@ -194,6 +206,13 @@ try {
   }
   await page.setViewportSize(viewport);
   await page.getByRole('button',{name:'Pause',exact:true}).click();
+  assert.ok(await plan.isVisible() && await page.locator('#minimap').isVisible());
+  // The car may be stationary. The second pause still needs a painted
+  // map in both ordinary and high contrast modes.
+  await page.emulateMedia({forcedColors:'active'});
+  assert.ok(await plan.evaluate(map=>getComputedStyle(map).forcedColorAdjust==='none' &&
+    map.getContext('2d').getImageData(0,0,map.width,map.height).data.some(value=>value>0)));
+  await page.emulateMedia({forcedColors:'none'});
   await page.getByRole('button',{name:'Retour au garage'}).click();
   assert.equal(await page.locator('#pilot-name').textContent(),'Malia Doux');
   const result={version:browser.version(),url:url.href,viewport,track:'unicorn-bedroom',driver:'malia',demo:false,steerAndBrake:true,chargeAfterTouch,keyboardBoost:true,pauseFrozen:true,cockpitVisible:true};

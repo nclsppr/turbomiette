@@ -1,7 +1,8 @@
 import {publishTrial,readBoard,retryPending} from './online-records.js';
 import {trialGap} from './trial-gap.js';
-import {raceFinish} from './race-finish.js';
+import {lapTime,trialFinish} from './race-finish.js';
 import {tr} from './i18n.js';
+import {crewPortrait} from './studio.js';
 
 function element(tag,text) {
   const node=document.createElement(tag); node.textContent=text; return node;
@@ -24,26 +25,66 @@ export function boardView(track,difficulty,driverName,category) {
     const list=element('ol','');
     list.setAttribute('role','list');
     list.translate=false; // Driver names and published nicknames are identifiers.
+    // The server orders by milliseconds. Use a single precision for the
+    // whole table so close runs remain distinct and the clocks line up.
+    const precision=board.entries.some(row=>row.timeMs%10) ? 3 : 2;
     for (const [i,row] of board.entries.entries()) {
       const item=element('li','');
       const driver=driverName(row.driver);
-      const finish=raceFinish(false,row.timeMs/1000,document.documentElement.lang);
+      const finish=trialFinish(row.timeMs,document.documentElement.lang,precision);
       item.setAttribute('aria-label',[tr('Position')+' '+(i+1),row.alias,driver,finish.spoken].join(', '));
       const names=element('span',row.alias);
       names.append(element('small',driver));
-      item.append(element('b',i+1),names,element('strong',finish.time));
+      const portrait=crewPortrait(row.driver);
+      item.append(element('b',i+1));
+      if (portrait) item.append(portrait);
+      item.append(names,element('strong',finish.time));
       list.append(item);
     }
     section.append(list);
   });
   return section;
 }
+// Keep the official best lap, including ties. At full precision adjacent
+// laps can be a millisecond apart even when their hundredths are identical.
+export function trialSheet(trial,crew,finish) {
+  const sheet=element('section','');
+  sheet.className='race-podium trial-sheet';
+  sheet.tabIndex=0;
+  sheet.setAttribute('aria-label',tr('Ton chrono'));
+  const row=element('div','');
+  row.className='trial-total';
+  const driver=element('strong',tr(crew.name));
+  driver.append(element('small',[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · ')));
+  const total=element('time',finish.time);
+  total.dateTime='PT'+(Math.floor(trial.splitsMs.at(-1)/10)/100)+'S';
+  total.setAttribute('aria-label',finish.spoken);
+  row.append(crew.badge,driver,total);
+  const laps=element('dl','');
+  trial.lapsMs.forEach((ms,index)=>{
+    const lap=element('div','');
+    const name=element('dt',tr('Tour')+' '+(index+1));
+    if (index===trial.bestLapIndex) {
+      lap.className='best-lap';
+      name.append(' ',element('small',tr('Meilleur tour')));
+    }
+    const clock=lapTime(ms,document.documentElement.lang);
+    const value=element('dd',''), time=element('time',clock.time);
+    time.dateTime='PT'+(ms/1000)+'S';
+    time.setAttribute('aria-label',clock.spoken);
+    value.append(time);
+    lap.append(name,value);
+    laps.append(lap);
+  });
+  sheet.append(row,laps);
+  return sheet;
+}
+
 export function trialResultView(state,format,onBoard) {
   const section=element('section','');
+  section.className='trial-actions';
   const trial=state.trial;
   if (trial) {
-    const best=trial.bestLapIndex;
-    section.append(element('p','Meilleur tour · T'+(best+1)+' en '+format(trial.lapsMs[best]/1000,2)));
     const s=trial.sectorComparison;
     if (s) section.append(element('p','Tour '+s.lap+' · secteur '+s.sector+' · '+trialGap(s.deltaMs/1000,state.friendChallenge).summary));
     if (state.legacyTime) section.append(element('p','Anciennes règles · record local '+format(state.legacyTime,2)));

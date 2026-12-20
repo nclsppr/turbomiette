@@ -109,6 +109,7 @@ try {
   await page.keyboard.press('Escape');
   await page.selectOption('#controls-1','local');
   await page.uncheck('#duel');
+  await page.click('#tracks button[data-course=breakfast]');
   await page.click('#language');
   await page.evaluate(()=>{
     const reading=document.querySelector('#signal-reading'), lamp=document.querySelector('#signal');
@@ -142,6 +143,27 @@ try {
   assert.match(await dialog.locator('#pause-guidance strong').textContent(),/^(?:Straight ahead|Turn (?:left|right|around)|(?:Slight|Sharp) (?:left|right))$/);
   assert.match(await dialog.textContent(),/Resume/);
   assert.match(await dialog.textContent(),/Back to garage/);
+  const map=dialog.locator('canvas.pause-map');
+  assert.equal(await map.getAttribute('aria-label'),'Minimap');
+  assert.equal(await map.getAttribute('aria-description'),'Jam slows you down · Slippery coffee');
+  assert.equal(await dialog.locator('#pause-guidance h4').textContent(),'Toast on the Run');
+  const crew=dialog.locator('.pause-crew');
+  assert.equal(await crew.locator('img').count(),1);
+  assert.match(await crew.locator('span').first().innerText(),/Lola Pop/);
+  const model=await crew.locator('span span').textContent();
+  assert.ok(model && (await dialog.locator('.pause-reading').textContent()).includes(model+', Player 1'));
+  // Opening help detaches the frozen map before the language change.
+  // Reusing it on the same track must refresh even the non-live hints.
+  await dialog.getByRole('button',{name:'Back to garage'}).click();
+  await page.click('#help');
+  await page.keyboard.press('Escape');
+  await page.click('#language');
+  await page.click('#go');
+  await page.waitForSelector('#race:not([hidden],[data-loading])');
+  await page.click('#pause');
+  assert.equal(await map.getAttribute('aria-label'),'Mini-carte');
+  assert.equal(await map.getAttribute('aria-description'),'La confiture te ralentit · Café, ça glisse');
+  assert.equal(await dialog.locator('#pause-guidance h4').textContent(),'Tartines en cavale');
   await page.close();
 
   // Use a clean browser context so the first garage's cached gzip cannot

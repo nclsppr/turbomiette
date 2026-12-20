@@ -32,13 +32,16 @@ export function toolbarTarget(button,key) {
     return column[column.indexOf(button)+(key==='ArrowUp' ? -1 : 1)];
   }
   if (key==='ArrowLeft' || key==='ArrowRight') {
-    const row = items.filter(el=>el.offsetTop===button.offsetTop);
+    // A single column at large text still accepts the same left/right
+    // shortcuts as the horizontal course strip, including wrap-around.
+    const row = button.parentElement.id==='tracks' && items.every(el=>el.offsetLeft===button.offsetLeft)
+      ? items : items.filter(el=>el.offsetTop===button.offsetTop);
     const step = key==='ArrowLeft' ? -1 : 1;
     return row[(row.indexOf(button)+step+row.length)%row.length];
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
+const readingStops = '#panel-body > :is(ol,.trial-sheet,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and

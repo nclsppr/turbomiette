@@ -317,6 +317,21 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   font-weight: 750;
 }
 .podium-prize::before { content: attr(data-place); }
+/* The stamped number keeps the same footprint as the missing medal. */
+[data-medal] .podium-prize[data-place] {
+  width:min(100%,35px); aspect-ratio:1; border-radius:50%; border:2px solid currentColor;
+  font:italic 800 clamp(20px,1.3rem,26px)/1 var(--display); color:var(--ink);
+  background:linear-gradient(140deg,#fff9 25%,transparent 26% 65%,#0002 66%),var(--metal);
+  box-shadow:inset 0 0 0 2px #fff9,inset 0 0 0 3px #13193655,0 2px #13193640;
+}
+[data-medal$="-gold"] .podium-prize[data-place] {
+  --metal:#ffcf37; width:min(100%,58px); font-size:clamp(27px,1.8rem,34px);
+}
+[data-medal="silver"] .podium-prize { --metal:#becfea; }
+[data-medal="bronze"] .podium-prize { --metal:#ed995f; }
+@media (forced-colors:active) {
+  [data-medal] .podium-prize[data-place] { color:CanvasText; background:Canvas; box-shadow:none; }
+}
 .podium-prize img { display: block; width: 35px; height: 35px; object-fit: contain; }
 [data-medal$="-gold"] .podium-prize img { width: 58px; height: 58px; }
 .podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -345,7 +360,16 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   color: #10172d; background: var(--plate,#d7e3f3); border-radius: .3em;
   font-size: 20px; box-shadow: inset 0 -2px #10172d40, inset 0 1px #ffffffb0;
 }
-.timing [data-place="1"] { --plate: #ffe43b; }
+.timing [data-place="1"] { --plate: #ffe43b; position: relative; }
+/* The crown moves to the solo driver's plate without shifting the clock. */
+#race[data-phase=racing][data-duel=false] .timing [data-place="1"]::before {
+  content: ""; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 8px; background: linear-gradient(#fff5a0, var(--plate) 75%, #ec9a18);
+  clip-path: polygon(0 15%, 30% 55%, 50% 0, 70% 55%, 100% 15%, 91% 100%, 9% 100%);
+}
+@media (forced-colors: active) {
+  #race[data-phase=racing][data-duel=false] .timing [data-place="1"]::before { background: CanvasText; }
+}
 .timing [data-place="2"] { --plate: #f6faff; }
 .timing [data-place="3"] { --plate: #ffb981; }
 .boost-meter { display: grid; grid-template-columns: 22px auto 1fr 37px; width: 192px; gap: 3px; padding: 7px; border-radius: 9px; background: #10172df2; --boost-color: #ffe43b; }
@@ -545,6 +569,57 @@ dialog:has(.race-podium,.online-board) #panel-actions {
   background:var(--ink); color:var(--paper); border-radius:12px;
   padding:0 12px 3px; font-weight:800;
 }
+#panel[data-kind=pause]:has(.pause-map) { width:min(540px,calc(100vw - 28px)); }
+#panel[data-kind=pause] #panel-body:has(.pause-map) { container: pause / inline-size; }
+#pause-guidance h4 {
+  flex-basis:100%; margin:0; color:var(--cyan); font-size:1.1em; line-height:1.15; overflow-wrap:anywhere;
+}
+#pause-guidance .pause-key {
+  display:flex; gap:5px; align-items:center; flex-basis:100%; font-size:.875em; line-height:1.2;
+}
+.pause-leader::before {
+  content:""; flex:none; width:20px; height:20px;
+  clip-path:polygon(0 20%,27% 42%,50% 3%,73% 42%,100% 20%,91% 100%,9% 100%);
+  background:radial-gradient(circle at 50% 63%,var(--paint) 3px,#091443 3.5px 5px,#ffe43b 5.5px);
+  forced-color-adjust:none;
+}
+.pause-map {
+  display:block; margin:0 auto 6px; width:min(100%,208px); height:auto; border-radius:12px;
+  forced-color-adjust:none;
+  background-color:#182e64;
+  background-image:linear-gradient(#7999ff19 1px,transparent 1px),linear-gradient(90deg,#7999ff19 1px,transparent 1px);
+  background-size:16px 16px;
+  box-shadow:inset 0 0 0 1px #8592b3;
+}
+@container pause (min-width: 25em) {
+  #pause-guidance:has(> .pause-map) {
+    display:grid; grid-template-columns:minmax(0,1fr) 39%; column-gap:14px; align-items:center;
+  }
+  #pause-guidance header { grid-column:1/-1; }
+  #pause-guidance:has(> .pause-map) > div { gap:8px; }
+  .pause-map { width:100%; margin:6px 0 3px; }
+}
+@media (max-height: 540px) {
+  .pause-map { max-width:170px; margin-inline:auto; }
+}
+@media (max-height: 360px) {
+  .pause-map { max-width:140px; }
+  #pause-guidance:has(> .pause-map) > div { row-gap:3px; }
+}
+#panel[data-kind=pause]:has(.duel-plan) { width:min(600px,calc(100vw - 24px)); }
+.pause-track { font-size:.9em; color:var(--cyan); overflow-wrap:anywhere; }
+#pause-guidance.duel-plan .pause-map { margin:0 auto; width:min(100%,160px); }
+#pause-guidance.duel-plan { container:duel / inline-size; }
+@container duel (min-width:24em) {
+  #pause-guidance.duel-plan > div {
+    display:grid; grid-template-columns:minmax(0,1fr) auto clamp(100px,calc(60svh - 92px),170px);
+    gap:3px 10px; padding:4px 0; align-content:center;
+  }
+  .duel-plan .pause-progress { grid-column:1 / 3; align-self:end; }
+  .duel-plan .pause-map { grid-area:1 / 3 / 3 / 4; }
+  .duel-plan > div > :is(strong,span) { align-self:start; }
+  .duel-plan > div > span:last-of-type:not(:has(+ strong)) { grid-column:1 / 3; }
+}
 #pause-guidance header {
   display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px;
   margin-inline:-12px; padding:5px 12px; border-radius:12px 12px 0 0;
@@ -586,7 +661,17 @@ dialog:has(.race-podium,.online-board) #panel-actions {
 #pause-guidance > div + div b { background:var(--yellow); }
 #pause-guidance strong { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--yellow); }
 #pause-guidance .grip-detail { margin-left:auto; color:var(--grip-tint,#ffbf68); font-size:.9em; }
-#pause-guidance i {
+#pause-guidance .pause-crew {
+  display:flex; align-items:center; flex:1 0 100%; gap:7px; overflow-wrap:anywhere; line-height:1.15;
+}
+#pause-guidance .crew-badge { flex:none; font-size:14px; }
+#pause-guidance .pause-crew > span > span { display:block; color:#c4d7ff; font-size:.88em; font-weight:600; }
+@media (max-height:540px) {
+  #pause-guidance .pause-crew { flex:none; }
+  #pause-guidance .crew-badge { font-size:12px; }
+  #pause-guidance .pause-crew > span { display:none; }
+}
+#pause-guidance strong i {
   flex:none; width:1em; height:1em; background:currentColor;
   clip-path:polygon(50% 5%,95% 90%,50% 70%,5% 90%);
 }

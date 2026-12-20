@@ -74,13 +74,44 @@ const portraits = {
   bob:[-.049,.250], prune:[-.067,.245], baron:[-.064,.250], malia:[-.025,.245]
 };
 
+// +X is the nose of the car. In portrait view the camera stays just
+// off-axis. A positive turn of the plinth brings its +Z side into view.
+const portraitSide = .268;
+const portraitAzimuth = Math.atan(portraitSide);
+
+export function portraitPose(car) {
+  const driver = car.getObjectByName('Driver head');
+  const pampy = car.getObjectByName('Pampy golden retriever passenger');
+  const rest = driver.quaternion.clone(), dogRest = pampy?.quaternion.clone();
+  const rotation = new T.Euler(0,0,0,'YZX');
+  return (angle, active) => {
+    if (!active) {
+      driver.quaternion.copy(rest);
+      if (pampy) pampy.quaternion.copy(dogRest);
+      return;
+    }
+    // Ease back to the original pose as the camera moves behind the
+    // seats. Derive each pose from the original, even after many turns.
+    const bearing = angle + portraitAzimuth;
+    const front = (1 + Math.cos(bearing)) / 2;
+    const turn = -Math.sin(bearing) * front;
+    rotation.set(0, .34 * turn, .055 * front);
+    driver.quaternion.setFromEuler(rotation).multiply(rest);
+    if (pampy) {
+      // Tilt away from Malia, keeping the ear clear of her helmet.
+      rotation.set(-.13 * front, .22 * turn, .075 * front);
+      pampy.quaternion.setFromEuler(rotation).multiply(dogRest);
+    }
+  };
+}
+
 export function frameShowroom(camera, portrait, radians=0) {
   const focus = portraits[portrait];
   if (focus) {
     // Follow the seat, not the centre of the plinth. The van's driver
     // would otherwise leave the frame as the turntable rotates.
     const [forward,y]=focus, x=forward*Math.cos(radians), z=-forward*Math.sin(radians);
-    camera.position.set(x+1,y+.235,z+.268);
+    camera.position.set(x+1,y+.235,z+portraitSide);
     camera.lookAt(x,y,z);
   } else {
     camera.position.set(.96,.79,1.08);
@@ -101,7 +132,7 @@ export function showroomCamera() {
 // The race is stopped. Borrow its renderer, never a second GPU context.
 // Only the selected car is resident and nothing animates at rest.
 export async function prepareShowroom(driver, kit, signal,
-    {renderer, loader, light, disposeTree, environment, paint}) {
+    {renderer, loader, light, disposeTree, environment, paint, calm}) {
   const car = await loadCrew(driver, loader, signal, disposeTree);
   const scene = new T.Scene();
   scene.add(car);
@@ -131,7 +162,7 @@ export async function prepareShowroom(driver, kit, signal,
     contact.rotation.x = -Math.PI/2;
     contact.position.y = .003;
     car.add(contact);
-    scene.add(makeGaragePlinth(kit));
+    scene.add(makeGaragePlinth(kit,backdropArt.drivers[driver]));
     scene.background = backdrop(driver);
     reflections = environment();
     scene.environment = reflections.texture;
@@ -158,13 +189,20 @@ export async function prepareShowroom(driver, kit, signal,
     renderer.toneMappingExposure = .89;
     renderer.shadowMap.enabled = !light;
     signal.addEventListener('abort',release,{once:true});
-    let width, angle, enamel, portrait=false;
-    return (degrees, cssWidth, selectedColor, closeUp=false) => {
+    const pose = portraitPose(car);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let width, angle, enamel, portrait=false, posing=false;
+    motion.addEventListener('change', () => {
+      if (portrait) draw(angle, width/devicePixelRatio, enamel, true);
+    }, {signal});
+    function draw(degrees, cssWidth, selectedColor, closeUp=false) {
       if (signal.aborted) return;
       const next = Math.min(light ? 768 : 1280, Math.max(4,4*Math.round(cssWidth*devicePixelRatio/4)));
       // The initial ResizeObserver delivery often follows a synchronous
       // paint. Only a new pose or drawing-buffer size needs another frame.
-      if (next === width && degrees === angle && enamel === selectedColor && portrait === closeUp) return;
+      const active = closeUp && !calm && !motion.matches;
+      if (next === width && degrees === angle && enamel === selectedColor &&
+          portrait === closeUp && active === posing) return;
       if (paint?.editable && enamel !== selectedColor) {
         enamel = selectedColor;
         for (const part of panels) part.material.color.setHex(enamel || paint.factoryPaint);
@@ -175,10 +213,13 @@ export async function prepareShowroom(driver, kit, signal,
       }
       car.rotation.y = degrees*Math.PI/180;
       if (closeUp || portrait) frameShowroom(camera,closeUp ? driver : null,car.rotation.y);
+      if (active || posing) pose(car.rotation.y, active);
+      posing = active;
       portrait=closeUp;
       renderer.render(scene,camera);
       angle = degrees;
-    };
+    }
+    return draw;
   } catch (error) {
     release();
     throw error;

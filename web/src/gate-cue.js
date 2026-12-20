@@ -1,3 +1,4 @@
+import {ghostIcon} from './ghost-marker.js';
 import {tr} from './i18n.js';
 import {gateColour} from './gate-palette.js';
 import {startSignal} from './start-signal.js';
@@ -90,9 +91,13 @@ const grip = {
   jam:    {badge:'Ça colle', detail:'La confiture te ralentit'}
 };
 
+export function surfaceHint(surface) {
+  return Object.hasOwn(grip,surface) ? grip[surface] : null;
+}
+
 export function gripWarning(car,step) {
   if (step!=='route' || !Number.isFinite(car.jumpHeight) || car.jumpHeight>=.15) return null;
-  return Object.hasOwn(grip,car.surface) ? grip[car.surface] : null;
+  return surfaceHint(car.surface);
 }
 
 // Read the route from the driver's seat, even in overhead view. Keep this
@@ -134,7 +139,7 @@ export function pauseProgress(state,car,language) {
   return {badge,spoken,gates};
 }
 
-export function pauseGuidance(state) {
+export function pauseGuidance(state,plan,crewFor) {
   const group=document.createElement('div');
   group.id='pause-guidance';
   group.tabIndex=0;
@@ -146,6 +151,13 @@ export function pauseGuidance(state) {
   group.setAttribute('aria-labelledby',caption.id);
   caption.textContent=tr('Guidage au volant');
   header.append(caption);
+  if (plan?.seats) {
+    group.classList.add('duel-plan');
+    const track=document.createElement('span');
+    track.className='pause-track';
+    track.textContent=tr(plan.title);
+    header.append(track);
+  }
   const clock=pauseClock(state,language);
   const watch=clock ? null : finishWatch(state,language);
   if (clock || watch) {
@@ -162,11 +174,25 @@ export function pauseGuidance(state) {
   const drivers=state.racers.filter(car=>car.playerIndex!=null);
   for (const car of drivers) {
     const {player,goal,sector,direction,warning}=pauseGuide(car,drivers.length>1,language,state.mode);
-    const progress=pauseProgress(state,car);
+    // Read the saved grid, including each player's own paint after a lane swap.
+    const crew=crewFor(car);
+    const name=tr(crew.name);
+    const model=[tr(crew.vehicle),tr(crew.paint)].filter(Boolean).join(' · ');
+    const progress=pauseProgress(state,{...car,name:name+', '+model},language);
     const finish=driverFinish(state,car,language);
     const row=document.createElement('div');
     const summary=document.createElement('div');
     summary.className='pause-progress';
+    const identity=document.createElement('span');
+    identity.className='pause-crew';
+    identity.setAttribute('aria-hidden','true');
+    const label=document.createElement('span');
+    label.textContent=name;
+    const vehicle=document.createElement('span');
+    vehicle.textContent=model;
+    label.append(vehicle);
+    identity.append(crew.badge,label);
+    summary.append(identity);
     if (player) {
       const seat=document.createElement('b');
       seat.setAttribute('aria-hidden','true');
@@ -227,8 +253,26 @@ export function pauseGuidance(state) {
       turn.append(arrow,direction);
       row.append(turn);
     }
+    if (plan?.seats) {
+      row.append(plan.seats[car.playerIndex]);
+    } else if (plan) {
+      const course=document.createElement('h4');
+      course.textContent=tr(plan.title);
+      row.prepend(course);
+      if (plan.leader || plan.replay) {
+        const key=document.createElement('p');
+        key.className='pause-key';
+        if (plan.leader) {
+          key.classList.add('pause-leader');
+          key.style.setProperty('--paint',plan.leader.color);
+          key.textContent=tr('En tête')+' · '+tr(plan.leader.name);
+        } else key.append(ghostIcon(),tr(plan.replay));
+        row.append(key);
+      }
+    }
     group.append(row);
   }
+  if (plan?.map) group.append(plan.map);
   return group;
 }
 

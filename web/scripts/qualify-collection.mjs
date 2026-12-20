@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
 import {progressBook} from '../src/progress-book.js';
 import {tr} from '../src/i18n.js';
+import {routePreview} from '../src/route-preview.js';
 
 const url=new URL(process.argv[2]),output=process.argv[3];
 url.searchParams.set('quality','low');
@@ -55,7 +56,12 @@ try {
   await page.locator('#go:enabled').waitFor();
   await page.evaluate(()=>document.fonts.ready);
   async function checkCompactStart() {
-    assert.ok(await page.evaluate(()=>{
+    assert.ok(await page.evaluate(async()=>{
+      // Closing the mode picker can leave the pointer over a new track.
+      // Mid-lift Chromium can report 43.999996px for a 44px target.
+      const lifts=document.querySelector('#tracks').getAnimations({subtree:true})
+        .filter(animation=>animation.transitionProperty==='transform');
+      await Promise.allSettled(lifts.map(animation=>animation.finished));
       const box=selector=>document.querySelector(selector).getBoundingClientRect();
       const start=box('#go'), sound=box('#sound'), badge=box('#crew-1 span');
       // Include the focus outline, and measure from the top even if a
@@ -220,15 +226,15 @@ try {
     }).map(b=>b.dataset.id));
     assert.deepEqual(marked,[id]);
   }
-  async function checkMaps(ids, start = 0) {
+  async function checkMaps(ids, start = 0, cup = false) {
     const trigger = page.locator('#enlarge-circuit');
     const zoom = page.locator('.map-zoom');
-    const selected = page.locator('#tracks [aria-pressed=true]');
+    const selected = page.locator(cup ? '#tracks [aria-current=step]' : '#tracks [aria-pressed=true]');
     assert.equal(await trigger.getAttribute('aria-description'),await page.textContent('#track-name'));
     // Activate without giving the trigger focus, as some touch browsers do.
     await page.locator('#mode').focus();
     await trigger.evaluate(button=>button.click());
-    const canChoose=await selected.isEnabled();
+    const canChoose=!cup;
     const choose=page.locator('.map-choose');
     assert.equal(await choose.count(),canChoose ? 1 : 0,'Only selectable courses can change the start from the preview');
     async function checkPage(index) {
@@ -243,6 +249,45 @@ try {
       await checkPage((start+i)%ids.length);
       await page.keyboard.press('ArrowRight');
     }
+    const view=page.getByRole('button',{name:'Mini-carte',exact:true});
+    const tour=page.locator('.map-tour');
+    const car=zoom.locator('.map-car');
+    assert.ok(await tour.isHidden());
+    const layouts=[...engine.catalog.tracks,...engine.catalog.season.stages];
+    await view.press('Enter');
+    for(let i=0;i<ids.length;i++) {
+      const id=ids[(start+i)%ids.length];
+      const source=await decodedSource(zoom.locator('img'));
+      assert.equal(source,routePreview(layouts.find(c=>c.id===id)),id+' route');
+      const hints={
+        breakfast:' · La confiture te ralentit · Café, ça glisse',
+        'garage-workshop':' · Huile, ça glisse',
+        'christmas-garden':' · Glace, ça glisse','etoile-polaire':' · Glace, ça glisse'
+      };
+      assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]+(hints[id]??''));
+      assert.equal(await view.getAttribute('aria-pressed'),'true');
+      assert.equal(await car.count(),0);
+      assert.equal(await tour.getAttribute('title'),'Aperçu');
+      if (i===0) {
+        await tour.press('Enter');
+        const position=()=>car.evaluate(c=>c.style.transform);
+        const first=await position();
+        assert.equal(await tour.getAttribute('title'),'Pause');
+        await page.waitForFunction(x=>document.querySelector('.map-car').style.transform!==x,first);
+        await tour.press('Enter');
+        const parked=await position();
+        assert.equal(await tour.getAttribute('title'),'Reprendre');
+        await zoom.press('Enter');
+        assert.equal(await position(),parked);
+        await tour.press('Enter');
+        assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+        assert.equal(await tour.getAttribute('title'),'Pause');
+      }
+      assert.equal(await selected.getAttribute('data-course'),ids[start]);
+      await page.keyboard.press('ArrowRight');
+    }
+    await view.press('Enter');
+    assert.equal(await view.getAttribute('aria-pressed'),'false');
     await checkPage(start);
     await zoom.click();
     await page.keyboard.press('ArrowLeft');
@@ -253,12 +298,36 @@ try {
     assert.ok(await trigger.evaluate(button=>button===document.activeElement));
     assert.equal(await selected.getAttribute('data-course'),ids[start]);
     assert.equal(await decodedSource(poster),artwork(ids[start]));
+    if (!cup) return;
+
+    // Each fixed stop can be inspected without choosing a new start.
+    const saved=()=>page.evaluate(()=>['track','special-track'].map(k=>localStorage.getItem('turbo-ui-'+k)));
+    const before=await saved();
+    const stops=page.locator('#tracks button[aria-haspopup=dialog]:enabled');
+    assert.equal(await stops.count(),ids.length);
+    for (const [i,id] of ids.entries()) {
+      const stop=stops.nth(i);
+      await stop.click();
+      assert.equal(await decodedSource(zoom.locator('img')),routePreview(layouts.find(c=>c.id===id)));
+      assert.equal(await view.getAttribute('aria-pressed'),'true');
+      assert.equal(await choose.count(),0);
+      assert.equal(await car.count(),0);
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await decodedSource(zoom.locator('img')),routePreview(layouts.find(c=>c.id===ids[(i+1)%ids.length])));
+      await page.keyboard.press('Escape');
+      assert.ok(await stop.evaluate(b=>b===document.activeElement));
+      assert.equal(await selected.getAttribute('data-course'),ids[start]);
+      assert.equal(await decodedSource(poster),artwork(ids[start]));
+      assert.deepEqual(await saved(),before);
+    }
   }
   async function checkStageThumbnails(seasonal) {
-    for(const {trackID,id,title} of stages) {
+    const cup=['season','promenadeCup'].includes(await readMode(page));
+    for(const [index,{trackID,id,title}] of stages.entries()) {
       const classic=engine.catalog.tracks.find(track=>track.id===trackID);
       const place=await trackButton(trackID).locator('span').textContent();
-      assert.equal(await trackButton(trackID).getAttribute('aria-label'),seasonal?title:place+' · '+classic.name);
+      const name=seasonal?title:place+' · '+classic.name;
+      assert.equal(await trackButton(trackID).getAttribute('aria-label'),cup?name+' · Manche '+(index+1)+'/3 · Mini-carte':name);
       assert.equal(await decodedSource(trackButton(trackID).locator('img')),artwork(seasonal?id:trackID));
     }
   }
@@ -598,7 +667,7 @@ try {
   // Keep this independent of the live ranking and its time of update.
   await page.route('**/api/leaderboard?*',route=>{
     const {track,difficulty,rules}=Object.fromEntries(new URL(route.request().url()).searchParams);
-    const entries=Array.from({length:10},(_,i)=>({alias:'Biscuit A000'+i,driver:'malia',timeMs:35210+i*500}));
+    const entries=Array.from({length:10},(_,i)=>({alias:'Biscuit A000'+i,driver:'malia',timeMs:i===0?32050:35210+i*500}));
     return route.fulfill({json:{track,difficulty,rules:Number(rules),updatedAt:Date.now(),entries}});
   },{times:1});
   await page.locator('#online-board').focus();
@@ -611,6 +680,8 @@ try {
     return row.top>=box.top && row.bottom<=box.bottom && el.scrollWidth<=el.clientWidth;
   });
   assert.ok(await rowVisible(board.locator('li').first()) && await rowVisible(board.locator('li').last()));
+  assert.equal(await board.locator('li').first().locator('strong').textContent(),'0:32.05');
+  assert.match(await board.locator('li').first().getAttribute('aria-label'),/arrivé en 32,05 secondes/);
   assert.match(await board.locator('li').last().getAttribute('aria-label'),/Position 10, Biscuit A0009, Malia Doux, arrivé en 39,71 secondes/);
   await page.keyboard.press('Shift+Tab');
   assert.ok(await board.evaluate(el=>el===document.activeElement));
@@ -636,6 +707,7 @@ try {
     });
   }),'large ranking names and times fit on a narrow phone');
   await board.evaluate(el=>{el.closest('#panel-body').scrollTop=0;});
+  assert.equal(await board.locator('li img:visible').count(),0);
   assert.ok(await rowVisible(board.locator('li').first()),'first rank fits below the update time');
   for(let step=0;step<16 && !await rowVisible(board.locator('li').last());step++) await pressPad(13);
   assert.ok(await rowVisible(board.locator('li').last()),'read the last card with a gamepad');
@@ -645,6 +717,32 @@ try {
   await pressPad(1);
   await boardZoom.evaluate(el=>el.remove());
   await padFocus('#online-board');
+
+  // Distinct milliseconds must not look like a tie. Preserve the server's
+  // order for true ties and show the same entries on an offline revisit.
+  const drivers=['rita','papi','lola','bob','malia','gigi','baron','prune','malia','rita'];
+  const times=[32050,32051,32059,32059,33000,34990,37005,40000,60001,66200];
+  let offline=false;
+  await page.route('**/api/leaderboard?*',route=>{
+    if (offline) return route.abort();
+    const {track,difficulty,rules}=Object.fromEntries(new URL(route.request().url()).searchParams);
+    const entries=drivers.map((driver,i)=>({alias:'Brioche A000'+i,driver,timeMs:times[i]}));
+    return route.fulfill({json:{track,difficulty,rules:Number(rules),updatedAt:Date.now(),entries}});
+  },{times:2});
+  for (offline of [false,true]) {
+    await pressPad(0);
+    const rows=board.locator('li');
+    await rows.last().waitFor();
+    assert.match(await board.locator('p').innerText(),offline ? /Dernier classement reçu/ : /Mis à jour le/);
+    assert.deepEqual((await rows.locator('strong').allTextContents()).slice(0,4),
+      ['0:32.050','0:32.051','0:32.059','0:32.059']);
+    assert.match(await rows.nth(1).getAttribute('aria-label'),/arrivé en 32,051 secondes/);
+    assert.ok(await rowVisible(rows.first()) && await rowVisible(rows.last()));
+    assert.deepEqual(await rows.locator('img').evaluateAll(images=>images.map(img=>
+      img.offsetWidth && !img.alt && new URL(img.src).pathname)),drivers.map(id=>'/art/'+id+'.webp'));
+    await pressPad(1);
+    await padFocus('#online-board');
+  }
   await pressPad(1);
   assert.ok(await page.locator('#difficulty').isHidden());
   await padFocus('#race-options summary');
@@ -728,6 +826,16 @@ try {
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
   await chooseMode(page,'season');
   await page.locator('#enlarge-circuit').focus();
+  await pressPad(13);
+  assert.equal(await focusedCourse(),stages[0].id);
+  await pressPad(14);
+  assert.equal(await focusedCourse(),stages.at(-1).id);
+  await pressPad(0);
+  assert.equal(await page.locator('.map-view').getAttribute('aria-pressed'),'true');
+  assert.match(await page.textContent('#panel-title'),/Étoile polaire/);
+  await pressPad(1);
+  await padFocus('#tracks button:last-child');
+  await checkPointer(tracks,stages[0].trackID);
   await pressPad(13);
   assert.ok(await page.locator('#crew-1').evaluate(b=>b===document.activeElement));
   // Opening the chapter inserts its three objectives above Start. Keep
@@ -830,12 +938,32 @@ try {
   }
   await checkMaps(engine.catalog.tracks.map(track=>track.id),engine.catalog.tracks.length-1);
   await trackButton(initialTrack).click();
-  await chooseMode(page,'houseCup');
-  await checkMaps(engine.catalog.cups.houseCup);
+  // The shared dialog queues a close event. Open the map before that event
+  // is delivered and verify the *new* tour still moves after dispatch.
+  const tourStart=await page.evaluate(async()=>{
+    const click=selector=>document.querySelector(selector).click();
+    click('#mode');
+    click('[data-mode=cups]');
+    const closed=new Promise(resolve=>document.querySelector('#panel').addEventListener('close',resolve,{once:true}));
+    click('[data-mode=houseCup]');
+    click('#enlarge-circuit');
+    click('.map-view');
+    click('.map-tour');
+    const initial=document.querySelector('.map-car').style.transform;
+    await closed;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return initial;
+  });
+  assert.equal(await page.locator('#panel[open] .map-car').count(),1,'a late menu close must not remove the new tour');
+  assert.notEqual(await page.locator('.map-car').evaluate(c=>c.style.transform),tourStart);
+  await page.keyboard.press('Escape');
+  await page.locator('#panel .map-car').waitFor({state:'detached'});
+  assert.equal(await readMode(page),'houseCup');
+  await checkMaps(engine.catalog.cups.houseCup,0,true);
   await chooseMode(page,'season');
   assert.equal(await readMode(page),'season');
   assert.equal(await page.locator('#tracks .completed').count(),1);
-  assert.equal(await page.locator('#tracks button:disabled').count(),3);
+  assert.equal(await page.locator('#tracks button[aria-current=step]').count(),1);
   await page.click('#profile-button');
   assert.match(await page.innerText('.gp-score'),/Coupe des flocons · 1 \/ 3/);
   await page.locator('.gp-tabs button').nth(1).click();
@@ -847,9 +975,9 @@ try {
   assert.ok(await page.locator('#duel').isDisabled());
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
-  await checkMaps(stages.map(stage=>stage.id));
+  await checkMaps(stages.map(stage=>stage.id),0,true);
   await chooseMode(page,'promenadeCup');
-  await checkMaps(engine.catalog.cups.promenadeCup);
+  await checkMaps(engine.catalog.cups.promenadeCup,0,true);
   await checkStageThumbnails(false);
   assert.equal(await page.locator('.stage-laps,.stage-brief').count(),0);
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
@@ -931,18 +1059,22 @@ try {
     await page.locator('#panel').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
     const landscapeZoom=await page.addStyleTag({content:'html {font-size:200%}'});
     const nextMap=page.getByRole('button',{name:tr('Carte suivante',lang)});
-    let target;
-    for (let i=0;i<engine.catalog.tracks.length;i++) {
-      await nextMap.click();
-      const box=await nextMap.boundingBox();
-      target??=box;
-      assert.deepEqual(box,target,'Next map must stay under the finger in '+lang);
-      assert.ok(await nextMap.evaluate(next=>{
-        const panel=next.closest('dialog'), map=panel.querySelector('#panel-body');
-        return map.clientWidth>=300 && parseFloat(getComputedStyle(panel.querySelector('h2')).fontSize)>=32 &&
-          [...panel.querySelectorAll('#panel-actions button')].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44) &&
-          [panel,map].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1);
-      }),'Full circuit and controls at 200% in '+lang);
+    for (const plan of [false,true]) {
+      if (plan) await page.click('.map-view');
+      let target;
+      for (let i=0;i<engine.catalog.tracks.length;i++) {
+        await nextMap.click();
+        const box=await nextMap.boundingBox();
+        target??=box;
+        assert.deepEqual(box,target,'Next map must stay under the finger in '+lang);
+        assert.ok(await nextMap.evaluate((next,count)=>{
+          const panel=next.closest('dialog'), map=panel.querySelector('#panel-body');
+          const controls=panel.querySelectorAll('#panel-actions button:not([hidden])');
+          return controls.length===count && map.clientWidth>=300 && parseFloat(getComputedStyle(panel.querySelector('h2')).fontSize)>=32 &&
+            [...controls].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44) &&
+            [panel,map].every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1);
+        },plan?6:5),'Full circuit and controls at 200% in '+lang);
+      }
     }
     await page.keyboard.press('Escape');
     await landscapeZoom.evaluate(el=>el.remove());
