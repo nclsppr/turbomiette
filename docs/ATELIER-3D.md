@@ -2144,6 +2144,14 @@ Si le chargement du cockpit échoue, « Réessayer » remplace « Vue ». Dans l
 
 En portrait à partir de 480 px de haut, sur les écrans de 510 px de large au maximum dont la largeur ne dépasse pas les trois quarts de la hauteur, la jauge de turbo, le guide et la mini-carte se placent au-dessus des touches. Le numéro et la plaque de la porte restent dégagés. Le [parcours de reprise](../web/scripts/qualify-resilience.mjs) simule l’échec de chargement, vérifie la cible de chaque bouton à 200 % puis contrôle le retour du cockpit. Les essais de visibilité des portes couvrent aussi 320 × 480 et 360 × 540.
 
+## Lire les objectifs du Grand Prix en vue pilote
+
+À 320 × 480 avec le texte à 200 %, la première consigne de Lola recouvrait « Partez ! » puis la flèche de la première porte. Sans les repères de porte, elle descendait sur la jauge de turbo et la mini-carte. En paysage à 480 × 320, elle atteignait les touches de conduite.
+
+Sur les écrans de 640 px de large au maximum, la [consigne](../web/style.css) dispose de plus de largeur et conserve sa taille de texte. Elle utilise la police condensée du jeu jusqu’à 360 px de haut. En portrait court, « Partez ! » occupe temporairement la place du guide. À 320 × 480, le bas de la consigne passe de 329 à 235 px dans Chromium avec les repères activés. La flèche commence à 270 px.
+
+Le [test du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie le départ à 200 % puis les rotations sur six formats tactiles simulés, avec et sans repères. Il contrôle la position de la consigne, du chrono, des boutons, de la carte et de la jauge.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
