@@ -172,25 +172,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Identifier l’iPhone du parcours
-        run: |
-          python3 - <<'PY'
-          import json, os, subprocess, uuid
-
-          runtime = os.environ["IOS_RUNTIME"]
-          key = "com.apple.CoreSimulator.SimRuntime.iOS-" + runtime.replace(".", "-")
-          simctl = ["xcrun", "simctl"]
-          devices = json.loads(subprocess.check_output(
-              [*simctl, "list", "devices", "available", "-j"], timeout=45
-          ))["devices"].get(key, [])
-          phone = next((d for d in devices if d["name"] == "iPhone 18 Pro" and d["isAvailable"]), None)
-          if not phone:
-              raise SystemExit(f"iPhone 18 Pro sous iOS {runtime} indisponible")
-          udid = str(uuid.UUID(phone["udid"])).upper()
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              print(f"IOS_UDID={udid}", file=env)
-              print(f"IOS_DEVICE_TYPE={phone.get('deviceTypeIdentifier', '')}", file=env)
-              print(f"IOS_WAS_COLD={phone.get('state') == 'Shutdown'}", file=env)
-          PY
+        run: python3 scripts/check-ios-journey.py --select
       # Record the build duration separately even if XCTest later times out.
       - name: Compiler les tests avant le démarrage de l’iPhone
         if: matrix.runtime == '27.0'

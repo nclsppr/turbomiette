@@ -379,6 +379,27 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
                (reason, f"{title} ({reason})", f"{title}: {reason}") for f in failures)
 
 
+def select_simulator():
+    runtime = os.environ["IOS_RUNTIME"]
+    key = "com.apple.CoreSimulator.SimRuntime.iOS-" + runtime.replace(".", "-")
+    devices = json.loads(subprocess.check_output(
+        [*SIMCTL, "list", "devices", "available", "-j"], timeout=45
+    ))["devices"].get(key, [])
+    phones = [d for d in devices if d["name"] == "iPhone 18 Pro" and d["isAvailable"]]
+    if not phones:
+        raise SystemExit(f"iPhone 18 Pro sous iOS {runtime} indisponible")
+    # A cold 27.0 simulator can spend most of the boot budget migrating.
+    # Keep the original order on 27.2 and whenever there is no warm match.
+    phone = phones[0]
+    if runtime == "27.0":
+        phone = next((d for d in phones if d["state"] == "Booted"), phone)
+    udid = str(uuid.UUID(phone["udid"])).upper()
+    with open(os.environ["GITHUB_ENV"], "a") as env:
+        print(f"IOS_UDID={udid}", file=env)
+        print(f"IOS_DEVICE_TYPE={phone.get('deviceTypeIdentifier', '')}", file=env)
+        print(f"IOS_WAS_COLD={phone['state'] == 'Shutdown'}", file=env)
+
+
 def boot_simulator(udid):
     # A completed migration doesn't imply a responsive display.
     # Probe only 27.0, within the existing five minutes and before any game launch.
@@ -398,7 +419,8 @@ def boot_simulator(udid):
         timings["bootSeconds"] = round(screen - start, 3)
         stage = "display"
         remaining = deadline - screen
-        if remaining <= 0 or not display["display_ready"](udid, remaining):
+        timings["probes"] = []
+        if remaining <= 0 or not display["display_ready"](udid, remaining, probes=timings["probes"]):
             raise SystemExit("Affichage iOS indisponible avant XCTest")
         timings["displaySeconds"] = round(time.monotonic() - screen, 3)
         stage = "ready"
@@ -650,9 +672,11 @@ def main(prepare=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--boot"]:
+    if sys.argv[1:] == ["--select"]:
+        select_simulator()
+    elif sys.argv[1:] == ["--boot"]:
         boot_simulator(os.environ["IOS_UDID"])
     elif sys.argv[1:] in ([], ["--prepare"]):
         main(prepare=len(sys.argv) == 2)
     else:
-        raise SystemExit("Usage: check-ios-journey.py [--prepare | --boot]")
+        raise SystemExit("Usage: check-ios-journey.py [--select | --prepare | --boot]")

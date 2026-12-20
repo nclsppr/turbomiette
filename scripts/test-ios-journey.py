@@ -245,6 +245,46 @@ class JourneyTests(unittest.TestCase):
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
 
+    def test_select_warm_phone_only_in_the_requested_27_0_runtime(self):
+        cold = dict(name="iPhone 18 Pro", isAvailable=True, udid=UDID,
+                    deviceTypeIdentifier=MODEL, state="Shutdown")
+        warm = dict(cold, udid=FRESH, state="Booted")
+        unavailable = dict(warm, isAvailable=False)
+        other = dict(warm, name="iPhone 18")
+        for runtime, phones, expected in (
+            ("27.0", [cold, warm], warm),
+            ("27.0", [warm, cold], warm),
+            ("27.0", [unavailable, other, cold], cold),
+            ("27.0", [unavailable, other], None),
+            ("27.2", [cold, warm], cold),
+        ):
+            inventory = {"com.apple.CoreSimulator.SimRuntime.iOS-27-1": [warm],
+                         "com.apple.CoreSimulator.SimRuntime.iOS-" + runtime.replace(".", "-"): phones}
+            env = Path("github.env")
+            env.write_text("EXISTING=1\n")
+            with self.subTest(runtime=runtime, phones=phones), \
+                 patch.dict(os.environ, IOS_RUNTIME=runtime, GITHUB_ENV=str(env)), \
+                 patch("subprocess.check_output", return_value=json.dumps({"devices": inventory})) as run:
+                if expected is None:
+                    with self.assertRaisesRegex(SystemExit, "indisponible"):
+                        check["select_simulator"]()
+                    self.assertEqual(env.read_text(), "EXISTING=1\n")
+                else:
+                    check["select_simulator"]()
+                    self.assertEqual(env.read_text().splitlines(), [
+                        "EXISTING=1", "IOS_UDID=" + expected["udid"], "IOS_DEVICE_TYPE=" + MODEL,
+                        "IOS_WAS_COLD=" + str(expected == cold)])
+                run.assert_called_once_with(["xcrun", "simctl", "list", "devices", "available", "-j"], timeout=45)
+
+    def test_capture_failures_keep_private_details_out_of_the_boot_report(self):
+        for error, status in ((OSError("private"), "io-error"),
+                              (subprocess.CalledProcessError(1, ["private"]), "command-error")):
+            probes = []
+            with self.subTest(status=status), patch("subprocess.run", side_effect=error), \
+                 patch("time.monotonic", side_effect=[0, 0, 1, 1, 1]):
+                self.assertFalse(check["display"]["display_ready"](UDID, 1, probes=probes))
+            self.assertEqual(probes, [{"status": status, "limitSeconds": 1, "elapsedSeconds": 1}])
+
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_boot_checks_a_private_frame_within_one_budget(self):
         now = 0
@@ -275,7 +315,9 @@ class JourneyTests(unittest.TestCase):
         self.assertFalse(any(path.exists() for path in probes))
         report, = check["PROOF"].iterdir()
         self.assertEqual(json.loads(report.read_text()), {
-            "bootSeconds": 265, "displaySeconds": 2, "elapsedSeconds": 267, "stage": "ready"})
+            "bootSeconds": 265, "displaySeconds": 2, "elapsedSeconds": 267, "stage": "ready",
+            "probes": [{"status": "invalid-png", "limitSeconds": 35, "elapsedSeconds": 1},
+                       {"status": "ready", "limitSeconds": 34, "elapsedSeconds": 1}]})
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_stalled_screen_probe_can_recover_without_extending_boot(self):
@@ -310,6 +352,10 @@ class JourneyTests(unittest.TestCase):
                             check["boot_simulator"](UDID)
                 report = json.loads((check["PROOF"] / "simulator.json").read_text())
                 self.assertEqual(timeouts, [120, 96])
+                self.assertEqual(report["probes"], [
+                    {"status": "timeout", "limitSeconds": 120, "elapsedSeconds": 120},
+                    {"status": "ready" if recover else "timeout", "limitSeconds": 96,
+                     "elapsedSeconds": 89 if recover else 96}])
                 self.assertEqual(report["stage"], "ready" if recover else "display")
                 self.assertEqual(report["elapsedSeconds"], 293 if recover else 300)
 
@@ -339,7 +385,7 @@ class JourneyTests(unittest.TestCase):
              patch.dict(check["display"], display_ready=ready), redirect_stdout(io.StringIO()):
             check["boot_simulator"](UDID)
         run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
-        ready.assert_called_once_with(UDID, 207)
+        ready.assert_called_once_with(UDID, 207, probes=[])
 
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0"})
     def test_boot_cannot_borrow_the_test_budget(self):
