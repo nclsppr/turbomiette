@@ -519,7 +519,7 @@ struct RaceScreen: View {
             let start = startSignal
             let compact = geometry.size.height < 550
             let covered = session.paused || session.showingSettings
-            let hideRaceFromAccessibility = covered || session.showingResults
+            let raceObscured = covered || session.showingResults
             ZStack {
                 // Measure after expanding the canvas. Measuring the outer safe
                 // area first left black strips below and beside the 3D surface.
@@ -545,15 +545,19 @@ struct RaceScreen: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityLabel(L("Circuit \(session.engine.track.name) en trois dimensions"))
-                .accessibilityHidden(hideRaceFromAccessibility)
+                .accessibilityHidden(raceObscured)
                 VStack(spacing: 0) {
-                    #if os(tvOS)
-                    if !session.paused && !session.showingResults { tvHUD }
-                    #else
-                    hud(compact: compact)
-                    #endif
+                    // Keep the finish times through deceleration. Once results take
+                    // over, remove the individual racer elements from the hierarchy.
+                    if !session.showingResults {
+                        #if os(tvOS)
+                        if !session.paused { tvHUD }
+                        #else
+                        hud(compact: compact)
+                        #endif
+                    }
                     Spacer()
-                    if !session.message.isEmpty && (session.lesson == nil || !compact) {
+                    if !session.showingResults && !session.message.isEmpty && (session.lesson == nil || !compact) {
                         Text(L(session.message)).font(.system(.headline, design: .rounded).weight(.black))
                             .padding(12).background(Palette.yellow, in: Capsule()).padding(.bottom, 12)
                     }
@@ -578,8 +582,8 @@ struct RaceScreen: View {
                 }.padding(.horizontal, compact ? 16 : 26).padding(.top, compact ? 9 : 18).padding(.bottom, compact ? 12 : 24)
                 // Preserve the view under the dimmer without exposing its controls
                 // to touch or VoiceOver while the pause menu has focus.
-                .allowsHitTesting(!covered)
-                .accessibilityHidden(hideRaceFromAccessibility)
+                .allowsHitTesting(!raceObscured)
+                .accessibilityHidden(raceObscured)
                 if let start, !covered {
                     if start.lights > 0 {
                         countdownCard(start, compact: compact)

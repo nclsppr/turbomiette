@@ -226,7 +226,9 @@ final class TurboMietteUITests: XCTestCase {
             #endif
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
             XCTAssertTrue(action.waitForExistence(timeout: remaining), "\(title): missing podium action")
-            XCTAssertFalse(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists, title)
+            let raceCards = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "racerHUD-"))
+            XCTAssertFalse(raceCards.firstMatch.exists, title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }
@@ -251,6 +253,7 @@ final class TurboMietteUITests: XCTestCase {
         var labels = [String]()
         var duelSummary = ""
         while let item = pending.popLast() {
+            XCTAssertFalse(item.identifier.hasPrefix("racerHUD-"), "Race controls behind the podium")
             if item.identifier == "duelGap" { duelSummary = item.label }
             if item.identifier.hasPrefix(prefix) {
                 identifiers.insert(item.identifier)
@@ -858,10 +861,13 @@ final class TurboMietteUITests: XCTestCase {
             format: "label BEGINSWITH %@ AND label CONTAINS %@", "Lola Pop, ", ", arrivé en ")).firstMatch
         XCTAssertTrue(firstArrival.waitForExistence(timeout: 180))
         let lolaTime = firstArrival.label.components(separatedBy: "arrivé en ").last!
-        let bobHUD = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label BEGINSWITH %@ AND label CONTAINS %@", "Bob Myrtille, ", " points")).firstMatch
-        XCTAssertTrue(bobHUD.exists)
-        if !bobHUD.label.contains("arrivé en ") {
+        // If XCTest resumes after deceleration, the result row has replaced
+        // the racing card. An unfinished driver must still have a live card.
+        let bob = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR (identifier BEGINSWITH %@ AND label CONTAINS %@))",
+            "Bob Myrtille, ", " points", "result-row-", ", arrivé en ")).firstMatch
+        XCTAssertTrue(bob.exists)
+        if !bob.label.contains("arrivé en ") {
             XCTAssertFalse(app.buttons["nextRoundButton"].exists, "A local driver is still racing.")
             assertRaceCanvasIsVisible(in: capture("12-Chambre-attente-de-J2", app: app))
         }
