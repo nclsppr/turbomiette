@@ -2102,6 +2102,12 @@ Les flèches haut et bas suivent la colonne. Gauche et droite permettent toujour
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie en duel le dernier bouton et son contour de focus après la touche Fin. En local, le parcours du menu passe dans Chromium et WebKit. Sur huit formats simulés en français dans Chromium, à 100 et 200 % avec et sans les réglages ouverts, les douze cas de choix hors écran ou de contour rogné disparaissent.
 
+## Miettes sur le bord de la tartine et des règles sur le Web
+
+La table et le pain utilisent les mêmes couleurs de miettes. À l’approche du pain ou d’une règle, le bolide se soulève avant le passage de l’essieu arrière. Les [projections](../web/src/race-effects.js) partent désormais du niveau de chaque pneu quand le moteur indique la table ou la tartine. Sans cette information, les anciens moteurs gardent la hauteur du châssis. La trajectoire du bolide, la caméra et les jets de turbo restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) couvre une réception à cheval sur la croûte dans les deux sens et les approches de Lola à 60 et 120 Hz simulés. Dans une course locale avec la graine 42 à 120 Hz en qualité normale, 14 des 682 miettes émises sur la table partaient plus de 0,02 unité trop haut. Après correction, toutes partent au ras de la table avec la garde prévue de 0,026 unité. Le maximum de particules visibles reste de 16 dans ce relevé et de 8 en qualité allégée.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

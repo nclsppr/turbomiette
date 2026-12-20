@@ -535,7 +535,12 @@ console.log('Both rear tires in duel, split landings, overhangs, legacy debris, 
 
 // Straddle each raised surface on landing. One wheel is over the original
 // floor and the other must emit above the edge, irrespective of heading.
-for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicorn-bedroom','cloth',14.1,13.8]]) {
+for (const [track,material,x,north] of [
+  ['breakfast','ruler',12.4,2.16],
+  // Centre the axle on the long edge of the rotated slice.
+  ['breakfast','toast',17.2-.4*Math.sin(1.07),2.48+.4*Math.cos(1.07)],
+  ['unicorn-bedroom','cloth',14.1,13.8]
+]) {
   for (const light of [false,true]) for (const direction of [1,-1]) {
     const world=new Scene();
     const racer={...p,x:100*(x+direction*.18),y:100*north,height:0,heading:direction>0?0:Math.PI,
@@ -552,12 +557,24 @@ for (const [track,material,x,north] of [['breakfast','ruler',12.4,2.16],['unicor
     for (let i=0;i<trail.count;i++) {
       const height=poseOrigin.getY(i);
       if (-poseOrigin.getZ(i)<north) {
-        assert(height>.05 && height<.066,material+' launch above the raised edge');
+        if (material==='toast') assert(Math.abs(height-.136)<1e-6,'crumb on the raised crust');
+        else assert(height>.05 && height<.066,material+' launch above the raised edge');
         raised++;
       } else assert(Math.abs(height-.026)<1e-6,'other tire keeps its original height');
     }
     assert.equal(raised,trail.count/2);
   }
+}
+
+// A cached engine only knows the centre material. Keep the smoothed
+// chassis height instead of inferring a rear tire from the crumb colour.
+for (const surface of ['table','toast']) {
+  const world=new Scene();
+  const racer={...p,surface,height:0,chassisLift:.06,pitch:0,bank:0,speed:200,drift:0,
+    boosting:false,jumpHeight:0,rearLeftSurface:undefined,rearRightSurface:undefined};
+  const sample={...state,track:'breakfast',racers:[racer]};
+  raceEffects(world,sample,false)(sample,{},1e-7,640,false,false,false);
+  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-.086)<1e-6);
 }
 
 // The left or right tire can return to the soil while the other one is
@@ -638,6 +655,7 @@ for (const [track,probes,inks,stage] of [
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
     let checked=0, takeoffs=0, previous;
+    const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
@@ -647,6 +665,20 @@ for (const [track,probes,inks,stage] of [
         // floor under her shadow drops by .11, but neither the body nor
         // the cockpit may follow that step or sink before the apex.
         const car=race.racers[0], body=car.height+car.chassisLift;
+        // At the front edge the body rises before the rear tires.
+        // Isolate the first emission on each approach, before the arc.
+        if (body>.02 && car.speed>=160 && car.jumpHeight===0 &&
+            car.rearLeftSurface==='table' && car.rearRightSurface==='table') {
+          const approach=car.chassisLift>0 ? 'crust' : car.height>.1 ? 'toast' : 'ruler';
+          if (!approaches.has(approach)) {
+            const probe=new Scene();
+            raceEffects(probe,race,light)(race,{},1e-7,640,false,false,light);
+            const debris=probe.getObjectByName('Tire debris');
+            assert(debris.count>0);
+            assert(Math.abs(originAt(debris,0).y-.026)<1e-6,'table crumb lifted by '+approach);
+            approaches.add(approach);
+          }
+        }
         if(previous && car.jumpHeight>previous.jumpHeight && car.height<previous.height) {
           const contact=makeTireContact();
           placeTireContact(contact,car,track);
@@ -683,7 +715,10 @@ for (const [track,probes,inks,stage] of [
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
-    if(track==='breakfast')assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
+    if(track==='breakfast') {
+      assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
+      assert.deepEqual(approaches,new Set(['ruler','crust','toast']));
+    }
   }
 }
 console.log('Split axles, ruler, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');

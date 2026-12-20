@@ -423,6 +423,11 @@ function wheelDust(scene,state,light,cars) {
           // engines without per-wheel data keep the forest body pose.
           if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
           else if(material==='earth' && state.track==='forest-picnic')g.y=launchHeight;
+          // Table and toast share a palette. Only explicit rear wheel
+          // samples can distinguish the two KitchenLayout contact planes.
+          else if(state.track==='breakfast' && (material==='table' || material==='toast')) {
+            g.y=launchHeight+(material==='toast' ? .01375*8 : 0);
+          }
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
