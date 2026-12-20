@@ -158,11 +158,12 @@ final class TurboMietteUITests: XCTestCase {
 
     #if DEBUG && os(iOS) && targetEnvironment(simulator)
     // Subscribe before launch. A fresh UUID and room number prevent another
-    // cup or an earlier round from satisfying either expectation.
+    // cup or an earlier round from satisfying any expectation.
     @MainActor
     private struct CupProbe {
         let frames: [XCTDarwinNotificationExpectation]
         let finishes: [XCTDarwinNotificationExpectation]
+        let panels: [XCTDarwinNotificationExpectation]
 
         init(_ app: XCUIApplication, rooms: Int, podiums: Int) {
             let id = UUID().uuidString
@@ -170,6 +171,7 @@ final class TurboMietteUITests: XCTestCase {
             let topics = (1...rooms).map { "fr.pieper.turbomiette.cup.\(id).\($0)" }
             frames = topics.map { XCTDarwinNotificationExpectation(notificationName: $0 + ".frame") }
             finishes = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0) }
+            panels = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0 + ".panel") }
         }
 
         // The title can appear before RealityView starts advancing the room.
@@ -185,6 +187,8 @@ final class TurboMietteUITests: XCTestCase {
             print("TM_CUP round=\(index + 1) step=hud")
             wait(finishes[index], budget: &budget, message: "Missing end-of-round signal")
             print("TM_CUP round=\(index + 1) step=finish")
+            wait(panels[index], budget: &budget, message: "Missing podium presentation")
+            print("TM_CUP round=\(index + 1) step=panel")
         }
 
         private func wait(_ signal: XCTestExpectation, budget: inout TimeInterval, message: String) {
@@ -222,6 +226,7 @@ final class TurboMietteUITests: XCTestCase {
             #endif
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
             XCTAssertTrue(action.waitForExistence(timeout: remaining), "\(title): missing podium action")
+            XCTAssertFalse(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists, title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
             if index < 2 { tap("nextRoundButton", in: app) }

@@ -531,6 +531,21 @@ class JourneyTests(unittest.TestCase):
                           "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
                           "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
 
+    def test_cup_panel_is_distinct_from_finish_and_capture(self):
+        for test, rounds in ((TEST, 1), (check["PROMENADE"], 3), (check["SEASON"], 0)):
+            with self.subTest(test=test):
+                progress = check["JourneyProgress"](test, False)
+                progress.note = Mock()
+                progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
+                expected = ["Début du parcours XCTest"]
+                for i in range(1, 5):
+                    progress.observe(f"TM_CUP round={i} step=finish")
+                    progress.observe(f"TM_CUP round={i} step=panel private")
+                    progress.observe(f"TM_CUP round={i} step=panel")
+                    if i <= rounds:
+                        expected.extend([f"Signal de fin · manche {i}/3", f"Podium affiché · manche {i}/3"])
+                self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
+
     def test_only_known_controls_and_podiums_are_reported(self):
         for test, event, label in (
             (check["PROMENADE"], "Added attachment named 'Promenade-podium-2'", "Capture du podium 2/3"),

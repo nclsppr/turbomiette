@@ -446,6 +446,7 @@ class JourneyProgress:
                     if test == PROMENADE or i == 1:
                         self.events[f"TM_CUP round={i} step=hud"] = f"Tableau de bord · manche {i}/3"
                         self.events[f"TM_CUP round={i} step=finish"] = f"Signal de fin · manche {i}/3"
+                        self.events[f"TM_CUP round={i} step=panel"] = f"Podium affiché · manche {i}/3"
         else:
             self.events = {'Tap "startRaceButton" Button': "Départ demandé",
                            'Tap "pauseButton" Button': "Pause demandée",

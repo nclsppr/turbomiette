@@ -42,6 +42,7 @@ final class GameSession: ObservableObject {
     private(set) var preferences = ArcadePreferences()
     private var systemReduceMotion = false
     var comfortable: Bool { preferences.comfort || systemReduceMotion }
+    var resultFadeDuration: Double { comfortable ? 0 : 0.55 }
     private var brakeInputs: [Bool] = [false, false]
 
     private func drivingNow(_ racer: RacerState) -> Bool {
@@ -297,6 +298,21 @@ final class GameSession: ObservableObject {
     private static var cameraProbe = ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"].flatMap { UUID(uuidString: $0) }
     private var firstFrameRound = 0
     private static let cupProbe = ProcessInfo.processInfo.environment["TM_CUP_PROBE"].flatMap { UUID(uuidString: $0) }
+    private var displayedRound = 0
+
+    // The engine finishes before the scene and SwiftUI have updated. Observe
+    // the actual panel's lifetime, including its optional fade, before XCUI
+    // takes a snapshot. Leaving the panel cancels this task.
+    func observeCupPanel(round: Int) async {
+        guard let probe = Self.cupProbe, demo, engine.mode.isCircuitCup else { return }
+        try? await Task.sleep(for: .seconds(resultFadeDuration))
+        guard !Task.isCancelled, !isStopped, !paused, showingResults,
+              recordedRound == round, engine.roundNumber == round, displayedRound != round else { return }
+        displayedRound = round
+        let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(round).panel"
+        let name = CFNotificationName(rawValue: topic as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+    }
     #endif
 
     func tick(dt rawDT: Double) {
@@ -503,6 +519,7 @@ struct RaceScreen: View {
             let start = startSignal
             let compact = geometry.size.height < 550
             let covered = session.paused || session.showingSettings
+            let hideRaceFromAccessibility = covered || session.showingResults
             ZStack {
                 // Measure after expanding the canvas. Measuring the outer safe
                 // area first left black strips below and beside the 3D surface.
@@ -528,7 +545,7 @@ struct RaceScreen: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityLabel(L("Circuit \(session.engine.track.name) en trois dimensions"))
-                .accessibilityHidden(covered)
+                .accessibilityHidden(hideRaceFromAccessibility)
                 VStack(spacing: 0) {
                     #if os(tvOS)
                     if !session.paused && !session.showingResults { tvHUD }
@@ -562,7 +579,7 @@ struct RaceScreen: View {
                 // Preserve the view under the dimmer without exposing its controls
                 // to touch or VoiceOver while the pause menu has focus.
                 .allowsHitTesting(!covered)
-                .accessibilityHidden(covered)
+                .accessibilityHidden(hideRaceFromAccessibility)
                 if let start, !covered {
                     if start.lights > 0 {
                         countdownCard(start, compact: compact)
@@ -604,9 +621,14 @@ struct RaceScreen: View {
                     if !session.paused && (session.engine.phase == .roundOver || session.engine.phase == .finished) {
                         resultPanel(compact: geometry.size.height < 650, availableHeight: geometry.size.height)
                             .transition(.opacity)
+                            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+                            .task(id: session.engine.roundNumber) { [round = session.engine.roundNumber] in
+                                await session.observeCupPanel(round: round)
+                            }
+                            #endif
                     }
                 }
-                .animation(.easeOut(duration: session.comfortable ? 0 : 0.55), value: session.engine.phase)
+                .animation(.easeOut(duration: session.resultFadeDuration), value: session.engine.phase)
                 #if os(tvOS)
                 if !session.showingSettings && !session.showingResults && (!session.paused || session.waitingForPlayer != nil) {
                     ControllerCapture { session.setPaused(true) }
