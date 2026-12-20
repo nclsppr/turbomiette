@@ -84,11 +84,15 @@ export function alignVehicle(car, racer) {
 }
 
 // Physics runs at 120 Hz (demo samples at 60 Hz). On faster displays
-// several frames can share one pose. The race clock stops while cars
-// coast after the finish, so use render time outside the timed phase.
+// several frames can share one pose. Once the race clock stops, the
+// finishing clock starts at zero and tracks the same physics steps.
 export function vehicleStep(scene, state, dt) {
   const previous = scene.motionTime;
-  const now = state.phase === 'racing' ? state.roundTime : undefined;
+  let now;
+  if (state.phase === 'racing') now = state.roundTime;
+  else if (state.phase === 'finishing' && Number.isFinite(state.phaseTime)) {
+    now = state.roundTime + state.phaseTime;
+  }
   scene.motionTime = now;
   return dt > 0 && now >= previous ? now - previous : dt;
 }

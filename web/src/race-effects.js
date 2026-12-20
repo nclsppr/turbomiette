@@ -431,14 +431,22 @@ function wheelDust(scene,state,light,cars) {
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
-          else if(state.track==='unicorn-bedroom')g.y=Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
+          else if(state.track==='unicorn-bedroom') {
+            // UnicornBedroomLayout.bed and the rug both shed cloth. On
+            // the way down, the axle can still be on the flat mattress.
+            const bed=material==='cloth' && g.x>=1.6 && g.x<=8.8 && -g.z>=13.2 && -g.z<=29.2;
+            g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
+          }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           if(deck && surface===surfaces.wood) {
             // The axle may still be on the ramp when the chassis is level.
             // Fit a baseline above both ends of the chip's flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            g.y=Math.max(g.y,deck(g.x,-g.z,g.y)+launchHeight);
+            const plane=deck(g.x,-g.z,g.y);
+            // A zero sample can also mean the car is below the ramp.
+            g.y=material==='wood' && deck===bedroomRampHeight && plane>0
+              ? plane+launchHeight : Math.max(g.y,plane+launchHeight);
             const end=deck(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
           }

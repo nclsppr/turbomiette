@@ -2108,6 +2108,12 @@ La table et le pain utilisent les mêmes couleurs de miettes. À l’approche du
 
 Le [test de contact](../web/scripts/test-contact.mjs) couvre une réception à cheval sur la croûte dans les deux sens et les approches de Lola à 60 et 120 Hz simulés. Dans une course locale avec la graine 42 à 120 Hz en qualité normale, 14 des 682 miettes émises sur la table partaient plus de 0,02 unité trop haut. Après correction, toutes partent au ras de la table avec la garde prévue de 0,026 unité. Le maximum de particules visibles reste de 16 dans ce relevé et de 8 en qualité allégée.
 
+## Roues sur les rampes et après la ligne d’arrivée sur le Web
+
+Dans **Dodo Rodéo**, les roues arrière sont encore sur la pente quand l’avant du bolide atteint le lit. Les [copeaux](../web/src/race-effects.js) partent de cette pente et les fibres du matelas restent à sa hauteur quand le nez plonge dans la descente. Le passage sous la rampe conserve sa garde. Le [test de contact](../web/scripts/test-contact.mjs) compare les départs de particules aux deux reliefs du modèle 3D pendant une course de Lola à 60 et 120 Hz simulés, en qualité normale et légère. Il couvre aussi les anciens moteurs sans information par roue.
+
+Après la ligne, le chrono de course se fige. Le [mouvement des bolides](../web/src/vehicle-motion.js) suit alors le temps de décélération fourni par le moteur. Les roues, le freinage et les suspensions restent synchronisés quand plusieurs images affichent la même position. Le [test des feux et des poses](../web/scripts/test-car-lights.mjs) compare les adversaires en démo à 60, 120 et 240 Hz simulés jusqu’au podium. Les limites de particules, les temps de course et la physique restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

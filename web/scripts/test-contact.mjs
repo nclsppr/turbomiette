@@ -577,6 +577,17 @@ for (const surface of ['table','toast']) {
   assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-.086)<1e-6);
 }
 
+// A cached engine reporting only the centre surface cannot locate the
+// axle on either side of the crest. Preserve the original launch pose.
+for (const [surface,x,north] of [['wood',3.2,13.04],['cloth',8.76,15.2]]) {
+  const world=new Scene();
+  const racer={...p,surface,x:(x+.18)*100,y:north*100,height:4.03,heading:0,pitch:0,bank:0,
+    speed:200,drift:0,boosting:false,jumpHeight:0,rearLeftSurface:undefined,rearRightSurface:undefined};
+  const sample={...state,track:'unicorn-bedroom',racers:[racer]};
+  raceEffects(world,sample,false)(sample,{},1e-7,640,false,false,false);
+  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-4.056)<1e-6);
+}
+
 // The left or right tire can return to the soil while the other one is
 // halfway up the root. The centre of the chassis still rests on the wood.
 for (const low of [false,true]) for (const side of [-1,1]) for (const direction of [-1,1]) {
@@ -660,6 +671,27 @@ for (const [track,probes,inks,stage] of [
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
+      if (ramps.length && approaches.size<2) {
+        // Isolate the first grain as Lola's nose leaves the bed or reaches
+        // it. The rear axle is still on the previous surface in both cases.
+        const car=race.racers[0], material=car.rearLeftSurface;
+        const uphill=car.height===4 && material==='wood';
+        const downhill=car.height>3 && car.height<4 && material==='cloth';
+        if ((uphill || downhill) && car.rearRightSurface===material && car.speed>=160 &&
+            car.jumpHeight===0 && !approaches.has(material)) {
+          const probe=new Scene();
+          raceEffects(probe,race,light)(race,{},1e-7,640,false,false,light);
+          const debris=probe.getObjectByName('Tire debris');
+          assert(debris.count>0);
+          const pos=originAt(debris,0);
+          const deck=uphill ? bedroomRampHeight(pos.x,-pos.z,pos.y) : 4;
+          assert(deck>3 && Math.abs(pos.y-deck-.026)<1e-6,material+' floated above '+deck+' at '+pos.y);
+          ray.ray.origin.set(pos.x,deck+.06,pos.z);
+          const [hit]=ray.intersectObject(glb.scene,true);
+          assert(hit && Math.abs(hit.point.y-deck)<.005,material+' launch plane '+deck+' vs mesh '+hit?.point.y);
+          approaches.add(material);
+        }
+      }
       if (track==='breakfast') {
         // Lola leaves the crust while the jump is still climbing. The
         // floor under her shadow drops by .11, but neither the body nor
@@ -714,6 +746,7 @@ for (const [track,probes,inks,stage] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast') {
       assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');

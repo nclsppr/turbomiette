@@ -70,12 +70,21 @@ console.log(catalog.drivers.length,'pairs of identical cars, independent brake a
 function run(hz,demo,reference) {
   engine.start({track:'breakfast',driver:'malia',seed:42});
   const clock={}, frames=[];
-  let rivals, held=0;
-  for (let i=0;i<20*hz;i++) {
+  let rivals, held=0, coastSteps=0, podium=false;
+  // Drive the demo through the finish. During the coast only phaseTime
+  // advances. Publishing the results resets it to zero.
+  for (let i=0;i<(demo?60:20)*hz;i++) {
     const s=engine.step(1/hz,{},1.6,false,demo);
     const dt=vehicleStep(clock,s,1/hz);
-    if (s.phase!=='racing') continue;
-    const tick=Math.round(s.roundTime*(demo?60:120));
+    if (s.phase==='roundOver') {
+      assert.equal(dt,1/hz);
+      podium=true;
+      break;
+    }
+    const coasting=s.phase==='finishing';
+    if (!coasting && s.phase!=='racing') continue;
+    if (coasting && dt>0) coastSteps++;
+    const tick=Math.round((s.roundTime+(coasting?s.phaseTime:0))*(demo?60:120));
     rivals??=s.racers.slice(1).map(r=>({
       ...setup(models.get(r.driverID).clone(true)),pose:{visible:false}, wheels:[],
       steering:0,wheelAngle:0,compression:0,tilt:0,roll:0
@@ -84,7 +93,7 @@ function run(hz,demo,reference) {
       const r=s.racers[j+1];
       car.update(r,null,true,dt,car.lastSpeed);
       updateVehicleMotion(car,r,dt,false);
-      const pose=[car.stopping(),car.wheelAngle,car.steering,car.tilt,car.roll,car.compression];
+      const pose=[car.stopping(),car.wheelAngle,car.steering,car.tilt,car.roll,car.compression,car.salute];
       if (reference) {
         assert.deepEqual(pose,reference[tick][j],r.driverID+' at '+hz+' Hz, tick '+tick);
         if (dt===0 && pose[0]) held++;
@@ -92,12 +101,14 @@ function run(hz,demo,reference) {
       return pose;
     });
   }
+  if (demo) assert(coastSteps>1 && podium,'keep rolling until the podium');
   if (reference) assert(held>0,'exercise a repeated braking pose');
   return frames;
 }
 const race=run(120,false);
 for (const hz of [144,240]) run(hz,false,race);
-run(120,true,run(60,true));
+const demo=run(60,true);
+for (const hz of [120,240]) run(hz,true,demo);
 const clock={};
 for (const [phase,roundTime,expected] of [
   ['racing',4,.02],['racing',4,0],['racing',4.025,.025],
