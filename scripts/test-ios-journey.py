@@ -245,6 +245,43 @@ class JourneyTests(unittest.TestCase):
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
 
+    def test_release_only_the_prepared_cold_27_0_simulator(self):
+        env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
+        with patch.dict(os.environ, env, clear=True), patch("subprocess.run") as run, redirect_stdout(io.StringIO()):
+            for key, value in (("IOS_WAS_COLD", "False"), ("IOS_WAS_COLD", ""), ("IOS_RUNTIME", "27.2"),
+                               ("IOS_PREBUILT_UDID", FRESH), ("IOS_RELEASED_UDID", UDID)):
+                with patch.dict(os.environ, {key: value}):
+                    check["release_simulator"]()
+            with patch.dict(os.environ, IOS_UDID="all", IOS_PREBUILT_UDID="all"), self.assertRaises(SystemExit):
+                check["release_simulator"]()
+            run.assert_not_called()
+            check["release_simulator"]()
+            run.assert_called_once_with(["xcrun", "simctl", "shutdown", UDID],
+                                        timeout=25, check=True, capture_output=True)
+
+    def test_release_warning_keeps_evidence_and_simulator_details_private(self):
+        env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
+        for error in (subprocess.TimeoutExpired(UDID, 25), subprocess.CalledProcessError(1, UDID), OSError(UDID)):
+            with patch.dict(os.environ, env, clear=True), patch("subprocess.run", side_effect=error) as run, \
+                 redirect_stdout(io.StringIO()) as output:
+                check["release_simulator"]()
+                run.assert_called_once()
+                self.assertIn("::warning::", output.getvalue())
+                self.assertNotIn(UDID, output.getvalue())
+
+    def test_replay_already_released_the_initial_phone(self):
+        env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0",
+                   GITHUB_ENV="env", IOS_DEVICE_TYPE=MODEL)
+        Path(".build/ui-proof").mkdir(parents=True)
+        with patch.dict(os.environ, env, clear=True), patch("subprocess.run", side_effect=self.tool), \
+             patch("subprocess.check_output", side_effect=self.tool), redirect_stdout(io.StringIO()), \
+             patch.dict(check["main"].__globals__, {"journey": Mock(side_effect=[False, True]), "boot_simulator": Mock()}):
+            check["main"]()
+            self.assertEqual(Path("env").read_text().strip(), "IOS_RELEASED_UDID=" + UDID)
+            os.environ.update([Path("env").read_text().strip().split("=")])
+            check["release_simulator"]()
+            self.assertEqual([args[-1] for args in self.commands if args[2] == "shutdown"], [UDID, FRESH])
+
     def test_select_warm_phone_only_in_the_requested_27_0_runtime(self):
         cold = dict(name="iPhone 18 Pro", isAvailable=True, udid=UDID,
                     deviceTypeIdentifier=MODEL, state="Shutdown")
