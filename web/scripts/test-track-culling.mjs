@@ -785,8 +785,10 @@ function winter() {
 const sphere=new T.Sphere(), fullFrame=new T.Vector4(), packedFrame=new T.Vector4();
 let candidates=0, submitted=0;
 for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-polaire']) {
-  let time=0, windshield;
+  let time=0;
   const all=winter(), view=winter(), phone=winter(), buffer=view.snow.geometry.attributes.snowPose;
+  // A dirty world matrix keeps the reference field unculled on camera cuts.
+  all.root.matrixWorldNeedsUpdate=true;
   const pilot=new CockpitCamera(72,aspect,.015,90), overhead=new OverviewCamera();
   if (specialStageID) pilot.coordinateSystem=overhead.coordinateSystem=T.WebGPUCoordinateSystem;
   engine.start({track:'christmas-garden',driver:'baron',seed:42,
@@ -803,7 +805,7 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
       pilot.updateProjectionMatrix();
     }
     const eye=inside?c.eye:null;
-    all.step(dt,false,false,eye);
+    all.step(dt,false,false,eye,camera);
     view.step(dt,false,false,eye,camera);
     // The full profile computes its own clip matrix. The phone reuses
     // the current frame's matrix from culling the cars, even on a cut.
@@ -811,7 +813,6 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
     phone.step(dt,false,true,eye,camera,null,carClip);
     const frustum=volume(camera);
     time+=dt;
-    if(dt) windshield=eye; // Frozen during a paused change of camera.
     assert.equal(all.snow.count,paths.length);
     let packed=0, light=0;
     for(let i=0;i<all.snow.count;i++) {
@@ -820,8 +821,8 @@ for (const aspect of [1.6,.6]) for (const specialStageID of [undefined,'etoile-p
       const x=p.x+.37*Math.sin(time*.8+p.phase)+.25*Math.sin(time*1.1);
       const y=10-(p.y+time*(.76+.31*(i%3)))%10;
       const z=p.z+.22*Math.cos(time*.73+p.phase);
-      const fade=windshield ? T.MathUtils.smoothstep(
-        (x-windshield[0])**2+(y-windshield[1])**2+(z-windshield[2])**2,1.5,8) : 1;
+      const fade=eye ? T.MathUtils.smoothstep(
+        (x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2,1.5,8) : 1;
       assert.equal(r,Math.fround(p.radius*fade*Math.min(1,y*2,10-y)));
       sphere.center.copy(fullFrame);
       assert.equal(sphere.center.x,Math.fround(x));
@@ -1004,11 +1005,12 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     return {step,field,poses:field.geometry.attributes.poseOrigin.data.array};
   }
   const all=forest(), view=forest();
+  all.field.parent.matrixWorldNeedsUpdate=true; // Same unculled reference as for snow.
   const top=new OverviewCamera(), pilot=new CockpitCamera(66,.64,.015,90);
   pilot.coordinateSystem=T.WebGPUCoordinateSystem;
   const spin=new T.Euler(), rotation=new T.Matrix4(), expected=new Float32Array(12);
   const depth=[4.5,9,13.5,17.4], scale=new T.Vector3(), glass=new T.Vector3();
-  let shown=0, hidden=0, time=0, windshield;
+  let shown=0, hidden=0, time=0;
   for(let frame=0;frame<360;frame++) {
     const inside=frame%60>=30, low=frame%80<40;
     const dt=frame && frame%30===0 ? 0 : 1/30;
@@ -1019,11 +1021,10 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
       pilot.rotation.set(.12,frame*.16,.05);
     } else top.follow({x,y:0,z,height:6},1.6,dt,false,false);
     const camera=inside ? pilot : top;
-    all.step(dt,false,false,eye);
+    all.step(dt,false,false,eye,camera);
     view.step(dt,false,low,eye,camera);
     const frustum=volume(camera);
     time+=dt;
-    if(dt)windshield=eye;
     const t=2*Math.PI*time/7.5, flow=time/7.5+.18+.065*Math.sin(t)-.012*Math.sin(2*t);
     let packed=0;
     for(let i=0;i<(low?12:24);i++) {
@@ -1035,8 +1036,8 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
       const px=-2+34*u, py=1.66+.61*Math.sin(3*t+phase)+.28*Math.cos(5*t-phase);
       const pz=-depth[band]+1.12*sway+.52*Math.cos(3*t-phase);
       let size=(.30+.05*Math.cos(phase))*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
-      if(windshield)size*=T.MathUtils.smoothstep(
-        sphere.center.set(px,py,pz).distanceTo(glass.fromArray(windshield)),2,4);
+      if(eye)size*=T.MathUtils.smoothstep(
+        sphere.center.set(px,py,pz).distanceTo(glass.fromArray(eye)),2,4);
       spin.set(4*t+phase,.45*sway,.34*Math.cos(3*t+phase),'YZX');
       rotation.makeRotationFromEuler(spin).scale(scale.setScalar(size)).setPosition(px,py,pz);
       for(let j=0;j<12;j++)expected[j]=rotation.elements[j+Math.floor(j/3)];
@@ -1124,6 +1125,28 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     assert.deepEqual(buffer.updateRanges,[{start:0,count:stride*count}]);
     step(0,false,low,null,camera,racers);
     assert.equal(buffer.version,version+(low?1:2),'unchanged pause writes nothing');
+  }
+
+  // Switch cameras on the first frame after resuming (dt = 0).
+  // The first particle is centred 30 cm in front of the new camera.
+  const pilot=new CockpitCamera(72,1.6,.015,90);
+  const start=snowPose ? 0 : poseOrigin.offset;
+  const centre=original.subarray(start,start+3);
+  pilot.position.fromArray(centre);
+  pilot.position.z+=.30;
+  const eye=pilot.position.toArray();
+  assert(scale(original,0)>0);
+  for(const low of [false,true]) {
+    step(0,false,low,eye,pilot);
+    assert(field.count>0);
+    assert.deepEqual(buffer.array.subarray(start,start+3),centre);
+    assert.equal(scale(buffer.array,0),0,'clear the windshield on the cut to '+id);
+    const frame=buffer.version;
+    step(0,false,low,eye,pilot);
+    assert.equal(buffer.version,frame,'no upload for a stationary cockpit');
+    step(0,false,low,null,camera);
+    const end=stride*(low?budget/2:budget);
+    assert.deepEqual(buffer.array.subarray(0,end),original.subarray(0,end),'restore the same overhead field');
   }
 
   // The replay uses the spare seat only in solo overhead view. The same

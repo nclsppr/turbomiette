@@ -2072,6 +2072,12 @@ En contre-la-montre sur **Miettes en sous-bois** et **Mon beau dérapage**, la c
 
 Le [test des décors](../web/scripts/test-track-culling.mjs) vérifie la projection à deux hauteurs, le fondu, les deux niveaux de détail et la désactivation en pause. Les trajectoires du vent et de la neige, les deux places du duel et les budgets de dessin restent identiques.
 
+## Reprendre la course avec un pare-brise dégagé sur le Web
+
+Après une pause, le temps de la première image vaut zéro. Le changement de caméra conservait alors le dégagement de la vue précédente pendant une image. Les feuilles et les flocons restent à leur position de pause, mais leur taille dépend immédiatement de la nouvelle caméra. Au retour en vue aérienne, la zone dégagée suit à nouveau les bolides. Le mode de réduction des mouvements garde la météo coupée.
+
+Le [test de visibilité](../web/scripts/test-track-culling.mjs) place la caméra à 30 cm d’une particule et vérifie dans les deux profils sa disparition au pare-brise, l’absence de nouvel envoi si la vue reste fixe et le retour exact du champ aérien. Sur deux reprises locales avec Baron, Chromium WebGL 2 logiciel en profil allégé donne avant et après 67 appels et 90 736 triangles en forêt, 105 appels et 171 541 triangles au jardin. Les deux images aériennes restent identiques au pixel près. Ces relevés portent sur deux poses fixes.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

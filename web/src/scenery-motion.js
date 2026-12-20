@@ -154,7 +154,7 @@ function makeWeather(track,winter,ghost) {
   }
   const depth=[4.5,9,13.5,17.4];
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
-  let lastView=null, lastLimit=0, lastOpacity=0, sampled=-1, fading=false;
+  let lastView=null, lastLimit=0, lastOpacity=0, sampled=-1;
   return (time,eye,low,camera,racers,carClip)=>{
     if(!time) { field.visible=false; sampled=-1; return; }
     // A shadow pass must not replace the camera's visible prefix.
@@ -180,13 +180,10 @@ function makeWeather(track,winter,ghost) {
     } else lastView=null;
     lastLimit=limit;
     lastOpacity=opacity;
-    // A paused view change only changes the selection. Freeze the fade
-    // sampled at the last simulation step, just like the positions.
-    if(time!==sampled) {
-      sampled=time;
-      fading=!!eye;
-      if(fading)windshield.fromArray(eye);
-    }
+    // On resume the clock can still be frozen while the camera has changed.
+    // Keep the particle paths frozen but clear the current windshield.
+    sampled=time;
+    if(eye)windshield.fromArray(eye);
     // Project each human once onto the two axes of the overhead camera.
     // Use the visible body height, including a lift back onto the track.
     let used=0, secondWeight=1;
@@ -273,7 +270,7 @@ function makeWeather(track,winter,ghost) {
           z+1.12*sway+.52*cos(3*t-phase));
         size=leafRadii[i]*T.MathUtils.smoothstep(Math.min(u,1-u),0,.06);
       }
-      if(fading)size*=winter ? T.MathUtils.smoothstep(point.distanceToSquared(windshield),1.5,8)
+      if(eye)size*=winter ? T.MathUtils.smoothstep(point.distanceToSquared(windshield),1.5,8)
         : T.MathUtils.smoothstep(point.distanceTo(windshield),2,4);
       if(cull && outside(i,(winter?size:.51*size)+.001))continue;
       if(used) {
