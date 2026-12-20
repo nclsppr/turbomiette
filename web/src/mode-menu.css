@@ -96,7 +96,7 @@
   #mode strong { font-size:max(18px,1rem); }
   #garage #mode svg { width:26px; height:26px; }
 }
-@container event (width < 207px) {
+@container event (width < max(207px,8rem)) {
   #garage #mode svg { display:none; }
   #mode strong { font-size:1rem; }
 }
