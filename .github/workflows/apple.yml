@@ -135,10 +135,24 @@ jobs:
           - id: promenade
             label: Coupe en promenade
             test: testPromenadeCupFinishesInTheChristmasGarden
-          - id: cockpit
-            label: Caméras sur six circuits
-            test: testCockpitSwitchPauseAndNavigationOnAllSixTracks
         include:
+          # Each circuit launches its own app. Keep both groups mandatory
+          # on 27.0, with independent simulator logs and screenshots.
+          - runtime: "27.0"
+            journey:
+              id: cockpit-maison
+              label: Caméras à la maison
+              test: testCockpitSwitchPauseAndNavigationAtHome
+          - runtime: "27.0"
+            journey:
+              id: cockpit-promenade
+              label: Caméras en promenade
+              test: testCockpitSwitchPauseAndNavigationOutdoors
+          - runtime: "27.2"
+            journey:
+              id: cockpit
+              label: Caméras sur six circuits
+              test: testCockpitSwitchPauseAndNavigationOnAllSixTracks
           - runtime: "27.2"
             journey:
               id: atelier

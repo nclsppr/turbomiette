@@ -329,13 +329,29 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    #if TM_CAMERA_GROUPS
+    func testCockpitSwitchPauseAndNavigationAtHome() throws {
+        try checkCameras(on: 0..<3)
+    }
+
+    func testCockpitSwitchPauseAndNavigationOutdoors() throws {
+        try checkCameras(on: 3..<6)
+    }
+    #else
     func testCockpitSwitchPauseAndNavigationOnAllSixTracks() throws {
+        try checkCameras(on: 0..<6)
+    }
+    #endif
+
+    private func checkCameras(on indices: Range<Int>) throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
         let circuits = ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"]
-        for (index, trackArgument) in circuits.enumerated() {
+        // Keep the original track button indices in both groups.
+        for index in indices {
+            let trackArgument = circuits[index]
             let app = XCUIApplication()
             // Register the menu's accessibility tree before building the
             // RealityKit room, as in a normal start from track selection.

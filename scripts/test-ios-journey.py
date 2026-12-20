@@ -355,6 +355,38 @@ class JourneyTests(unittest.TestCase):
         run.assert_called_once_with(["xcrun", "simctl", "bootstatus", UDID, "-b"], check=True, timeout=300)
         self.assertFalse(check["PROOF"].exists())
 
+    def test_camera_groups_keep_global_indices_and_cover_the_full_journey_once(self):
+        tracks = ["cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"]
+        results = []
+        for name in (check["CAMERA_HOME"], check["CAMERA_OUTDOORS"], CAMERAS):
+            progress = check["JourneyProgress"](name, False)
+            progress.note = Mock()
+            progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {name}]' started.")
+            for track in tracks:
+                progress.observe(f"TM_COCKPIT track={track} step=complete")
+            results.append([c.args[0] for c in progress.note.call_args_list if c.args[0].startswith("Circuit terminé")])
+        expected = [f"Circuit terminé {index}/6" for index in range(1, 7)]
+        self.assertEqual(results, [expected[:3], expected[3:], expected])
+
+    def test_camera_group_build_and_execution_select_only_the_requested_test(self):
+        flag = "OTHER_SWIFT_FLAGS=$(inherited) -DTM_CAMERA_GROUPS"
+        for name in (check["CAMERA_HOME"], check["CAMERA_OUTDOORS"], CAMERAS, TEST):
+            with self.subTest(test=name), patch.dict(os.environ, {"TEST_NAME": name}):
+                build = check["xcode_command"](UDID, "build-for-testing")
+                run = check["xcode_command"](UDID, "test-without-building", Path("modes.xcresult"))
+                for args in (build, run):
+                    self.assertEqual(flag in args, name in (check["CAMERA_HOME"], check["CAMERA_OUTDOORS"]))
+                self.assertEqual([arg for arg in run if arg.startswith("-only-testing:")],
+                                 [f"-only-testing:TurboMietteUITests/TurboMietteUITests/{name}"])
+
+    def test_pause_interruption_in_kitchen_cannot_replay_the_outdoor_group(self):
+        match = check["matches_xctest_failure"]
+        home, outside = check["CAMERA_HOME"], check["CAMERA_OUTDOORS"]
+        capture = resume_capture(86.91)
+        self.assertTrue(match(home, PAUSE_LOG.replace(CAMERAS, home), 13637, 13637, capture))
+        self.assertFalse(match(outside, PAUSE_LOG.replace(CAMERAS, home), 13637, 13637, capture))
+        self.assertFalse(match(outside, PAUSE_LOG.replace(CAMERAS, outside), 13637, 13637, capture))
+
     def test_camera_setup_and_provisional_instruments_are_reported_without_raw_logs(self):
         progress = check["JourneyProgress"](CAMERAS, False)
         progress.note = Mock()

@@ -23,6 +23,9 @@ SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
 HOUSE = "testHouseCupRebuildsTheCourseForTheSecondRoom"
 PROMENADE = "testPromenadeCupFinishesInTheChristmasGarden"
 CAMERAS = "testCockpitSwitchPauseAndNavigationOnAllSixTracks"
+CAMERA_HOME = "testCockpitSwitchPauseAndNavigationAtHome"
+CAMERA_OUTDOORS = "testCockpitSwitchPauseAndNavigationOutdoors"
+CAMERA_TRACKS = {CAMERAS: range(6), CAMERA_HOME: range(3), CAMERA_OUTDOORS: range(3, 6)}
 LESSON = "testEnglishCollectionOffersAnInteractiveSoloLesson"
 
 
@@ -297,14 +300,14 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     if test == LESSON and message == ('XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") '
                                       'is not equal to ("XCTWaiterResult(rawValue: 1)")'):
         return app_pid == pid and interrupted_lesson(events, capture_time)
-    if test == CAMERAS and message == "Failed to application fr.pieper.turbomiette is not running":
+    if test in (CAMERAS, CAMERA_HOME) and message == "Failed to application fr.pieper.turbomiette is not running":
         return app_pid == pid and interrupted_pause_tap(events, capture_time)
-    if test == CAMERAS and message == "XCTAssertTrue failed - Button is not reachable: resumeButton":
+    if test in CAMERA_TRACKS and message == "XCTAssertTrue failed - Button is not reachable: resumeButton":
         same_app = app_pid is not None and pid == app_pid
         during_query = interrupted_resume(events, capture_time)
         print(f"Reprise caméra · même processus {same_app} · arrêt pendant la requête {during_query}")
         return same_app and during_query
-    if test == CAMERAS and message == "XCTAssertTrue failed - Camera missing after resume":
+    if test in CAMERA_TRACKS and message == "XCTAssertTrue failed - Camera missing after resume":
         return app_pid == pid and interrupted_camera_wait(events, capture_time, pid)
     operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
@@ -316,7 +319,7 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
             operations.pop()
         return operations[-2:] == ["Added attachment named 'Coupe-deuxieme-circuit-duel'",
                                    f"Terminate fr.pieper.turbomiette:{pid}"]
-    if (test == CAMERAS
+    if (test in CAMERA_TRACKS
             and message == 'Failed to determine hittability of "resumeButton" Button: '
                            'Activation point invalid and no suggested hit points based on element frame'):
         return operations[-2:] == ['Find the "resumeButton" Button',
@@ -417,9 +420,10 @@ class JourneyProgress:
         self.events = {}
         self.trial = test == TRIAL
         self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
-        if test == CAMERAS:
+        if test in CAMERA_TRACKS:
             tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
-            for i, track in enumerate(tracks, 1):
+            for index in CAMERA_TRACKS[test]:
+                i, track = index + 1, tracks[index]
                 for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
                                     ("controls", "Première mise à jour"), ("switch", "Changement de caméra"),
                                     ("complete", "Circuit terminé")):
@@ -518,6 +522,10 @@ def xcode_command(udid, action, bundle=None):
     if bundle is not None:
         command += ["-resultBundlePath", str(bundle)]
     command += ["-jobs", "2"]
+    # Compile either the two independent groups or the full test, never
+    # all three together in a normal local run. Preserve Debug settings.
+    if os.environ.get("TEST_NAME") in (CAMERA_HOME, CAMERA_OUTDOORS):
+        command.append("OTHER_SWIFT_FLAGS=$(inherited) -DTM_CAMERA_GROUPS")
     if bundle is not None:
         command += ["-parallel-testing-enabled", "NO", "-maximum-concurrent-test-simulator-destinations", "1",
                     "-only-testing:TurboMietteUITests/TurboMietteUITests/" + os.environ["TEST_NAME"]]
@@ -561,7 +569,7 @@ def journey(udid, build, retry=False):
                                    "--output-path", build / "ui-diagnostics"]).returncode == 0
         phase("Lecture des rapports du simulateur")
         report, incidents = collect(build, udid, started)
-        if test == CAMERAS and exported:
+        if test in CAMERA_TRACKS and exported:
             report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
         details = json.dumps(report, indent=2)
         (PROOF / "diagnostic.json").write_text(details + "\n")
@@ -579,8 +587,8 @@ def journey(udid, build, retry=False):
         return True
     transcript = log.read_text(errors="replace")
     app_pid = None
-    if test in (PROMENADE, CAMERAS, LESSON, SEASON):
-        previous = transcript if test == CAMERAS and "Camera missing after resume" in transcript else ""
+    if test in CAMERA_TRACKS or test in (PROMENADE, LESSON, SEASON):
+        previous = transcript if test in CAMERA_TRACKS and "Camera missing after resume" in transcript else ""
         app_pid = captured_app_pid(build / "ui-diagnostics", previous)
     if (not retry and status == 65 and exported and values == ("Failed", 0, 1, 0, 1)
             and len(summary.get("testFailures", [])) <= 1):
