@@ -2096,6 +2096,12 @@ Le garage gardait des libellés de 12 ou 13 pixels sur téléphone même avec le
 
 Les flèches haut et bas suivent la colonne. Gauche et droite permettent toujours de revenir de la première spéciale à la dernière et inversement. Le [test du garage](../web/scripts/qualify-mode-menu.mjs) vérifie à 200 % les noms, les numéros de manche, le retour du focus après rotation, la sélection conservée et l’accès au départ. En local sous Chromium et WebKit, les contrôles de taille en français et en anglais donnent au moins 24 pixels à 200 % sur les quatorze formats simulés de 320 × 480 à 1 440 × 900, dont 540 × 320 en paysage.
 
+## Atteindre le dernier circuit en duel sur le Web
+
+À 200 % en paysage, le haut du panneau des parcours restait fixe même quand les six lignes dépassaient la hauteur de l’écran. À 568 × 320 en duel, la touche Fin plaçait alors le focus sur le dernier circuit hors champ. Le [garage](../web/src/ui.js) garde désormais le panneau fixe seulement quand il tient entre les deux marges de six pixels. Sinon, la page défile avec le choix en cours. Le pilote peut parcourir les circuits sans changer sa sélection.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie en duel le dernier bouton et son contour de focus après la touche Fin. En local, le parcours du menu passe dans Chromium et WebKit. Sur huit formats simulés en français dans Chromium, à 100 et 200 % avec et sans les réglages ouverts, les douze cas de choix hors écran ou de contour rogné disparaissent.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
