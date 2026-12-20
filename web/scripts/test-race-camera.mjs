@@ -35,6 +35,52 @@ assert.equal(switched.position.y, 13);
 
 const asset = path => readFile(new URL('../public/' + path, import.meta.url));
 const engine = await createEngine(await asset('runtime/race.wasm'));
+
+// The engine samples player input at 120 Hz, demo input at 60 Hz. Rendering
+// the same tick twice must not straighten the wheel or advance the lens.
+function cockpitRun(hz, demo) {
+  engine.start({track:'unicorn-bedroom', mode:'championship', driver:'malia', seed:42});
+  const samples = new Map();
+  for (let frame = 0; frame < 9 * hz; frame++) {
+    const {phase, roundTime, camera, racers:[player]} = engine.step(1/hz, {steering:.7}, 1.6, false, demo);
+    if (phase !== 'racing') continue;
+    const tick = Math.round(roundTime * 120);
+    const pose = [player.x, player.y, player.heading, camera.steeringWheelAngle,
+      camera.speedNeedleAngle, camera.fov, ...camera.forward];
+    if (samples.has(tick)) assert.deepEqual(pose, samples.get(tick), `repeat at ${hz} Hz, tick ${tick}`);
+    samples.set(tick, pose);
+  }
+  return samples;
+}
+for (const demo of [false, true]) {
+  const reference = cockpitRun(demo ? 60 : 120, demo);
+  assert.equal(reference.size, demo ? 361 : 721);
+  assert([...reference.values()].some(pose => Math.abs(pose[3]) > .25));
+  for (const hz of demo ? [120, 144, 240] : [144, 240]) {
+    const samples = cockpitRun(hz, demo);
+    assert.equal(samples.size, reference.size);
+    for (const [tick, expected] of reference) {
+      assert.deepEqual(samples.get(tick), expected, `${hz} Hz, tick ${tick}, demo ${demo}`);
+    }
+  }
+}
+
+// The race clock freezes at the finish, but the steering still eases back
+// on the next demo tick. A paused resize and the three intervening frames wait.
+engine.start({track:'christmas-garden', driver:'baron', seed:2});
+let coast;
+for (let i = 0; i < 120 * 60 && coast?.phase !== 'finishing'; i++) {
+  coast = engine.step(1/60, {}, 1.6, false, true);
+}
+assert.equal(coast.phase, 'finishing');
+for (const dt of [0, 1/240, 1/240, 1/240]) {
+  assert.deepEqual(engine.step(dt, {}, 1.6, false, true).camera, coast.camera);
+}
+const nextCoast = engine.step(1/240, {}, 1.6, false, true);
+assert.equal(nextCoast.roundTime, coast.roundTime);
+assert(nextCoast.phaseTime > coast.phaseTime);
+assert(Math.abs(nextCoast.camera.steeringWheelAngle) < Math.abs(coast.camera.steeringWheelAngle));
+
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name:'skipImages', loadTexture:async () => new Texture() }));
 

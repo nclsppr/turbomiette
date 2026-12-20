@@ -2126,6 +2126,12 @@ Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la pr
 
 Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
 
+## Volant du cockpit sur les écrans rapides du Web
+
+À 144 ou 240 Hz, le navigateur peut dessiner plusieurs fois la même position. Entre deux pas du moteur, le volant se redressait et la caméra poursuivait son mouvement. Le [pont Web](../web/Bridge/RaceBridge.swift) avance désormais le cockpit du temps simulé par le moteur. Après la ligne, il inclut le temps de décélération. Le cadrage du duel et la conduite restent inchangés.
+
+Le [test du cockpit](../web/scripts/test-race-camera.mjs) compare les positions, le cap, le volant, le compteur, le champ de vision et la direction du regard dans **Dodo Rodéo** à 120, 144 et 240 Hz. En démonstration, la référence est à 60 Hz. Dans **Mon beau dérapage**, le test vérifie aussi que le volant revient après la ligne au pas suivant, sans bouger pendant une pause.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
