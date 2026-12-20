@@ -580,7 +580,20 @@ export async function qualifyModeMenu(browser,site,catalog) {
     });
     await checkLastChoice('season');
     assert.equal(await card('promenadeCup').getAttribute('aria-pressed'),'true');
-    await page.keyboard.press('ArrowUp');
+    // At 200% a cup can be taller than the whole list. Moving back up
+    // must reveal its name, even when all three pictures cannot fit.
+    await page.setViewportSize({width:320,height:320});
+    for (const pad of [false,true]) {
+      await page.keyboard.press('End');
+      if (pad) await pressPad(12);
+      else await page.keyboard.press('ArrowUp');
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.ok(await card('promenadeCup').evaluate(el=>{
+        const title=el.querySelector('strong').getBoundingClientRect();
+        const box=el.closest('#panel-body').getBoundingClientRect();
+        return el===document.activeElement && title.top>=box.top && title.bottom<=box.bottom;
+      }),'show the focused cup title with '+(pad?'gamepad':'keyboard'));
+    }
     await page.setViewportSize({width:320,height:480});
     await wholeWords('#panel-title');
     await page.keyboard.press('ArrowUp');

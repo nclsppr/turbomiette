@@ -67,6 +67,14 @@ export function nextCourse(course) {
   return ticket;
 }
 
+// On a short screen with large type, aligning the bottom of a tall
+// card when moving up can hide its name above the list.
+function revealChoice(button) {
+  const body = button.closest('#panel-body');
+  const tall = body && button.offsetHeight > body.clientHeight;
+  button.scrollIntoView({block:tall ? 'start' : 'nearest'});
+}
+
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   let catalog, lastMode;
   const icon = trigger.querySelector('svg use');
@@ -75,7 +83,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   // Follow keyboard and pad focus, even if only the text size changes.
   const resize = new ResizeObserver(()=>{
     const active = document.activeElement;
-    if (active.matches('#panel[open] .event-list button')) active.scrollIntoView({block:'nearest'});
+    if (active.matches('#panel[open] .event-list button')) revealChoice(active);
   });
   document.getElementById('panel').addEventListener('close',event=>{
     if (!event.currentTarget.open) resize.disconnect();
@@ -168,7 +176,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
     lastMode = group.firstElementChild.dataset.mode;
     target.focus({preventScroll:true});
-    target.scrollIntoView({block:'nearest'});
+    revealChoice(target);
   }
 
   trigger.onclick = () => {
@@ -183,7 +191,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const list = document.querySelector('#panel[open][data-kind=cups] .event-list');
       if (list) {
         for (const row of list.children) illustrations(row);
-        if (list.contains(document.activeElement)) document.activeElement.scrollIntoView({block:'nearest'});
+        if (list.contains(document.activeElement)) revealChoice(document.activeElement);
       }
     },
     back:()=>open('modes',true),
@@ -206,7 +214,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       } else if (active.parentElement===list) next = toolbarTarget(active,key);
       if (!next) return false;
       next.focus({preventScroll:true});
-      next.scrollIntoView({block:'nearest'});
+      revealChoice(next);
       return true;
     }
   };

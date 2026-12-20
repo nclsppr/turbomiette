@@ -2114,6 +2114,12 @@ Dans **Dodo Rodéo**, les roues arrière sont encore sur la pente quand l’avan
 
 Après la ligne, le chrono de course se fige. Le [mouvement des bolides](../web/src/vehicle-motion.js) suit alors le temps de décélération fourni par le moteur. Les roues, le freinage et les suspensions restent synchronisés quand plusieurs images affichent la même position. Le [test des feux et des poses](../web/scripts/test-car-lights.mjs) compare les adversaires en démo à 60, 120 et 240 Hz simulés jusqu’au podium. Les limites de particules, les temps de course et la physique restent inchangés.
 
+## Lire le nom de la coupe en remontant la liste
+
+Sur un écran très court avec le texte à 200 %, la carte d’une coupe peut dépasser la hauteur du menu. En remontant depuis **Coupe des flocons**, on voyait les trois manches de **Coupe en promenade** sans toujours voir le nom de la coupe. Le [sélecteur](../web/src/mode-menu.js) aligne le haut des cartes trop grandes avec la liste. Pour les autres, il conserve le défilement minimal.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie que le nom complet de la coupe qui reçoit le focus est visible à 320 × 320, au clavier puis avec une manette simulée. La liste reste défilable pour consulter chaque manche.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
