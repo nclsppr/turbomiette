@@ -2084,6 +2084,12 @@ Dans le sable, la terre et la neige, les [empreintes](../web/src/tire-prints.js)
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets et l’opacité à chaque instant de course à 120, 144 et 240 Hz simulés, puis en démonstration à 60 et 120 Hz. Sur un relevé local de 16 secondes avec Malia au square à 240 Hz, 1 118 images répétaient une position avec des traces visibles. Le tampon de couleur demandait 1 048 mises à jour pendant ces répétitions et n’en demande plus aucune. Ce relevé mesure les demandes d’envoi de Three.js, sans chronométrage du GPU.
 
+## Lire une porte sous le bolide en pause sur le Web
+
+Sur le [plan de pause](../web/src/minimap.js), la flèche du pilote pouvait masquer le numéro, la coche ou le damier. En cas de chevauchement, un trait sous les badges relie le bolide à sa flèche décalée, qui conserve son cap. Le losange de l’autre joueur, la couronne et le fantôme tiennent compte de cette nouvelle place. La mini-carte en mouvement garde sa position directe. Le duel réutilise les deux mêmes canevas.
+
+Le [test de projection](../web/scripts/test-minimap.mjs) place le pilote sur les trois portes et la ligne des six circuits et des trois spéciales, puis les deux pilotes sur une même porte. Le [contrôle Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels des badges à ceux du parcours dégagé et vérifie la concordance des deux cartes loin des portes.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

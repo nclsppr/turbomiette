@@ -67,10 +67,14 @@ try {
         drawMap({...start,racers},true);
         return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
       };
+      const clearPose=course.route.find(p=>course.gateGeometry.every(g=>Math.hypot(g.x-p.x,g.y-p.y)*scale>37));
+      if (!clearPose) throw Error('No clear stretch on '+course.id);
       // Compare all four segments to the same HUD without materials.
       // The opaque pixels of the route, numbers and driver must survive.
       for (const nextGate of [1,2,3,0]) {
-        const state={...start,nextGate,racers:[{...driver,nextGate}]};
+        // Compare like for like away from the badges. The start grid
+        // can overlap the finish and trigger a callout on the pause map.
+        const state={...start,nextGate,racers:[{...driver,x:clearPose.x,y:clearPose.y,nextGate}]};
         drawMap(state,true);
         withoutGround({...state,seasonTrack:state.seasonTrack && {...state.seasonTrack,mapSurfaces:[]}},true);
         const a=flat.getImageData(0,0,map.width,map.height).data;
@@ -188,6 +192,11 @@ try {
           drawMap({...start,phase:'racing',...options},true);
           checkPixels(new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer));
         };
+        // Park the driver on the badge itself. Only the frozen map
+        // should move the arrow, preserving every pixel of the number.
+        const parked={...driver,x:ghost.x,y:ghost.y};
+        const plan=pauseMap({...start,racers:[parked]}).map;
+        checkPixels(new Uint32Array(plan.getContext('2d').getImageData(0,0,map.width,map.height).data.buffer));
         checkBadge({racers:[{...player,rank:2},{...driver,x:ghost.x,y:ghost.y,rank:1}]});
         if (!course.trackID) {
           checkBadge({racers:[player],mode:'timeTrial',referenceTime:60,ghostEnabled:true,ghost});
