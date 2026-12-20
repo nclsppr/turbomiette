@@ -1,3 +1,4 @@
+import {garagePad} from './garage-pad.mjs';
 import { chooseMode, readMode } from './choose-mode.mjs';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
@@ -100,7 +101,58 @@ async function checkLargeText(gates) {
     assert.ok(await objective.evaluate(el=>el.scrollWidth<=el.clientWidth &&
       el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().left>=0));
   }
+  await phone.setViewportSize({width:320,height:480});
+  const press=await garagePad(phone);
+  await press(9);
+  const goals=phone.locator('#pause-grand-prix');
+  await goals.waitFor();
+  assert.equal(await phone.locator('#panel').getAttribute('aria-describedby'),'pause-goal-hint pause-guidance');
+  assert.match(await goals.locator('#pause-goal-hint').innerText(),/^Lola · /);
+  assert.equal(await goals.locator('li').count(),3);
+  const meter=await goals.locator('h3 span').textContent();
+  assert.equal(meter,'★ '+await goals.locator('.earned').count()+'/3');
+  assert.ok(await goals.evaluate(el=>el.scrollWidth<=el.clientWidth && el.parentElement.scrollWidth<=el.parentElement.clientWidth));
+
+  // Move past the three fixed actions and read the entire list using only the pad.
+  for(let i=0;i<3;i++)await press(13);
+  assert.ok(await goals.evaluate(el=>el.matches(':focus.pad-focus')));
+  const endVisible=()=>goals.evaluate(el=>{
+    const box=el.parentElement.getBoundingClientRect();
+    return el.lastElementChild.lastElementChild.getBoundingClientRect().bottom<=box.bottom+1;
+  });
+  for(let i=0;i<16 && !await endVisible();i++)await press(13);
+  assert.ok(await endVisible(),'Last objective reachable at 200%');
+  await phone.getByRole('button',{name:'Reprendre',exact:true}).click();
+  await phone.locator('#panel').waitFor({state:'hidden'});
   await phone.close();
+}
+async function checkEarnedGoals() {
+  const english=await browser.newPage({viewport:{width:880,height:610}});
+  english.on('pageerror',error=>errors.push(error.message));
+  english.setDefaultTimeout(90000);
+  const start=new URL(url);
+  start.hash='';
+  start.searchParams.set('demo','1');
+  start.searchParams.set('lang','en');
+  await english.goto(start.href);
+  await english.locator('#sound').uncheck();
+  await chooseMode(english,'grandPrix');
+  await english.locator('#tracks [data-id=forest-picnic]').click();
+  await english.locator('#go').click();
+  await english.locator('#grand-prix-hud').filter({hasText:'★ 1/3'}).waitFor();
+  await english.locator('#pause').click();
+  const goals=english.locator('#pause-grand-prix');
+  await goals.waitFor();
+  assert.match(await goals.locator('h3').innerText(),/Prune’s Shortcut/);
+  assert.equal(await goals.locator('h3 span').textContent(),'★ 1/3');
+  assert.equal(await goals.getByRole('img',{name:'Earned'}).count(),1);
+  assert.equal(await goals.getByRole('img',{name:'To earn'}).count(),2);
+  assert.match(await goals.locator('.earned').textContent(),/Drive on the tablecloth/);
+  assert.match(await goals.locator('li[aria-current=true]#pause-goal-hint').textContent(),/Drive over the top of the root/);
+  assert.equal(await goals.locator('p').count(),0,'The current goal is not repeated');
+  assert.ok(await goals.evaluate(el=>el.getBoundingClientRect().right<=
+    document.querySelector('#pause-guidance').getBoundingClientRect().left));
+  await english.close();
 }
 try {
   await page.addInitScript(data=>{
@@ -179,7 +231,10 @@ try {
   assert.equal(page.url(),url.href);
   assert.ok(requests.some(r=>r.includes('/tracks/unicorn-bedroom.glb')));
   await capture('reprise');
-  await back();
+  await page.locator('#pause').click();
+  await page.locator('#pause-guidance').waitFor();
+  assert.equal(await page.locator('#pause-grand-prix').count(),0,'A resumed cup has no Grand Prix goals');
+  await click('Retour au garage');
   await chooseMode(page,'grandPrix');
   await page.setViewportSize({width:844,height:390});
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -193,8 +248,9 @@ try {
   await back();
   assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.backup'),key),data[key+'.backup']);
   for(const gates of [true,false])await checkLargeText(gates);
+  await checkEarnedGoals();
   assert.deepEqual(errors,[]);
-  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and 200% cockpit text passed.');
+  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;

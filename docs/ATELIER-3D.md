@@ -2152,6 +2152,14 @@ Sur les écrans de 640 px de large au maximum, la [consigne](../web/style.css) d
 
 Le [test du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie le départ à 200 % puis les rotations sur six formats tactiles simulés, avec et sans repères. Il contrôle la position de la consigne, du chrono, des boutons, de la carte et de la jauge.
 
+## Retrouver ses objectifs en pause sur le Web
+
+Dans le Grand Prix en solo, la [pause](../web/src/grand-prix.js) permet de relire la consigne du pilote et les trois objectifs du chapitre sans laisser courir le chrono. Si la consigne reprend un objectif, elle le met en évidence dans la liste. Les étoiles indiquent les réussites de la tentative en cours. Le palmarès reste mis à jour au podium.
+
+La carte et les objectifs se partagent la largeur disponible ou passent sur une colonne quand le texte grandit. La manette permet de parcourir les longues listes et les actions restent accessibles. Le jeu ne reconstruit cette liste qu’à l’ouverture de la pause, à partir des informations déjà transmises par le moteur.
+
+Le [test du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie la lecture à la manette à 200 % dans la cuisine, la première étoile de la forêt et la consigne suivante en anglais, puis l’absence de ces objectifs lors de la reprise d’une coupe.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
