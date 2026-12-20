@@ -345,6 +345,15 @@ export async function qualifyModeMenu(browser,site,catalog) {
   const card=id=>panel.locator('button[data-mode="'+id+'"]');
   const focus=id=>card(id).evaluate(el=>el===document.activeElement);
   const onAction=()=>panel.locator('#panel-actions button').evaluate(el=>el===document.activeElement);
+  async function largeTrackNames() {
+    assert.ok(await page.locator('#tracks button').evaluateAll(choices=>choices.length>0 && choices.every(b=>{
+      const name=b.querySelector('span'), label=name.getBoundingClientRect();
+      const stamp=b.querySelector('.cup-plan')?.getBoundingClientRect();
+      return label.height>0 && parseFloat(getComputedStyle(name).fontSize)>=24 &&
+        name.scrollWidth<=name.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
+        (!stamp || (stamp.width>=24 && (stamp.left>=label.right || stamp.bottom<=label.top)));
+    })), 'At 200% every course needs a full-size label clear of its round number');
+  }
   async function rotateOnLastChoice(id) {
     await page.setViewportSize({width:844,height:390});
     await page.keyboard.press('End');
@@ -360,7 +369,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     }),id+' and its focus ring must stay visible after rotation');
   }
   async function wholeWords(selector) {
-    assert.ok(await panel.locator(selector).evaluate(el=>{
+    assert.ok(await page.locator(selector).evaluate(el=>{
       const range=document.createRange();
       return [...el.textContent.matchAll(/\S+/g)].every(word=>{
         range.setStart(el.firstChild,word.index);
@@ -549,6 +558,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(!await page.isChecked('#duel'),'respect the explicit switch to solo');
     await page.check('#duel');
     await page.addStyleTag({content:'html {font-size:200%}'});
+    await largeTrackNames();
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');
     await rotateOnLastChoice('sprint');
@@ -594,6 +604,8 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await garage();
     await ticket('season');
     assert.deepEqual(await state(),{mode:'season',saved:'season',duel:false,courses:routes.season});
+    await largeTrackNames();
+    await wholeWords('#mode strong');
     // At 200% text, landscape can push the course strip below the fold.
     // Follow the pending choice, leaving the confirmed start unchanged.
     const tracks=page.locator('#tracks button');
@@ -601,15 +613,30 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.setViewportSize({width:320,height:568});
       await chooseMode(page,mode);
       await page.evaluate(()=>scrollTo(0,0));
+      await largeTrackNames();
       await tracks.first().focus();
       if (mode==='special') await pressPad(14); // Wrap to the last stage.
       else await page.keyboard.press('End');
       await page.setViewportSize({width:568,height:320});
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      await largeTrackNames();
+      await wholeWords('#mode strong');
       assert.ok(await tracks.last().evaluate(el=>{
         const box=el.getBoundingClientRect();
         return document.activeElement===el && box.top>=4 && box.bottom<=innerHeight-4;
       }),mode+' and its focus ring must stay visible after rotation');
+      assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await tracks.nth(-2).evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
+      assert.ok(await tracks.first().evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('End');
+      await page.locator('#go').focus();
+      assert.ok(await page.locator('#go').evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        return box.top>=0 && box.bottom<=innerHeight;
+      }),'Start stays reachable after the last course');
       assert.equal(await tracks.first().getAttribute('aria-pressed'),'true');
     }
     await chooseMode(page,'sprint');

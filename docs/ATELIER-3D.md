@@ -2090,6 +2090,12 @@ Sur le [plan de pause](../web/src/minimap.js), la flèche du pilote pouvait masq
 
 Le [test de projection](../web/scripts/test-minimap.mjs) place le pilote sur les trois portes et la ligne des six circuits et des trois spéciales, puis les deux pilotes sur une même porte. Le [contrôle Chromium](../web/scripts/qualify-race-effects.mjs) compare les pixels des badges à ceux du parcours dégagé et vérifie la concordance des deux cartes loin des portes.
 
+## Choisir un parcours avec le texte agrandi sur le Web
+
+Le garage gardait des libellés de 12 ou 13 pixels sur téléphone même avec le texte à 200 %. Les [choix de parcours](../web/src/studio.css) suivent maintenant la taille de texte du navigateur. Quand trois colonnes deviennent trop étroites, le garage place chaque nom entre sa vignette et son numéro de manche. En paysage étroit, le mode dispose de sa propre ligne pour éviter de couper « Championnat ». La liste peut nécessiter un défilement vertical.
+
+Les flèches haut et bas suivent la colonne. Gauche et droite permettent toujours de revenir de la première spéciale à la dernière et inversement. Le [test du garage](../web/scripts/qualify-mode-menu.mjs) vérifie à 200 % les noms, les numéros de manche, le retour du focus après rotation, la sélection conservée et l’accès au départ. En local sous Chromium et WebKit, les contrôles de taille en français et en anglais donnent au moins 24 pixels à 200 % sur les quatorze formats simulés de 320 × 480 à 1 440 × 900, dont 540 × 320 en paysage.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
