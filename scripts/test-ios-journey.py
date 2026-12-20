@@ -452,6 +452,33 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(console.getvalue().splitlines(), ["::notice::" + line for line in expected])
         self.assertEqual((check["PROOF"] / "progress.txt").read_text().splitlines(), expected)
 
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID})
+    def test_simulator_discovery_keeps_the_exact_device_and_fails_closed(self):
+        self.test = check["PROMENADE"]
+        self.statuses = [70]
+        self.log = "xcodebuild: error: Unable to find a device matching the provided destination specifier:"
+        with self.assertRaisesRegex(SystemExit, "xcodebuild 70"):
+            self.play(runtime="27.0")
+        command, = self.attempts
+        self.assertEqual(command[command.index("-destination") + 1], f"platform=iOS Simulator,id={UDID}")
+        self.assertEqual(command[command.index("-destination-timeout") + 1], "180")
+        self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{self.test}", command)
+        self.assertEqual(command[-1], "test-without-building")
+
+    def test_unavailable_destination_is_reported_without_identifiers(self):
+        check["PROOF"].mkdir(parents=True)
+        progress = check["JourneyProgress"](check["PROMENADE"], False)
+        with redirect_stdout(io.StringIO()) as console:
+            progress.observe("Writing result bundle at path:")
+            progress.observe("/Users/private/project/modes.xcresult")
+            progress.observe("xcodebuild: error: Unable to find a device matching the provided destination specifier:")
+            progress.observe(f"  {{ platform:iOS Simulator, id:{UDID} }}")
+        self.assertFalse(progress.active)
+        self.assertEqual(console.getvalue().splitlines(), [
+            "::notice::iOS · Essai 1 · Création du rapport Xcode",
+            "::notice::iOS · Essai 1 · Simulateur introuvable pour Xcode",
+        ])
+
     def test_interrupted_xcode_preserves_notices_before_export(self):
         console = io.BytesIO()
         proof = check["PROOF"] / "progress.txt"
@@ -459,6 +486,7 @@ class JourneyTests(unittest.TestCase):
         case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {CAMERAS}]' started.\n".encode()
 
         def interrupted():
+            self.assertIn("Processus xcodebuild créé", proof.read_text())
             yield start  # Before this case, not a milestone.
             self.assertNotIn("circuit", proof.read_text())
             yield case
@@ -480,6 +508,8 @@ class JourneyTests(unittest.TestCase):
             self.assertEqual(process.call_args.kwargs["env"]["TEST_NAME"], CAMERAS)
             lines = stream.buffer.getvalue().decode(errors="replace").splitlines()
         expected = ["iOS · Essai 1 · Lancement de xcodebuild",
+                    "iOS · Essai 1 · Processus xcodebuild créé",
+                    "iOS · Essai 1 · Première sortie de xcodebuild",
                     "iOS · Essai 1 · Début du parcours XCTest",
                     "iOS · Essai 1 · Ouverture du circuit 1/6"]
         self.assertEqual(proof.read_text().splitlines(), expected)
@@ -676,6 +706,7 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.assertTrue(run.call_args.kwargs["check"])
             self.assertEqual(build[-1], "build-for-testing")
             self.assertNotIn("-resultBundlePath", build)
+            self.assertNotIn("-destination-timeout", build)
         self.statuses = [0]
         with patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID}):
             self.play(runtime="27.0")
@@ -701,6 +732,7 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         self.play()
         command, = self.attempts
         self.assertEqual(command[-1], "test")
+        self.assertNotIn("-destination-timeout", command)
 
     @patch.dict(os.environ, {"IOS_PREBUILT_UDID": FRESH})
     def test_27_0_omits_ide_index_but_still_runs_xctest(self):

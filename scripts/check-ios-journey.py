@@ -469,7 +469,11 @@ class JourneyProgress:
         # No device, process, file path or unfiltered log text in notices.
         # Xcode can lose its runner before a single test case starts.
         # Report only fixed messages, without enabling case events or retries.
-        if RUNNER_LAUNCH.fullmatch(line):
+        if line == "Writing result bundle at path:":
+            self.note("Création du rapport Xcode")
+        elif line == "xcodebuild: error: Unable to find a device matching the provided destination specifier:":
+            self.note("Simulateur introuvable pour Xcode")
+        elif RUNNER_LAUNCH.fullmatch(line):
             self.note("Processus de test démarré")
         elif re.fullmatch(r"[\d: .-]+ xcodebuild\[\d+:\d+\]\s+IDETestOperationsObserverDebug: "
                           r"Failure collecting diagnostics from simulator: Timed out after \d+\.\d+ seconds "
@@ -508,7 +512,10 @@ def run_xcode(command, log, progress):
     env = dict(os.environ, NSUnbufferedIO="YES")
     with log.open("wb") as output, subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as proc:
-        for line in proc.stdout:
+        progress.note("Processus xcodebuild créé")
+        for index, line in enumerate(proc.stdout):
+            if index == 0:
+                progress.note("Première sortie de xcodebuild")
             output.write(line)
             sys.stdout.buffer.write(line)
             progress.observe(line.decode(errors="replace").rstrip("\r\n"))
@@ -521,6 +528,11 @@ def xcode_command(udid, action, bundle=None):
                "-derivedDataPath", ".build/ui"]
     if bundle is not None:
         command += ["-resultBundlePath", str(bundle)]
+        # A booted 27.0 device may already deliver a screenshot while
+        # Xcode lists only simulator placeholders. Keep the exact UDID
+        # and wait for discovery inside the existing journey deadline.
+        if os.environ.get("IOS_RUNTIME") == "27.0":
+            command += ["-destination-timeout", "180"]
     command += ["-jobs", "2"]
     # Compile either the two independent groups or the full test, never
     # all three together in a normal local run. Preserve Debug settings.
