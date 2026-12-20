@@ -22,6 +22,7 @@ import simd
             try Audit.checkTirePatterns()
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
+            try Audit.checkFinishingPrints()
             try Audit.checkSandBounce()
             try Audit.checkLeafTumble()
             try Audit.checkCockpitTrails()
@@ -309,6 +310,34 @@ import simd
             advance(dt)
             try require(!prints.isEnabled, "The first draw at the same position revived retired marks")
         }
+    }
+
+    static func checkFinishingPrints() throws {
+        guard let baron = Driver.roster.first(where: { $0.id == "baron" }) else {
+            throw Failure(description: "Missing Baron for snow finish")
+        }
+        let engine = RaceEngine(player: baron, seed: 2, track: .christmasGarden)
+        let root = Entity(), car = Entity(), id = engine.racers[0].id
+        let effects = RacingVFX(parent: root, racerIDs: [id], track: engine.track, players: 1)
+        guard let prints = root.findEntity(named: "Outdoor tire prints") as? ModelEntity else {
+            throw Failure(description: "Missing snow prints")
+        }
+        let cars = [id: car]
+        func advance() {
+            engine.updateDemo(dt: dt)
+            effects.update(engine: engine, cars: cars, dt: dt, reduceMotion: false, conserveEffects: false)
+        }
+        for _ in 0..<7200 {
+            advance()
+            if engine.phase == .finishing { break }
+        }
+        try require(engine.phase == .finishing && prints.isEnabled, "Snow prints erased at the line")
+        engine.paused = true
+        for _ in 0..<120 { advance() }
+        try require(prints.isEnabled, "Snow prints aged while paused")
+        engine.paused = false
+        for _ in 0..<120 { advance() }
+        try require(engine.phase == .finishing && !prints.isEnabled, "Snow prints must expire before results")
     }
 
     static func checkSandBounce() throws {

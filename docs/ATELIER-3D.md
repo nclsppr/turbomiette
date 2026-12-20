@@ -1872,6 +1872,8 @@ Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/fini
 
 ## Sous les roues du square et de la forêt sur Apple
 
+**Après la ligne.** Les empreintes du sable, de la terre et de la neige s’effacent pendant la décélération sans en tracer de nouvelles. La pause fige le fondu. Le contrôle RealityKit suit Baron Beurre dans Mon beau dérapage avec la graine 2 et vérifie les traces à la ligne, pendant la pause et avant le podium. Le maillage partagé conserve sa limite de 48 empreintes.
+
 Dans la cuisine, chaque roue projette les miettes depuis la table ou la tartine, même si les deux matières partagent leur couleur. Dans **Dodo Rodéo**, les copeaux suivent chaque rampe au passage sur le lit et les fibres partent du matelas à la descente. Le contrôle des hauteurs couvre les deux sens au bord de la croûte, les deux pentes et le passage sous la rampe.
 
 Sur les deux flancs de la racine de **Miettes en sous-bois** et du **Grand détour**, une roue peut déjà toucher la terre pendant que l’autre roule encore sur le bois. Les feuilles partent du sol et les copeaux restent sur la pente. Le contrôle des hauteurs dans `scripts/check-art-pass.swift` couvre les deux côtés sur les deux tracés.

@@ -123,7 +123,8 @@ final class RacingVFX {
     func update(engine: RaceEngine, cars: [String: Entity], dt: Double,
                 reduceMotion: Bool, conserveEffects: Bool, cockpit: Bool = false) {
         let moving = !engine.paused && dt.isFinite && dt > 0
-        let allowPrints = !reduceMotion && !conserveEffects && engine.phase == .racing
+        // During the coast, step existing marks without sampling new tire positions.
+        let allowPrints = !reduceMotion && !conserveEffects && (engine.phase == .racing || engine.phase == .finishing)
         let trail = allowPrints && !cockpit ? prints : nil
         if !allowPrints || (moving && cockpit) { prints?.reset() }
         if reduceMotion {
