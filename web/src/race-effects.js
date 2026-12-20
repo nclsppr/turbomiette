@@ -553,7 +553,8 @@ export function raceEffects(scene,state,light,cars) {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);
     humans[1]?.(state,input.second,dt,viewport,driverView,reduced,overview);
-    prints?.(state,dt,reduced || driverView,low);
+    // Prints stay with the axle sample. Airborne debris keeps flying on frame time.
+    prints?.(state,dt,reduced || driverView,low,motionDt);
     dust(state,dt,driverView,reduced,low,motionDt);
   };
 }
