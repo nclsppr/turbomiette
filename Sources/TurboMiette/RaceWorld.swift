@@ -188,7 +188,7 @@ final class RaceWorld {
                 cameraRoundNumber = engine.roundNumber
                 cameraRecoveryCount = recoveryCount
             }
-            let pose = cockpitCamera.update(racer: player, track: engine.track, dt: dt,
+            let pose = cockpitCamera.update(racer: player, engine: engine, dt: dt,
                 reduceMotion: reduceMotion, recoveryCount: recoveryCount)
             if effectiveCameraMode == .cockpit {
                 let fieldOfView = Float(pose.fieldOfViewInDegrees)

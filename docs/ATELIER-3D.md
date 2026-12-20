@@ -2158,6 +2158,12 @@ Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la pr
 
 Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
 
+## Temps du cockpit partagé par Apple et le Web
+
+Le [cockpit Swift](../Sources/TurboMietteCore/RaceCockpitCamera.swift) calcule le temps écoulé entre deux positions du moteur. Sur Apple, la démonstration à 60 Hz pouvait redresser le volant entre deux pas sur un écran à 120 Hz. Le rendu de la même position conserve maintenant le volant, l’inclinaison et le champ de vision. Le [monde RealityKit](../Sources/TurboMiette/RaceWorld.swift) et le [pont Web](../web/Bridge/RaceBridge.swift) appellent le même calcul. Après la ligne, le temps de décélération prolonge le mouvement du volant.
+
+Les [tests Swift](../Tests/TurboMietteCoreTests/RaceCockpitCameraTests.swift) comparent les poses de Malia sur **Dodo Rodéo** en conduite manuelle et en démonstration jusqu’à 240 Hz. Sur **Mon beau dérapage**, ils vérifient avec Baron Beurre que le volant reste immobile pendant la pause et reprend son mouvement au prochain pas du moteur. Le [test WebAssembly](../web/scripts/test-race-camera.mjs) rejoue ces deux situations.
+
 ## Volant du cockpit sur les écrans rapides du Web
 
 À 144 ou 240 Hz, le navigateur peut dessiner plusieurs fois la même position. Entre deux pas du moteur, le volant se redressait et la caméra poursuivait son mouvement. Le [pont Web](../web/Bridge/RaceBridge.swift) avance désormais le cockpit du temps simulé par le moteur. Après la ligne, il inclut le temps de décélération. Le cadrage du duel et la conduite restent inchangés.

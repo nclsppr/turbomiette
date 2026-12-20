@@ -48,6 +48,7 @@ public struct RaceCockpitCamera: Sendable {
     private var lastRecoveryCount = 0
     private var wasFalling = false
     private var previousSteeringHeading: Double?
+    private var lastDrivingTime: Double?
     private var previousPose: RaceCameraPose?
 
     public init() {}
@@ -67,6 +68,19 @@ public struct RaceCockpitCamera: Sendable {
     /// track/driver changes and large discontinuities also reset automatically.
     public mutating func reset() {
         self = RaceCockpitCamera()
+    }
+
+    /// A display can present a physics sample more than once, even at 120 Hz
+    /// with the 60 Hz demonstration driver. Filter only elapsed driving time.
+    public mutating func update(racer: RacerState, engine: RaceEngine, dt: Double,
+                                reduceMotion: Bool, recoveryCount: Int) -> RaceCameraPose {
+        let now = engine.roundTime + (engine.phase == .finishing ? engine.phaseTime : 0)
+        let previous = lastDrivingTime ?? now
+        lastDrivingTime = now
+        let driving = engine.phase == .racing || engine.phase == .finishing
+        let step = driving && dt.isFinite && dt > 0 ? max(0, now - previous) : dt
+        return update(racer: racer, track: engine.track, dt: step,
+                      reduceMotion: reduceMotion, recoveryCount: recoveryCount)
     }
 
     /// Invalid or zero dt never advances the filters. The sampled horizontal

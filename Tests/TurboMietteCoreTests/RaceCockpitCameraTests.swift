@@ -40,6 +40,65 @@ final class RaceCockpitCameraTests: XCTestCase {
         }
     }
 
+    func testCockpitFollowsTheSameTicksOnFastDisplays() throws {
+        let driver = try XCTUnwrap(Driver.roster.first { $0.id == "malia" })
+        func sample(hz: Int, demo: Bool) throws -> [Int: RaceCameraPose] {
+            let engine = RaceEngine(player: driver, track: .unicornBedroom)
+            var camera = RaceCockpitCamera()
+            var poses = [Int: RaceCameraPose]()
+            let dt = 1 / Double(hz)
+            for _ in 0..<(9 * hz) {
+                if demo { engine.updateDemo(dt: dt) }
+                else { engine.update(dt: dt, input: RaceInput(steering: 0.7)) }
+                let player = try XCTUnwrap(engine.player)
+                let pose = camera.update(racer: player, engine: engine, dt: dt,
+                    reduceMotion: false, recoveryCount: engine.recoveryCount(for: player.id))
+                guard engine.phase == .racing else { continue }
+                let tick = Int((engine.roundTime * 120).rounded())
+                if let previous = poses[tick] {
+                    XCTAssertEqual(pose, previous, "Repeated tick \(tick) at \(hz) Hz")
+                }
+                poses[tick] = pose
+            }
+            return poses
+        }
+        for demo in [false, true] {
+            let reference = try sample(hz: demo ? 60 : 120, demo: demo)
+            XCTAssertEqual(reference.count, demo ? 361 : 721)
+            XCTAssertTrue(reference.values.contains { abs($0.steeringWheelAngle) > 0.25 })
+            for hz in demo ? [120, 144, 240] : [144, 240] {
+                let poses = try sample(hz: hz, demo: demo)
+                XCTAssertEqual(poses.count, reference.count)
+                for (tick, pose) in reference {
+                    XCTAssertEqual(poses[tick], pose, "Tick \(tick) at \(hz) Hz")
+                }
+            }
+        }
+    }
+
+    func testCockpitKeepsCoastingAfterTheRaceClockStops() throws {
+        let driver = try XCTUnwrap(Driver.roster.first { $0.id == "baron" })
+        let engine = RaceEngine(player: driver, seed: 2, track: .christmasGarden)
+        var camera = RaceCockpitCamera()
+        func sample(_ dt: Double) throws -> RaceCameraPose {
+            engine.updateDemo(dt: dt)
+            let player = try XCTUnwrap(engine.player)
+            return camera.update(racer: player, engine: engine, dt: dt,
+                reduceMotion: false, recoveryCount: engine.recoveryCount(for: player.id))
+        }
+        for _ in 0..<(120 * 60) {
+            if engine.phase == .finishing { break }
+            _ = try sample(1.0 / 60)
+        }
+        XCTAssertEqual(engine.phase, .finishing)
+        let time = engine.roundTime
+        let original = try sample(0)
+        for _ in 0..<3 { XCTAssertEqual(try sample(1.0 / 240), original) }
+        let next = try sample(1.0 / 240)
+        XCTAssertLessThan(abs(next.steeringWheelAngle), abs(original.steeringWheelAngle))
+        XCTAssertEqual(engine.roundTime, time)
+    }
+
     func testWheelFollowsHeadingRateAcrossWrapAtDifferentFrameRates() {
         func wheel(_ rate: Int, direction: Double) -> Double {
             var camera = RaceCockpitCamera()
