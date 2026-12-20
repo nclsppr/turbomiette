@@ -92,13 +92,13 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
 }
 console.log('Solo heading follows each car on six tracks and three special stages.');
 
-const hud=73, touch=64; // Timers, Pause and both banks of touch controls at minimum size.
 const camera=new OverviewCamera();
-const box=o=>{
-  const ndc=o.position.clone().project(camera), scale=height/camera.duelSpan;
-  return {x:(1+ndc.x)*width/2,y:(1-ndc.y)*height/2,w:o.scale.x*scale,h:o.scale.y*scale};
-};
-for (const track of engine.catalog.tracks) {
+function checkDuel(track,width,hud,touch) {
+  const aspect=width/height;
+  const box=o=>{
+    const ndc=o.position.clone().project(camera), scale=height/camera.duelSpan;
+    return {x:(1+ndc.x)*width/2,y:(1-ndc.y)*height/2,w:o.scale.x*scale,h:o.scale.y*scale};
+  };
   engine.start({track:track.id,driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
   let state=engine.step(0,{},aspect);
   const scene=new Scene(), update=raceEffects(scene,state,true);
@@ -166,6 +166,20 @@ for (const track of engine.catalog.tracks) {
   assert.equal(camera.top,-camera.bottom,'solo after a duel');
   assert.equal(camera.duelSpan,state.camera.height);
 }
+// Touch keys grow with screen width, even at the 320 px height limit.
+for (const track of engine.catalog.tracks) {
+  checkDuel(track,560,73,64);
+  checkDuel(track,1024,81,96);
+  checkDuel(track,1200,85,96);
+  checkDuel(track,1200,85,116); // 34 px bottom safe area
+}
+
+// If enlarged controls leave too little space for both margins, the
+// projection stays bounded and centred between the two control banks.
+camera.setDuelInsets(320,102,126);
+assert.equal(camera.freeHalf,.1);
+assert.equal(camera.duelShift*320,-12);
+
 // When the leader finishes far ahead, the centre is still halfway between
 // cars. Reduced motion used to restore the solo zoom one frame too soon.
 function checkHandoff(seed, dt) {

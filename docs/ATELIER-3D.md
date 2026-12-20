@@ -2132,6 +2132,12 @@ Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec B
 
 Le [test du cockpit](../web/scripts/test-race-camera.mjs) compare les positions, le cap, le volant, le compteur, le champ de vision et la direction du regard dans **Dodo Rodéo** à 120, 144 et 240 Hz. En démonstration, la référence est à 60 Hz. Dans **Mon beau dérapage**, le test vérifie aussi que le volant revient après la ligne au pas suivant, sans bouger pendant une pause.
 
+## Flèches et noms du duel sur écran tactile large
+
+Sur **Dodo Rodéo** à 1 024 × 320, la flèche de Lola pouvait passer sous une touche de Malia quand les deux bolides s’éloignaient. La [caméra du duel](../web/src/race-camera.js) tient compte des 81 pixels du tableau de bord et des 96 pixels des touches mesurés dans cette configuration. Elle réserve 25 pixels de chaque côté pour les flèches. Si les commandes laissent trop peu de place, elle limite le recul et centre la vue entre elles. Les boutons conservent leurs dimensions et le cadrage du moteur reste inchangé.
+
+Le [test des repères](../web/scripts/test-duel-markers.mjs) rejoue la séparation des pilotes sur les six circuits à 320 pixels de haut, en largeurs 560, 1 024 et 1 200, avec une variante qui réserve 34 pixels au bord inférieur. Il vérifie les noms et les flèches, le cadrage au départ et le retour en solo.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -44,10 +44,16 @@ export class OverviewCamera extends OrthographicCamera {
   // screens this can put a car under Pause. Move that band only as far
   // as needed, and expand the view only when the free area is narrower.
   setDuelInsets(height, top, bottom) {
-    const free = Math.max(height / 3, height - top - bottom - 50);
+    // A wide phone can leave less than a third of the height for the two
+    // cars once both 25 px pointer margins and the safe area are reserved.
+    const available = height - top - bottom - 50;
+    const free = Math.max(height / 5, available);
     this.freeHalf = free < .66 * height ? free / (2 * height) : 0;
     const margin = (height - Math.min(.66 * height,free)) / 2;
-    this.duelShift = MathUtils.clamp(0, top + 25 - margin, margin - bottom - 25) / height;
+    // At the zoom limit, split any remaining clearance evenly.
+    const shift = free > available ? (top - bottom) / 2 :
+      MathUtils.clamp(0, top + 25 - margin, margin - bottom - 25);
+    this.duelShift = shift / height;
     this.hudFraction = top / height;
     this.touchFraction = bottom / height;
   }
