@@ -1872,6 +1872,8 @@ Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/fini
 
 ## Sous les roues du square et de la forêt sur Apple
 
+Dans la cuisine, chaque roue projette les miettes depuis la table ou la tartine, même si les deux matières partagent leur couleur. Dans **Dodo Rodéo**, les copeaux suivent chaque rampe au passage sur le lit et les fibres partent du matelas à la descente. Le contrôle des hauteurs couvre les deux sens au bord de la croûte, les deux pentes et le passage sous la rampe.
+
 Sur les deux flancs de la racine de **Miettes en sous-bois** et du **Grand détour**, une roue peut déjà toucher la terre pendant que l’autre roule encore sur le bois. Les feuilles partent du sol et les copeaux restent sur la pente. Le contrôle des hauteurs dans `scripts/check-art-pass.swift` couvre les deux côtés sur les deux tracés.
 
 Dans [RacingVFX](../Sources/TurboMiette/RacingVFX.swift), le sable de Pelle Position et de Seau express reste au niveau du sol quand une roue monte sur la planche. Les copeaux épousent le relief de la planche et de la racine, y compris dans Le grand détour. Le calcul utilise l’altitude du circuit au départ et à la fin du trajet prévu. Il se fait une seule fois par projection et garde les limites de 72 et 20 particules.

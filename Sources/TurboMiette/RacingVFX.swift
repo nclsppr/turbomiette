@@ -302,6 +302,12 @@ final class RacingVFX {
     static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, track: BreakfastTrack) -> Float {
         if kind == .sand { return track.id == "sandbox-square" ? launchHeight : max(launchHeight, wheel.y) }
         if kind == .earth && track.id == "forest-picnic" { return launchHeight }
+        if track.id == "breakfast" {
+            if kind == .table { return launchHeight }
+            if kind == .toast {
+                return Float(HouseholdScale.world(meters: KitchenLayout.toastContactHeight)) + launchHeight
+            }
+        }
         if kind == .ruler {
             let deck = Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
             return max(deck + launchHeight, wheel.y)
@@ -309,8 +315,16 @@ final class RacingVFX {
         let bedroom = track.id == "unicorn-bedroom"
         guard bedroom || (kind == .wood && hasWoodDeck(track)) else { return wheel.y }
         let rug = bedroom ? StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z) : 0
-        let support = kind == .wood ? max(rug, woodDeck(wheel, track: track)) : rug
-        return max(support + launchHeight, wheel.y)
+        let deck = kind == .wood ? woodDeck(wheel, track: track) : 0
+        // At the top of either ramp the chassis may already be level.
+        if bedroom && deck > 0 { return deck + launchHeight }
+        if bedroom && kind == .cloth {
+            let units = HouseholdScale.coreUnitsPerWorldUnit
+            let point = TMVector(x: Double(wheel.x), y: -Double(wheel.z)) * units
+            let bed = UnicornBedroomLayout.bed
+            if bed.contains(point) { return Float(bed.startHeight / units) + launchHeight }
+        }
+        return max(max(rug, deck) + launchHeight, wheel.y)
     }
 
     private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double,
@@ -338,9 +352,10 @@ final class RacingVFX {
             let side: Float = rightTrack == n.isMultiple(of: 2) ? 1 : -1
             // Local +Z is the driver's right. Keep each grain's launch
             // material when the other tire has already crossed a seam.
-            guard let surface = side > 0 ? rear.right : rear.left else { continue }
-            let kind: SurfaceKind = surface == .table && track.id == "breakfast" ? .toast : surface
-            guard var contact = Self.contacts[kind] else { continue }
+            guard let kind = side > 0 ? rear.right : rear.left else { continue }
+            // Share crumb colours without losing the tire's contact plane.
+            let palette: SurfaceKind = kind == .table && track.id == "breakfast" ? .toast : kind
+            guard var contact = Self.contacts[palette] else { continue }
             let spin = Float(cursor + 1) * 2.399963
             let variance = sin(spin)
             // Cache the launch size once per particle, including tire force

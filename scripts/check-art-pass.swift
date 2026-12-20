@@ -514,9 +514,14 @@ import simd
         }
         let tireCases: [(SIMD3<Float>, SurfaceKind, String, Float)] = [
             ([12.4, 0.026, -2], .ruler, "breakfast", 0.0644),
-            ([12.4, 0.026, -2], .table, "breakfast", 0.026),
+            ([12.4, 0.0644, -2], .table, "breakfast", 0.026),
+            ([16.7, 0.136, -2.8], .table, "breakfast", 0.026),
+            ([17.2, 0.026, -2.48], .toast, "breakfast", 0.136),
             ([14.1, 0.026, -9], .cloth, "unicorn-bedroom", 0.080),
             ([14.1, 0.026, -14], .wood, "unicorn-bedroom", 0.026),
+            ([3.54, 4.026, -13.044], .wood, "unicorn-bedroom", 3.966),
+            ([8.93, 4.026, -15.2], .wood, "unicorn-bedroom", 3.976),
+            ([8.76, 4.057, -15.2], .cloth, "unicorn-bedroom", 4.026),
             ([14.1, 4.25, -9], .cloth, "unicorn-bedroom", 4.25),
             ([19.07, 0.026, -15.2], .wood, "unicorn-bedroom", 0.076),
             ([3.2, 0.026, -2.93], .wood, "unicorn-bedroom", 0.076),
@@ -535,6 +540,24 @@ import simd
             }
             let actual = RacingVFX.tireHeight(point, on: surface, track: course)
             try require(abs(actual - expected) < 0.00001, "\(context) wrong tire height on \(trackID) \(surface)")
+        }
+        // Face either direction along the kitchen table, straddling the rotated crust.
+        let kitchen = BreakfastTrack.standard
+        let edge = TMVector(x: 17.2 - 0.4 * sin(1.07), y: 2.48 + 0.4 * cos(1.07))
+        for direction: Double in [-1, 1] {
+            let forward = TMVector(x: direction, y: 0)
+            let position = (edge + forward * 0.155) * HouseholdScale.coreUnitsPerWorldUnit
+            let rear = kitchen.rearTireSurfaces(at: position, forward: forward)
+            guard let left = rear.left, let right = rear.right else {
+                throw Failure(description: "\(context) missing kitchen wheel")
+            }
+            try require(left == (direction > 0 ? .table : .toast) && right == (direction > 0 ? .toast : .table),
+                        "\(context) test wheels must straddle the crust")
+            let wheel = SIMD3<Float>(Float(edge.x), 0.095, -Float(edge.y))
+            let l = RacingVFX.tireHeight(wheel, on: left, track: kitchen)
+            let r = RacingVFX.tireHeight(wheel, on: right, track: kitchen)
+            try require(abs(r - l - Float(direction) * 0.11) < 0.00001,
+                        "\(context) both kitchen tires followed the chassis")
         }
         guard let detour = SeasonChampionship.current.stages.first(where: { $0.id == "grand-detour" })?.track else {
             throw Failure(description: "\(context) missing forest special")
