@@ -182,7 +182,7 @@ function onRibbon(route,sprint,x,y,reach) {
 }
 
 // On a frozen map two drivers can share a pixel. Anchor the callout
-// at the car, moving only its diamond (14), crown or ghost (16.5).
+// at the car, moving only the diamond (14) or larger symbol (16.5).
 function markerSpot([x,y],here,occupied,route,sprint,reach) {
   function clear(u,v) {
     const dx=Math.max(29-u,0,u-(256-29)), dy=Math.max(29-v,0,v-(176-29));
@@ -359,7 +359,9 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       badgeArea.rect(x-11,y-8.5,22,17);
     }
     const ghost=replay && state.phase==='racing' && state.ghost;
-    const occupied=pause && (duel || leader || ghost) ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
+    let here=player.eliminated || (duel && player.finished) ? null : pinMarker(point(player),true,size,canvas.height);
+    const occupied=pause ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
+    const coversGate=here && occupied?.some(([x,y,r])=>Math.hypot(x-here[0],y-here[1])<r+16.5);
     if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
@@ -383,6 +385,14 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
           if (guided) rivalArea=chevron(bg,leg,gates,next,badgeArea,occupied) ?? badgeArea;
         }
       }
+      // Draw the stem under the badges. Keep the real position unless
+      // the arrow covers a gate, then reserve its new spot for the peer.
+      if (coversGate) {
+        bg.save();
+        bg.clip(rivalArea,'evenodd');
+        here=pauseMarker(bg,here,null,occupied,route,sprint,16.5);
+        bg.restore();
+      }
       bg.textAlign='center';bg.textBaseline='middle';bg.font='900 21px system-ui, sans-serif';
       for (let i=0;i<count;i++) badge(bg,...gates[i],i+1,next===i,i<next,cue==='return');
       badge(bg,...gates[count],0,next===count,false,sprint && cue==='return');
@@ -391,7 +401,6 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       ctx.clearRect(0,0,size,canvas.height);
       ctx.drawImage(backdrop,0,0);
     }
-    const here=player.eliminated || (duel && player.finished) ? null : pinMarker(point(player),true,size,canvas.height);
     if (state.racers.length>1) {
       let peer;
       ctx.save();

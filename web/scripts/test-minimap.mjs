@@ -100,7 +100,7 @@ function surface() {
       assert.equal(name,'aria-label');this.labels++;this.label=value;
     },
     removeAttribute(name){assert.equal(name,'aria-description');this.description=undefined;},
-    clearRect(){this.paints++; this.crown=null;this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];this.pips=[];this.peer=null;this.stem=null;},
+    clearRect(){this.paints++; this.crown=null;this.ghost=null;this.ground=[];this.signs=[];this.fills=[];this.badges=[];this.halos=[];this.numbers=[];this.checks=0;this.route=[];this.leg=[];this.chevron=null;this.lastRotation=null;this.discs=[];this.blocks=[];this.pips=[];this.peer=null;this.stem=null;this.driverStem=null;},
     beginPath(){this.shape=null;this.points=[];},
     moveTo(x,y){this.points.push([x,y]);},
     lineTo(x,y){this.points.push([x,y]);},
@@ -115,7 +115,10 @@ function surface() {
     fillText(text){this.numbers.push(text);},
     setLineDash(dash){this.dash=dash;},
     stroke(){
-      if (this.cut && this.points.length===2) this.stem=this.points;
+      if (this.cut && this.points.length===2) {
+        if (this.badges.length) this.stem=this.points;
+        else this.driverStem=this.points;
+      }
       if (this.strokeStyle!=='#ffe43b') return;
       if (this.shape) {
         this.halos.push(this.shape);
@@ -429,7 +432,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
         }
         assert.ok(c.signs.every(([a,b])=>Math.hypot(u-a,v-b)>=30.5));
         assert.ok(Math.hypot(Math.max(29-u,0,u-227),Math.max(29-v,0,v-147))<=12.5);
-        assert.deepEqual(c.stem,[i<4?c.badges[i]:c.lastCenter,c.ghost]);
+        assert.deepEqual(c.stem,[i<4?c.badges[i]:canvas.lastCenter,c.ghost]);
         assert.equal(c.stack.length,0);
       }
     }
@@ -535,6 +538,14 @@ for (const [i,c] of grid.seats.entries()) {
   assert.ok(Math.abs(c.peer[1]-c.leg[0][1])>=20,'callout clear of the kitchen starting straight');
   assert.ok(Math.hypot(c.lastCenter[0]-c.peer[0],c.lastCenter[1]-c.peer[1])>=30.5);
 }
+// Two drivers sharing a gate still have separate, oriented markers.
+const tied=paused({...duel,racers:[one,two].map(r=>({...r,...kitchen.checkpoints[0]}))});
+for (const [i,c] of tied.seats.entries()) {
+  assert.deepEqual(c.driverStem,[c.badges[0],c.lastCenter]);
+  assert.deepEqual(c.stem,[c.badges[0],c.peer]);
+  near(c.lastRotation,-duel.racers[i].heading);
+  assert.ok(Math.hypot(c.lastCenter[0]-c.peer[0],c.lastCenter[1]-c.peer[1])>=30.5);
+}
 // At a clear position the diamond itself is the pin. The map in free
 // laps uses the table edges, independent of the racing line.
 const centre={x:kitchen.size.x/2,y:kitchen.size.y/2};
@@ -603,6 +614,20 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   engine.start({...config,seed:42});
   const state=engine.step(0), layout=state.seasonTrack ?? course;
   const [player,first,...pack]=state.racers;
+  // The frozen arrow must point back to the actual car, even on the
+  // active flag. No opponent or replay is needed to protect the number.
+  for (const [i,{x,y}] of [...layout.checkpoints,layout.finish].entries()) {
+    const nextGate=i===layout.checkpoints.length ? 0 : i+1;
+    const driver={...player,x,y,nextGate,heading:.63};
+    const c=paused({...state,nextGate,racers:[driver]}).map;
+    const [u,v]=c.lastCenter;
+    near(c.lastRotation,-driver.heading);
+    for (const [j,[a,b]] of c.badges.entries()) {
+      assert.ok(Math.hypot(u-a,v-b)>=(j===i?36.5:31.5),course.id+' driver clear of gate '+j);
+    }
+    assert.deepEqual(c.driverStem,[c.badges[i],c.lastCenter]);
+    assert.equal(c.stack.length,0);
+  }
   for (const [i,spot] of [...layout.checkpoints,layout.finish,player].entries()) {
     const leader={...first,x:spot.x,y:spot.y,rank:1};
     const plan=paused({...state,phase:'racing',racers:[{...player,rank:2},leader,...pack]});
@@ -615,7 +640,8 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     }
     assert.ok(c.signs.every(([u,v])=>Math.hypot(x-u,y-v)>=30.5));
     assert.ok(Math.hypot(Math.max(29-x,0,x-227),Math.max(29-y,0,y-147))<=12.5);
-    assert.deepEqual(c.stem,[i<4 ? c.badges[i] : c.lastCenter,c.crown]);
+    draw(state,true);
+    assert.deepEqual(c.stem,[i<4 ? c.badges[i] : canvas.lastCenter,c.crown]);
   }
 }
 assert.equal(buffers,2);
