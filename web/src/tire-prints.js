@@ -146,7 +146,10 @@ export function makeTirePrints(scene,state) {
 
   let round=state.round, lastLow=false;
   return (state,frameDt,hide,low,dt=frameDt)=>{
-    if(hide || round!==state.round || state.phase!=='racing') {
+    // Coasting cars leave no new marks. Let the existing ones fade
+    // on the same clock as the wheels until the results take over.
+    const coasting=state.phase==='finishing';
+    if(hide || round!==state.round || (!coasting && state.phase!=='racing')) {
       round=state.round;
       for(const wheel of wheels)wheel.count=wheel.remaining=0;
       mesh.count=0;
@@ -167,7 +170,7 @@ export function makeTirePrints(scene,state) {
       const right=i%2===1;
       let added=0;
       // Detect a rendering stall before rounding to whole physics steps.
-      if(frameDt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
+      if(coasting || frameDt>.15 || p.playerIndex==null || p.finished || p.falling || p.eliminated ||
           p.jumpHeight>=.02 || p.rescueLift>0 || (right?p.rearRightSurface:p.rearLeftSurface)!==surface) {
         wheel.remaining=0;
       } else {

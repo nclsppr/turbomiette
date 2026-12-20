@@ -2120,6 +2120,12 @@ Sur un écran très court avec le texte à 200 %, la carte d’une coupe peut d�
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie que le nom complet de la coupe qui reçoit le focus est visible à 320 × 320, au clavier puis avec une manette simulée. La liste reste défilable pour consulter chaque manche.
 
+## Empreintes après la ligne sur le Web
+
+Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la première image de décélération. Les [empreintes](../web/src/tire-prints.js) déjà au sol continuent désormais de pâlir dans la neige, la terre et le sable. Pendant la décélération, aucune nouvelle empreinte ne se forme. La pause conserve les empreintes, le podium les efface. Le budget reste de 48 empreintes en qualité normale et 24 en qualité légère, à partager entre les deux joueurs en duel.
+
+Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
