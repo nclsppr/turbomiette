@@ -21,12 +21,18 @@ function button(text, fn, className='gp-button') {
   return b;
 }
 function text(value) { return tag('p',value); }
-function objectives(chapter, medals) {
+function objectives(chapter, medals, hint) {
   const ul = tag('ul',null,'gp-objectives');
+  ul.setAttribute('role','list');
   for (const goal of chapter.objectives) {
     const earned = medals.includes(goal.id);
     const li = tag('li',null,earned?'earned':'');
     const mark = tag('span',earned?'★':'☆');
+    if (hint===goal.title) {
+      li.id='pause-goal-hint';
+      li.setAttribute('aria-current','true');
+    }
+    mark.setAttribute('role','img');
     mark.setAttribute('aria-label',earned?'Obtenu':'À gagner');
     li.append(mark,goal.title);
     ul.append(li);
@@ -239,6 +245,31 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       if (hud.textContent!==message) hud.textContent=message;
     }
   }
+  function pauseGoals(state) {
+    const status=state.grandPrixStatus;
+    if (state.mode!=='grandPrix' || state.duel || status?.trackID!==state.track) return null;
+    const chapter=chapters.find(c=>c.trackID===state.track);
+    if (!chapter) return null;
+
+    // Only this attempt counts here. The profile may already own all three stars.
+    const group=tag('section');
+    group.id='pause-grand-prix';
+    group.tabIndex=0;
+    const title=tag('h3',chapter.title);
+    title.id='pause-chapter';
+    group.setAttribute('aria-labelledby',title.id);
+    const score=tag('span','★ '+status.earned.length+'/'+chapter.objectives.length);
+    title.append(score);
+    group.append(title);
+    const list=objectives(chapter,status.earned,status.hint);
+    if (status.hint && !list.querySelector('[aria-current]')) {
+      const hint=text(status.hint);
+      hint.id='pause-goal-hint';
+      group.append(hint);
+    }
+    group.append(list);
+    return group;
+  }
   function results(state,content,actions) {
     const chapter=chapters.find(c=>c.trackID===state.track);
     const before=book.player(owner).medals.length;
@@ -279,7 +310,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if (clip) content.push(clip);
     garage(current);
   }
-  return {garage,starting,onState,results,friendGhost:challenges.match,
+  return {garage,starting,onState,pauseGoals,results,friendGhost:challenges.match,
     get bodyKit(){return kits.chosen(owner,book.player(owner));},
     get paints(){return kits.paints(owner);},
     get guest() { return owner===2; }};

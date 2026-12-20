@@ -99,8 +99,8 @@ function showPanel(kind, title, content, actions) {
   panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').replaceChildren(title);
   byId('panel-body').replaceChildren(...content);
-  const description=byId('pause-guidance') ?? byId('duel-gap');
-  if (description) panel.setAttribute('aria-describedby',description.id);
+  const descriptions=['pause-goal-hint','pause-guidance','duel-gap'].filter(id=>byId(id));
+  if (descriptions.length) panel.setAttribute('aria-describedby',descriptions.join(' '));
   else panel.removeAttribute('aria-describedby');
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
   if (!panel.open) panel.showModal();
@@ -964,7 +964,11 @@ function showPause() {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
     const state=engine.pausedRace;
-    if (state) content.push(pauseGuidance(state,drawPauseMap(state),car=>raceCrew(catalog,car,state.duel,3)));
+    if (state) {
+      const goals=campaign.pauseGoals(state);
+      if (goals) content.push(goals);
+      content.push(pauseGuidance(state,drawPauseMap(state),car=>raceCrew(catalog,car,state.duel,3)));
+    }
     content.push(raceSettings());
   }
   actions.push(['Retour au garage',leave]);

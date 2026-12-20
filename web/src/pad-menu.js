@@ -41,7 +41,7 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.trial-sheet,.control-guide,.driving-tips,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
+const readingStops = '#panel-body > :is(ol,.trial-sheet,.control-guide,.driving-tips,#pause-grand-prix,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
