@@ -640,14 +640,15 @@ def release_simulator():
     """Free a cold 27.0 device before upload, without changing the XCTest verdict."""
     udid = os.environ.get("IOS_UDID", "")
     if (os.environ.get("IOS_RUNTIME") != "27.0" or os.environ.get("IOS_WAS_COLD") != "True"
-            or os.environ.get("IOS_PREBUILT_UDID") != udid or os.environ.get("IOS_RELEASED_UDID") == udid):
+            or os.environ.get("IOS_PREBUILT_UDID") != udid):
         return
     # Never pass simctl a selector such as "all" or "booted".
     if not re.fullmatch(r"[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}", udid):
         raise SystemExit("Identifiant de simulateur invalide")
     start = time.monotonic()
     try:
-        subprocess.run([*SIMCTL, "shutdown", udid], timeout=25, check=True, capture_output=True)
+        subprocess.run([*SIMCTL, "shutdown", udid], timeout=25, check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         print(f"::warning::Arrêt du simulateur non confirmé ({type(error).__name__})")
     else:
@@ -661,7 +662,18 @@ def main(prepare=False):
             raise SystemExit("La compilation séparée concerne uniquement iOS 27.0")
         subprocess.run(xcode_command(udid, "build-for-testing"), check=True)
         return
-    if journey(udid, Path(".build")):
+    # Keep cleanup in this process. Starting another workflow step on a
+    # loaded Mac took longer than its entire timeout after a passing test.
+    replay = False
+    start = time.monotonic()
+    try:
+        replay = not journey(udid, Path(".build"))
+    finally:
+        # The journey step lasts 30 minutes. Leave its last minute to
+        # finish writing results. A replay has its own mandatory shutdown.
+        if not replay and time.monotonic() - start < 29 * 60:
+            release_simulator()
+    if not replay:
         return
     print("::notice::Un seul nouvel essai sur un iPhone vierge.", flush=True)
     # Retain both sets of filtered evidence. Never upload raw diagnostics or logs.
@@ -677,9 +689,6 @@ def main(prepare=False):
     # Release the interrupted simulator only if the job booted it.
     if os.environ.get("IOS_WAS_COLD") == "True":
         subprocess.run([*SIMCTL, "shutdown", udid], check=True)
-        if os.environ.get("IOS_RUNTIME") == "27.0" and os.environ.get("GITHUB_ENV"):
-            with open(os.environ["GITHUB_ENV"], "a") as env:
-                print(f"IOS_RELEASED_UDID={udid}", file=env)
     created = subprocess.check_output([*SIMCTL, "create", "Turbo Miette XPC", device, runtime], text=True)
     fresh = str(uuid.UUID(created.strip())).upper()
     if fresh == udid:
@@ -695,11 +704,9 @@ def main(prepare=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--select"]:
         select_simulator()
-    elif sys.argv[1:] == ["--release"]:
-        release_simulator()
     elif sys.argv[1:] == ["--boot"]:
         boot_simulator(os.environ["IOS_UDID"])
     elif sys.argv[1:] in ([], ["--prepare"]):
         main(prepare=len(sys.argv) == 2)
     else:
-        raise SystemExit("Usage: check-ios-journey.py [--select | --prepare | --boot | --release]")
+        raise SystemExit("Usage: check-ios-journey.py [--select | --prepare | --boot]")

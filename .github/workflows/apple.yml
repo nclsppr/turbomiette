@@ -180,7 +180,6 @@ jobs:
           python3 scripts/check-ios-journey.py --prepare
           echo "IOS_PREBUILT_UDID=$IOS_UDID" >> "$GITHUB_ENV"
       - name: Attendre le démarrage de l’iPhone avant de lancer XCTest
-        id: boot
         timeout-minutes: 6
         run: python3 scripts/check-ios-journey.py --boot
       - name: Jouer le parcours sur iPhone simulé
@@ -188,11 +187,6 @@ jobs:
         run: |
           xcodebuild -version
           python3 scripts/check-ios-journey.py
-      # Run separately so a timed-out test step can still release its simulator.
-      - name: Arrêter l’iPhone démarré pour ce parcours
-        if: ${{ !cancelled() && matrix.runtime == '27.0' && steps.boot.outcome == 'success' && env.IOS_WAS_COLD == 'True' }}
-        timeout-minutes: 1
-        run: python3 scripts/check-ios-journey.py --release
       - uses: actions/upload-artifact@v4
         if: always()
         with:

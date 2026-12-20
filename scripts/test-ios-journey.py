@@ -249,7 +249,7 @@ class JourneyTests(unittest.TestCase):
         env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
         with patch.dict(os.environ, env, clear=True), patch("subprocess.run") as run, redirect_stdout(io.StringIO()):
             for key, value in (("IOS_WAS_COLD", "False"), ("IOS_WAS_COLD", ""), ("IOS_RUNTIME", "27.2"),
-                               ("IOS_PREBUILT_UDID", FRESH), ("IOS_RELEASED_UDID", UDID)):
+                               ("IOS_PREBUILT_UDID", FRESH)):
                 with patch.dict(os.environ, {key: value}):
                     check["release_simulator"]()
             with patch.dict(os.environ, IOS_UDID="all", IOS_PREBUILT_UDID="all"), self.assertRaises(SystemExit):
@@ -257,7 +257,7 @@ class JourneyTests(unittest.TestCase):
             run.assert_not_called()
             check["release_simulator"]()
             run.assert_called_once_with(["xcrun", "simctl", "shutdown", UDID],
-                                        timeout=25, check=True, capture_output=True)
+                                        timeout=25, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def test_release_warning_keeps_evidence_and_simulator_details_private(self):
         env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
@@ -269,17 +269,29 @@ class JourneyTests(unittest.TestCase):
                 self.assertIn("::warning::", output.getvalue())
                 self.assertNotIn(UDID, output.getvalue())
 
+    def test_release_preserves_the_test_verdict_and_reserves_the_last_minute(self):
+        env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
+        for elapsed, count in ((75, 1), (29 * 60, 0)):
+            for outcome in (True, SystemExit("XCTest failed")):
+                with self.subTest(elapsed=elapsed, outcome=outcome), patch.dict(os.environ, env, clear=True), \
+                     patch.dict(check["main"].__globals__, {"journey": Mock(side_effect=[outcome])}), \
+                     patch("time.monotonic", side_effect=[0, elapsed, elapsed]), redirect_stdout(io.StringIO()), \
+                     patch("subprocess.run", side_effect=subprocess.TimeoutExpired(UDID, 25)) as run:
+                    if outcome is True:
+                        check["main"]()
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "XCTest failed"):
+                            check["main"]()
+                    self.assertEqual(run.call_count, count)
+
     def test_replay_already_released_the_initial_phone(self):
         env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0",
-                   GITHUB_ENV="env", IOS_DEVICE_TYPE=MODEL)
+                   IOS_DEVICE_TYPE=MODEL)
         Path(".build/ui-proof").mkdir(parents=True)
         with patch.dict(os.environ, env, clear=True), patch("subprocess.run", side_effect=self.tool), \
              patch("subprocess.check_output", side_effect=self.tool), redirect_stdout(io.StringIO()), \
              patch.dict(check["main"].__globals__, {"journey": Mock(side_effect=[False, True]), "boot_simulator": Mock()}):
             check["main"]()
-            self.assertEqual(Path("env").read_text().strip(), "IOS_RELEASED_UDID=" + UDID)
-            os.environ.update([Path("env").read_text().strip().split("=")])
-            check["release_simulator"]()
             self.assertEqual([args[-1] for args in self.commands if args[2] == "shutdown"], [UDID, FRESH])
 
     def test_select_warm_phone_only_in_the_requested_27_0_runtime(self):
@@ -870,7 +882,8 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             return tool(args, **kwargs)
 
         self.tool = interrupted
-        with patch("time.monotonic", side_effect=[100, 100, 107.5]), self.assertRaises(KeyboardInterrupt):
+        # Measure the whole journey around the three export timestamps.
+        with patch("time.monotonic", side_effect=[0, 100, 100, 107.5, 108]), self.assertRaises(KeyboardInterrupt):
             self.play("27.0")
         root = check["PROOF"]
         summary = json.loads((root / "summary.json").read_text())
