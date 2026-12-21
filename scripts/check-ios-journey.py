@@ -6,8 +6,10 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -17,6 +19,7 @@ collect = diagnostics["collect"]
 verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
+JOURNEY_EXPIRY = "Délai partagé de 27 minutes épuisé"
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 TRIAL = "testSelectTimeTrialAndDriveFromTheCircuitMenu"
 SEASON = "testSeasonFinishesOnThreeSpecialLayouts"
@@ -400,7 +403,7 @@ def select_simulator():
         print(f"IOS_WAS_COLD={phone['state'] == 'Shutdown'}", file=env)
 
 
-def boot_simulator(udid):
+def boot_simulator(udid, *, journey_deadline=None):
     # A completed migration doesn't imply a responsive display.
     # Probe only 27.0, within the existing five minutes and before any game launch.
     if os.environ["IOS_RUNTIME"] != "27.0":
@@ -410,9 +413,13 @@ def boot_simulator(udid):
     timings = {}
     start = time.monotonic()
     deadline = start + 300
+    if journey_deadline is not None:
+        deadline = min(deadline, journey_deadline)
+        if deadline <= start:
+            stop_journey(True, JOURNEY_EXPIRY)
     stage = "bootstatus"
     try:
-        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=300)
+        subprocess.run([*SIMCTL, "bootstatus", udid, "-b"], check=True, timeout=deadline - start)
         # Query the framebuffer directly. Enumerating installed apps can
         # consume most of this budget without checking a single frame.
         screen = time.monotonic()
@@ -652,6 +659,78 @@ def journey(udid, build, retry=False):
     raise SystemExit(f"Échec du parcours iOS (xcodebuild {status}) {clean}")
 
 
+def stop_journey(retry, reason):
+    # The worker may be blocked before its first line or during export.
+    # Append only our own fixed message and preserve every earlier milestone.
+    message = f"iOS · Essai {2 if retry else 1} · {reason}"
+    PROOF.mkdir(parents=True, exist_ok=True)
+    with (PROOF / "progress.txt").open("a", encoding="utf-8") as proof:
+        print(message, file=proof)
+    raise SystemExit(message)
+
+
+def remaining_time(deadline, retry):
+    if deadline is None:
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        stop_journey(retry, JOURNEY_EXPIRY)
+    return remaining
+
+
+def attempt(udid, retry):
+    return journey(udid, Path(".build/replay" if retry else ".build"), retry=retry)
+
+
+def run_attempt(udid, deadline, retry=False):
+    if deadline is None:
+        return attempt(udid, retry)
+
+    # Keep live output on the runner. Only a completed journey may request
+    # a replay, even if a tool or the interpreter exits with status zero.
+    remaining_time(deadline, retry)
+    with tempfile.TemporaryFile() as verdict:
+        fd = verdict.fileno()
+        command = [sys.executable, __file__, "--replay" if retry else "--attempt", str(fd)]
+        child = subprocess.Popen(command, start_new_session=True, pass_fds=(fd,),
+                                 env=dict(os.environ, IOS_UDID=udid))
+        try:
+            status = child.wait(timeout=max(0, deadline - time.monotonic()))
+        except BaseException as error:
+            # Only this unreaped worker and its tools share the new session.
+            # Waiting for a pipe or Popen.__exit__ here could stall cleanup.
+            if child.returncode is None:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+            if isinstance(error, subprocess.TimeoutExpired):
+                stop_journey(retry, JOURNEY_EXPIRY)
+            raise
+        remaining_time(deadline, retry)
+        verdict.seek(0)
+        outcome = verdict.read()
+        if status == 0 and outcome == b"passed":
+            return True
+        if status == 0 and outcome == b"replay" and not retry:
+            return False
+        stop_journey(retry, "Parcours interrompu ou en échec")
+
+
+def worker(retry, fd):
+    result = attempt(os.environ["IOS_UDID"], retry)
+    if result is True:
+        os.write(fd, b"passed")
+    elif result is False and not retry:
+        os.write(fd, b"replay")
+    else:
+        raise SystemExit("Résultat de parcours invalide")
+
+
 def release_simulator():
     """Free a cold 27.0 device before upload, without changing the XCTest verdict."""
     udid = os.environ.get("IOS_UDID", "")
@@ -683,8 +762,12 @@ def main(prepare=False):
     # loaded Mac took longer than its entire timeout after a passing test.
     replay = False
     start = time.monotonic()
+    # Leave three minutes of the CI step for cleanup and evidence. A fresh
+    # simulator and a verified replay must fit inside the same budget.
+    guarded = os.environ.get("GITHUB_ACTIONS") == "true" and os.environ["IOS_RUNTIME"] == "27.0"
+    deadline = start + 27 * 60 if guarded else None
     try:
-        replay = not journey(udid, Path(".build"))
+        replay = not run_attempt(udid, deadline)
     finally:
         # The journey step lasts 30 minutes. Leave its last minute to
         # finish writing results. A replay has its own mandatory shutdown.
@@ -705,17 +788,21 @@ def main(prepare=False):
         raise SystemExit("Modèle de simulateur inconnu")
     # Release the interrupted simulator only if the job booted it.
     if os.environ.get("IOS_WAS_COLD") == "True":
-        subprocess.run([*SIMCTL, "shutdown", udid], check=True)
-    created = subprocess.check_output([*SIMCTL, "create", "Turbo Miette XPC", device, runtime], text=True)
+        subprocess.run([*SIMCTL, "shutdown", udid], check=True, timeout=remaining_time(deadline, True))
+    created = subprocess.check_output([*SIMCTL, "create", "Turbo Miette XPC", device, runtime],
+                                      text=True, timeout=remaining_time(deadline, True))
     fresh = str(uuid.UUID(created.strip())).upper()
-    if fresh == udid:
+    if fresh == udid.upper():
         raise SystemExit("Le simulateur de reprise doit être neuf")
     try:
-        boot_simulator(fresh)
-        journey(fresh, Path(".build/replay"), retry=True)
+        boot_simulator(fresh, journey_deadline=deadline)
+        run_attempt(fresh, deadline, retry=True)
     finally:
-        subprocess.run([*SIMCTL, "shutdown", fresh])
-        subprocess.run([*SIMCTL, "delete", fresh], check=True)
+        cleanup_timeout = 25 if guarded else None
+        try:
+            subprocess.run([*SIMCTL, "shutdown", fresh], timeout=cleanup_timeout)
+        finally:
+            subprocess.run([*SIMCTL, "delete", fresh], check=True, timeout=cleanup_timeout)
 
 
 if __name__ == "__main__":
@@ -723,6 +810,8 @@ if __name__ == "__main__":
         select_simulator()
     elif sys.argv[1:] == ["--boot"]:
         boot_simulator(os.environ["IOS_UDID"])
+    elif len(sys.argv) == 3 and sys.argv[1] in ("--attempt", "--replay"):
+        worker(sys.argv[1] == "--replay", int(sys.argv[2]))
     elif sys.argv[1:] in ([], ["--prepare"]):
         main(prepare=len(sys.argv) == 2)
     else:

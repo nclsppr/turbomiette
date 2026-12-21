@@ -7,12 +7,15 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
-check = runpy.run_path(str(Path(__file__).with_name("check-ios-journey.py")))
+CHECK_PATH = Path(__file__).resolve().with_name("check-ios-journey.py")
+check = runpy.run_path(str(CHECK_PATH))
 STALL_REASON = ("The test runner crashed while preparing to run tests: "
                 "TurboMietteUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]")
 STALL_LOG = f"""xcodebuild "-only-testing:TurboMietteUITests/TurboMietteUITests/{check['SEASON']}" test
@@ -235,7 +238,7 @@ class JourneyTests(unittest.TestCase):
 
     def play(self, runtime="27.2"):
         env = {"IOS_RUNTIME": runtime, "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
-               "TEST_NAME": self.test, "GITHUB_SHA": "fixture"}
+               "TEST_NAME": self.test, "GITHUB_SHA": "fixture", "GITHUB_ACTIONS": "false"}
         # Isolate both the user and system diagnostic roots. An unrelated
         # report on a shared Mac must not enter a synthetic time window.
         paths = Mock(return_value=Path("system-reports"))
@@ -244,6 +247,144 @@ class JourneyTests(unittest.TestCase):
              patch("subprocess.run", side_effect=self.tool), patch("subprocess.check_output", side_effect=self.tool), \
              patch.dict(check["main"].__globals__, {"run_xcode": self.xcode}), redirect_stdout(io.StringIO()):
             check["main"]()
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", IOS_RUNTIME="27.0", IOS_UDID=UDID,
+                IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_DEVICE_TYPE=MODEL)
+    def test_ci_replay_shares_the_deadline_including_simulator_setup(self):
+        proof = check["PROOF"]
+        proof.mkdir(parents=True)
+        (proof / "progress.txt").write_text("initial\n")
+        clock = 1.
+        waits = []
+
+        def spawn(command, *, start_new_session, pass_fds, env):
+            self.assertTrue(start_new_session)
+            fd, = pass_fds
+            self.assertEqual(str(fd), command[-1])
+
+            def wait(timeout):
+                nonlocal clock
+                waits.append(timeout)
+                clock += 1400 if len(waits) == 1 else 10
+                with patch.dict(os.environ, env):
+                    check["worker"](command[-2] == "--replay", fd)
+                return 0
+
+            return Mock(wait=wait)
+
+        def simctl(command, *, timeout, **kwargs):
+            nonlocal clock
+            self.commands.append((command[2], timeout))
+            clock += 10
+            if command[2] == "create":
+                return FRESH
+
+        first = Mock(side_effect=[False, True])
+        with patch("time.monotonic", lambda: clock), patch("subprocess.Popen", side_effect=spawn), \
+             patch("subprocess.run", side_effect=simctl), patch("subprocess.check_output", side_effect=simctl), \
+             patch.dict(check["display"], {"display_ready": Mock(return_value=True)}), \
+             patch.dict(check["main"].__globals__, {"journey": first}), redirect_stdout(io.StringIO()):
+            check["main"]()
+        self.assertEqual(waits, [1620, 190])
+        self.assertEqual(self.commands, [("shutdown", 220), ("create", 210), ("bootstatus", 200),
+                                         ("shutdown", 25), ("delete", 25)])
+        self.assertEqual(first.call_args_list, [call(UDID, Path(".build"), retry=False),
+                                                call(FRESH, Path(".build/replay"), retry=True)])
+        self.assertEqual((proof / "initial/progress.txt").read_text(), "initial\n")
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", IOS_RUNTIME="27.0", IOS_UDID=UDID,
+                IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True")
+    def test_ci_timeout_stops_only_its_group_and_preserves_filtered_evidence(self):
+        proof = check["PROOF"] / "progress.txt"
+        proof.parent.mkdir(parents=True)
+        proof.write_text("XCTest\n")
+        child = Mock(pid=321, returncode=None)
+        child.wait.side_effect = [subprocess.TimeoutExpired(UDID, 1620), -9]
+        with patch("time.monotonic", return_value=0), patch("subprocess.Popen", return_value=child) as spawn, \
+             patch("os.killpg") as stop, patch("subprocess.run") as run, redirect_stdout(io.StringIO()), \
+             self.assertRaisesRegex(SystemExit, "Essai 1 · Délai partagé"):
+            check["main"]()
+        spawn.assert_called_once()
+        self.assertTrue(spawn.call_args.kwargs["start_new_session"])
+        stop.assert_called_once_with(child.pid, signal.SIGKILL)
+        self.assertEqual(child.wait.call_args_list, [call(timeout=1620), call(timeout=5)])
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["xcrun", "simctl", "shutdown", UDID])
+        self.assertEqual(proof.read_text(), "XCTest\niOS · Essai 1 · Délai partagé de 27 minutes épuisé\n")
+
+    def test_ci_only_explicit_complete_verdicts_are_accepted(self):
+        for status, marker, retry in [(0, b"", False), (1, b"passed", False), (-9, b"replay", False),
+                                      (0, b"replay", True), (0, b"unexpected", False)]:
+            def spawn(command, **kwargs):
+                os.write(int(command[-1]), marker)
+                return Mock(wait=Mock(return_value=status))
+
+            with self.subTest(status=status, marker=marker, retry=retry), patch("time.monotonic", return_value=5), \
+                 patch("subprocess.Popen", side_effect=spawn), patch("os.killpg") as stop, \
+                 self.assertRaisesRegex(SystemExit, "Parcours interrompu"):
+                check["run_attempt"](UDID, 10, retry)
+            stop.assert_not_called()
+
+    def test_ci_expired_budget_cannot_launch_or_accept_a_late_replay(self):
+        with patch("time.monotonic", return_value=10), patch("subprocess.Popen") as spawn, \
+             self.assertRaisesRegex(SystemExit, "Essai 2 · Délai partagé"):
+            check["run_attempt"](FRESH, 10, retry=True)
+        spawn.assert_not_called()
+
+        def finished(command, **kwargs):
+            os.write(int(command[-1]), b"passed")
+            return Mock(wait=Mock(return_value=0))
+
+        with patch("time.monotonic", side_effect=[1, 2, 11]), patch("subprocess.Popen", side_effect=finished), \
+             patch("os.killpg") as stop, self.assertRaisesRegex(SystemExit, "Essai 2 · Délai partagé"):
+            check["run_attempt"](FRESH, 10, retry=True)
+        stop.assert_not_called()
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", IOS_UDID=UDID, IOS_RUNTIME="27.2")
+    def test_ci_27_2_still_runs_in_process(self):
+        with patch.dict(check["main"].__globals__, {"journey": Mock(return_value=True)}) as functions, \
+             patch("subprocess.Popen") as spawn:
+            check["main"]()
+            functions["journey"].assert_called_once_with(UDID, Path(".build"), retry=False)
+            spawn.assert_not_called()
+
+    def test_ci_worker_receives_its_device_and_private_result_descriptor(self):
+        # Run the real worker in a new interpreter without Xcode or a simulator.
+        script = Path("worker.py")
+        script.write_text(f"""import os, runpy, sys
+from pathlib import Path
+worker = runpy.run_path({str(CHECK_PATH)!r})["worker"]
+
+def fake(udid, build, retry):
+    assert os.getpgrp() == os.getpid()
+    assert udid == ("{FRESH}" if retry else "{UDID}")
+    assert build == Path(".build/replay" if retry else ".build")
+    return retry
+
+worker.__globals__["journey"] = fake
+worker(sys.argv[1] == "--replay", int(sys.argv[2]))
+""")
+        with patch.dict(check["run_attempt"].__globals__, {"__file__": str(script)}):
+            deadline = time.monotonic() + 30
+            self.assertFalse(check["run_attempt"](UDID, deadline))
+            self.assertTrue(check["run_attempt"](FRESH, deadline, retry=True))
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", IOS_RUNTIME="27.0", IOS_UDID=UDID,
+                IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_DEVICE_TYPE=MODEL)
+    def test_ci_replay_shutdown_timeout_still_releases_only_the_temporary_phone(self):
+        check["PROOF"].mkdir(parents=True)
+
+        def simctl(command, **kwargs):
+            self.commands.append(command[2:])
+            if command[2:] == ["shutdown", FRESH]:
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+        with patch.dict(check["main"].__globals__, {"run_attempt": Mock(side_effect=[False, True]),
+                                                    "boot_simulator": Mock()}), redirect_stdout(io.StringIO()), \
+             patch("subprocess.run", side_effect=simctl), patch("subprocess.check_output", return_value=FRESH), \
+             self.assertRaises(subprocess.TimeoutExpired):
+            check["main"]()
+        self.assertEqual(self.commands, [["shutdown", UDID], ["shutdown", FRESH], ["delete", FRESH]])
 
     def test_release_only_the_prepared_cold_27_0_simulator(self):
         env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")
