@@ -167,11 +167,9 @@ function disposeTree(root) {
   textures.forEach(texture => { texture.dispose(); texture.source?.data?.close?.(); });
 }
 
-async function raceAssets(state, cameraMode, light, track, loader) {
-  const entries = [['track', 'tracks/' + state.track], ...state.racers.map(r => [r.id, 'cars/' + (r.driverID ?? r.id)])];
-  if (cameraMode === 'cockpit') entries.push(['cockpit', 'cockpits/' + (state.racers[0].driverID ?? state.racers[0].id)]);
+async function raceAssets(state, entries, light, track, loader, tick) {
   const assets = new Map();
-  const loaded = await Promise.allSettled(entries.map(async ([name,path])=>{
+  const tasks = entries.map(async ([name,path])=>{
     if (assets.has(path)) return [name,(await assets.get(path)).clone(true)];
     const url=files(path+'.glb');
     const model=name==='track' ? loadTrack(state.track,url,loader,textures,disposeTree) : loader.loadAsync(url);
@@ -188,7 +186,8 @@ async function raceAssets(state, cameraMode, light, track, loader) {
     });
     assets.set(path,asset);
     return [name,await asset];
-  }));
+  });
+  const loaded = await Promise.allSettled(tasks.map(task=>task.finally(tick)));
   const successful = loaded.filter(item => item.status === 'fulfilled').map(item => item.value);
   // The driver can still race overhead if the optional dashboard is unavailable.
   const failed = loaded.find((item, index) => item.status === 'rejected' && entries[index][0] !== 'cockpit');
@@ -277,7 +276,7 @@ export async function makeRaceRenderer(canvas) {
       current = null;
     }
   }
-  async function load(state,catalog) {
+  async function load(state,catalog,onProgress) {
     clear();
     quality.startRace();
     const lightProfile = quality.light;
@@ -287,10 +286,20 @@ export async function makeRaceRenderer(canvas) {
     const original = catalog?.tracks.find(t=>t.id===state.track);
     const circuit=state.seasonTrack ?? original;
     const loadPrint = name => optional(textures.loadAsync(new URL('./studio/'+name,document.baseURI).href));
+    const entries = [['track','tracks/'+state.track], ...state.racers.map(r=>[r.id,'cars/'+(r.driverID ?? r.id)])];
+    if (mode==='cockpit') entries.push(['cockpit','cockpits/'+(state.racers[0].driverID ?? state.racers[0].id)]);
+    // Count prepared models, the two sets of decals, then scene assembly.
+    // A cached car still needs its own clone. Optional art can use a fallback.
+    const total=entries.length+3;
+    let done=0;
+    function tick() {
+      if (generation===version) onProgress?.(++done,total);
+    }
+    onProgress?.(done,total);
     const [models,approaches,rescueMaps] = await Promise.all([
-      raceAssets(state, mode, lightProfile, original, loader),
-      loadGateArt(circuit,loadPrint),
-      Promise.all(rescuePrints.map(loadPrint))
+      raceAssets(state, entries, lightProfile, original, loader, tick),
+      Promise.resolve(loadGateArt(circuit,loadPrint)).finally(tick),
+      Promise.all(rescuePrints.map(loadPrint)).finally(tick)
     ]);
     if (generation !== version) {
       for (const model of models.values()) disposeTree(model);
@@ -414,6 +423,7 @@ export async function makeRaceRenderer(canvas) {
       measureDuel();
     }
     resize();
+    tick();
   }
   function cameraMode() {
     return mode === 'cockpit' && current?.cockpit ? 'cockpit' : 'overhead';

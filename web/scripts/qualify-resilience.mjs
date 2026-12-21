@@ -361,6 +361,21 @@ try {
   // should show the actual next circuit and no clock from the last race.
   const grid = page.locator('#grid-intro');
   assert.ok(await grid.isVisible());
+  // The model of the second room is still in flight. Other models and
+  // decals can finish, but neither the track nor assembly may be counted.
+  const gauge=grid.getByRole('progressbar',{name:'Préparation du circuit…'});
+  assert.ok(await gauge.isVisible());
+  await page.waitForFunction(()=>{
+    const bar=document.getElementById('grid-progress');
+    return bar.value===bar.max-2;
+  });
+  assert.ok(await gauge.evaluate(bar=>{
+    const box=bar.getBoundingClientRect();
+    return bar.value>0 && box.top>=document.getElementById('signal').getBoundingClientRect().bottom &&
+      box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth;
+  }));
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.ok(await gauge.evaluate(bar=>bar.value===bar.max-2),'No timer advances a stalled load');
   const announcement = page.locator('#grid-status');
   assert.equal(await announcement.getAttribute('role'),'status');
   assert.equal(await page.locator('#intro-class').textContent(),'Manche 2/3');
@@ -382,6 +397,7 @@ try {
   next.release(true);
   await paused();
   assert.ok(await grid.isHidden());
+  assert.equal(await page.locator('#grid-progress').evaluate(bar=>bar.value),0);
   assert.equal(await announcement.textContent(),'');
   assert.ok(await page.locator('#hud-time').isVisible());
   assert.equal(await page.locator('#hud-time').getAttribute('aria-hidden'),null);

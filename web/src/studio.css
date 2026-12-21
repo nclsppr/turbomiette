@@ -1255,8 +1255,23 @@ dialog.workshop { container:workshop / inline-size; }
   transform:rotate(-12deg); filter:drop-shadow(0 2px 0 #050e2c55);
 }
 .crew-badge > :only-child { left:0; right:0; margin:auto; display:block; }
+#grid-progress {
+  position:absolute; bottom:calc(max(2.5vh,env(safe-area-inset-bottom)) - 15vh);
+  left:50%; transform:translateX(-50%) skewX(-12deg);
+  width:clamp(148px,36vw,390px); height:clamp(7px,1.25vh,14px);
+  accent-color:var(--yellow); border:0; border-radius:3px; overflow:hidden;
+}
+@media (forced-colors:none) {
+  #grid-progress {
+    appearance:none; background:#365293;
+    --stripes:repeating-linear-gradient(90deg,var(--yellow) 0 12px,#ffe785 12px 16px);
+  }
+  #grid-progress::-webkit-progress-bar { background:#365293; }
+  #grid-progress::-webkit-progress-value { background:var(--stripes); }
+  #grid-progress::-moz-progress-bar { background:var(--stripes); }
+}
 #race[data-loading] #signal {
-  top:auto; bottom:max(6vh,env(safe-area-inset-bottom)); color:#d1ddff;
+  top:auto; bottom:calc(max(2.5vh,env(safe-area-inset-bottom)) + clamp(12px,3.5vh,24px)); color:#d1ddff;
   font:600 clamp(15px,2.6vh,24px)/1.2 Barlow,system-ui,sans-serif;
 }
 @media (max-aspect-ratio: 11/10) {
