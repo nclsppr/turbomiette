@@ -25,6 +25,13 @@ const data={};
 const book=progressBook(game.catalog.grandPrix,{getItem:k=>data[k],setItem:(k,v)=>data[k]=v});
 book.podium({id:'recovery',owner:1,duel:false,previous:null},state);
 const key='turbo-miette.progress.v1';
+// Give the restored second profile a different record on each course.
+// A single earned goal need not be the first objective.
+const saved=JSON.parse(data[key+'.backup']);
+const counts=[2,1,3,0,1,3];
+saved.players[1].medals=game.catalog.grandPrix.flatMap((chapter,i)=>
+  chapter.objectives.slice(3-counts[i]).map(o=>o.id));
+data[key+'.backup']=JSON.stringify(saved);
 data[key]='{truncated';
 const browser=await chromium.launch({
   ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),
@@ -126,6 +133,51 @@ async function checkLargeText(gates) {
   await phone.locator('#panel').waitFor({state:'hidden'});
   await phone.close();
 }
+async function checkGarageStars() {
+  const tracks=page.locator('#tracks button');
+  const totals=()=>tracks.evaluateAll(buttons=>buttons.map(b=>b.querySelectorAll('.gp-stars .earned').length));
+  const kitchen=tracks.first();
+  const description='2 étoiles sur 3 · '+game.catalog.artworkDescriptions.breakfast;
+  assert.deepEqual(await totals(),counts);
+  assert.equal(await kitchen.getAttribute('aria-description'),description);
+  assert.equal(await page.locator('#grand-prix .gp-objectives .earned').count(),2);
+  await page.locator('#language').click();
+  assert.equal(await kitchen.getAttribute('aria-label'),'Kitchen · Toast on the Run');
+  assert.match(await kitchen.getAttribute('aria-description'),/^2 stars out of 3 · .+gate/i);
+  assert.match(await tracks.nth(1).getAttribute('aria-description'),/^1 star out of 3 · /);
+  await tracks.nth(1).click();
+  assert.equal(await page.locator('#grand-prix .gp-objectives .earned').count(),1);
+  await page.locator('#language').click();
+  assert.equal(await kitchen.getAttribute('aria-description'),description);
+  await click('Profils et options');
+  await click('Invité');
+  assert.deepEqual(await totals(),counts.map(()=>0));
+  await click('J2');
+  await click('Fermer');
+  await kitchen.click();
+  assert.deepEqual(await totals(),counts);
+  assert.equal(await tracks.locator('.gp-stars[aria-hidden=true]').count(),6);
+  assert.equal(await tracks.locator('.gp-stars path').count(),18);
+  for (const [width,height,size] of [[320,480,16],[360,800,32],[568,320,32],[1180,820,16]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(size=>document.documentElement.style.fontSize=size+'px',size);
+    assert.ok(await tracks.evaluateAll(buttons=>buttons.every(button=>{
+      const stars=button.querySelector('.gp-stars').getBoundingClientRect();
+      const tile=button.getBoundingClientRect();
+      const clear=[...button.querySelectorAll('img,span')].every(element=>{
+        const box=element.getBoundingClientRect();
+        return !box.width || box.bottom<=stars.top+.1 || box.right<=stars.left+.1;
+      });
+      return clear && tile.width>=43.99 && tile.height>=43.99 && stars.width>=34 &&
+        stars.left>=tile.left && stars.right<=tile.right && stars.bottom<=tile.bottom &&
+        button.scrollWidth<=button.clientWidth+1;
+    })), 'Stars, artwork and names fit at '+width+'px with '+size+'px text');
+  }
+  await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await chooseMode(page,'houseCup');
+  assert.equal(await tracks.locator('.gp-stars').count(),0);
+  assert.equal(await kitchen.getAttribute('aria-description'),game.catalog.artworkDescriptions.breakfast);
+}
 async function checkEarnedGoals() {
   const english=await browser.newPage({viewport:{width:880,height:610}});
   english.on('pageerror',error=>errors.push(error.message));
@@ -191,6 +243,7 @@ try {
   await capture('chapitre-mobile');
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
+  await checkGarageStars();
   await page.setViewportSize({width:720,height:450});
   // A failed restore must keep both the shared special and the current
   // driver. The saved House Cup starts Lola on the bedroom grid instead.
@@ -250,7 +303,7 @@ try {
   for(const gates of [true,false])await checkLargeText(gates);
   await checkEarnedGoals();
   assert.deepEqual(errors,[]);
-  console.log('Profiles, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
+  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;

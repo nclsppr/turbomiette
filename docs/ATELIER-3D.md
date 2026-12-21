@@ -2160,6 +2160,14 @@ La carte et les objectifs se partagent la largeur disponible ou passent sur une 
 
 Le [test du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie la lecture à la manette à 200 % dans la cuisine, la première étoile de la forêt et la consigne suivante en anglais, puis l’absence de ces objectifs lors de la reprise d’une coupe.
 
+## Étoiles du Grand Prix dans le garage Web
+
+Les six vignettes indiquent les étoiles déjà gagnées par le profil actif. Le même calcul alimente la fiche du profil et la rangée de circuits. Les étoiles pleines se distinguent des contours même en couleurs forcées. Quand les vignettes passent en liste, les étoiles se placent à droite du nom. Le lecteur d’écran conserve le nom de la piste et annonce le score avant le repère des portes.
+
+Seul le palmarès enregistré compte dans le garage. La pause garde les objectifs de la tentative en cours. Les icônes sont dessinées en SVG dans les boutons, sans nouvelle texture ni modification de la scène 3D.
+
+Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) restaure six scores depuis la sauvegarde secondaire, passe de J2 à Invité puis à J2, vérifie les deux langues et le texte à 200 %, et contrôle que les étoiles disparaissent en coupe.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

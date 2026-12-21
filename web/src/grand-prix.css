@@ -9,6 +9,23 @@
 #grand-prix .gp-button,.gp-week .gp-button,.resume-cup,.gp-clip input { width:100%; margin-top:6px; }
 .gp-chapter img { width:48px; height:48px; object-fit:cover; border-radius:50%; border:2px solid var(--ink); }
 .gp-chapter small { color:var(--blue); }
+/* Leave the circuit art clear. Filled and hollow stars also work in high contrast. */
+#garage #tracks .gp-stars {
+  align-self:center; width:min(94%,clamp(44px,3.5rem,70px)); height:auto;
+  margin:0 auto 4px; fill:none; stroke:#c4dcff; stroke-width:1.55; stroke-linejoin:round;
+}
+#tracks .gp-stars .earned { fill:var(--yellow); stroke:var(--yellow); }
+#tracks [aria-pressed=true] .gp-stars path { stroke:var(--ink); }
+#tracks [aria-pressed=true] .gp-stars .earned { fill:var(--ink); }
+#garage #tracks button:has(.gp-stars) span { margin-block:auto; padding-block:3px; }
+@container (width < 14rem) {
+  #garage #tracks button:has(.gp-stars) { grid-template-columns:52px minmax(0,1fr) 56px; }
+  #garage #tracks .gp-stars { margin-block:0; }
+}
+@media (forced-colors:active) {
+  #garage #tracks .gp-stars path { stroke:ButtonText; }
+  #garage #tracks .gp-stars .earned { fill:ButtonText; }
+}
 .gp-objectives { display:grid; gap:5px; list-style:none; padding:0; margin:8px 0 0; }
 .gp-objectives li { display:flex; gap:7px; align-items:baseline; font-weight:700; font-size:.9rem; line-height:1.25; }
 .gp-objectives span { color:var(--blue); font-size:1.15rem; }

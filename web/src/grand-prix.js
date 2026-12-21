@@ -21,6 +21,34 @@ function button(text, fn, className='gp-button') {
   return b;
 }
 function text(value) { return tag('p',value); }
+function chapterScore(chapter, medals) {
+  const total=chapter.objectives.filter(goal=>medals.includes(goal.id)).length;
+  return {total,label:total+(total===1?' étoile':' étoiles')+' sur 3'};
+}
+
+function showChapterScore(button, score, description) {
+  // Changing drivers or moving between tracks does not change saved medals.
+  if (button.dataset.stars===String(score.total)) return;
+  button.dataset.stars=score.total;
+  button.setAttribute('aria-description',score.label+' · '+description);
+  let stars=button.querySelector('.gp-stars');
+  if (!stars) {
+    const ns='http://www.w3.org/2000/svg';
+    stars=document.createElementNS(ns,'svg');
+    stars.setAttribute('viewBox','0 0 54 18');
+    stars.setAttribute('aria-hidden','true');
+    stars.classList.add('gp-stars');
+    for (let i=0;i<3;i++) {
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('transform','translate('+18*i+' 0)');
+      path.setAttribute('d','M9 1.6 11.3 6.3 16.6 7 12.8 10.7 13.7 16 9 13.5 4.3 16 5.2 10.7 1.4 7 6.7 6.3Z');
+      stars.append(path);
+    }
+    button.append(stars);
+  }
+  for (let i=0;i<3;i++) stars.children[i].classList.toggle('earned',i<score.total);
+}
+
 function objectives(chapter, medals, hint) {
   const ul = tag('ul',null,'gp-objectives');
   ul.setAttribute('role','list');
@@ -93,6 +121,11 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if(racer)kits.update(owner,p,racer,duel ? driver(config.secondDriver) : null);
     panel.replaceChildren();
     if (mode==='grandPrix' && chapter) {
+      for (const button of byId('tracks').children) {
+        const id=button.dataset.course;
+        const item=chapters.find(c=>c.trackID===id);
+        if (item) showChapterScore(button,chapterScore(item,p.medals),catalog.artworkDescriptions[id]);
+      }
       const row=tag('div',null,'gp-chapter');
       const rival=driver(chapter.rivalID);
       const thumb=tag('img');
@@ -198,7 +231,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     const list=tag('div',null,'gp-courses');
     for (const [index,c] of chapters.entries()) {
       const btn=button('',()=>{drawer.close();selectChapter(c.trackID);});
-      const total=c.objectives.filter(o=>p.medals.includes(o.id)).length;
+      const score=chapterScore(c,p.medals);
       const label=String(index+1).padStart(2,'0')+' '+track(c.trackID).name;
       btn.append(tag('span',label));
       if (p.rivals.includes(c.rivalID)) {
@@ -208,9 +241,9 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
         btn.append(sticker);
         btn.setAttribute('aria-description',tr('Autocollant')+' · '+driver(c.rivalID).name);
       }
-      btn.append(tag('b','★'.repeat(total)+'☆'.repeat(3-total)));
+      btn.append(tag('b','★'.repeat(score.total)+'☆'.repeat(3-score.total)));
       // A voice command can use the same number and track name as the card.
-      btn.setAttribute('aria-label',label+' · '+c.title+' · '+total+(total===1?' étoile':' étoiles')+' sur 3');
+      btn.setAttribute('aria-label',label+' · '+c.title+' · '+score.label);
       list.append(btn);
     }
     drawer.append(tag('h3','Grand Prix des Miettes'));
