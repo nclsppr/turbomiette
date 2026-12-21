@@ -138,9 +138,14 @@ function openCircuit(trigger, stop) {
   const zoom = makeButton('', event => {
     const bounds = map.getBoundingClientRect();
     const body = byId('panel-body');
-    const x = event.detail ? (event.clientX - bounds.left) / bounds.width : .5;
-    const y = event.detail ? (event.clientY - bounds.top) / bounds.height : .5;
     const enlarged = zoom.getAttribute('aria-pressed') !== 'true';
+    // Without a pointer, magnify the current pair of cars (or the solo
+    // driver). Read the transformed canvas only on activation.
+    const car = enlarged && !event.detail && zoom.querySelector('.map-car')?.getBoundingClientRect();
+    const x = event.detail ? (event.clientX - bounds.left) / bounds.width :
+      car ? (car.left + car.width/2 - bounds.left) / bounds.width : .5;
+    const y = event.detail ? (event.clientY - bounds.top) / bounds.height :
+      car ? (car.top + car.height/2 - bounds.top) / bounds.height : .5;
     // Touch and assistive activation can leave focus on Close. Keep
     // keyboard and controller panning on the map, at the point tapped.
     if (enlarged) zoom.focus({preventScroll:true});

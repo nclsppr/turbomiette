@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {makeMinimap,makePauseMap} from '../src/minimap.js';
+import {surfaceSigns} from '../src/route-surfaces.js';
 import {mapLegs} from '../src/map-tour.js';
-import {projectRoute,routeOutline,routePreview} from '../src/route-preview.js';
+import {projectRoute,routeArrows,routeOutline,routePreview} from '../src/route-preview.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 
@@ -12,13 +13,35 @@ const engine=await createEngine(await readFile(new URL('../public/runtime/race.w
 function checkMapTour(course) {
   const legs=engine.catalog.minimapLegs[course.id];
   const tour=mapLegs(course,legs);
-  const {project,pins}=projectRoute(course);
+  const plan=projectRoute(course), {project,pins}=plan;
+  const arrows=routeArrows(plan), signs=surfaceSigns(course,project);
   assert.equal(tour.length,course.sprintLeg ? 1 : 4);
   for (const [i,leg] of tour.entries()) {
     const points=legs[i].map(project);
     assert.deepEqual(leg.target,pins[i]);
-    const parked=leg.pose(leg.park);
-    assert.ok(pins.every(([x,y])=>Math.hypot(x-parked.x,y-parked.y)>21),course.id);
+    const stop=leg.park();
+    const {x,y,angle,scale}=stop, anchor=leg.pose(stop.distance);
+    const name=course.id+' leg '+(i+1);
+    assert.ok(stop.distance>0 && stop.distance<leg.length && scale>=.64 && scale<=1,name);
+    assert.equal(angle,anchor.angle,name);
+    assert.ok(pins.every(([a,b])=>Math.hypot(a-anchor.x,b-anchor.y)>21),name);
+    // The studded two-car token fits a 21-unit radius at any heading.
+    const radius=21*scale;
+    assert.ok(Math.min(x,y,320-x,200-y)>=radius+5,name);
+    for(const [j,[a,b]] of pins.entries()) {
+      if (j===3) {
+        const dx=Math.max(0,Math.abs(x-a)-16), dy=Math.max(0,Math.abs(y-b)-12.5);
+        assert.ok(Math.hypot(dx,dy)>=radius+(j===i?9:4),name+' covers the chequered flag');
+      } else {
+        assert.ok(Math.hypot(x-a,y-b)>=radius+(j===i?25:j<i?18:22),name+' covers gate '+(j+1));
+      }
+    }
+    assert.ok(arrows.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+14),name+' covers an arrow');
+    assert.ok(signs.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+22),name+' covers a sticker');
+    if (stop.anchor) {
+      assert.deepEqual(stop.anchor,[anchor.x,anchor.y],name);
+      assert.ok(Math.hypot(x-anchor.x,y-anchor.y)<=52.01,name);
+    } else assert.deepEqual([x,y],[anchor.x,anchor.y],name);
     if (!course.sprintLeg) assert.deepEqual(points.at(-1),tour[(i+1)%4].points[0]);
     let distance=0;
     for (const [j,[x,y]] of points.entries()) {
