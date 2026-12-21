@@ -579,13 +579,18 @@ for (const surface of ['table','toast']) {
 
 // A cached engine reporting only the centre surface cannot locate the
 // axle on either side of the crest. Preserve the original launch pose.
-for (const [surface,x,north] of [['wood',3.2,13.04],['cloth',8.76,15.2]]) {
+for (const [track,surface,x,north,height] of [
+  ['unicorn-bedroom','wood',3.2,13.04,4.03],
+  ['unicorn-bedroom','cloth',8.76,15.2,4.03],
+  ['sandbox-square','wood',12.22,15.92,.36],
+  ['forest-picnic','wood',16.22,17.44,.28]
+]) {
   const world=new Scene();
-  const racer={...p,surface,x:(x+.18)*100,y:north*100,height:4.03,heading:0,pitch:0,bank:0,
+  const racer={...p,surface,x:(x+.18)*100,y:north*100,height,heading:0,pitch:0,bank:0,
     speed:200,drift:0,boosting:false,jumpHeight:0,rearLeftSurface:undefined,rearRightSurface:undefined};
-  const sample={...state,track:'unicorn-bedroom',racers:[racer]};
+  const sample={...state,track,racers:[racer]};
   raceEffects(world,sample,false)(sample,{},1e-7,640,false,false,false);
-  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-4.056)<1e-6);
+  assert(Math.abs(originAt(world.getObjectByName('Tire debris'),0).y-height-.026)<1e-6);
 }
 
 // The left or right tire can return to the soil while the other one is
@@ -671,6 +676,24 @@ for (const [track,probes,inks,stage] of [
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
+      if (stage && !approaches.size) {
+        // At the crest the chassis levels out before the rear tires.
+        // Compare the launch itself with the plank or root under the chip.
+        const car=race.racers[0], crest=track==='sandbox-square' ? .36 : .28;
+        if (car.height>crest-.005 && car.jumpHeight===0 && car.speed>=160 &&
+            car.rearLeftSurface==='wood' && car.rearRightSurface==='wood') {
+          const probe=new Scene();
+          raceEffects(probe,race,light)(race,{},1e-7,640,false,false,light);
+          const debris=probe.getObjectByName('Tire debris');
+          assert(debris.count>0);
+          const pos=originAt(debris,0);
+          ray.ray.origin.set(pos.x,top,pos.z);
+          const [hit]=ray.intersectObjects(floor,false);
+          assert(hit && Math.abs(pos.y-hit.point.y-.026)<.001,
+            (layout.specialStageID??track)+' chip at '+pos.y+' above crest mesh '+hit?.point.y);
+          approaches.add('crest');
+        }
+      }
       if (ramps.length && approaches.size<2) {
         // Isolate the first grain as Lola's nose leaves the bed or reaches
         // it. The rear axle is still on the previous surface in both cases.
@@ -746,6 +769,7 @@ for (const [track,probes,inks,stage] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if(stage) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast') {

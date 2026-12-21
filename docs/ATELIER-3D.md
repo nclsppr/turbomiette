@@ -2198,6 +2198,12 @@ En lecture animée, la pause et le zoom peuvent tomber exactement sur un numéro
 
 Le placement se calcule uniquement à l’arrêt, sans nouvelle texture ni travail supplémentaire par image. Le [test de géométrie](../web/scripts/test-minimap.mjs) vérifie le tracé par pas de deux unités du dessin ainsi qu’à chaque extrémité des 37 tronçons. Le [parcours du garage](../web/scripts/qualify-collection.mjs) interrompt aussi la lecture avant sa première image, par le bouton de pause ou le zoom, puis vérifie la reprise.
 
+## Les copeaux suivent la roue arrière au sommet des bosses
+
+Dans le square et la forêt, le châssis peut déjà être à plat alors que la roue arrière roule encore sur la pente. Le [rendu Web](../web/src/race-effects.js) fait partir les copeaux à 0,026 unité au-dessus de la planche ou de la racine mesurée sous cette roue. Le calcul réutilise la hauteur déjà lue, sans nouvelle particule ni modification de la conduite. Si le moteur indique seulement le matériau central, les projections gardent leur hauteur d’origine.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare le point de départ au maillage 3D à 60 et 120 Hz, en qualité normale et allégée, sur les deux circuits ainsi que dans **Seau express** et **Le grand détour**.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
