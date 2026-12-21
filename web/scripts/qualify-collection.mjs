@@ -1149,20 +1149,26 @@ try {
         [el,el.parentElement,el.closest('dialog'),document.querySelector('#panel-body')].every(node=>
           node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1);
     }),'Map, heading and choice should fit together at 200%');
-    for (const [width,height] of [[320,480],[480,320]]) {
+    for (const [width,height] of [[320,480],[480,320],[320,415],[451,415],[480,420],[540,540]]) {
       await page.setViewportSize({width,height});
-      if (width>height) await page.click('.map-view');
+      if (height===320) await page.click('.map-view');
+      const next=await page.locator('.map-step + .map-step').boundingBox();
       for (const stage of stages) {
         await checkMapBrief(stage.id,lang);
         assert.equal(await trackButton(stages.at(-1).trackID).getAttribute('aria-pressed'),'true');
-        assert.ok(await page.locator('#panel').evaluate(panel=>{
+        assert.ok(await page.locator('#panel').evaluate((panel,start)=>{
           const rect=id=>panel.querySelector(id).getBoundingClientRect();
-          const tip=rect('#map-brief'), controls=rect('#panel-actions');
+          const tip=rect('#map-brief'), controls=rect('#panel-actions'), title=rect('#panel-title');
+          const body=panel.querySelector('#panel-body'), map=body.getBoundingClientRect();
           const back=rect('.map-step'), next=rect('.map-step + .map-step');
-          return back.top===next.top && back.right<=next.left &&
-            panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1 &&
-            tip.top>=Math.max(controls.bottom,rect('#panel-body').bottom) && controls.top>=rect('#panel-title').bottom;
-        }),stage.id+' with tip and controls at 200% in '+lang);
+          // Repeated taps at the same point should advance even when a tip wraps.
+          const target=document.elementFromPoint(start.x+start.width/2,start.y+start.height/2);
+          return target?.closest('.map-step')===panel.querySelector('.map-step + .map-step') &&
+            back.top===next.top && back.right<=next.left && title.width>=panel.clientWidth-32 &&
+            [panel,body].every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1) &&
+            map.top>=title.bottom && controls.top>=title.bottom && tip.top>=map.bottom &&
+            (tip.bottom<=controls.top || tip.top>=controls.bottom);
+        },next),stage.id+' with tip and controls at 200% in '+lang+' '+width+' × '+height);
         await page.keyboard.press('ArrowRight');
       }
     }

@@ -2176,6 +2176,14 @@ Dans le garage, les affiches et plans agrandis du [Grand Prix](../web/scripts/qu
 
 Ces éléments restent en dehors de la surface de zoom. Ils réutilisent les informations du garage sans nouvelle texture, sans modifier les portes, les tracés ni la simulation.
 
+## Cartes compactes et vue pilote sur le Web
+
+Quand les commandes prendraient trop de place à côté du titre, le garage lui réserve toute la largeur. Sur les cartes empilées, la consigne vient entre la carte et les boutons. Le joueur peut toucher de nouveau la flèche au même endroit quand la consigne change de longueur. Sur les écrans larges de faible hauteur, les commandes restent à côté de la carte.
+
+Les essais du [garage](../web/scripts/qualify-collection.mjs) passent les trois spéciales en revue en français et en anglais, à 200 %, de part et d’autre du seuil de 450 × 414 pixels. Ils vérifient la cible du prochain appui, la place du titre et l’absence de défilement avant zoom. Le [Grand Prix](../web/scripts/qualify-grand-prix.mjs) contrôle aussi le plan avec les étoiles du profil à 451 × 415 pixels.
+
+En vue pilote, la gerbe d’étincelles du bolide masqué s’arrête même si le changement de caméra intervient en pause. Le [test des contacts](../web/scripts/test-contact.mjs) suit la version du tampon de positions sur 30 images à 120 Hz dans les deux profils de rendu. Il vérifie que la gerbe ne réapparaît en vue haute qu’au dérapage suivant. Cette vérification porte sur les données préparées par le jeu, sans mesure du temps GPU.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

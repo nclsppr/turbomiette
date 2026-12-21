@@ -144,6 +144,10 @@ async function checkGarageStars() {
     assert.equal(await page.locator('#map-brief').count(),0);
     assert.ok(await title.getByRole('img',{name:two,exact:true}).isVisible());
     assert.equal(await title.locator('.gp-stars .earned').count(),2);
+    const viewport=page.viewportSize();
+    await page.setViewportSize({width:451,height:415});
+    const large=await page.addStyleTag({content:'html {font-size:200%}'});
+    await page.locator('.map-view').click();
     await page.keyboard.press('ArrowRight');
     assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
     assert.equal(await title.locator('.gp-stars .earned').count(),1);
@@ -151,6 +155,15 @@ async function checkGarageStars() {
     await page.keyboard.press('ArrowLeft');
     assert.ok(await title.getByRole('img',{name:two,exact:true}).isVisible());
     await page.keyboard.press('ArrowRight');
+    assert.ok(await title.evaluate(el=>{
+      const panel=el.closest('dialog'), body=panel.querySelector('#panel-body');
+      const box=el.getBoundingClientRect(), map=body.getBoundingClientRect();
+      return box.width>=panel.clientWidth-32 && box.bottom<=map.top &&
+        map.bottom<=panel.querySelector('#panel-actions').getBoundingClientRect().top &&
+        [panel,body].every(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1);
+    }),'Grand Prix preview fits with stars, map and controls at 200%');
+    await large.evaluate(el=>el.remove());
+    await page.setViewportSize(viewport);
     await page.keyboard.press('Escape');
     assert.equal(await kitchen.getAttribute('aria-pressed'),'true');
     assert.deepEqual(await totals(),counts);
