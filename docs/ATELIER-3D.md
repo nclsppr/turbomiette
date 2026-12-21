@@ -2220,6 +2220,12 @@ Le [test de reprise](../web/scripts/qualify-resilience.mjs) retient le modèle d
 
 Lors du [premier essai Chrome de la PR nº 202](https://github.com/nclsppr/turbomiette/actions/runs/50852770443/job/156953865855), le délai a expiré sur l’affiche de la cuisine. La relance sur la même version et les trois tours en local avec les fichiers publics ont réussi. Ce premier rapport ne permet pas d’isoler la cause.
 
+## Retour au garage pendant la préparation Web
+
+Pendant le chargement du circuit, **Pause**, **Échap**, **P** ou **Menu** à la manette donnent accès à **Reprendre** et à **Retour au garage**. Si le circuit arrive pendant la pause, les commandes habituelles et la carte deviennent disponibles. Le compte à rebours reste arrêté et le choix de retour garde le focus. Une perte de visibilité continue de suspendre la course au départ.
+
+Quitter libère la reprise de coupe même si le modèle reste en attente. Le moteur ignore les réponses tardives d’une session quittée. Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) retient la chambre, quitte puis reprend depuis la copie de secours de J2. Le lien de spéciale reste intact jusqu’au départ réussi. Le [parcours de résilience](../web/scripts/qualify-resilience.mjs) couvre le clavier, la manette et le passage du menu de chargement à la pause en course.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
