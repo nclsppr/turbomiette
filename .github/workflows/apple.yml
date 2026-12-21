@@ -122,6 +122,9 @@ jobs:
     # and the upload. Keep the journey step and XCTest deadlines intact.
     timeout-minutes: ${{ matrix.runtime == '27.0' && 40 || matrix.journey.id == 'cockpit' && 32 || 30 }}
     strategy:
+      # Keep the eleven iPhone runs from occupying the entire pool while
+      # tvOS and the shared leaderboard also need a Mac.
+      max-parallel: 3
       fail-fast: false
       matrix:
         runtime: ["27.0", "27.2"]

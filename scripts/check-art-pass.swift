@@ -23,6 +23,7 @@ import simd
             try Audit.checkTireTrails()
             try Audit.checkOutdoorPrints()
             try Audit.checkFinishingPrints()
+            try Audit.checkJamDrops()
             try Audit.checkSandBounce()
             try Audit.checkLeafTumble()
             try Audit.checkCockpitTrails()
@@ -340,6 +341,33 @@ import simd
         try require(engine.phase == .finishing && !prints.isEnabled, "Snow prints must expire before results")
     }
 
+    static func checkJamDrops() throws {
+        let kitchen = BreakfastTrack.standard
+        // Rounded positions from Lola's pass over the jam in the Web replay.
+        // Expected world heights include the 0.026 clearance above the film.
+        var wheel = SIMD3<Float>(5.0974, 0.026, -6.7916)
+        wheel.y = RacingVFX.tireHeight(wheel, on: .jam, track: kitchen)
+        try require(abs(wheel.y - 0.053541) < 0.00001, "Jam drop started below the curved film")
+        let life: Float = 0.32, travel = life * 0.68
+        let velocity = SIMD3<Float>(0.0909 / travel, 0.108, 0.0454 / travel)
+        let climb = RacingVFX.tireClimb(on: .jam, from: wheel, velocity: velocity, life: Double(life), track: kitchen)
+        func centre(_ t: Float) -> SIMD3<Float> {
+            let distance = life * t * (1 - 0.32 * t)
+            let height = 4 * velocity.y * t * (1 - t) + distance * climb
+            return wheel + SIMD3<Float>(velocity.x * distance, height, velocity.z * distance)
+        }
+        let end = centre(1)
+        try require(abs(end.y - 0.084170) < 0.00001, "Jam drop landed below the rising pulp")
+        let downhill = RacingVFX.tireClimb(on: .jam, from: end, velocity: -velocity, life: Double(life), track: kitchen)
+        try require(downhill == 0, "Jam pulled a descending drop down")
+        for t: Float in [0.1, 0.5, 0.9] {
+            let drop = RacingVFX.dropletPose(velocity: velocity, life: life, phase: t, stretch: 0.4, climb: climb)
+            let tangent = simd_normalize(centre(t + 0.01) - centre(t - 0.01))
+            try require(simd_dot(drop.rotation.act([0, 1, 0]), tangent) > 0.99999,
+                        "Jam drop ignored the slope of the film")
+        }
+    }
+
     static func checkSandBounce() throws {
         guard let lola = Driver.roster.first(where: { $0.id == "lola" }) else {
             throw Failure(description: "Missing Lola for Seau express")
@@ -542,6 +570,11 @@ import simd
             try inspectTrails(label)
         }
         let tireCases: [(SIMD3<Float>, SurfaceKind, String, Float)] = [
+            ([5.6, 0.026, -6.8], .jam, "breakfast", 0.096729),
+            ([5.6, 0.136, -6.8], .jam, "breakfast", 0.136),
+            ([5.9, 0.026, -6.46], .jam, "breakfast", 0.050637),
+            ([5.9, 0.026, -6.41], .jam, "breakfast", 0.026),
+            ([5.6, 0.026, -6.8], .coffee, "breakfast", 0.026),
             ([12.4, 0.026, -2], .ruler, "breakfast", 0.0644),
             ([12.4, 0.0644, -2], .table, "breakfast", 0.026),
             ([16.7, 0.136, -2.8], .table, "breakfast", 0.026),
@@ -616,8 +649,8 @@ import simd
             ([3.2, 0.076, -2.93], [0, 0.05, -0.5])
         ]
         for (wheel, velocity) in ramps {
-            let climb = RacingVFX.woodClimb(from: wheel, velocity: velocity, life: 0.23, track: .unicornBedroom)
-            let reverse = RacingVFX.woodClimb(from: wheel, velocity: -velocity, life: 0.23, track: .unicornBedroom)
+            let climb = RacingVFX.tireClimb(on: .wood, from: wheel, velocity: velocity, life: 0.23, track: .unicornBedroom)
+            let reverse = RacingVFX.tireClimb(on: .wood, from: wheel, velocity: -velocity, life: 0.23, track: .unicornBedroom)
             try require(abs(climb - 0.5 / 2.6) < 0.00001 && reverse == 0,
                         "\(context): wood spray must clear the rising ramp and stay free downhill")
         }
@@ -632,8 +665,8 @@ import simd
             let raised = wheel + SIMD3<Float>(0, 0.02, 0)
             let launch = RacingVFX.tireHeight(raised, on: .wood, track: course)
             try require(abs(launch - wheel.y) < 0.00001, "\(context) floating wood chip on \(id)")
-            let uphill = RacingVFX.woodClimb(from: wheel, velocity: [0.5, 0.05, 0], life: 0.23, track: course)
-            let downhill = RacingVFX.woodClimb(from: wheel, velocity: [-0.5, 0.05, 0], life: 0.23, track: course)
+            let uphill = RacingVFX.tireClimb(on: .wood, from: wheel, velocity: [0.5, 0.05, 0], life: 0.23, track: course)
+            let downhill = RacingVFX.tireClimb(on: .wood, from: wheel, velocity: [-0.5, 0.05, 0], life: 0.23, track: course)
             try require(abs(uphill - slope * 0.5) < 0.00001 && downhill == 0,
                         "\(context) wrong wood spray on \(id)")
         }

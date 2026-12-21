@@ -2006,6 +2006,12 @@ Une tasse pour le café, une goutte pour l’huile, un flocon pour la glace et u
 
 Au ralenti, un trait relie le numéro au bolide suivi. Le [plan](../web/src/finish-art.js) choisit une direction fixe pour tout l’extrait en tenant compte du rival, des montants et du damier. Ce calcul a lieu à l’affichage du duel et laisse le rendu 3D inchangé. Le [test des arrivées](../web/scripts/test-last-corner.mjs) suit les deux points de vue sur les six circuits avec deux Lola en version Sprint. Il vérifie aussi que le nom accessible du plan reprend le titre de chaque spéciale en français et en anglais.
 
+## Relief de la confiture sur Apple
+
+Dans **Tartines en cavale**, la roue arrière peut quitter la flaque pendant que sa projection remonte vers la pulpe. [LiquidSurfaces](../Sources/TurboMiette/LiquidSurfaces.swift) partage le profil du maillage avec le calcul de hauteur. Le centre de la goutte part au moins 0,026 unité au-dessus du film. [RacingVFX](../Sources/TurboMiette/RacingVFX.swift) calcule une pente positive si le point de chute est plus haut, puis oriente la goutte sur sa trajectoire. Le nombre de particules, les portes et la conduite restent identiques.
+
+Sur Mac, `bash scripts/check-art-pass.sh` vérifie les hauteurs au centre, sur le bord et en dehors de la flaque. Il contrôle aussi la descente et l’orientation en trois points du vol. Le calcul isolé sous Linux vérifie les hauteurs et la pente, le contrôle RealityKit demande un Mac.
+
 ## Sous les roues du square et de la forêt sur Apple
 
 **Après la ligne.** Les empreintes du sable, de la terre et de la neige s’effacent pendant la décélération sans en tracer de nouvelles. La pause fige le fondu. Le contrôle RealityKit suit Baron Beurre dans Mon beau dérapage avec la graine 2 et vérifie les traces à la ligne, pendant la pause et avant le podium. Le maillage partagé conserve sa limite de 48 empreintes.

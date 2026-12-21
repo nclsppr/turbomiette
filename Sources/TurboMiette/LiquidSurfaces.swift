@@ -179,6 +179,26 @@ enum LiquidSurfaces {
             + sin(u * 21 + v * 16) * 0.00045
     }
 
+    private static func jamFilm(x: Float, z: Float, fraction: Float) -> Float {
+        let pulp = max(0, sin(x * 23 + 1.3) * cos(z * 26 - 0.4))
+        return 0.002 + (1 - pow(fraction, 5)) * (0.018 + pulp * 0.021)
+    }
+
+    /// Invert the spill transform from WorldArt. The drop can leave the
+    /// irregular rim even when the tire still touches the jam.
+    static func jamHeight(at point: SIMD3<Float>, track: BreakfastTrack) -> Float {
+        guard let jam = track.hazards.first(where: { $0.kind == .jam }) else { return 0 }
+        let units = HouseholdScale.coreUnitsPerWorldUnit
+        let core = TMVector(x: Double(point.x), y: -Double(point.z)) * units
+        let local = (core - jam.center).rotated(by: -jam.rotation)
+        let x = local.x / jam.size.x, z = -local.y / jam.size.y
+        let radius = TrackHazard.spillRadius(angle: atan2(z, x), oil: false)
+        let fraction = hypot(x, z) / radius
+        guard fraction < 1 else { return 0 }
+        let film = jamFilm(x: Float(x), z: Float(z), fraction: Float(fraction))
+        return 0.012 + Float(jam.size.x / units) * film
+    }
+
     private static func surfaceMesh(_ kind: Kind, circular: Bool) -> MeshResource {
         let key = kind.rawValue + (circular ? "-drink" : "-spill")
         if let mesh = meshes[key] { return mesh }
@@ -194,8 +214,7 @@ enum LiquidSurfaces {
                 if circular {
                     y = 0.004 + pow(fraction, 14) * 0.015
                 } else if kind == .jam {
-                    let pulp = max(0, sin(x * 23 + 1.3) * cos(z * 26 - 0.4))
-                    y = 0.002 + (1 - pow(fraction, 5)) * (0.018 + pulp * 0.021)
+                    y = jamFilm(x: x, z: z, fraction: fraction)
                 } else {
                     // Narrow convex rim, with its outermost edge on the table.
                     y = 0.001 + (1 - fraction) * 0.003 + exp(-pow((fraction - 0.90) / 0.07, 2)) * 0.004
@@ -218,8 +237,7 @@ enum LiquidSurfaces {
         for index in 0..<22 {
             let angle = Float(index) * 2.399963, r = sqrt(Float(index + 1) / 23) * 0.33
             let x = cos(angle) * r, z = sin(angle) * r
-            let pulp = max(0, sin(x * 23 + 1.3) * cos(z * 26 - 0.4))
-            let y = 0.002 + (1 - pow(r / 0.44, 5)) * (0.018 + pulp * 0.021)
+            let y = jamFilm(x: x, z: z, fraction: r / 0.44)
             let start = UInt32(positions.count)
             for ring in 0...4 {
                 let a = Float(ring) * .pi / 4

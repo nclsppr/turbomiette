@@ -289,12 +289,14 @@ final class RacingVFX {
         return deck - p.y > 0.20 ? 0 : deck
     }
 
-    /// The rearward spray travels up the incline even after the car has
-    /// levelled out. Fit the baseline once, using the full damped travel.
-    static func woodClimb(from wheel: SIMD3<Float>, velocity: SIMD3<Float>, life: Double,
-                          track: BreakfastTrack) -> Float {
+    /// Fit the baseline once at emission using the full damped travel.
+    /// A descending surface must never pull the particle down.
+    static func tireClimb(on kind: SurfaceKind, from wheel: SIMD3<Float>, velocity: SIMD3<Float>,
+                          life: Double, track: BreakfastTrack) -> Float {
+        guard kind == .jam || (kind == .wood && hasWoodDeck(track)) else { return 0 }
         let travel = Float(life) * 0.68
-        let end = woodDeck(wheel + SIMD3(velocity.x, 0, velocity.z) * travel, track: track)
+        let point = wheel + SIMD3(velocity.x, 0, velocity.z) * travel
+        let end = kind == .jam ? LiquidSurfaces.jamHeight(at: point, track: track) : woodDeck(point, track: track)
         return max(0, (end + launchHeight - wheel.y) / travel)
     }
 
@@ -305,6 +307,7 @@ final class RacingVFX {
         if kind == .earth && track.id == "forest-picnic" { return launchHeight }
         if track.id == "breakfast" {
             if kind == .table { return launchHeight }
+            if kind == .jam { return max(wheel.y, LiquidSurfaces.jamHeight(at: wheel, track: track) + launchHeight) }
             if kind == .toast {
                 return Float(HouseholdScale.world(meters: KitchenLayout.toastContactHeight)) + launchHeight
             }
@@ -378,9 +381,7 @@ final class RacingVFX {
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
             let velocity = yaw.act([-back, rise, side * spread])
             contact.life *= 1 + 0.12 * Double(variance)
-            if kind == .wood && Self.hasWoodDeck(track) {
-                contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life, track: track)
-            }
+            contact.climb = Self.tireClimb(on: kind, from: wheel, velocity: velocity, life: contact.life, track: track)
             emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
                  count: 1, limit: limit, playerTrail: racer.isPlayer, contact: contact)
         }
@@ -421,9 +422,9 @@ final class RacingVFX {
     // The vertical component stores the height of the arc, not a speed.
     // Differentiate the rendered trajectory to keep the long axis tangent.
     static func dropletPose(velocity v: SIMD3<Float>, life: Float, phase t: Float,
-                            stretch: Float) -> (rotation: simd_quatf, scale: SIMD3<Float>) {
+                            stretch: Float, climb: Float = 0) -> (rotation: simd_quatf, scale: SIMD3<Float>) {
         let travel = 1 - 0.64 * t, vertical = 1 - 2 * t
-        let tangent = SIMD3<Float>(v.x * travel, 4 * v.y * vertical / life, v.z * travel)
+        let tangent = SIMD3<Float>(v.x * travel, 4 * v.y * vertical / life + climb * travel, v.z * travel)
         let length = 1 + stretch * vertical * vertical
         let radius = 1 / sqrt(length)
         return (simd_quatf(from: [0, 1, 0], to: simd_normalize(tangent)), [radius, length, radius])
@@ -467,7 +468,8 @@ final class RacingVFX {
             let position = sparks[index].origin + SIMD3<Float>(v.x * distance + sway.x, height, v.z * distance + sway.y)
             let scale = contact.size * (1 - t * t)
             if contact.stretch > 0 {
-                let pose = Self.dropletPose(velocity: v, life: life, phase: t, stretch: contact.stretch)
+                let pose = Self.dropletPose(velocity: v, life: life, phase: t,
+                                            stretch: contact.stretch, climb: contact.climb)
                 head.transform = .init(scale: scale * pose.scale, rotation: pose.rotation, translation: position)
                 return
             }
