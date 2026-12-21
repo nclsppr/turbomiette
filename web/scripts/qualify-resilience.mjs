@@ -94,13 +94,44 @@ try {
   await page.goto(url.href);
   await page.locator('#sound').uncheck();
   await chooseMode(page,'houseCup');
+  const lola = await hold('**/models/cars/lola.glb*');
   const first = await hold('**/models/tracks/breakfast.glb*');
   await click('Prendre le départ');
-  await first.requested;
+  await Promise.all([first.requested,lola.requested]);
   try {
     await page.keyboard.press('Escape');
     await paused();
     assert.ok(await page.getByRole('button',{name:'Changer de vue'}).isHidden());
+    const loading=page.getByRole('dialog',{name:'En pause'});
+    const meter=loading.getByRole('progressbar',{name:'Préparation du circuit…'});
+    await meter.waitFor();
+    assert.equal(await loading.getAttribute('aria-describedby'),'pause-load-title');
+    assert.equal(await loading.locator('#pause-load-title').textContent(),await page.locator('#intro-name').textContent());
+    const pending=steps=>page.waitForFunction(left=>{
+      const p=document.querySelector('#pause-load-progress');
+      const grid=document.getElementById('grid-progress');
+      return p && p.value===p.max-left && p.max===grid.max && p.value===grid.value &&
+        document.querySelector('#pause-load span').textContent===p.value+' / '+p.max;
+    },steps);
+    await pending(3);
+    // The entry animation briefly scales a 44px button below its final size.
+    await loading.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+    const large=await page.addStyleTag({content:'html {font-size:200%}'});
+    for (const [width,height] of [[560,320],[320,480]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await loading.evaluate((el,narrow)=>{
+        const gauge=el.querySelector('progress').getBoundingClientRect();
+        const [resume,exit]=[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+        return el.scrollWidth===el.clientWidth && gauge.height>0 && gauge.top>=0 &&
+          (!narrow || exit.top>=resume.bottom) &&
+          [resume,exit].every(b=>b.top>=gauge.bottom && b.bottom<=innerHeight && b.height>=44);
+      },width===320));
+    }
+    await large.evaluate(el=>el.remove());
+    await page.setViewportSize({width:640,height:420});
+    lola.release(true);
+    await pending(2);
+    assert.ok(await loading.getByRole('button',{name:'Reprendre'}).evaluate(b=>b===document.activeElement));
     assert.ok(await page.getByRole('button',{name:'Retour au garage'}).isVisible());
     await click('Reprendre');
     assert.ok(await page.locator('#pause:focus').isVisible());
@@ -109,10 +140,12 @@ try {
     await paused();
     await page.getByRole('button',{name:'Retour au garage'}).focus();
   } finally {
+    lola.release(true);
     first.release(true);
   }
   await waitCamera('overhead');
   await page.locator('#pause-guidance').waitFor();
+  assert.equal(await page.locator('#pause-load').count(),0);
   assert.equal(await page.locator('#panel-actions :focus').textContent(),'Retour au garage');
   assert.ok(await page.getByRole('button',{name:'Changer de vue'}).isVisible());
   await click('Reprendre');
