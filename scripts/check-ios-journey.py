@@ -461,6 +461,8 @@ class JourneyProgress:
                 cup = "Promenade" if test == PROMENADE else "Saison"
                 for i in range(1, 4):
                     self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
+            if test == PROMENADE:
+                self.events["TM_CUP round=1 step=release"] = "Départ autorisé après lecture du tableau de bord"
             if test in (PROMENADE, HOUSE):
                 for i in range(1, 3 if test == HOUSE else 4):
                     self.events[f"TM_CUP round={i} step=opening"] = f"Ouverture · manche {i}/3"

@@ -6,6 +6,9 @@ import Metal
 #endif
 #if os(iOS)
 import UIKit
+#if DEBUG && targetEnvironment(simulator)
+import Darwin
+#endif
 #endif
 
 /// Ordinary selection and controls journeys; the championship alone uses a real driving bot.
@@ -161,14 +164,22 @@ final class TurboMietteUITests: XCTestCase {
     // cup or an earlier round from satisfying any expectation.
     @MainActor
     private struct CupProbe {
+        let startTopic: String?
         let frames: [XCTDarwinNotificationExpectation]
         let finishes: [XCTDarwinNotificationExpectation]
         let panels: [XCTDarwinNotificationExpectation]
 
-        init(_ app: XCUIApplication, rooms: Int, podiums: Int) {
+        init(_ app: XCUIApplication, rooms: Int, podiums: Int, holdStart: Bool = false) {
             let id = UUID().uuidString
             app.launchEnvironment["TM_CUP_PROBE"] = id
             let topics = (1...rooms).map { "fr.pieper.turbomiette.cup.\(id).\($0)" }
+            let os = ProcessInfo.processInfo.operatingSystemVersion
+            if holdStart && os.majorVersion == 27 && os.minorVersion == 0 {
+                app.launchEnvironment["TM_CUP_HOLD"] = "1"
+                startTopic = topics[0] + ".frame.drive"
+            } else {
+                startTopic = nil
+            }
             frames = topics.map { XCTDarwinNotificationExpectation(notificationName: $0 + ".frame") }
             finishes = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0) }
             panels = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0 + ".panel") }
@@ -209,7 +220,7 @@ final class TurboMietteUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
                                "--race", "--demo", "--promenade-cup", "--duel"]
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        let probe = CupProbe(app, rooms: 3, podiums: 3)
+        let probe = CupProbe(app, rooms: 3, podiums: 3, holdStart: true)
         #endif
         app.launch()
         for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
@@ -222,6 +233,12 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists)
             var remaining: TimeInterval = 240
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            // Check the actual title, cup counter and second seat above
+            // before letting the first demonstration leave the grid.
+            if index == 0, let topic = probe.startTopic {
+                XCTAssertEqual(notify_post(topic), 0, "Could not release the opening grid")
+                print("TM_CUP round=1 step=release")
+            }
             probe.waitForPodium(index, budget: &remaining)
             #endif
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch

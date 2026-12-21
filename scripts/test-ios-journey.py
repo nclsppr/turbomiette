@@ -627,6 +627,21 @@ class JourneyTests(unittest.TestCase):
                           "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
                           "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
 
+    def test_only_first_promenade_grid_can_signal_release(self):
+        for test in (TEST, check["PROMENADE"], check["SEASON"]):
+            with self.subTest(test=test):
+                progress = check["JourneyProgress"](test, False)
+                progress.note = Mock()
+                progress.observe("TM_CUP round=1 step=release")
+                progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
+                progress.observe("TM_CUP round=2 step=release")
+                progress.observe("TM_CUP round=1 step=release private")
+                progress.observe("TM_CUP round=1 step=release")
+                expected = ["Début du parcours XCTest"]
+                if test == check["PROMENADE"]:
+                    expected.append("Départ autorisé après lecture du tableau de bord")
+                self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
+
     def test_cup_panel_is_distinct_from_finish_and_capture(self):
         for test, rounds in ((TEST, 1), (check["PROMENADE"], 3), (check["SEASON"], 0)):
             with self.subTest(test=test):
