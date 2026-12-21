@@ -545,10 +545,27 @@ def run_xcode(command, log, progress):
         return proc.wait()
 
 
-def xcode_command(udid, action, bundle=None):
-    command = ["xcodebuild", "-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
-               "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={udid}",
-               "-derivedDataPath", ".build/ui"]
+def test_manifest():
+    # The scheme builds one test plan in this job's private DerivedData.
+    # Do not choose arbitrarily or fall back to loading the project.
+    plans = [p for p in Path(".build/ui/Build/Products").glob("*.xctestrun") if p.is_file()]
+    if len(plans) != 1:
+        raise SystemExit(f"Un fichier .xctestrun attendu, {len(plans)} trouvé(s)")
+    return plans[0]
+
+
+def xcode_command(udid, action, bundle=None, *, manifest=None):
+    command = ["xcodebuild", "-destination", f"platform=iOS Simulator,id={udid}"]
+    if manifest is not None:
+        # -xctestrun is self-contained. Reopening the scheme after boot
+        # would resolve the local package again while the iPhone is live.
+        command += ["-xctestrun", str(manifest)]
+    else:
+        command += ["-project", "TurboMiette.xcodeproj", "-scheme", "TurboMiette",
+                    "-configuration", "Debug", "-derivedDataPath", ".build/ui", "-jobs", "2",
+                    "CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO"]
+        if os.environ.get("TEST_NAME") in (CAMERA_HOME, CAMERA_OUTDOORS):
+            command.append("OTHER_SWIFT_FLAGS=$(inherited) -DTM_CAMERA_GROUPS")
     if bundle is not None:
         command += ["-resultBundlePath", str(bundle)]
         # A booted 27.0 device may already deliver a screenshot while
@@ -556,15 +573,9 @@ def xcode_command(udid, action, bundle=None):
         # and wait for discovery inside the existing journey deadline.
         if os.environ.get("IOS_RUNTIME") == "27.0":
             command += ["-destination-timeout", "180"]
-    command += ["-jobs", "2"]
-    # Compile either the two independent groups or the full test, never
-    # all three together in a normal local run. Preserve Debug settings.
-    if os.environ.get("TEST_NAME") in (CAMERA_HOME, CAMERA_OUTDOORS):
-        command.append("OTHER_SWIFT_FLAGS=$(inherited) -DTM_CAMERA_GROUPS")
-    if bundle is not None:
         command += ["-parallel-testing-enabled", "NO", "-maximum-concurrent-test-simulator-destinations", "1",
                     "-only-testing:TurboMietteUITests/TurboMietteUITests/" + os.environ["TEST_NAME"]]
-    return command + ["CODE_SIGNING_ALLOWED=NO", "COMPILER_INDEX_STORE_ENABLE=NO", action]
+    return command + [action]
 
 
 def journey(udid, build, retry=False):
@@ -578,7 +589,7 @@ def journey(udid, build, retry=False):
     # this job's Debug products. Missing products must fail the test.
     prepared = os.environ.get("IOS_PREBUILT_UDID") == udid and os.environ["IOS_RUNTIME"] == "27.0"
     action = "test-without-building" if retry or prepared else "test"
-    command = xcode_command(udid, action, bundle)
+    command = xcode_command(udid, action, bundle, manifest=test_manifest() if prepared else None)
     progress = JourneyProgress(test, retry)
     progress.note("Lancement de xcodebuild")
     status = run_xcode(command, log, progress)
@@ -661,6 +672,7 @@ def main(prepare=False):
         if os.environ["IOS_RUNTIME"] != "27.0":
             raise SystemExit("La compilation séparée concerne uniquement iOS 27.0")
         subprocess.run(xcode_command(udid, "build-for-testing"), check=True)
+        test_manifest()  # Fail before booting if the build omitted the plan.
         return
     # Keep cleanup in this process. Starting another workflow step on a
     # loaded Mac took longer than its entire timeout after a passing test.

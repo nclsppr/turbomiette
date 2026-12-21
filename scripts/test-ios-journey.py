@@ -549,6 +549,7 @@ class JourneyTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID})
     def test_simulator_discovery_keeps_the_exact_device_and_fails_closed(self):
+        self.make_plan()
         self.test = check["PROMENADE"]
         self.statuses = [70]
         self.log = "xcodebuild: error: Unable to find a device matching the provided destination specifier:"
@@ -807,8 +808,42 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
             self.play()
         self.assertEqual(len(self.attempts), 1)
 
+    def make_plan(self):
+        plan = Path(".build/ui/Build/Products/TurboMiette_iphonesimulator27.2-arm64.xctestrun")
+        plan.parent.mkdir(parents=True)
+        plan.touch()
+        return plan
+
+    @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
+    def test_missing_or_ambiguous_plan_stops_before_boot(self):
+        with patch("subprocess.run"):
+            with self.assertRaisesRegex(SystemExit, "0 trouvé"):
+                check["main"](prepare=True)
+            self.make_plan().with_name("Second.xctestrun").touch()
+            with self.assertRaisesRegex(SystemExit, "2 trouvé"):
+                check["main"](prepare=True)
+
+    @patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID})
+    def test_lost_plan_is_not_rebuilt_after_boot(self):
+        with self.assertRaisesRegex(SystemExit, "0 trouvé"):
+            self.play(runtime="27.0")
+        self.assertEqual(self.attempts, [])
+
+    def test_prepared_camera_groups_use_only_their_own_test_in_the_plan(self):
+        plan = self.make_plan()
+        for name in (check["CAMERA_HOME"], check["CAMERA_OUTDOORS"]):
+            with self.subTest(test=name), patch.dict(os.environ, TEST_NAME=name, IOS_RUNTIME="27.0"):
+                build = check["xcode_command"](UDID, "build-for-testing")
+                command = check["xcode_command"](UDID, "test-without-building", Path("modes.xcresult"),
+                                                 manifest=plan)
+                self.assertIn("OTHER_SWIFT_FLAGS=$(inherited) -DTM_CAMERA_GROUPS", build)
+                self.assertFalse(any(arg.startswith("OTHER_SWIFT_FLAGS=") for arg in command))
+                self.assertEqual([arg for arg in command if arg.startswith("-only-testing:")],
+                                 [f"-only-testing:TurboMietteUITests/TurboMietteUITests/{name}"])
+
     @patch.dict(os.environ, {"IOS_RUNTIME": "27.0", "IOS_UDID": UDID})
     def test_preparation_builds_once_for_the_selected_simulator(self):
+        plan = self.make_plan()
         with patch("subprocess.run") as run:
             check["main"](prepare=True)
             run.assert_called_once()
@@ -821,8 +856,15 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
         with patch.dict(os.environ, {"IOS_PREBUILT_UDID": UDID}):
             self.play(runtime="27.0")
         command, = self.attempts
-        for flag in ("-project", "-scheme", "-configuration", "-destination", "-derivedDataPath", "-jobs"):
-            self.assertEqual(command[command.index(flag)+1], build[build.index(flag)+1])
+        self.assertEqual(command[command.index("-xctestrun")+1], str(plan))
+        self.assertEqual(command[command.index("-destination")+1], build[build.index("-destination")+1])
+        self.assertEqual(command[command.index("-resultBundlePath")+1], ".build/modes.xcresult")
+        self.assertEqual(command[command.index("-parallel-testing-enabled")+1], "NO")
+        self.assertEqual(command[command.index("-maximum-concurrent-test-simulator-destinations")+1], "1")
+        for flag in ("-project", "-scheme", "-configuration", "-derivedDataPath", "-jobs"):
+            self.assertNotIn(flag, command)
+        self.assertNotIn("COMPILER_INDEX_STORE_ENABLE=NO", command)
+        self.assertNotIn("CODE_SIGNING_ALLOWED=NO", command)
         self.assertIn(f"platform=iOS Simulator,id={UDID}", build)
         self.assertIn("COMPILER_INDEX_STORE_ENABLE=NO", build)
         self.assertIn(f"-only-testing:TurboMietteUITests/TurboMietteUITests/{TEST}", command)

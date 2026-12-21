@@ -172,7 +172,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Identifier l’iPhone du parcours
-        run: python3 scripts/check-ios-journey.py --select
+        run: |
+          xcodebuild -version
+          python3 scripts/check-ios-journey.py --select
       # Record the build duration separately even if XCTest later times out.
       - name: Compiler les tests avant le démarrage de l’iPhone
         if: matrix.runtime == '27.0'
@@ -184,9 +186,7 @@ jobs:
         run: python3 scripts/check-ios-journey.py --boot
       - name: Jouer le parcours sur iPhone simulé
         timeout-minutes: 30
-        run: |
-          xcodebuild -version
-          python3 scripts/check-ios-journey.py
+        run: python3 scripts/check-ios-journey.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
