@@ -44,7 +44,7 @@ const rules = {
 const heldInputs = new Map();
 const pulseTimers = new Map();
 const driveButtons = new Map([...document.querySelectorAll('[data-input]')].map(b=>[b.dataset.input,b]));
-let drawMinimap, drawPauseMap, drawCockpitGuide, engine, catalog, racing = false, paused = false, starting = false, lastState, resultKey;
+let drawMinimap, drawPauseMap, drawCockpitGuide, engine, catalog, racing = false, paused = false, cancelStart = null, lastState, resultKey;
 let driverID = 'lola', trackID = 'breakfast', focusTrigger, modalKind;
 let courses = [];
 // Start the cover before the engine arrives, with the same revision as the thumbnails.
@@ -887,7 +887,7 @@ window.addEventListener('gamepaddisconnected', event => {
   if (racing && seats.disconnect(event.gamepad,connectedPads())) padLost();
 });
 function updateInput(pads = connectedPads()) {
-  if (!engine || !racing || starting) return;
+  if (!engine || !racing) return;
   const {assigned, menu, lost, joined} = seats.poll(pads, !panel.open || modalKind === 'pause');
   if (lost) { padLost(); return; }
   if (paused || panel.open) {
@@ -897,7 +897,8 @@ function updateInput(pads = connectedPads()) {
     }
     return;
   }
-  if (seats.waiting >= 0 || menu) { pauseRace(); return; }
+  if (seats.waiting >= 0 || menu) { pauseRace(!!menu); return; }
+  if (cancelStart) return;
   const input=readControls(seats.slots,assigned,new Set(heldInputs.values()),padSettings);
   school.drive(input,lastState);
   engine.setInput(input);
@@ -938,7 +939,7 @@ function back(root) {
 }
 function pollPad() {
   requestAnimationFrame(pollPad);
-  if (document.hidden || starting) return;
+  if (document.hidden) return;
   const pads = connectedPads();
   if (racing) updateInput(pads);
   const scope = panel.open ? panel : racing ? null : document.querySelector('dialog[open]') || garage;
@@ -947,7 +948,7 @@ function pollPad() {
   if (scope===panel) openGallery?.pollShoulders(eligible);
 }
 function flipCamera() {
-  if (starting || !racing || duel.checked) return;
+  if (cancelStart || !racing || duel.checked) return;
   const selectedCamera = engine.flipCamera();
   byId('view').value=selectedCamera; store('view',selectedCamera);
 }
@@ -955,7 +956,8 @@ function resume() {
   if (document.hidden || seats.waiting >= 0 || (duel.checked && !duelSpace.matches)) return;
   seats.releaseBeforeDriving(connectedPads());
   syncTouch();
-  closePanel(); paused=false; engine?.setPaused(false); byId('screen').focus({preventScroll:true});
+  closePanel(); paused=false; pauseAfterLoad=false; engine?.setPaused(false);
+  byId(cancelStart ? 'pause' : 'screen').focus({preventScroll:true});
 }
 function syncTouch() {
   // Keep focus and reading order in step with the player's hands. The
@@ -985,6 +987,9 @@ function showPause() {
       syncTouch();
       if (seats.waiting >= 0) showPause(); else resume();
     }]);
+  } else if (cancelStart) {
+    content.push(paragraph(tr('Préparation du circuit…')));
+    actions.push(['Reprendre',resume]);
   } else {
     actions.push(['Reprendre',resume]);
     if (!duel.checked) actions.push(['Changer de vue',()=>{flipCamera();resume();}]);
@@ -999,10 +1004,10 @@ function showPause() {
   actions.push(['Retour au garage',leave]);
   showPanel('pause','En pause',content,actions);
 }
-function pauseRace() {
+function pauseRace(manual = false) {
   if (!racing || paused || panel.open || ['roundOver','finished'].includes(lastState?.phase)) return;
   clearInput(); engine.setPaused(true);
-  if (starting) { pauseAfterLoad = true; return; }
+  if (cancelStart && !manual) { pauseAfterLoad = true; return; }
   paused=true; showPause();
 }
 // State comes from the current grid, which can differ from the garage after
@@ -1067,7 +1072,8 @@ function focusGarageStart(pad=false) {
 }
 function leave() {
   school.reset();
-  racing=false; starting=false; paused=false;
+  cancelStart?.();
+  racing=false; paused=false;
   clearInput(); engine?.stop(); closePanel(); race.hidden=true; garage.hidden=false;
   updateDuel();
   byId('go').textContent='Prendre le départ';
@@ -1080,7 +1086,7 @@ function raceError(error) {
 }
 async function startResume(raw) {
   const save = decodeGrid(raw);
-  if (!save || racing || starting || !catalog.tracks.some(t => t.id === save.trackID)
+  if (!save || racing || cancelStart || !catalog.tracks.some(t => t.id === save.trackID)
     || !save.driverIDs.every(id => catalog.drivers.some(d => d.id === id))) return false;
   byId('mode').value = save.mode;
   byId('difficulty').value = save.difficulty === 'picnic' ? 'picnic' : 'espresso';
@@ -1094,7 +1100,7 @@ async function startResume(raw) {
   return resumed;
 }
 async function start(nextRound = false, resumeJSON = null, approved = false, training = false) {
-  if (!engine || starting) return false;
+  if (!engine || cancelStart) return false;
   const options = config();
   function confirmReplacement() {
     if (approved) return true;
@@ -1110,7 +1116,10 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
     const sources = duel.checked ? [byId('controls-1').value,byId('controls-2').value] : ['auto'];
     seats = new ControllerSeats(sources,connectedPads());
   } else seats.releaseBeforeDriving(connectedPads());
-  starting=true; racing=true; paused=false; lastState=null; resultKey=null;
+  // Release the garage and any pending save even if a model never arrives.
+  // stop() invalidates the in-flight engine generation and its progress.
+  const cancelled = new Promise(resolve=>{ cancelStart=()=>resolve(null); });
+  racing=true; paused=false; lastState=null; resultKey=null;
   pauseAfterLoad = (nextRound && lostPadOnPodium) || seats.waiting >= 0 || (duel.checked && !duelSpace.matches);
   lostPadOnPodium = false;
   race.dataset.duel = String(duel.checked);
@@ -1122,18 +1131,24 @@ async function start(nextRound = false, resumeJSON = null, approved = false, tra
   race.dataset.loading='';
   showSignal({phase:'loading'});
   try {
-    if (nextRound) await engine.nextRound();
+    let load;
+    if (nextRound) load=engine.nextRound();
     else {
       engine.setSound(byId('sound').checked); engine.setGhost(byId('ghost').checked);
       const camera=duel.checked ? 'overhead' : byId('view').value;
-      await engine.start({...options,camera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,paints:campaign.paints,friendGhost:campaign.friendGhost(options)});
+      load=engine.start({...options,camera,resume:resumeJSON,guest:campaign.guest,bodyKit:campaign.bodyKit,paints:campaign.paints,friendGhost:campaign.friendGhost(options)});
     }
-    return true;
+    return await Promise.race([load.then(()=>true),cancelled]);
   } catch(e) { raceError(e); return false; }
   finally {
     clearGrid();
-    starting=false;
-    if (racing && (pauseAfterLoad || document.hidden)) pauseRace();
+    cancelStart=null;
+    if (racing && paused) {
+      const actions=byId('panel-actions');
+      const leaving=document.activeElement===actions.lastElementChild;
+      showPause();
+      if (leaving) actions.lastElementChild.focus();
+    } else if (racing && (pauseAfterLoad || document.hidden)) pauseRace();
     else if (racing) byId('screen').focus({preventScroll:true});
   }
 }
@@ -1164,7 +1179,7 @@ window.addEventListener('keydown',e=>{
   // A held key keeps the action it started, even if Tab moves focus.
   if (heldInputs.has(code)) { e.preventDefault(); return; }
   if (['Escape','KeyP','KeyC'].includes(code)) {
-    e.preventDefault(); if(!e.repeat) { if(code==='KeyC') flipCamera(); else pauseRace(); } return;
+    e.preventDefault(); if(!e.repeat) { if(code==='KeyC') flipCamera(); else pauseRace(true); } return;
   }
   const button=['Space','Enter','NumpadEnter'].includes(code) && e.target.closest?.('button');
   // Let the browser activate Camera and Pause. A focused driving button
@@ -1187,7 +1202,7 @@ for (const [action,b] of driveButtons) {
   // Match DrivingTouchControl on iOS. Pointer clicks follow an existing
   // hold, and Space/Enter already cancel native activation on keydown.
   b.addEventListener('click',event=>{
-    if (event.detail!==0 || event.defaultPrevented || !racing || starting || paused ||
+    if (event.detail!==0 || event.defaultPrevented || !racing || cancelStart || paused ||
         panel.open || document.hidden || !b.getClientRects().length) return;
     clearTimeout(pulseTimers.get(b));
     pulseTimers.set(b,setTimeout(()=>{
@@ -1204,7 +1219,7 @@ panel.addEventListener('cancel',e=>{
   else if (modalKind==='results') closeReplay();
   else closePanel();
 });
-byId('pause').onclick=pauseRace;
+byId('pause').onclick=()=>pauseRace(true);
 byId('camera').onclick=event=>{
   flipCamera();
   // After a pointer click Space must still boost. A keyboard user keeps focus.

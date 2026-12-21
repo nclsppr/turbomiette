@@ -35,9 +35,9 @@ async function checkCamera(mode,description,english=false) {
   assert.ok(box.width>=44 && box.height===44,'camera fits its original touch target');
 }
 const pollInput = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-async function podiumPress(index) {
+async function padPress(index,seat=1) {
   for (const pressed of [true,false]) {
-    await page.evaluate(([key,down])=>{window.pads[1].buttons[key].pressed=down;},[index,pressed]);
+    await page.evaluate(([key,down,pad])=>{window.pads[pad].buttons[key].pressed=down;},[index,pressed,seat]);
     await pollInput();
   }
 }
@@ -94,8 +94,28 @@ try {
   await page.goto(url.href);
   await page.locator('#sound').uncheck();
   await chooseMode(page,'houseCup');
+  const first = await hold('**/models/tracks/breakfast.glb*');
   await click('Prendre le départ');
+  await first.requested;
+  try {
+    await page.keyboard.press('Escape');
+    await paused();
+    assert.ok(await page.getByRole('button',{name:'Changer de vue'}).isHidden());
+    assert.ok(await page.getByRole('button',{name:'Retour au garage'}).isVisible());
+    await click('Reprendre');
+    assert.ok(await page.locator('#pause:focus').isVisible());
+    assert.ok(await page.locator('#race[data-loading]').isVisible());
+    await padPress(9,0);
+    await paused();
+    await page.getByRole('button',{name:'Retour au garage'}).focus();
+  } finally {
+    first.release(true);
+  }
   await waitCamera('overhead');
+  await page.locator('#pause-guidance').waitFor();
+  assert.equal(await page.locator('#panel-actions :focus').textContent(),'Retour au garage');
+  assert.ok(await page.getByRole('button',{name:'Changer de vue'}).isVisible());
+  await click('Reprendre');
   await checkCamera('overhead','Vue aérienne');
 
   // Both controllers have the same model name. Lose the active slot while
@@ -267,22 +287,22 @@ try {
   // finish before that frame. Let the menu see neutral before pressing.
   await pollInput();
   assert.ok(await advance.evaluate(el=>el===document.activeElement));
-  await podiumPress(12);
+  await padPress(12);
   assert.ok(await summary.evaluate(el=>el===document.activeElement));
-  await podiumPress(12);
+  await padPress(12);
   assert.ok(await standings.evaluate(list=>{
     const body=list.parentElement.getBoundingClientRect(), box=list.getBoundingClientRect();
     return list.matches('.pad-focus:focus') && box.top>=body.top-1 && box.bottom<=body.bottom+1;
   }));
-  await podiumPress(12);
+  await padPress(12);
   assert.ok(await podium.evaluate(el=>el.matches('.pad-focus:focus')));
   await page.keyboard.press('Tab');
   assert.ok(await standings.evaluate(el=>el===document.activeElement));
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
-  await podiumPress(12);
+  await padPress(12);
   const clipped=()=>podium.evaluate(list=>list.parentElement.getBoundingClientRect().top-list.getBoundingClientRect().top>1);
   assert.ok(await clipped());
-  for (let n=0;n<8 && await clipped();n++) await podiumPress(12);
+  for (let n=0;n<8 && await clipped();n++) await padPress(12);
   assert.ok(await podium.evaluate(el=>el.matches('.pad-focus:focus')));
   assert.equal(await clipped(),false);
   // At double text size, two long button labels must not squeeze the
@@ -395,6 +415,7 @@ try {
     delete document.hidden;
   });
   next.release(true);
+  await grid.waitFor({state:'hidden'});
   await paused();
   assert.ok(await grid.isHidden());
   assert.equal(await page.locator('#grid-progress').evaluate(bar=>bar.value),0);

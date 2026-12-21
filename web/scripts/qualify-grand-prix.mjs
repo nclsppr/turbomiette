@@ -381,7 +381,34 @@ try {
   await checkResumeMenu(); // Swift rejected the otherwise readable score.
   await setPrimary(data[key]);
   await click('Profils et options');
-  await resume.click();
+  // Keep interception active through cancellation. A one-shot route can
+  // release the transfer when Playwright removes the last handler.
+  const bedroom='**/models/tracks/unicorn-bedroom.glb*';
+  const release=Promise.withResolvers();
+  await page.route(bedroom,async route=>{
+    await release.promise;
+    await route.continue();
+  });
+  const retry=page.locator('#grand-prix .resume-cup');
+  try {
+    await Promise.all([page.waitForRequest(bedroom),resume.click()]);
+    assert.equal(await page.locator('#intro-name').textContent(),'Dodo Rodéo');
+    await page.locator('#pause').click();
+    const pause=page.getByRole('dialog',{name:'En pause',exact:true});
+    await pause.waitFor({timeout:5000});
+    assert.ok(await page.locator('#race[data-loading]').isVisible());
+    await pause.getByRole('button',{name:'Retour au garage',exact:true}).click();
+    assert.ok(await page.locator('#race').isHidden());
+    assert.ok(await page.locator('#go:enabled').isVisible());
+    assert.ok(await retry.isVisible() && await retry.isEnabled());
+    assert.doesNotMatch(await page.locator('#status').textContent(),/Reprise indisponible/);
+    assert.equal(page.url(),url.href,'Cancelling a resume preserves the shared special');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-profile')),'1');
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.backup'),key),data[key+'.backup']);
+  } finally {
+    release.resolve();
+  }
+  await retry.click();
   await page.waitForFunction(()=>document.querySelector('#race:not([hidden],[data-loading])') && document.querySelector('#signal').textContent==='');
   url.searchParams.delete('special');
   assert.equal(page.url(),url.href);
@@ -406,7 +433,7 @@ try {
   for(const gates of [true,false])await checkLargeText(gates);
   await checkEarnedGoals();
   assert.deepEqual(errors,[]);
-  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, resume menu with storage updates, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
+  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, resume menu with storage updates, stale and invalid grids, special link, cancelled load and round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;

@@ -220,7 +220,8 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
           say('Cette sauvegarde de coupe est invalide ou incompatible.');
           return;
         }
-        if (!await startResume(saved.raw)) say('Reprise indisponible. Tu peux toujours lancer une nouvelle partie.');
+        // A voluntary return to the garage during loading resolves to null.
+        if (await startResume(saved.raw) === false) say('Reprise indisponible. Tu peux toujours lancer une nouvelle partie.');
       } catch { say('Cette sauvegarde est illisible. Tes médailles restent disponibles.'); }
       finally { pendingGrid=null; garage(current); }
     },'gp-button resume-cup');
