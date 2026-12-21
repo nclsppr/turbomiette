@@ -226,6 +226,20 @@ try {
     }).map(b=>b.dataset.id));
     assert.deepEqual(marked,[id]);
   }
+  async function checkMapBrief(id,lang='fr') {
+    const stage=stages.find(item=>item.id===id);
+    const brief=page.locator('#map-brief');
+    if (!stage) {
+      assert.equal(await brief.count(),0);
+      assert.equal(await page.getAttribute('#panel','aria-describedby'),null);
+      return;
+    }
+    const status=id==='seau-express' ? ' · '+tr('Terminé',lang) : '';
+    assert.ok(await brief.isVisible());
+    assert.equal(await page.getAttribute('#panel','aria-describedby'),'map-brief');
+    assert.equal(await brief.getAttribute('role'),'status');
+    assert.equal(await brief.textContent(),stage.laps+' '+tr('tours',lang)+status+' '+tr(stage.brief,lang));
+  }
   async function checkMaps(ids, start = 0, cup = false) {
     const trigger = page.locator('#enlarge-circuit');
     const zoom = page.locator('.map-zoom');
@@ -240,6 +254,7 @@ try {
     async function checkPage(index) {
       const id = ids[index];
       assert.equal(await decodedSource(zoom.locator('img')),artwork(id));
+      await checkMapBrief(id);
       assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]);
       assert.equal(await zoom.getAttribute('aria-pressed'),'false');
       assert.equal(await page.textContent('#panel-title small'),'Aperçu '+(index+1)+'/'+ids.length+' · Départ inchangé');
@@ -264,6 +279,7 @@ try {
         'garage-workshop':' · Huile, ça glisse',
         'christmas-garden':' · Glace, ça glisse','etoile-polaire':' · Glace, ça glisse'
       };
+      await checkMapBrief(id);
       assert.equal(await zoom.getAttribute('aria-description'),engine.catalog.artworkDescriptions[id]+(hints[id]??''));
       assert.equal(await view.getAttribute('aria-pressed'),'true');
       assert.equal(await car.count(),0);
@@ -308,6 +324,7 @@ try {
     for (const [i,id] of ids.entries()) {
       const stop=stops.nth(i);
       await stop.click();
+      await checkMapBrief(id);
       assert.equal(await decodedSource(zoom.locator('img')),routePreview(layouts.find(c=>c.id===id)));
       assert.equal(await view.getAttribute('aria-pressed'),'true');
       assert.equal(await choose.count(),0);
@@ -1132,6 +1149,24 @@ try {
         [el,el.parentElement,el.closest('dialog'),document.querySelector('#panel-body')].every(node=>
           node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1);
     }),'Map, heading and choice should fit together at 200%');
+    for (const [width,height] of [[320,480],[480,320]]) {
+      await page.setViewportSize({width,height});
+      if (width>height) await page.click('.map-view');
+      for (const stage of stages) {
+        await checkMapBrief(stage.id,lang);
+        assert.equal(await trackButton(stages.at(-1).trackID).getAttribute('aria-pressed'),'true');
+        assert.ok(await page.locator('#panel').evaluate(panel=>{
+          const rect=id=>panel.querySelector(id).getBoundingClientRect();
+          const tip=rect('#map-brief'), controls=rect('#panel-actions');
+          const back=rect('.map-step'), next=rect('.map-step + .map-step');
+          return back.top===next.top && back.right<=next.left &&
+            panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1 &&
+            tip.top>=Math.max(controls.bottom,rect('#panel-body').bottom) && controls.top>=rect('#panel-title').bottom;
+        }),stage.id+' with tip and controls at 200% in '+lang);
+        await page.keyboard.press('ArrowRight');
+      }
+    }
+    await page.setViewportSize({width:320,height:568});
     await mapZoom.evaluate(el=>el.remove());
     await page.getByRole('button',{name:lang==='fr'?'Fermer':'Close',exact:true}).click();
     assert.equal(await decodedSource(poster),artwork(stages.at(-1).id));

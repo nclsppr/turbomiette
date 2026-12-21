@@ -113,12 +113,22 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 }
 #panel[data-kind=circuit] #panel-body { grid-column:1/-1; justify-self:center; height:100%; max-width:100%;
   aspect-ratio:8/5; overflow:auto; border-radius:12px; }
+#map-brief {
+  grid-column:1/-1; margin:0; padding:6px 10px; border-radius:10px;
+  background:#1d3266; font:600 clamp(.875rem,1.55vw,1.125rem)/1.2 Barlow,sans-serif;
+  text-align:center; text-wrap:pretty; overflow-wrap:anywhere;
+}
+#map-brief strong { color:var(--cyan); font-weight:800; margin-inline-end:.4em; }
+@media (max-height:530px) {
+  #map-brief { padding:4px 6px; font:italic 800 .8125rem/1.1 var(--display); }
+  #panel[data-kind=circuit][open]:has(#map-brief) { gap:5px; }
+}
 /* At large text sizes, let the title use the whole row. The arrows beside
    the map stay under the player's thumb as the circuit name changes. */
 @media (width > 450px) and (max-height:414px) {
   /* Resize the query container too when text grows in an open dialog. */
   #panel[data-kind=circuit][open] { padding-inline:calc(4px + .125rem); }
-  @container map (width < 19rem) {
+  @container map (width < 23rem) {
     #panel[data-kind=circuit] #panel-title { grid-column:1/-1; }
     #panel[data-kind=circuit] #panel-body { grid-column:1; }
     #panel[data-kind=circuit] #panel-actions { grid-area:2/2; }
@@ -127,6 +137,18 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
       & button:not(.map-step) { grid-column:1/-1; }
       &:has(.map-tour:not([hidden])) :is(.map-view,.map-tour) { grid-column:auto; }
       & button:not(.map-choose) { width:auto; }
+    }
+    /* With a tip below the map only two rows of controls fit. */
+    #panel[data-kind=circuit]:has(#map-brief) #panel-actions:has(.map-step) {
+      grid-template-columns:repeat(3,44px);
+      & button:not(.map-step) { grid-column:auto; }
+      /* Keep Previous and Next side by side in both views. */
+      & .map-step:has(+ .map-step) { grid-column:1; }
+      &:has(.map-choose) {
+        grid-template-columns:repeat(4,44px);
+        & .map-step:has(+ .map-step) { grid-column:3; }
+        & .map-choose { grid-column:1/4; }
+      }
     }
   }
 }

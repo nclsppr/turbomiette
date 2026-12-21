@@ -2168,6 +2168,14 @@ Seul le palmarès enregistré compte dans le garage. La pause garde les objectif
 
 Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) restaure six scores depuis la sauvegarde secondaire, passe de J2 à Invité puis à J2, vérifie les deux langues et le texte à 200 %, et contrôle que les étoiles disparaissent en coupe.
 
+## Garder ses repères sur les cartes Web
+
+En pause, la flèche du pilote laisse visibles le numéro de la porte, le chevron de direction et les panneaux de sol. Un trait relie la flèche à sa position réelle quand elle doit s’écarter. La carte de course garde son placement direct. Le [test des mini-cartes](../web/scripts/test-minimap.mjs) place le pilote sur les repères de chacun des neuf tracés et contrôle l’écart, le cap et l’ancrage. Le masque des panneaux utilise le fond de carte existant.
+
+Dans le garage, les affiches et plans agrandis du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) indiquent les étoiles du profil actif. Pour les [spéciales et la Coupe des flocons](../web/scripts/qualify-collection.mjs), le bandeau sous la carte donne le nombre de tours, la consigne et la mention « Terminé » pour les manches déjà réussies. Les flèches permettent de lire les trois consignes sans changer le départ. Lorsque le texte grandit sur un téléphone en paysage, les commandes se répartissent sur deux rangées à côté du plan.
+
+Ces éléments restent en dehors de la surface de zoom. Ils réutilisent les informations du garage sans nouvelle texture, sans modifier les portes, les tracés ni la simulation.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

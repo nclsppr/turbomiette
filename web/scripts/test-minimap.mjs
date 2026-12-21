@@ -218,6 +218,7 @@ function checkDirection(course,index) {
     }
   }
   visible.add(course+':'+index);
+  return center;
 }
 
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
@@ -225,6 +226,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   engine.start({...config,seed:42});
   const initial=engine.step(0), gates=course.gateGeometry;
   const seen=[];
+  const freeze=makeMinimap(surface(),engine.catalog,{pause:true});
   // Derive the projection from the first two distinct route coordinates.
   // Check the whole route, every actual gate and the player's live position.
   draw(initial,true);
@@ -384,7 +386,22 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.equal(canvas.labels,labels,'stable accessible label');
     assert.equal(bg.paints,paints,'cache while the same gate remains active');
     assert.ok(bg.chevron,course.id+' to '+state.nextGate);
-    checkDirection(course.id,player.gates);
+    const notch=checkDirection(course.id,player.gates);
+    // Place the car on each sign and chevron using the measured projection.
+    // The live marker stays put. Only the frozen arrow yields to the symbol.
+    if (seen.length<=legs.length) for (const [u,v] of [notch,...bg.signs]) {
+      const car={...player,x:start.x+(u-x)/k,y:start.y-(v-y)/k};
+      const parked={...state,racers:[car]};
+      draw(parked,true);
+      const {map:c}=freeze(parked,true);
+      const gap=Math.hypot(c.lastCenter[0]-u,c.lastCenter[1]-v);
+      assert.ok(gap>=30.5,course.id+' leg '+player.gates+' driver clearance '+gap);
+      near(c.lastRotation,-car.heading);
+      assert.deepEqual(c.driverStem,[canvas.lastCenter,c.lastCenter]);
+      assert.deepEqual(c.latest.notch,mask.notch);
+      assert.deepEqual(c.latest.discs.slice(gates.length-1),c.signs.map(([a,b])=>[a,b,14]));
+      assert.equal(c.stack.length,0);
+    }
     const originalMark=bg.chevron;
     for(const change of [{missedCheckpoint:true},{falling:true},{recovery:1},{eliminated:true}]) {
       draw({...state,racers:[{...player,...change},...state.racers.slice(1)]},true);
@@ -419,7 +436,6 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     const paints=bg.paints, labels=canvas.labels;
     // On a frozen map keep the replay's face outside the badge masks,
     // with a stem pointing to its gate or to the shared player position.
-    const freeze=makeMinimap(surface(),engine.catalog,{pause:true});
     const trialMap={...live,ghostEnabled:true}, activeGate=(live.nextGate||4)-1;
     for (const friendChallenge of [false,true]) {
       for (const [i,ghost] of [...course.checkpoints,course.finish,live.racers[0]].entries()) {

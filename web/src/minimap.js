@@ -361,13 +361,21 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
     const ghost=replay && state.phase==='racing' && state.ghost;
     let here=player.eliminated || (duel && player.finished) ? null : pinMarker(point(player),true,size,canvas.height);
     const occupied=pause ? gates.map(([x,y],i)=>[x,y,i===next?20:15]) : null;
-    const coversGate=here && occupied?.some(([x,y,r])=>Math.hypot(x-here[0],y-here[1])<r+16.5);
     if (pause || changed || cue!==cachedCue) {
       cachedTarget=next; cachedCue=cue;
       rivalArea=badgeArea;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
       drawGround(bg,circuit,point,scale,occupied);
+      // Ground signs are fixed for this layout. Cut them out of the stem
+      // and rival layer once, just like the gate numbers.
+      if (pause && layoutChanged) {
+        for (let i=gates.length;i<occupied.length;i++) {
+          const [x,y,r]=occupied[i];
+          badgeArea.moveTo(x+r,y);
+          badgeArea.arc(x,y,r,0,2*Math.PI);
+        }
+      }
       if (!free) {
         bg.beginPath();
         route.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});
@@ -385,9 +393,9 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
           if (guided) rivalArea=chevron(bg,leg,gates,next,badgeArea,occupied) ?? badgeArea;
         }
       }
-      // Draw the stem under the badges. Keep the real position unless
-      // the arrow covers a gate, then reserve its new spot for the peer.
-      if (coversGate) {
+      // Wait until both the surface signs and the current leg's chevron
+      // have reserved their spots alongside the gates on the frozen map.
+      if (here && occupied?.some(([x,y,r])=>Math.hypot(x-here[0],y-here[1])<r+16.5)) {
         bg.save();
         bg.clip(rivalArea,'evenodd');
         here=pauseMarker(bg,here,null,occupied,route,sprint,16.5);
