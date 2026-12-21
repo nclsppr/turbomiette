@@ -32,6 +32,19 @@ page.on('pageerror',error=>faults.push(error.message));
 page.on('response',response=>{if(response.status()>=400)responses.push([response.status(),new URL(response.url()).pathname]);});
 const url=new URL(site); url.searchParams.set('demo','1');
 if (process.env.BROWSER_QA_SOFTWARE) url.searchParams.set('quality','low');
+// Resource Timing omits in-flight downloads. Keep only public artwork paths,
+// never request parameters, and distinguish concurrent loads of the same file.
+const pending=new Map(), root=new URL('.',url).pathname;
+page.on('request',request=>{
+  const asset=new URL(request.url());
+  if(asset.origin!==url.origin || !asset.pathname.startsWith(root))return;
+  const path=asset.pathname.slice(root.length);
+  if(/^(?:models|studio|lighting|art)\/(?:[\w-]+\/)?[\w-]+\.(?:glb|jpe?g|png|webp)$/i.test(path))
+    pending.set(request,{path,started:performance.now()});
+});
+page.on('requestfinished',request=>pending.delete(request));
+page.on('requestfailed',request=>pending.delete(request));
+
 const prefix=engineName+'-'+track+(url.searchParams.get('renderer') ? '-'+url.searchParams.get('renderer') : '');
 const report = {url:url.href, browser:engineName, platform:process.platform, version:browser.version(),track,autopilot:true,viewport:page.viewportSize(),softwareRequested:!!process.env.BROWSER_QA_SOFTWARE};
 
@@ -194,7 +207,18 @@ try {
   assert.deepEqual(faults,[]); assert.deepEqual(responses,[]);
   report.pass=true; console.log(JSON.stringify(report));
 } finally {
-  if(!report.pass) {report.graphicsMessages=graphicsMessages;report.errors=faults;report.failedResponses=responses;report.status=await page.locator('body').innerText().catch(()=>null);await page.screenshot({path:join(directory,prefix+'-failure.png')}).catch(()=>{});}
+  if(!report.pass) {
+    report.graphicsMessages=graphicsMessages; report.errors=faults; report.failedResponses=responses;
+    const now=performance.now();
+    report.pendingAssetCount=pending.size;
+    report.pendingAssets=[...pending.values()].slice(0,12).map(({path,started})=>({path,elapsedMs:Math.round(now-started)}));
+    Object.assign(report,await page.locator('body').evaluate(body=>{
+      const progress=body.querySelector('#grid-intro:not([hidden]) #grid-progress');
+      return {status:body.innerText,loading:!!body.querySelector('#race[data-loading]'),
+        progress:progress ? {value:progress.value,max:progress.max} : null};
+    }).catch(()=>({status:null,loading:null,progress:null})));
+    await page.screenshot({path:join(directory,prefix+'-failure.png')}).catch(()=>{});
+  }
   await writeFile(join(directory,prefix+'.json'),JSON.stringify(report,null,2)+'\n');
   await browser.close();
 }

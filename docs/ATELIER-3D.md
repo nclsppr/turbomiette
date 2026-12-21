@@ -2212,6 +2212,14 @@ Choisir la carte place le focus sur **Reprendre** dans le garage. Il faut encore
 
 Le [parcours des profils](../web/scripts/qualify-grand-prix.mjs) vérifie la reprise de J2 depuis la copie de secours, la confidentialité entre profils, un score refusé par le moteur et la mise à jour de la carte sans perte du focus. Il couvre aussi le français et l’anglais avec du texte agrandi.
 
+## Avancement de la préparation du circuit Web
+
+Sous l’affiche de départ, une jauge indique les étapes terminées pendant le chargement. Le jeu compte le circuit, chaque bolide, le cockpit s’il est demandé, les deux groupes de marquages et l’assemblage de la scène. La longueur de la barre représente le nombre d’étapes traitées. Leur durée varie selon les fichiers et l’appareil. La jauge reste immobile pendant une attente et disparaît avant le compte à rebours. Elle n’ajoute ni texture ni travail à chaque image de course.
+
+Le [test de reprise](../web/scripts/qualify-resilience.mjs) retient le modèle de la chambre entre les manches. Il vérifie que les deux dernières étapes restent en attente, que la jauge ne masque pas le texte et qu’elle revient à zéro. En cas d’échec, le [test public](../web/scripts/qualify-browser.mjs) relève aussi les étapes terminées et le nombre de ressources graphiques encore en transfert. Il consigne les chemins sans paramètres et les durées des douze plus anciennes requêtes en cours.
+
+Lors du [premier essai Chrome de la PR nº 202](https://github.com/nclsppr/turbomiette/actions/runs/50852770443/job/156953865855), le délai a expiré sur l’affiche de la cuisine. La relance sur la même version et les trois tours en local avec les fichiers publics ont réussi. Ce premier rapport ne permet pas d’isoler la cause.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

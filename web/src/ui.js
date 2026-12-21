@@ -1038,9 +1038,15 @@ function showGrid(state) {
   if (round) lineup.unshift(byId('intro-class').textContent);
   byId('grid-status').textContent = [byId('intro-name').textContent,...lineup].join(', ');
 }
+function gridProgress(value,total) {
+  const bar=byId('grid-progress');
+  if (bar.max!==total) bar.max=total;
+  bar.value=value;
+}
 function clearGrid() {
   race.removeAttribute('data-loading');
   byId('grid-intro').hidden = true;
+  byId('grid-progress').value=0;
   byId('grid-status').textContent = '';
   byId('intro-art').replaceChildren();
   byId('intro-crew').replaceChildren();
@@ -1291,7 +1297,7 @@ byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
   try {
     const {initializeGame}=await import('./game.js');
-    engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid});
+    engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid,onProgress:gridProgress});
     catalog=engine.catalog;
     drawMinimap=makeMinimap(byId('minimap'),catalog);
     drawPauseMap=makePauseMap(catalog);
