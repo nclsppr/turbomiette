@@ -170,6 +170,28 @@
   color:var(--ink); background:var(--rim,#ffe352); border:2px solid var(--ink);
   font:italic 800 16px/1 var(--display);
 }
+.event-list .event-resume {
+  justify-self:start; text-wrap:pretty; padding:4px 8px; border-radius:6px;
+  background:#0a3879; color:white; border-left:5px solid var(--cyan);
+}
+.cup-itinerary > .completed::before {
+  content:'✓'; background:#a1efa8; font-family:system-ui;
+}
+.cup-itinerary > .upcoming::before { color:white; background:#0a3879; }
+.cup-itinerary > .upcoming img { border-color:var(--cyan); outline:2px solid #0a3879; }
+.cup-itinerary > .upcoming .cup-stop-name { text-decoration:underline 2px; text-underline-offset:2px; }
+@media (forced-colors:active) {
+  .event-list .event-resume { border:2px solid ButtonText; }
+  .cup-itinerary > .upcoming img { outline-color:Highlight; }
+}
+/* Leave room for the full Quick Duel row on short laptop screens. */
+@media (min-width:701px) and (min-height:521px) and (max-height:660px) {
+  [data-kind=modes] .event-list:has(.event-resume) {
+    gap:10px;
+    & button { padding:7px 12px; gap:10px; }
+    & button > svg { width:44px; height:44px; }
+  }
+}
 /* Folded plans open the corresponding round. Leave the centre pointer
    and the completion tick on the other side of each picture clear. */
 #garage .cup-plan { width:clamp(24px,6cqw,34px); height:auto; }

@@ -133,6 +133,41 @@ async function checkLargeText(gates) {
   await phone.locator('#panel').waitFor({state:'hidden'});
   await phone.close();
 }
+async function checkResumeMenu(available=false,english=false) {
+  const list=page.locator('#panel[open] .event-list');
+  const badges=list.locator('.event-resume');
+  const cups=list.locator('[data-mode=cups]');
+  const house=list.locator('[data-mode=houseCup]');
+  const driver=page.locator('#drivers [aria-pressed=true]');
+  const before=await driver.getAttribute('data-id');
+  await page.locator('#mode').click();
+  assert.equal(await list.locator('.cup-itinerary').count(),0);
+  assert.equal(await badges.count(),Number(available));
+  if (available) assert.equal(await cups.locator('.event-resume').textContent(),
+    english?'Resume event':'Reprendre une épreuve');
+  await cups.click();
+  assert.equal(await badges.count(),Number(available));
+  assert.equal(await list.locator('.completed').count(),Number(available));
+  assert.equal(await list.locator('.upcoming').count(),Number(available));
+  if (!available) {
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    return;
+  }
+  const badge=house.locator('.event-resume');
+  assert.match(await badge.textContent(),english ? /Resume · .+ · round 2/ : /Reprendre · .+ · manche 2/);
+  assert.equal(await house.locator('.completed').getAttribute('data-order'),'1');
+  const next=house.locator('.upcoming');
+  assert.equal(await next.getAttribute('data-order'),'2');
+  assert.ok((await badge.textContent()).includes(await next.locator('.cup-stop-name').textContent()));
+  assert.ok(await list.evaluate(row=>row.scrollWidth<=row.clientWidth+1));
+  await house.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await readMode(page),'houseCup');
+  assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible());
+  assert.equal(await driver.getAttribute('data-id'),before);
+  assert.ok(await page.locator('#race').isHidden());
+}
 async function checkGarageStars() {
   const tracks=page.locator('#tracks button');
   const totals=()=>tracks.evaluateAll(buttons=>buttons.map(b=>b.querySelectorAll('.gp-stars .earned').length));
@@ -207,6 +242,7 @@ async function checkGarageStars() {
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
   await chooseMode(page,'houseCup');
+  assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible());
   assert.equal(await tracks.locator('.gp-stars').count(),0);
   assert.equal(await kitchen.getAttribute('aria-description'),game.catalog.artworkDescriptions.breakfast);
   await kitchen.click();
@@ -249,6 +285,7 @@ try {
   await page.goto(url.href);
   await page.locator('#go:enabled').waitFor();
   await page.locator('#sound').uncheck();
+  await checkResumeMenu(); // J1 has no saved event.
   await click('Profils et options');
   await click('J2');
   assert.equal(await page.locator('.gp-courses button').count(),6);
@@ -261,6 +298,7 @@ try {
   assert.equal(await page.locator('.gp-drawer .resume-cup').count(),0);
   await page.locator('.gp-week button').last().click();
   assert.equal(await readMode(page),'timeTrial');
+  await checkResumeMenu(); // Guest must not see J2's progress.
   assert.equal(await page.locator('#difficulty').inputValue(),'espresso');
   assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),'rita');
   assert.equal(await page.locator('#tracks [aria-pressed=true]').getAttribute('data-id'),'garage-workshop');
@@ -279,6 +317,35 @@ try {
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
   await checkGarageStars();
+  await page.setViewportSize({width:360,height:800});
+  await checkResumeMenu(true); // Re-select the current mode from J2's backup.
+  // A save in another tab must update existing rows without moving focus.
+  await page.setViewportSize({width:820,height:590});
+  await page.click('#mode');
+  assert.ok(await page.locator('#panel-body').evaluate(b=>b.scrollHeight<=b.clientHeight+1));
+  await page.click('[data-mode=cups]');
+  const house=page.locator('[data-mode=houseCup]');
+  assert.ok(await house.evaluate(row=>row===document.activeElement));
+  const empty=JSON.parse(data[key+'.backup']);
+  empty.players[1].series={};
+  for (const [value,count] of [[JSON.stringify(empty),0],[data[key],1]]) {
+    await page.evaluate(([key,value])=>{
+      localStorage.setItem(key,value);
+      window.dispatchEvent(new StorageEvent('storage',{key,newValue:value}));
+    },[key,value]);
+    assert.ok(await house.evaluate(row=>row===document.activeElement));
+    assert.equal(await house.locator('.event-resume').count(),count);
+    assert.equal(await house.locator('.upcoming').count(),count);
+    assert.equal(await house.locator('.cup-stop-photo').count(),3);
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:360,height:800});
+  await page.click('#language');
+  await page.evaluate(()=>document.documentElement.style.fontSize='32px');
+  await checkResumeMenu(true,true);
+  await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await page.click('#language');
   await page.setViewportSize({width:720,height:450});
   // A failed restore must keep both the shared special and the current
   // driver. The saved House Cup starts Lola on the bedroom grid instead.
@@ -311,6 +378,7 @@ try {
   await setPrimary(JSON.stringify(changed));
   await click('Profils et options');
   await refused(/invalide ou incompatible/);
+  await checkResumeMenu(); // Swift rejected the otherwise readable score.
   await setPrimary(data[key]);
   await click('Profils et options');
   await resume.click();
@@ -338,7 +406,7 @@ try {
   for(const gates of [true,false])await checkLargeText(gates);
   await checkEarnedGoals();
   assert.deepEqual(errors,[]);
-  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
+  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, resume menu with storage updates, stale and invalid grids, special link, round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;

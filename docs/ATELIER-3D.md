@@ -2204,6 +2204,14 @@ Dans le square et la forêt, le châssis peut déjà être à plat alors que la 
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare le point de départ au maillage 3D à 60 et 120 Hz, en qualité normale et allégée, sur les deux circuits ainsi que dans **Seau express** et **Le grand détour**.
 
+## Retrouver sa prochaine manche dans le menu Web
+
+Dans **Modes de jeu**, une indication de reprise sur **Coupes** signale qu’une série est en cours pour le profil actif. Ouvre **Coupes** pour voir les trois itinéraires. Sur chaque coupe commencée, une coche remplace le numéro des manches courues. La prochaine vignette est encadrée et son titre souligné. Le nom du circuit et la manche figurent aussi dans le texte du bouton, lisible au lecteur d’écran. La reprise du championnat reste sur sa propre carte.
+
+Choisir la carte place le focus sur **Reprendre** dans le garage. Il faut encore valider ce bouton pour retrouver les pilotes sauvegardés et lancer la manche. L’autre départ reste disponible. Les repères suivent les sauvegardes des autres onglets et restent absents en démonstration et pour l’invité.
+
+Le [parcours des profils](../web/scripts/qualify-grand-prix.mjs) vérifie la reprise de J2 depuis la copie de secours, la confidentialité entre profils, un score refusé par le moteur et la mise à jour de la carte sans perte du focus. Il couvre aussi le français et l’anglais avec du texte agrandi.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
