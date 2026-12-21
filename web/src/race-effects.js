@@ -159,7 +159,8 @@ function humanMarker(scene,i,duel) {
   let rumbleAt = -1;
   return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
-    if(!state.paused || reduced)sparks(p,dt,!!(bits & 16),reduced);
+    const hideSparks=driverView || reduced;
+    if(!state.paused || hideSparks)sparks(p,dt,!!(bits & 16),hideSparks);
     ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated &&
       !p.rescueMark && !p.finished && (duel || !(p.recovery>0));
     ring.position.set(p.x/100,p.height+.025,-p.y/100);

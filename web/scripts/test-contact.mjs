@@ -1741,6 +1741,34 @@ for(const low of [false,true]) {
 }
 console.log('Live trails survive the light profile switch and long frames');
 
+// In the cockpit the local car is hidden, including its rear-axle
+// sparks. Changing views while paused must clear an existing burst.
+for(const light of [false,true]) {
+  const world=new Scene(), racer={...p,events:16};
+  const sample={...state,racers:[racer]}, step=raceEffects(world,sample,light);
+  const fan=world.getObjectByName('Drift sparks'), poses=fan.geometry.attributes.poseOrigin.data;
+  const frame=cockpit=>step(sample,{},1/120,640,cockpit,false,light);
+  frame(false);
+  assert(fan.visible);
+  const version=poses.version;
+  sample.paused=true;
+  racer.events=0;
+  frame(true);
+  assert(!fan.visible,'switching to cockpit clears paused sparks');
+  sample.paused=false;
+  for(let i=0;i<30;i++) {
+    racer.events=i===10 ? 16 : 0;
+    frame(true);
+    assert(!fan.visible);
+  }
+  frame(false);
+  assert(!fan.visible,'no stale burst on return');
+  assert.equal(poses.version,version,'no spark buffer updates in cockpit');
+  racer.events=16;
+  frame(false);
+  assert(fan.visible && poses.version>version,'the next drift still sparks in overhead view');
+}
+
 // The eight original opaque sparks now share a draw per player. Verify the
 // whole trajectory including the outer tips against the culling hull.
 {
