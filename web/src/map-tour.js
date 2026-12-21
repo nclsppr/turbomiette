@@ -1,5 +1,52 @@
 import {projectRoute,routeArrows} from './route-preview.js';
+import {surfaceSigns} from './route-surfaces.js';
 import {tr} from './i18n.js';
+
+// Freeze a leg only on request. Measure clearance on the 320 × 200
+// illustration, including the larger rim around the current target.
+function parkCar(length,pose,plan,arrows,signs,index) {
+  function room(x,y) {
+    let gap=Math.min(x,320-x,y,200-y)-6;
+    for (const [a,b] of arrows) gap=Math.min(gap,Math.hypot(x-a,y-b)-14);
+    for (const [a,b] of signs) gap=Math.min(gap,Math.hypot(x-a,y-b)-22);
+    for (const [i,[a,b]] of plan.pins.entries()) {
+      const dx=Math.abs(x-a), dy=Math.abs(y-b);
+      if (i===3) {
+        // Distance to the rounded flag, including the outline of the halo.
+        const corner=Math.hypot(Math.max(0,dx-16),Math.max(0,dy-12.5));
+        gap=Math.min(gap,corner-(i===index?9:4));
+      } else {
+        const radius=i===index ? 25 : i<index ? 18 : 22;
+        gap=Math.min(gap,Math.hypot(dx,dy)-radius);
+      }
+    }
+    return gap;
+  }
+
+  // Allow a 21-unit radius for both cars and the rear studs, plus
+  // one unit of air. Prefer the middle when several positions fit.
+  let distance=length/2, best=-Infinity;
+  for (let d=18;d<=length-18;d+=2) {
+    const {x,y}=pose(d);
+    const score=Math.min(22,room(x,y))-.025*Math.abs(d-length/2);
+    if (score>best) { best=score; distance=d; }
+  }
+  const {x,y,angle}=pose(distance);
+  const scaleAt=(u,v)=>Math.min(1,(room(u,v)-1)/21);
+  const scale=scaleAt(x,y);
+  if (scale>=.64) return {x,y,angle,distance,scale};
+
+  // Between close gates even the smallest legible car can cover a
+  // number. Look for a nearby spot and keep the real crossing visible.
+  for (let r=24;r<=52;r+=4) for (let i=0;i<24;i++) {
+    const dx=r*Math.cos(i*Math.PI/12), dy=r*Math.sin(i*Math.PI/12);
+    const size=scaleAt(x+dx,y+dy);
+    if (size>=.64 && room(x+dx/3,y+dy/3)>=1 && room(x+2*dx/3,y+2*dy/3)>=1) {
+      return {x:x+dx,y:y+dy,angle,distance,scale:size,anchor:[x,y]};
+    }
+  }
+  return {x,y,angle,distance,scale:.64};
+}
 
 // Use the same scale and actual crossing points as the printed map.
 // Each leg is measured in paper units, not in simulation time.
@@ -8,7 +55,7 @@ export function mapLegs(course,legs) {
   if (!plan || (!plan.sprint && (!Array.isArray(legs) || legs.length!==4))) return [];
   const sections=plan.sprint ? [course.sprintLeg] : legs;
   const arrows=routeArrows(plan);
-  const gap=(marks,x,y)=>Math.min(...marks.map(([a,b])=>Math.hypot(a-x,b-y)));
+  let signs;
   const result=[];
   for (const segment of sections) {
     if (!Array.isArray(segment) || segment.length<2 || !segment.every(p=>Number.isFinite(p?.x) && Number.isFinite(p?.y))) return [];
@@ -36,16 +83,17 @@ export function mapLegs(course,legs) {
       const [a,b]=sample(distance-5), [u,v]=sample(distance+5);
       return {x,y,angle:Math.atan2(v-b,u-a)};
     }
-    // Park near the middle in step mode, clear of the printed signs.
-    let park=length/2, best=-Infinity;
     const crumbs=[];
-    for (let d=26;d<length-26;d+=4) {
-      const [x,y]=sample(d), space=gap(arrows,x,y);
-      if ((d-26)%8===0 && space>11) crumbs.push([x,y]);
-      const score=Math.min(17,space-10,gap(plan.pins,x,y)-21)-.05*Math.abs(d-length/2);
-      if (score>best) { best=score; park=d; }
+    for (let d=26;d<length-26;d+=8) {
+      const [x,y]=sample(d);
+      if (arrows.every(([a,b])=>Math.hypot(a-x,b-y)>11)) crumbs.push([x,y]);
     }
-    result.push({length,pose,points,park,crumbs,target:plan.pins[result.length]});
+    const index=result.length;
+    function park() {
+      signs??=surfaceSigns(course,plan.project);
+      return parkCar(length,pose,plan,arrows,signs,index);
+    }
+    result.push({length,pose,points,crumbs,target:plan.pins[index],park});
   }
   return result;
 }
@@ -98,9 +146,8 @@ export function mapTour(panel,zoom,button,toy,calm) {
     toy.remove();
     guide.remove();
   }
-  function place() {
-    const {x,y,angle}=legs[index].pose(distance);
-    toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/toyHeight-50)+'%) rotate('+angle+'rad)'+(manual() && legs[index].length<85 ? ' scale(.64)' : '');
+  function place({x,y,angle,scale=1}=legs[index].pose(distance)) {
+    toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/toyHeight-50)+'%) rotate('+angle+'rad)'+(scale<1 ? ' scale('+scale+')' : '');
   }
   function advance() {
     if (++index===legs.length) {
@@ -119,10 +166,17 @@ export function mapTour(panel,zoom,button,toy,calm) {
     const passed=legs.slice(0,index).map(({target:[a,b]})=>
       '<g class="map-passed" transform="translate('+a+' '+b+')">'+
       '<circle r="18"/><path d="M-8 0L-3 6L9 -7"/></g>');
-    guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+passed.join('')+
+    const parked=manual() ? legs[index].park() : null;
+    let tether='';
+    if (parked?.anchor) {
+      const line='<path d="M'+parked.anchor+'L'+parked.x+' '+parked.y+'"/>';
+      tether='<g class="map-tether">'+line+line+'</g>';
+    }
+    guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+tether+passed.join('')+
       '<g class="map-rim">'+ring+'</g>'+ring;
     reading.textContent=target(index);
     if (!toy.isConnected) zoom.append(guide,toy);
+    if (parked) place(parked);
   }
   function animate(now) {
     if (!panel.open || !zoom.isConnected) return reset();
@@ -144,11 +198,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
       if (index===legs.length) reset();
       if (manual()) {
         if (index===legs.length-1) reset();
-        else {
-          advance();
-          distance=legs[index].park;
-          place();
-        }
+        else advance();
       } else {
         if (index<0) { advance(); place(); }
         frame=requestAnimationFrame(animate);

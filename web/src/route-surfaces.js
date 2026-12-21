@@ -35,9 +35,20 @@ const stickers={
     <path stroke="#286bc6" d="M-3-5H1M-1-2H3M2 1H6"/>`]
 };
 
+function stickerPoint(kind,x,y) {
+  const [dx,dy]=stickers[kind];
+  return [round(x+dx),round(y+dy)];
+}
+
+export function surfaceSigns(course,project) {
+  return mapSurfaces(course).filter(p=>Object.hasOwn(stickers,p.kind))
+    .map(p=>stickerPoint(p.kind,...project(p.center)));
+}
+
 function sticker(kind,x,y) {
   const [dx,dy,art]=stickers[kind];
-  return `<g transform="translate(${round(x+dx)} ${round(y+dy)})" stroke="${ink}" stroke-width="2">
+  const [u,v]=stickerPoint(kind,x,y);
+  return `<g transform="translate(${u} ${v})" stroke="${ink}" stroke-width="2">
     <path d="M0 0L${-dx} ${-dy}" stroke-width="5"/>
     <path d="M0 0L${-dx} ${-dy}" stroke="white" stroke-width="2"/>
     <circle r="19" cy="2"/><circle r="19" fill="white"/>

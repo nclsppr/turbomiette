@@ -121,6 +121,37 @@ async function checkMissingPoster(page,url,catalog) {
   await tour.click();
   assert.equal(await car.count(),0);
   await page.keyboard.press('Escape');
+
+  // The last kitchen leg is on the far left. A centred keyboard zoom
+  // would lose both drivers on a phone.
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:320,height:480});
+  await chooseMode(page,'championship');
+  await page.locator('#duel').setChecked(true);
+  await page.click('[data-course=breakfast]');
+  await page.click('#enlarge-circuit');
+  await toggle.click();
+  const zoom=page.locator('.map-zoom');
+  for (let i=0;i<4;i++) await tour.click();
+  await zoom.press('Enter');
+  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+  assert.ok(await car.evaluate(c=>{
+    const t=c.getBoundingClientRect(), b=document.getElementById('panel-body').getBoundingClientRect();
+    return t.left>=b.left && t.right<=b.right && t.top>=b.top && t.bottom<=b.bottom;
+  }),'Both cars stay in the enlarged map');
+  await zoom.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  const line=page.locator('.map-tether path:first-child');
+  assert.equal(await line.count(),0,'Changing tracks removes the previous marker');
+  await tour.click();
+  await tour.click();
+  assert.ok(await line.evaluate(path=>{
+    const point=path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const car=document.querySelector('.map-car').getBoundingClientRect();
+    return Math.hypot(point.x-car.left-car.width/2,point.y-car.top-car.height/2)<1;
+  }),'The bedroom marker points to the duo at gate 2');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize(viewport);
 }
 
 // Paint follows the saved profile. The outline and label follow the seat,

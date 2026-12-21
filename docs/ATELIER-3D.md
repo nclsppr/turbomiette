@@ -2184,6 +2184,14 @@ Les essais du [garage](../web/scripts/qualify-collection.mjs) passent les trois 
 
 En vue pilote, la gerbe d’étincelles du bolide masqué s’arrête même si le changement de caméra intervient en pause. Le [test des contacts](../web/scripts/test-contact.mjs) suit la version du tampon de positions sur 30 images à 120 Hz dans les deux profils de rendu. Il vérifie que la gerbe ne réapparaît en vue haute qu’au dérapage suivant. Cette vérification porte sur les données préparées par le jeu, sans mesure du temps GPU.
 
+## Portes lisibles dans l’aperçu pas à pas sur le Web
+
+Avec les mouvements réduits ou le mode calme, chaque appui place la miniature sur le tronçon en cours. Le calcul réserve la place des numéros, des coches, du halo de la cible, du damier, des flèches et des étiquettes de surface. Sur les six tronçons trop serrés de la cuisine, de la chambre et du garage, un trait bicolore relie le bolide au point du tracé dont il garde le cap. Ce calcul se fait au changement d’étape. La lecture animée suit toujours les points du moteur.
+
+Au clavier ou à la manette, le zoom prend pour centre le bolide visible ou le duo. Sans miniature, il garde le centre du plan. Un clic ou un appui tactile conserve le point visé.
+
+Le [test du plan](../web/scripts/test-minimap.mjs) vérifie les 37 arrêts des six circuits, des trois spéciales et du sprint. Le [parcours du menu](../web/scripts/qualify-mode-menu.mjs) contrôle le zoom à l’arrivée de la cuisine à 320 × 480, puis le raccord du trait au duo dans la chambre après le changement de carte.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
