@@ -386,6 +386,14 @@ def stalled_season_runner(test, log, report, incidents, failures, images):
 
 def select_simulator():
     runtime = os.environ["IOS_RUNTIME"]
+    # The device list is shared across Xcodes. A matching runtime alone
+    # does not tell us which SDK builds the app and the XCTest runner.
+    sdk = subprocess.check_output(
+        ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True, timeout=45
+    ).strip()
+    if sdk.split(".")[:2] != runtime.split("."):
+        raise SystemExit(f"SDK simulateur {sdk} incompatible avec le parcours iOS {runtime}")
+    print(f"::notice::SDK simulateur {sdk} pour le parcours iOS {runtime}")
     key = "com.apple.CoreSimulator.SimRuntime.iOS-" + runtime.replace(".", "-")
     devices = json.loads(subprocess.check_output(
         [*SIMCTL, "list", "devices", "available", "-j"], timeout=45

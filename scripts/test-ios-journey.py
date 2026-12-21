@@ -524,7 +524,7 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
             env.write_text("EXISTING=1\n")
             with self.subTest(runtime=runtime, phones=phones), \
                  patch.dict(os.environ, IOS_RUNTIME=runtime, GITHUB_ENV=str(env)), \
-                 patch("subprocess.check_output", return_value=json.dumps({"devices": inventory})) as run:
+                 patch("subprocess.check_output", side_effect=[runtime + "\n", json.dumps({"devices": inventory})]) as run:
                 if expected is None:
                     with self.assertRaisesRegex(SystemExit, "indisponible"):
                         check["select_simulator"]()
@@ -534,7 +534,18 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
                     self.assertEqual(env.read_text().splitlines(), [
                         "EXISTING=1", "IOS_UDID=" + expected["udid"], "IOS_DEVICE_TYPE=" + MODEL,
                         "IOS_WAS_COLD=" + str(expected == cold)])
-                run.assert_called_once_with(["xcrun", "simctl", "list", "devices", "available", "-j"], timeout=45)
+                self.assertEqual(run.call_args_list, [
+                    call(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True, timeout=45),
+                    call(["xcrun", "simctl", "list", "devices", "available", "-j"], timeout=45)])
+
+    def test_wrong_sdk_stops_before_selecting_a_phone(self):
+        for runtime, sdk in [("27.0", "27.2"), ("27.2", "27.0"), ("27.2", "27.20"), ("27.0", "")]:
+            with self.subTest(runtime=runtime, sdk=sdk), patch.dict(os.environ, IOS_RUNTIME=runtime), \
+                 patch("subprocess.check_output", return_value=sdk) as run:
+                with self.assertRaisesRegex(SystemExit, "SDK simulateur"):
+                    check["select_simulator"]()
+                run.assert_called_once_with(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"],
+                                            text=True, timeout=45)
 
     def test_capture_failures_keep_private_details_out_of_the_boot_report(self):
         for error, status in ((OSError("private"), "io-error"),

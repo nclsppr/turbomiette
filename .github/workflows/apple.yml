@@ -164,7 +164,7 @@ jobs:
               label: Coupe des flocons
               test: testSeasonFinishesOnThreeSpecialLayouts
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.runtime }}.app/Contents/Developer
       IOS_RUNTIME: ${{ matrix.runtime }}
       TEST_NAME: ${{ matrix.journey.test }}
     steps:
