@@ -6,7 +6,6 @@ import AVFoundation
 import TurboMietteCore
 #if DEBUG && os(iOS) && targetEnvironment(simulator)
 import CoreFoundation
-import Darwin
 #endif
 
 @MainActor
@@ -303,28 +302,35 @@ final class GameSession: ObservableObject {
     private var firstFrameRound = 0
     private static let cupProbe = ProcessInfo.processInfo.environment["TM_CUP_PROBE"].flatMap { UUID(uuidString: $0) }
     private var displayedRound = 0
-    private var cupStartToken: Int32?
+    private static weak var openingCup: GameSession?
+    private static let cupObserver = NSObject()
+    private var cupStartTopic: String?
 
     // A slow XCUIApplication.launch() can outlive the opening race. Hold
     // only this demo's first HUD while XCTest inspects it, never the UI
     // thread. Subscribe before signalling the frame to avoid a lost reply.
-    private func holdCupStart(_ topic: String) -> Bool {
-        var token: Int32 = 0
-        let status = notify_register_dispatch(topic, &token, .main) { [weak self] received in
-            MainActor.assumeIsolated {
-                guard let self, self.cupStartToken == received else { return }
-                self.releaseCupStart()
+    private func holdCupStart(_ topic: String) {
+        Self.openingCup = self
+        cupStartTopic = topic
+        let observer = Unmanaged.passUnretained(Self.cupObserver).toOpaque()
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, {
+            _, _, name, _, _ in
+            guard let name else { return }
+            let topic = name.rawValue as String
+            DispatchQueue.main.async {
+                guard let session = GameSession.openingCup, session.cupStartTopic == topic else { return }
+                session.releaseCupStart()
             }
-        }
-        guard status == 0 else { return false }
-        cupStartToken = token
-        return true
+        }, topic as CFString, nil, .deliverImmediately)
     }
 
     private func releaseCupStart() {
-        guard let token = cupStartToken else { return }
-        cupStartToken = nil
-        notify_cancel(token)
+        guard let topic = cupStartTopic else { return }
+        cupStartTopic = nil
+        Self.openingCup = nil
+        let observer = Unmanaged.passUnretained(Self.cupObserver).toOpaque()
+        CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer,
+                                           CFNotificationName(rawValue: topic as CFString), nil)
     }
 
     // The engine finishes before the scene and SwiftUI have updated. Observe
@@ -345,7 +351,7 @@ final class GameSession: ObservableObject {
     func tick(dt rawDT: Double) {
         guard !isStopped else { return }
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        guard cupStartToken == nil else { return }
+        guard cupStartTopic == nil else { return }
         #endif
         let dt = rawDT.isFinite ? min(0.25, max(0, rawDT)) : 0
         guard sceneActive else { return }
@@ -483,10 +489,7 @@ final class GameSession: ObservableObject {
                 let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(firstFrameRound).frame"
                 if firstFrameRound == 1, engine.mode == .promenadeCup,
                    ProcessInfo.processInfo.environment["TM_CUP_HOLD"] == "1" {
-                    guard holdCupStart(topic + ".drive") else {
-                        assertionFailure("Unable to register cup start notification")
-                        return
-                    }
+                    holdCupStart(topic + ".drive")
                 }
                 let name = CFNotificationName(rawValue: topic as CFString)
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)

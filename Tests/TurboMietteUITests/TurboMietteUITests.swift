@@ -7,7 +7,7 @@ import Metal
 #if os(iOS)
 import UIKit
 #if DEBUG && targetEnvironment(simulator)
-import Darwin
+import CoreFoundation
 #endif
 #endif
 
@@ -236,7 +236,8 @@ final class TurboMietteUITests: XCTestCase {
             // Check the actual title, cup counter and second seat above
             // before letting the first demonstration leave the grid.
             if index == 0, let topic = probe.startTopic {
-                XCTAssertEqual(notify_post(topic), 0, "Could not release the opening grid")
+                let name = CFNotificationName(rawValue: topic as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
                 print("TM_CUP round=1 step=release")
             }
             probe.waitForPodium(index, budget: &remaining)
