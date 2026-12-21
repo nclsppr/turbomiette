@@ -4,7 +4,7 @@ import {tr} from './i18n.js';
 
 // Freeze a leg only on request. Measure clearance on the 320 × 200
 // illustration, including the larger rim around the current target.
-function parkCar(length,pose,plan,arrows,signs,index) {
+function parkCar(length,pose,plan,arrows,signs,index,distance) {
   function room(x,y) {
     let gap=Math.min(x,320-x,y,200-y)-6;
     for (const [a,b] of arrows) gap=Math.min(gap,Math.hypot(x-a,y-b)-14);
@@ -15,7 +15,11 @@ function parkCar(length,pose,plan,arrows,signs,index) {
         // Distance to the rounded flag, including the outline of the halo.
         const corner=Math.hypot(Math.max(0,dx-16),Math.max(0,dy-12.5));
         gap=Math.min(gap,corner-(i===index?9:4));
+      } else if (plan.sprint && i===1) {
+        gap=Math.min(gap,Math.hypot(Math.max(0,dx-19),Math.max(0,dy-21)));
       } else {
+        // On the sprint, the finish flag sits above the first gate.
+        if (plan.sprint) gap=Math.min(gap,Math.hypot(Math.max(0,dx-18),Math.max(0,Math.abs(y-b+35)-16)));
         const radius=i===index ? 25 : i<index ? 18 : 22;
         gap=Math.min(gap,Math.hypot(dx,dy)-radius);
       }
@@ -23,29 +27,39 @@ function parkCar(length,pose,plan,arrows,signs,index) {
     return gap;
   }
 
-  // Allow a 21-unit radius for both cars and the rear studs, plus
-  // one unit of air. Prefer the middle when several positions fit.
-  let distance=length/2, best=-Infinity;
-  for (let d=18;d<=length-18;d+=2) {
-    const {x,y}=pose(d);
-    const score=Math.min(22,room(x,y))-.025*Math.abs(d-length/2);
-    if (score>best) { best=score; distance=d; }
+  // In step mode prefer a clear spot near the middle. A paused tour
+  // must keep the exact distance, even at the centre of a gate.
+  if (distance==null) {
+    distance=length/2;
+    let best=-Infinity;
+    for (let d=18;d<=length-18;d+=2) {
+      const {x,y}=pose(d);
+      const score=Math.min(22,room(x,y))-.025*Math.abs(d-length/2);
+      if (score>best) { best=score; distance=d; }
+    }
   }
   const {x,y,angle}=pose(distance);
   const scaleAt=(u,v)=>Math.min(1,(room(u,v)-1)/21);
   const scale=scaleAt(x,y);
   if (scale>=.64) return {x,y,angle,distance,scale};
 
-  // Between close gates even the smallest legible car can cover a
-  // number. Look for a nearby spot and keep the real crossing visible.
+  // Call out the position from a nearby free spot. Walk back from
+  // the car and end the four-unit line just outside the printed sign.
+  let nearest;
   for (let r=24;r<=52;r+=4) for (let i=0;i<24;i++) {
-    const dx=r*Math.cos(i*Math.PI/12), dy=r*Math.sin(i*Math.PI/12);
-    const size=scaleAt(x+dx,y+dy);
-    if (size>=.64 && room(x+dx/3,y+dy/3)>=1 && room(x+2*dx/3,y+2*dy/3)>=1) {
-      return {x:x+dx,y:y+dy,angle,distance,scale:size,anchor:[x,y]};
+    const dx=Math.cos(i*Math.PI/12), dy=Math.sin(i*Math.PI/12);
+    const u=x+r*dx, v=y+r*dy, size=scaleAt(u,v);
+    if (size<.64) continue;
+    let trim=r;
+    while (trim>0 && room(x+(trim-1)*dx,y+(trim-1)*dy)>=2) trim--;
+    // Favour a line that reaches the actual stop. When a badge covers
+    // it, use the nearest edge, breaking ties in favour of a short line.
+    if (!nearest || trim<nearest.trim) {
+      nearest={trim,x:u,y:v,angle,distance,scale:size,anchor:[x+trim*dx,y+trim*dy]};
+      if (!trim) return nearest;
     }
   }
-  return {x,y,angle,distance,scale:.64};
+  return nearest ?? {x,y,angle,distance,scale:.64};
 }
 
 // Use the same scale and actual crossing points as the printed map.
@@ -89,9 +103,9 @@ export function mapLegs(course,legs) {
       if (arrows.every(([a,b])=>Math.hypot(a-x,b-y)>11)) crumbs.push([x,y]);
     }
     const index=result.length;
-    function park() {
+    function park(distance) {
       signs??=surfaceSigns(course,plan.project);
-      return parkCar(length,pose,plan,arrows,signs,index);
+      return parkCar(length,pose,plan,arrows,signs,index,distance);
     }
     result.push({length,pose,points,crumbs,target:plan.pins[index],park});
   }
@@ -149,6 +163,20 @@ export function mapTour(panel,zoom,button,toy,calm) {
   function place({x,y,angle,scale=1}=legs[index].pose(distance)) {
     toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/toyHeight-50)+'%) rotate('+angle+'rad)'+(scale<1 ? ' scale('+scale+')' : '');
   }
+  function park(at) {
+    const parked=legs[index].park(at);
+    if (parked.anchor) {
+      const line='<path d="M'+parked.anchor+'L'+parked.x+' '+parked.y+'"/>';
+      guide.insertAdjacentHTML('afterbegin','<g class="map-tether">'+line+line+'</g>');
+    }
+    place(parked);
+  }
+  function pause() {
+    if (frame==null) return;
+    stop();
+    park(distance);
+    label();
+  }
   function advance() {
     if (++index===legs.length) {
       stop();
@@ -166,17 +194,11 @@ export function mapTour(panel,zoom,button,toy,calm) {
     const passed=legs.slice(0,index).map(({target:[a,b]})=>
       '<g class="map-passed" transform="translate('+a+' '+b+')">'+
       '<circle r="18"/><path d="M-8 0L-3 6L9 -7"/></g>');
-    const parked=manual() ? legs[index].park() : null;
-    let tether='';
-    if (parked?.anchor) {
-      const line='<path d="M'+parked.anchor+'L'+parked.x+' '+parked.y+'"/>';
-      tether='<g class="map-tether">'+line+line+'</g>';
-    }
-    guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+tether+passed.join('')+
+    guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+passed.join('')+
       '<g class="map-rim">'+ring+'</g>'+ring;
     reading.textContent=target(index);
     if (!toy.isConnected) zoom.append(guide,toy);
-    if (parked) place(parked);
+    if (manual()) park();
   }
   function animate(now) {
     if (!panel.open || !zoom.isConnected) return reset();
@@ -191,27 +213,22 @@ export function mapTour(panel,zoom,button,toy,calm) {
     frame=requestAnimationFrame(animate);
   }
   button.onclick=()=>{
-    if (frame!=null) {
-      stop();
+    if (frame!=null) return pause();
+    zoom.setAttribute('aria-pressed','false');
+    if (index===legs.length) reset();
+    if (manual()) {
+      if (index===legs.length-1) reset();
+      else advance();
     } else {
-      zoom.setAttribute('aria-pressed','false');
-      if (index===legs.length) reset();
-      if (manual()) {
-        if (index===legs.length-1) reset();
-        else advance();
-      } else {
-        if (index<0) { advance(); place(); }
-        frame=requestAnimationFrame(animate);
-      }
+      if (index<0) advance();
+      guide.querySelector('.map-tether')?.remove();
+      place();
+      frame=requestAnimationFrame(animate);
     }
     label();
   };
-  zoom.addEventListener('click',()=>{
-    if (frame!=null) {
-      stop();
-      label();
-    }
-  });
+  // Park before the zoom button measures the car for keyboard centring.
+  zoom.addEventListener('click',pause,{capture:true});
   function changeMotion() {
     reset();
     if (legs.length) label();

@@ -298,6 +298,27 @@ try {
         await tour.press('Enter');
         assert.equal(await zoom.getAttribute('aria-pressed'),'false');
         assert.equal(await tour.getAttribute('title'),'Pause');
+      } else {
+        const state=await tour.evaluate((button,byZoom)=>{
+          // Stop before the first animation frame, right on the start.
+          const zoom=document.querySelector('.map-zoom');
+          button.click();
+          const car=zoom.querySelector('.map-car');
+          const start=car.style.transform;
+          (byZoom ? zoom : button).click();
+          const parked=car.style.transform;
+          const tether=zoom.querySelector('.map-tether');
+          const paused=button.title;
+          if (!byZoom) zoom.click();
+          const stable=zoom.getAttribute('aria-pressed')==='true' && parked===car.style.transform;
+          button.click();
+          return {
+            parked:parked!==start && !!tether,paused,stable,
+            resumed:car.style.transform===start && !zoom.querySelector('.map-tether') &&
+              zoom.getAttribute('aria-pressed')==='false'
+          };
+        },i%2===1);
+        assert.deepEqual(state,{parked:true,paused:'Reprendre',stable:true,resumed:true},id);
       }
       assert.equal(await selected.getAttribute('data-course'),ids[start]);
       await page.keyboard.press('ArrowRight');
