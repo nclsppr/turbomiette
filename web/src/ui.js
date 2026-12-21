@@ -100,7 +100,7 @@ function showPanel(kind, title, content, actions) {
   modalKind = kind; byId('panel-title').replaceChildren(title);
   byId('map-brief')?.remove();
   byId('panel-body').replaceChildren(...content);
-  const descriptions=['pause-goal-hint','pause-guidance','duel-gap'].filter(id=>byId(id));
+  const descriptions=['pause-load-title','pause-goal-hint','pause-guidance','duel-gap'].filter(id=>byId(id));
   if (descriptions.length) panel.setAttribute('aria-describedby',descriptions.join(' '));
   else panel.removeAttribute('aria-describedby');
   byId('panel-actions').replaceChildren(...actions.map(([label, fn], i) => makeButton(label, fn, i ? 'outline' : 'primary')));
@@ -988,7 +988,7 @@ function showPause() {
       if (seats.waiting >= 0) showPause(); else resume();
     }]);
   } else if (cancelStart) {
-    content.push(paragraph(tr('Préparation du circuit…')));
+    content.push(pauseLoad());
     actions.push(['Reprendre',resume]);
   } else {
     actions.push(['Reprendre',resume]);
@@ -1043,10 +1043,39 @@ function showGrid(state) {
   if (round) lineup.unshift(byId('intro-class').textContent);
   byId('grid-status').textContent = [byId('intro-name').textContent,...lineup].join(', ');
 }
+// A modal dialog makes the grid behind it inert. Keep the original
+// gauge in place for resume and expose the same steps inside Pause.
+function pauseLoad() {
+  const row=document.createElement('div');
+  row.id='pause-load';
+  const title=document.createElement('strong');
+  title.id='pause-load-title';
+  const count=document.createElement('span');
+  count.setAttribute('aria-hidden','true');
+  const gauge=byId('grid-progress').cloneNode();
+  gauge.id='pause-load-progress';
+  row.append(title,count,gauge);
+  syncPauseLoad(row);
+  return row;
+}
+function syncPauseLoad(row) {
+  const [title,count,gauge]=row.children;
+  const waiting=byId('grid-intro').hidden;
+  const name=waiting ? tr('Préparation du circuit…') : byId('intro-name').textContent;
+  if (title.textContent!==name) title.textContent=name;
+  gauge.hidden=waiting;
+  if (waiting) return;
+  const {value,max}=byId('grid-progress');
+  gauge.max=max;
+  gauge.value=value;
+  count.textContent=value+' / '+max;
+}
 function gridProgress(value,total) {
   const bar=byId('grid-progress');
   if (bar.max!==total) bar.max=total;
   bar.value=value;
+  const row=panel.open && byId('pause-load');
+  if (row) syncPauseLoad(row);
 }
 function clearGrid() {
   race.removeAttribute('data-loading');

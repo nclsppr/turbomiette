@@ -1208,7 +1208,7 @@ dialog.workshop { container:workshop / inline-size; }
 }
 
 /* Keep the HUD's measured space while the shared camera is being fitted.
-   A pause requested here will be honoured at the start of the countdown. */
+   Pause can interrupt preparation before the countdown. */
 #grid-status,.crew-side,#track-duel { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #race[data-loading] {
   background:radial-gradient(ellipse at 72% 43%,#163dac 0%,#0a1e68 42%,#050e30 85%);
@@ -1259,16 +1259,37 @@ dialog.workshop { container:workshop / inline-size; }
   position:absolute; bottom:calc(max(2.5vh,env(safe-area-inset-bottom)) - 15vh);
   left:50%; transform:translateX(-50%) skewX(-12deg);
   width:clamp(148px,36vw,390px); height:clamp(7px,1.25vh,14px);
+}
+#race[data-loading]:has(~ #panel[open][data-kind=pause]) :is(#grid-progress,#signal) { visibility:hidden; }
+#pause-load {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:10px; background:#122960; color:white; padding:12px 14px; border-radius:12px;
+}
+#pause-load-title { grid-column:1/-1; text-wrap:balance; overflow-wrap:anywhere; }
+#pause-load span { grid-area:2/2; color:var(--yellow); font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#pause-load-progress { grid-area:2/1; width:100%; min-width:0; height:10px; }
+#panel:has(#pause-load) { font-size:1rem; max-width:calc(100vw - 24px); }
+#panel:has(#pause-load) button { min-height:44px; font-size:1rem; }
+#panel:has(#pause-load) .primary { font-size:max(25px,1rem); }
+@media (max-height:540px) {
+  #panel:has(#pause-load) { max-height:95svh; width:min(560px,calc(100vw - 24px)); padding:10px; }
+  #panel:has(#pause-load) #panel-title { margin-bottom:6px; }
+  #panel:has(#pause-load) #panel-actions {
+    grid-template-columns:repeat(auto-fit,minmax(min(6.5rem,100%),1fr)); margin-top:10px;
+  }
+  #panel:has(#pause-load) button { padding:4px; text-wrap:balance; overflow-wrap:anywhere; }
+}
+#grid-progress,#pause-load-progress {
   accent-color:var(--yellow); border:0; border-radius:3px; overflow:hidden;
 }
 @media (forced-colors:none) {
-  #grid-progress {
+  #grid-progress,#pause-load-progress {
     appearance:none; background:#365293;
     --stripes:repeating-linear-gradient(90deg,var(--yellow) 0 12px,#ffe785 12px 16px);
   }
-  #grid-progress::-webkit-progress-bar { background:#365293; }
-  #grid-progress::-webkit-progress-value { background:var(--stripes); }
-  #grid-progress::-moz-progress-bar { background:var(--stripes); }
+  #grid-progress::-webkit-progress-bar,#pause-load-progress::-webkit-progress-bar { background:#365293; }
+  #grid-progress::-webkit-progress-value,#pause-load-progress::-webkit-progress-value { background:var(--stripes); }
+  #grid-progress::-moz-progress-bar,#pause-load-progress::-moz-progress-bar { background:var(--stripes); }
 }
 #race[data-loading] #signal {
   top:auto; bottom:calc(max(2.5vh,env(safe-area-inset-bottom)) + clamp(12px,3.5vh,24px)); color:#d1ddff;

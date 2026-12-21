@@ -2232,6 +2232,12 @@ La roue arrière peut déjà quitter la flaque alors qu’une goutte repart vers
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les centres des gouttes au maillage décodé de la cuisine à 60 et 120 Hz, en rendu normal et allégé. Lors de la comparaison locale avec Lola et la graine 42, 149 des 1 739 positions échantillonnées se trouvaient sous la surface avant correction. Aucune ne la traverse après correction. Le test suit aussi la forme et l’orientation d’une goutte qui remonte vers la pulpe alors que l’autre roue roule sur la table.
 
+## Suivre la préparation dans le menu Pause du Web
+
+En ouvrant **Pause** pendant le chargement, le joueur retrouve le nom du circuit, la jauge et le nombre d’étapes terminées. Le dialogue modal rend l’affiche derrière lui inaccessible. Sa propre barre de progression reprend les étapes du chargement réel. Le compteur visuel reste silencieux pour que le lecteur d’écran ne lise pas deux fois la même valeur. À la fin du chargement, le menu de course remplace la jauge et garde le choix de retour au garage.
+
+Le [parcours de résilience](../web/scripts/qualify-resilience.mjs) retient séparément le modèle de Lola et celui de la cuisine. Il libère Lola pendant la pause et vérifie l’avancement et le maintien du focus. À 200 % de taille de texte, les deux actions restent accessibles en 560 × 320 et se placent l’une sous l’autre en 320 × 480.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
