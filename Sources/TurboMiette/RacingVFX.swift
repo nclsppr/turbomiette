@@ -317,8 +317,8 @@ final class RacingVFX {
         guard bedroom || (kind == .wood && hasWoodDeck(track)) else { return wheel.y }
         let rug = bedroom ? StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z) : 0
         let deck = kind == .wood ? woodDeck(wheel, track: track) : 0
-        // At the top of either ramp the chassis may already be level.
-        if bedroom && deck > 0 { return deck + launchHeight }
+        // The chassis levels out before the rear tires on ramps, the plank and the root.
+        if deck > 0 { return deck + launchHeight }
         if bedroom && kind == .cloth {
             let units = HouseholdScale.coreUnitsPerWorldUnit
             let point = TMVector(x: Double(wheel.x), y: -Double(wheel.z)) * units

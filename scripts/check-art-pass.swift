@@ -561,7 +561,10 @@ import simd
             ([14.18, 0.161, -14.4], .sand, "sandbox-square", 0.026),
             ([14.18, 0.161, -14.4], .earth, "sandbox-square", 0.161),
             ([10.72, 0.026, -15.92], .wood, "sandbox-square", 0.206),
-            ([15.52, 0.026, -17.44], .wood, "forest-picnic", 0.166)
+            ([15.52, 0.026, -17.44], .wood, "forest-picnic", 0.166),
+            // A level chassis at the crest must not lift the chip off the slope.
+            ([12.54, 0.386, -15.92], .wood, "sandbox-square", 0.371),
+            ([16.576, 0.306, -17.44], .wood, "forest-picnic", 0.278)
         ]
         for (point, surface, trackID, expected) in tireCases {
             guard let course = BreakfastTrack.allCircuits.first(where: { $0.id == trackID }) else {
@@ -626,6 +629,9 @@ import simd
             guard let course = SeasonChampionship.current.stages.first(where: { $0.id == id })?.track else {
                 throw Failure(description: "\(context) unknown stage \(id)")
             }
+            let raised = wheel + SIMD3<Float>(0, 0.02, 0)
+            let launch = RacingVFX.tireHeight(raised, on: .wood, track: course)
+            try require(abs(launch - wheel.y) < 0.00001, "\(context) floating wood chip on \(id)")
             let uphill = RacingVFX.woodClimb(from: wheel, velocity: [0.5, 0.05, 0], life: 0.23, track: course)
             let downhill = RacingVFX.woodClimb(from: wheel, velocity: [-0.5, 0.05, 0], life: 0.23, track: course)
             try require(abs(uphill - slope * 0.5) < 0.00001 && downhill == 0,

@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, call, patch
+from unittest.mock import ANY, Mock, call, patch
 
 CHECK_PATH = Path(__file__).resolve().with_name("check-ios-journey.py")
 check = runpy.run_path(str(CHECK_PATH))
@@ -236,9 +236,9 @@ class JourneyTests(unittest.TestCase):
                 (directory / "scene.png").write_text(str(len(self.attempts)))
         return subprocess.CompletedProcess(args, 0)
 
-    def play(self, runtime="27.2"):
-        env = {"IOS_RUNTIME": runtime, "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": "True",
-               "TEST_NAME": self.test, "GITHUB_SHA": "fixture", "GITHUB_ACTIONS": "false"}
+    def play(self, runtime="27.2", *, ci=False, cold=True):
+        env = {"IOS_RUNTIME": runtime, "IOS_UDID": UDID, "IOS_DEVICE_TYPE": MODEL, "IOS_WAS_COLD": str(cold),
+               "TEST_NAME": self.test, "GITHUB_SHA": "fixture", "GITHUB_ACTIONS": "true" if ci else "false"}
         # Isolate both the user and system diagnostic roots. An unrelated
         # report on a shared Mac must not enter a synthetic time window.
         paths = Mock(return_value=Path("system-reports"))
@@ -288,8 +288,8 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(waits, [1620, 190])
         self.assertEqual(self.commands, [("shutdown", 220), ("create", 210), ("bootstatus", 200),
                                          ("shutdown", 25), ("delete", 25)])
-        self.assertEqual(first.call_args_list, [call(UDID, Path(".build"), retry=False),
-                                                call(FRESH, Path(".build/replay"), retry=True)])
+        self.assertEqual(first.call_args_list, [call(UDID, Path(".build"), retry=False, receipt=ANY),
+                                                call(FRESH, Path(".build/replay"), retry=True, receipt=None)])
         self.assertEqual((proof / "initial/progress.txt").read_text(), "initial\n")
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true", IOS_RUNTIME="27.0", IOS_UDID=UDID,
@@ -314,7 +314,9 @@ class JourneyTests(unittest.TestCase):
 
     def test_ci_only_explicit_complete_verdicts_are_accepted(self):
         for status, marker, retry in [(0, b"", False), (1, b"passed", False), (-9, b"replay", False),
-                                      (0, b"replay", True), (0, b"unexpected", False)]:
+                                      (0, b"replay", True), (0, b"unexpected", False),
+                                      (0, b"released:", False), (0, b"released:replay", False),
+                                      (0, b"released:passed", True), (1, b"released:passed", False)]:
             def spawn(command, **kwargs):
                 os.write(int(command[-1]), marker)
                 return Mock(wait=Mock(return_value=status))
@@ -345,7 +347,7 @@ class JourneyTests(unittest.TestCase):
         with patch.dict(check["main"].__globals__, {"journey": Mock(return_value=True)}) as functions, \
              patch("subprocess.Popen") as spawn:
             check["main"]()
-            functions["journey"].assert_called_once_with(UDID, Path(".build"), retry=False)
+            functions["journey"].assert_called_once_with(UDID, Path(".build"), retry=False, receipt=None)
             spawn.assert_not_called()
 
     def test_ci_worker_receives_its_device_and_private_result_descriptor(self):
@@ -355,7 +357,7 @@ class JourneyTests(unittest.TestCase):
 from pathlib import Path
 worker = runpy.run_path({str(CHECK_PATH)!r})["worker"]
 
-def fake(udid, build, retry):
+def fake(udid, build, retry, receipt=None):
     assert os.getpgrp() == os.getpid()
     assert udid == ("{FRESH}" if retry else "{UDID}")
     assert build == Path(".build/replay" if retry else ".build")
@@ -385,6 +387,74 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
              self.assertRaises(subprocess.TimeoutExpired):
             check["main"]()
         self.assertEqual(self.commands, [["shutdown", UDID], ["shutdown", FRESH], ["delete", FRESH]])
+
+    def play_prepared_ci(self, *, status=0, cold=True):
+        self.make_plan()
+
+        def spawn(command, *, env, **kwargs):
+            def wait(timeout):
+                with patch.dict(os.environ, env):
+                    try:
+                        check["worker"](command[-2] == "--replay", int(command[-1]))
+                    except SystemExit:
+                        return 1
+                return 0
+            return Mock(wait=wait)
+
+        self.statuses = [status]
+        with patch.dict(os.environ, IOS_PREBUILT_UDID=UDID), patch("subprocess.Popen", side_effect=spawn):
+            self.play("27.0", ci=True, cold=cold)
+
+    def test_ci_cold_success_reads_system_then_releases_before_all_exports(self):
+        tool = self.tool
+
+        def unavailable_log(args, **kwargs):
+            result = tool(args, **kwargs)
+            if args[2] == "spawn":
+                raise subprocess.TimeoutExpired(UDID, 40)
+            return result
+
+        self.tool = unavailable_log
+        self.play_prepared_ci()
+        self.assertEqual([a[2] for a in self.commands], ["spawn", "shutdown", "get", "export", "export"])
+        self.assertEqual(self.commands[1][3], UDID)
+        proof = check["PROOF"]
+        diagnostic = json.loads((proof / "diagnostic.json").read_text())
+        self.assertEqual(diagnostic["systemLog"], {"available": False, "indicators": []})
+        self.assertEqual(json.loads((proof / "summary.json").read_text())["result"], "Passed")
+        self.assertTrue((proof / "scene.png").exists())
+        progress = (proof / "progress.txt").read_text()
+        self.assertIn("Simulateur arrêté, lecture du résumé · +", progress)
+        self.assertNotIn(UDID, progress)
+
+    def test_ci_early_release_never_suppresses_a_late_crash_or_repeats_shutdown(self):
+        with patch.dict(check["collect"].__globals__, {"scan_reports": Mock(return_value=([{"code": 7}], [], set()))}), \
+             self.assertRaisesRegex(SystemExit, "Parcours interrompu"):
+            self.play_prepared_ci()
+        self.assertEqual([a[2] for a in self.commands], ["spawn", "shutdown", "get", "export", "export"])
+        self.assertEqual(json.loads((check["PROOF"] / "diagnostic.json").read_text())["crashes"], [{"code": 7}])
+
+    def test_ci_unconfirmed_early_release_keeps_parent_fallback(self):
+        tool = self.tool
+
+        def timeout(args, **kwargs):
+            result = tool(args, **kwargs)
+            if args[2] == "shutdown" and len(self.commands) == 2:
+                raise subprocess.TimeoutExpired(UDID, 25)
+            return result
+
+        self.tool = timeout
+        self.play_prepared_ci()
+        self.assertEqual([a[2] for a in self.commands], ["spawn", "shutdown", "get", "export", "export", "shutdown"])
+
+    def test_ci_first_failure_keeps_phone_running_for_diagnostics(self):
+        with self.assertRaisesRegex(SystemExit, "Parcours interrompu"):
+            self.play_prepared_ci(status=1)
+        self.assertEqual([a[2] for a in self.commands], ["get", "export", "spawn", "export", "shutdown"])
+
+    def test_ci_warm_phone_stays_booted_after_success(self):
+        self.play_prepared_ci(cold=False)
+        self.assertEqual([a[2] for a in self.commands], ["get", "export", "spawn", "export"])
 
     def test_release_only_the_prepared_cold_27_0_simulator(self):
         env = dict(IOS_UDID=UDID, IOS_PREBUILT_UDID=UDID, IOS_WAS_COLD="True", IOS_RUNTIME="27.0")

@@ -1,4 +1,5 @@
 """Run one complete XCUITest. Replay once on a verified simulator or XCTest interruption."""
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import json
 import os
@@ -19,6 +20,7 @@ collect = diagnostics["collect"]
 verified_metal_xpc = diagnostics["verified_metal_xpc"]
 SIMCTL = ["xcrun", "simctl"]
 PROOF = Path(".build/ui-proof")
+RELEASED = b"released:"
 JOURNEY_EXPIRY = "Délai partagé de 27 minutes épuisé"
 COUNTS = ("result", "passedTests", "failedTests", "skippedTests", "totalTestCount")
 TRIAL = "testSelectTimeTrialAndDriveFromTheCircuitMenu"
@@ -590,7 +592,7 @@ def xcode_command(udid, action, bundle=None, *, manifest=None):
     return command + [action]
 
 
-def journey(udid, build, retry=False):
+def journey(udid, build, retry=False, *, receipt=None):
     test = os.environ["TEST_NAME"]
     bundle = build / "modes.xcresult"
     log = build / "ui.log"
@@ -613,7 +615,24 @@ def journey(udid, build, retry=False):
     def phase(label):
         progress.note(f"{label} · +{time.monotonic() - end:.1f} s")
 
-    phase(f"Fin de xcodebuild (code {status}), lecture du résumé")
+    # Only the system log needs a live phone. After a clean first run,
+    # free our cold simulator before launching any xcresulttool process.
+    # The bundle, crash reports and mandatory attachments are still checked.
+    system = None
+    if (status == 0 and not retry and receipt is not None and os.environ.get("GITHUB_ACTIONS") == "true"
+            and prepared and owned_simulator() == udid):
+        phase("Fin de xcodebuild (code 0), lecture du journal système")
+        system = diagnostics["system_observations"](udid)
+        phase("Arrêt du simulateur avant export")
+        if release_simulator():
+            # This is not a test verdict. A timeout during export must
+            # remain fatal, without shutting down the same device twice.
+            os.write(receipt, RELEASED)
+            phase("Simulateur arrêté, lecture du résumé")
+        else:
+            phase("Arrêt non confirmé, lecture du résumé")
+    else:
+        phase(f"Fin de xcodebuild (code {status}), lecture du résumé")
     try:
         summary = json.loads(subprocess.check_output([*tool, "get", "test-results", "summary", "--path", bundle]))
         clean = {k: summary.get(k) for k in COUNTS}
@@ -626,7 +645,7 @@ def journey(udid, build, retry=False):
         exported = subprocess.run([*tool, "export", "diagnostics", "--path", bundle,
                                    "--output-path", build / "ui-diagnostics"]).returncode == 0
         phase("Lecture des rapports du simulateur")
-        report, incidents = collect(build, udid, started)
+        report, incidents = collect(build, udid, started, system=system)
         if test in CAMERA_TRACKS and exported:
             report["cameraMenuIndices"] = camera_menu_indices(build / "ui-diagnostics")
         details = json.dumps(report, indent=2)
@@ -678,18 +697,19 @@ def remaining_time(deadline, retry):
     return remaining
 
 
-def attempt(udid, retry):
-    return journey(udid, Path(".build/replay" if retry else ".build"), retry=retry)
+def attempt(udid, retry, *, receipt=None):
+    build = Path(".build/replay" if retry else ".build")
+    return journey(udid, build, retry=retry, receipt=receipt)
 
 
-def run_attempt(udid, deadline, retry=False):
+def run_attempt(udid, deadline, retry=False, *, receipt=None):
     if deadline is None:
         return attempt(udid, retry)
 
     # Keep live output on the runner. Only a completed journey may request
     # a replay, even if a tool or the interpreter exits with status zero.
     remaining_time(deadline, retry)
-    with tempfile.TemporaryFile() as verdict:
+    with (tempfile.TemporaryFile() if receipt is None else nullcontext(receipt)) as verdict:
         fd = verdict.fileno()
         command = [sys.executable, __file__, "--replay" if retry else "--attempt", str(fd)]
         child = subprocess.Popen(command, start_new_session=True, pass_fds=(fd,),
@@ -714,7 +734,7 @@ def run_attempt(udid, deadline, retry=False):
         remaining_time(deadline, retry)
         verdict.seek(0)
         outcome = verdict.read()
-        if status == 0 and outcome == b"passed":
+        if status == 0 and (outcome == b"passed" or (not retry and outcome == RELEASED + b"passed")):
             return True
         if status == 0 and outcome == b"replay" and not retry:
             return False
@@ -722,7 +742,7 @@ def run_attempt(udid, deadline, retry=False):
 
 
 def worker(retry, fd):
-    result = attempt(os.environ["IOS_UDID"], retry)
+    result = attempt(os.environ["IOS_UDID"], retry, receipt=None if retry else fd)
     if result is True:
         os.write(fd, b"passed")
     elif result is False and not retry:
@@ -731,8 +751,8 @@ def worker(retry, fd):
         raise SystemExit("Résultat de parcours invalide")
 
 
-def release_simulator():
-    """Free a cold 27.0 device before upload, without changing the XCTest verdict."""
+def owned_simulator():
+    """Only the cold 27.0 phone prepared by this job can be stopped early."""
     udid = os.environ.get("IOS_UDID", "")
     if (os.environ.get("IOS_RUNTIME") != "27.0" or os.environ.get("IOS_WAS_COLD") != "True"
             or os.environ.get("IOS_PREBUILT_UDID") != udid):
@@ -740,14 +760,23 @@ def release_simulator():
     # Never pass simctl a selector such as "all" or "booted".
     if not re.fullmatch(r"[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}", udid):
         raise SystemExit("Identifiant de simulateur invalide")
+    return udid
+
+
+def release_simulator():
+    udid = owned_simulator()
+    if not udid:
+        return False
     start = time.monotonic()
     try:
         subprocess.run([*SIMCTL, "shutdown", udid], timeout=25, check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as error:
         print(f"::warning::Arrêt du simulateur non confirmé ({type(error).__name__})")
+        return False
     else:
         print(f"::notice::Simulateur arrêté en {time.monotonic() - start:.1f} s")
+        return True
 
 
 def main(prepare=False):
@@ -766,13 +795,15 @@ def main(prepare=False):
     # simulator and a verified replay must fit inside the same budget.
     guarded = os.environ.get("GITHUB_ACTIONS") == "true" and os.environ["IOS_RUNTIME"] == "27.0"
     deadline = start + 27 * 60 if guarded else None
-    try:
-        replay = not run_attempt(udid, deadline)
-    finally:
-        # The journey step lasts 30 minutes. Leave its last minute to
-        # finish writing results. A replay has its own mandatory shutdown.
-        if not replay and time.monotonic() - start < 29 * 60:
-            release_simulator()
+    with (tempfile.TemporaryFile() if guarded else nullcontext()) as receipt:
+        try:
+            replay = not run_attempt(udid, deadline, receipt=receipt)
+        finally:
+            # The private receipt also survives interruption during export.
+            # Keep the parent fallback for every unconfirmed shutdown.
+            released = receipt is not None and os.pread(receipt.fileno(), len(RELEASED), 0) == RELEASED
+            if not replay and not released and time.monotonic() - start < 29 * 60:
+                release_simulator()
     if not replay:
         return
     print("::notice::Un seul nouvel essai sur un iPhone vierge.", flush=True)

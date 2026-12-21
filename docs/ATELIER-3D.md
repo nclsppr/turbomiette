@@ -2016,6 +2016,8 @@ Sur les deux flancs de la racine de **Miettes en sous-bois** et du **Grand déto
 
 Dans [RacingVFX](../Sources/TurboMiette/RacingVFX.swift), le sable de Pelle Position et de Seau express reste au niveau du sol quand une roue monte sur la planche. Les copeaux épousent le relief de la planche et de la racine, y compris dans Le grand détour. Le calcul utilise l’altitude du circuit au départ et à la fin du trajet prévu. Il se fait une seule fois par projection et garde les limites de 72 et 20 particules.
 
+Au sommet de la planche ou de la racine, le châssis se redresse avant le passage des roues arrière. Le copeau part à 0,026 unité au-dessus du bois sous la roue, même si le châssis est déjà plus haut. Le contrôle compare les hauteurs sur les deux circuits et les deux spéciales.
+
 Sur Mac, `bash scripts/check-art-pass.sh` rejoue le passage de Lola sur la planche dans Seau express avec la graine 42. Le [contrôle RealityKit](../scripts/check-art-pass.swift) vérifie que le premier grain côté sable rebondit à 0,012 unité du sol aux trois quarts de sa durée de vie. Il vérifie aussi la montée et la descente des copeaux sur les deux spéciales et les deux rampes de la chambre.
 
 **Lecture du départ en promenade et en duel.** En [CI sur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/50710238454/job/156500423665), XCTest a commencé à chercher « PELLE POSITION » à 841,78 s. Il avait déjà reçu le signal de première mise à jour. Le titre fait partie du tableau de bord, qui disparaît au podium. La trace ne dit pas sur quel écran se trouvait le jeu au moment de la recherche.
