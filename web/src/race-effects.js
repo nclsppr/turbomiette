@@ -445,8 +445,9 @@ function wheelDust(scene,state,light,cars) {
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
             const plane=deck(g.x,-g.z,g.y);
-            // A zero sample can also mean the car is below the ramp.
-            g.y=material==='wood' && deck===bedroomRampHeight && plane>0
+            // Only a sampled tire can follow the ramp, plank or root down
+            // from a level chassis. Zero can also mean under the ramp.
+            g.y=material==='wood' && plane>0
               ? plane+launchHeight : Math.max(g.y,plane+launchHeight);
             const end=deck(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
