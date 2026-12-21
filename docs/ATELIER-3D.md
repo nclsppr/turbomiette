@@ -2226,6 +2226,12 @@ Pendant le chargement du circuit, **Pause**, **Échap**, **P** ou **Menu** à la
 
 Quitter libère la reprise de coupe même si le modèle reste en attente. Le moteur ignore les réponses tardives d’une session quittée. Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) retient la chambre, quitte puis reprend depuis la copie de secours de J2. Le lien de spéciale reste intact jusqu’au départ réussi. Le [parcours de résilience](../web/scripts/qualify-resilience.mjs) couvre le clavier, la manette et le passage du menu de chargement à la pause en course.
 
+## Gouttes de confiture sur Tartines en cavale (Web)
+
+La roue arrière peut déjà quitter la flaque alors qu’une goutte repart vers la partie la plus épaisse. Le jeu évalue le relief de la pulpe au départ et à la fin du vol. Il relève la trajectoire si nécessaire et oriente la goutte selon sa pente. Le calcul se fait à l’émission dans la réserve existante, sans lancer de rayon en course. La surface de conduite et la physique restent inchangées.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les centres des gouttes au maillage décodé de la cuisine à 60 et 120 Hz, en rendu normal et allégé. Lors de la comparaison locale avec Lola et la graine 42, 149 des 1 739 positions échantillonnées se trouvaient sous la surface avant correction. Aucune ne la traverse après correction. Le test suit aussi la forme et l’orientation d’une goutte qui remonte vers la pulpe alors que l’autre roue roule sur la table.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
