@@ -81,7 +81,7 @@ function objectives(chapter, medals, hint) {
   return ul;
 }
 
-export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say, leave, validResume}) {
+export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say, leave, validResume, onProgressChange}) {
   const chapters = catalog.grandPrix ?? [];
   const driver = id=>catalog.drivers.find(d=>d.id===id);
   const track = id=>catalog.tracks.find(c=>c.id===id);
@@ -187,10 +187,25 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     say('Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.');
     return false;
   }
+  function resumeLabel(grid) {
+    return 'Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
+      ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
+  }
+  function resumableEvents() {
+    const events={};
+    if (isDemo || owner===2) return events;
+    book.refresh();
+    for (const {raw} of Object.values(book.player(owner).series)) {
+      // The book checks the shape. Ask Swift to check points, drivers and
+      // itinerary before advertising a resume, preserving the original seed.
+      const grid=decodeGrid(raw);
+      if (grid && validResume(raw)) events[grid.mode]={label:resumeLabel(grid),next:grid.nextTrackID};
+    }
+    return events;
+  }
   function resumeButton(saved) {
     const grid=decodeGrid(saved.raw);
-    const label='Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
-      ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
+    const label=resumeLabel(grid);
     return button(label,async event=>{
       if (pendingGrid) return;
       drawer.close();
@@ -269,7 +284,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
   profileButton.onclick=openProfiles;
   window.addEventListener('storage',e=>{
     if (e.key?.startsWith('turbo-miette.progress.v1') && byId('race').hidden) {
-      book.refresh();garage(current);
+      book.refresh();garage(current);onProgressChange();
     }
   });
   function starting({mode,duel,resuming,confirmReplacement}) {
@@ -356,7 +371,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if (clip) content.push(clip);
     garage(current);
   }
-  return {garage,starting,onState,pauseGoals,results,friendGhost:challenges.match,
+  return {garage,resumableEvents,starting,onState,pauseGoals,results,friendGhost:challenges.match,
     get bodyKit(){return kits.chosen(owner,book.player(owner));},
     get paints(){return kits.paints(owner);},
     get guest() { return owner===2; }};

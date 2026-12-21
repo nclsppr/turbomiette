@@ -607,7 +607,8 @@ function populate() {
       focusTrigger=trigger;
     };
   }
-  campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, say, leave, validResume:engine.validResume});
+  campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, say, leave, validResume:engine.validResume,
+    onProgressChange:picker.refresh});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   // A shared link previews a catalog entry without starting a race or saving a choice.
   const stage = catalog.season.stages.find(s => s.id === requestedStage);
@@ -1292,11 +1293,11 @@ async function initialize() {
     const {initializeGame}=await import('./game.js');
     engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid});
     catalog=engine.catalog;
-    picker.ready(catalog);
     drawMinimap=makeMinimap(byId('minimap'),catalog);
     drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
+    picker.ready(catalog,campaign.resumableEvents);
   } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
 }
 // Mode selection and Retry must also work with a controller while the

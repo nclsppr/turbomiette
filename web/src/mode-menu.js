@@ -5,8 +5,8 @@ import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
 
-// Keep the garage usable during the Wasm download. Only the illustrations
-// need the catalog, which remains the source of truth for the race order.
+// Keep the garage usable during the Wasm download. Posters and validated
+// saved grids arrive later, without replacing the focused button.
 const modes = {
   championship:['Championnat','Gagne trois manches sur le circuit de ton choix.'],
   grandPrix:['Grand Prix','Relève trois défis par circuit et gagne des étoiles.'],
@@ -76,7 +76,7 @@ function revealChoice(button) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog, lastMode;
+  let catalog, lastMode, resumableEvents;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
@@ -95,10 +95,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     icon.setAttribute('href','#event-'+id);
   }
 
-  function illustrations(row) {
-    if (!catalog) return;
+  function illustrations(row,courses) {
     const id = row.dataset.mode;
-    const courses = cupCourses(catalog,id);
     const strip = document.createElement('span');
     strip.className = 'cup-itinerary';
     strip.setAttribute('aria-hidden','true');
@@ -136,6 +134,39 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     row.append(strip);
   }
 
+  function decorate(list) {
+    if (!catalog) return;
+    const saved=resumableEvents();
+    for (const row of list.children) {
+      const id=row.dataset.mode;
+      const event=saved[id];
+      const label=id==='cups' && (saved.houseCup || saved.promenadeCup)
+        ? 'Reprendre une épreuve' : event?.label;
+      row.querySelector('.event-resume')?.remove();
+      if (label) {
+        const badge=text('small',label);
+        badge.className='event-resume';
+        row.querySelector('span').append(badge);
+      }
+      if (!isCup(id)) continue;
+      const courses=cupCourses(catalog,id);
+      if (!row.querySelector('.cup-itinerary')) illustrations(row,courses);
+      const stops=row.querySelectorAll('.cup-itinerary > span');
+      const next=event ? courses.findIndex(course=>course.id===event.next) : -1;
+      stops.forEach((stop,i)=>{
+        stop.classList.toggle('completed',i<next);
+        stop.classList.toggle('upcoming',i===next);
+      });
+    }
+  }
+
+  function refresh() {
+    const list=document.querySelector('#panel[open] .event-list');
+    if (!list) return;
+    decorate(list);
+    if (list.contains(document.activeElement)) revealChoice(document.activeElement);
+  }
+
   function open(level='modes',returning=false) {
     const choosingCup = level==='cups';
     const group = document.createElement('div');
@@ -150,17 +181,24 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       copy.append(text('strong',name),text('span',description));
       if (id!=='cups') copy.append(text('small',id==='sprint' ? '2 joueurs' : supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
       row.append(emblem(id),copy);
-      if (choosingCup) illustrations(row);
       // Quick Duel spans both columns. Remember which one led to it.
       if (id!=='sprint') row.onfocus = () => { lastMode = id; };
       row.onclick = () => {
         if (id==='cups') return open('cups');
         closePanel();
         if (id!==trigger.value) choose(id);
-        trigger.scrollIntoView({block:'nearest'});
+        const resume=row.querySelector('.event-resume') && document.querySelector('#grand-prix .resume-cup');
+        // Focus the existing action. Only an explicit second press can
+        // restore the drivers and launch the next race.
+        const target=resume || trigger;
+        target.focus({preventScroll:true});
+        queueMicrotask(()=>{
+          if (document.activeElement===target) target.scrollIntoView({block:'nearest'});
+        });
       };
       group.append(row);
     }
+    decorate(group);
     const title = choosingCup ? 'Choisis ta coupe' : 'Choisis ton mode';
     const back = choosingCup ? ['Modes de jeu',()=>open('modes',true)] : ['Fermer',closePanel];
     showPanel(level,title,[group],[back]);
@@ -186,13 +224,11 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   };
   return {
     update,
-    ready(data) {
+    refresh,
+    ready(data,readEvents) {
       catalog = data;
-      const list = document.querySelector('#panel[open][data-kind=cups] .event-list');
-      if (list) {
-        for (const row of list.children) illustrations(row);
-        if (list.contains(document.activeElement)) revealChoice(document.activeElement);
-      }
+      resumableEvents = readEvents;
+      refresh();
     },
     back:()=>open('modes',true),
     move(key) {
