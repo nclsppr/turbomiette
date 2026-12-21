@@ -143,16 +143,16 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertNotNil(hud.range(of: "tour [12] sur 2", options: .regularExpression), hud)
             // Poll the actual action, as in the Promenade cup. Resolving the
             // entire result hierarchy on a moving scene can stall XCTest.
-            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"]
+            XCTAssertTrue(action.firstMatch.waitForExistence(timeout: 240), title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
             capture("Saison-podium-\(index + 1)", app: app)
-            if index < 2 { tap("nextRoundButton", in: app) }
+            if index < 2 { tapReady(action, in: app) }
             else {
                 XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists, "Missing final season title")
                 XCTAssertFalse(app.buttons["nextRoundButton"].exists)
-                tap("playAgainButton", in: app)
+                tapReady(action, in: app)
                 XCTAssertTrue(app.staticTexts["SAISON 1/3"].waitForExistence(timeout: 45))
             }
         }
@@ -242,14 +242,14 @@ final class TurboMietteUITests: XCTestCase {
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             probe.waitForPodium(index, budget: &remaining)
             #endif
-            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: remaining), "\(title): missing podium action")
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"]
+            XCTAssertTrue(action.firstMatch.waitForExistence(timeout: remaining), "\(title): missing podium action")
             let raceCards = app.descendants(matching: .any).matching(
                 NSPredicate(format: "identifier BEGINSWITH %@", "racerHUD-"))
             XCTAssertFalse(raceCards.firstMatch.exists, title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
-            if index < 2 { tap("nextRoundButton", in: app) }
+            if index < 2 { tapReady(action, in: app) }
             else {
                 XCTAssertTrue(app.staticTexts["Coupe en promenade"].exists)
                 XCTAssertFalse(app.buttons["nextRoundButton"].exists)
@@ -307,7 +307,8 @@ final class TurboMietteUITests: XCTestCase {
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
         probe.waitForPodium(0, budget: &podium)
         #endif
-        XCTAssertTrue(app.buttons["nextRoundButton"].firstMatch.waitForExistence(timeout: podium))
+        let nextRound = app.buttons["nextRoundButton"]
+        XCTAssertTrue(nextRound.firstMatch.waitForExistence(timeout: podium))
         for label in try podiumLabels(in: app) {
             if label.contains("position 1") { XCTAssertTrue(label.contains("Médaille d’or"), label) }
             else if label.contains("position 2") { XCTAssertTrue(label.contains("Médaille d’argent"), label) }
@@ -318,7 +319,7 @@ final class TurboMietteUITests: XCTestCase {
             }
         }
         capture("Coupe-classement-premiere-manche", app: app)
-        tap("nextRoundButton", in: app)
+        tapReady(nextRound, in: app)
         var bedroom: TimeInterval = 45
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
         probe.waitForRoom(1, budget: &bedroom)
@@ -1111,8 +1112,17 @@ final class TurboMietteUITests: XCTestCase {
     private func tap(_ identifier: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[identifier]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button: \(identifier)", file: file, line: line)
-        if !button.isHittable, app.scrollViews.firstMatch.exists { app.scrollViews.firstMatch.swipeUp() }
-        XCTAssertTrue(button.isHittable, "Button is not reachable: \(identifier)", file: file, line: line)
+        tapReady(button, in: app, file: file, line: line)
+    }
+
+    // Podiums have already waited for firstMatch. Resolve the unique button
+    // for the tap, without polling the accessibility tree a second time.
+    private func tapReady(_ button: XCUIElement, in app: XCUIApplication,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        if !button.isHittable {
+            if app.scrollViews.firstMatch.exists { app.scrollViews.firstMatch.swipeUp() }
+            XCTAssertTrue(button.isHittable, "Button is not reachable: \(button.identifier)", file: file, line: line)
+        }
         button.tap()
     }
 

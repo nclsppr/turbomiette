@@ -797,6 +797,54 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
             "::notice::iOS · Essai 1 · Simulateur introuvable pour Xcode",
         ])
 
+    def test_verdict_requires_the_active_case_and_a_complete_line(self):
+        case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {TEST}]'"
+        for verdict, label in (("passed", "Cas XCTest réussi"), ("failed", "Cas XCTest en échec")):
+            progress = check["JourneyProgress"](TEST, False)
+            progress.note = Mock()
+            result = f"{case} {verdict} (221.650 seconds)."
+            progress.observe(result)
+            for other in (result + " private", result.replace(TEST, CAMERAS), result.replace("221.650", "private")):
+                progress.observe(case + " started.")
+                progress.observe(other)
+                self.assertFalse(progress.active)
+            self.assertEqual(progress.note.call_args_list, [call("Début du parcours XCTest")] * 3)
+            progress.observe(case + " started.")
+            progress.observe(result)
+            self.assertFalse(progress.active)
+            progress.observe(result)
+            self.assertEqual(progress.note.call_args_list[-2:], [call("Début du parcours XCTest"), call(label)])
+
+    def test_xcode_exit_drains_the_pipe_even_if_a_helper_keeps_it_open(self):
+        check["PROOF"].mkdir(parents=True)
+        case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {TEST}]'".encode()
+        log = Path(".build/ui.log")
+        first = case + b" started.\r\n" + case[:20]
+        last = case[20:] + b" passed (221.650 seconds).\nfinal fragment"
+        reader, writer = os.pipe()
+        with os.fdopen(reader, "rb") as pipe, os.fdopen(writer, "wb", buffering=0) as helper, \
+             patch("subprocess.Popen") as spawn, redirect_stdout(io.TextIOWrapper(io.BytesIO())):
+            proc = spawn.return_value.__enter__.return_value
+            proc.stdout = pipe
+            proc.wait.return_value = 70
+            helper.write(first)
+
+            def poll():
+                if proc.poll.call_count == 1:
+                    return None
+                if proc.poll.call_count == 2:
+                    helper.write(last)
+                self.assertLessEqual(proc.poll.call_count, 3)
+                return 70
+
+            proc.poll.side_effect = poll
+            self.assertEqual(check["run_xcode"](["xcodebuild"], log, check["JourneyProgress"](TEST, False)), 70)
+            self.assertFalse(helper.closed)
+        self.assertEqual(log.read_bytes(), first + last)
+        self.assertEqual((check["PROOF"] / "progress.txt").read_text().splitlines()[-2:], [
+            "iOS · Essai 1 · Début du parcours XCTest", "iOS · Essai 1 · Cas XCTest réussi"])
+        self.assertFalse((check["PROOF"] / "summary.json").exists())
+
     def test_interrupted_xcode_preserves_notices_before_export(self):
         console = io.BytesIO()
         proof = check["PROOF"] / "progress.txt"
@@ -824,8 +872,8 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
 
         with patch.dict(os.environ, {"TEST_NAME": CAMERAS}), patch("subprocess.Popen") as process, \
              redirect_stdout(io.TextIOWrapper(console, encoding="utf-8")) as stream:
-            process.return_value.__enter__.return_value.stdout = interrupted()
-            with self.assertRaises(KeyboardInterrupt):
+            with patch.dict(check["run_xcode"].__globals__, {"xcode_lines": lambda proc: interrupted()}), \
+                 self.assertRaises(KeyboardInterrupt):
                 check["journey"](UDID, Path(".build"))
             self.assertEqual(process.call_args.kwargs["env"]["NSUnbufferedIO"], "YES")
             self.assertEqual(process.call_args.kwargs["env"]["TEST_NAME"], CAMERAS)

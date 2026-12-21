@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import select
 import shutil
 import signal
 import subprocess
@@ -452,7 +453,7 @@ class JourneyProgress:
     """Keep a few safe milestones even if the job never reaches xcresulttool."""
 
     def __init__(self, test, retry):
-        self.case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started."
+        self.case = f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]'"
         self.attempt = 2 if retry else 1
         self.active = False
         self.seen = set()
@@ -524,7 +525,11 @@ class JourneyProgress:
                           r"\(Test crashed with signal kill before establishing connection\.\)", line):
             self.note("Processus de test arrêté avant la connexion XCTest")
         elif line.startswith("Test Case "):
-            self.active = line == self.case
+            if self.active and line.startswith(self.case):
+                verdict = re.fullmatch(r" (passed|failed) \([0-9]+\.[0-9]+ seconds\)\.", line[len(self.case):])
+                if verdict:
+                    self.note("Cas XCTest réussi" if verdict[1] == "passed" else "Cas XCTest en échec")
+            self.active = line == self.case + " started."
             if self.active:
                 self.note("Début du parcours XCTest")
         elif self.active:
@@ -548,17 +553,37 @@ class JourneyProgress:
                 self.note(self.events[event])
 
 
+def xcode_lines(proc):
+    # A simulator helper can inherit the write end of the pipe. Once Xcode
+    # exits, drain its last writes without waiting for another process to exit.
+    pending = b""
+    while True:
+        exited = proc.poll() is not None
+        if not select.select([proc.stdout], [], [], 0 if exited else 0.25)[0]:
+            if exited:
+                break
+            continue
+        block = proc.stdout.read1(65536)
+        if not block:
+            break
+        *lines, pending = (pending + block).split(b"\n")
+        for line in lines:
+            yield line + b"\n"
+    if pending:
+        yield pending
+
+
 def run_xcode(command, log, progress):
     # Keep the live CI console, including when a simulator hangs.
     env = dict(os.environ, NSUnbufferedIO="YES")
     with log.open("wb") as output, subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as proc:
         progress.note("Processus xcodebuild créé")
-        for index, line in enumerate(proc.stdout):
+        for index, line in enumerate(xcode_lines(proc)):
             if index == 0:
                 progress.note("Première sortie de xcodebuild")
             output.write(line)
-            sys.stdout.buffer.write(line)
+            sys.stdout.buffer.write(line if line.endswith(b"\n") else line + b"\n")
             # The job can stop while waiting for the next line, even if no
             # filtered progress marker has been emitted since launch.
             output.flush()
