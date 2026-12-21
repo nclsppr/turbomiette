@@ -236,6 +236,19 @@ function grainGeometry(liquids) {
   return geometry;
 }
 
+// Transform the rear wheel into KitchenTrack's spill. Sample the same
+// meniscus and pulp as LiquidSurfaces.surfaceMesh, only at emission.
+function jamHeight(x,north) {
+  const dx=x-5.6, dz=6.8-north, c=Math.cos(.15), s=Math.sin(.15);
+  const u=(dx*c-dz*s)/1.52, v=(dx*s+dz*c)/.96;
+  const angle=Math.atan2(v,u);
+  const rim=.44+.035*Math.sin(3*angle+.7)+.025*Math.cos(5*angle)+.015*Math.sin(7*angle);
+  const fraction=Math.hypot(u,v)/rim;
+  if(fraction>=1)return 0;
+  const pulp=Math.max(0,Math.sin(u*23+1.3)*Math.cos(v*26-.4));
+  return .012+1.52*(.002+(1-fraction**5)*(.018+.021*pulp));
+}
+
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
 function wheelDust(scene,state,light,cars) {
@@ -252,7 +265,8 @@ function wheelDust(scene,state,light,cars) {
   const matrices=geometry.attributes.poseOrigin.data;
   const live={start:0,count:0}, rgb={start:0,count:0};
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
-  const deck=state.track==='unicorn-bedroom' ? bedroomRampHeight :
+  const deckSurface=state.track==='breakfast' ? surfaces.jam : surfaces.wood;
+  const deck=state.track==='breakfast' ? jamHeight : state.track==='unicorn-bedroom' ? bedroomRampHeight :
     state.track==='sandbox-square' ? plankHeight : state.track==='forest-picnic' ? rootHeight : null;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
@@ -439,9 +453,10 @@ function wheelDust(scene,state,light,cars) {
             g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
-          if(deck && surface===surfaces.wood) {
-            // The axle may still be on the ramp when the chassis is level.
-            // Fit a baseline above both ends of the chip's flight at launch.
+          if(deck && surface===deckSurface) {
+            // The rear axle can still be on a ramp with the chassis level,
+            // or a drop can fly from the rim back towards thicker pulp.
+            // Fit a baseline above both ends of the flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
             const plane=deck(g.x,-g.z,g.y);
@@ -520,7 +535,7 @@ function wheelDust(scene,state,light,cars) {
           // Differentiate the same flight path as the centre. Let the drop
           // round out at the apex, keeping volume as the long axis stretches.
           const travel=1-.64*t, vertical=1-2*t;
-          tangent.set(g.vx*travel,4*g.h*vertical/g.life,g.vz*travel).normalize();
+          tangent.set(g.vx*travel,4*g.h*vertical/g.life+g.vy*travel,g.vz*travel).normalize();
           rotation.setFromUnitVectors(up,tangent);
           const length=1+g.surface.stretch*vertical*vertical;
           const radius=size/Math.sqrt(length);

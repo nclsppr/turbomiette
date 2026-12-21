@@ -625,7 +625,7 @@ for (const low of [false,true]) for (const side of [-1,1]) for (const direction 
 // extent bounds even a tumbling fibre or a rounded grain in a mixed trail.
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
-const woodInks=[0xd89a54,0xffdaa1];
+const woodInks=[0xd89a54,0xffdaa1], jamInks=[0xe82f62,0x971440];
 for (const [track,probes,inks,stage] of [
   ['breakfast',[[10.36,7.3],[12.41,1.826]],[0xffed9a,0xffcd5a]],
   ['unicorn-bedroom',[[14.1,9]],[0xffdfff,0xc3b5f7]],
@@ -664,13 +664,22 @@ for (const [track,probes,inks,stage] of [
       ramps.push([...strips]);
     }
   }
+  // Sample the thick pulp on the table. A drop can touch the film at
+  // launch, but its centre should emerge and stay above it on descent.
+  let jam;
+  if(track==='breakfast') {
+    ray.ray.origin.set(5.6,top,-6.8);
+    const [hit]=ray.intersectObject(glb.scene,true);
+    assert(hit && hit.point.y>.065 && hit.point.y<.075,'raised strawberry pulp');
+    jam=hit.object;
+  }
   const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
   for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({...layout,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
-    let checked=0, takeoffs=0, previous;
+    let checked=0, takeoffs=0, jamSamples=0, previous;
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -748,6 +757,14 @@ for (const [track,probes,inks,stage] of [
       for (let i=0;i<trail.count;i++) {
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
+        if(jam && jamInks.includes(tint.getHex())) {
+          ray.ray.origin.set(poseOrigin.getX(i),top,poseOrigin.getZ(i));
+          const [hit]=ray.intersectObject(jam,false);
+          if(hit) {
+            jamSamples++;
+            assert(poseOrigin.getY(i)>hit.point.y+.015,'jam drop buried at '+hz+' Hz, frame '+n);
+          }
+        }
         if(ramps.length && woodInks.includes(tint.getHex())) {
           ray.ray.origin.set(poseOrigin.getX(i),4.2,poseOrigin.getZ(i));
           ray.far=4.21;
@@ -773,12 +790,13 @@ for (const [track,probes,inks,stage] of [
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast') {
+      assert(jamSamples>10,'missing jam spray at '+hz+' Hz');
       assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
       assert.deepEqual(approaches,new Set(['ruler','crust','toast']));
     }
   }
 }
-console.log('Split axles, ruler, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
@@ -1408,6 +1426,10 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
     const world=new Scene();
     const racer={...p,speed:220,heading:light?1.37:-2.25,pitch:.14,bank:.09,drift:0,
       boosting:false,jumpHeight:0,rearLeftSurface:kind,rearRightSurface:kind};
+    // Lola leaves the jam with one rear tire on its lip. The drop
+    // travels back uphill even as the car drives onto the bare table.
+    if(kind==='jam') Object.assign(racer,{x:488.07,y:687.39,heading:-2.823,pitch:0,bank:0,
+      rearRightSurface:'table',surface:'table'});
     const sample={...state,track:kind==='oil'?'garage-workshop':'breakfast',racers:[racer]};
     const step=raceEffects(world,sample,light);
     const drops=world.getObjectByName('Tire debris');
@@ -1428,6 +1450,10 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
       assert(Math.abs(size.x-size.z)<1e-7 && Math.abs(size.y/size.x-long**1.5)<1e-6);
       poses.push({center:new Vector3().setFromMatrixPosition(m),
         axis:new Vector3(0,1,0).transformDirection(m),volume:m.determinant()/(1-t*t)**3});
+    }
+    if(kind==='jam') {
+      assert(poses[0].center.y>.06 && poses[0].center.y<.07,'jam at the rim');
+      assert(poses.at(-1).center.y>.09,'drop must clear the rising pulp');
     }
     for(let i=1;i<poses.length-1;i++) {
       const tangent=poses[i+1].center.clone().sub(poses[i-1].center).normalize();
