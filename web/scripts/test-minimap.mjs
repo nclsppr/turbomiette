@@ -19,29 +19,48 @@ function checkMapTour(course) {
   for (const [i,leg] of tour.entries()) {
     const points=legs[i].map(project);
     assert.deepEqual(leg.target,pins[i]);
-    const stop=leg.park();
-    const {x,y,angle,scale}=stop, anchor=leg.pose(stop.distance);
     const name=course.id+' leg '+(i+1);
-    assert.ok(stop.distance>0 && stop.distance<leg.length && scale>=.64 && scale<=1,name);
-    assert.equal(angle,anchor.angle,name);
-    assert.ok(pins.every(([a,b])=>Math.hypot(a-anchor.x,b-anchor.y)>21),name);
-    // The studded two-car token fits a 21-unit radius at any heading.
-    const radius=21*scale;
-    assert.ok(Math.min(x,y,320-x,200-y)>=radius+5,name);
-    for(const [j,[a,b]] of pins.entries()) {
-      if (j===3) {
-        const dx=Math.max(0,Math.abs(x-a)-16), dy=Math.max(0,Math.abs(y-b)-12.5);
-        assert.ok(Math.hypot(dx,dy)>=radius+(j===i?9:4),name+' covers the chequered flag');
-      } else {
-        assert.ok(Math.hypot(x-a,y-b)>=radius+(j===i?25:j<i?18:22),name+' covers gate '+(j+1));
+    function clearance(x,y,radius) {
+      for (const [j,[a,b]] of pins.entries()) {
+        const dx=Math.abs(x-a), dy=Math.abs(y-b);
+        if (j===3) {
+          assert.ok(Math.hypot(Math.max(0,dx-16),Math.max(0,dy-12.5))>=radius+(j===i?9:4),name+' covers the flag');
+        } else if (course.sprintLeg && j===1) {
+          assert.ok(Math.hypot(Math.max(0,dx-19),Math.max(0,dy-21))>=radius,name+' covers the start');
+        } else {
+          assert.ok(Math.hypot(dx,dy)>=radius+(j===i?25:j<i?18:22),name+' covers gate '+(j+1));
+          if (course.sprintLeg) assert.ok(Math.hypot(Math.max(0,dx-18),Math.max(0,Math.abs(y-b+35)-16))>=radius,name+' covers the sprint flag');
+        }
       }
+      assert.ok(arrows.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+14),name+' covers an arrow');
+      assert.ok(signs.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+22),name+' covers a sticker');
     }
-    assert.ok(arrows.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+14),name+' covers an arrow');
-    assert.ok(signs.every(([a,b])=>Math.hypot(x-a,y-b)>=radius+22),name+' covers a sticker');
-    if (stop.anchor) {
-      assert.deepEqual(stop.anchor,[anchor.x,anchor.y],name);
-      assert.ok(Math.hypot(x-anchor.x,y-anchor.y)<=52.01,name);
-    } else assert.deepEqual([x,y],[anchor.x,anchor.y],name);
+    function checkStop(at) {
+      const {x,y,angle,scale,distance,anchor}=leg.park(at);
+      const actual=leg.pose(distance);
+      if (at==null) {
+        assert.ok(distance>0 && distance<leg.length,name);
+        assert.ok(pins.every(([a,b])=>Math.hypot(a-actual.x,b-actual.y)>21),name);
+      } else assert.equal(distance,at,name+' moved on pause');
+      assert.equal(angle,actual.angle,name);
+      assert.ok(scale>=.64 && scale<=1,name);
+      // The studded two-car token fits a 21-unit radius at any heading.
+      assert.ok(Math.min(x,y,320-x,200-y)>=21*scale+5,name);
+      clearance(x,y,21*scale);
+      if (anchor) {
+        const dx=x-actual.x, dy=y-actual.y;
+        assert.ok(Math.hypot(dx,dy)<=52.01,name);
+        // The line may stop at the edge of a sign, but must point at
+        // the true position, without crossing a number or a chevron.
+        const [u,v]=anchor;
+        assert.ok(Math.abs((u-x)*dy-(v-y)*dx)<1e-6,name);
+        assert.ok((u-x)*dx+(v-y)*dy<0,name);
+        for (let k=0;k<=12;k++) clearance(u+(x-u)*k/12,v+(y-v)*k/12,1.5);
+      } else assert.deepEqual([x,y],[actual.x,actual.y],name);
+    }
+    checkStop();
+    for (let d=0;d<leg.length;d+=2) checkStop(d);
+    checkStop(leg.length);
     if (!course.sprintLeg) assert.deepEqual(points.at(-1),tour[(i+1)%4].points[0]);
     let distance=0;
     for (const [j,[x,y]] of points.entries()) {

@@ -2192,6 +2192,12 @@ Au clavier ou à la manette, le zoom prend pour centre le bolide visible ou le d
 
 Le [test du plan](../web/scripts/test-minimap.mjs) vérifie les 37 arrêts des six circuits, des trois spéciales et du sprint. Le [parcours du menu](../web/scripts/qualify-mode-menu.mjs) contrôle le zoom à l’arrivée de la cuisine à 320 × 480, puis le raccord du trait au duo dans la chambre après le changement de carte.
 
+## Pause sur un repère du plan Web
+
+En lecture animée, la pause et le zoom peuvent tomber exactement sur un numéro de porte, une flèche ou un damier. Dans ce cas, la miniature se décale et son trait s’arrête au bord du repère, y compris au départ et à l’arrivée du sprint. L’agrandissement au clavier vise la miniature après ce déplacement. La reprise retire le trait et rétablit immédiatement la position et le cap d’origine.
+
+Le placement se calcule uniquement à l’arrêt, sans nouvelle texture ni travail supplémentaire par image. Le [test de géométrie](../web/scripts/test-minimap.mjs) vérifie le tracé par pas de deux unités du dessin ainsi qu’à chaque extrémité des 37 tronçons. Le [parcours du garage](../web/scripts/qualify-collection.mjs) interrompt aussi la lecture avant sa première image, par le bouton de pause ou le zoom, puis vérifie la reprise.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
