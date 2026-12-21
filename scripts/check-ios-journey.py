@@ -461,9 +461,8 @@ class JourneyProgress:
                 cup = "Promenade" if test == PROMENADE else "Saison"
                 for i in range(1, 4):
                     self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
-            if test == PROMENADE:
-                self.events["TM_CUP round=1 step=release"] = "Départ autorisé après lecture du tableau de bord"
             if test in (PROMENADE, HOUSE):
+                self.events["TM_CUP round=1 step=release"] = "Départ autorisé après lecture du tableau de bord"
                 for i in range(1, 3 if test == HOUSE else 4):
                     self.events[f"TM_CUP round={i} step=opening"] = f"Ouverture · manche {i}/3"
                     self.events[f"TM_CUP round={i} step=frame"] = f"Première mise à jour · manche {i}/3"
@@ -543,6 +542,10 @@ def run_xcode(command, log, progress):
                 progress.note("Première sortie de xcodebuild")
             output.write(line)
             sys.stdout.buffer.write(line)
+            # The job can stop while waiting for the next line, even if no
+            # filtered progress marker has been emitted since launch.
+            output.flush()
+            sys.stdout.buffer.flush()
             progress.observe(line.decode(errors="replace").rstrip("\r\n"))
         return proc.wait()
 

@@ -592,6 +592,11 @@ class JourneyTests(unittest.TestCase):
             yield b"TM_COCKPIT track=--bedroom step=launch private\n"
             yield b"Test Case 'unrelated' started.\n"
             yield b"TM_COCKPIT track=--workshop step=launch\n"
+            # A timeout may interrupt the next read without closing the streams.
+            last = b"Waiting for test runner\n"
+            yield last
+            self.assertTrue(console.getvalue().endswith(last))
+            self.assertTrue(Path(".build/ui.log").read_bytes().endswith(last))
             self.assertIn(b"circuit 1/6", console.getvalue())  # Already flushed.
             raise KeyboardInterrupt
 
@@ -627,7 +632,7 @@ class JourneyTests(unittest.TestCase):
                           "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
                           "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
 
-    def test_only_first_promenade_grid_can_signal_release(self):
+    def test_only_first_circuit_cup_grid_can_signal_release(self):
         for test in (TEST, check["PROMENADE"], check["SEASON"]):
             with self.subTest(test=test):
                 progress = check["JourneyProgress"](test, False)
@@ -638,7 +643,7 @@ class JourneyTests(unittest.TestCase):
                 progress.observe("TM_CUP round=1 step=release private")
                 progress.observe("TM_CUP round=1 step=release")
                 expected = ["Début du parcours XCTest"]
-                if test == check["PROMENADE"]:
+                if test in (TEST, check["PROMENADE"]):
                     expected.append("Départ autorisé après lecture du tableau de bord")
                 self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
 

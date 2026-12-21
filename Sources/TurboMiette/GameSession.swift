@@ -487,8 +487,7 @@ final class GameSession: ObservableObject {
                firstFrameRound != engine.roundNumber {
                 firstFrameRound = engine.roundNumber
                 let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(firstFrameRound).frame"
-                if firstFrameRound == 1, engine.mode == .promenadeCup,
-                   ProcessInfo.processInfo.environment["TM_CUP_HOLD"] == "1" {
+                if firstFrameRound == 1, ProcessInfo.processInfo.environment["TM_CUP_HOLD"] == "1" {
                     holdCupStart(topic + ".drive")
                 }
                 let name = CFNotificationName(rawValue: topic as CFString)

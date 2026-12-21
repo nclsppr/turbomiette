@@ -164,17 +164,17 @@ final class TurboMietteUITests: XCTestCase {
     // cup or an earlier round from satisfying any expectation.
     @MainActor
     private struct CupProbe {
-        let startTopic: String?
+        private let startTopic: String?
         let frames: [XCTDarwinNotificationExpectation]
         let finishes: [XCTDarwinNotificationExpectation]
         let panels: [XCTDarwinNotificationExpectation]
 
-        init(_ app: XCUIApplication, rooms: Int, podiums: Int, holdStart: Bool = false) {
+        init(_ app: XCUIApplication, rooms: Int, podiums: Int) {
             let id = UUID().uuidString
             app.launchEnvironment["TM_CUP_PROBE"] = id
             let topics = (1...rooms).map { "fr.pieper.turbomiette.cup.\(id).\($0)" }
             let os = ProcessInfo.processInfo.operatingSystemVersion
-            if holdStart && os.majorVersion == 27 && os.minorVersion == 0 {
+            if os.majorVersion == 27 && os.minorVersion == 0 {
                 app.launchEnvironment["TM_CUP_HOLD"] = "1"
                 startTopic = topics[0] + ".frame.drive"
             } else {
@@ -196,6 +196,13 @@ final class TurboMietteUITests: XCTestCase {
         // actual podium and its controls must still fit the original deadline.
         func waitForPodium(_ index: Int, budget: inout TimeInterval) {
             print("TM_CUP round=\(index + 1) step=hud")
+            // Both cup journeys inspect the real HUD before waiting for
+            // the podium. A slow launch must not outlast that first HUD.
+            if index == 0, let topic = startTopic {
+                let name = CFNotificationName(rawValue: topic as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+                print("TM_CUP round=1 step=release")
+            }
             wait(finishes[index], budget: &budget, message: "Missing end-of-round signal")
             print("TM_CUP round=\(index + 1) step=finish")
             wait(panels[index], budget: &budget, message: "Missing podium presentation")
@@ -220,7 +227,7 @@ final class TurboMietteUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
                                "--race", "--demo", "--promenade-cup", "--duel"]
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        let probe = CupProbe(app, rooms: 3, podiums: 3, holdStart: true)
+        let probe = CupProbe(app, rooms: 3, podiums: 3)
         #endif
         app.launch()
         for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
@@ -233,13 +240,6 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists)
             var remaining: TimeInterval = 240
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
-            // Check the actual title, cup counter and second seat above
-            // before letting the first demonstration leave the grid.
-            if index == 0, let topic = probe.startTopic {
-                let name = CFNotificationName(rawValue: topic as CFString)
-                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
-                print("TM_CUP round=1 step=release")
-            }
             probe.waitForPodium(index, budget: &remaining)
             #endif
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
