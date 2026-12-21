@@ -21,9 +21,22 @@ function button(text, fn, className='gp-button') {
   return b;
 }
 function text(value) { return tag('p',value); }
+function starCount(total) {
+  return total+(total===1?' étoile':' étoiles')+' sur 3';
+}
+
+export function previewStars(button) {
+  const stars=button.querySelector('.gp-stars')?.cloneNode(true);
+  if (!stars) return;
+  stars.removeAttribute('aria-hidden');
+  stars.setAttribute('role','img');
+  stars.setAttribute('aria-label',starCount(Number(button.dataset.stars)));
+  return stars;
+}
+
 function chapterScore(chapter, medals) {
   const total=chapter.objectives.filter(goal=>medals.includes(goal.id)).length;
-  return {total,label:total+(total===1?' étoile':' étoiles')+' sur 3'};
+  return {total,label:starCount(total)};
 }
 
 function showChapterScore(button, score, description) {

@@ -21,7 +21,7 @@ import {makeMinimap, makePauseMap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
 import {preferences, raceSettings} from './race-settings.js';
-import {setupGrandPrix} from './grand-prix.js';
+import {setupGrandPrix, previewStars} from './grand-prix.js';
 import {decodeGrid} from './progress-book.js';
 import {createPadMenu, markPadFocus, toolbarTarget} from './pad-menu.js';
 const byId = id => document.getElementById(id);
@@ -98,6 +98,7 @@ function showPanel(kind, title, content, actions) {
   panel.setAttribute('closedby', racing ? 'closerequest' : 'any');
   panel.dataset.kind = kind;
   modalKind = kind; byId('panel-title').replaceChildren(title);
+  byId('map-brief')?.remove();
   byId('panel-body').replaceChildren(...content);
   const descriptions=['pause-goal-hint','pause-guidance','duel-gap'].filter(id=>byId(id));
   if (descriptions.length) panel.setAttribute('aria-describedby',descriptions.join(' '));
@@ -242,6 +243,15 @@ function openCircuit(trigger, stop) {
     return;
   }
 
+  // Keep the driving tip outside the zoomable 8:5 surface. In a cup
+  // the later stages can be inspected but never selected for the start.
+  const brief = route[0].brief ? paragraph('') : null;
+  if (brief) {
+    brief.id='map-brief';
+    brief.setAttribute('role','status');
+    panel.setAttribute('aria-describedby',brief.id);
+    panel.append(brief);
+  }
   const caption = document.createElement('span');
   caption.setAttribute('aria-live','polite');
   caption.setAttribute('aria-atomic','true');
@@ -257,6 +267,15 @@ function openCircuit(trigger, stop) {
     const position = document.createElement('small');
     position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
     caption.replaceChildren(position, tr(course.name));
+    const pick=picks[index];
+    const stars=previewStars(pick);
+    if (stars) caption.append(' ',stars);
+    if (brief) {
+      const badge=document.createElement('strong');
+      badge.textContent=course.laps+' tours';
+      if (pick.classList.contains('completed')) badge.append(' · ','Terminé');
+      brief.replaceChildren(badge,' ',course.brief);
+    }
     choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
     drawMap();
   }

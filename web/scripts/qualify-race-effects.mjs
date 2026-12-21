@@ -45,6 +45,7 @@ try {
     // A rival at the centre of a gate used to erase its number, sometimes
     // for over a second. Compare actual canvas pixels, including the finish.
     const {makeMinimap,makePauseMap}=await import('/src/minimap.js');
+    const {drawGround}=await import('/src/minimap-ground.js');
     const pauseMap=makePauseMap(engine.catalog);
     const differences=(a,b)=>a.reduce((n,p,i)=>n+(p!==b[i]),0);
     let frozenMap;
@@ -67,13 +68,41 @@ try {
         drawMap({...start,racers},true);
         return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
       };
-      const clearPose=course.route.find(p=>course.gateGeometry.every(g=>Math.hypot(g.x-p.x,g.y-p.y)*scale>37));
-      if (!clearPose) throw Error('No clear stretch on '+course.id);
-      // Compare all four segments to the same HUD without materials.
-      // The opaque pixels of the route, numbers and driver must survive.
+      const signs=[];
+      const project=p=>[128+(p.x-cx)*scale,88-(p.y-cy)*scale];
+      drawGround(flat,course,project,scale,signs);
       for (const nextGate of [1,2,3,0]) {
-        // Compare like for like away from the badges. The start grid
-        // can overlap the finish and trigger a callout on the pause map.
+        // Isolate the chevron by switching to the recovery state with
+        // the driver marker covered by the same corner mask in both
+        // frames. A missed gate also needs a distinct return halo.
+        const cue=(extra,rival,options)=>{
+          const racers=[{...player,nextGate,...extra}];
+          if (rival) racers.push(rival);
+          drawMap({...start,nextGate,racers,...options},true);
+          ctx.clearRect(map.width-40,0,40,40);
+          return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+        };
+        const normal=cue({}), fall=cue({falling:true});
+        if (differences(normal,fall)<100) throw Error('Missing chevron on '+course.id+' to '+nextGate);
+        // Locate the yellow stroke from the two rendered frames, independent
+        // of the layout algorithm, then park a competitor across the notch.
+        const notch=[], pixels=new Uint8Array(normal.buffer);
+        for (let i=0;i<normal.length;i++) {
+          if (normal[i]!==fall[i] && pixels[4*i]===255 && pixels[4*i+1]===228 && pixels[4*i+2]===59) notch.push(i);
+        }
+        if (notch.length<10) throw Error('Missing yellow notch on '+course.id+' to '+nextGate);
+        const mean=fn=>notch.reduce((sum,i)=>sum+fn(i)+.5,0)/notch.length;
+        const car={...driver,rank:2,color:'#ff2fa8',x:cx+(mean(i=>i%map.width)-128)/scale,
+          y:cy-(mean(i=>Math.floor(i/map.width))-88)/scale};
+
+        // Pixel parity only holds clear of every callout. The same stretch
+        // may be clear on one leg and carry the chevron on the next.
+        const clearPose=course.route.find(p=>{
+          const [x,y]=project(p);
+          return [...course.gateGeometry,car].every(g=>Math.hypot(g.x-p.x,g.y-p.y)*scale>37)
+            && signs.every(([u,v])=>Math.hypot(x-u,y-v)>31);
+        });
+        if (!clearPose) throw Error('No clear stretch on '+course.id+' to '+nextGate);
         const state={...start,nextGate,racers:[{...driver,x:clearPose.x,y:clearPose.y,nextGate}]};
         drawMap(state,true);
         withoutGround({...state,seasonTrack:state.seasonTrack && {...state.seasonTrack,mapSurfaces:[]}},true);
@@ -96,32 +125,24 @@ try {
         }
         if (ground<100) throw Error('Missing terrain on '+course.id+' to '+nextGate);
 
-        // Isolate the chevron by switching to the recovery state with
-        // the driver marker covered by the same corner mask in both
-        // frames. A missed gate also needs a distinct return halo.
-        const cue=(extra,rival,options)=>{
-          const racers=[{...player,nextGate,...extra}];
-          if (rival) racers.push(rival);
-          drawMap({...state,racers,...options},true);
-          ctx.clearRect(map.width-40,0,40,40);
-          return new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
-        };
-        const normal=cue({}), fall=cue({falling:true});
-        if (differences(normal,fall)<100) throw Error('Missing chevron on '+course.id+' to '+nextGate);
-        // Locate the yellow stroke from the two rendered frames, independent
-        // of the layout algorithm, then park a competitor across the notch.
-        const notch=[], pixels=new Uint8Array(normal.buffer);
-        for (let i=0;i<normal.length;i++) {
-          if (normal[i]!==fall[i] && pixels[4*i]===255 && pixels[4*i+1]===228 && pixels[4*i+2]===59) notch.push(i);
-        }
-        if (notch.length<10) throw Error('Missing yellow notch on '+course.id+' to '+nextGate);
-        const mean=fn=>notch.reduce((sum,i)=>sum+fn(i)+.5,0)/notch.length;
-        const car={...driver,rank:2,color:'#ff2fa8',x:cx+(mean(i=>i%map.width)-128)/scale,
-          y:cy-(mean(i=>Math.floor(i/map.width))-88)/scale};
         const checkNotch=(frame,kind)=>{
           const lost=notch.filter(i=>frame[i]!==normal[i]).length;
           if (lost) throw Error(kind+' hid '+lost+'/'+notch.length+' yellow pixels on '+course.id+' to '+nextGate);
         };
+        const park=(x,y)=>{
+          const canvas=pauseMap({...state,racers:[{...driver,x,y,nextGate}]}).map;
+          return new Uint32Array(canvas.getContext('2d').getImageData(0,0,map.width,map.height).data.buffer);
+        };
+        checkNotch(park(car.x,car.y),'Paused driver');
+        for (const [u,v] of signs) {
+          const frame=park(cx+(u-128)/scale,cy-(v-88)/scale);
+          const reference=new Uint32Array(paused.buffer);
+          for (let y=Math.floor(v)-12;y<=v+12;y++) for (let x=Math.floor(u)-12;x<=u+12;x++) {
+            if (Math.hypot(x+.5-u,y+.5-v)>12) continue;
+            const k=y*map.width+x;
+            if (frame[k]!==reference[k]) throw Error('Obscured ground sign on '+course.id+' to '+nextGate);
+          }
+        }
         checkNotch(cue({},car),'Rival');
         checkNotch(cue({rank:2},{...car,rank:1},{phase:'racing'}),'Leader');
         if (!course.trackID) checkNotch(cue({},null,{mode:'timeTrial',phase:'racing',

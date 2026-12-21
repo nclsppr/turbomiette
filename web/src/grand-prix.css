@@ -10,11 +10,15 @@
 .gp-chapter img { width:48px; height:48px; object-fit:cover; border-radius:50%; border:2px solid var(--ink); }
 .gp-chapter small { color:var(--blue); }
 /* Leave the circuit art clear. Filled and hollow stars also work in high contrast. */
+#panel-title .gp-stars { width:2.55em; vertical-align:middle; }
+#panel-title .gp-stars, #garage #tracks .gp-stars {
+  fill:none; stroke:#c4dcff; stroke-width:1.55; stroke-linejoin:round;
+}
 #garage #tracks .gp-stars {
   align-self:center; width:min(94%,clamp(44px,3.5rem,70px)); height:auto;
-  margin:0 auto 4px; fill:none; stroke:#c4dcff; stroke-width:1.55; stroke-linejoin:round;
+  margin:0 auto 4px;
 }
-#tracks .gp-stars .earned { fill:var(--yellow); stroke:var(--yellow); }
+#panel-title .gp-stars .earned, #tracks .gp-stars .earned { fill:var(--yellow); stroke:var(--yellow); }
 #tracks [aria-pressed=true] .gp-stars path { stroke:var(--ink); }
 #tracks [aria-pressed=true] .gp-stars .earned { fill:var(--ink); }
 #garage #tracks button:has(.gp-stars) span { margin-block:auto; padding-block:3px; }
@@ -23,6 +27,8 @@
   #garage #tracks .gp-stars { margin-block:0; }
 }
 @media (forced-colors:active) {
+  #panel-title .gp-stars path { stroke:CanvasText; }
+  #panel-title .gp-stars .earned { fill:CanvasText; }
   #garage #tracks .gp-stars path { stroke:ButtonText; }
   #garage #tracks .gp-stars .earned { fill:ButtonText; }
 }
