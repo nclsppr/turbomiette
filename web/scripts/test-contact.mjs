@@ -9,7 +9,8 @@ import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
-import {bedroomRampHeight,makeTireContact,outdoorInk,placeTireContact} from '../src/tire-contact.js';
+import {bedroomRampHeight,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
+import {installRouteBorder} from '../src/route-border.js';
 import {OverviewCamera} from '../src/race-camera.js';
 import {makeTirePrints,printOffset} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
@@ -710,18 +711,57 @@ for (const [track,probes,inks,stage] of [
     }
     ray.far=top;
   }
+  // Include the replacement workshop arrows, but not the raised yarn
+  // and straw edging or the old tape the game hides at load time.
+  const guides=[], artwork=new Scene();
+  if (!stage) {
+    const circuit=engine.catalog.tracks.find(t=>t.id===track);
+    assert(installRouteBorder(artwork,glb.scene,circuit.border,false));
+    artwork.updateMatrixWorld();
+    glb.scene.traverseVisible(group=>{
+      if (!/^Zone[ _]RouteGuide[ _]/.test(group.name)) return;
+      group.traverseVisible(m=>{if (m.isMesh && m.material.depthWrite) guides.push(m);});
+    });
+    const arrows=artwork.getObjectByName('Garage arrows');
+    if (arrows) guides.push(arrows);
+  }
+  const ink=stage ? null : contactInk(glb.scene,track,artwork.getObjectByName('Garage arrows'));
+  if (ink) {
+    assert.equal(ink(1,1,0),0,track+' bare floor');
+    if (jam) assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
+  }
+  const shadow={pose:new Group(),contact:makeTireContact()}, tire=new Vector3();
+  const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.3);
   const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
   for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({...layout,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
+    let marked=0, inclined=0;
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver'||race.phase==='finished') break;
+      const driver=race.racers[0];
+      if (!stage && !driver.falling && !driver.rescueLift && !driver.jumpHeight) {
+        placeTireContact(shadow.contact,driver,track,ink);
+        alignVehicle(shadow,driver);
+        shadow.contact.updateMatrix();
+        for (const x of [-.155,.155]) for (const y of [-.148,.148]) {
+          tire.set(x,y,0).applyMatrix4(shadow.contact.matrix);
+          down.ray.origin.set(tire.x,driver.height+.15,tire.z);
+          const [hit]=down.intersectObjects(guides,false);
+          // The arrow on the toast can overlap a tire still on the
+          // lower table. It must remain in front until the step up.
+          if (!hit || (jam && hit.point.y>.11 && driver.height<.10)) continue;
+          marked++;
+          if (Math.abs(driver.contactPitch)>.1) inclined++;
+          assert(tire.y>hit.point.y,track+' shadow under '+hit.object.name+' at '+hz+' Hz, frame '+n);
+        }
+      }
       if (stage && !approaches.size) {
         // At the crest the chassis levels out before the rear tires.
         // Compare the launch itself with the plank or root under the chip.
@@ -782,7 +822,7 @@ for (const [track,probes,inks,stage] of [
         }
         if(previous && car.jumpHeight>previous.jumpHeight && car.height<previous.height) {
           const contact=makeTireContact();
-          placeTireContact(contact,car,track);
+          placeTireContact(contact,car,track,ink);
           assert(Math.abs(contact.position.y-.009)<1e-8,'shadow returns to the kitchen table');
           assert(body>=previous.height+previous.chassisLift,'toast edge knocked the car down');
           assert(Math.abs(race.camera.eye[1]-body-.34)<1e-8,'driver and body stay together in flight');
@@ -824,6 +864,10 @@ for (const [track,probes,inks,stage] of [
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if (!stage) {
+      assert(marked>300,track+' tire centres over painted guides');
+      if (garage || ramps.length) assert(inclined>0,track+' guide on an incline');
+    }
     if(garage) assert(bridgeChips>100,'wooden bridge at '+hz+' Hz');
     if(stage) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
@@ -835,7 +879,7 @@ for (const [track,probes,inks,stage] of [
     }
   }
 }
-console.log('Split axles, ruler, jam, wet shadows, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, wet shadows, indoor markings, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
@@ -854,7 +898,7 @@ for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
   const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
   const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   scene.updateMatrixWorld();
-  const ink=outdoorInk(scene), contact=makeTireContact();
+  const ink=contactInk(scene,track), contact=makeTireContact();
   function shadow(x,north,height=0,contactPitch=0) {
     placeTireContact(contact,{x:x*100,y:north*100,height,contactPitch,jumpHeight:0,rescueLift:0},track,ink);
     return contact.position.y;

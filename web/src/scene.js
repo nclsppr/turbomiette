@@ -1,4 +1,4 @@
-import { makeTireContact, outdoorInk, placeTireContact } from './tire-contact.js';
+import { makeTireContact, contactInk, placeTireContact } from './tire-contact.js';
 import { prepareShowroom } from './showroom.js';
 import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
@@ -412,7 +412,10 @@ export async function makeRaceRenderer(canvas) {
     // Freeze only after sceneryMotion has installed the weather mesh.
     // During the race its instance buffer changes, its transform stays fixed.
     tightenTrackBounds(track,true);
-    if (profile.outdoor) current.ink=outdoorInk(track);
+    if (profile.outdoor || state.mode!=='freeLaps') {
+      const arrows=state.track==='garage-workshop' ? scene.getObjectByName('Garage arrows') : null;
+      current.ink=contactInk(track,state.track,arrows);
+    }
     if (!software) {
       current.reflections = studioEnvironment(renderer,profile);
       scene.environment = current.reflections.texture;

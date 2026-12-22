@@ -66,7 +66,7 @@ export function rootHeight(x,north) {
 
 // GarageLayout.bridgeHeading, in the rotated workshop. The 0.32-high
 // central deck extends .48 either way. Both ramps drop over 2.08 units.
-// Include the raised wooden strips on top of the physical surface.
+// Include the chalk dashes above the physical surface for loose chips.
 const bridgeLength=Math.hypot(.37,.55);
 const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
 export function bridgeHeight(x,north) {
@@ -85,24 +85,35 @@ function spillLift(distance,spread,top) {
   return .009+(top-.009)*Math.min(1,(.5*spread-distance)/.14);
 }
 
-// The ground cards and chequers top out at .0165. A few ink strokes
-// and the picnic cloth sit higher. Index just those details once, after
-// the track matrices are frozen. A 32 × 24 room needs 12 KiB at this pitch.
-export function outdoorInk(track) {
-  const heights=new Uint8Array(128*96);
+// Index opaque markings once, after the track matrices are frozen.
+// Outdoors the ground cards and chequers already clear .0165. Indoors
+// only the visible route layer counts, not the raised yarn or straw.
+// One byte per cell, from 12 KiB outside to 18.5 KiB in the workshop.
+export function contactInk(track,room,arrows) {
+  const garage=room==='garage-workshop', bedroom=room==='unicorn-bedroom';
+  const indoor=garage || bedroom || room==='breakfast';
+  const rows=garage ? 148 : bedroom ? 112 : 96;
+  const heights=new Uint8Array(128*rows);
+  // Allow an extra half cell for interpolation on indoor floors.
+  const pad=indoor ? .50 : .38;
   const bounds=new Box3(), vertex=new Vector3(), matrix=new Matrix4();
   function cover({min,max}) {
     // Expand by the shadow radius, including a little room for filtering.
-    const x0=Math.max(0,Math.floor(4*(min.x-.38)));
-    const x1=Math.min(127,Math.floor(4*(max.x+.38)));
-    const y0=Math.max(0,Math.floor(4*(-max.z-.38)));
-    const y1=Math.min(95,Math.floor(4*(-min.z+.38)));
-    const height=Math.ceil(max.y*1000)+2;
+    const x0=Math.max(0,Math.floor(4*(min.x-pad)));
+    const x1=Math.min(127,Math.floor(4*(max.x+pad)));
+    const y0=Math.max(0,Math.floor(4*(-max.z-pad)));
+    const y1=Math.min(rows-1,Math.floor(4*(-min.z+pad)));
+    // On the bridge and rainbow ramps store relief relative to the
+    // inclined support. A horizontal .20 chalk dash overhangs the
+    // slope by .10/6.5 at its lower end. Bedroom tape follows the deck.
+    let height=Math.ceil(max.y*1000)+2;
+    if (garage && max.y>.022) height=38;
+    if (bedroom && max.y>.05) height=33;
     for (let y=y0;y<=y1;y++) {
       for (let i=y*128+x0;i<=y*128+x1;i++) heights[i]=Math.max(heights[i],height);
     }
   }
-  track.traverseVisible(mesh=>{
+  function indexMesh(mesh) {
     if (!mesh.isMesh || mesh.material.transparent || !mesh.material.depthWrite) return;
     const g=mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
@@ -113,7 +124,7 @@ export function outdoorInk(track) {
       } else matrix.copy(mesh.matrixWorld);
       bounds.copy(g.boundingBox).applyMatrix4(matrix);
       // Leave solid props such as the feet of the arches above the ink.
-      if (bounds.max.y<.018 || bounds.max.y>.033 || bounds.min.y<-.01) continue;
+      if (!indoor && (bounds.max.y<.018 || bounds.max.y>.033 || bounds.min.y<-.01)) continue;
       // Individual cloth panels have a tight box. The ink is batched by
       // colour across the whole room, so bound each triangle separately.
       if (mesh.isInstancedMesh) { cover(bounds); continue; }
@@ -124,11 +135,32 @@ export function outdoorInk(track) {
           const index=g.index ? g.index.getX(k) : k;
           bounds.expandByPoint(vertex.fromBufferAttribute(p,index).applyMatrix4(matrix));
         }
-        if (bounds.max.y>=.018) cover(bounds);
+        if (bounds.max.y>=(indoor ? .008 : .018)) cover(bounds);
       }
     }
-  });
-  return (x,north)=>x>=0 && x<32 && north>=0 && north<24
+  }
+  if (indoor) {
+    track.traverseVisible(layer=>{
+      if (/^Zone[ _]RouteGuide[ _]/.test(layer.name)) layer.traverseVisible(indexMesh);
+    });
+    if (arrows?.visible) indexMesh(arrows);
+    // Blend between cell centres so a wheel entering a dash doesn't
+    // make the shadow pop. Keep the high toast separate from the table.
+    function sample(i,floor) {
+      const h=heights[i];
+      return h>110 && floor<.10 ? 0 : h;
+    }
+    return (x,north,floor)=>{
+      const u=x*4-.5, v=north*4-.5;
+      if (u<0 || u>=127 || v<0 || v>=rows-1) return 0;
+      const col=Math.floor(u), row=Math.floor(v), i=row*128+col;
+      const a=u-col, b=v-row;
+      return .001*((1-b)*((1-a)*sample(i,floor)+a*sample(i+1,floor))+
+        b*((1-a)*sample(i+128,floor)+a*sample(i+129,floor)));
+    };
+  }
+  track.traverseVisible(indexMesh);
+  return (x,north)=>x>=0 && x<32 && north>=0 && north<rows/4
     ? heights[Math.floor(north*4)*128+Math.floor(x*4)]*.001 : 0;
 }
 
@@ -150,11 +182,15 @@ export function placeTireContact(contact,racer,track,ink) {
     clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
   } else if (track==='sandbox-square' || track==='forest-picnic' || track==='christmas-garden') {
     clearance=.018;
-    if (ink) {
-      const top=ink(x,north) || clearance;
+  }
+  if (ink) {
+    const top=ink(x,north,floor);
+    if (track==='garage-workshop' || track==='unicorn-bedroom') {
+      clearance=Math.max(clearance,top);
+    } else if (top || track!=='breakfast') {
       // At the foot of the root one edge of the decal is already tilted.
       const slope=Math.hypot(racer.bank??0,racer.contactPitch??racer.pitch??0);
-      clearance=Math.max(clearance,top+.25*slope-floor);
+      clearance=Math.max(clearance,(top||clearance)+.25*slope-floor);
     }
   }
   contact.position.set(x,floor+clearance,-north);

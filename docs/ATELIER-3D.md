@@ -2262,7 +2262,7 @@ Le [test Web](../web/scripts/qualify-mode-menu.mjs) conserve le seuil d’un pix
 
 Dans Tartines en cavale et Boucan au garage, la confiture, le café et l’huile pouvaient recouvrir l’ombre de contact. Le plan de deux triangles passe au-dessus de chaque flaque dès qu’une roue atteint le bord. Il redescend progressivement sur le sol sec. En saut, seule la taille de l’empreinte élargit la zone à couvrir.
 
-Au garage, le moteur renvoie la même matière sur le béton et sur le pont de bois. Chaque roue arrière choisit désormais ses éclats à partir de sa position sur le pont. Leur trajectoire tient compte des deux rampes et des lattes en relief. Les matériaux du moteur, les hauteurs des bolides et les réserves de particules restent inchangés.
+Au garage, le moteur renvoie la même matière sur le béton et sur le pont de bois. Chaque roue arrière choisit désormais ses éclats à partir de sa position sur le pont. Leur trajectoire tient compte des deux rampes et des traits de craie en relief. Les matériaux du moteur, les hauteurs des bolides et les réserves de particules restent inchangés.
 
 Depuis `web`, `node scripts/test-contact.mjs` décode les modèles GLB, mesure les sommets des trois flaques et vérifie le contact au bord, en saut et sur sol sec. Les essais du pont contrôlent la couleur et le bas des projections à 60 et 120 Hz, dans les deux profils de rendu.
 
@@ -2315,6 +2315,12 @@ Après la compilation, [le script de cache](../web/scripts/asset-headers.mjs) r�
 Les deux manches s’arrêtent à la première porte de **Tartines en cavale**. Dans le garage, l’agrandissement et la grille de départ, le [plan illustré](../web/src/route-preview.js) reprend le premier tronçon du moteur. Deux flèches marquent le départ et le damier surmonte le numéro 1. La tartine souriante et le chocolat sur la serviette restent en dehors de la ligne de course.
 
 Dans l’agrandissement, **Aperçu** suit les deux bolides jusqu’à la porte 1. Le retour au championnat rétablit l’affiche du tour complet. Les essais [des menus](../web/scripts/qualify-mode-menu.mjs) et [des deux manches](../web/scripts/qualify-sprint.mjs) vérifient ces transitions avec et sans l’illustration classique de la cuisine. Le [contrôle des plans](../web/scripts/test-minimap.mjs) vérifie les neuf boucles et le tracé ouvert du duel.
+
+## L’ombre des roues sur les marquages intérieurs du Web
+
+Les pointillés de craie du garage, les rubans de la chambre et les flèches de la cuisine masquaient les taches sombres sous certaines roues. Au chargement, [la projection des ombres](../web/src/tire-contact.js) relève les marquages visibles dans une grille de 12 à 18,5 Kio. Entre les cases, la hauteur varie progressivement. Elle suit la pente du pont et des rampes arc-en-ciel. La flèche sur la tartine reste au-dessus de l’ombre tant que le bolide est sur la table.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les quatre centres de roue au relief des modèles décodés pendant la course de Lola à 60 et 120 Hz. Les rayons servent uniquement au test. En course, chaque bolide conserve les deux triangles et le masque d’origine. Les tracés, la physique, les empreintes au sol et les versions Apple restent inchangés.
 
 ## Reproduire les exports
 
