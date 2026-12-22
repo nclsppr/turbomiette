@@ -11,6 +11,7 @@ import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
 import {bedroomRampHeight,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
 import {installRouteBorder} from '../src/route-border.js';
+import {installClassicCards,installStageRibbon} from '../src/stage-ribbon.js';
 import {OverviewCamera} from '../src/race-camera.js';
 import {makeTirePrints,printOffset} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
@@ -621,6 +622,28 @@ for (const low of [false,true]) for (const side of [-1,1]) for (const direction 
   assert.equal(leaves,trail.count/2);
 }
 
+// Cross the lower joint in both directions, including a jump.
+// The shadow eases to half the grade at the seam and clears its tilt
+// on the first frame back on flat ground, without changing the chassis.
+{
+  const car={pose:new Group(),contact:makeTireContact()};
+  for (const jumpHeight of [0,.8]) for (const heading of [0,Math.PI]) {
+    const spread=1+.38*jumpHeight, span=.155*spread;
+    for (const t of [-1.1,-.5,0,.5,1.1,-2]) {
+      const depth=span*t, floor=Math.max(0,depth/2.6);
+      const racer={x:(19.2-depth)*100,y:1520,heading,height:floor+.65*jumpHeight,
+        jumpHeight,rescueLift:0,rescueRoll:0,bank:0,pitch:.13,
+        contactPitch:depth>0 ? Math.atan(-Math.cos(heading)/2.6) : 0};
+      placeTireContact(car.contact,racer,'unicorn-bedroom');
+      alignVehicle(car,racer);
+      const start=Math.max(0,depth-span)/2.6, end=Math.max(0,depth+span)/2.6;
+      assert(Math.abs(car.contact.position.y-.009-(start+end)/2)<1e-8);
+      assert(Math.abs(Math.tan(car.contact.rotation.z)+Math.cos(heading)*(end-start)/(2*span))<1e-8);
+      assert.equal(car.pose.rotation.z,racer.pitch);
+    }
+  }
+}
+
 // Compare the entire flight against the decoded decks and both rug layers.
 // Sample bare patches to find the meshes without relying on export names.
 // Both silhouettes fit inside the unit sphere. Its transformed vertical
@@ -711,28 +734,89 @@ for (const [track,probes,inks,stage] of [
     }
     ray.far=top;
   }
-  // Include the replacement workshop arrows, but not the raised yarn
-  // and straw edging or the old tape the game hides at load time.
-  const guides=[], artwork=new Scene();
-  if (!stage) {
-    const circuit=engine.catalog.tracks.find(t=>t.id===track);
-    assert(installRouteBorder(artwork,glb.scene,circuit.border,false));
+  // Match scene.js, including the replacement workshop arrows and
+  // the new markings of the specials. Keep raised yarn and straw out.
+  function floorArt(layout) {
+    engine.start({...layout,driver:'lola',seed:42});
+    const model=glb.scene.clone(), artwork=new Scene(), guides=[];
+    const special=engine.step(0).seasonTrack;
+    const circuit=special ?? engine.catalog.tracks.find(t=>t.id===track);
+    assert(installRouteBorder(artwork,model,circuit.border,false,!!special));
+    if (special) {
+      model.traverse(node=>{if (/^Zone[ _]RouteGuide[ _]/.test(node.name)) node.visible=false;});
+      assert(installStageRibbon(artwork,model,circuit.ribbon,false));
+    } else if (stage) assert(installClassicCards(artwork,model,circuit.cardPrint,false));
+    model.updateMatrixWorld();
     artwork.updateMatrixWorld();
-    glb.scene.traverseVisible(group=>{
-      if (!/^Zone[ _]RouteGuide[ _]/.test(group.name)) return;
-      group.traverseVisible(m=>{if (m.isMesh && m.material.depthWrite) guides.push(m);});
+    function collect(m) { if (m.isMesh && m.material.depthWrite) guides.push(m); }
+    model.traverseVisible(group=>{
+      if (/^Zone[ _]RouteGuide[ _]/.test(group.name)) group.traverseVisible(collect);
     });
-    const arrows=artwork.getObjectByName('Garage arrows');
-    if (arrows) guides.push(arrows);
-  }
-  const ink=stage ? null : contactInk(glb.scene,track,artwork.getObjectByName('Garage arrows'));
-  if (ink) {
+    for (const name of ['Garage arrows','Stage ribbon and cards','Classic cards']) {
+      artwork.getObjectByName(name)?.traverseVisible(collect);
+    }
+    const ink=contactInk(model,track,artwork.getObjectByName('Garage arrows'));
     assert.equal(ink(1,1,0),0,track+' bare floor');
     if (jam) assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
+    return {guides,ink};
   }
+  const {ink,guides}=floorArt({track});
+  const reverse=stage && floorArt({mode:'special',specialStageID:stage});
   const shadow={pose:new Group(),contact:makeTireContact()}, tire=new Vector3();
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.3);
   const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
+  const feetAt=ramps.length ? [[19.2,15.2],[3.2,2.8]] : garage ? [-2.56,2.56].map(d=>{
+    const offset=d/Math.hypot(.37,.55);
+    return [6.36-.37*offset,14.12+.55*offset];
+  }) : probes;
+  // In a duel the trailing car can hit the joint at a different angle.
+  // Probe both axles as the centre moves on and off each ramp, including
+  // the reverse approaches of the special courses. Those are solo only.
+  if (!jam) for (const layout of layouts) for (const hz of [60,120]) {
+    const solo=!!layout.specialStageID;
+    engine.start({...layout,driver:'lola',secondDriver:solo ? undefined : 'lola',seed:42});
+    const cars=Array.from({length:solo ? 1 : 2},()=>({pose:new Group(),contact:makeTireContact()}));
+    const feet=[0,0], players=cars.map(()=>0);
+    const paint=solo ? reverse.ink : ink;
+    const marks=solo ? reverse.guides : guides;
+    let painted=0;
+    for (let n=0;n<120*hz;n++) {
+      const race=engine.step(1/hz,{},1.6,false,true);
+      if (race.phase==='roundOver' || race.phase==='finished') break;
+      for (const driver of race.racers) {
+        if (driver.playerIndex==null || driver.falling || driver.jumpHeight || driver.rescueLift) continue;
+        const x=driver.x/100, north=driver.y/100;
+        const index=feetAt.findIndex(([u,v])=>Math.hypot(x-u,north-v)<.7);
+        if (index<0) continue;
+        const car=cars[driver.playerIndex];
+        placeTireContact(car.contact,driver,track,paint);
+        alignVehicle(car,driver);
+        car.contact.updateMatrix();
+        const lift=car.contact.position.y-driver.height;
+        assert(lift>0 && lift<.09,'keep the shadow close to the tires');
+        assert.equal(car.pose.rotation.z,driver.pitch+driver.rescueRoll);
+        assert.equal(car.pose.rotation.x,driver.chassisBank??driver.bank);
+        feet[index]++;
+        players[driver.playerIndex]++;
+        for (const u of [-.155,.155]) for (const v of [-.148,.148]) {
+          tire.set(u,v,0).applyMatrix4(car.contact.matrix);
+          down.ray.origin.set(tire.x,driver.height+.15,tire.z);
+          const [deck]=down.intersectObjects(ramps[index]??floor,false);
+          const [mark]=down.intersectObjects(marks,false);
+          if (mark) painted++;
+          const y=Math.max(0,deck?.point.y??0,mark?.point.y??0);
+          assert(tire.y>y,(layout.specialStageID??track)+' foot '+index+' P'+(driver.playerIndex+1)+
+            ' '+hz+' Hz frame '+n+' at '+tire.y+' below '+y);
+        }
+      }
+    }
+    // Seau express leaves the side of the plank before the second foot.
+    assert(players.every(n=>n>0) && (layout.specialStageID==='seau-express' || feet.every(n=>n>0)),
+      (layout.specialStageID??track)+' missing ramp samples');
+    if (ramps.length || garage || layout.specialStageID==='grand-detour') {
+      assert(painted>0,'missing ink at a ramp joint on '+(layout.specialStageID??track));
+    }
+  }
   for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({...layout,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
@@ -879,7 +963,7 @@ for (const [track,probes,inks,stage] of [
     }
   }
 }
-console.log('Split axles, ruler, jam, wet shadows, indoor markings, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, wet shadows, indoor markings, ramp joints, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
