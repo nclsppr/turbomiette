@@ -109,18 +109,30 @@ async function measurePoses() {
       const start=performance.now();
       await view.load(state,engine.catalog);
       const loadMs=Math.round(performance.now()-start);
-      const render=()=>{
+      const render=(reduced=false)=>{
         draws=triangles=0;
         const begin=performance.now();
-        view.draw(state,1/60,false,{});
+        view.draw(state,1/60,reduced,{});
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         return +(performance.now()-begin).toFixed(2);
       };
       // Sample the same duel from far enough away to draw the whole
       // room, after the reference screenshot and outside timing samples.
-      window.measureWide=()=>{
-        state.camera.height=80;
-        render();
+      window.measureWide=portraitStep=>{
+        if (portraitStep!==undefined) {
+          // Same grid, but now park Malia on the line and steer Lola
+          // towards the next gate on the tall, narrow screen.
+          const aspect=innerWidth/innerHeight;
+          engine.start({track:id,driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
+          state=engine.step(0,{},aspect,true,false);
+          for(let i=0;i<=portraitStep;i++) {
+            const car=state.racers[0], delta=car.guideHeading-car.heading;
+            const steering=Math.max(-1,Math.min(1,1.2*Math.atan2(Math.sin(delta),Math.cos(delta))));
+            state=engine.step(.125,{steering,second:{brake:true}},aspect,true,false);
+          }
+          if (state.phase!=='racing') throw Error('Missing portrait duel on '+id);
+        } else state.camera.height=80;
+        render(portraitStep!==undefined);
         return {draws,triangles};
       };
       const firstMs=render();
@@ -161,12 +173,23 @@ async function measurePoses() {
     await writeFile(join(output,'report.json'),JSON.stringify(result,null,2));
     console.log(label,row.draws,row.triangles,row.loadMs,row.firstMs,row.medianMs);
   };
+  const portraitSteps={breakfast:177,'unicorn-bedroom':124,'garage-workshop':385};
+  async function checkWide(id,step) {
+    const label=id+(step===undefined ? '-wide' : '-portrait');
+    const cost=await page.evaluate(n=>window.measureWide(n),step);
+    console.log(label,cost);
+    assert.ok(cost.draws>0 && cost.draws<300 && cost.triangles>0 && cost.triangles<500000,label);
+  }
   if(!process.env.STUDIO_EXTRAS_ONLY)for(const id of metrics.tracks) {
     await measure(id+'-overhead',{id});
     if (!process.env.STUDIO_BASELINE) {
-      const wide=await page.evaluate(()=>window.measureWide());
-      console.log(id+'-wide',wide);
-      assert.ok(wide.draws>0 && wide.draws<300 && wide.triangles>0 && wide.triangles<500000,id+' wide duel');
+      await checkWide(id);
+      if (portraitSteps[id]!==undefined) {
+        const size=page.viewportSize();
+        await page.setViewportSize({width:320,height:844});
+        await checkWide(id,portraitSteps[id]);
+        await page.setViewportSize(size);
+      }
     }
     await measure(id+'-cockpit',{id,solo:true});
   }

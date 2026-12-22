@@ -241,13 +241,18 @@ function checkDistant(root,name) {
     update({left:-width/2,right:width/2,top:height/2,bottom:-height/2});
     return inventory();
   };
-  assert.deepEqual(zoom(80,23),near);
+  // The two cars can be tens of units apart vertically while a
+  // portrait screen still shows less than 24 units across the room.
+  assert.deepEqual(zoom(11,52),near);
+  assert.deepEqual(zoom(80,15),near);
   const far=zoom(80,26);
   assert.deepEqual(far.props,near.props,name+' lost or moved a prop');
   assert(far.meshes.length<near.meshes.length-50 && far.triangles<near.triangles-15000,name);
-  assert.deepEqual(zoom(80,23),far);
-  assert.deepEqual(zoom(21,26),near);
-  assert.deepEqual(zoom(80,26),far);
+  assert.deepEqual(zoom(11,15),far);
+  assert.deepEqual(zoom(9,52),near);
+  assert.deepEqual(zoom(20,52),far);
+  assert.deepEqual(zoom(80,13),near);
+  assert.deepEqual(zoom(12,16),far);
   console.log('Distant room',name,near.meshes.length-far.meshes.length,'fewer meshes,',near.triangles-far.triangles,'fewer triangles');
 }
 
