@@ -103,20 +103,25 @@ function duelHeading(scene,i) {
   marker.renderOrder=8;
   marker.visible=false;
   scene.add(marker);
-  return (ring,p,px,separation)=>{
+  return (ring,p,px,separation,room)=>{
     // At 30 pixels the car is still readable. Keep both original rings in
     // a close pass, even if the camera is still zooming in after a split.
     const size=T.MathUtils.smoothstep(30-.634/px,0,10);
     const frame=Math.round(8*size*T.MathUtils.smoothstep(separation,46,58))-1;
-    marker.visible=ring.visible && frame>=0;
+    const t=(frame+1)/8, radius=16+7*t;
+    const scale=Math.min(1,room/radius);
+    // At the camera's zoom limit, fit the arrow between the HUD and keys.
+    // Keep the ground ring if the tip would disappear into the car's nose.
+    marker.visible=ring.visible && frame>=0 &&
+      (scale===1 || (room>=13 && (14.5+6.5*t)*px*scale>=.38));
     if(!marker.visible) return 0;
     ring.visible=false;
     marker.position.copy(ring.position);
-    marker.scale.set(48*px,48*px,1);
+    marker.scale.set(48*px*scale,48*px*scale,1);
     map.offset.set((frame%4)*.25,frame < 4 ? .5 : 0);
     // Project the car's forward vector through the 15° overhead camera.
     marker.material.rotation=Math.atan2(Math.sin(p.heading)*ground,Math.cos(p.heading));
-    return 16+7*(frame+1)/8;
+    return radius*scale;
   };
 }
 
@@ -180,24 +185,30 @@ function humanMarker(scene,i,duel) {
       const dy = (other.y-p.y)/100*ground + (other.height-p.height)*lift;
       const dx = (other.x-p.x)/100;
       const paired = !other.finished && !other.eliminated && !other.falling && !other.rescueMark;
-      const reach = heading(ring,p,px,paired ? Math.hypot(dx,dy)/px : Infinity);
-      const gap = Math.max(.31+px*18, (reach+18)*px/ground);
-      const close = paired && Math.abs(dx) < 51*px && Math.abs(dy) < 2*gap*ground + 34*px;
       const north = projectedNorth(p,state.camera,overview?.deck ?? state.camera.y);
       const top = span*(.5 + (overview?.duelShift ?? 0));
       const ceiling = top - span*(overview?.hudFraction ?? 0);
       const floor = top - span*(1 - (overview?.touchFraction ?? 0));
+      const room = Math.min(ceiling-north,north-floor)/px - .25;
+      const reach = heading(ring,p,px,paired ? Math.hypot(dx,dy)/px : Infinity,room);
+      const gap = Math.max(.31+px*18, (reach+18)*px/ground);
+      const close = paired && Math.abs(dx) < 51*px && Math.abs(dy) < 2*gap*ground + 34*px;
       const clearance = gap*ground + 18*px;
       tag.position.copy(ring.position);
-      if (close && (Math.max(north,north+dy)+clearance > ceiling ||
-                    Math.min(north,north+dy)-clearance < floor)) {
-        // Neither name fits between the drivers. Put both on the outside
-        // instead of hiding one behind a timer or a touch control.
+      const above = north+clearance <= ceiling;
+      const below = north-clearance >= floor;
+      if ((!above && !below) || (close && (Math.max(north,north+dy)+clearance > ceiling ||
+                                           Math.min(north,north+dy)-clearance < floor))) {
+        // Even one driver can run out of space on both sides vertically.
+        // Move the label outwards and leave one pixel around its 32 px box.
         const left = dx > 0 || (dx === 0 && i === 0);
         tag.position.x += (left ? -1 : 1) * (Math.max(.317,reach*px)+25*px);
+        const pad = Math.min(17*px,(ceiling-floor)/2);
+        const center = T.MathUtils.clamp(north,floor+pad,ceiling-pad);
+        tag.position.z += (north-center)/ground;
       } else {
-        const below = close ? dy > 0 || (dy === 0 && i === 1) : north+clearance > ceiling;
-        tag.position.z += (below ? 1 : -1) * gap;
+        const lower = close ? dy > 0 || (dy === 0 && i === 1) : !above;
+        tag.position.z += (lower ? 1 : -1) * gap;
       }
     }
     if (preferences.haptics && Number.isInteger(input?.padIndex) && (bits & 59) && state.roundTime >= rumbleAt) {
