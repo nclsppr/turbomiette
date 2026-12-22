@@ -16,7 +16,9 @@ const signs={
   ice:[23,-34,'M-2-12H2V-4L9-8L11-5L4 0L11 5L9 8L2 4V12H-2V4L-9 8L-11 5L-4 0L-11-5L-9-8L-2-4Z']
 };
 
-function sign(ctx,kind,rim,x,y) {
+const signRadius=14;
+
+function sign(ctx,kind,rim,x,y,occupied,mask) {
   const [dx,dy,icon,glint]=signs[kind];
   const stem=new Path2D();
   stem.moveTo(x,y);
@@ -24,10 +26,15 @@ function sign(ctx,kind,rim,x,y) {
   ctx.strokeStyle=rim;
   ctx.lineWidth=3;
   ctx.stroke(stem);
+  occupied?.push([x+dx,y+dy,signRadius]);
+  if (mask) {
+    mask.moveTo(x+dx+signRadius,y+dy);
+    mask.arc(x+dx,y+dy,signRadius,0,2*Math.PI);
+  }
   ctx.translate(x+dx,y+dy);
   ctx.fillStyle='#091443';
   const disc=new Path2D();
-  disc.arc(0,0,14,0,Math.PI*2);
+  disc.arc(0,0,signRadius,0,Math.PI*2);
   ctx.fill(disc);
   ctx.fillStyle=rim;
   ctx.fill(new Path2D(icon));
@@ -37,7 +44,7 @@ function sign(ctx,kind,rim,x,y) {
   }
 }
 
-export function drawGround(ctx,course,point,scale,occupied) {
+export function drawGround(ctx,course,point,scale,occupied,mask) {
   const room=course.trackID ?? course.id;
   for (const {kind,center,size,rotation} of course.mapSurfaces ?? []) {
     if (!Object.hasOwn(paints,kind)) continue;
@@ -94,11 +101,7 @@ export function drawGround(ctx,course,point,scale,occupied) {
     ctx.restore();
     if (Object.hasOwn(signs,kind)) {
       ctx.save();
-      sign(ctx,kind,rim,x,y);
-      if (occupied) {
-        const [dx,dy]=signs[kind];
-        occupied.push([x+dx,y+dy,14]);
-      }
+      sign(ctx,kind,rim,x,y,occupied,mask);
       ctx.restore();
     }
   }
