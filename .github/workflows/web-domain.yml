@@ -1,0 +1,73 @@
+name: Domaine Turbo Miette
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - wrangler.jsonc
+      - worker/attach-domain.mjs
+      - worker/test-domain.mjs
+      - .github/workflows/web-domain.yml
+  pull_request:
+    paths:
+      - wrangler.jsonc
+      - worker/attach-domain.mjs
+      - worker/test-domain.mjs
+      - .github/workflows/web-domain.yml
+
+permissions:
+  contents: read
+
+jobs:
+  domain-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node worker/test-domain.mjs
+
+  domain:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: domain-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    environment: production
+    concurrency: turbomiette-domain
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rattacher le sous-domaine sans remplacer les enregistrements existants
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node worker/attach-domain.mjs
+      - name: Vérifier HTTPS et la version du jeu sur les deux adresses
+        run: |
+          set -euo pipefail
+          read_site() {
+            local site=$1 revision version
+            revision=$(curl -fsS --max-time 8 "$site/revision.txt") || return 1
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || return 1
+            version=$(curl -fsS --max-time 8 "$site/api/health" |
+              jq -er 'select(.ready == true) | .version | strings | select(length > 0)') || return 1
+            echo "$revision $version"
+          }
+          for attempt in {1..40}; do
+            if primary=$(read_site https://turbomiette.com) &&
+               alias_site=$(read_site https://turbomiette.nicolaspieper.com) &&
+               [[ "$primary" == "$alias_site" ]]; then
+              echo "Jeu et Worker identiques sur les deux domaines · $primary"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Vérifier le certificat et le rattachement du sous-domaine."
+          exit 1
