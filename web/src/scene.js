@@ -1,4 +1,4 @@
-import { makeTireContact, placeTireContact } from './tire-contact.js';
+import { makeTireContact, outdoorInk, placeTireContact } from './tire-contact.js';
 import { prepareShowroom } from './showroom.js';
 import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
@@ -404,13 +404,14 @@ export async function makeRaceRenderer(canvas) {
     current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile,ghost),
-      effects:raceEffects(scene,state,lightProfile,cars),course,
+      effects:raceEffects(scene,state,lightProfile,cars,circuit?.mapSurfaces),course,
       surround:state.duel ? duelSurround(scene,state.track) : null,
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
     // Freeze only after sceneryMotion has installed the weather mesh.
     // During the race its instance buffer changes, its transform stays fixed.
     tightenTrackBounds(track,true);
+    if (profile.outdoor) current.ink=outdoorInk(track);
     if (!software) {
       current.reflections = studioEnvironment(renderer,profile);
       scene.environment = current.reflections.texture;
@@ -474,7 +475,7 @@ export async function makeRaceRenderer(canvas) {
       car.pose.scale.setScalar(racer.rescueScale);
       updateRescue(car.rescue, racer);
       car.contact.visible = car.pose.visible && !racer.falling;
-      if (car.contact.visible) placeTireContact(car.contact,racer,current.trackID);
+      if (car.contact.visible) placeTireContact(car.contact,racer,current.trackID,current.ink);
       // Keep the independent ground contact and advance the motion history.
       // Leave the first three units around the cockpit to Three's normal
       // per-part checks, including close passes behind the camera.
