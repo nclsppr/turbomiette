@@ -2366,9 +2366,17 @@ Le [test de contact](../web/scripts/test-contact.mjs) compare les positions aux 
 
 Quand les deux pilotes s’éloignent, la [caméra aérienne](../web/src/race-camera.js) recule juste assez pour éviter de couper le bas du décor. La neige et le socle du garage restent visibles. Le [test de profondeur](../web/scripts/test-race-camera.mjs) reproduit le problème avec J2 au frein et un écran de 844 × 320. Il vérifie les deux conventions de projection WebGL et WebGPU, la position des pilotes à l’écran, la limite lointaine et le retour en solo.
 
-En duel léger, quand la vue couvre au moins 24 unités sur chaque axe, [les trois pièces](../web/src/studio-models.js) regroupent les objets fixes de même géométrie et de même matériau. Seuls les blocs arrondis et les sphères utilisent moins de faces. Dès qu’un axe passe sous 22 unités, les maillages de proximité reprennent le relais. [Le test des modèles](../web/scripts/test-bake-paint.mjs) compare les positions, les matériaux et les sommets partagés à chaque changement.
+En duel léger, quand la vue couvre au moins 12 unités en largeur et 16 en hauteur, [les trois pièces](../web/src/studio-models.js) regroupent les objets fixes de même géométrie et de même matériau. Seuls les blocs arrondis et les sphères utilisent moins de faces. Dès que la largeur passe sous 10 unités ou la hauteur sous 14, les maillages de proximité reprennent le relais. [Le test des modèles](../web/scripts/test-bake-paint.mjs) compare les positions, les matériaux et les sommets partagés à chaque changement.
 
 [Le test de rendu](../web/scripts/qualify-studio.mjs) en poses fixes ajoute une vue de 80 unités de haut après la capture du duel de chaque circuit. Avec Chromium, WebGL 2 et SwiftShader en local à 960 × 620, le maximum sur les six vues est de 279 appels et 475 402 triangles, dans la cuisine. La même vue sans regroupement demandait 377 appels et 718 746 triangles. Les limites restent de 300 appels et 500 000 triangles. La cadence sur appareil reste à mesurer.
+
+En portrait, la caméra peut déjà montrer toute la longueur de la pièce avec moins de 24 unités en largeur. Le même test rejoue en 320 × 844 un duel avec Malia au frein et Lola guidée vers les portes, graine 42 et mouvements réduits. Les trois mesures locales restent dans le budget de rendu. Le test sur les modèles vérifie le retour aux détails de proximité sur chaque axe.
+
+| Pièce | Pas de 125 ms depuis le départ, premier pas numéroté 0 | Appels de dessin | Triangles |
+| --- | ---: | ---: | ---: |
+| Cuisine | 177 | 332 → 260 | 656 105 → 468 713 |
+| Chambre | 124 | 318 → 225 | 500 120 → 462 094 |
+| Garage | 385 | 272 → 210 | 676 848 → 391 770 |
 
 En Grand Prix au volant, [le tableau de bord](../web/style.css) place « Partez ! » puis la flèche à gauche de l’objectif quand l’écran est court et presque carré. [Le parcours tactile](../web/scripts/qualify-grand-prix.mjs) vérifie à 200 % que le texte reste entre la carte et les commandes en 320 × 320, avec et sans guidage. Les objectifs complets restent disponibles en pause. Aucun changement de conduite, de géométrie de piste ni de version Apple.
 

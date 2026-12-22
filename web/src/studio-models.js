@@ -234,7 +234,11 @@ export function distantRoom(scene,track) {
   return view=>{
     // Hysteresis keeps a pair of cars near the threshold from switching
     // back and forth every frame. No new buffers on a camera change.
-    const wide=Math.min(view.right-view.left,view.top-view.bottom)>=(far.visible ? 22 : 24);
+    // A portrait duel can show the full length of the table with only
+    // 20 units across. Keep the close meshes for narrow strips and
+    // shallow landscape views where most zones are still culled.
+    const wide=view.right-view.left>=(far.visible ? 10 : 12) &&
+      view.top-view.bottom>=(far.visible ? 14 : 16);
     if (wide===far.visible) return;
     far.visible=wide;
     for (const m of originals) m.visible=!wide;
