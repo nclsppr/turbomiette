@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Texture} from 'three/webgpu';
+import {Texture,Raycaster,Vector3} from 'three/webgpu';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {vehicleStep,updateVehicleMotion} from '../src/vehicle-motion.js';
-import {carLights} from '../src/car-lights.js';
+import {OverviewCamera} from '../src/race-camera.js';
+import {bodyKit} from '../src/studio-models.js';
+import {addBrakeStrip,carLights} from '../src/car-lights.js';
 import {createEngine} from '../src/engine.js';
 
 const asset = path => readFile(new URL('../public/'+path, import.meta.url));
@@ -31,11 +33,52 @@ function setup(car) {
   return {update,check,stopping:()=>red.emissiveIntensity===2.4};
 }
 
+// A rear view can see the stock lamps even when the overhead camera
+// cannot. Aim through the lid / spoiler at the centre and both ends.
+const camera = new OverviewCamera();
+camera.follow({x:0,y:0,z:0,height:1},1,1/60,false,false,null);
+camera.updateMatrixWorld(true);
+const ray = new Raycaster();
+function checkStopStrip(model,id,style) {
+  const car = model.clone(true);
+  car.rotation.y = Math.PI/2;
+  const root = car.children[0];
+  const lamps = root.getObjectByName('Car_brake_lamps') ?? root.getObjectByName('Carbrakelamps');
+  const lens = lamps.getObjectByProperty('isMesh',true);
+  const original = lens.geometry, finish = lens.material;
+  addBrakeStrip(root,[lamps],'classic');
+  assert(lens.geometry===original);
+  const kit = bodyKit(style,false);
+  root.add(kit);
+  addBrakeStrip(root,[lamps],style);
+  car.updateMatrixWorld(true);
+
+  for (const z of [-.055,0,.055]) {
+    const target = style==='raid' ? new Vector3(-.333,.2775,z) : new Vector3(-.348,.2925,z);
+    ray.setFromCamera(root.localToWorld(target).project(camera),camera);
+    const hit = ray.intersectObject(car)[0];
+    assert(hit?.object===lens,id+' '+style+' brake lamp hidden at '+z);
+    const panel = ray.intersectObject(kit)[0];
+    const gap = panel.distance - hit.distance;
+    assert(gap>.001 && gap<.002,id+' '+style+' lamp must sit flush');
+  }
+  assert.equal(lens.material,finish);
+  assert(lens.geometry!==original);
+  assert.equal(lens.geometry.index.count,original.index.count+18);
+  assert.deepEqual(lens.geometry.index.array.subarray(0,original.index.count),original.index.array);
+  for (const name of ['position','normal']) {
+    const source = original.attributes[name], next = lens.geometry.attributes[name];
+    assert.equal(next.count,source.count+8);
+    assert.deepEqual(next.array.subarray(0,source.array.length),source.array);
+  }
+}
+
 const models=new Map();
 for (const {id} of catalog.drivers) {
   const bytes = await asset('models/cars/'+id+'.glb');
   const {scene} = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
   models.set(id,scene);
+  for (const style of ['raid','sprint']) checkStopStrip(scene,id,style);
   const twin = scene.clone(true), first = setup(scene), second = setup(twin);
   const racer = {speed:150, boosting:false};
   first.update(racer,{brake:true},true,1/60,150);
