@@ -76,6 +76,13 @@ export function bridgeHeight(x,north) {
   return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+.020 : 0;
 }
 
+// Signed edge clearance of the two 30 × 12 cm kitchen crossings.
+// Shadows and crumbs use the same board, including its graduations.
+export const rulerHeight=.0048*8;
+export function rulerEdge(x,north) {
+  return Math.max(Math.abs(x-11.36)-1.2,Math.abs(north-(north<4.4 ? 1.68 : 7.12))-.48);
+}
+
 // Spills and rulers rise above the table or floor. Cover their baked
 // bounds even when only one tire touches the rim. The nonzero part of
 // the contact mask fits in a .36 radius. Ease back to the dry plane in
@@ -213,13 +220,11 @@ export function placeTireContact(contact,racer,track,ink) {
     ? rampContact(contact,track,x,north,racer.heading,spread) : 0;
   let clearance=.009;
   if (track==='breakfast') {
-    // Two 30 × 12 cm ruler crossings. A tire reaches the graduations
-    // before the car centre steps up. Once over the board, the engine
-    // already includes its .0384 height in floor (KitchenLayout).
-    const dx=Math.abs(x-11.36)-1.2;
-    if (dx<.5*spread) {
-      const dy=Math.abs(north-(north<4.4 ? 1.68 : 7.12))-.48;
-      clearance=Math.max(clearance,surfaceLift(Math.max(dx,dy),spread,.0384+.009)-floor);
+    // A tire reaches the graduations first. Once the centre steps
+    // up, the engine already includes the board height in floor.
+    const edge=rulerEdge(x,north);
+    if (edge<.5*spread) {
+      clearance=Math.max(clearance,surfaceLift(edge,spread,rulerHeight+.009)-floor);
     } else {
       // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.
       clearance=x<11
