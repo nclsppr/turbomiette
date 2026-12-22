@@ -2246,6 +2246,18 @@ La flèche réutilise sa texture et se réduit au bord des commandes. L’anneau
 
 Le [test des repères](../web/scripts/test-duel-markers.mjs) rejoue les six circuits avec Lola et Malia, en 1 200 × 320 et en 560 × 320 avec les animations réduites. Il simule 102 pixels en haut et 126 en bas, vérifie les deux noms, leur séparation et la pointe de chaque flèche. Les contrôles des dimensions habituelles restent actifs. Ces marges sont simulées, sans mesure sur téléphone physique.
 
+## Choisir une coupe au clavier sur le Web
+
+Maintenir Entrée sur **Coupes** ouvrait la liste puis validait la première carte dès la répétition de la touche. Le [menu Web](../web/src/ui.js) ignore cette répétition sur le choix du mode, les deux listes et le bouton de reprise du garage. Un nouvel appui confirme la sélection. Une manche sauvegardée reste prête sur **Reprendre** jusqu’à une nouvelle validation.
+
+Les [essais du sélecteur](../web/scripts/qualify-mode-menu.mjs) maintiennent la touche à l’ouverture, à l’entrée dans les coupes et au retour aux modes. Ils vérifient aussi le choix déjà enregistré en anglais. Le [parcours de sauvegarde](../web/scripts/qualify-grand-prix.mjs) vérifie le pilote, le focus sur la reprise et l’absence de départ involontaire avant le second appui.
+
+## Position des bolides dans la mini-carte du Web
+
+À la deuxième porte de **Dodo Rodéo**, WebKit arrondissait la largeur du petit canevas avant de calculer la position du duo. Le décalage entre le trait et le centre des bolides atteignait environ 2,7 pixels sur un écran simulé de 393 × 860. L’[aperçu](../web/src/map-tour.js) utilise désormais la largeur du plan sur les deux axes. Le canevas reste unique et garde sa taille. Le déplacement ne nécessite aucune mesure de mise en page par image.
+
+Le [test Web](../web/scripts/qualify-mode-menu.mjs) conserve le seuil d’un pixel, vérifie que l’aperçu ne rétrécit pas le plan et suit le même arrêt en 320 × 480, 393 × 860 puis 844 × 390.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

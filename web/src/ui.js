@@ -1203,7 +1203,15 @@ function keyCode({code,key,location}) {
   return key===' ' ? 'Space' : key;
 }
 window.addEventListener('keydown',e=>{
-  if (!racing || panel.open || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+  // The mode picker moves focus on keydown. Holding Enter must not confirm
+  // the next choice or resume a saved race before a second press.
+  if (e.repeat && e.key==='Enter' && (modalKind==='modes' || modalKind==='cups' ||
+      e.target===modeTrigger || e.target.matches?.('#grand-prix .resume-cup'))) {
+    e.preventDefault();
+    return;
+  }
+  if (!racing || panel.open) return;
   const code=keyCode(e);
   // A held key keeps the action it started, even if Tab moves focus.
   if (heldInputs.has(code)) { e.preventDefault(); return; }

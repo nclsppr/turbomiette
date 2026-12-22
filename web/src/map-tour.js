@@ -126,13 +126,14 @@ export function mapTour(panel,zoom,button,toy,calm) {
   guide.setAttribute('viewBox','0 0 320 200');
   guide.setAttribute('aria-hidden','true');
   guide.classList.add('map-guide');
+  const layer=document.createElement('span');
+  layer.className='map-scale';
+  layer.append(toy);
   const reading=document.createElement('span');
   reading.className='map-reading';
   reading.setAttribute('role','status');
   button.after(reading);
   let legs=[],sprint,index=-1,frame,last,distance=0;
-  // The map gives the canvas 10% of its width and preserves its aspect ratio.
-  const toyHeight=32*toy.height/toy.width;
   const manual=()=>calm || reduced.matches;
   function target(i) {
     if (sprint) return tr('Arrivée à la porte 1');
@@ -157,11 +158,14 @@ export function mapTour(panel,zoom,button,toy,calm) {
     index=-1;
     distance=0;
     reading.textContent='';
-    toy.remove();
+    layer.remove();
     guide.remove();
   }
   function place({x,y,angle,scale=1}=legs[index].pose(distance)) {
-    toy.style.transform='translate('+(x*100/32-50)+'%,'+(y*100/toyHeight-50)+'%) rotate('+angle+'rad)'+(scale<1 ? ' scale('+scale+')' : '');
+    // Both axes use the 320-unit map width. WebKit rounds the small canvas
+    // before percentage translations, magnifying the error near the edges.
+    toy.style.transform='translate(calc('+x/3.2+'cqw - 50%),calc('+y/3.2+'cqw - 50%)) '+
+      'rotate('+angle+'rad)'+(scale<1 ? ' scale('+scale+')' : '');
   }
   function park(at) {
     const parked=legs[index].park(at);
@@ -180,7 +184,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
   function advance() {
     if (++index===legs.length) {
       stop();
-      toy.remove();
+      layer.remove();
       guide.remove();
       label();
       return;
@@ -197,7 +201,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
     guide.innerHTML='<g class="map-crumbs">'+dots.join('')+'</g>'+passed.join('')+
       '<g class="map-rim">'+ring+'</g>'+ring;
     reading.textContent=target(index);
-    if (!toy.isConnected) zoom.append(guide,toy);
+    if (!layer.isConnected) zoom.append(guide,layer);
     if (manual()) park();
   }
   function animate(now) {

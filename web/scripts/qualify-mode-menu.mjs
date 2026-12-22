@@ -143,13 +143,19 @@ async function checkMissingPoster(page,url,catalog) {
   await page.keyboard.press('ArrowRight');
   const line=page.locator('.map-tether path:first-child');
   assert.equal(await line.count(),0,'Changing tracks removes the previous marker');
+  const mapWidth=await zoom.evaluate(el=>el.clientWidth);
   await tour.click();
   await tour.click();
-  assert.ok(await line.evaluate(path=>{
-    const point=path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
-    const car=document.querySelector('.map-car').getBoundingClientRect();
-    return Math.hypot(point.x-car.left-car.width/2,point.y-car.top-car.height/2)<1;
-  }),'The bedroom marker points to the duo at gate 2');
+  assert.equal(await zoom.evaluate(el=>el.clientWidth),mapWidth,'The tour keeps the full map width');
+  // A fractional canvas width used to amplify rounding on WebKit.
+  for(const [width,height] of [[320,480],[393,860],[844,390]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await line.evaluate(path=>{
+      const point=path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+      const car=document.querySelector('.map-car').getBoundingClientRect();
+      return Math.hypot(point.x-car.left-car.width/2,point.y-car.top-car.height/2)<1;
+    }),'The bedroom marker points to the duo at gate 2 at '+width+'px');
+  }
   await page.keyboard.press('Escape');
   await page.setViewportSize(viewport);
 }
@@ -409,6 +415,11 @@ export async function qualifyModeMenu(browser,site,catalog) {
       });
     }),selector+' should wrap between words, not split them');
   }
+  async function holdEnter() {
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter'); // repeat, possibly on a newly focused button
+    await page.keyboard.up('Enter');
+  }
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
     assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
@@ -464,7 +475,8 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.evaluate(()=>document.fonts.ready);
     await page.check('#duel');
     const original=await state();
-    await trigger.press('Enter');
+    await trigger.focus();
+    await holdEnter();
     await menu('modes','championship');
     assert.ok(await focus('championship'));
     assert.match(await card('championship').textContent(),/Championnat/i);
@@ -507,6 +519,14 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.keyboard.press(key);
     assert.ok(await focus('promenadeCup'));
     await page.keyboard.press('Escape');
+    await menu('modes','championship');
+    assert.ok(await focus('cups'));
+    await holdEnter();
+    await menu('cups',null);
+    assert.ok(await focus('houseCup'));
+    assert.deepEqual(await state(),original);
+    await panel.locator('#panel-actions button').focus();
+    await holdEnter();
     await menu('modes','championship');
     assert.ok(await focus('cups'));
     await page.keyboard.press('Enter');
@@ -639,7 +659,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await menu('modes','cups');
     assert.ok(await focus('cups'));
     assert.match(await card('championship').textContent(),/Championship/i);
-    await page.keyboard.press('Enter');
+    await holdEnter();
     await menu('cups','promenadeCup');
     await itinerary('en');
     assert.ok(await focus('promenadeCup'));

@@ -172,6 +172,8 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 }
 .map-zoom img { display:block; width:100%; height:auto; }
 .map-guide,.map-car { position:absolute; inset:0 auto auto 0; pointer-events:none; }
+/* Keep size containment off the zoom button. Its image sizes the dialog. */
+.map-scale { position:absolute; inset:0; pointer-events:none; container-type:inline-size; }
 .map-car { width:10%; height:auto; filter:drop-shadow(0 2px 1px #03103399); }
 .map-guide { width:100%; height:100%; fill:none; stroke:#b8ed27; stroke-width:3; stroke-linejoin:round;
   filter:drop-shadow(0 1px 1px #031033); }
