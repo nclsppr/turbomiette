@@ -449,6 +449,9 @@ const gauges = [
   [1,true,62,'ready',false,false,'en','P2 turbo gauge','Drafting ×2','Drafting ×2, Ready','drafting'],
   [0,false,40,'ready',false,false,'en','Turbo gauge','Bridge ×2','Bridge ×2, Ready','bridge'],
   [1,true,75,'ready',false,false,'fr','Réserve de turbo J2','Saut ×2','Saut ×2, Prêt','jump'],
+  [0,false,100,'unavailable',false,false,'fr','Réserve de turbo','En attente','En attente'],
+  [1,true,100,'unavailable',false,false,'en','P2 turbo gauge','Standby','Standby'],
+  [0,true,100,'ready',false,false,'fr','Réserve de turbo J1','Aspiration ×2','Aspiration ×2, Prêt','drafting'],
   [0,false,51,'unavailable',false,false,'fr','Réserve de turbo','En attente','En attente']
 ].map(([player,duel,percent,state,braking,driftReady,language,label,status,reading,bonus])=>{
   const text=turboGaugeText(player,duel,percent,state,braking,driftReady,language,bonus);
@@ -456,7 +459,7 @@ const gauges = [
   const value=percent+(language==='fr'?' pour cent, ':' percent, ')+reading;
   return {player,duel,percent,state:turboGaugeText(player,duel,percent,state,false,false,'fr').status,
     bonus:bonus && turboGaugeText(player,duel,percent,state,false,false,'fr',bonus).status,
-    braking,driftReady,language,label,value};
+    braking,driftReady,language,label,status,value};
 });
 
 const gaps = [

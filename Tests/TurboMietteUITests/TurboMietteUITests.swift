@@ -428,18 +428,24 @@ final class TurboMietteUITests: XCTestCase {
             tap("pauseButton", in: app)
             let guide = app.descendants(matching: .any)["pauseGuide-0"].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 5), track)
+            print("TM_COCKPIT track=\(track) step=paused")
             let direction = guide.label
             XCTAssertNotNil(direction.range(of: "portes validées, [0-3] sur 3", options: .regularExpression), track)
             tap("pauseCameraButton", in: app)
             XCTAssertEqual(guide.label, direction, "The driver’s direction changed with the camera on " + track)
             XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
+            print("TM_COCKPIT track=\(track) step=switched")
             tap("resumeButton", in: app)
             XCTAssertTrue(camera.waitForExistence(timeout: 5), "Camera missing after resume")
             XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             XCTAssertFalse(map.exists, track)
-            tap("cameraModeButton", in: app)
+            print("TM_COCKPIT track=\(track) step=overview")
+            // The camera was just resolved after resuming. Keep the
+            // unique, hittable target without a second existence poll.
+            tapReady(app.buttons["cameraModeButton"], in: app)
             XCTAssertEqual(camera.value as? String, "Vue pilote", track)
             XCTAssertTrue(map.exists, track)
+            print("TM_COCKPIT track=\(track) step=verified")
             app.terminate()
             print("TM_COCKPIT track=\(track) step=complete")
         }
@@ -1112,7 +1118,9 @@ final class TurboMietteUITests: XCTestCase {
         add(attachment)
         let image = try uprightThumbnail(screenshot, maxSize: 200)
         // The colored fill is saturated. The empty track, percentage and 20% marker are neutral.
-        let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 3 / 4, width: image.width, height: 1)))
+        // The bar is 4–11 points from the bottom. At 80% of the
+        // thumbnail height we sample inside it with one or two text rows.
+        let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 4 / 5, width: image.width, height: 1)))
         let width = 100
         var rgba = [UInt8](repeating: 0, count: width * 4)
         return try rgba.withUnsafeMutableBytes { pixels in
@@ -1149,7 +1157,7 @@ final class TurboMietteUITests: XCTestCase {
         tapReady(button, in: app, file: file, line: line)
     }
 
-    // Podiums have already waited for firstMatch. Resolve the unique button
+    // The caller has already waited for firstMatch. Resolve the unique button
     // for the tap, without polling the accessibility tree a second time.
     private func tapReady(_ button: XCUIElement, in app: XCUIApplication,
                           file: StaticString = #filePath, line: UInt = #line) {

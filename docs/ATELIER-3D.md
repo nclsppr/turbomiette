@@ -2192,6 +2192,14 @@ Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec B
 
 Les tests de la maison et de la promenade utilisent désormais sur les deux versions d’iOS la synchronisation auparavant réservée à 27.0. En démonstration sur simulateur de débogage, la première manche attend la lecture du tableau de bord. Le test autorise alors le départ par la notification propre à cette ouverture. Les manches suivantes, les délais, les contrôles de podium et les versions distribuées restent inchangés.
 
+**Lire l’état du turbo à pleine charge sur iPhone.**
+
+La [capture de la cuisine sur simulateur iOS 27.0](https://github.com/nclsppr/turbomiette/actions/runs/50972934653/artifacts/17519073063) montre « En atte… » devant 100 % sur la jauge de 70 points. Sur les commandes compactes, l’état et le pourcentage occupent une seule ligne quand les deux tiennent à leur taille naturelle. Sinon, l’état passe au-dessus du pourcentage. La barre et les touches restent ancrées en bas. Le panneau tvOS garde sa présentation.
+
+Le contrôle des traductions compare séparément l’état affiché et la lecture VoiceOver. Il couvre le turbo indisponible à 100 % en français et en anglais ainsi que « Aspiration ×2 » en duel. En dérapage, le texte d’aide Apple s’affiche séparément de l’état de la jauge.
+
+**Caméras en promenade sous iOS 27.0.** Le test de retour en vue pilote a déjà vérifié la présence du bouton de caméra, sa valeur et la disparition de la mini-carte. Il utilise maintenant le bouton sans répéter l’attente de présence. Le contrôle de cible unique, le toucher, les deux vues, les six circuits et les délais sont conservés. Le rapport distingue l’ouverture de la pause, la bascule, la reprise en vue aérienne et le retour en vue pilote avant la fermeture de l’app.
+
 ## Revoir une manche de coupe sur iPhone
 
 Sur le podium compact, la fin de la zone défilante coupait le bouton **Revoir le temps fort**. La commande rejoint **Retour au garage** sous le bouton principal. En mode confort, elle propose toujours les trajectoires fixes. Les tailles de texte d’accessibilité conservent la liste défilante et tvOS utilise son propre panneau.

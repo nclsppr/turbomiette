@@ -83,7 +83,7 @@ struct CheckTranslations {
             let player, percent: Int
             let duel, braking, driftReady: Bool
             let bonus: String?
-            let language, state, label, value: String
+            let language, state, label, status, value: String
         }
         let gauges: [Gauge]
         let places: [Place]
@@ -183,6 +183,8 @@ struct CheckTranslations {
                                        braking: item.braking, driftReady: item.driftReady, bonus: item.bonus) {
                 item.language == "en" ? translations.english($0) : $0
             }
+            // Apple shows the drift instruction separately from the charge.
+            if !item.driftReady { precondition(gauge.status == item.status, gauge.status) }
             precondition(gauge.label == item.label && gauge.value == item.value, gauge.label + " " + gauge.value)
         }
         for item in fixtures.gaps {

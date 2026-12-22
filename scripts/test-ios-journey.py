@@ -713,13 +713,16 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
                      "TM_COCKPIT track=--forest-picnic step=controls", "TM_INSTRUMENTS track=--forest-picnic recovered=1",
                      "TM_INSTRUMENTS track=--forest-picnic recovered=2 private",
                      "TM_INSTRUMENTS track=--forest-picnic recovered=2",
-                     "TM_COCKPIT track=--forest-picnic step=switch", "TM_COCKPIT track=--forest-picnic step=complete",
+                     "TM_COCKPIT track=--forest-picnic step=switch", "TM_COCKPIT track=--forest-picnic step=paused",
+                     "TM_COCKPIT track=--forest-picnic step=switched", "TM_COCKPIT track=--forest-picnic step=overview",
+                     "TM_COCKPIT track=--forest-picnic step=verified", "TM_COCKPIT track=--forest-picnic step=complete",
                      "Test Case 'unrelated' started.", "TM_COCKPIT track=--christmas-garden step=complete"):
             progress.observe(line)
         self.assertEqual([call.args[0] for call in progress.note.call_args_list],
                          ["Début du parcours XCTest", "Préparation XCTest à 233.01 s", "Première ouverture à 283.46 s",
                           "Menu prêt 5/6", "Première mise à jour 5/6", "Habitacle complet au relevé 2 · circuit 5/6",
-                          "Changement de caméra 5/6", "Circuit terminé 5/6"])
+                          "Changement de caméra 5/6", "Guide de pause visible 5/6", "Caméra changée en pause 5/6",
+                          "Retour en vue aérienne 5/6", "Vue pilote et carte vérifiées 5/6", "Circuit terminé 5/6"])
 
     def test_trial_records_the_post_delivery_wait_and_first_frame_only_in_its_case(self):
         for test in (check["TRIAL"], check["LESSON"]):

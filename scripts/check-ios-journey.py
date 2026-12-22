@@ -466,6 +466,8 @@ class JourneyProgress:
                 i, track = index + 1, tracks[index]
                 for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
                                     ("controls", "Première mise à jour"), ("switch", "Changement de caméra"),
+                                    ("paused", "Guide de pause visible"), ("switched", "Caméra changée en pause"),
+                                    ("overview", "Retour en vue aérienne"), ("verified", "Vue pilote et carte vérifiées"),
                                     ("complete", "Circuit terminé")):
                     self.events[f"TM_COCKPIT track={track} step={step}"] = f"{label} {i}/6"
                 for sample in (2, 3):

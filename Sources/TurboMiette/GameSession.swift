@@ -1301,11 +1301,22 @@ struct RaceScreen: View {
         let gauge = gaugeText(for: racer, player: player, percent: percent, state: state)
         let tint = state == .active ? Palette.cyan : state == .ready ? Palette.mint : Palette.yellow
         return VStack(spacing: 3) {
-            HStack(spacing: 2) {
-                Text(gauge.status).lineLimit(1).minimumScaleFactor(0.65)
-                Spacer(minLength: 0)
-                Text("\(percent)%").monospacedDigit()
-            }.font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            // Keep both labels at full size when the charge leaves too
+            // little room for the status. The bar stays above the controls.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 2) {
+                    Text(gauge.status).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(verbatim: "\(percent)%").monospacedDigit().fixedSize()
+                }
+                VStack(spacing: 0) {
+                    Text(gauge.status).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: "\(percent)%").monospacedDigit()
+                }
+            }
+            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.21))
