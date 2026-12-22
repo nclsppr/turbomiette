@@ -2258,6 +2258,14 @@ Les [essais du sélecteur](../web/scripts/qualify-mode-menu.mjs) maintiennent la
 
 Le [test Web](../web/scripts/qualify-mode-menu.mjs) conserve le seuil d’un pixel, vérifie que l’aperçu ne rétrécit pas le plan et suit le même arrêt en 320 × 480, 393 × 860 puis 844 × 390.
 
+## Ombres sur les flaques et copeaux du pont sur le Web
+
+Dans Tartines en cavale et Boucan au garage, la confiture, le café et l’huile pouvaient recouvrir l’ombre de contact. Le plan de deux triangles passe au-dessus de chaque flaque dès qu’une roue atteint le bord. Il redescend progressivement sur le sol sec. En saut, seule la taille de l’empreinte élargit la zone à couvrir.
+
+Au garage, le moteur renvoie la même matière sur le béton et sur le pont de bois. Chaque roue arrière choisit désormais ses éclats à partir de sa position sur le pont. Leur trajectoire tient compte des deux rampes et des lattes en relief. Les matériaux du moteur, les hauteurs des bolides et les réserves de particules restent inchangés.
+
+Depuis `web`, `node scripts/test-contact.mjs` décode les modèles GLB, mesure les sommets des trois flaques et vérifie le contact au bord, en saut et sur sol sec. Les essais du pont contrôlent la couleur et le bas des projections à 60 et 120 Hz, dans les deux profils de rendu.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

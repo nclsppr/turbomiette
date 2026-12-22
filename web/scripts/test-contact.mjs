@@ -625,10 +625,15 @@ for (const low of [false,true]) for (const side of [-1,1]) for (const direction 
 // extent bounds even a tumbling fibre or a rounded grain in a mixed trail.
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
+const bridgeProbes=[-2,-1,0,1,2].map(d=>{
+  const offset=d/Math.hypot(.37,.55);
+  return [6.36-.37*offset,14.12+.55*offset];
+});
 const woodInks=[0xd89a54,0xffdaa1], jamInks=[0xe82f62,0x971440];
 for (const [track,probes,inks,stage] of [
   ['breakfast',[[10.36,7.3],[12.41,1.826]],[0xffed9a,0xffcd5a]],
   ['unicorn-bedroom',[[14.1,9]],[0xffdfff,0xc3b5f7]],
+  ['garage-workshop',bridgeProbes,[...woodInks,0xa1b6cb,0xffcf79]],
   // Probe both slopes of the plank and the root at about .04 high.
   ['sandbox-square',[[9.44,15.92],[15.36,15.92]],woodInks,'seau-express'],
   ['forest-picnic',[[14.9,17.44],[17.9,17.44]],woodInks,'grand-detour']
@@ -636,12 +641,18 @@ for (const [track,probes,inks,stage] of [
   const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
   const glb=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
   glb.scene.updateMatrixWorld();
-  const top=stage ? .5 : .12;
+  const garage=track==='garage-workshop';
+  const top=garage ? .6 : stage ? .5 : .12;
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,top);
   const supports=new Set();
   for (const [x,north] of probes) {
     ray.ray.origin.set(x,top,-north);
     const hits=ray.intersectObject(glb.scene,true);
+    if(garage) {
+      assert(hits.length && hits[0].point.y>.08 && hits[0].point.y<.35,'cable bridge');
+      for(const hit of hits)if(hit.point.y>.03)supports.add(hit.object);
+      continue;
+    }
     assert(hits.length && hits[0].point.y>.038 && hits[0].point.y<.047,track+' raised floor');
     for (const hit of hits) supports.add(hit.object);
   }
@@ -673,13 +684,38 @@ for (const [track,probes,inks,stage] of [
     assert(hit && hit.point.y>.065 && hit.point.y<.075,'raised strawberry pulp');
     jam=hit.object;
   }
+  // The whole decal must clear the opaque liquid, even if just one tire
+  // reaches the edge. Derive the surface height from the decoded model.
+  const spills=garage ? [[4.96,20.88]] : jam ? [[5.6,6.8],[17.2,6.08]] : [];
+  for(const [x,north] of spills) {
+    ray.ray.origin.set(x,.12,-north);
+    const [hit]=ray.intersectObject(glb.scene,true);
+    assert(hit && hit.point.y>.009 && hit.object.material.depthWrite);
+    const bounds=new Box3().setFromObject(hit.object);
+    const contact=makeTireContact();
+    function shadow(u,v,jumpHeight=0) {
+      placeTireContact(contact,{x:u*100,y:v*100,height:.65*jumpHeight,jumpHeight,rescueLift:0},track);
+      return contact.position.y;
+    }
+    const wet=shadow(x,north);
+    assert(wet>bounds.max.y && wet<bounds.max.y+.01,'contact clears '+track+' spill at '+x);
+    for(const edge of [bounds.min.x,bounds.max.x]) {
+      const side=Math.sign(edge-x);
+      assert.equal(shadow(edge+side*.22,north),wet,'one tire over the spill');
+      assert.equal(shadow(edge+side*.3,north,1),wet,'jump keeps the shadow on the spill');
+      const fading=shadow(edge+side*.48,north);
+      assert(fading>.009 && fading<wet,'blend back to dry ground');
+      assert.equal(shadow(edge+side*.8,north),.009,'dry ground');
+    }
+    ray.far=top;
+  }
   const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
   for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({...layout,driver:'lola',seed:42});
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
-    let checked=0, takeoffs=0, jamSamples=0, previous;
+    let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -782,10 +818,12 @@ for (const [track,probes,inks,stage] of [
         const [hit]=ray.intersectObjects(floor,false);
         if (!hit) continue;
         checked++;
+        if(garage && woodInks.includes(tint.getHex()))bridgeChips++;
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
     assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if(garage) assert(bridgeChips>100,'wooden bridge at '+hz+' Hz');
     if(stage) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
@@ -796,7 +834,7 @@ for (const [track,probes,inks,stage] of [
     }
   }
 }
-console.log('Split axles, ruler, jam, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, wet shadows, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
