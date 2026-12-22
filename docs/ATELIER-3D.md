@@ -2278,6 +2278,14 @@ Dans **Boucan au garage**, la route revient au-dessus de la ligne. La miniature 
 
 Dans `web`, `node scripts/test-last-corner.mjs` contrôle les neuf tracés, un passage entre deux images et une interruption de trajectoire. `node scripts/qualify-race-effects.mjs` compare les pixels du damier au fond de carte pendant les deux arrivées du garage. La relecture réutilise le même fond, les mêmes miniatures et les mêmes échantillons.
 
+## Garder les traces de pneus visibles sur les motifs extérieurs du Web
+
+Sur le sable, la terre et la neige, des flèches et des motifs opaques recouvraient des empreintes. En vue de dessus, chaque empreinte avance vers la caméra le long de son axe. Ses quatre coins restent aux mêmes pixels. Si un bord approche de la planche, de la racine, de la nappe ou de la glace, le relief conserve la priorité. Le choix tient dans un octet déjà disponible par empreinte. Les deux pneus de chaque joueur gardent leur propre historique, dans la limite commune de 48 empreintes et d’un seul appel de dessin.
+
+Au chargement de chaque décor extérieur, une grille de 12 Kio relève la hauteur des encres et des coutures. Les ombres des roues tiennent compte de cette hauteur et de la pente au pied des rampes. Le dessin reste attaché au sol pendant un saut.
+
+Dans `web`, `node scripts/test-contact.mjs` lit les trois modèles GLB. Il contrôle une roue décentrée sur les motifs, le bas de la racine, les deux pneus sur les quatre limites de surface et la projection des quatre coins. La réduction des animations et la vue embarquée conservent leurs règles.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

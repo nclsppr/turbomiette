@@ -9,8 +9,9 @@ import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
-import {bedroomRampHeight,makeTireContact,placeTireContact} from '../src/tire-contact.js';
-import {makeTirePrints} from '../src/tire-prints.js';
+import {bedroomRampHeight,makeTireContact,outdoorInk,placeTireContact} from '../src/tire-contact.js';
+import {OverviewCamera} from '../src/race-camera.js';
+import {makeTirePrints,printOffset} from '../src/tire-prints.js';
 import {createEngine} from '../src/engine.js';
 
 // The only UI import from the renderer is the preferences stylesheet.
@@ -846,6 +847,81 @@ function treadCorner(mesh,stamp,vertex) {
 }
 function treadCenter(mesh,stamp) {
   return treadCorner(mesh,stamp,0).lerp(treadCorner(mesh,stamp,2),.5);
+}
+// Read the ink height from each decoded room. A tire can overlap a
+// stripe before the centre of the car crosses it.
+for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
+  const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
+  const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
+  scene.updateMatrixWorld();
+  const ink=outdoorInk(scene), contact=makeTireContact();
+  function shadow(x,north,height=0,contactPitch=0) {
+    placeTireContact(contact,{x:x*100,y:north*100,height,contactPitch,jumpHeight:0,rescueLift:0},track,ink);
+    return contact.position.y;
+  }
+  assert.equal(shadow(1,1),.018);
+  let highest=0;
+  const v=new Vector3(), crest=new Vector3();
+  scene.traverseVisible(node=>{
+    if (!node.name.startsWith('Zone_FlatArt_')) return;
+    node.traverseVisible(mesh=>{
+      if (!mesh.isMesh || mesh.material.transparent || !mesh.material.depthWrite) return;
+      const p=mesh.geometry.attributes.position;
+      crest.y=-Infinity;
+      for(let i=0;i<p.count;i++) {
+        v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
+        if (v.y>crest.y && v.x>1 && v.x<31 && v.z<0 && v.z>-24) crest.copy(v);
+      }
+      if (crest.y<.018 || crest.y>=.038) return;
+      for(const dx of [-.24,0,.24]) assert(shadow(crest.x+dx,-crest.z)>crest.y,track+' wheel over ink');
+      highest=Math.max(highest,crest.y);
+    });
+  });
+  assert(highest>.028);
+  if(track==='forest-picnic') {
+    // East foot of the root. The front axle has reached the ribbon.
+    assert(shadow(18.146,17.593,.0022,.158)-.155*Math.sin(.158)>.013);
+    assert.equal(shadow(16.4,17.44,.28),.28+.018);
+  }
+  const world=new Scene(), camera=new OverviewCamera();
+  world.matrixAutoUpdate=false;
+  const patches=engine.catalog.tracks.find(t=>t.id===track).mapSurfaces;
+  const surface={'sandbox-square':'sand','forest-picnic':'earth','christmas-garden':'snow'}[track];
+  const car={heading:0,playerIndex:0,jumpHeight:0,rearLeftSurface:surface,rearRightSurface:surface};
+  const state={track,racers:[car],phase:'racing',round:0};
+  const step=makeTirePrints(world,state,patches);
+  const mesh=world.getObjectByName('Tire prints'), style=mesh.geometry.attributes.treadStyle;
+  for(const {center,size,rotation} of patches) {
+    assert.equal(rotation,0);
+    // Approach the west edge. On the blanket the last mark has its
+    // centre at 2.03, with the front corners just inside the cloth.
+    state.round++;
+    step(state,.1,false,false);
+    car.x=center.x-size.x/2-25.5;
+    car.y=center.y;
+    step(state,.1,false,false);
+    car.x+=20.5;
+    step(state,.1,false,false);
+    assert.equal(mesh.count,2);
+    assert.equal(style.getY(0),1);
+    car.x+=20;
+    step(state,.1,false,false);
+    assert.equal(mesh.count,4);
+    assert(treadCenter(mesh,0).x*100<center.x-size.x/2);
+    assert(treadCorner(mesh,0,1).x*100>center.x-size.x/2);
+    assert.deepEqual([0,1,2,3].map(i=>style.getY(i)),[0,1,0,1],track+' clip both tires at patch edge');
+  }
+  world.updateMatrixWorld();
+  camera.resetHeight();
+  camera.follow({x:12,y:0,z:-8,height:8},1.6,1/60,false,false);
+  camera.updateMatrixWorld();
+  for(let i=0;i<4;i++) {
+    const corner=treadCorner(mesh,1,i);
+    const lifted=corner.clone().addScaledVector(printOffset,style.getY(1)).applyMatrix4(mesh.matrixWorld);
+    assert(lifted.y>highest && lifted.y<.038,track+' between print and arch foot');
+    lifted.project(camera); corner.project(camera);
+    assert(Math.hypot(lifted.x-corner.x,lifted.y-corner.y)<1e-10 && lifted.z<corner.z);
+  }
 }
 // A low, fixed-frequency display and a high-refresh panel should leave the
 // same marks on the ground. Read the submitted vertices, not a trail counter.

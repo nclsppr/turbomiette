@@ -591,11 +591,11 @@ function wheelDust(scene,state,light,cars) {
   };
 }
 
-export function raceEffects(scene,state,light,cars) {
+export function raceEffects(scene,state,light,cars,patches) {
   const humans = [humanMarker(scene,0,state.duel)];
   if (state.duel) humans.push(humanMarker(scene,1,true));
   const dust = wheelDust(scene,state,light,cars);
-  const prints = makeTirePrints(scene,state);
+  const prints = makeTirePrints(scene,state,patches);
   return (state,input,dt,height,driverView,reduced,low,overview,motionDt=dt) => {
     const viewport = Math.max(220,Math.min(940,height));
     humans[0](state,input,dt,viewport,driverView,reduced,overview);

@@ -1,6 +1,7 @@
 import { InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Sphere, Vector3 } from 'three/webgpu';
 import { cacheRigidTransforms } from './vehicle-motion.js';
 
+export const overviewSlope=.26795;
 const ground = Math.cos(Math.PI/12), lift = Math.sin(Math.PI/12);
 const target = new Vector3(), viewRotation = new Matrix4();
 
@@ -64,7 +65,7 @@ export class OverviewCamera extends OrthographicCamera {
     this.deck = this.deck === undefined || reduced ? c.y :
       MathUtils.lerp(this.deck, c.y, 1 - Math.exp(-dt * 6));
     if (driverView) return;
-    this.position.set(c.x, this.deck + 9, c.z + 9 * .26795);
+    this.position.set(c.x, this.deck + 9, c.z + 9 * overviewSlope);
     // As in the cockpit, both points are already in world space. Preserve
     // the actual deck subtraction, including its floating-point rounding.
     target.set(c.x, this.deck, c.z);

@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
+import { Box3, Matrix4, Vector3, DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
 import { materialReference, texture } from 'three/tsl';
 
 // Hidden cockpit and falling cars keep their shadow attached for disposal.
@@ -85,7 +85,54 @@ function spillLift(distance,spread,top) {
   return .009+(top-.009)*Math.min(1,(.5*spread-distance)/.14);
 }
 
-export function placeTireContact(contact,racer,track) {
+// The ground cards and chequers top out at .0165. A few ink strokes
+// and the picnic cloth sit higher. Index just those details once, after
+// the track matrices are frozen. A 32 × 24 room needs 12 KiB at this pitch.
+export function outdoorInk(track) {
+  const heights=new Uint8Array(128*96);
+  const bounds=new Box3(), vertex=new Vector3(), matrix=new Matrix4();
+  function cover({min,max}) {
+    // Expand by the shadow radius, including a little room for filtering.
+    const x0=Math.max(0,Math.floor(4*(min.x-.38)));
+    const x1=Math.min(127,Math.floor(4*(max.x+.38)));
+    const y0=Math.max(0,Math.floor(4*(-max.z-.38)));
+    const y1=Math.min(95,Math.floor(4*(-min.z+.38)));
+    const height=Math.ceil(max.y*1000)+2;
+    for (let y=y0;y<=y1;y++) {
+      for (let i=y*128+x0;i<=y*128+x1;i++) heights[i]=Math.max(heights[i],height);
+    }
+  }
+  track.traverseVisible(mesh=>{
+    if (!mesh.isMesh || mesh.material.transparent || !mesh.material.depthWrite) return;
+    const g=mesh.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    for (let i=0;i<mesh.count;i++) {
+      if (mesh.isInstancedMesh) {
+        mesh.getMatrixAt(i,matrix);
+        matrix.premultiply(mesh.matrixWorld);
+      } else matrix.copy(mesh.matrixWorld);
+      bounds.copy(g.boundingBox).applyMatrix4(matrix);
+      // Leave solid props such as the feet of the arches above the ink.
+      if (bounds.max.y<.018 || bounds.max.y>.033 || bounds.min.y<-.01) continue;
+      // Individual cloth panels have a tight box. The ink is batched by
+      // colour across the whole room, so bound each triangle separately.
+      if (mesh.isInstancedMesh) { cover(bounds); continue; }
+      const p=g.attributes.position, count=g.index?.count ?? p.count;
+      for (let j=0;j<count;j+=3) {
+        bounds.makeEmpty();
+        for (let k=j;k<j+3;k++) {
+          const index=g.index ? g.index.getX(k) : k;
+          bounds.expandByPoint(vertex.fromBufferAttribute(p,index).applyMatrix4(matrix));
+        }
+        if (bounds.max.y>=.018) cover(bounds);
+      }
+    }
+  });
+  return (x,north)=>x>=0 && x<32 && north>=0 && north<24
+    ? heights[Math.floor(north*4)*128+Math.floor(x*4)]*.001 : 0;
+}
+
+export function placeTireContact(contact,racer,track,ink) {
   const x=racer.x/100, north=racer.y/100;
   // RaceBridge includes the vertical jump in the model height. A jump at
   // the foot of the rainbow ramp must not select the quilt's clearance.
@@ -101,7 +148,15 @@ export function placeTireContact(contact,racer,track) {
     clearance=spillLift(Math.max(3.75-x,x-6.17,19.17-north,north-22.36),spread,.018);
   } else if (track==='unicorn-bedroom') {
     clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
-  } else if (track==='forest-picnic' || track==='christmas-garden') clearance=.018;
+  } else if (track==='sandbox-square' || track==='forest-picnic' || track==='christmas-garden') {
+    clearance=.018;
+    if (ink) {
+      const top=ink(x,north) || clearance;
+      // At the foot of the root one edge of the decal is already tilted.
+      const slope=Math.hypot(racer.bank??0,racer.contactPitch??racer.pitch??0);
+      clearance=Math.max(clearance,top+.25*slope-floor);
+    }
+  }
   contact.position.set(x,floor+clearance,-north);
   const opacity=1-Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift))*.83;
   if (contact.material.opacity!==opacity) contact.material.opacity=opacity;

@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter,
   InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute,
-  Mesh, MeshBasicNodeMaterial, SRGBColorSpace, StreamDrawUsage } from 'three/webgpu';
+  Mesh, MeshBasicNodeMaterial, SRGBColorSpace, StreamDrawUsage, Vector3 } from 'three/webgpu';
 import { attribute, positionLocal, select, texture, uv, varying, vec2, vec3 } from 'three/tsl';
+import { overviewSlope } from './race-camera.js';
 import { uploadRange } from './particle-geometry.js';
 
 // The soft outline, tread blocks and pale ridges share a single mipmapped
@@ -96,7 +97,24 @@ function roll(wheel,x,z,heading,c,s,dt) {
   return added;
 }
 
-export function makeTirePrints(scene,state) {
+// Stamps only appear in the orthographic view. Move them toward the
+// eye to clear the ink at .032 without shifting their projected corners.
+export const printOffset=new Vector3(0,.030,.030*overviewSlope);
+
+// Keep the original depth where the edge of a stamp can touch the
+// blanket, ice or wood. The GLB then clips the tread to the soft ground.
+// All outdoor patches are axis-aligned. Allow for the half-diagonal
+// (.097), quantization of the mesh and the embroidered hem.
+function printLift(samples,slot,patches) {
+  const k=slot*8;
+  const x=(samples[k]+samples[k+6])*50, y=-(samples[k+1]+samples[k+7])*50;
+  for (const {center,size} of patches) {
+    if (Math.abs(x-center.x)<=size.x/2+12 && Math.abs(y-center.y)<=size.y/2+12) return 0;
+  }
+  return 255;
+}
+
+export function makeTirePrints(scene,state,patches=[]) {
   const terrain=ground[state.track];
   if(!terrain)return null;
   const [surface,life,deep,rim]=terrain;
@@ -125,10 +143,9 @@ export function makeTirePrints(scene,state) {
   });
   const edge=select(positionLocal.z.greaterThan(0),attribute('treadFar','vec4'),attribute('treadNear','vec4'));
   const point=select(positionLocal.x.greaterThan(0),edge.zw,edge.xy);
-  material.positionNode=vec3(point.x,positionLocal.y,point.y);
-  // RGBA8 aligns both backends. Store the tile selector alongside opacity,
-  // so repacking a player's trail never needs a separate UV update.
+  // The second byte was unused. Keep tile, lift and opacity in one upload.
   const tint=attribute('treadStyle','vec4');
+  material.positionNode=vec3(point.x,positionLocal.y,point.y).add(vec3(printOffset).mul(tint.y));
   if(split) {
     // Shift before interpolation, as with two full sets of vertex UVs.
     const tileUV=varying(uv().add(vec2(tint.x.mul(.5),0)));
@@ -212,8 +229,10 @@ export function makeTirePrints(scene,state) {
         // nonnegative opacity this matches Math.round(opacity*255),
         // even immediately below a half-step boundary.
         const alpha=(Math.floor(opacity*510)+1)>>1, k=marks*4;
-        if(style.array[k+3]!==alpha || style.array[k]!==tile) {
+        const lift=j<=changed ? printLift(samples,slot,patches) : style.array[k+1];
+        if(style.array[k+3]!==alpha || style.array[k]!==tile || style.array[k+1]!==lift) {
           style.array[k]=tile;
+          style.array[k+1]=lift;
           style.array[k+3]=alpha;
           if(!endColor)firstColor=marks;
           endColor=marks+1;
