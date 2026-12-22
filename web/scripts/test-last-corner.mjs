@@ -34,10 +34,26 @@ for (const layout of [...catalog.tracks,...catalog.season.stages]) {
     near((bx-ax)*gate.dx-(by-ay)*gate.dy,0);
   });
   for (const [u,v] of [...view.path,...view.gates.at(-1)]) assert.ok(u>=24 && u<=326 && v>=23 && v<=153);
+  const {x:fx,y:fy,below}=view.flag;
+  assert.ok(fx>=9 && fx<=340 && fy>=7 && fy<=169,layout.id+' flag inside replay');
+  assert.ok(view.gates.at(-1).some(([u,v])=>u+7===fx && v+(below?15:-15)===fy));
+  if (layout.id==='garage-workshop') assert.ok(below,'clear the bend above the garage finish');
   // Lola's body is turquoise even though her podium badge is pink.
   const lola=catalog.drivers.find(d=>d.id==='lola');
   assert.notEqual(view.cars[0].colour,lola.color);
   assert.equal(parseInt(view.cars[0].colour.slice(1),16),lola.factoryPaint);
+}
+
+// A rival can cross the chequers between two safe samples. A rescue
+// breaks that segment and must keep the upper post available.
+{
+  const track={id:'probe',gateGeometry:[{x:0,y:0,dx:1,dy:0,width:80}]};
+  const state={track:track.id,racers:[]};
+  const fixed={x:0,y:0};
+  const shot=(x,hidden=false)=>({cars:[fixed,{x,y:50,hidden}]});
+  const flag=frames=>finishView(frames,state,{tracks:[track]}).flag;
+  assert.ok(flag([shot(-40),shot(40)]).below);
+  assert.ok(!flag([shot(-40),shot(0,true),shot(40)]).below);
 }
 
 // A single 4.5 s window would lose one of the two crossings in the garage.
@@ -110,8 +126,8 @@ for (const layout of catalog.tracks) {
         assert.ok(Math.hypot(x-u,y-v)>=24,layout.id+' rival');
       }
       for (const [u,v] of view.gates.flat()) assert.ok(Math.hypot(x-u,y-v)>=12,layout.id+' post');
-      const [a,b]=view.gates.at(-1),[u,v]=a[1]<b[1]?a:b;
-      assert.ok(Math.hypot(x-u-7,y-v+15)>=19,layout.id+' flag');
+      const [a,b]=view.gates.at(-1);
+      assert.ok(Math.hypot(x-view.flag.x,y-view.flag.y)>=19,layout.id+' flag');
       const dx=b[0]-a[0],dy=b[1]-a[1],along=(x-a[0])*dx+(y-a[1])*dy;
       if (along>=0 && along<=dx*dx+dy*dy) {
         const gap=Math.abs((x-a[0])*dy-(y-a[1])*dx)/Math.hypot(dx,dy);

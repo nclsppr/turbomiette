@@ -2272,6 +2272,12 @@ Sur Étoile polaire, une pointe de la couronne de tête pouvait recouvrir le flo
 
 Dans `web`, `node scripts/test-minimap.mjs` vérifie les neuf parcours, les six cartes de tours libres, l’écart entre les pastilles et la réutilisation du masque après chaque porte. `node scripts/qualify-race-effects.mjs` compare les pixels des pictogrammes avec et sans couronne, et avec un fantôme sur les circuits de contre-la-montre.
 
+## Garder le damier visible dans la relecture Web
+
+Dans **Boucan au garage**, la route revient au-dessus de la ligne. La miniature du bolide pouvait alors recouvrir le drapeau au début de la relecture. À l’ouverture, le jeu compare les deux poteaux sur tout l’extrait, y compris les mouvements entre deux échantillons. Il conserve le poteau supérieur à dégagement égal et ignore les traversées fictives lors d’un sauvetage. Le drapeau reste fixe jusqu’au changement de point de vue. Le numéro du joueur en duel tient compte de sa position.
+
+Dans `web`, `node scripts/test-last-corner.mjs` contrôle les neuf tracés, un passage entre deux images et une interruption de trajectoire. `node scripts/qualify-race-effects.mjs` compare les pixels du damier au fond de carte pendant les deux arrivées du garage. La relecture réutilise le même fond, les mêmes miniatures et les mêmes échantillons.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
