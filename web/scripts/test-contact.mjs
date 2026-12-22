@@ -91,6 +91,9 @@ for(const hz of [144,240]) {
     assert.equal(clearance(1300,y,0,1,'breakfast'),board);
     assert.equal(clearance(1328,y,0,1,'breakfast'),.009);
   }
+  // The butter is a local bump on top of the bread, even without ink.
+  assert.equal(clearance(1686,207,0,0,'breakfast'),.009);
+  assert(Math.abs(clearance(1720,248,.11,.7,'breakfast')-.033)<1e-8);
   assert(Math.abs(clearance(520,2000,4)-.028)<1e-8);
   assert(Math.abs(clearance(520,2600,4)-.009)<1e-8);
   for(const track of ['forest-picnic','christmas-garden']) assert.equal(clearance(0,0,0,0,track),.018);
@@ -662,6 +665,70 @@ for (const low of [false,true]) for (const side of [-1,1]) for (const direction 
 // extent bounds even a tumbling fibre or a rounded grain in a mixed trail.
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages',loadTexture:async()=>new Texture()}));
+// Brake before the toast. At 15 units Lola grazes the edge without a
+// jump. One unit later she takes off, leaving her shadow on the butter.
+function checkToast(model,ink) {
+  const area=new Box3(new Vector3(16.52,.06,-3.18),new Vector3(17.88,.18,-1.78));
+  const meshes=[], ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.17);
+  const point=new Vector3(), tint=new Color();
+  model.traverseVisible(m=>{
+    if (m.isMesh && m.material.depthWrite && area.intersectsBox(new Box3().setFromObject(m))) meshes.push(m);
+  });
+  function below() {
+    if (point.x<area.min.x || point.x>area.max.x || point.z<area.min.z || point.z>area.max.z) return;
+    ray.ray.origin.set(point.x,.17,point.z);
+    const [hit]=ray.intersectObjects(meshes,false);
+    if (hit && hit.point.y>=area.min.y) return hit.point.y;
+  }
+  // The arrow extends over bare table. A crumb from below must not
+  // teleport onto that arrow before it has even left the tire.
+  point.set(16.86,0,-2.07);
+  assert(below()>.14 && ink(point.x,-point.z,.11)>.14);
+  const low={...p,x:1704,y:192.4,heading:0,pitch:0,bank:0,chassisBank:0,speed:200,
+    drift:0,boosting:false,jumpHeight:0,rearLeftSurface:'table',rearRightSurface:'table'};
+  const launch={...state,track:'breakfast',racers:[low]}, probe=new Scene();
+  raceEffects(probe,launch,false,null,null,ink)(launch,{},1e-7,640,false,false,false);
+  assert(originAt(probe.getObjectByName('Tire debris'),0).distanceTo(point.setY(.026))<1e-5);
+  for (const hz of [60,120]) for (const [brakeAt,light] of [[1500,false],[1500,true],[1600,false]]) {
+    engine.start({track:'breakfast',driver:'lola',seed:42});
+    const world=new Scene(), update=raceEffects(world,engine.step(0),light,null,null,ink);
+    const trail=world.getObjectByName('Tire debris'), {poseOrigin,color}=trail.geometry.attributes;
+    const shadow={pose:new Group(),contact:makeTireContact()};
+    let p, crumbs=0, butter=0;
+    for (let n=0;n<12*hz;n++) {
+      const delta=p ? p.guideHeading-p.heading : 0;
+      const steering=Math.max(-1,Math.min(1,1.2*Math.atan2(Math.sin(delta),Math.cos(delta))));
+      const brake=!!p && p.x>=brakeAt && p.x<1820 && p.y<420;
+      const state=engine.step(1/hz,{steering,brake},1.6,false,false);
+      p=state.racers[0];
+      update(state,{},1/hz,640,false,false,light);
+      if (p.height-.65*p.jumpHeight>.10) {
+        placeTireContact(shadow.contact,p,'breakfast',ink);
+        alignVehicle(shadow,p);
+        shadow.contact.updateMatrix();
+        for (const x of [-.155,.155]) for (const y of [-.148,.148]) {
+          point.set(x,y,0).applyMatrix4(shadow.contact.matrix);
+          const top=below();
+          if (!top) continue;
+          if (top>.12 && top<.134) butter++;
+          assert(point.y>top,'shadow under toast topping at '+hz+' Hz, frame '+n);
+        }
+      }
+      for (let i=0;i<trail.count;i++) {
+        const hex=tint.fromBufferAttribute(color,i).getHex();
+        if (hex!==0xffcd6f && hex!==0xdb8d42) continue;
+        point.fromBufferAttribute(poseOrigin,i);
+        const top=below();
+        if (!top) continue;
+        crumbs++;
+        assert(point.y>top,'crumb under toast or arrow at '+hz+' Hz, frame '+n);
+      }
+    }
+    if (brakeAt===1500) assert(crumbs>30,'missing crumbs over the crust');
+    else assert(butter>0,'missing shadow over the butter');
+  }
+}
+
 const bridgeProbes=[-2,-1,0,1,2].map(d=>{
   const offset=d/Math.hypot(.37,.55);
   return [6.36-.37*offset,14.12+.55*offset];
@@ -773,6 +840,7 @@ for (const [track,probes,inks,stage] of [
     return {guides,ink};
   }
   const {ink,guides}=floorArt({track});
+  if (jam) checkToast(glb.scene,ink);
   const reverse=stage && floorArt({mode:'special',specialStageID:stage});
   const shadow={pose:new Group(),contact:makeTireContact()}, tire=new Vector3();
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.3);
