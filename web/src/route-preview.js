@@ -37,25 +37,36 @@ export function routeOutline(course) {
   return projectRoute(course)?.path ?? null;
 }
 
-export function routeArrows({course,project,scale,points,pins,sprint}) {
-  // Keep the same straight-line candidates for the plan and its tour.
-  // The coloured strip teaches the surface, so leave it entirely visible.
-  const signs=surfaceSigns(course,project);
-  const patches=mapSurfaces(course).map(({center,size,rotation})=>{
+// Project once per preview. Both the printed chevrons and the tour
+// need the same distance to the edges of the rotated patches.
+export function surfaceGap({course,project,scale}) {
+  const patches=mapSurfaces(course).map(({center,size,rotation,kind})=>{
     const [a,b]=project(center), c=Math.cos(rotation), s=Math.sin(rotation);
     const w=size.x*scale/2, h=size.y*scale/2;
-    return (x,y)=>{
+    return (x,y,strips)=>{
+      // The picnic cloth and bedroom rug sit underneath the route.
+      if (strips && kind==='cloth') return Infinity;
       // Inverse of the rotation on the SVG after flipping north.
       const u=Math.abs((x-a)*c-(y-b)*s), v=Math.abs((x-a)*s+(y-b)*c);
-      return Math.hypot(Math.max(0,u-w),Math.max(0,v-h))<15;
+      return Math.hypot(Math.max(0,u-w),Math.max(0,v-h));
     };
   });
+  return (x,y,strips=false)=>{
+    let gap=Infinity;
+    for (const distance of patches) gap=Math.min(gap,distance(x,y,strips));
+    return gap;
+  };
+}
+
+export function routeArrows(plan,gapToGround=surfaceGap(plan)) {
+  const {course,project,points,pins,sprint}=plan;
+  const signs=surfaceSigns(course,project);
   const candidates=[];
   for (let j=0;j<points.length-(sprint?1:0);j++) {
     const [x,y]=points[j], [u,v]=points[(j+1)%points.length];
     if (Math.hypot(u-x,v-y)<15) continue;
     const cx=round((x+u)/2), cy=round((y+v)/2);
-    if (signs.some(([a,b])=>Math.hypot(cx-a,cy-b)<36) || patches.some(covers=>covers(cx,cy))) continue;
+    if (signs.some(([a,b])=>Math.hypot(cx-a,cy-b)<36) || gapToGround(cx,cy)<15) continue;
     const gap=Math.min(...pins.map(([a,b])=>Math.hypot(cx-a,cy-b)));
     if (gap>=39) candidates.push({x:cx,y:cy,angle:round(Math.atan2(v-y,u-x)*180/Math.PI),gap});
   }

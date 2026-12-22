@@ -1,10 +1,11 @@
-import {projectRoute,routeArrows} from './route-preview.js';
+import {souvenirBounds} from './route-souvenirs.js';
+import {projectRoute,routeArrows,surfaceGap} from './route-preview.js';
 import {surfaceSigns} from './route-surfaces.js';
 import {tr} from './i18n.js';
 
 // Freeze a leg only on request. Measure clearance on the 320 × 200
 // illustration, including the larger rim around the current target.
-function parkCar(length,pose,plan,arrows,signs,index,distance) {
+function parkCar(length,pose,{plan,arrows,signs,gapToGround,motif},index,distance) {
   function room(x,y) {
     let gap=Math.min(x,320-x,y,200-y)-6;
     for (const [a,b] of arrows) gap=Math.min(gap,Math.hypot(x-a,y-b)-14);
@@ -24,7 +25,8 @@ function parkCar(length,pose,plan,arrows,signs,index,distance) {
         gap=Math.min(gap,Math.hypot(dx,dy)-radius);
       }
     }
-    return gap;
+    if (motif) gap=Math.min(gap,Math.hypot(x-motif.x,y-motif.y)-motif.radius);
+    return Math.min(gap,gapToGround(x,y,true));
   }
 
   // In step mode prefer a clear spot near the middle. A paused tour
@@ -39,27 +41,32 @@ function parkCar(length,pose,plan,arrows,signs,index,distance) {
     }
   }
   const {x,y,angle}=pose(distance);
-  const scaleAt=(u,v)=>Math.min(1,(room(u,v)-1)/21);
+  const scaleAt=(u,v)=>Math.min(1,(room(u,v)-.5)/21);
   const scale=scaleAt(x,y);
   if (scale>=.64) return {x,y,angle,distance,scale};
 
   // Call out the position from a nearby free spot. Walk back from
   // the car and end the four-unit line just outside the printed sign.
   let nearest;
-  for (let r=24;r<=52;r+=4) for (let i=0;i<24;i++) {
-    const dx=Math.cos(i*Math.PI/12), dy=Math.sin(i*Math.PI/12);
-    const u=x+r*dx, v=y+r*dy, size=scaleAt(u,v);
-    if (size<.64) continue;
-    let trim=r;
-    while (trim>0 && room(x+(trim-1)*dx,y+(trim-1)*dy)>=2) trim--;
-    // Favour a line that reaches the actual stop. When a badge covers
-    // it, use the nearest edge, breaking ties in favour of a short line.
-    if (!nearest || trim<nearest.trim) {
-      nearest={trim,x:u,y:v,angle,distance,scale:size,anchor:[x+trim*dx,y+trim*dy]};
-      if (!trim) return nearest;
+  // The gap beside a surface can be narrower than a 15° step.
+  // Refine only when all coarse positions would hide a marking.
+  for (const [step,count] of [[4,24],[1,144]]) {
+    for (let r=24;r<=52;r+=step) for (let i=0;i<count;i++) {
+      const dx=Math.cos(2*i*Math.PI/count), dy=Math.sin(2*i*Math.PI/count);
+      const u=x+r*dx, v=y+r*dy, size=scaleAt(u,v);
+      if (size<.64) continue;
+      let trim=r;
+      while (trim>0 && room(x+(trim-1)*dx,y+(trim-1)*dy)>=2) trim--;
+      // Favour a line that reaches the actual stop. When a badge covers
+      // it, use the nearest edge, breaking ties in favour of a short line.
+      if (!nearest || trim<nearest.trim) {
+        nearest={trim,x:u,y:v,angle,distance,scale:size,anchor:[x+trim*dx,y+trim*dy]};
+        if (!trim) return nearest;
+      }
     }
+    if (nearest) return nearest;
   }
-  return nearest ?? {x,y,angle,distance,scale:.64};
+  return {x,y,angle,distance,scale:.64};
 }
 
 // Use the same scale and actual crossing points as the printed map.
@@ -68,8 +75,9 @@ export function mapLegs(course,legs) {
   const plan=projectRoute(course);
   if (!plan || (!plan.sprint && (!Array.isArray(legs) || legs.length!==4))) return [];
   const sections=plan.sprint ? [course.sprintLeg] : legs;
-  const arrows=routeArrows(plan);
-  let signs;
+  const gapToGround=surfaceGap(plan), motif=souvenirBounds(course);
+  const arrows=routeArrows(plan,gapToGround);
+  let obstacles;
   const result=[];
   for (const segment of sections) {
     if (!Array.isArray(segment) || segment.length<2 || !segment.every(p=>Number.isFinite(p?.x) && Number.isFinite(p?.y))) return [];
@@ -100,12 +108,12 @@ export function mapLegs(course,legs) {
     const crumbs=[];
     for (let d=26;d<length-26;d+=8) {
       const [x,y]=sample(d);
-      if (arrows.every(([a,b])=>Math.hypot(a-x,b-y)>11)) crumbs.push([x,y]);
+      if (gapToGround(x,y,true)>4 && arrows.every(([a,b])=>Math.hypot(a-x,b-y)>11)) crumbs.push([x,y]);
     }
     const index=result.length;
     function park(distance) {
-      signs??=surfaceSigns(course,plan.project);
-      return parkCar(length,pose,plan,arrows,signs,index,distance);
+      obstacles??={plan,arrows,signs:surfaceSigns(course,plan.project),gapToGround,motif};
+      return parkCar(length,pose,obstacles,index,distance);
     }
     result.push({length,pose,points,crumbs,target:plan.pins[index],park});
   }

@@ -22,8 +22,11 @@ function checkMapTour(course) {
     assert.ok(signs.every(([a,b])=>Math.hypot(x-a,y-b)>=36),course.id+' arrow on sign');
     clearGround(x,y,15,'arrow');
   }
-  function clearGround(x,y,radius,label) {
+  function clearGround(x,y,radius,label,stripOnly=false) {
     for (const patch of mapSurfaces(course)) {
+      // The checked picnic cloth lies under the road, unlike the
+      // coloured strips printed on top of the route.
+      if (stripOnly && patch.kind==='cloth') continue;
       const [a,b]=project(patch.center);
       const angle=Math.atan2(y-b,x-a)+patch.rotation, distance=Math.hypot(x-a,y-b);
       const dx=Math.abs(distance*Math.cos(angle))-patch.size.x*plan.scale/2;
@@ -31,6 +34,7 @@ function checkMapTour(course) {
       assert.ok(Math.hypot(Math.max(0,dx),Math.max(0,dy))>=radius,course.id+' '+label+' on '+patch.kind);
     }
   }
+  let motif;
   if (!plan.sprint) {
     // The die-cut illustrations fit a 34-unit radius, including their
     // paper rims. Check full spans, not just the vertices at the turns.
@@ -40,6 +44,7 @@ function checkMapTour(course) {
     const [,x,y,k]=match.map(Number), radius=k*34;
     assert.ok(Math.min(x,y,320-x,200-y)>radius+6,course.id+' outside the frame');
     assert.ok([...pins,...signs].every(([a,b])=>Math.hypot(x-a,y-b)>radius+22),course.id+' on a badge');
+    motif={x,y,radius};
     clearGround(x,y,radius,'illustration');
     for (const [i,[a,b]] of plan.points.entries()) {
       const [u,v]=plan.points[(i+1)%plan.points.length], dx=u-a, dy=v-b;
@@ -51,7 +56,11 @@ function checkMapTour(course) {
     const points=legs[i].map(project);
     assert.deepEqual(leg.target,pins[i]);
     const name=course.id+' leg '+(i+1);
+    assert.ok(leg.crumbs.length>0,name+' has no guide dots');
+    for (const [x,y] of leg.crumbs) clearGround(x,y,4,'guide dot',true);
     function clearance(x,y,radius) {
+      clearGround(x,y,radius,name+' stop',true);
+      if (motif) assert.ok(Math.hypot(x-motif.x,y-motif.y)>=radius+motif.radius,name+' covers drawing');
       for (const [j,[a,b]] of pins.entries()) {
         const dx=Math.abs(x-a), dy=Math.abs(y-b);
         if (j===3) {
@@ -91,6 +100,9 @@ function checkMapTour(course) {
     }
     checkStop();
     for (let d=0;d<leg.length;d+=2) checkStop(d);
+    // Tight space between the root, arrow and mushroom, between
+    // two regular pause samples.
+    if (course.id==='forest-picnic' && i===2) checkStop(43);
     checkStop(leg.length);
     if (!course.sprintLeg) assert.deepEqual(points.at(-1),tour[(i+1)%4].points[0]);
     let distance=0;
