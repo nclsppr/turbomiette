@@ -214,7 +214,9 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
 
 function checkSigns(count) {
   assert.equal(bg.signs.length,count);
-  for (const [x,y] of bg.signs) {
+  for (const [i,[x,y]] of bg.signs.entries()) {
+    // With even-odd clipping, an overlap would let a rival through.
+    for (const [u,v] of bg.signs.slice(0,i)) assert.ok(Math.hypot(x-u,y-v)>28,'disjoint surface signs');
     // Leave room for the full disc (14), even in the rounded corners.
     assert.ok(Math.min(x,y,256-x,176-y)>=23);
     for (const [u,v] of bg.badges) assert.ok(Math.hypot(x-u,y-v)>34,'sign clear of gate halo');
@@ -273,7 +275,8 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   // Check the whole route, every actual gate and the player's live position.
   draw(initial,true);
   const cut=canvas.latest;
-  assert.deepEqual(cut.discs,bg.badges.slice(0,3).map(([x,y])=>[x,y,12]));
+  const discs=[...bg.badges.slice(0,3).map(([x,y])=>[x,y,12]),...bg.signs.map(([x,y])=>[x,y,14])];
+  assert.deepEqual(cut.discs,discs,course.id+' live gate and surface mask');
   const [fx,fy]=bg.badges[3];
   assert.deepEqual(cut.boxes,[[0,0,256,176],[fx-11,fy-8.5,22,17]]);
   // Two one-pixel borders on the minimum 100 CSS px canvas.
@@ -425,6 +428,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.equal(mask.notch.length,6);
     draw(state,true);
     assert.equal(canvas.latest,mask,'reuse one clip for the current leg');
+    assert.deepEqual(mask.discs,discs,course.id+' surface mask survives a gate change');
     assert.equal(canvas.labels,labels,'stable accessible label');
     assert.equal(bg.paints,paints,'cache while the same gate remains active');
     assert.ok(bg.chevron,course.id+' to '+state.nextGate);
@@ -525,6 +529,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
     assert.equal(bg.chevron,null);
     assert.deepEqual(bg.route,[],'no prescribed line in free laps');
     checkSigns(signs);
+    assert.deepEqual(canvas.latest.discs.slice(3),bg.signs.map(([x,y])=>[x,y,14]),course.id+' free lap sign mask');
     assert.deepEqual(bg.leg,[]);
     assert.deepEqual(bg.numbers,['1','2','3']);
     assert.equal(bg.halos.length,1);

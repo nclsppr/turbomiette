@@ -366,16 +366,9 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       rivalArea=badgeArea;
       bg.clearRect(0,0,size,canvas.height);
       bg.lineJoin='round';bg.lineCap='round';
-      drawGround(bg,circuit,point,scale,occupied);
-      // Ground signs are fixed for this layout. Cut them out of the stem
-      // and rival layer once, just like the gate numbers.
-      if (pause && layoutChanged) {
-        for (let i=gates.length;i<occupied.length;i++) {
-          const [x,y,r]=occupied[i];
-          badgeArea.moveTo(x+r,y);
-          badgeArea.arc(x,y,r,0,2*Math.PI);
-        }
-      }
+      // The signs stay put when the next gate changes. Cut them out of
+      // the moving markers only once, when building this layout's mask.
+      drawGround(bg,circuit,point,scale,occupied,layoutChanged ? badgeArea : null);
       if (!free) {
         bg.beginPath();
         route.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});

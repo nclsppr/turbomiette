@@ -137,10 +137,23 @@ try {
         for (const [u,v] of signs) {
           const frame=park(cx+(u-128)/scale,cy-(v-88)/scale);
           const reference=new Uint32Array(paused.buffer);
+          // Put the crown's right tip (+11,-9) over the centre of the sign,
+          // as on the ice of Étoile polaire. Keep the driver's arrow clear.
+          const leader={...driver,playerIndex:null,rank:1,x:cx+(u-11-128)/scale,y:cy-(v+9-88)/scale};
+          drawMap({...state,phase:'racing',racers:[{...state.racers[0],rank:2},leader]},true);
+          const live=new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+          const empty=new Uint32Array(b.buffer);
+          let replay;
+          if (!course.trackID) {
+            drawMap({...state,phase:'racing',mode:'timeTrial',ghostEnabled:true,referenceTime:60,ghost:leader},true);
+            replay=new Uint32Array(ctx.getImageData(0,0,map.width,map.height).data.buffer);
+          }
           for (let y=Math.floor(v)-12;y<=v+12;y++) for (let x=Math.floor(u)-12;x<=u+12;x++) {
             if (Math.hypot(x+.5-u,y+.5-v)>12) continue;
             const k=y*map.width+x;
             if (frame[k]!==reference[k]) throw Error('Obscured ground sign on '+course.id+' to '+nextGate);
+            if (live[k]!==empty[k]) throw Error('Crown obscures ground sign on '+course.id+' to '+nextGate);
+            if (replay && replay[k]!==empty[k]) throw Error('Replay obscures ground sign on '+course.id+' to '+nextGate);
           }
         }
         checkNotch(cue({},car),'Rival');

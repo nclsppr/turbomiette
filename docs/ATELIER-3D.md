@@ -2266,6 +2266,12 @@ Au garage, le moteur renvoie la même matière sur le béton et sur le pont de b
 
 Depuis `web`, `node scripts/test-contact.mjs` décode les modèles GLB, mesure les sommets des trois flaques et vérifie le contact au bord, en saut et sur sol sec. Les essais du pont contrôlent la couleur et le bas des projections à 60 et 120 Hz, dans les deux profils de rendu.
 
+## Lire les surfaces quand un rival passe sur la mini-carte Web
+
+Sur Étoile polaire, une pointe de la couronne de tête pouvait recouvrir le flocon. En course, les concurrents et le fantôme passent désormais derrière les pastilles de confiture, de café, d’huile et de glace. La flèche du joueur reste à sa position réelle, au premier plan. Les pastilles utilisent le masque des portes, calculé une seule fois par tracé et par projection, sans canevas supplémentaire.
+
+Dans `web`, `node scripts/test-minimap.mjs` vérifie les neuf parcours, les six cartes de tours libres, l’écart entre les pastilles et la réutilisation du masque après chaque porte. `node scripts/qualify-race-effects.mjs` compare les pixels des pictogrammes avec et sans couronne, et avec un fantôme sur les circuits de contre-la-montre.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
