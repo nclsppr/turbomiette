@@ -76,11 +76,11 @@ export function bridgeHeight(x,north) {
   return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+.020 : 0;
 }
 
-// The opaque spills rise above the physical floor. Cover their baked
+// Spills and rulers rise above the table or floor. Cover their baked
 // bounds even when only one tire touches the rim. The nonzero part of
 // the contact mask fits in a .36 radius. Ease back to the dry plane in
 // the next .14, without sampling the mesh or changing the car pose.
-function spillLift(distance,spread,top) {
+function surfaceLift(distance,spread,top) {
   if (distance>=.5*spread) return .009;
   return .009+(top-.009)*Math.min(1,(.5*spread-distance)/.14);
 }
@@ -213,12 +213,21 @@ export function placeTireContact(contact,racer,track,ink) {
     ? rampContact(contact,track,x,north,racer.heading,spread) : 0;
   let clearance=.009;
   if (track==='breakfast') {
-    // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.
-    clearance=x<11
-      ? spillLift(Math.max(4.87-x,x-6.41,6.30-north,north-7.38),spread,.078)
-      : spillLift(Math.max(16.37-x,x-18.15,5.27-north,north-6.91),spread,.025);
+    // Two 30 × 12 cm ruler crossings. A tire reaches the graduations
+    // before the car centre steps up. Once over the board, the engine
+    // already includes its .0384 height in floor (KitchenLayout).
+    const dx=Math.abs(x-11.36)-1.2;
+    if (dx<.5*spread) {
+      const dy=Math.abs(north-(north<4.4 ? 1.68 : 7.12))-.48;
+      clearance=Math.max(clearance,surfaceLift(Math.max(dx,dy),spread,.0384+.009)-floor);
+    } else {
+      // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.
+      clearance=x<11
+        ? surfaceLift(Math.max(4.87-x,x-6.41,6.30-north,north-7.38),spread,.078)
+        : surfaceLift(Math.max(16.37-x,x-18.15,5.27-north,north-6.91),spread,.025);
+    }
   } else if (track==='garage-workshop') {
-    clearance=spillLift(Math.max(3.75-x,x-6.17,19.17-north,north-22.36),spread,.018);
+    clearance=surfaceLift(Math.max(3.75-x,x-6.17,19.17-north,north-22.36),spread,.018);
   } else if (track==='unicorn-bedroom') {
     clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
   } else if (track==='sandbox-square' || track==='forest-picnic' || track==='christmas-garden') {

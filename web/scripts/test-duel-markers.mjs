@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
-import {duelSurround} from '../src/floor-light.js';
+import {dioramaSurround} from '../src/floor-light.js';
 import {Scene,Color,Vector3} from 'three/webgpu';
 import {createEngine} from '../src/engine.js';
 import {OverviewCamera} from '../src/race-camera.js';
@@ -260,10 +260,11 @@ console.log('Six duel cameras, labels, headings, touch controls and recovery pas
 // contact contour against the actual authored boxes in the shipped GLBs.
 for(const {id} of engine.catalog.tracks) {
   const scene=new Scene();
-  scene.background=new Color();
-  const show=duelSurround(scene,id);
+  const sky=new Color(0xb1c8f0);
+  scene.background=sky;
+  const show=dioramaSurround(scene,id);
   if (!['breakfast','unicorn-bedroom','garage-workshop'].includes(id)) {
-    assert(!show && scene.children.length===0);
+    assert(!show && scene.children.length===0 && scene.background===sky);
     continue;
   }
   const path=new URL('../public/models/tracks/'+id+'.glb',import.meta.url);
@@ -283,6 +284,14 @@ for(const {id} of engine.catalog.tracks) {
   show({x,z},view); assert(!rim.visible);
   show({x:x+w/2,z},view); assert(rim.visible);
   show({x,z:z-d/2},view); assert(rim.visible);
+  const night=scene.background;
+  assert.notEqual(night,sky);
+  // The cockpit can be selected before the first overview projection,
+  // then the race can return to the same corner of the room.
+  show({x,z:z-d/2},view,true);
+  assert(!rim.visible && scene.background===sky && sky.getHex()===0xb1c8f0);
+  show({x,z:z-d/2},view,false);
+  assert(rim.visible && scene.background===night);
   show({x,z},view); assert(!rim.visible);
 }
 console.log('Three diorama surrounds match the floors and stay out of close shots.');

@@ -79,6 +79,18 @@ for(const hz of [144,240]) {
   assert(Math.abs(clearance(1410,900)-.054)<1e-8);
   assert(Math.abs(clearance(1890,900)-(.025+.029*.6))<1e-8);
   assert.equal(clearance(2300,900),.009);
+  // One wheel on the ruler is enough, even with no route markings.
+  // At the same point a jump widens the footprint without raising it.
+  for (const y of [168,712]) {
+    const board=clearance(1136,y,.0384,0,'breakfast')+.0384;
+    assert(Math.abs(board-.0474)<1e-8,'board height counted once');
+    assert.equal(clearance(1136,y+60,0,0,'breakfast'),board);
+    assert.equal(clearance(1136,y-60,0,0,'breakfast'),board);
+    const fading=clearance(1300,y,0,0,'breakfast');
+    assert(fading>.009 && fading<board,'fade to the table');
+    assert.equal(clearance(1300,y,0,1,'breakfast'),board);
+    assert.equal(clearance(1328,y,0,1,'breakfast'),.009);
+  }
   assert(Math.abs(clearance(520,2000,4)-.028)<1e-8);
   assert(Math.abs(clearance(520,2600,4)-.009)<1e-8);
   for(const track of ['forest-picnic','christmas-garden']) assert.equal(clearance(0,0,0,0,track),.018);
@@ -765,14 +777,26 @@ for (const [track,probes,inks,stage] of [
   const shadow={pose:new Group(),contact:makeTireContact()}, tire=new Vector3();
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.3);
   const layouts=stage ? [{track},{mode:'special',specialStageID:stage}] : [{track}];
-  const feetAt=ramps.length ? [[19.2,15.2],[3.2,2.8]] : garage ? [-2.56,2.56].map(d=>{
+  // Both rulers share their board, graduations and number batches.
+  // Pick the raised meshes inside the measured board bounds, including
+  // labels, without relying on export names or sampling only the centre.
+  const rulers=[];
+  if (jam) {
+    const bounds=new Box3().setFromObject(floor[0]).expandByScalar(.001);
+    bounds.max.y=.05;
+    glb.scene.traverseVisible(m=>{
+      if (m.isMesh && m.material.depthWrite && bounds.containsBox(new Box3().setFromObject(m))) rulers.push(m);
+    });
+    assert(rulers.length>1,'board and printed graduations');
+  }
+  const feetAt=jam ? [[11.36,1.68],[11.36,7.12]] : ramps.length ? [[19.2,15.2],[3.2,2.8]] : garage ? [-2.56,2.56].map(d=>{
     const offset=d/Math.hypot(.37,.55);
     return [6.36-.37*offset,14.12+.55*offset];
   }) : probes;
   // In a duel the trailing car can hit the joint at a different angle.
   // Probe both axles as the centre moves on and off each ramp, including
   // the reverse approaches of the special courses. Those are solo only.
-  if (!jam) for (const layout of layouts) for (const hz of [60,120]) {
+  for (const layout of layouts) for (const hz of [60,120]) {
     const solo=!!layout.specialStageID;
     engine.start({...layout,driver:'lola',secondDriver:solo ? undefined : 'lola',seed:42});
     const cars=Array.from({length:solo ? 1 : 2},()=>({pose:new Group(),contact:makeTireContact()}));
@@ -780,13 +804,16 @@ for (const [track,probes,inks,stage] of [
     const paint=solo ? reverse.ink : ink;
     const marks=solo ? reverse.guides : guides;
     let painted=0;
+    const ends=jam && new Set();
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver' || race.phase==='finished') break;
       for (const driver of race.racers) {
         if (driver.playerIndex==null || driver.falling || driver.jumpHeight || driver.rescueLift) continue;
         const x=driver.x/100, north=driver.y/100;
-        const index=feetAt.findIndex(([u,v])=>Math.hypot(x-u,north-v)<.7);
+        const index=feetAt.findIndex(([u,v])=>jam
+          ? Math.abs(x-u)<1.8 && Math.abs(north-v)<1
+          : Math.hypot(x-u,north-v)<.7);
         if (index<0) continue;
         const car=cars[driver.playerIndex];
         placeTireContact(car.contact,driver,track,paint);
@@ -801,7 +828,8 @@ for (const [track,probes,inks,stage] of [
         for (const u of [-.155,.155]) for (const v of [-.148,.148]) {
           tire.set(u,v,0).applyMatrix4(car.contact.matrix);
           down.ray.origin.set(tire.x,driver.height+.15,tire.z);
-          const [deck]=down.intersectObjects(ramps[index]??floor,false);
+          const [deck]=down.intersectObjects(jam ? rulers : ramps[index]??floor,false);
+          if (jam && deck && driver.height===0) ends.add(index*2+Number(x>11.36));
           const [mark]=down.intersectObjects(marks,false);
           if (mark) painted++;
           const y=Math.max(0,deck?.point.y??0,mark?.point.y??0);
@@ -813,6 +841,7 @@ for (const [track,probes,inks,stage] of [
     // Seau express leaves the side of the plank before the second foot.
     assert(players.every(n=>n>0) && (layout.specialStageID==='seau-express' || feet.every(n=>n>0)),
       (layout.specialStageID??track)+' missing ramp samples');
+    if (jam) assert.equal(ends.size,4,'both ends of both rulers with one axle still on the table');
     if (ramps.length || garage || layout.specialStageID==='grand-detour') {
       assert(painted>0,'missing ink at a ramp joint on '+(layout.specialStageID??track));
     }

@@ -2342,6 +2342,14 @@ Quand un essieu était déjà sur la pente et l’autre encore à plat, l’ombr
 
 Le [test de contact](../web/scripts/test-contact.mjs) rejoue les quatre circuits en duel et les spéciales Seau express et Le grand détour en solo à 60 et 120 Hz. Il compare chaque centre de roue au sol, aux modèles décodés et aux marquages. Sur ces passages avec la graine 42, 270 points sur 15 432 passaient sous la surface avant correction, aucun après. Un franchissement simulé dans les deux sens vérifie aussi le retour à plat, au sol et en saut. Ces mesures géométriques portent sur le rendu Web.
 
+## Ombres des roues et des socles dans les trois pièces du Web
+
+Dans la cuisine, l’ombre des roues se perdait sous les graduations des deux règles avant que le centre du bolide atteigne le bois. [Le plan de contact](../web/src/tire-contact.js) monte dès qu’une roue approche du bord, tient compte de la hauteur déjà fournie par le moteur puis redescend progressivement sur la table. Le [test des contacts](../web/scripts/test-contact.mjs) rejoue le duel de deux Lola avec la graine 42 et contrôle les quatre extrémités sur les modèles décodés. À 60 et 120 Hz, 375 centres d’ombre sur 6 039 se trouvaient sous le bois ou l’encre. Tous passent désormais au-dessus dans cet essai.
+
+En vue aérienne, la chambre, le garage et la cuisine partagent en solo et en duel [le fond bleu nuit des maquettes](../web/src/floor-light.js). Sur les côtés, quelques étoiles reprennent les jouets de la chambre, les bandes rappellent l’atelier et les carreaux la cuisine. Ces motifs et l’ombre du socle utilisent les couleurs des sommets d’un seul maillage, sans texture supplémentaire. Le contour coûte un appel de dessin et au plus 384 triangles quand la caméra approche du bord. Il disparaît quand le cadrage revient au centre ou au volant. La vue pilote retrouve sa couleur de ciel d’origine. Les trois extérieurs gardent leur terrain et leur éclairage.
+
+Le [contrôle des socles](../web/scripts/test-duel-markers.mjs) compare la géométrie aux trois planchers et vérifie les changements de caméra. Le [test de course WebGL](../web/scripts/qualify-race-effects.mjs) lit le dégradé au bord de la chambre après un retour de la vue pilote. Les versions Apple, les tracés et la physique restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

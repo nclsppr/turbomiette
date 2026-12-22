@@ -43,14 +43,14 @@ const slabs = {
   'garage-workshop': [0,30.4,0,36.8,-.41]
 };
 
-// A hollow surround for the moment a shared camera sees outside the room.
+// A hollow surround for the moment the overhead camera sees outside the room.
 // Colour stops soften the contact shadow. No texture, light or shadow pass.
-export function duelSurround(scene,id) {
+export function dioramaSurround(scene,id) {
   if (!slabs[id]) return;
   const [left,right,south,north,y]=slabs[id];
   const stops = [[.01,0x030922],[.55,0x040c29],[1,0x071033],[2.1,0x0e204e],
     [4,0x122961],[9,0x0e204f],[20,0x081339],[36,0x050d2b]];
-  const steps=6, count=4*(steps+1), points=[], colors=[], indices=[];
+  const steps=3, count=4*(steps+1), points=[], colors=[], indices=[];
   for (const [radius,hex] of stops) {
     const color=new T.Color(hex);
     const base=points.length/3;
@@ -68,15 +68,54 @@ export function duelSurround(scene,id) {
       indices.push(a-count,a,b,a-count,b,b-count);
     }
   }
+  // Print a few paper shapes on the same mesh as the bevel. Work in
+  // local (along, outwards) coordinates around the four sides of the slab.
+  // Each side has five prints, each print at most eight triangles.
+  const ink=new T.Color(id==='unicorn-bedroom' ? 0x474581 :
+    id==='breakfast' ? 0x325c82 : 0x285585);
+  const sides=[[right,-north,0,1,north-south],[right,-south,-1,0,right-left],
+    [left,-south,0,-1,north-south],[left,-north,1,0,right-left]];
+  for (const [x,z,dx,dz,length] of sides) {
+    for (let i=0;i<5;i++) {
+      const along=length*(i+.5)/5, out=[2.2,4.6,2.9,5.8,3.6][i];
+      function point(u,v) {
+        points.push(x+dx*(along+u)+dz*(out+v),y+.006,z+dz*(along+u)-dx*(out+v));
+        colors.push(ink.r,ink.g,ink.b);
+      }
+      function diamond(u,v,size) {
+        const a=points.length/3;
+        point(u-size,v); point(u,v-size); point(u+size,v); point(u,v+size);
+        indices.push(a,a+1,a+2,a,a+2,a+3);
+      }
+      if (id==='unicorn-bedroom') {
+        const a=points.length/3;
+        point(-.10,-.10); point(.10,-.10); point(.10,.10); point(-.10,.10);
+        point(0,-.44); point(.33,0); point(0,.44); point(-.33,0);
+        indices.push(a,a+1,a+2,a,a+2,a+3);
+        for(let k=0;k<4;k++) indices.push(a+k,a+4+k,a+(k+1)%4);
+        diamond(.50,.34,.095);
+      } else if (id==='garage-workshop') {
+        for (const u of [-.36,0,.36]) {
+          const a=points.length/3;
+          point(u-.22,-.31); point(u-.04,-.31); point(u+.22,.31); point(u+.04,.31);
+          indices.push(a,a+1,a+2,a,a+2,a+3);
+        }
+      } else {
+        for (const u of [-.19,.19]) for (const v of [-.19,.19]) diamond(u,v,.18);
+      }
+    }
+  }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   geo.setIndex(indices);
   const rim=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
   rim.name='Diorama surround';
-  scene.background.setHex(stops.at(-1)[1]);
+  const sky=scene.background, night=new T.Color(stops.at(-1)[1]);
   scene.add(rim);
-  return (c,view)=>{
+  return (c,view,driverView)=>{
+    scene.background=driverView ? sky : night;
+    if (driverView) { rim.visible=false; return; }
     const center=-c.z+(view.deck-y)*Math.tan(Math.PI/12);
     const tilt=Math.cos(Math.PI/12);
     rim.visible=c.x+view.left<left+.5 || c.x+view.right>right-.5 ||
