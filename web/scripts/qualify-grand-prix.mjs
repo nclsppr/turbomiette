@@ -96,7 +96,7 @@ async function checkLargeText(gates) {
   const boost=await phone.locator('#first-hud .boost-meter').boundingBox();
   assert.ok(word.height>0 && launch.bottom<=word.top && word.bottom<=boost.y,
     'Launch word fits between the Grand Prix objective and turbo');
-  for(const [width,height] of [[320,480],[320,568],[360,540],[480,320],[568,320],[640,360]]) {
+  for(const [width,height] of [[320,320],[320,450],[437,320],[320,480],[320,568],[360,540],[480,320],[568,320],[640,360]]) {
     await phone.setViewportSize({width,height});
     const objective=phone.locator('#grand-prix-hud');
     assert.match(await objective.innerText(),/★ [0-3]\/3 .+Lola/);
@@ -136,9 +136,28 @@ async function checkLargeText(gates) {
   assert.ok(await endVisible(),'Last objective reachable at 200%');
   await phone.getByRole('button',{name:'Reprendre',exact:true}).click();
   await phone.locator('#panel').waitFor({state:'hidden'});
+  // A square viewport must leave room for the objective during the
+  // launch as well as afterwards, when the arrow takes the word's place.
+  async function returnToGarage() {
+    await phone.locator('#pause').click();
+    await phone.getByRole('button',{name:'Retour au garage',exact:true}).click();
+  }
+  await returnToGarage();
+  await phone.setViewportSize({width:320,height:320});
+  const square=await startCockpitRace(phone,{gates});
+  const buttons=await phone.locator('#touch-1 [data-input=left]').boundingBox();
+  const turbo=await phone.locator('#first-hud .boost-meter').boundingBox();
+  assert.ok(square.word.height>0 && turbo.y+turbo.height<=square.word.top &&
+    square.word.right<=square.launch.left && square.word.bottom<=buttons.y && square.launch.bottom<=buttons.y,
+    'The launch word and Grand Prix hint fit between the turbo and steering buttons');
+  if (gates) {
+    const arrow=await phone.locator('#cockpit-guide').boundingBox();
+    assert.ok(turbo.y+turbo.height<=arrow.y && arrow.y+arrow.height<=buttons.y,
+      'The guide clears the turbo and steering buttons on a square display');
+  }
+
   // The lesson replaces the Grand Prix hint on the same dashboard.
-  await phone.locator('#pause').click();
-  await phone.getByRole('button',{name:'Retour au garage',exact:true}).click();
+  await returnToGarage();
   await phone.setViewportSize({width:320,height:gates?320:450});
   const lesson=await startCockpitRace(phone,{gates,lesson:true});
   assert.equal(await phone.getAttribute('#race','data-camera'),'cockpit');

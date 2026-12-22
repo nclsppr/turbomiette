@@ -2362,6 +2362,16 @@ Dans **Tartines en cavale**, une miette soulevée sur la table peut revenir vers
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les positions aux deux règles, graduations comprises, et à la confiture du modèle décodé. Sur trois tours de Lola avec la graine 42, en qualité normale et légère à 60 et 120 Hz, 30 centres de miettes sur 398 passaient sous ces surfaces. Aucun dans les mêmes essais après correction. Les données de conduite et les applications Apple restent inchangées.
 
+## Duels et objectifs sur les petits écrans Web
+
+Quand les deux pilotes s’éloignent, la [caméra aérienne](../web/src/race-camera.js) recule juste assez pour éviter de couper le bas du décor. La neige et le socle du garage restent visibles. Le [test de profondeur](../web/scripts/test-race-camera.mjs) reproduit le problème avec J2 au frein et un écran de 844 × 320. Il vérifie les deux conventions de projection WebGL et WebGPU, la position des pilotes à l’écran, la limite lointaine et le retour en solo.
+
+En duel léger, quand la vue couvre au moins 24 unités sur chaque axe, [les trois pièces](../web/src/studio-models.js) regroupent les objets fixes de même géométrie et de même matériau. Seuls les blocs arrondis et les sphères utilisent moins de faces. Dès qu’un axe passe sous 22 unités, les maillages de proximité reprennent le relais. [Le test des modèles](../web/scripts/test-bake-paint.mjs) compare les positions, les matériaux et les sommets partagés à chaque changement.
+
+[Le test de rendu](../web/scripts/qualify-studio.mjs) en poses fixes ajoute une vue de 80 unités de haut après la capture du duel de chaque circuit. Avec Chromium, WebGL 2 et SwiftShader en local à 960 × 620, le maximum sur les six vues est de 279 appels et 475 402 triangles, dans la cuisine. La même vue sans regroupement demandait 377 appels et 718 746 triangles. Les limites restent de 300 appels et 500 000 triangles. La cadence sur appareil reste à mesurer.
+
+En Grand Prix au volant, [le tableau de bord](../web/style.css) place « Partez ! » puis la flèche à gauche de l’objectif quand l’écran est court et presque carré. [Le parcours tactile](../web/scripts/qualify-grand-prix.mjs) vérifie à 200 % que le texte reste entre la carte et les commandes en 320 × 320, avec et sans guidage. Les objectifs complets restent disponibles en pause. Aucun changement de conduite, de géométrie de piste ni de version Apple.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import backdrop from '../../Sources/TurboMiette/GarageBackdrop.json' with {type:'json'};
 import { readFile } from 'node:fs/promises';
-import { Frustum, Matrix4, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three/webgpu';
+import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Raycaster, Texture, Vector3,
+  WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { kitColors } from '../src/studio-models.js';
 import { createEngine } from '../src/engine.js';
-import { OverviewCamera, cockpitParts, updateCockpit } from '../src/race-camera.js';
+import { OverviewCamera, cockpitParts, overviewSlope, updateCockpit } from '../src/race-camera.js';
 
 // A complete climb in the cockpit must return to the very same view as
 // following the car overhead, even if the return frame is a paused resize.
@@ -35,6 +36,51 @@ assert.equal(switched.position.y, 13);
 
 const asset = path => readFile(new URL('../public/' + path, import.meta.url));
 const engine = await createEngine(await asset('runtime/race.wasm'));
+
+// A short touch screen lets the camera pull far enough out for the near
+// plane to cut the snow or the workshop's surround. Park J2 at the start.
+function checkDuelDepth(track, floor, reduced, system) {
+  const aspect=844/320, near=system===WebGPUCoordinateSystem ? 0 : -1;
+  const view=new OverviewCamera(), fixed=new OrthographicCamera(-6,6,4.2,-4.2,.015,100);
+  view.coordinateSystem=fixed.coordinateSystem=system;
+  view.setDuelInsets(320,102,126);
+  engine.start({track,driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
+  let state=engine.step(0,{},aspect,reduced,false), cut=0;
+  view.follow(state.camera,aspect,0,reduced,false,state.racers);
+  for (let i=0;i<480;i++) {
+    const car=state.racers[0], delta=car.guideHeading-car.heading;
+    const steering=Math.max(-1,Math.min(1,1.2*Math.atan2(Math.sin(delta),Math.cos(delta))));
+    state=engine.step(.125,{steering,second:{brake:true}},aspect,reduced,false);
+    if (state.phase!=='racing') continue;
+    const {camera:c,racers}=state;
+    view.follow(c,aspect,.125,reduced,false,racers);
+    view.updateMatrixWorld();
+    // Reference the same frame from the original fixed-height eye.
+    fixed.position.set(c.x,view.deck+9,c.z+9*overviewSlope);
+    fixed.lookAt(c.x,view.deck,c.z);
+    for (const edge of ['top','bottom','left','right']) fixed[edge]=view[edge];
+    fixed.updateProjectionMatrix();
+    fixed.updateMatrixWorld();
+    const before=new Vector3(0,-1,near).unproject(fixed).y;
+    const after=new Vector3(0,-1,near).unproject(view).y;
+    if (before<floor) cut++;
+    assert(after>=floor && Math.abs(after-Math.max(before,view.deck))<1e-10,'only back up as needed');
+    assert(new Vector3(0,1,1).unproject(view).distanceTo(new Vector3(0,1,1).unproject(fixed))<1e-10,
+      'far plane stays in place');
+    for (const p of racers.slice(0,2)) {
+      const point=new Vector3(p.x/100,p.height,-p.y/100);
+      const a=point.clone().project(fixed), b=point.project(view);
+      assert(Math.abs(a.x-b.x)<1e-12 && Math.abs(a.y-b.y)<1e-12,'same driver positions');
+    }
+  }
+  assert(cut>0,track+' must reach the old clipping limit');
+  view.resetHeight();
+  view.follow(camera,aspect,0,false,false);
+  assert.equal(view.position.y,13);
+  assert.equal(view.far,100);
+}
+checkDuelDepth('christmas-garden',-.472,false,WebGLCoordinateSystem);
+checkDuelDepth('garage-workshop',-.41,true,WebGPUCoordinateSystem);
 
 // The engine samples player input at 120 Hz, demo input at 60 Hz. Rendering
 // the same tick twice must not straighten the wheel or advance the lens.

@@ -10,7 +10,7 @@ import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
 import { preferences } from './race-settings.js';
-import { simplifyModel, compactPrimitives, shareTrackTextures, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors, paintPanels } from './studio-models.js';
+import { simplifyModel, distantRoom, compactPrimitives, shareTrackTextures, bakePaint, instancePaint, instanceWheels, bodyKit, kitColors, paintPanels } from './studio-models.js';
 import { courseArt, loadGateArt } from './course-art.js';
 import { installStudio, optional } from './studio-art.js';
 import { loadTrack } from './track-decor.js';
@@ -416,6 +416,10 @@ export async function makeRaceRenderer(canvas) {
       const arrows=state.track==='garage-workshop' ? scene.getObjectByName('Garage arrows') : null;
       current.ink=contactInk(track,state.track,arrows);
     }
+    if (lightProfile && state.duel && (state.track==='breakfast' || state.track==='garage-workshop' || state.track==='unicorn-bedroom')) {
+      for (const node of enclosures) node.visible=false;
+      current.distant=distantRoom(scene,track);
+    }
     if (!software) {
       current.reflections = studioEnvironment(renderer,profile);
       scene.environment = current.reflections.texture;
@@ -495,6 +499,7 @@ export async function makeRaceRenderer(canvas) {
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
     current.shadows(c,driverView,aspect);
     current.surround?.(c,overview,driverView);
+    current.distant?.(overview);
     current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,current.cullCars ? clip : null);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,quality.light,overview,step);
