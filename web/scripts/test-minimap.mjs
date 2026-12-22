@@ -94,6 +94,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   assert.match(svg,/id="lap" d="M[0-9., ]+Z"/);
   assert.deepEqual([...svg.matchAll(/>([1-3])<\/text>/g)].map(m=>m[1]),['1','2','3']);
   assert.ok(svg.includes('href="#arrow"') && svg.includes('fill="url(#flag)"'));
+  assert.ok(!svg.includes('breakfast-tray'));
   assert.ok(!svg.includes('NaN') && !svg.includes('Infinity'));
   const room=course.trackID ?? course.id;
   assert.deepEqual(printed(svg),surfaces[room],course.id);
@@ -123,6 +124,9 @@ const sprint=decodeURIComponent(routePreview(shortCourse));
 assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
 assert.deepEqual(printed(sprint),['toast','ruler']);
+assert.match(sprint,/id="breakfast-tray"/);
+assert.ok(projectRoute(shortCourse).points.every(([x,y])=>x>180 || y>108),
+  'Breakfast illustration stays clear of the sprint line');
 const garden=engine.catalog.tracks.find(t=>t.id==='christmas-garden');
 const [ice]=garden.mapSurfaces;
 const loc=course=>decodeURIComponent(routePreview(course)).match(/data-surface="ice" transform="translate\(([^)]+)\)/)[1].split(' ').map(Number);

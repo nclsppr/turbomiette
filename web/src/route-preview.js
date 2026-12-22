@@ -59,6 +59,36 @@ export function routeArrows({points,pins,sprint}) {
   return arrows;
 }
 
+// The short dash leaves the upper left of the card free above the straight.
+// Keep the still life behind the road, away from the two players and finish.
+const breakfastTray=`<g id="breakfast-tray" stroke-linejoin="round">
+  <g transform="translate(91 54) rotate(-7)">
+    <rect x="-67" y="-33" width="134" height="73" rx="6" opacity=".18"/>
+    <rect x="-67" y="-37" width="134" height="73" rx="6" fill="url(#gingham)" stroke="#fff2ce" stroke-width="2"/>
+    <rect x="-63" y="-33" width="126" height="65" rx="4" fill="none" stroke="#ce3751" stroke-dasharray="2 3"/>
+  </g>
+  <g transform="translate(59 55) rotate(12)">
+    <circle cy="4" r="31" opacity=".24"/>
+    <circle r="31" fill="#fffaf0" stroke="#273358" stroke-width="2"/>
+    <circle r="27" fill="#cde9f8" stroke="#4193c1" stroke-width="1.5"/>
+    <circle r="23" fill="#fffcf1"/>
+    <path d="M-17-8C-27-26 27-26 17-8V13Q17 18 12 18H-12Q-17 18-17 13Z" fill="#e89333" stroke="#864323" stroke-width="2.5"/>
+    <path d="M-14-9C-22-21 22-21 14-9V12Q14 14 11 14H-11Q-14 14-14 12Z" fill="#ffe79a"/>
+    <g fill="#ee4778"><ellipse cx="-10" cy="4" rx="3" ry="1.7"/><ellipse cx="10" cy="4" rx="3" ry="1.7"/></g>
+    <circle cx="-8" r="2"/><circle cx="8" r="2"/>
+    <path d="M-4 4Q0 10 4 4" fill="none" stroke="#543027" stroke-width="2"/>
+    <rect x="-6" y="-14" width="12" height="9" rx="2" fill="#ffce1d" stroke="#fff9bd" stroke-width="2" transform="rotate(-12)"/>
+  </g>
+  <g transform="translate(123 50)">
+    <circle cy="4" r="26" opacity=".2"/>
+    <circle r="26" fill="#91e3ee" stroke="#164675" stroke-width="2"/>
+    <circle r="22" fill="#5bb2d8"/>
+    <path d="M15-7Q37 0 15 7" fill="none" stroke="white" stroke-width="5"/>
+    <circle r="18" fill="#924224" stroke="#fff" stroke-width="4"/>
+    <path d="M0 10C-22-4-7-15 0-7C7-15 22-4 0 10" fill="#ffdda0"/>
+  </g>
+</g>`;
+
 export function routePreview(course) {
   const plan=projectRoute(course);
   if (!plan) return null;
@@ -96,6 +126,7 @@ export function routePreview(course) {
     </defs>
     <rect width="320" height="200" fill="url(#floor)"/><rect width="320" height="200" fill="url(#dots)" opacity=".3"/>
     <rect x="5" y="5" width="310" height="190" rx="13" stroke="white" stroke-width="2" opacity=".45" fill="none"/>
+    ${sprint ? breakfastTray : ''}
     ${floor}
     <use href="#lap" y="4" stroke="${ink}" stroke-width="16" opacity=".32"/>
     <use href="#lap" stroke="${ink}" stroke-width="16"/><use href="#lap" stroke="#fff9df" stroke-width="10"/>

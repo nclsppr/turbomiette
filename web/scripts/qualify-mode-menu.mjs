@@ -106,10 +106,12 @@ async function checkMissingPoster(page,url,catalog) {
   await page.unroute(missing);
 
   await chooseMode(page,'sprint');
-  await page.click('#enlarge-circuit');
-  await toggle.click();
   const kitchen=catalog.tracks.find(t=>t.id==='breakfast');
   const sprint=routePreview({...kitchen,sprintLeg:catalog.minimapLegs.breakfast[0]});
+  await checkPlan('#track-image',sprint);
+  await checkPlan('[data-course=breakfast] img',sprint);
+  await page.click('#enlarge-circuit');
+  assert.equal(await toggle.count(),0,'No full lap to switch to in the sprint');
   await checkPlan('.map-zoom img',sprint);
   assert.equal(await page.getAttribute('.map-zoom','aria-description'),'Finish at gate 1');
   await tour.click();
@@ -129,6 +131,7 @@ async function checkMissingPoster(page,url,catalog) {
   await chooseMode(page,'championship');
   await page.locator('#duel').setChecked(true);
   await page.click('[data-course=breakfast]');
+  assert.match(await page.getAttribute('#track-image','src'),/breakfast\.webp/);
   await page.click('#enlarge-circuit');
   await toggle.click();
   const zoom=page.locator('.map-zoom');
@@ -234,7 +237,6 @@ async function checkDuelPaint(page,url,catalog) {
   await checkCard('#vehicle-image','Framboise',1);
   await checkCard('#second-image','Menthe',2);
   await page.click('#enlarge-circuit');
-  await page.click('.map-view');
   await page.click('.map-tour');
   const pair=page.locator('.map-car');
   assert.equal(await page.getAttribute('.map-tour','aria-description'),

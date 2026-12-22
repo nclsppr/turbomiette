@@ -2310,6 +2310,12 @@ Pendant une bascule entre deux versions, le navigateur peut recevoir la page ava
 
 Après la compilation, [le script de cache](../web/scripts/asset-headers.mjs) réserve cette durée aux noms exacts produits par Vite pour les modules, les styles et les polices. Les fichiers absents ne reçoivent plus cette consigne. Le fichier `revision.txt` conserve `no-store`. Les [tests des en-têtes](../web/scripts/test-asset-headers.mjs) couvrent deux versions successives et la limite de règles Cloudflare. Les [tests de démarrage](../web/scripts/qualify-startup.mjs) vérifient la reprise du garage et le bouton de nouvel essai.
 
+## L’arrivée du Duel express dans le garage Web
+
+Les deux manches s’arrêtent à la première porte de **Tartines en cavale**. Dans le garage, l’agrandissement et la grille de départ, le [plan illustré](../web/src/route-preview.js) reprend le premier tronçon du moteur. Deux flèches marquent le départ et le damier surmonte le numéro 1. La tartine souriante et le chocolat sur la serviette restent en dehors de la ligne de course.
+
+Dans l’agrandissement, **Aperçu** suit les deux bolides jusqu’à la porte 1. Le retour au championnat rétablit l’affiche du tour complet. Les essais [des menus](../web/scripts/qualify-mode-menu.mjs) et [des deux manches](../web/scripts/qualify-sprint.mjs) vérifient ces transitions avec et sans l’illustration classique de la cuisine. Le [contrôle des plans](../web/scripts/test-minimap.mjs) vérifie les neuf boucles et le tracé ouvert du duel.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
