@@ -75,15 +75,38 @@ function revealChoice(button) {
   button.scrollIntoView({block:tall ? 'start' : 'nearest'});
 }
 
+// Leave a line of overlap between views of a tall card. Once the reader
+// has reached the edge, the same arrow moves to the neighbouring choice.
+function readChoice(button,down) {
+  const body = button.closest('#panel-body');
+  if (!body || button.offsetHeight<=body.clientHeight) return false;
+  const box = body.getBoundingClientRect(), card = button.getBoundingClientRect();
+  const style = getComputedStyle(body);
+  const top = box.top + body.clientTop + parseFloat(style.scrollPaddingTop);
+  const bottom = box.top + body.clientTop + body.clientHeight - parseFloat(style.scrollPaddingBottom);
+  const remaining = down ? card.bottom-bottom : top-card.top;
+  if (remaining<=1) return false;
+  const before = body.scrollTop;
+  body.scrollTop += (down ? 1 : -1)*Math.min(remaining, (bottom-top)*2/3);
+  return body.scrollTop!==before;
+}
+
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   let catalog, lastMode, resumableEvents;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
   // Follow keyboard and pad focus, even if only the text size changes.
+  let reading;
   const resize = new ResizeObserver(()=>{
     const active = document.activeElement;
-    if (active.matches('#panel[open] .event-list button')) revealChoice(active);
+    if (!active.matches('#panel[open] .event-list button')) return;
+    // focusin re-observes the grid. Its initial notification can arrive
+    // after another key press has already scrolled inside the card.
+    if (reading && active.offsetTop===reading.top && active.offsetHeight===reading.height &&
+        active.closest('#panel-body').clientHeight===reading.viewport) return;
+    reading = null;
+    revealChoice(active);
   });
   document.getElementById('panel').addEventListener('close',event=>{
     if (!event.currentTarget.open) resize.disconnect();
@@ -207,6 +230,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     // A quick rotation can return to the previous size between two paints.
     // Recheck the new choice even if the list ends up the same height.
     group.addEventListener('focusin', () => {
+      reading = null;
       resize.unobserve(group);
       resize.observe(group);
     });
@@ -239,6 +263,10 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const vertical = key==='ArrowUp' || key==='ArrowDown';
       let next;
       if (vertical) {
+        if (active.parentElement===list && readChoice(active,key==='ArrowDown')) {
+          reading = {top:active.offsetTop,height:active.offsetHeight,viewport:list.parentElement.clientHeight};
+          return true;
+        }
         // Read the column again after rotation or a change of text size.
         const anchor = list.querySelector('[data-mode="'+lastMode+'"]') ?? list.firstElementChild;
         const x = anchor.offsetLeft;

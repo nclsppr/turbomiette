@@ -2292,6 +2292,12 @@ Entrée sur **Spéciales** affiche les trois épreuves. Il faut relâcher la tou
 
 Dans `web`, `scripts/qualify-mode-menu.mjs` vérifie les touches maintenues, le retour au duel et les trois spéciales. `scripts/qualify-input.mjs` ouvre la pause au clavier après la conduite tactile et vérifie que la carte et **Reprendre** restent affichés.
 
+## Lire les trois étapes d’une coupe en grand sur le Web
+
+Quand une fiche dépasse la hauteur de la liste, les flèches haut et bas du clavier ou de la manette font défiler son contenu avant de changer de choix. Deux vues successives gardent une partie commune pour suivre les légendes. Une fois le bord atteint, la pression suivante rejoint la fiche voisine. Les boutons qui tiennent dans la liste gardent leur navigation directe. Le défilement conserve la sélection confirmée.
+
+À 320 × 320 avec le texte à 200 %, `web/scripts/qualify-mode-menu.mjs` vérifie le titre, les trois légendes de la Coupe en promenade, le retour en haut, les deux bords et deux flèches envoyées avant la même image. Le contrôle inclut la rotation et le changement de taille du texte.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

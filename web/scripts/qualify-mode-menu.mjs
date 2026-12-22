@@ -644,7 +644,49 @@ export async function qualifyModeMenu(browser,site,catalog) {
         const box=el.closest('#panel-body').getBoundingClientRect();
         return el===document.activeElement && title.top>=box.top && title.bottom<=box.bottom;
       }),'show the focused cup title with '+(pad?'gamepad':'keyboard'));
+      // Read the itinerary without committing a cup. Check rendered text,
+      // including the wrapped second and third stops in the narrow column.
+      const down=()=>pad ? pressPad(13) : page.keyboard.press('ArrowDown');
+      const up=()=>pad ? pressPad(12) : page.keyboard.press('ArrowUp');
+      const visible=()=>card('promenadeCup').evaluate(el=>{
+        const box=el.closest('#panel-body').getBoundingClientRect();
+        return [...el.querySelectorAll('strong,.cup-stop-name')].map(item=>{
+          const rect=item.getBoundingClientRect();
+          return rect.top>=box.top && rect.bottom<=box.bottom;
+        });
+      });
+      const read=await visible();
+      assert.equal(read[3],false,'last round starts below the fold');
+      for(let i=0;i<5 && !read.every(Boolean);i++) {
+        await down();
+        assert.ok(await focus('promenadeCup'),'read all rounds before moving on');
+        (await visible()).forEach((shown,i)=>{ read[i] ||= shown; });
+      }
+      assert.deepEqual(read,[true,true,true,true]);
+      for(let i=0;i<5 && !(await visible())[0];i++) await up();
+      assert.ok(await focus('promenadeCup') && (await visible())[0],'return to the cup title');
+      // A press past either edge still changes the pending choice.
+      await up();
+      assert.ok(await focus('houseCup'));
+      for(let i=0;i<10 && !(await focus('season'));i++) await down();
+      assert.ok(await focus('season'));
+      assert.equal(await card('promenadeCup').getAttribute('aria-pressed'),'true');
+      await up();
+      assert.ok(await focus('promenadeCup'));
     }
+    // Two arrows within a paint. The focus observer must not undo the
+    // second press, even though it was re-armed by the first one.
+    await page.keyboard.press('End');
+    await page.evaluate(()=>{
+      for (const key of ['ArrowUp','ArrowDown']) {
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      }
+    });
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.ok(await card('promenadeCup').evaluate(el=>{
+      const list=el.closest('#panel-body').getBoundingClientRect();
+      return document.activeElement===el && el.getBoundingClientRect().top<list.top-10;
+    }),'keep reading after a rapid change of focus');
     await page.setViewportSize({width:320,height:480});
     await wholeWords('#panel-title');
     await page.keyboard.press('ArrowUp');
