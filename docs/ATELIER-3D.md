@@ -2330,6 +2330,12 @@ Les [six illustrations en papier](../web/src/route-souvenirs.js) reprennent l’
 
 Le [test des mini-cartes](../web/scripts/test-minimap.mjs) vérifie les distances aux segments, aux portes et aux surfaces orientées pour les neuf tracés. Il contrôle également les pauses de l’aperçu. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie le repli sur le plan quand une affiche manque.
 
+## Les arrêts de l’aperçu Web
+
+En pause ou avec les animations réduites, la petite voiture pouvait masquer la glace, le pont ou les règles de la cuisine. Les points orange recouvraient aussi certaines bandes. [L’aperçu](../web/src/map-tour.js) utilise les mêmes distances aux surfaces que les flèches. Il laisse les bandes colorées visibles et garde la voiture à l’écart des six illustrations. La nappe et le tapis restent sous la route.
+
+Si la voiture ne tient pas à l’endroit exact de la pause, un trait court indique la position. Dans les passages étroits, le calcul affine la recherche au moment de l’arrêt. Le déplacement et la reprise suivent toujours le trajet du moteur. Le [test des plans](../web/scripts/test-minimap.mjs) vérifie les points, les arrêts et les traits de rappel sur les 37 tronçons, Duel express compris.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

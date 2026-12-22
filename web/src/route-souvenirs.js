@@ -83,6 +83,13 @@ const drawings=new Map([
   ]]
 ]);
 
+export function souvenirBounds(course) {
+  const place=places.get(course.id);
+  if (!place || course.sprintLeg) return null;
+  const [x,y,k]=place;
+  return {x,y,radius:34*k};
+}
+
 export function souvenir(course) {
   const place=places.get(course.id), drawing=drawings.get(course.trackID ?? course.id);
   if (!place || !drawing) return '';
