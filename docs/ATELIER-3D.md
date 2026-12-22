@@ -2304,6 +2304,12 @@ En vue aérienne, la valise et l’aileron pouvaient cacher les deux feux arriè
 
 En course, [le montage des feux](../web/src/car-lights.js) ajoute huit sommets et six triangles au maillage existant de chaque bolide équipé. La matière, l’appel de rendu et la commande de freinage sont réutilisés. Le modèle classique reste intact. Sur les huit GLB, [le contrôle des feux](../web/scripts/test-car-lights.mjs) vérifie le centre et les deux extrémités du rappel depuis la caméra aérienne, son écart avec le support et la conservation du maillage d’origine.
 
+## Retrouver le garage pendant une mise en ligne Web
+
+Pendant une bascule entre deux versions, le navigateur peut recevoir la page avant le module JavaScript correspondant. La règle générale `/assets/*` permettait de mémoriser la réponse 404 pendant un an. Même la seconde tentative du garage pouvait alors échouer sans nouvelle requête.
+
+Après la compilation, [le script de cache](../web/scripts/asset-headers.mjs) réserve cette durée aux noms exacts produits par Vite pour les modules, les styles et les polices. Les fichiers absents ne reçoivent plus cette consigne. Le fichier `revision.txt` conserve `no-store`. Les [tests des en-têtes](../web/scripts/test-asset-headers.mjs) couvrent deux versions successives et la limite de règles Cloudflare. Les [tests de démarrage](../web/scripts/qualify-startup.mjs) vérifient la reprise du garage et le bouton de nouvel essai.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
