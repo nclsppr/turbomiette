@@ -2238,6 +2238,14 @@ En ouvrant **Pause** pendant le chargement, le joueur retrouve le nom du circuit
 
 Le [parcours de résilience](../web/scripts/qualify-resilience.mjs) retient séparément le modèle de Lola et celui de la cuisine. Il libère Lola pendant la pause et vérifie l’avancement et le maintien du focus. À 200 % de taille de texte, les deux actions restent accessibles en 560 × 320 et se placent l’une sous l’autre en 320 × 480.
 
+## Repères du duel quand les commandes occupent les deux bords du Web
+
+À 320 pixels de haut, si le bandeau et les touches laissent seulement 92 pixels libres, le recul de la caméra atteint sa limite. Dans **Boucan au garage**, le bas de J2 entrait alors de près de 24 pixels dans la zone réservée aux touches. Quand le nom ne tient ni au-dessus ni au-dessous du bolide, le [rendu du duel](../web/src/race-effects.js) le place sur le côté et ramène ses bords dans la bande libre.
+
+La flèche réutilise sa texture et se réduit au bord des commandes. L’anneau d’origine prend le relais si la pointe risque de recouvrir le nez du bolide. La caméra, les dimensions des boutons et le nombre de dessins restent inchangés.
+
+Le [test des repères](../web/scripts/test-duel-markers.mjs) rejoue les six circuits avec Lola et Malia, en 1 200 × 320 et en 560 × 320 avec les animations réduites. Il simule 102 pixels en haut et 126 en bas, vérifie les deux noms, leur séparation et la pointe de chaque flèche. Les contrôles des dimensions habituelles restent actifs. Ces marges sont simulées, sans mesure sur téléphone physique.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -93,14 +93,14 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
 console.log('Solo heading follows each car on six tracks and three special stages.');
 
 const camera=new OverviewCamera();
-function checkDuel(track,width,hud,touch) {
+function checkDuel(track,width,hud,touch,demo=false,reduced=false) {
   const aspect=width/height;
   const box=o=>{
     const ndc=o.position.clone().project(camera), scale=height/camera.duelSpan;
     return {x:(1+ndc.x)*width/2,y:(1-ndc.y)*height/2,w:o.scale.x*scale,h:o.scale.y*scale};
   };
   engine.start({track:track.id,driver:'lola',secondDriver:'malia',mode:'championship',seed:42});
-  let state=engine.step(0,{},aspect);
+  let state=engine.step(0,{},aspect,reduced,demo);
   const scene=new Scene(), update=raceEffects(scene,state,true);
   const labels=['J1','J2'].map(name=>scene.getObjectByName(name));
   const pointers=[1,2].map(i=>scene.getObjectByName('Duel heading '+i));
@@ -115,15 +115,17 @@ function checkDuel(track,width,hud,touch) {
   }
   frame(0);
   assert.equal(camera.duelSpan,state.camera.height,'no extra zoom at the grid');
-  let samples=0;
+  let samples=0, compact=0;
   // Stop J2 at the grid and steer J1 toward the next gate. This reproduces
   // the garage split where the Pause button used to cover the first label.
+  // With larger insets also follow a moving pair through close passes.
+  const dt=demo ? .1 : .125;
   for(let n=0;n<480;n++){
     const car=state.racers[0], diff=car.guideHeading-car.heading;
     const steering=Math.max(-1,Math.min(1,1.2*Math.atan2(Math.sin(diff),Math.cos(diff))));
-    state=engine.step(.125,{steering,second:{brake:true}},aspect);
+    state=engine.step(dt,demo ? {} : {steering,second:{brake:true}},aspect,reduced,demo);
     if (state.phase!=='racing') continue;
-    frame(.125);
+    frame(dt,reduced);
     const names=labels.filter(o=>o.visible).map(box);
     for(const a of names){
       assert(a.y-a.h/2>=hud && a.y+a.h/2<=height-touch,track.id+' controls');
@@ -135,11 +137,24 @@ function checkDuel(track,width,hud,touch) {
     }
     for (const pointer of pointers) if (pointer.visible) {
       const p=box(pointer);
-      assert(p.y-23>=hud && p.y+23<=height-touch,track.id+' pointer');
+      if(!demo) {
+        assert(Math.abs(p.w-48)<1e-6,'keep full-size pointers when there is room');
+        assert(p.y-23>=hud && p.y+23<=height-touch,track.id+' pointer');
+      } else {
+        // Read the actual atlas cell. Include the outline around the tip.
+        const {x,y}=pointer.material.map.offset, t=(4*x+8*(.5-y)+1)/8;
+        const extent=(14.5+8*t)*p.w/48;
+        assert(p.y-extent>=hud && p.y+extent<=height-touch,track.id+' compact pointer');
+        if(p.w<47.999) {
+          assert((14.5+6.5*t)*pointer.scale.x/48>=.38-1e-6,'tip clears the car');
+          compact++;
+        }
+      }
       samples++;
     }
   }
   assert(samples>0,track.id);
+  if(demo) assert(compact>0,track.id+' must exercise smaller pointers');
   assert.deepEqual(maps.map(m=>m.version),versions,'steering should not re-upload the atlas');
 
   // The pointer follows the car, including with reduced motion and when
@@ -172,6 +187,8 @@ for (const track of engine.catalog.tracks) {
   checkDuel(track,1024,81,96);
   checkDuel(track,1200,85,96);
   checkDuel(track,1200,85,116); // 34 px bottom safe area
+  checkDuel(track,1200,102,126,true);
+  checkDuel(track,560,102,126,true,true);
 }
 
 // If enlarged controls leave too little space for both margins, the
