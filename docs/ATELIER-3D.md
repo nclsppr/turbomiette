@@ -2322,6 +2322,14 @@ Les pointillés de craie du garage, les rubans de la chambre et les flèches de 
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les quatre centres de roue au relief des modèles décodés pendant la course de Lola à 60 et 120 Hz. Les rayons servent uniquement au test. En course, chaque bolide conserve les deux triangles et le masque d’origine. Les tracés, la physique, les empreintes au sol et les versions Apple restent inchangés.
 
+## Les neuf plans du garage Web
+
+En agrandissant l’affiche d’un circuit, **Mini-carte** montre le plan et **Aperçu** suit le tour. Dans **Coupes**, chaque étape ouvre directement son plan. Les [flèches de direction](../web/src/route-preview.js) laissent les revêtements visibles, notamment la glace, la racine et le pont du square. L’aperçu emploie les mêmes positions pour garer les deux petites voitures pendant une pause.
+
+Les [six illustrations en papier](../web/src/route-souvenirs.js) reprennent l’abeille, la lune, le robot, le baleineau, le champignon et le manchot. Chaque spéciale retrouve le motif de son décor à un autre emplacement. Le Duel express conserve son petit-déjeuner et sa porte unique. Les dessins font partie du SVG du plan, sans fichier à télécharger en plus ni modification de la scène 3D.
+
+Le [test des mini-cartes](../web/scripts/test-minimap.mjs) vérifie les distances aux segments, aux portes et aux surfaces orientées pour les neuf tracés. Il contrôle également les pauses de l’aperçu. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie le repli sur le plan quand une affiche manque.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

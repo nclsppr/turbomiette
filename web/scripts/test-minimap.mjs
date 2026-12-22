@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {makeMinimap,makePauseMap} from '../src/minimap.js';
-import {surfaceSigns} from '../src/route-surfaces.js';
+import {mapSurfaces,surfaceSigns} from '../src/route-surfaces.js';
 import {mapLegs} from '../src/map-tour.js';
 import {projectRoute,routeArrows,routeOutline,routePreview} from '../src/route-preview.js';
 
@@ -16,6 +16,37 @@ function checkMapTour(course) {
   const plan=projectRoute(course), {project,pins}=plan;
   const arrows=routeArrows(plan), signs=surfaceSigns(course,project);
   assert.equal(tour.length,course.sprintLeg ? 1 : 4);
+  assert.ok(arrows.length>=2 && arrows.length<=4,course.id+' directions');
+  for (const [x,y] of arrows) {
+    assert.ok(pins.every(([a,b])=>Math.hypot(x-a,y-b)>=39),course.id+' arrow on gate');
+    assert.ok(signs.every(([a,b])=>Math.hypot(x-a,y-b)>=36),course.id+' arrow on sign');
+    clearGround(x,y,15,'arrow');
+  }
+  function clearGround(x,y,radius,label) {
+    for (const patch of mapSurfaces(course)) {
+      const [a,b]=project(patch.center);
+      const angle=Math.atan2(y-b,x-a)+patch.rotation, distance=Math.hypot(x-a,y-b);
+      const dx=Math.abs(distance*Math.cos(angle))-patch.size.x*plan.scale/2;
+      const dy=Math.abs(distance*Math.sin(angle))-patch.size.y*plan.scale/2;
+      assert.ok(Math.hypot(Math.max(0,dx),Math.max(0,dy))>=radius,course.id+' '+label+' on '+patch.kind);
+    }
+  }
+  if (!plan.sprint) {
+    // The die-cut illustrations fit a 34-unit radius, including their
+    // paper rims. Check full spans, not just the vertices at the turns.
+    const svg=decodeURIComponent(routePreview(course));
+    const match=svg.match(/id="souvenir" transform="translate\((\d+) (\d+)\) scale\(([\d.]+)\)/);
+    assert.ok(match,course.id+' missing illustration');
+    const [,x,y,k]=match.map(Number), radius=k*34;
+    assert.ok(Math.min(x,y,320-x,200-y)>radius+6,course.id+' outside the frame');
+    assert.ok([...pins,...signs].every(([a,b])=>Math.hypot(x-a,y-b)>radius+22),course.id+' on a badge');
+    clearGround(x,y,radius,'illustration');
+    for (const [i,[a,b]] of plan.points.entries()) {
+      const [u,v]=plan.points[(i+1)%plan.points.length], dx=u-a, dy=v-b;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy || 1)));
+      assert.ok(Math.hypot(x-a-dx*t,y-b-dy*t)>radius+13,course.id+' on a lane');
+    }
+  }
   for (const [i,leg] of tour.entries()) {
     const points=legs[i].map(project);
     assert.deepEqual(leg.target,pins[i]);
@@ -81,7 +112,7 @@ function checkMapTour(course) {
 
 // The paper preview belongs to the layout, not just its room. A sprint
 // never closes the loop or points the player towards a second gate.
-const plans=new Set();
+const plans=new Set(), drawings=new Map();
 const surfaces={
   breakfast:['jam','coffee','toast','ruler','ruler'],
   'unicorn-bedroom':['cloth'],'garage-workshop':['oil'],
@@ -97,6 +128,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   assert.ok(!svg.includes('breakfast-tray'));
   assert.ok(!svg.includes('NaN') && !svg.includes('Infinity'));
   const room=course.trackID ?? course.id;
+  const cut=svg.match(/id="cut" d="([^"]+)"/)[1];
+  if (course.trackID) assert.equal(cut,drawings.get(room),course.id+' keeps the room’s motif');
+  else drawings.set(room,cut);
   assert.deepEqual(printed(svg),surfaces[room],course.id);
   const classic=engine.catalog.tracks.find(t=>t.id===room);
   assert.deepEqual(course.mapSurfaces,classic.mapSurfaces);
@@ -104,13 +138,15 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   // numbered gate. A cached module with no ground data still has its plan.
   const bare=decodeURIComponent(routePreview({...course,mapSurfaces:undefined}));
   assert.deepEqual(printed(bare),[]);
-  assert.equal(svg.slice(svg.lastIndexOf('<use href="#arrow"')),bare.slice(bare.lastIndexOf('<use href="#arrow"')));
+  assert.ok(svg.includes('<g id="gates">'));
+  assert.equal(svg.slice(svg.indexOf('<g id="gates">')),bare.slice(bare.indexOf('<g id="gates">')));
   const outline=routeOutline(course);
   assert.equal(outline,routeOutline({...course,mapSurfaces:undefined}));
   assert.equal(outline,svg.match(/id="lap" d="([^"]+)"/)[1]);
   plans.add(outline);
 }
 assert.equal(plans.size,9);
+assert.equal(new Set(drawings.values()).size,6);
 const kitchen=engine.catalog.tracks.find(t=>t.id==='breakfast');
 const kitchenLegs=engine.catalog.minimapLegs.breakfast;
 const shortCourse={...kitchen,sprintLeg:kitchenLegs[0]};
@@ -125,6 +161,7 @@ assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
 assert.deepEqual(printed(sprint),['toast','ruler']);
 assert.match(sprint,/id="breakfast-tray"/);
+assert.doesNotMatch(sprint,/id="souvenir"/);
 assert.ok(projectRoute(shortCourse).points.every(([x,y])=>x>180 || y>108),
   'Breakfast illustration stays clear of the sprint line');
 const garden=engine.catalog.tracks.find(t=>t.id==='christmas-garden');

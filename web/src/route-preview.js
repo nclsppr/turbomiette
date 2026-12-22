@@ -1,4 +1,5 @@
-import {terrainArt} from './route-surfaces.js';
+import {souvenir} from './route-souvenirs.js';
+import {mapSurfaces,surfaceSigns,terrainArt} from './route-surfaces.js';
 import {gateColour} from './gate-palette.js';
 
 // A raised paper course for the garage. The room supplies the backdrop,
@@ -28,7 +29,7 @@ export function projectRoute(course) {
   if (!(w>0 && h>0 && scale>0 && Number.isFinite(scale))) return null;
   const project=p=>[round(160+(p.x-west-w/2)*scale),round(100-(p.y-south-h/2)*scale)];
   const points=route.map(project), pins=gates.map(project);
-  return {points,pins,project,scale,sprint,path:`M${points.join(' ')}${sprint ? '' : 'Z'}`};
+  return {course,points,pins,project,scale,sprint,path:`M${points.join(' ')}${sprint ? '' : 'Z'}`};
 }
 
 // Use exactly the garage map's line on the small cup stamps.
@@ -36,25 +37,35 @@ export function routeOutline(course) {
   return projectRoute(course)?.path ?? null;
 }
 
-export function routeArrows({points,pins,sprint}) {
-  // Aim along real straights, leaving space for the pins and previous arrows.
-  const segments=sprint ? points.length-1 : points.length;
-  const taken=pins.slice();
+export function routeArrows({course,project,scale,points,pins,sprint}) {
+  // Keep the same straight-line candidates for the plan and its tour.
+  // The coloured strip teaches the surface, so leave it entirely visible.
+  const signs=surfaceSigns(course,project);
+  const patches=mapSurfaces(course).map(({center,size,rotation})=>{
+    const [a,b]=project(center), c=Math.cos(rotation), s=Math.sin(rotation);
+    const w=size.x*scale/2, h=size.y*scale/2;
+    return (x,y)=>{
+      // Inverse of the rotation on the SVG after flipping north.
+      const u=Math.abs((x-a)*c-(y-b)*s), v=Math.abs((x-a)*s+(y-b)*c);
+      return Math.hypot(Math.max(0,u-w),Math.max(0,v-h))<15;
+    };
+  });
+  const candidates=[];
+  for (let j=0;j<points.length-(sprint?1:0);j++) {
+    const [x,y]=points[j], [u,v]=points[(j+1)%points.length];
+    if (Math.hypot(u-x,v-y)<15) continue;
+    const cx=round((x+u)/2), cy=round((y+v)/2);
+    if (signs.some(([a,b])=>Math.hypot(cx-a,cy-b)<36) || patches.some(covers=>covers(cx,cy))) continue;
+    const gap=Math.min(...pins.map(([a,b])=>Math.hypot(cx-a,cy-b)));
+    if (gap>=39) candidates.push({x:cx,y:cy,angle:round(Math.atan2(v-y,u-x)*180/Math.PI),gap});
+  }
   const arrows=[];
-  for (let i=0;i<4;i++) {
-    let best=0, arrow;
-    for (let j=0;j<segments;j++) {
-      const [x,y]=points[j];
-      const [u,v]=points[(j+1)%points.length];
-      const cx=round((x+u)/2), cy=round((y+v)/2), length=Math.hypot(u-x,v-y);
-      const gap=Math.min(...taken.map(([a,b])=>Math.hypot(cx-a,cy-b)));
-      if (length<15 || gap<35 || gap<=best) continue;
-      best=gap;
-      arrow=[cx,cy,round(Math.atan2(v-y,u-x)*180/Math.PI)];
-    }
-    if (!arrow) break;
-    taken.push(arrow);
-    arrows.push(arrow);
+  while (arrows.length<4) {
+    let best;
+    for (const p of candidates) if (p.gap>=35 && (!best || p.gap>best.gap)) best=p;
+    if (!best) break;
+    arrows.push([best.x,best.y,best.angle]);
+    for (const p of candidates) p.gap=Math.min(p.gap,Math.hypot(p.x-best.x,p.y-best.y));
   }
   return arrows;
 }
@@ -126,11 +137,11 @@ export function routePreview(course) {
     </defs>
     <rect width="320" height="200" fill="url(#floor)"/><rect width="320" height="200" fill="url(#dots)" opacity=".3"/>
     <rect x="5" y="5" width="310" height="190" rx="13" stroke="white" stroke-width="2" opacity=".45" fill="none"/>
-    ${sprint ? breakfastTray : ''}
+    ${sprint ? breakfastTray : souvenir(course)}
     ${floor}
     <use href="#lap" y="4" stroke="${ink}" stroke-width="16" opacity=".32"/>
     <use href="#lap" stroke="${ink}" stroke-width="16"/><use href="#lap" stroke="#fff9df" stroke-width="10"/>
-    ${lane}${arrows.join('')}${badges}
+    ${lane}${arrows.join('')}<g id="gates">${badges}</g>
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
