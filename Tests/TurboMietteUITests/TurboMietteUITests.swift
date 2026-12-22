@@ -175,7 +175,7 @@ final class TurboMietteUITests: XCTestCase {
     // cup or an earlier round from satisfying any expectation.
     @MainActor
     private struct CupProbe {
-        private let startTopic: String?
+        private let startTopic: String
         let frames: [XCTDarwinNotificationExpectation]
         let finishes: [XCTDarwinNotificationExpectation]
         let panels: [XCTDarwinNotificationExpectation]
@@ -184,13 +184,11 @@ final class TurboMietteUITests: XCTestCase {
             let id = UUID().uuidString
             app.launchEnvironment["TM_CUP_PROBE"] = id
             let topics = (1...rooms).map { "fr.pieper.turbomiette.cup.\(id).\($0)" }
-            let os = ProcessInfo.processInfo.operatingSystemVersion
-            if os.majorVersion == 27 && os.minorVersion == 0 {
-                app.launchEnvironment["TM_CUP_HOLD"] = "1"
-                startTopic = topics[0] + ".frame.drive"
-            } else {
-                startTopic = nil
-            }
+            // On both simulator runtimes launch() can return after the
+            // entire race. Arm the hold before launch and release it only
+            // after reading the real HUD, even with a cached first frame.
+            app.launchEnvironment["TM_CUP_HOLD"] = "1"
+            startTopic = topics[0] + ".frame.drive"
             frames = topics.map { XCTDarwinNotificationExpectation(notificationName: $0 + ".frame") }
             finishes = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0) }
             panels = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0 + ".panel") }
@@ -209,8 +207,8 @@ final class TurboMietteUITests: XCTestCase {
             print("TM_CUP round=\(index + 1) step=hud")
             // Both cup journeys inspect the real HUD before waiting for
             // the podium. A slow launch must not outlast that first HUD.
-            if index == 0, let topic = startTopic {
-                let name = CFNotificationName(rawValue: topic as CFString)
+            if index == 0 {
+                let name = CFNotificationName(rawValue: startTopic as CFString)
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
                 print("TM_CUP round=1 step=release")
             }

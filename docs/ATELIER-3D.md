@@ -2188,6 +2188,10 @@ Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la pr
 
 Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
 
+**Premier tableau de bord des coupes sur simulateur.** Lors du [parcours de promenade sous iOS 27.2](https://github.com/nclsppr/turbomiette/actions/runs/50962752781/job/157336372169), XCTest a commencé à chercher « Pelle Position » à 351,86 s. La scène avait déjà signalé une première mise à jour. Le titre est resté introuvable pendant les 45 s prévues. Aucune capture ne permet de déterminer quel écran avait pris sa place.
+
+Les tests de la maison et de la promenade utilisent désormais sur les deux versions d’iOS la synchronisation auparavant réservée à 27.0. En démonstration sur simulateur de débogage, la première manche attend la lecture du tableau de bord. Le test autorise alors le départ par la notification propre à cette ouverture. Les manches suivantes, les délais, les contrôles de podium et les versions distribuées restent inchangés.
+
 ## Revoir une manche de coupe sur iPhone
 
 Sur le podium compact, la fin de la zone défilante coupait le bouton **Revoir le temps fort**. La commande rejoint **Retour au garage** sous le bouton principal. En mode confort, elle propose toujours les trajectoires fixes. Les tailles de texte d’accessibilité conservent la liste défilante et tvOS utilise son propre panneau.
