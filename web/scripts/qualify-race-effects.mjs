@@ -340,6 +340,21 @@ try {
       await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
       return view.cameraMode;
     };
+    window.roomEdge=()=>{
+      // Switch out of the cockpit on the right side of the bedroom.
+      // The near and far parts of the mat must not be the same flat sky.
+      const state=engine.step(0,{},aspect,false,true);
+      view.setCamera('overhead');
+      const edge={...state.camera,x:27.36,z:-15,y:0,height:8};
+      view.draw({...state,camera:edge},.016,true,input);
+      const gl=screen.getContext('webgl2'), pixel=new Uint8Array(4);
+      function blue(offset) {
+        gl.readPixels(Math.round(screen.width/2+offset*screen.height/8),
+          Math.floor(screen.height/2),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        return pixel[2];
+      }
+      return [blue(.35),blue(3.5)];
+    };
     window.disposeView=()=>view.dispose();
     return {tracks:engine.catalog.tracks.map(t=>t.id),muted,pulses,positions,prefetch,clean};
   });
@@ -378,6 +393,10 @@ try {
         return {cyan,yellow,orange};
       },{data:bytes.toString('base64'),box});
       console.log(id,mode,samples);
+      if (solo && id==='unicorn-bedroom') {
+        const [near,far]=await page.evaluate(()=>window.roomEdge());
+        assert.ok(near+20<far && far<150,'bedroom mat after cockpit '+[near,far]);
+      }
       if (solo) assert.ok(samples.yellow+samples.orange>350);
       else assert.ok(samples.cyan>80 && samples.yellow>80);
     }
