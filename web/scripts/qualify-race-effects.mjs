@@ -42,6 +42,38 @@ try {
     const [engine, view] = await Promise.all([createEngine(bytes),makeRaceRenderer(screen)]);
     const drawGuide=makeCockpitGuide(guide,engine.catalog);
 
+    // The hairpin above the workshop finish crosses the upper flag.
+    // Compare the whole cloth against the cached plan, including blends.
+    const {finishRecorder}=await import('/src/last-corner.js');
+    const {drawFinish,finishView}=await import('/src/finish-art.js');
+    const tape=finishRecorder();
+    engine.start({track:'garage-workshop',driver:'lola',secondDriver:'rita',seed:2});
+    let crossing;
+    for (let i=0;i<1200;i++) {
+      crossing=engine.step(.125,{},1.65,true,true);
+      tape.record(crossing);
+      if (crossing.phase==='roundOver') break;
+    }
+    if (crossing.phase!=='roundOver') throw Error('Missing workshop finish');
+    const board=document.createElement('canvas');
+    board.width=700;board.height=352;
+    const replayContext=board.getContext('2d',{willReadFrequently:true});
+    replayContext.scale(2,2);
+    for (const seat of [0,1]) {
+      const clip=tape.clip(seat), view=finishView(clip,crossing,engine.catalog,seat);
+      drawFinish(replayContext,view,0);
+      const {x,y}=view.flag;
+      const cloth=c=>c.getImageData(Math.round(2*x)-11,Math.round(2*y)-7,22,14).data;
+      const reference=cloth(view.map.getContext('2d'));
+      const white=reference.filter((p,i)=>i%4===0 && p>220).length;
+      if (white<80 || white>220) throw Error('Missing chequers in replay');
+      for (let n=0;n<=2*(clip.length-1);n++) {
+        drawFinish(replayContext,view,Math.floor(n/2),n%2/2);
+        if (cloth(replayContext).some((p,i)=>p!==reference[i]))
+          throw Error('Obscured workshop replay flag, seat '+seat+', sample '+n/2);
+      }
+    }
+
     // A rival at the centre of a gate used to erase its number, sometimes
     // for over a second. Compare actual canvas pixels, including the finish.
     const {makeMinimap,makePauseMap}=await import('/src/minimap.js');

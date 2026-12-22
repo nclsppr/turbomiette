@@ -25,9 +25,11 @@ export function finishView(history,state,catalog,focus=0) {
     return {driverID:car.driverID,bodyKit:car.bodyKit,
       colour:paint==null ? car.color : '#'+paint.toString(16).padStart(6,'0'),seat,rim};
   });
-  return {cars,focus,history,project,room:circuit?.trackID ?? state.track,courseName:circuit?.title ?? circuit?.name,
+  const posts=gates.map(pair=>pair.map(project));
+  const flag=posts.length ? finishFlag(posts.at(-1),history,project) : null;
+  return {cars,focus,history,project,flag,room:circuit?.trackID ?? state.track,courseName:circuit?.title ?? circuit?.name,
     route:(circuit?.route ?? []).map(project),
-    gates:gates.map(pair=>pair.map(project)),path:history.map(({cars})=>cars[focus].hidden?null:project(cars[focus]))};
+    gates:posts,path:history.map(({cars})=>cars[focus].hidden?null:project(cars[focus]))};
 }
 
 function stroke(ctx,colour,width) {
@@ -36,8 +38,33 @@ function stroke(ctx,colour,width) {
   ctx.stroke();
 }
 
-function flagPost([a,b]) {
-  return a[1]<b[1]?a:b;
+// Pick a single post for the entire clip. In the workshop a car can
+// follow the bend across the upper flag before it reaches the line.
+// Include every interpolated pose, but never bridge a rescue gap.
+function finishFlag([a,b],history,project) {
+  const [top,bottom]=a[1]<b[1]?[a,b]:[b,a];
+  const above={x:top[0]+7,y:top[1]-15,below:false};
+  const below={x:bottom[0]+7,y:bottom[1]+15,below:true};
+  // A retirement may leave a post outside the crop.
+  const inside=({x,y})=>x>=9 && x<=340 && y>=7 && y<=169;
+  if (!inside(below)) return above;
+  if (!inside(above)) return below;
+  // A car occupies up to 16 units and the banner fits in another 12.
+  // Keep the usual upper post on a tie, including two clear approaches.
+  let upperGap=28, lowerGap=28;
+  const previous=[];
+  for (const {cars} of history) {
+    for (let i=0;i<cars.length;i++) {
+      if (cars[i].hidden) { previous[i]=null; continue; }
+      const point=project(cars[i]);
+      const [x,y]=previous[i] ?? point;
+      const vx=point[0]-x, vy=point[1]-y;
+      upperGap=Math.min(upperGap,clearance(x-above.x,y-above.y,vx,vy));
+      lowerGap=Math.min(lowerGap,clearance(x-below.x,y-below.y,vx,vy));
+      previous[i]=point;
+    }
+  }
+  return lowerGap>upperGap ? below : above;
 }
 
 function gate(ctx,ends,number,finish) {
@@ -66,13 +93,16 @@ function gate(ctx,ends,number,finish) {
   ctx.restore();
   // Leave a flag above the line even if the leader covers the whole band.
   if (finish) {
-    const [px,py]=flagPost(ends);
+    ctx.save();
+    ctx.translate(finish.x,finish.y);
+    if (finish.below) ctx.scale(1,-1);
     ctx.fillStyle=ink;
-    ctx.fillRect(px-2,py-21,19,13);
-    ctx.fillRect(px-2,py-9,4,6);
+    ctx.fillRect(-9,-6,19,13);
+    ctx.fillRect(-9,6,4,6);
     ctx.fillStyle=paper;
-    ctx.fillRect(px-1,py-19,2,16);
-    for (let i=0;i<4;i++) ctx.fillRect(px+1+i*3.5,py-19+(i%2)*4.5,3.5,4.5);
+    ctx.fillRect(-8,-4,2,16);
+    for (let i=0;i<4;i++) ctx.fillRect(-6+i*3.5,-4+(i%2)*4.5,3.5,4.5);
+    ctx.restore();
   }
 }
 
@@ -145,7 +175,7 @@ function backdrop(ctx,room) {
   ctx.restore();
 }
 
-function course(ctx,{room,route,gates}) {
+function course(ctx,{room,route,gates,flag}) {
   backdrop(ctx,room);
   ctx.lineJoin='round';
   ctx.beginPath();
@@ -159,7 +189,7 @@ function course(ctx,{room,route,gates}) {
   ctx.setLineDash([5,7]);
   stroke(ctx,'#96b1da',1);
   ctx.setLineDash([]);
-  gates.forEach((pair,i)=>gate(ctx,pair,i+1,i===gates.length-1));
+  gates.forEach((pair,i)=>gate(ctx,pair,i+1,i===gates.length-1 ? flag : null));
 }
 
 function trail(ctx,path,from,to,start) {
@@ -184,11 +214,10 @@ function clearance(x,y,vx,vy) {
 
 // Pick one callout direction for the whole clip so the number cannot
 // jump sides during a pass. Score only once, in the plan's 350 × 176 space.
-function seatOffset({path,history,project,focus,gates}) {
+function seatOffset({path,history,project,focus,gates,flag}) {
   const rival=history.map(({cars})=>cars[1-focus].hidden ? null : project(cars[1-focus]));
   const posts=gates.slice(0,-1).flat();
   const finish=gates.at(-1);
-  const flag=finish && flagPost(finish);
   const [[ax,ay],[bx,by]]=finish ?? [[0,0],[0,0]];
   const u=bx-ax,v=by-ay,length2=u*u+v*v;
   // A clip visiting all four margins still has room for this diagonal.
@@ -213,7 +242,7 @@ function seatOffset({path,history,project,focus,gates}) {
         if (length2) {
           const t=Math.max(0,Math.min(1,((x-ax)*u+(y-ay)*v)/length2));
           cost+=Math.max(0,13-Math.hypot(x-ax-u*t,y-ay-v*t));
-          cost+=Math.max(0,19-clearance(x-flag[0]-7,y-flag[1]+15,vx,vy));
+          cost+=Math.max(0,19-clearance(x-flag.x,y-flag.y,vx,vy));
         }
       }
       if (cost<least) { best=[dx,dy]; least=cost; }
