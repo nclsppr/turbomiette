@@ -101,6 +101,7 @@ function restoreMissingUVs(root) {
 // Many materials and cars refer to the very same tessellation. Keep only a
 // small, bounded working set of CPU arrays. No GLB, scene or texture survives.
 const templates=[];
+const distantShapes=new WeakMap();
 function same(a,b) {
   if(a===b) return true;
   if(!a || !b || a.length!==b.length) return false;
@@ -166,9 +167,78 @@ export async function simplifyModel(root,low) {
     // extra triangles where the requested tolerance requires them.
     const indices=simplifyIndices(g.index.array,coords,target,low,work);
     g.setIndex(new T.BufferAttribute(indices,1));
+    if (low) distantShapes.set(g,block ? 'block' : 'ball');
     simplified.push(g);
   });
   return simplified;
+}
+
+// Reuse the original attributes, including the texture coordinates. At
+// room scale the spheres can tolerate a slightly larger relative error.
+// Limit seam collapses to the rounded blocks identified during loading.
+function distantShape(g) {
+  const kind=distantShapes.get(g);
+  if (!kind) return g;
+  const p=g.attributes.position, xyz=new Float32Array(3*p.count);
+  for (let i=0;i<p.count;i++) {
+    xyz[3*i]=p.getX(i); xyz[3*i+1]=p.getY(i); xyz[3*i+2]=p.getZ(i);
+  }
+  const [faces]=kind==='block'
+    ? MeshoptSimplifier.simplify(g.index.array,xyz,3,3*96,.002,['Permissive'])
+    : MeshoptSimplifier.simplify(g.index.array,xyz,3,3*320,.01);
+  if (!faces.length || faces.length>=g.index.count) return g;
+  const far=new T.BufferGeometry();
+  Object.assign(far.attributes,g.attributes);
+  far.setIndex(new T.BufferAttribute(faces,1));
+  return far;
+}
+
+// Wide light-profile duels see most zones at once. Combine matching
+// static props across those zones, leaving the close-up batches intact
+// for normal frustum culling. Called after the room matrices are frozen.
+export function distantRoom(scene,track) {
+  const batches=new Map(), shapes=new Map(), originals=[];
+  track.traverseVisible(m=>{
+    // Some GLB primitives sit in an unnamed wrapper inside the zone.
+    if (!m.isMesh || m.matrixAutoUpdate || m.isSkinnedMesh || m.morphTargetInfluences ||
+        (m.isInstancedMesh && m.instanceMatrix.usage!==T.StaticDrawUsage) ||
+        !/^Zone_(RouteGuide_)?-?\d+_-?\d+$/.test(m.parent.name || m.parent.parent?.name) ||
+        m.children.length || m.instanceColor || m.material.transparent || Array.isArray(m.material) ||
+        m.matrixWorld.determinant()<=0 || m.renderOrder) return;
+    const key=m.geometry.id+'/'+m.material.id;
+    if (!batches.has(key)) batches.set(key,[]);
+    batches.get(key).push(m);
+  });
+  const far=new T.Group(), matrix=new T.Matrix4();
+  far.name='Distant room';
+  far.visible=false;
+  for (const parts of batches.values()) {
+    const {geometry:g,material,receiveShadow}=parts[0];
+    if (!shapes.has(g)) shapes.set(g,distantShape(g));
+    const shape=shapes.get(g);
+    if (parts.length===1 && shape===g) continue;
+    const batch=new T.InstancedMesh(shape,material,parts.reduce((n,m)=>n+m.count,0));
+    batch.receiveShadow=receiveShadow;
+    let slot=0;
+    for (const m of parts) {
+      originals.push(m);
+      if (!m.isInstancedMesh) batch.setMatrixAt(slot++,m.matrixWorld);
+      else for (let i=0;i<m.count;i++) {
+        m.getMatrixAt(i,matrix);
+        batch.setMatrixAt(slot++,matrix.premultiply(m.matrixWorld));
+      }
+    }
+    far.add(batch);
+  }
+  scene.add(far);
+  return view=>{
+    // Hysteresis keeps a pair of cars near the threshold from switching
+    // back and forth every frame. No new buffers on a camera change.
+    const wide=Math.min(view.right-view.left,view.top-view.bottom)>=(far.visible ? 22 : 24);
+    if (wide===far.visible) return;
+    far.visible=wide;
+    for (const m of originals) m.visible=!wide;
+  };
 }
 
 // Only the fixed, word-aligned GLB streams. Leave custom attributes, skin

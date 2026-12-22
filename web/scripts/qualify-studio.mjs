@@ -116,6 +116,13 @@ async function measurePoses() {
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         return +(performance.now()-begin).toFixed(2);
       };
+      // Sample the same duel from far enough away to draw the whole
+      // room, after the reference screenshot and outside timing samples.
+      window.measureWide=()=>{
+        state.camera.height=80;
+        render();
+        return {draws,triangles};
+      };
       const firstMs=render();
       const elapsed=[];
       for(let i=0;i<samples;i++){await frame();elapsed.push(render());}
@@ -156,6 +163,11 @@ async function measurePoses() {
   };
   if(!process.env.STUDIO_EXTRAS_ONLY)for(const id of metrics.tracks) {
     await measure(id+'-overhead',{id});
+    if (!process.env.STUDIO_BASELINE) {
+      const wide=await page.evaluate(()=>window.measureWide());
+      console.log(id+'-wide',wide);
+      assert.ok(wide.draws>0 && wide.draws<300 && wide.triangles>0 && wide.triangles<500000,id+' wide duel');
+    }
     await measure(id+'-cockpit',{id,solo:true});
   }
   if(!process.env.STUDIO_BASELINE) {

@@ -6,7 +6,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {installCrew} from '../src/crew-art.js';
-import {bakePaint, compactPrimitives, instancePaint, instanceWheels, shareTrackTextures, simplifyModel} from '../src/studio-models.js';
+import {tightenTrackBounds} from '../src/track-culling.js';
+import {bakePaint, compactPrimitives, distantRoom, instancePaint, instanceWheels, shareTrackTextures, simplifyModel} from '../src/studio-models.js';
 import {carLights} from '../src/car-lights.js';
 import {cacheRigidTransforms, updateVehicleMotion} from '../src/vehicle-motion.js';
 
@@ -206,6 +207,50 @@ function checkTrackTextures(root,name,light) {
   }
   assert(after.size<before.size,name+' reuses identical glTF texture transforms');
 }
+// Compare individual props, including duplicates, before and after crossing
+// the detail threshold. Only blocks and spheres may use a shorter index.
+function checkDistant(root,name) {
+  const scene=new T.Scene(), positions=new Map(), matrix=new T.Matrix4();
+  scene.add(root);
+  root.traverse(node=>{
+    if (/cockpitenclosure|firstpersonroomenclosure/i.test(node.name.replace(/[^a-z]/gi,''))) node.visible=false;
+  });
+  tightenTrackBounds(root,true);
+  function inventory() {
+    scene.updateMatrixWorld(true);
+    const props=[], meshes=[];
+    let triangles=0;
+    scene.traverseVisible(m=>{
+      if (!m.isMesh) return;
+      meshes.push(m.id);
+      const g=m.geometry, p=g.attributes.position;
+      triangles+=(g.index?.count??p.count)*m.count/3;
+      if (!positions.has(p)) positions.set(p,positions.size);
+      for (let i=0;i<m.count;i++) {
+        if (m.isInstancedMesh) {
+          m.getMatrixAt(i,matrix);
+          matrix.premultiply(m.matrixWorld);
+        } else matrix.copy(m.matrixWorld);
+        props.push([m.material.id,positions.get(p),...new Float32Array(matrix.elements)].join(','));
+      }
+    });
+    return {props:props.sort(),meshes,triangles};
+  }
+  const near=inventory(), update=distantRoom(scene,root);
+  const zoom=(width,height)=>{
+    update({left:-width/2,right:width/2,top:height/2,bottom:-height/2});
+    return inventory();
+  };
+  assert.deepEqual(zoom(80,23),near);
+  const far=zoom(80,26);
+  assert.deepEqual(far.props,near.props,name+' lost or moved a prop');
+  assert(far.meshes.length<near.meshes.length-50 && far.triangles<near.triangles-15000,name);
+  assert.deepEqual(zoom(80,23),far);
+  assert.deepEqual(zoom(21,26),near);
+  assert.deepEqual(zoom(80,26),far);
+  console.log('Distant room',name,near.meshes.length-far.meshes.length,'fewer meshes,',near.triangles-far.triangles,'fewer triangles');
+}
+
 for(const light of [false,true]) {
   for(const [folder,names] of [['tracks',tracks],['cars',files]]) {
     let before=0, after=0;
@@ -215,6 +260,7 @@ for(const light of [false,true]) {
       if(folder==='tracks') checkTrackTextures(root,name,light);
       before+=vertexBytes(parts);
       checkPacked(parts);
+      if (light && ['breakfast.glb','garage-workshop.glb','unicorn-bedroom.glb'].includes(name)) checkDistant(root,name);
       after+=vertexBytes(parts);
     }
     assert(after<before*.5,folder+' should discard unused vertex data');

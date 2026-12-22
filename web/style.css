@@ -181,6 +181,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   @media (max-height:360px) {
     #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
       font-family:var(--display); font-weight:800; font-style:italic;
+      font-size:min(.8rem,5.4vw);
     }
   }
   /* The lesson replaces the Grand Prix hint. Leave room for the
@@ -191,6 +192,23 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   #race[data-camera=cockpit]:has(:is(#coach,#grand-prix-hud):not([hidden])) #cockpit-guide[data-enabled=false] ~ #signal-reading.launch {
     /* Clear the two-row turbo gauge on very narrow windows. */
     position:absolute; top:calc(100% + 68px); font-size:24px;
+  }
+}
+
+/* Long Grand Prix hints need the two columns even above the lesson's
+   height limit. Keep the arrow under the turbo, the text below the map. */
+@container dashboard (max-width:min(490px,130svh)) {
+  @media (max-height:479px) {
+    #race[data-camera=cockpit]:not(.training):has(#grand-prix-hud:not([hidden])) #cockpit-guide {
+      top:calc(100% + 68px); padding-block:0; font-size:16px;
+    }
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
+      left:134px; top:134px; max-width:calc(100% - 134px); padding:4px 6px;
+      font:italic 800 clamp(14px,.8rem,2.5vw + 3svh)/1.08 var(--display);
+    }
+    #race[data-camera=cockpit]:not(.training):has(#grand-prix-hud:not([hidden])) #cockpit-guide[data-enabled] ~ #signal-reading.launch {
+      left:0; transform:none; margin:0; top:calc(100% + 68px);
+    }
   }
 }
 
