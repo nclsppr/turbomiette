@@ -7,6 +7,11 @@
     {
       "pattern": "turbomiette.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "turbomiette.nicolaspieper.com",
+      "custom_domain": true,
+      "zone_name": "nicolaspieper.com"
     }
   ],
   "assets": {
