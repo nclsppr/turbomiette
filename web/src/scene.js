@@ -5,7 +5,7 @@ import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './ra
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
 import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleStep } from './vehicle-motion.js';
-import { carLights } from './car-lights.js';
+import { addBrakeStrip, carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
 import { raceEffects } from './race-effects.js';
@@ -378,6 +378,7 @@ export async function makeRaceRenderer(canvas) {
         ghost = makeGhost(object);
         scene.add(ghost);
       }
+      addBrakeStrip(suspension,brakes,racer.bodyKit);
       const pivots = [...heads,...wheels].map(part=>part.node);
       const independent = new Set([...pivots,...brakes,...jets]);
       if (lightProfile) {

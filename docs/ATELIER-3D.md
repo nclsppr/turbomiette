@@ -2298,6 +2298,12 @@ Quand une fiche dépasse la hauteur de la liste, les flèches haut et bas du cla
 
 À 320 × 320 avec le texte à 200 %, `web/scripts/qualify-mode-menu.mjs` vérifie le titre, les trois légendes de la Coupe en promenade, le retour en haut, les deux bords et deux flèches envoyées avant la même image. Le contrôle inclut la rotation et le changement de taille du texte.
 
+## Garder les feux stop visibles au-dessus des kits Raid et Sprint sur le Web
+
+En vue aérienne, la valise et l’aileron pouvaient cacher les deux feux arrière, notamment sur Papi et Prune. Un troisième feu à pans coupés suit maintenant le dessus de la valise Raid ou le bord de l’aileron Sprint. Il s’allume et s’éteint avec les feux de son propre bolide, indépendamment du turbo et de l’autre joueur.
+
+En course, [le montage des feux](../web/src/car-lights.js) ajoute huit sommets et six triangles au maillage existant de chaque bolide équipé. La matière, l’appel de rendu et la commande de freinage sont réutilisés. Le modèle classique reste intact. Sur les huit GLB, [le contrôle des feux](../web/scripts/test-car-lights.mjs) vérifie le centre et les deux extrémités du rappel depuis la caméra aérienne, son écart avec le support et la conservation du maillage d’origine.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
