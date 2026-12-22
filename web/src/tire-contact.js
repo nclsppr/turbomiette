@@ -76,6 +76,9 @@ export function bridgeHeight(x,north) {
   return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+.020 : 0;
 }
 
+// KitchenLayout.toastContactHeight. The pat is a local detail only.
+export const toastHeight=.01375*8;
+
 // Signed edge clearance of the two 30 × 12 cm kitchen crossings.
 // Shadows and crumbs use the same board, including its graduations.
 export const rulerHeight=.0048*8;
@@ -223,7 +226,12 @@ export function placeTireContact(contact,racer,track,ink) {
     // A tire reaches the graduations first. Once the centre steps
     // up, the engine already includes the board height in floor.
     const edge=rulerEdge(x,north);
-    if (edge<.5*spread) {
+    if (floor>=.10) {
+      // Only raise a shadow already on the bread. The butter extends
+      // .025 of the .96-wide slice above its surface, including in jumps.
+      const butter=Math.max(17.05-x,x-17.38,2.35-north,north-2.71);
+      clearance=surfaceLift(butter,spread,.025*.96+.009);
+    } else if (edge<.5*spread) {
       clearance=Math.max(clearance,surfaceLift(edge,spread,rulerHeight+.009)-floor);
     } else {
       // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.

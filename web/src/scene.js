@@ -405,7 +405,7 @@ export async function makeRaceRenderer(canvas) {
     current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile,ghost),
-      effects:raceEffects(scene,state,lightProfile,cars,circuit?.mapSurfaces),course,
+      course,
       surround:dioramaSurround(scene,state.track),
       shadows:shadowFrame(keyLight,profile.direction), keyLight, floorLight, trackID: state.track,
       player:state.racers[0].driverID ?? state.racers[0].id, cockpitPending: false };
@@ -416,6 +416,7 @@ export async function makeRaceRenderer(canvas) {
       const arrows=state.track==='garage-workshop' ? scene.getObjectByName('Garage arrows') : null;
       current.ink=contactInk(track,state.track,arrows);
     }
+    current.effects=raceEffects(scene,state,lightProfile,cars,circuit?.mapSurfaces,current.ink);
     if (lightProfile && state.duel && (state.track==='breakfast' || state.track==='garage-workshop' || state.track==='unicorn-bedroom')) {
       for (const node of enclosures) node.visible=false;
       current.distant=distantRoom(scene,track);

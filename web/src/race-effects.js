@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight } from './tire-contact.js';
+import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -260,9 +260,22 @@ function jamHeight(x,north) {
   return .012+1.52*(.002+(1-fraction**5)*(.018+.021*pulp));
 }
 
-// A crumb thrown back from the table can land on the ruler or in
-// the jam. Only evaluate the pulp close to the actual spill.
-function crumbHeight(x,north) {
+const launchHeight=.026;
+const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
+
+// Only check the raised surfaces near the launch and landing points.
+function crumbHeight(x,north,initial,inkAt) {
+  if (x>16.4 && x<18 && north>1.7 && north<3.3) {
+    // Match the rotated 12 × 10 cm slice in KitchenTrack. A crumb can
+    // return to the crust even after the tire has left it. The arrow
+    // overhangs that edge, so keep the raised ink for crumbs from above.
+    const dx=x-17.2, dz=2.48-north;
+    const onBread=Math.abs(dx*toastCos-dz*toastSin)<.48 && Math.abs(dx*toastSin+dz*toastCos)<.40;
+    if (onBread || initial>=toastHeight) {
+      return Math.max(toastHeight,(inkAt?.(x,north,toastHeight) ?? 0)-launchHeight);
+    }
+    return 0;
+  }
   if (x>=4.87 && x<=6.41 && north>=6.30 && north<=7.38) return jamHeight(x,north);
   // The centre can still be just off the board on the first or last
   // sample. Fade across one crumb radius (.027 × 1.24 × 1.2 at most).
@@ -272,7 +285,7 @@ function crumbHeight(x,north) {
 
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
-function wheelDust(scene,state,light,cars) {
+function wheelDust(scene,state,light,cars,inkAt) {
   const capacity = light ? 20 : 60;
   const liquids = !light && (state.track==='breakfast' || state.track==='garage-workshop');
   const geometry=grainGeometry(liquids);
@@ -301,7 +314,6 @@ function wheelDust(scene,state,light,cars) {
   const up = new T.Vector3(0,1,0), tangent = new T.Vector3();
   const origin = new T.Vector3(), position = new T.Vector3(), scale = new T.Vector3();
   const rotation = new T.Quaternion(), angles = new T.Euler();
-  const launchHeight=.026;
   let next=0, untilEmission=0, side=1, limit=capacity;
   // Keep the original slot order (including across wraparound), so the
   // packed colours and draw order stay stable. Most slots are idle.
@@ -468,7 +480,7 @@ function wheelDust(scene,state,light,cars) {
           // Table and toast share a palette. Only explicit rear wheel
           // samples can distinguish the two KitchenLayout contact planes.
           else if(state.track==='breakfast' && (material==='table' || material==='toast')) {
-            g.y=launchHeight+(material==='toast' ? .01375*8 : 0);
+            g.y=launchHeight+(material==='toast' ? toastHeight : 0);
           }
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
@@ -481,19 +493,19 @@ function wheelDust(scene,state,light,cars) {
           }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
           const relief=surface===deckSurface ? deck :
-            material==='table' && state.track==='breakfast' ? crumbHeight : null;
+            state.track==='breakfast' && (material==='table' || material==='toast') ? crumbHeight : null;
           if(relief) {
             // The rear axle can still be on a ramp with the chassis level,
             // or a drop can fly from the rim back towards thicker pulp.
             // Fit a baseline above both ends of the flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            const plane=support || relief(g.x,-g.z,g.y);
+            const plane=support || relief(g.x,-g.z,g.y,inkAt);
             // Only a sampled tire can follow the ramp, plank or root down
             // from a level chassis. Zero can also mean under the ramp.
             g.y=material==='wood' && plane>0
               ? plane+launchHeight : Math.max(g.y,plane+launchHeight);
-            const end=relief(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
+            const end=relief(g.x+g.vx*travel,-g.z-g.vz*travel,g.y,inkAt);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
           }
           g.h=surface.rise*(.76+force*.52+.21*variance);
@@ -603,10 +615,10 @@ function wheelDust(scene,state,light,cars) {
   };
 }
 
-export function raceEffects(scene,state,light,cars,patches) {
+export function raceEffects(scene,state,light,cars,patches,inkAt) {
   const humans = [humanMarker(scene,0,state.duel)];
   if (state.duel) humans.push(humanMarker(scene,1,true));
-  const dust = wheelDust(scene,state,light,cars);
+  const dust = wheelDust(scene,state,light,cars,inkAt);
   const prints = makeTirePrints(scene,state,patches);
   return (state,input,dt,height,driverView,reduced,low,overview,motionDt=dt) => {
     const viewport = Math.max(220,Math.min(940,height));

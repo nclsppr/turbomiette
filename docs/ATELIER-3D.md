@@ -2380,6 +2380,14 @@ En portrait, la caméra peut déjà montrer toute la longueur de la pièce avec 
 
 En Grand Prix au volant, [le tableau de bord](../web/style.css) place « Partez ! » puis la flèche à gauche de l’objectif quand l’écran est court et presque carré. [Le parcours tactile](../web/scripts/qualify-grand-prix.mjs) vérifie à 200 % que le texte reste entre la carte et les commandes en 320 × 320, avec et sans guidage. Les objectifs complets restent disponibles en pause. Aucun changement de conduite, de géométrie de piste ni de version Apple.
 
+## Miettes et ombres au freinage sur la tartine Web
+
+Freiner avant la tartine fait apparaître deux situations absentes de la démonstration. Une miette que la roue a soulevée sur la table peut retomber sur la croûte. Quand la voiture saute, une partie de son ombre peut passer sous le beurre.
+
+[Les miettes](../web/src/race-effects.js) tiennent compte de l’orientation de la tranche et de la hauteur de la flèche déjà mesurée pour les ombres. Les deux extrémités du vol sont calculées à l’émission. La partie de la flèche qui dépasse du pain peut toujours masquer une miette partie de la table, comme la roue qui l’a soulevée. [L’ombre](../web/src/tire-contact.js) suit le dessus du beurre uniquement si la voiture est au niveau du pain. La hauteur du châssis et le saut restent ceux du moteur.
+
+Le [test de contact](../web/scripts/test-contact.mjs) guide Lola vers les portes avec la graine 42 et compare chaque position au décor décodé. À 60 et 120 Hz, en freinant à partir de X = 1 500, 17 centres de miettes sur 438 passaient sous la tranche ou son marquage en cumulant les deux qualités. En freinant à partir de X = 1 600, 4 centres d’ombre sur 23 passaient sous le beurre. Aucune de ces intersections ne subsiste dans les mêmes essais locaux. Les capacités de 20 et 60 particules, l’appel de dessin commun et les versions Apple restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
