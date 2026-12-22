@@ -475,7 +475,12 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // even while the other wheel is lifting the chassis. Older
           // engines without per-wheel data keep the forest body pose.
           if(bridge)g.y=support+launchHeight;
-          else if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
+          else if(surface===surfaces.sand) {
+            // The whole skip travels less than .19, within the .38 pad
+            // of the ink grid. Sample once and keep both arcs continuous.
+            g.y=state.track==='sandbox-square'
+              ? launchHeight+(inkAt?.(g.x,-g.z,0) ?? 0) : Math.max(launchHeight,g.y);
+          }
           else if(material==='earth' && state.track==='forest-picnic')g.y=launchHeight;
           // Table and toast share a palette. Only explicit rear wheel
           // samples can distinguish the two KitchenLayout contact planes.

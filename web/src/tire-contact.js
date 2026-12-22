@@ -96,12 +96,14 @@ function surfaceLift(distance,spread,top) {
 }
 
 // Index opaque markings once, after the track matrices are frozen.
-// Outdoors the ground cards and chequers already clear .0165. Indoors
-// only the visible route layer counts, not the raised yarn or straw.
+// Sand bounces below the usual .018 shadow, even over thin arrows.
+// Indoors only the visible route counts, not raised yarn or straw.
 // One byte per cell, from 12 KiB outside to 18.5 KiB in the workshop.
-export function contactInk(track,room,arrows) {
+export function contactInk(track,room,artwork) {
   const garage=room==='garage-workshop', bedroom=room==='unicorn-bedroom';
   const indoor=garage || bedroom || room==='breakfast';
+  const sand=room==='sandbox-square';
+  const minInk=indoor ? .008 : sand ? .010 : .018;
   const rows=garage ? 148 : bedroom ? 112 : 96;
   const heights=new Uint8Array(128*rows);
   // Allow an extra half cell for interpolation on indoor floors.
@@ -134,7 +136,7 @@ export function contactInk(track,room,arrows) {
       } else matrix.copy(mesh.matrixWorld);
       bounds.copy(g.boundingBox).applyMatrix4(matrix);
       // Leave solid props such as the feet of the arches above the ink.
-      if (!indoor && (bounds.max.y<.018 || bounds.max.y>.033 || bounds.min.y<-.01)) continue;
+      if (!indoor && (bounds.max.y<minInk || bounds.max.y>.033 || bounds.min.y<-.01)) continue;
       // Individual cloth panels have a tight box. The ink is batched by
       // colour across the whole room, so bound each triangle separately.
       if (mesh.isInstancedMesh) { cover(bounds); continue; }
@@ -145,7 +147,7 @@ export function contactInk(track,room,arrows) {
           const index=g.index ? g.index.getX(k) : k;
           bounds.expandByPoint(vertex.fromBufferAttribute(p,index).applyMatrix4(matrix));
         }
-        if (bounds.max.y>=(indoor ? .008 : .018)) cover(bounds);
+        if (bounds.max.y>=minInk) cover(bounds);
       }
     }
   }
@@ -153,6 +155,7 @@ export function contactInk(track,room,arrows) {
     track.traverseVisible(layer=>{
       if (/^Zone[ _]RouteGuide[ _]/.test(layer.name)) layer.traverseVisible(indexMesh);
     });
+    const arrows=garage && artwork?.getObjectByName('Garage arrows');
     if (arrows?.visible) indexMesh(arrows);
     // Blend between cell centres so a wheel entering a dash doesn't
     // make the shadow pop. Keep the high toast separate from the table.
@@ -170,6 +173,10 @@ export function contactInk(track,room,arrows) {
     };
   }
   track.traverseVisible(indexMesh);
+  if (sand && artwork) {
+    const print=artwork.getObjectByName('Stage ribbon and cards') ?? artwork.getObjectByName('Classic cards');
+    if (print?.visible) indexMesh(print);
+  }
   return (x,north)=>x>=0 && x<32 && north>=0 && north<rows/4
     ? heights[Math.floor(north*4)*128+Math.floor(x*4)]*.001 : 0;
 }
@@ -254,7 +261,7 @@ export function placeTireContact(contact,racer,track,ink) {
       // At the foot of the root one edge of the decal is already tilted.
       const slope=Math.hypot(contact.rampBank??racer.bank??0,
         contact.rampPitch??racer.contactPitch??racer.pitch??0);
-      clearance=Math.max(clearance,(top||clearance)+.25*slope-floor-lift);
+      clearance=Math.max(clearance,Math.max(top,clearance)+.25*slope-floor-lift);
     }
   }
   contact.position.set(x,floor+lift+clearance,-north);

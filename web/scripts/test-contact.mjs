@@ -834,7 +834,7 @@ for (const [track,probes,inks,stage] of [
     for (const name of ['Garage arrows','Stage ribbon and cards','Classic cards']) {
       artwork.getObjectByName(name)?.traverseVisible(collect);
     }
-    const ink=contactInk(model,track,artwork.getObjectByName('Garage arrows'));
+    const ink=contactInk(model,track,artwork);
     assert.equal(ink(1,1,0),0,track+' bare floor');
     if (jam) assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
     return {guides,ink};
@@ -916,10 +916,12 @@ for (const [track,probes,inks,stage] of [
   }
   for (const layout of layouts) for (const light of [false,true]) for (const hz of [60,120]) {
     engine.start({...layout,driver:'lola',seed:42});
-    const world=new Scene(), frame=raceEffects(world,engine.step(0),light);
+    const paint=layout.specialStageID ? reverse.ink : ink;
+    const marks=layout.specialStageID ? reverse.guides : guides;
+    const world=new Scene(), frame=raceEffects(world,engine.step(0),light,undefined,undefined,paint);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
-    let marked=0, inclined=0;
+    let marked=0, inclined=0, sandOnInk=0;
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     let crumbsOnWood=0, crumbsOnJam=0;
     const approaches=new Set();
@@ -1016,9 +1018,19 @@ for (const [track,probes,inks,stage] of [
       for (let i=0;i<trail.count;i++) {
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
+        const hex=tint.getHex();
+        // Sand skips once before settling. Check the entire grain over
+        // both the baked arrows and the special's replacement ribbon.
+        if(hex===0xf6bf65 || hex===0xffe6a3) {
+          down.ray.origin.set(poseOrigin.getX(i),.05,poseOrigin.getZ(i));
+          const [mark]=down.intersectObjects(marks,false);
+          if(mark) {
+            sandOnInk++;
+            assert(bottom>mark.point.y,(layout.specialStageID??track)+' sand under ink at '+hz+' Hz, frame '+n);
+          }
+        }
         // A table crumb keeps its own colour even when its flight
         // takes it back over the printed ruler or the strawberry pulp.
-        const hex=tint.getHex();
         if(jam && (hex===0xffcd6f || hex===0xdb8d42)) {
           const x=poseOrigin.getX(i);
           ray.ray.origin.set(x,top,poseOrigin.getZ(i));
@@ -1062,6 +1074,7 @@ for (const [track,probes,inks,stage] of [
       assert(marked>300,track+' tire centres over painted guides');
       if (garage || ramps.length) assert(inclined>0,track+' guide on an incline');
     }
+    if(track==='sandbox-square') assert(sandOnInk>10,'sand crossing arrows on '+(layout.specialStageID??track));
     if(garage) assert(bridgeChips>100,'wooden bridge at '+hz+' Hz');
     if(stage) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
@@ -1074,7 +1087,7 @@ for (const [track,probes,inks,stage] of [
     }
   }
 }
-console.log('Split axles, ruler, jam, wet shadows, indoor markings, ramp joints, cable bridge, rug, rainbow ramps, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, wet shadows, indoor markings, ramp joints, cable bridge, rug, rainbow ramps, sand over arrows, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {
