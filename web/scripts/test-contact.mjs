@@ -853,6 +853,7 @@ for (const [track,probes,inks,stage] of [
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
     let marked=0, inclined=0;
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
+    let crumbsOnWood=0, crumbsOnJam=0;
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -947,7 +948,19 @@ for (const [track,probes,inks,stage] of [
       for (let i=0;i<trail.count;i++) {
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
-        if(jam && jamInks.includes(tint.getHex())) {
+        // A table crumb keeps its own colour even when its flight
+        // takes it back over the printed ruler or the strawberry pulp.
+        const hex=tint.getHex();
+        if(jam && (hex===0xffcd6f || hex===0xdb8d42)) {
+          const x=poseOrigin.getX(i);
+          ray.ray.origin.set(x,top,poseOrigin.getZ(i));
+          const [hit]=x<8 ? ray.intersectObject(jam,false) : ray.intersectObjects(rulers,false);
+          if(hit) {
+            if(x<8)crumbsOnJam++; else crumbsOnWood++;
+            assert(poseOrigin.getY(i)>hit.point.y,'buried crumb on '+(x<8?'jam':'ruler')+' at '+hz+' Hz, frame '+n);
+          }
+        }
+        if(jam && jamInks.includes(hex)) {
           ray.ray.origin.set(poseOrigin.getX(i),top,poseOrigin.getZ(i));
           const [hit]=ray.intersectObject(jam,false);
           if(hit) {
@@ -955,7 +968,7 @@ for (const [track,probes,inks,stage] of [
             assert(poseOrigin.getY(i)>hit.point.y+.015,'jam drop buried at '+hz+' Hz, frame '+n);
           }
         }
-        if(ramps.length && woodInks.includes(tint.getHex())) {
+        if(ramps.length && woodInks.includes(hex)) {
           ray.ray.origin.set(poseOrigin.getX(i),4.2,poseOrigin.getZ(i));
           ray.far=4.21;
           for(const [r,strips] of ramps.entries()) {
@@ -966,13 +979,13 @@ for (const [track,probes,inks,stage] of [
           }
           ray.far=top;
         }
-        if (!inks.includes(tint.getHex())) continue;
+        if (!inks.includes(hex)) continue;
         if (bottom>ceiling && checked>=10) continue;
         ray.ray.origin.set(poseOrigin.getX(i),top,poseOrigin.getZ(i));
         const [hit]=ray.intersectObjects(floor,false);
         if (!hit) continue;
         checked++;
-        if(garage && woodInks.includes(tint.getHex()))bridgeChips++;
+        if(garage && woodInks.includes(hex))bridgeChips++;
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
@@ -986,6 +999,7 @@ for (const [track,probes,inks,stage] of [
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast') {
+      assert(crumbsOnWood>10 && crumbsOnJam>10,'crumbs cross both the wood and the jam');
       assert(jamSamples>10,'missing jam spray at '+hz+' Hz');
       assert.equal(takeoffs,3,'all three toast exits at '+hz+' Hz');
       assert.deepEqual(approaches,new Set(['ruler','crust','toast']));

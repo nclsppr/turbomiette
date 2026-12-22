@@ -2356,6 +2356,12 @@ Sur un petit écran sans flèche de guidage, le mot de départ pouvait masquer l
 
 Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) revient au garage et lance aussi la leçon avec le texte à 200 %. Il relève les positions pendant « Partez ! » et après sa disparition en 320 × 320 avec le guide et en 320 × 450 sans le guide. Dans ce dernier cas, le contrôle réduit aussi la hauteur à 320 pixels en cours de leçon. Ces vérifications utilisent Chromium avec émulation tactile. Les applications Apple restent inchangées.
 
+## Les miettes au bord des règles et de la confiture sur le Web
+
+Dans **Tartines en cavale**, une miette soulevée sur la table peut revenir vers le bois ou la pulpe en retombant. [Le rendu](../web/src/race-effects.js) évalue le relief aux deux extrémités du vol à l’émission. La miette garde sa couleur, sa hauteur d’arc et sa durée de vie. La transition au bord des deux règles s’étale sur un rayon de miette. Les ombres et les projections partagent [les dimensions du bois](../web/src/tire-contact.js). Les limites de 20 ou 60 particules et l’unique appel de dessin restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les positions aux deux règles, graduations comprises, et à la confiture du modèle décodé. Sur trois tours de Lola avec la graine 42, en qualité normale et légère à 60 et 120 Hz, 30 centres de miettes sur 398 passaient sous ces surfaces. Aucun dans les mêmes essais après correction. Les données de conduite et les applications Apple restent inchangées.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

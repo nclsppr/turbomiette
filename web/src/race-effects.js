@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift } from './tire-contact.js';
+import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -260,6 +260,16 @@ function jamHeight(x,north) {
   return .012+1.52*(.002+(1-fraction**5)*(.018+.021*pulp));
 }
 
+// A crumb thrown back from the table can land on the ruler or in
+// the jam. Only evaluate the pulp close to the actual spill.
+function crumbHeight(x,north) {
+  if (x>=4.87 && x<=6.41 && north>=6.30 && north<=7.38) return jamHeight(x,north);
+  // The centre can still be just off the board on the first or last
+  // sample. Fade across one crumb radius (.027 × 1.24 × 1.2 at most).
+  const edge=rulerEdge(x,north);
+  return edge<.041 ? rulerHeight*(1-Math.max(0,edge)/.041) : 0;
+}
+
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
 function wheelDust(scene,state,light,cars) {
@@ -462,7 +472,7 @@ function wheelDust(scene,state,light,cars) {
           }
           // The centre may already be off the ruler while one rear tire
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
-          else if(surface===surfaces.ruler)g.y=Math.max(.0048*8+launchHeight,g.y);
+          else if(surface===surfaces.ruler)g.y=Math.max(rulerHeight+launchHeight,g.y);
           else if(state.track==='unicorn-bedroom') {
             // UnicornBedroomLayout.bed and the rug both shed cloth. On
             // the way down, the axle can still be on the flat mattress.
@@ -470,18 +480,20 @@ function wheelDust(scene,state,light,cars) {
             g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
-          if(deck && surface===deckSurface) {
+          const relief=surface===deckSurface ? deck :
+            material==='table' && state.track==='breakfast' ? crumbHeight : null;
+          if(relief) {
             // The rear axle can still be on a ramp with the chassis level,
             // or a drop can fly from the rim back towards thicker pulp.
             // Fit a baseline above both ends of the flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            const plane=support || deck(g.x,-g.z,g.y);
+            const plane=support || relief(g.x,-g.z,g.y);
             // Only a sampled tire can follow the ramp, plank or root down
             // from a level chassis. Zero can also mean under the ramp.
             g.y=material==='wood' && plane>0
               ? plane+launchHeight : Math.max(g.y,plane+launchHeight);
-            const end=deck(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
+            const end=relief(g.x+g.vx*travel,-g.z-g.vz*travel,g.y);
             g.vy=Math.max(0,(end+launchHeight-g.y)/travel);
           }
           g.h=surface.rise*(.76+force*.52+.21*variance);
