@@ -2350,6 +2350,12 @@ En vue aérienne, la chambre, le garage et la cuisine partagent en solo et en du
 
 Le [contrôle des socles](../web/scripts/test-duel-markers.mjs) compare la géométrie aux trois planchers et vérifie les changements de caméra. Le [test de course WebGL](../web/scripts/qualify-race-effects.mjs) lit le dégradé au bord de la chambre après un retour de la vue pilote. Les versions Apple, les tracés et la physique restent inchangés.
 
+## Leçon de Lola au départ en vue pilote sur le Web
+
+Sur un petit écran sans flèche de guidage, le mot de départ pouvait masquer la première consigne. [Le tableau de bord](../web/style.css) réserve une ligne au signal entre le turbo et la leçon. Dans une fenêtre courte presque carrée, le mot puis la flèche occupent la gauche. La consigne reste sous la carte à droite, hors des commandes tactiles, même si le guide est coupé. La position des boutons et le déroulement de la leçon restent inchangés.
+
+Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) revient au garage et lance aussi la leçon avec le texte à 200 %. Il relève les positions pendant « Partez ! » et après sa disparition en 320 × 320 avec le guide et en 320 × 450 sans le guide. Dans ce dernier cas, le contrôle réduit aussi la hauteur à 320 pixels en cours de leçon. Ces vérifications utilisent Chromium avec émulation tactile. Les applications Apple restent inchangées.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
