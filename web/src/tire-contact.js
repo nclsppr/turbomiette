@@ -164,12 +164,53 @@ export function contactInk(track,room,arrows) {
     ? heights[Math.floor(north*4)*128+Math.floor(x*4)]*.001 : 0;
 }
 
+// At the foot of a slope one axle can still be on level ground.
+// Span the outermost tire centres with one plane. Its grade varies
+// continuously between the two supports as the car crosses the joint.
+// depth is positive uphill, in the direction of (east, north).
+function spanJoint(contact,heading,spread,depth,east,north,grade) {
+  // Bound the half diagonal before taking any trigonometric functions.
+  if (Math.abs(depth)>=.215*spread) return 0;
+  const cos=Math.cos(heading), sin=Math.sin(heading);
+  const forward=east*cos+north*sin, left=north*cos-east*sin;
+  const span=(.155*Math.abs(forward)+.148*Math.abs(left))*spread;
+  if (Math.abs(depth)>=span) return 0;
+  const slope=grade*(span+depth)/(2*span);
+  // Same YZX convention as BreakfastTrack.tirePlane.
+  contact.rampPitch=Math.atan(slope*forward);
+  contact.rampBank=Math.atan(slope*left*Math.cos(contact.rampPitch));
+  return grade*(span-Math.abs(depth))/2;
+}
+
+function rampContact(contact,room,x,north,heading,spread) {
+  if (room==='unicorn-bedroom') {
+    if (Math.abs(north-15.2)<=.72) return spanJoint(contact,heading,spread,19.2-x,-1,0,1/2.6);
+    if (Math.abs(x-3.2)<=.72) return spanJoint(contact,heading,spread,north-2.8,0,1,1/2.6);
+  } else if (room==='garage-workshop') {
+    const dx=x-6.36, dy=north-14.12;
+    if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
+    const along=dx*bridgeX+dy*bridgeNorth, uphill=-Math.sign(along);
+    return spanJoint(contact,heading,spread,2.56-Math.abs(along),uphill*bridgeX,uphill*bridgeNorth,1/6.5);
+  } else if (room==='forest-picnic' && Math.abs(north-17.44)<=1.52) {
+    const dx=x-16.4;
+    return spanJoint(contact,heading,spread,1.76-Math.abs(dx),-Math.sign(dx),0,.28/1.76);
+  } else if (room==='sandbox-square' && Math.abs(north-15.92)<=1.44) {
+    const dx=x-12.4;
+    return spanJoint(contact,heading,spread,3.36-Math.abs(dx),-Math.sign(dx),0,.36/3.36);
+  }
+  return 0;
+}
+
 export function placeTireContact(contact,racer,track,ink) {
   const x=racer.x/100, north=racer.y/100;
   // RaceBridge includes the vertical jump in the model height. A jump at
   // the foot of the rainbow ramp must not select the quilt's clearance.
   const floor=racer.height-racer.jumpHeight*.65;
   const spread=1+racer.jumpHeight*.38;
+  // Cars reuse their decal even over jumps and across camera changes.
+  contact.rampPitch=contact.rampBank=undefined;
+  const lift=floor<.1*spread && Number.isFinite(racer.heading)
+    ? rampContact(contact,track,x,north,racer.heading,spread) : 0;
   let clearance=.009;
   if (track==='breakfast') {
     // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.
@@ -189,11 +230,12 @@ export function placeTireContact(contact,racer,track,ink) {
       clearance=Math.max(clearance,top);
     } else if (top || track!=='breakfast') {
       // At the foot of the root one edge of the decal is already tilted.
-      const slope=Math.hypot(racer.bank??0,racer.contactPitch??racer.pitch??0);
-      clearance=Math.max(clearance,(top||clearance)+.25*slope-floor);
+      const slope=Math.hypot(contact.rampBank??racer.bank??0,
+        contact.rampPitch??racer.contactPitch??racer.pitch??0);
+      clearance=Math.max(clearance,(top||clearance)+.25*slope-floor-lift);
     }
   }
-  contact.position.set(x,floor+clearance,-north);
+  contact.position.set(x,floor+lift+clearance,-north);
   const opacity=1-Math.min(1,Math.max(racer.jumpHeight,racer.rescueLift))*.83;
   if (contact.material.opacity!==opacity) contact.material.opacity=opacity;
   if (contact.scale.x!==spread) contact.scale.setScalar(spread);

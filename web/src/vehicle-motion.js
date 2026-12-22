@@ -79,7 +79,8 @@ function orient(node, bank, heading, pitch) {
 // crests. Older WASM modules only supply the smoothed longitudinal pitch.
 export function alignVehicle(car, racer) {
   const bank = racer.bank ?? 0;
-  orient(car.contact, bank - Math.PI/2, racer.heading, racer.contactPitch ?? racer.pitch);
+  orient(car.contact, (car.contact.rampBank ?? bank) - Math.PI/2, racer.heading,
+    car.contact.rampPitch ?? racer.contactPitch ?? racer.pitch);
   orient(car.pose, racer.chassisBank ?? bank, racer.heading, racer.pitch + racer.rescueRoll);
 }
 

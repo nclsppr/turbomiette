@@ -2336,6 +2336,12 @@ En pause ou avec les animations réduites, la petite voiture pouvait masquer la 
 
 Si la voiture ne tient pas à l’endroit exact de la pause, un trait court indique la position. Dans les passages étroits, le calcul affine la recherche au moment de l’arrêt. Le déplacement et la reprise suivent toujours le trajet du moteur. Le [test des plans](../web/scripts/test-minimap.mjs) vérifie les points, les arrêts et les traits de rappel sur les 37 tronçons, Duel express compris.
 
+## Au pied des rampes sur le Web
+
+Quand un essieu était déjà sur la pente et l’autre encore à plat, l’ombre pouvait disparaître sous le sol ou les bandes peintes. Au pied des deux rampes arc-en-ciel, du pont de câbles, de la racine et de la planche du square, [le plan de contact](../web/src/tire-contact.js) s’incline progressivement selon la position des roues. Il tient compte de l’angle d’approche et de l’élargissement de l’ombre en saut. La pose du châssis, les deux triangles du plan, la physique et les tracés restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue les quatre circuits en duel et les spéciales Seau express et Le grand détour en solo à 60 et 120 Hz. Il compare chaque centre de roue au sol, aux modèles décodés et aux marquages. Sur ces passages avec la graine 42, 270 points sur 15 432 passaient sous la surface avant correction, aucun après. Un franchissement simulé dans les deux sens vérifie aussi le retour à plat, au sol et en saut. Ces mesures géométriques portent sur le rendu Web.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
