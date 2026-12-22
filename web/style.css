@@ -154,6 +154,21 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ :is(#coach,#grand-prix-hud) {
     top:calc(100% + 161px);
   }
+  /* On a short, nearly square display the lesson would run into
+     the steering buttons. Share the left column with the launch word,
+     then the arrow. Keep the lesson below the map on the right. */
+  @media (max-height:440px) {
+    #race.training[data-camera=cockpit] #cockpit-guide {
+      top:calc(100% + 68px); padding-block:0; font-size:16px;
+    }
+    #race.training[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #coach {
+      left:134px; top:max(139px,100% + 36px); max-width:calc(100% - 134px);
+      padding:4px 6px; font-size:14px;
+    }
+    #race.training[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #signal-reading.launch {
+      left:0; transform:none; margin:0; top:calc(100% + 68px);
+    }
+  }
 }
 
 /* At large text sizes the full Grand Prix instruction must fit between
@@ -168,12 +183,14 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
       font-family:var(--display); font-weight:800; font-style:italic;
     }
   }
-  /* Reserve the launch word's line even if the guide is off. */
-  #race[data-camera=cockpit] #cockpit-guide[data-enabled=false] ~ #grand-prix-hud {
+  /* The lesson replaces the Grand Prix hint. Leave room for the
+     launch word over either instruction when the guide is off. */
+  #race[data-camera=cockpit] #cockpit-guide[data-enabled=false] ~ :is(#coach,#grand-prix-hud) {
     top:calc(100% + 106px);
   }
-  #race[data-camera=cockpit]:has(#grand-prix-hud:not([hidden])) #cockpit-guide[data-enabled=false] ~ #signal-reading.launch {
-    position:absolute; top:calc(100% + 60px); font-size:24px;
+  #race[data-camera=cockpit]:has(:is(#coach,#grand-prix-hud):not([hidden])) #cockpit-guide[data-enabled=false] ~ #signal-reading.launch {
+    /* Clear the two-row turbo gauge on very narrow windows. */
+    position:absolute; top:calc(100% + 68px); font-size:24px;
   }
 }
 
@@ -201,8 +218,7 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   /* Short phones have less room above the dials. Put the objective
      immediately under the clock and leave the next line for the start. */
   @media (max-height:559px) {
-    #race[data-camera=cockpit] #cockpit-guide[data-enabled=true] ~ #coach,
-    #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ #grand-prix-hud {
+    #race[data-camera=cockpit] #cockpit-guide[data-enabled] ~ :is(#coach,#grand-prix-hud) {
       top:calc(100% + 10px);
     }
     #race[data-camera=cockpit]:has(#coach:not([hidden])) #cockpit-guide[data-enabled=true] ~ #signal-reading.launch {

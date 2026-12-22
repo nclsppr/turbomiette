@@ -52,10 +52,12 @@ async function back() {
   await page.locator('#pause').click();
   await click('Retour au garage');
 }
-async function startGrandPrix(page,gates=true) {
+async function startCockpitRace(page,{gates=true,lesson=false}={}) {
   // Sample both states inside the page, even on a slow first frame.
-  await page.evaluate(()=>{
-    const cue=document.querySelector('#signal-reading'), hint=document.querySelector('#grand-prix-hud');
+  const selector=lesson ? '#coach' : '#grand-prix-hud';
+  await page.evaluate(selector=>{
+    window.launchWord=window.launchHint=null;
+    const cue=document.querySelector('#signal-reading'), hint=document.querySelector(selector);
     const observer=new MutationObserver(()=>{
       if (!cue.classList.contains('launch') || hint.hidden) return;
       window.launchHint=hint.getBoundingClientRect().toJSON();
@@ -63,14 +65,17 @@ async function startGrandPrix(page,gates=true) {
       observer.disconnect();
     });
     observer.observe(cue,{attributes:true,attributeFilter:['class']});
-  });
-  await page.locator('#go').click();
+  },selector);
+  if (lesson) {
+    await page.locator('#help').click();
+    await page.getByRole('button',{name:'Leçon de Lola',exact:true}).click();
+  } else await page.locator('#go').click();
   if(gates)await page.locator('#cockpit-guide').waitFor();
   else await page.waitForFunction(()=>window.launchWord && !document.querySelector('#signal-reading.launch'));
   const launch=await page.evaluate(()=>window.launchHint);
-  const hint=await page.locator('#grand-prix-hud').boundingBox();
+  const hint=await page.locator(selector).boundingBox();
   assert.ok(launch && hint && hint.y>=launch.y-1 && hint.y<=launch.y+1 && hint.x===launch.x,
-    'Grand Prix objectives stay in place when the launch word gives way to the guide');
+    'Driving instructions stay in place when the launch word gives way to the guide');
   return {hint,launch,word:await page.evaluate(()=>window.launchWord)};
 }
 async function checkLargeText(gates) {
@@ -86,7 +91,7 @@ async function checkLargeText(gates) {
   await phone.locator('#race-options summary').click();
   await phone.selectOption('#view','cockpit');
   await phone.addStyleTag({content:'html{font-size:32px}'});
-  const {launch,word}=await startGrandPrix(phone,gates);
+  const {launch,word}=await startCockpitRace(phone,{gates});
   assert.equal(await phone.locator('#cockpit-guide').isVisible(),gates);
   const boost=await phone.locator('#first-hud .boost-meter').boundingBox();
   assert.ok(word.height>0 && launch.bottom<=word.top && word.bottom<=boost.y,
@@ -131,6 +136,30 @@ async function checkLargeText(gates) {
   assert.ok(await endVisible(),'Last objective reachable at 200%');
   await phone.getByRole('button',{name:'Reprendre',exact:true}).click();
   await phone.locator('#panel').waitFor({state:'hidden'});
+  // The lesson replaces the Grand Prix hint on the same dashboard.
+  await phone.locator('#pause').click();
+  await phone.getByRole('button',{name:'Retour au garage',exact:true}).click();
+  await phone.setViewportSize({width:320,height:gates?320:450});
+  const lesson=await startCockpitRace(phone,{gates,lesson:true});
+  assert.equal(await phone.getAttribute('#race','data-camera'),'cockpit');
+  const gauge=await phone.locator('#first-hud .boost-meter').boundingBox();
+  const controls=await phone.locator('#touch-1 [data-input=left]').boundingBox();
+  assert.ok(lesson.word.height>0 && gauge.y+gauge.height<=lesson.word.top && lesson.launch.bottom<=controls.y,
+    'The turbo, launch word and steering buttons leave room for the lesson');
+  if (gates) {
+    const arrow=await phone.locator('#cockpit-guide').boundingBox();
+    const map=await phone.locator('#minimap').boundingBox();
+    assert.ok(lesson.word.right<=lesson.launch.left && arrow.x+arrow.width<=lesson.hint.x &&
+      arrow.y+arrow.height<=controls.y && map.y+map.height<=lesson.hint.y && lesson.launch.right<=320,
+      'Launch word and guide share a column next to Lola’s instructions below the map');
+  } else {
+    assert.ok(lesson.word.bottom<=lesson.launch.top,
+      'With the guide off the launch word fits above Lola’s first lesson');
+    await phone.setViewportSize({width:320,height:320});
+    const prompt=await phone.locator('#coach').boundingBox();
+    const steering=await phone.locator('#touch-1 [data-input=left]').boundingBox();
+    assert.ok(prompt.y+prompt.height<=steering.y,'Lola still clears the buttons on a shorter screen');
+  }
   await phone.close();
 }
 async function checkResumeMenu(available=false,english=false) {
@@ -425,7 +454,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#race-options summary').click();
   await page.selectOption('#view','cockpit');
-  const {hint}=await startGrandPrix(page);
+  const {hint}=await startCockpitRace(page);
   const sign=await page.locator('#cockpit-guide').boundingBox();
   assert.ok(hint.y>=sign.y+sign.height,'objectives below the guide');
   assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);
@@ -435,7 +464,7 @@ try {
   for(const gates of [true,false])await checkLargeText(gates);
   await checkEarnedGoals();
   assert.deepEqual(errors,[]);
-  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, resume menu with storage updates, stale and invalid grids, special link, cancelled load and round two from backup, live Lola hint and paused goals at 200% in French and earned stars in English passed.');
+  console.log('Profile stars on six tracks, guest privacy, challenge, 360px, resume menu with storage updates, stale and invalid grids, special link, cancelled load and round two from backup, Lola’s lesson with both guide settings, live hint and paused goals at 200% in French and earned stars in English passed.');
 } catch(err) {
   console.error(errors,await page.locator('body').innerText());
   throw err;
