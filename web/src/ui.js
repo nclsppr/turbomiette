@@ -1204,10 +1204,15 @@ function keyCode({code,key,location}) {
 }
 window.addEventListener('keydown',e=>{
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-  // The mode picker moves focus on keydown. Holding Enter must not confirm
-  // the next choice or resume a saved race before a second press.
-  if (e.repeat && e.key==='Enter' && (modalKind==='modes' || modalKind==='cups' ||
-      e.target===modeTrigger || e.target.matches?.('#grand-prix .resume-cup'))) {
+  // Opening a panel can move focus to the next action (even Resume).
+  // The shortcut to the specials changes direction without moving focus.
+  // Require a fresh press to confirm or leave another menu level.
+  if (e.repeat && (
+    (e.key==='Escape' && panel.open) ||
+    (e.key==='Enter' && (modalKind==='modes' || modalKind==='cups' || modalKind==='pause' ||
+      e.target===modeTrigger || e.target===switchTracks ||
+      e.target.matches?.('#grand-prix .resume-cup, #camera, #pause')))
+  )) {
     e.preventDefault();
     return;
   }

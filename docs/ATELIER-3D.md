@@ -2286,6 +2286,12 @@ Au chargement de chaque décor extérieur, une grille de 12 Kio relève la haute
 
 Dans `web`, `node scripts/test-contact.mjs` lit les trois modèles GLB. Il contrôle une roue décentrée sur les motifs, le bas de la racine, les deux pneus sur les quatre limites de surface et la projection des quatre coins. La réduction des animations et la vue embarquée conservent leurs règles.
 
+## Une pression par choix au clavier sur le Web
+
+Entrée sur **Spéciales** affiche les trois épreuves. Il faut relâcher la touche et appuyer à nouveau pour revenir au choix précédent. Dans **Coupes**, maintenir Échap revient aux modes et laisse le focus sur **Coupes**. La pause attend une nouvelle pression pour reprendre, et un appui prolongé sur la caméra ne fait plus défiler les vues. Les flèches et les commandes de conduite conservent leur fonctionnement.
+
+Dans `web`, `scripts/qualify-mode-menu.mjs` vérifie les touches maintenues, le retour au duel et les trois spéciales. `scripts/qualify-input.mjs` ouvre la pause au clavier après la conduite tactile et vérifie que la carte et **Reprendre** restent affichés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

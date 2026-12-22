@@ -415,10 +415,10 @@ export async function qualifyModeMenu(browser,site,catalog) {
       });
     }),selector+' should wrap between words, not split them');
   }
-  async function holdEnter() {
-    await page.keyboard.down('Enter');
-    await page.keyboard.down('Enter'); // repeat, possibly on a newly focused button
-    await page.keyboard.up('Enter');
+  async function holdKey(key) {
+    await page.keyboard.down(key);
+    await page.keyboard.down(key); // repeat, possibly on a newly focused button
+    await page.keyboard.up(key);
   }
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
@@ -476,7 +476,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.check('#duel');
     const original=await state();
     await trigger.focus();
-    await holdEnter();
+    await holdKey('Enter');
     await menu('modes','championship');
     assert.ok(await focus('championship'));
     assert.match(await card('championship').textContent(),/Championnat/i);
@@ -518,15 +518,15 @@ export async function qualifyModeMenu(browser,site,catalog) {
       el.offsetTop===document.querySelector('[data-mode="houseCup"]').offsetTop?'ArrowRight':'ArrowDown');
     await page.keyboard.press(key);
     assert.ok(await focus('promenadeCup'));
-    await page.keyboard.press('Escape');
+    await holdKey('Escape');
     await menu('modes','championship');
     assert.ok(await focus('cups'));
-    await holdEnter();
+    await holdKey('Enter');
     await menu('cups',null);
     assert.ok(await focus('houseCup'));
     assert.deepEqual(await state(),original);
     await panel.locator('#panel-actions button').focus();
-    await holdEnter();
+    await holdKey('Enter');
     await menu('modes','championship');
     assert.ok(await focus('cups'));
     await page.keyboard.press('Enter');
@@ -659,7 +659,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await menu('modes','cups');
     assert.ok(await focus('cups'));
     assert.match(await card('championship').textContent(),/Championship/i);
-    await holdEnter();
+    await holdKey('Enter');
     await menu('cups','promenadeCup');
     await itinerary('en');
     assert.ok(await focus('promenadeCup'));
@@ -736,7 +736,10 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.click('#language');
     }
     await page.selectOption('#second-driver',second);
-    await page.locator('#switch-tracks').press('Enter');
+    await page.locator('#switch-tracks').focus();
+    await holdKey('Enter');
+    assert.equal((await state()).mode,'special');
+    assert.equal(await page.locator('#tracks button').count(),3);
     assert.equal(await page.textContent('#stage-number'),'Quick duel');
     await page.locator('#switch-tracks').press('Enter');
     assert.equal((await state()).mode,'sprint');
