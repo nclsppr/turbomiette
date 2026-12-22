@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, plankHeight, rootHeight, rugContactLift } from './tire-contact.js';
+import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -278,6 +278,7 @@ function wheelDust(scene,state,light,cars) {
   const ground=surfaces[baseSurface[state.track]] ?? surfaces.wood;
   const deckSurface=state.track==='breakfast' ? surfaces.jam : surfaces.wood;
   const deck=state.track==='breakfast' ? jamHeight : state.track==='unicorn-bedroom' ? bedroomRampHeight :
+    state.track==='garage-workshop' ? bridgeHeight :
     state.track==='sandbox-square' ? plankHeight : state.track==='forest-picnic' ? rootHeight : null;
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
@@ -434,20 +435,25 @@ function wheelDust(scene,state,light,cars) {
           const wheel=n%2 ? -side : side;
           const material=wheel>0 ? p.rearRightSurface : p.rearLeftSurface;
           if(material===null)continue;
-          const surface=surfaces[material??p.surface]??ground;
+          // Use the same local launch points as RacingVFX, including cross-slope.
+          origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
           const g=emit();
+          g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
+          g.y=chassisHeight+origin.y;
+          // The garage reports "table" on the concrete and the wooden bridge.
+          // At the lip, the two tires can still be on different materials.
+          const bridge=deck===bridgeHeight && material==='table';
+          const support=bridge ? bridgeHeight(g.x,-g.z) : 0;
+          const surface=support>0 ? surfaces.wood : surfaces[material??p.surface]??ground;
           const spin=next*2.399963, variance=Math.sin(spin);
           const spread=surface.spread*(1+force*.65+.16*variance);
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
           g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
-          // Use the same local launch points as RacingVFX, including cross-slope.
-          origin.set(-.18,launchHeight,wheel*.146).applyQuaternion(rotation);
-          g.x=p.x/100+origin.x; g.z=-p.y/100+origin.z;
-          g.y=chassisHeight+origin.y;
           // A tire beside the plank or root launches at ground level
           // even while the other wheel is lifting the chassis. Older
           // engines without per-wheel data keep the forest body pose.
-          if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
+          if(bridge)g.y=support+launchHeight;
+          else if(surface===surfaces.sand)g.y=state.track==='sandbox-square' ? launchHeight : Math.max(launchHeight,g.y);
           else if(material==='earth' && state.track==='forest-picnic')g.y=launchHeight;
           // Table and toast share a palette. Only explicit rear wheel
           // samples can distinguish the two KitchenLayout contact planes.
@@ -470,7 +476,7 @@ function wheelDust(scene,state,light,cars) {
             // Fit a baseline above both ends of the flight at launch.
             // Horizontal travel is age*(1-.32*t), hence .68*life at t=1.
             const travel=.68*g.life;
-            const plane=deck(g.x,-g.z,g.y);
+            const plane=support || deck(g.x,-g.z,g.y);
             // Only a sampled tire can follow the ramp, plank or root down
             // from a level chassis. Zero can also mean under the ramp.
             g.y=material==='wood' && plane>0
