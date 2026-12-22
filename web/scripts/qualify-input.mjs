@@ -205,7 +205,13 @@ try {
       'brake lamp, turbo label and percent fit together');
   }
   await page.setViewportSize(viewport);
-  await page.getByRole('button',{name:'Pause',exact:true}).click();
+  // Pause gives focus to Resume. Repeating the opening press must not
+  // send the driver straight back to the race.
+  await page.getByRole('button',{name:'Pause',exact:true}).focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.ok(await page.getByRole('button',{name:'Reprendre'}).isVisible());
   assert.ok(await plan.isVisible() && await page.locator('#minimap').isVisible());
   // The car may be stationary. The second pause still needs a painted
   // map in both ordinary and high contrast modes.
