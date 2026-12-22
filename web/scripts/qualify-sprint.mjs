@@ -74,11 +74,9 @@ try {
   try {
     await page.locator('#grid-intro').waitFor();
     const poster=await page.locator('#intro-art img').evaluate(async img=>{await img.decode();return img.currentSrc;});
-    if (safari) assert.match(poster,/breakfast\.webp/);
-    else {
-      assert.ok(poster.startsWith('data:image/svg+xml'));
-      assert.equal(decodeURIComponent(poster).match(/<text /g).length,1);
-    }
+    assert.ok(poster.startsWith('data:image/svg+xml'));
+    assert.equal(decodeURIComponent(poster).match(/<text /g).length,1);
+    assert.equal(poster,await page.getAttribute('#track-image','src'));
     await checkCars(page.locator('#intro-crew > span'));
     assert.deepEqual(await page.locator('#intro-crew small').allTextContents(),finishes.map(f=>'La Bricabrac · '+f));
     const announcement=await page.textContent('#grid-status');

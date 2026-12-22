@@ -230,20 +230,21 @@ function openCircuit(trigger, stop) {
     }
     showCourseImage(map,course,{
       plan:showPlan,source,
-      onFallback:()=>{
+      onPlanOnly:()=>{
         if (!panel.open || !zoom.isConnected) return;
         forced=true;
         describe();
       }
     });
-    // A thumbnail already showing the fallback calls onFallback synchronously.
+    // A plan already visible in the garage calls onPlanOnly synchronously.
     if (!forced) describe();
     byId('panel-body').scrollTo(0,0);
   }
   const actions = byId('panel-actions');
   const close = actions.firstElementChild;
   if (route.length<2) {
-    actions.prepend(view,tour);
+    actions.prepend(tour);
+    if (!route[index].sprintLeg) actions.prepend(view);
     drawMap();
     return;
   }

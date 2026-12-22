@@ -466,17 +466,19 @@ export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
 
 // Reuse the same image element when browsing. An unavailable illustration
 // must never substitute the classic circuit for a special in the same room.
-export function showCourseImage(image,course,{plan,source,onFallback}={}) {
+export function showCourseImage(image,course,{plan,source,onPlanOnly}={}) {
   image.onerror=null;
   if (source?.startsWith('data:image/svg+xml')) {
     image.src=source;
-    onFallback?.();
+    onPlanOnly?.();
     return;
   }
-  if (plan) {
+  // The kitchen poster shows a full lap. Both sprint heats stop at gate 1.
+  if (plan || course.sprintLeg) {
     const preview=routePreview(course);
     if (preview) {
       image.src=preview;
+      if (course.sprintLeg) onPlanOnly?.();
       return;
     }
   }
@@ -486,7 +488,7 @@ export function showCourseImage(image,course,{plan,source,onFallback}={}) {
     const fallback=routePreview(course);
     if (!fallback) return;
     image.src=fallback;
-    onFallback?.();
+    onPlanOnly?.();
   };
   image.src=source || circuitArtwork(course.id);
 }
