@@ -162,7 +162,9 @@ async function checkResumeMenu(available=false,english=false) {
   assert.ok((await badge.textContent()).includes(await next.locator('.cup-stop-name').textContent()));
   assert.ok(await list.evaluate(row=>row.scrollWidth<=row.clientWidth+1));
   await house.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter'); // the repeated press now targets Resume
+  await page.keyboard.up('Enter');
   assert.equal(await readMode(page),'houseCup');
   assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible());
   assert.equal(await driver.getAttribute('data-id'),before);
