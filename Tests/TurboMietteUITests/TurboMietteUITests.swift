@@ -128,7 +128,7 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    func testSeasonFinishesOnThreeSpecialLayouts() {
+    func testSeasonFinishesOnThreeSpecialLayouts() throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -144,10 +144,21 @@ final class TurboMietteUITests: XCTestCase {
             // Poll the actual action, as in the Promenade cup. Resolving the
             // entire result hierarchy on a moving scene can stall XCTest.
             let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"]
+            #if os(iOS) && targetEnvironment(simulator)
+            let deadline = ProcessInfo.processInfo.systemUptime + 240
+            #endif
             XCTAssertTrue(action.firstMatch.waitForExistence(timeout: 240), title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
-            capture("Saison-podium-\(index + 1)", app: app)
+            let name = "Saison-podium-\(index + 1)"
+            #if os(iOS) && targetEnvironment(simulator)
+            try captureSeasonPodium(name, deadline: deadline)
+            if index == 0 {
+                XCTAssertTrue(app.buttons["showRaceReplay"].firstMatch.isHittable, "Replay clipped on the podium")
+            }
+            #else
+            capture(name, app: app)
+            #endif
             if index < 2 { tapReady(action, in: app) }
             else {
                 XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists, "Missing final season title")
@@ -1030,6 +1041,38 @@ final class TurboMietteUITests: XCTestCase {
     }
 
     #if os(iOS) && targetEnvironment(simulator)
+    private func readThumbnail<T>(_ screenshot: XCUIScreenshot, maxSize: Int,
+                                  read: (UnsafeRawBufferPointer, Int, Int) throws -> T) throws -> T {
+        let image = try uprightThumbnail(screenshot, maxSize: maxSize)
+        let width = image.width, height = image.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        return try rgba.withUnsafeMutableBytes { pixels in
+            let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return try read(UnsafeRawBufferPointer(pixels), width, height)
+        }
+    }
+
+    // The result fade lasts up to 0.55 s. Only resample a missing panel
+    // and never restart the deadline while waiting for the compositor.
+    private func captureSeasonPodium(_ name: String, deadline: TimeInterval) throws {
+        for sample in 1...3 {
+            let frame = XCUIScreen.main.screenshot()
+            if try readThumbnail(frame, maxSize: 328, read: CupPodium.visible) {
+                attach(frame, named: name)
+                return
+            }
+            guard sample < 3 && ProcessInfo.processInfo.systemUptime + 0.35 < deadline else {
+                attach(frame, named: "Incomplete-" + name)
+                XCTFail("Missing visible cup panel or primary action in " + name)
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.35)
+        }
+    }
+
     private func assertCockpitInstruments(in first: XCUIScreenshot, track: String) throws {
         // This journey starts with Lola. Other display layouts have different projections.
         let raw = try XCTUnwrap(first.image.cgImage)
@@ -1049,15 +1092,8 @@ final class TurboMietteUITests: XCTestCase {
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            let image = try uprightThumbnail(screenshot, maxSize: 656)
-            let width = image.width, height = image.height
-            var rgba = [UInt8](repeating: 0, count: width * height * 4)
-            let reading = try rgba.withUnsafeMutableBytes { pixels in
-                let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: height,
-                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                return try XCTUnwrap(CockpitReadability(rgba: UnsafeRawBufferPointer(pixels), width: width, height: height))
+            let reading = try readThumbnail(screenshot, maxSize: 656) { pixels, width, height in
+                try XCTUnwrap(CockpitReadability(rgba: pixels, width: width, height: height))
             }
             print("TM_INSTRUMENTS track=\(track) sample=\(sample) dial=\(reading.dial) rim=\(reading.rim) bonnet=\(reading.bonnet)")
             if reading.complete {
@@ -1192,11 +1228,15 @@ final class TurboMietteUITests: XCTestCase {
         #else
         let screenshot = app.screenshot()
         #endif
+        attach(screenshot, named: name)
+        return screenshot
+    }
+
+    private func attach(_ screenshot: XCUIScreenshot, named name: String) {
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-        return screenshot
     }
 
     private func assertRaceCanvasFillsDisplay(in screenshot: XCUIScreenshot, file: StaticString = #filePath, line: UInt = #line) {

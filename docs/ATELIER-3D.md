@@ -2188,6 +2188,14 @@ Dans **Mon beau dérapage**, les traces de pneus disparaissaient toutes à la pr
 
 Le [test des contacts](../web/scripts/test-contact.mjs) franchit la ligne avec Baron Beurre sur la neige et dans les spéciales **Seau express** et **Le grand détour**. Il suit aussi les quatre pneus arrière en duel pendant la pause et la décélération, dans les deux profils.
 
+## Revoir une manche de coupe sur iPhone
+
+Sur le podium compact, la fin de la zone défilante coupait le bouton **Revoir le temps fort**. La commande rejoint **Retour au garage** sous le bouton principal. En mode confort, elle propose toujours les trajectoires fixes. Les tailles de texte d’accessibilité conservent la liste défilante et tvOS utilise son propre panneau.
+
+La ligne d’arrivée pouvait encore occuper l’écran quand le test de la Coupe des flocons détectait déjà les commandes. Sur simulateur iOS, le test examine le panneau bleu et l’action jaune dans l’image redressée. Il conserve la première image lisible, avec deux nouvelles lectures possibles pendant le fondu de 0,55 s dans le délai initial. Si la dernière échoue, il joint l’image au diagnostic et signale l’échec. Le premier podium vérifie aussi que le bouton de relecture répond.
+
+Le contrôle Swift `scripts/check-cockpit-geometry.swift` distingue un panneau complet d’un fond bleu seul, d’une bande jaune seule et d’une image tronquée. Les essais locaux sur les captures de la CI précédente reconnaissent cinq podiums et écartent la vue sur la neige. La présentation réelle de la nouvelle version reste à contrôler sur simulateur et sur appareil.
+
 ## Temps du cockpit partagé par Apple et le Web
 
 Le [cockpit Swift](../Sources/TurboMietteCore/RaceCockpitCamera.swift) calcule le temps écoulé entre deux positions du moteur. Sur Apple, la démonstration à 60 Hz pouvait redresser le volant entre deux pas sur un écran à 120 Hz. Le rendu de la même position conserve maintenant le volant, l’inclinaison et le champ de vision. Le [monde RealityKit](../Sources/TurboMiette/RaceWorld.swift) et le [pont Web](../web/Bridge/RaceBridge.swift) appellent le même calcul. Après la ligne, le temps de décélération prolonge le mouvement du volant.

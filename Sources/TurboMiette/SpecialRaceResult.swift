@@ -7,9 +7,14 @@ struct SpecialRaceResult: View {
     let restart: () -> Void
     let onExit: () -> Void
     private var engine: RaceEngine { session.engine }
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    // In landscape the standings can leave just the top of the replay
+    // label in the scroll view. Keep it with the other secondary action.
+    private var compactCup: Bool { compact && session.awardsCup && !typeSize.isAccessibilitySize }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: compactCup ? 8 : 12) {
             ScrollView {
                 VStack(spacing: 10) {
                     AchievementRibbon(session: session)
@@ -55,7 +60,7 @@ struct SpecialRaceResult: View {
                         podium
                     }
                     if let warning = LocalCareer.shared.warning { Text(L(warning)).font(.caption) }
-                    RaceReplay(session: session)
+                    if !compactCup { RaceReplay(session: session) }
                 }
             }.scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 18) {
@@ -78,9 +83,21 @@ struct SpecialRaceResult: View {
                         .buttonStyle(ArcadeButtonStyle()).accessibilityIdentifier("nextRoundButton")
                 }
             }
-            Button(L("Retour au garage"), action: onExit).frame(minHeight: 40)
+            if compactCup {
+                HStack(spacing: 16) {
+                    RaceReplay(session: session)
+                    Button(L("Retour au garage"), action: onExit)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Button(L("Retour au garage"), action: onExit).frame(minHeight: 40)
+            }
         }
-        .padding(16).frame(maxWidth: session.awardsCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
+        .padding(.horizontal, 16)
+        .padding(.vertical, compactCup ? 10 : 16)
+        .frame(maxWidth: session.awardsCup ? 710 : 500, maxHeight: engine.mode == .timeTrial ? 390 : 560).foregroundStyle(Palette.paper)
         .collectorPanel(accent: Palette.yellow)
         .padding(12)
         .accessibilityElement(children: .contain)
