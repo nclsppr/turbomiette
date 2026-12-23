@@ -1363,16 +1363,33 @@ duelSpace.addEventListener('change',()=>{
 });
 byId('config').addEventListener('submit',e=>{e.preventDefault();start();});
 async function initialize() {
+  let game;
   try {
-    const {initializeGame}=await import('./game.js');
-    engine=await initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid,onProgress:gridProgress});
+    game=await import('./game.js');
+    engine=await game.initializeGame(byId('screen'),{onState:renderState,onError:raceError,onPreparing:showGrid,onProgress:gridProgress});
     catalog=engine.catalog;
     drawMinimap=makeMinimap(byId('minimap'),catalog);
     drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
     picker.ready(catalog,campaign.resumableEvents);
-  } catch(e) { raceError(e);byId('go').textContent='Réessayer';byId('go').disabled=false;byId('go').onclick=e=>{e.preventDefault();location.reload();}; }
+  } catch(e) {
+    // Like the entry in index.html, retry only on the original navigation.
+    // A failed preload alone is harmless if import() still resolves.
+    if (!game && navigator.onLine && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+      setTimeout(() => location.reload(), 1200);
+      return;
+    }
+    if (game) raceError(e);
+    else say('Impossible de lancer la course.');
+    const retry=byId('go');
+    retry.type='button';
+    retry.setAttribute('aria-describedby','status');
+    retry.textContent='Réessayer';
+    retry.disabled=false;
+    retry.onclick=()=>location.reload();
+    if (document.activeElement === document.body) retry.focus();
+  }
 }
 // Mode selection and Retry must also work with a controller while the
 // engine downloads or if the network request fails. Start a single loop.
