@@ -740,7 +740,9 @@ for (const [track,probes,inks,stage] of [
   ['garage-workshop',bridgeProbes,[...woodInks,0xa1b6cb,0xffcf79]],
   // Probe both slopes of the plank and the root at about .04 high.
   ['sandbox-square',[[9.44,15.92],[15.36,15.92]],woodInks,'seau-express'],
-  ['forest-picnic',[[14.9,17.44],[17.9,17.44]],woodInks,'grand-detour']
+  ['forest-picnic',[[14.9,17.44],[17.9,17.44]],woodInks,'grand-detour'],
+  // Snow has the same printed guides but no raised deck or ramp feet.
+  ['christmas-garden',[],[],'etoile-polaire']
 ]) {
   const data=await readFile(new URL('../public/models/tracks/'+track+'.glb',import.meta.url));
   const glb=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
@@ -761,7 +763,7 @@ for (const [track,probes,inks,stage] of [
     for (const hit of hits) supports.add(hit.object);
   }
   const floor=[...supports], tint=new Color();
-  const ceiling=Math.max(...floor.map(mesh=>new Box3().setFromObject(mesh).max.y));
+  const ceiling=Math.max(0,...floor.map(mesh=>new Box3().setFromObject(mesh).max.y));
   // Pick the six coloured strips on each rainbow ramp halfway up the
   // actual model. The rear wheels can still be on the slope after the
   // car's centre reaches the parquet, and chips fly back up the incline.
@@ -865,6 +867,7 @@ for (const [track,probes,inks,stage] of [
   // Probe both axles as the centre moves on and off each ramp, including
   // the reverse approaches of the special courses. Those are solo only.
   for (const layout of layouts) for (const hz of [60,120]) {
+    if (!feetAt.length) continue;
     const solo=!!layout.specialStageID;
     engine.start({...layout,driver:'lola',secondDriver:solo ? undefined : 'lola',seed:42});
     const cars=Array.from({length:solo ? 1 : 2},()=>({pose:new Group(),contact:makeTireContact()}));
@@ -921,7 +924,8 @@ for (const [track,probes,inks,stage] of [
     const world=new Scene(), frame=raceEffects(world,engine.step(0),light,undefined,undefined,paint);
     const trail=world.getObjectByName('Tire debris');
     const {poseX,poseY,poseZ,poseOrigin,color}=trail.geometry.attributes;
-    let marked=0, inclined=0, sandOnInk=0;
+    let marked=0, inclined=0, sandOnInk=0, tipsOnInk=0;
+    const axes=[poseX,poseY,poseZ];
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     let crumbsOnWood=0, crumbsOnJam=0;
     const approaches=new Set();
@@ -946,7 +950,7 @@ for (const [track,probes,inks,stage] of [
           assert(tire.y>hit.point.y,track+' shadow under '+hit.object.name+' at '+hz+' Hz, frame '+n);
         }
       }
-      if (stage && !approaches.size) {
+      if (stage && probes.length && !approaches.size) {
         // At the crest the chassis levels out before the rear tires.
         // Compare the launch itself with the plank or root under the chip.
         const car=race.racers[0], crest=track==='sandbox-square' ? .36 : .28;
@@ -1019,6 +1023,25 @@ for (const [track,probes,inks,stage] of [
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
         const hex=tint.getHex();
+        // The centre can clear a stripe while a spinning tip cuts it.
+        // Trace the actual lowest vertex of this octahedron in world space.
+        if(hex===0xdeb05b || hex===0xacc964 || hex===0xf6faff || hex===0xbedaff) {
+          let tip=poseOrigin.getY(i), x, z;
+          for (const axis of axes) for (const sign of [-1,1]) {
+            const y=poseOrigin.getY(i)+sign*axis.getY(i);
+            if (y>=tip) continue;
+            tip=y;
+            x=poseOrigin.getX(i)+sign*axis.getX(i);
+            z=poseOrigin.getZ(i)+sign*axis.getZ(i);
+          }
+          assert(tip>=0,track+' buried tip at '+hz+' Hz, frame '+n);
+          down.ray.origin.set(x,.07,z);
+          const [mark]=down.intersectObjects(marks,false);
+          if(mark) {
+            tipsOnInk++;
+            assert(tip>mark.point.y,(layout.specialStageID??track)+' tip under ink at '+hz+' Hz, frame '+n);
+          }
+        }
         // Sand skips once before settling. Check the entire grain over
         // both the baked arrows and the special's replacement ribbon.
         if(hex===0xf6bf65 || hex===0xffe6a3) {
@@ -1069,14 +1092,17 @@ for (const [track,probes,inks,stage] of [
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
-    assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if (probes.length) assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
+    if (track==='forest-picnic' || track==='christmas-garden') {
+      assert(tipsOnInk>100,'missing tips over ink on '+(layout.specialStageID??track)+' at '+hz+' Hz');
+    }
     if (!stage) {
       assert(marked>300,track+' tire centres over painted guides');
       if (garage || ramps.length) assert(inclined>0,track+' guide on an incline');
     }
     if(track==='sandbox-square') assert(sandOnInk>10,'sand crossing arrows on '+(layout.specialStageID??track));
     if(garage) assert(bridgeChips>100,'wooden bridge at '+hz+' Hz');
-    if(stage) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
+    if(stage && probes.length) assert(approaches.has('crest'),'missing crest on '+(layout.specialStageID??track));
     if(ramps.length) assert.deepEqual(approaches,new Set(['cloth','wood']));
     assert(crossings.every(n=>n>100),'wood chips above both rainbow ramps');
     if(track==='breakfast') {
@@ -1087,7 +1113,7 @@ for (const [track,probes,inks,stage] of [
     }
   }
 }
-console.log('Split axles, ruler, jam, wet shadows, indoor markings, ramp joints, cable bridge, rug, rainbow ramps, sand over arrows, plank and root on the decoded tracks at 60 and 120 Hz OK');
+console.log('Split axles, ruler, jam, wet shadows, indoor markings, ramp joints, cable bridge, rug, rainbow ramps, sand, leaves and snow over arrows, plank and root on the decoded tracks at 60 and 120 Hz OK');
 
 // Decode the same edge and endpoint as the instanced tread vertex shader.
 function treadCorner(mesh,stamp,vertex) {

@@ -2412,6 +2412,12 @@ Le numéro du joueur est dessiné au premier plan. Au square et au jardin, il po
 
 Le [test de la relecture](../web/scripts/test-last-corner.mjs) vérifie les deux points de vue sur les six circuits, avec deux arrivées différentes en forêt. Il contrôle la distance à chaque bolide visible par huitième d’intervalle et conserve les contrôles de la ligne, des poteaux, du drapeau et du cadre. La recherche se fait une fois par point de vue. Les poses, la planche de miniatures et le fond de carte restent inchangés.
 
+## Feuilles et flocons au ras des flèches sur le Web
+
+Une feuille pouvait tourner sous une flèche alors que son centre restait bien au-dessus. En forêt et au jardin, le jeu mesure désormais la pointe la plus basse de chaque feuille, motte ou flocon à partir des trois axes déjà envoyés au rendu. Il ne remonte le grain que si cette pointe traverse le sol ou un marquage. La hauteur se lit à l’émission dans la même grille que celle des ombres. Elle inclut les flèches fines et les marquages de remplacement de Grand Détour et d’Étoile polaire.
+
+Le [test de contact](../web/scripts/test-contact.mjs) projette un rayon à la position de cette pointe sur les quatre parcours, en qualité normale et légère, à 60 et 120 Hz. Avec Lola et la graine 42, 235 des 10 535 passages mesurés au-dessus des marquages traversaient la peinture avant la correction. Aucun ne la traverse après. Les rayons restent réservés au test. Le nombre de particules, la taille de la grille, les transferts GPU et la conduite restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
