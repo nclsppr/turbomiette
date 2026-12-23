@@ -2424,6 +2424,12 @@ Le [test de contact](../web/scripts/test-contact.mjs) projette un rayon à la po
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) parcourt les trois cartes de la Coupe des flocons puis les spéciales à la carte. Il contrôle le titre, le plan, les boutons et la lecture du conseil à la manette à 200 %. Il vérifie toujours le zoom et la conservation du choix de départ.
 
+## Jets de turbo et étincelles au pied des rampes de Dodo Rodéo sur le Web
+
+À la sortie de l’arc-en-ciel, un jet de turbo pouvait entrer dans la pente alors que le bolide roulait déjà à plat. En remontant vers le lit, les étincelles pouvaient disparaître sous le parquet. Les deux effets conservent la direction de la voiture au départ. Près des deux raccords, le jeu remonte chaque particule juste assez pour que ses six pointes dégagent le sol. Les rampes gardent leur largeur réelle. Le même lot de particules et les mêmes données envoyées à la carte graphique suffisent.
+
+Le [test de contact](../web/scripts/test-contact.mjs) suit une impulsion du joueur et d’un rival, puis les huit étincelles du joueur sur la maquette décodée à 60 et 120 Hz, en qualité normale et légère. Sur ces deux positions de départ, 312 jets et 292 étincelles comptés image par image traversaient la surface avant la correction. Aucun ne la traverse après. Le test contrôle également la position horizontale des jets et les limites de visibilité des étincelles. Les rayons de mesure sont réservés au test.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
