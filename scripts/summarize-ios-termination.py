@@ -174,11 +174,12 @@ def scan_reports(build, started_at):
     return crashes, memory_events, incidents
 
 
-def collect(build, udid, started_at=0, *, tv=False, wait_for_report=False):
+def collect(build, udid, started_at=0, *, tv=False, wait_for_report=False, system=None):
     # A simulator can close the console before ReportCrash publishes the IPS.
     # Do not requery the system log, or wait once there is conflicting evidence.
     deadline = time.monotonic() + (8 if wait_for_report else 0)
-    system = system_observations(udid, started_at if tv else 0)
+    if system is None:
+        system = system_observations(udid, started_at if tv else 0)
     while True:
         crashes, memory_events, incidents = scan_reports(build, started_at)
         remaining = deadline - time.monotonic()

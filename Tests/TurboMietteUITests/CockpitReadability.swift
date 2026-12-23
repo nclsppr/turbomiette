@@ -46,3 +46,27 @@ struct CockpitReadability {
         bonnet = (paint(0.400) + paint(0.600)) / 2
     }
 }
+
+/// The accessibility tree can already expose the next round button while
+/// the simulator still displays the finish line. Check the blue panel and
+/// its yellow primary action in the middle of the upright landscape image.
+enum CupPodium {
+    static func visible(rgba: UnsafeRawBufferPointer, width: Int, height: Int) -> Bool {
+        guard width >= 160, height >= 72, width > height, rgba.count == 4 * width * height else { return false }
+        let columns = (3 * width / 8)..<(5 * width / 8)
+        let rows = (height / 5)..<(4 * height / 5)
+        var panel = 0, button = 0
+        for y in rows {
+            for x in columns {
+                let offset = 4 * (y * width + x)
+                let r = Int(rgba[offset]), g = Int(rgba[offset + 1]), b = Int(rgba[offset + 2])
+                if b > 53 && 5 * b > 8 * r && 2 * b > 3 * g { panel += 1 }
+                if r > 220 && g > 186 && b < 112 { button += 1 }
+            }
+        }
+        // In five archived iPhone podiums the panel covers 71–81% and
+        // the button 9–16%. The finish line on ice has under 1% of either.
+        let area = columns.count * rows.count
+        return panel * 2 > area && button * 100 > area * 3
+    }
+}

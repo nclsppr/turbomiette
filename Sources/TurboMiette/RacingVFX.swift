@@ -123,7 +123,8 @@ final class RacingVFX {
     func update(engine: RaceEngine, cars: [String: Entity], dt: Double,
                 reduceMotion: Bool, conserveEffects: Bool, cockpit: Bool = false) {
         let moving = !engine.paused && dt.isFinite && dt > 0
-        let allowPrints = !reduceMotion && !conserveEffects && engine.phase == .racing
+        // During the coast, step existing marks without sampling new tire positions.
+        let allowPrints = !reduceMotion && !conserveEffects && (engine.phase == .racing || engine.phase == .finishing)
         let trail = allowPrints && !cockpit ? prints : nil
         if !allowPrints || (moving && cockpit) { prints?.reset() }
         if reduceMotion {
@@ -268,9 +269,17 @@ final class RacingVFX {
 
     private static let launchHeight: Float = 0.026
 
-    private static func rainbowDeck(_ p: SIMD3<Float>) -> Float {
+    private static func hasWoodDeck(_ track: BreakfastTrack) -> Bool {
+        track.id == "unicorn-bedroom" || track.id == "sandbox-square" || track.id == "forest-picnic"
+    }
+
+    private static func woodDeck(_ p: SIMD3<Float>, track: BreakfastTrack) -> Float {
         let units = HouseholdScale.coreUnitsPerWorldUnit
         let point = TMVector(x: Double(p.x), y: -Double(p.z)) * units
+        // Outdoor specials inherit the same plank and root as the circuits.
+        if track.id != "unicorn-bedroom" {
+            return Float(track.elevation(at: point) / units)
+        }
         let descent = UnicornBedroomLayout.downhill, ascent = UnicornBedroomLayout.uphill
         let deck: Float
         if descent.contains(point) { deck = Float(descent.elevation(at: point) / units) }
@@ -280,28 +289,46 @@ final class RacingVFX {
         return deck - p.y > 0.20 ? 0 : deck
     }
 
-    /// The rearward spray travels up the incline even after the car has
-    /// levelled out. Fit the baseline once, using the full damped travel.
-    static func woodClimb(from wheel: SIMD3<Float>, velocity: SIMD3<Float>, life: Double) -> Float {
+    /// Fit the baseline once at emission using the full damped travel.
+    /// A descending surface must never pull the particle down.
+    static func tireClimb(on kind: SurfaceKind, from wheel: SIMD3<Float>, velocity: SIMD3<Float>,
+                          life: Double, track: BreakfastTrack) -> Float {
+        guard kind == .jam || (kind == .wood && hasWoodDeck(track)) else { return 0 }
         let travel = Float(life) * 0.68
-        let end = rainbowDeck(wheel + SIMD3(velocity.x, 0, velocity.z) * travel)
+        let point = wheel + SIMD3(velocity.x, 0, velocity.z) * travel
+        let end = kind == .jam ? LiquidSurfaces.jamHeight(at: point, track: track) : woodDeck(point, track: track)
         return max(0, (end + launchHeight - wheel.y) / travel)
     }
 
     /// The centre of the chassis and a rear tire can be on different decks.
-    /// Preserve the pose over jumps and ramps, lifting only buried origins.
-    static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, trackID: String) -> Float {
-        if kind == .sand { return max(launchHeight, wheel.y) }
+    /// Sand and earth stay on the ground beside the plank or the root.
+    static func tireHeight(_ wheel: SIMD3<Float>, on kind: SurfaceKind, track: BreakfastTrack) -> Float {
+        if kind == .sand { return track.id == "sandbox-square" ? launchHeight : max(launchHeight, wheel.y) }
+        if kind == .earth && track.id == "forest-picnic" { return launchHeight }
+        if track.id == "breakfast" {
+            if kind == .table { return launchHeight }
+            if kind == .jam { return max(wheel.y, LiquidSurfaces.jamHeight(at: wheel, track: track) + launchHeight) }
+            if kind == .toast {
+                return Float(HouseholdScale.world(meters: KitchenLayout.toastContactHeight)) + launchHeight
+            }
+        }
         if kind == .ruler {
             let deck = Float(HouseholdScale.world(meters: KitchenLayout.rulerContactHeight))
             return max(deck + launchHeight, wheel.y)
         }
-        if trackID == "unicorn-bedroom" {
-            let rug = StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z)
-            let support = kind == .wood ? max(rug, rainbowDeck(wheel)) : rug
-            return max(support + launchHeight, wheel.y)
+        let bedroom = track.id == "unicorn-bedroom"
+        guard bedroom || (kind == .wood && hasWoodDeck(track)) else { return wheel.y }
+        let rug = bedroom ? StudioLighting.rugContactLift(x: wheel.x, north: -wheel.z) : 0
+        let deck = kind == .wood ? woodDeck(wheel, track: track) : 0
+        // The chassis levels out before the rear tires on ramps, the plank and the root.
+        if deck > 0 { return deck + launchHeight }
+        if bedroom && kind == .cloth {
+            let units = HouseholdScale.coreUnitsPerWorldUnit
+            let point = TMVector(x: Double(wheel.x), y: -Double(wheel.z)) * units
+            let bed = UnicornBedroomLayout.bed
+            if bed.contains(point) { return Float(bed.startHeight / units) + launchHeight }
         }
-        return wheel.y
+        return max(max(rug, deck) + launchHeight, wheel.y)
     }
 
     private func tireContact(_ racer: RacerState, car: Entity, track: BreakfastTrack, dt: Double,
@@ -329,9 +356,10 @@ final class RacingVFX {
             let side: Float = rightTrack == n.isMultiple(of: 2) ? 1 : -1
             // Local +Z is the driver's right. Keep each grain's launch
             // material when the other tire has already crossed a seam.
-            guard let surface = side > 0 ? rear.right : rear.left else { continue }
-            let kind: SurfaceKind = surface == .table && track.id == "breakfast" ? .toast : surface
-            guard var contact = Self.contacts[kind] else { continue }
+            guard let kind = side > 0 ? rear.right : rear.left else { continue }
+            // Share crumb colours without losing the tire's contact plane.
+            let palette: SurfaceKind = kind == .table && track.id == "breakfast" ? .toast : kind
+            guard var contact = Self.contacts[palette] else { continue }
             let spin = Float(cursor + 1) * 2.399963
             let variance = sin(spin)
             // Cache the launch size once per particle, including tire force
@@ -347,15 +375,13 @@ final class RacingVFX {
                 contact.lateral = SIMD2(Float(forward.y), Float(forward.x))
             }
             var wheel = car.position + car.orientation.act([-0.18, Self.launchHeight, side * 0.146])
-            wheel.y = Self.tireHeight(wheel, on: kind, trackID: track.id)
+            wheel.y = Self.tireHeight(wheel, on: kind, track: track)
             let spread = contact.spread * (1 + force * 0.65 + 0.16 * variance)
             let back = 0.21 + min(1, Float(racer.speed / 430)) * 0.29 + 0.065 * cos(spin)
             let rise = contact.rise * (0.76 + force * 0.52 + 0.21 * variance)
             let velocity = yaw.act([-back, rise, side * spread])
             contact.life *= 1 + 0.12 * Double(variance)
-            if kind == .wood && track.id == "unicorn-bedroom" {
-                contact.climb = Self.woodClimb(from: wheel, velocity: velocity, life: contact.life)
-            }
+            contact.climb = Self.tireClimb(on: kind, from: wheel, velocity: velocity, life: contact.life, track: track)
             emit(at: wheel, velocity: velocity, tint: variance > 0 ? contact.tints.1 : contact.tints.0,
                  count: 1, limit: limit, playerTrail: racer.isPlayer, contact: contact)
         }
@@ -396,9 +422,9 @@ final class RacingVFX {
     // The vertical component stores the height of the arc, not a speed.
     // Differentiate the rendered trajectory to keep the long axis tangent.
     static func dropletPose(velocity v: SIMD3<Float>, life: Float, phase t: Float,
-                            stretch: Float) -> (rotation: simd_quatf, scale: SIMD3<Float>) {
+                            stretch: Float, climb: Float = 0) -> (rotation: simd_quatf, scale: SIMD3<Float>) {
         let travel = 1 - 0.64 * t, vertical = 1 - 2 * t
-        let tangent = SIMD3<Float>(v.x * travel, 4 * v.y * vertical / life, v.z * travel)
+        let tangent = SIMD3<Float>(v.x * travel, 4 * v.y * vertical / life + climb * travel, v.z * travel)
         let length = 1 + stretch * vertical * vertical
         let radius = 1 / sqrt(length)
         return (simd_quatf(from: [0, 1, 0], to: simd_normalize(tangent)), [radius, length, radius])
@@ -442,7 +468,8 @@ final class RacingVFX {
             let position = sparks[index].origin + SIMD3<Float>(v.x * distance + sway.x, height, v.z * distance + sway.y)
             let scale = contact.size * (1 - t * t)
             if contact.stretch > 0 {
-                let pose = Self.dropletPose(velocity: v, life: life, phase: t, stretch: contact.stretch)
+                let pose = Self.dropletPose(velocity: v, life: life, phase: t,
+                                            stretch: contact.stretch, climb: contact.climb)
                 head.transform = .init(scale: scale * pose.scale, rotation: pose.rotation, translation: position)
                 return
             }

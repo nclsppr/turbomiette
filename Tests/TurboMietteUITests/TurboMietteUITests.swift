@@ -6,6 +6,9 @@ import Metal
 #endif
 #if os(iOS)
 import UIKit
+#if DEBUG && targetEnvironment(simulator)
+import CoreFoundation
+#endif
 #endif
 
 /// Ordinary selection and controls journeys; the championship alone uses a real driving bot.
@@ -40,20 +43,40 @@ final class TurboMietteUITests: XCTestCase {
 
     func testSelectTimeTrialAndDriveFromTheCircuitMenu() throws {
         continueAfterFailure = false
-        let app = launchGame()
-        tap("playButton", in: app)
+        let app = XCUIApplication()
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        let ready = firstSceneUpdate(in: app)
+        #endif
+        launchGame(app)
+        print("TM_TRIAL step=menu")
+        tapReady(app.buttons["playButton"], in: app)
         tap("chooseTrackButton", in: app)
         tap("raceModePicker", in: app)
         tap("Contre-la-montre", in: app)
         tap("startRaceButton", in: app)
-        XCTAssertTrue(app.staticTexts["CHRONO"].waitForExistence(timeout: 45))
+        var remaining: TimeInterval = 45
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        // A tap can return before the scene has updated. Wait without
+        // repeatedly snapshotting the HUD, inside the existing title budget.
+        let start = ProcessInfo.processInfo.systemUptime
+        print("TM_TRIAL step=tapped")
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: remaining), .completed, "Missing scene update")
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        remaining -= elapsed
+        XCTAssertGreaterThan(remaining, 0)
+        print("TM_TRIAL step=frame ms=\(Int(elapsed * 1000))")
+        #endif
+        XCTAssertTrue(app.staticTexts["CHRONO"].waitForExistence(timeout: remaining))
+        print("TM_TRIAL step=title")
         let steering = app.buttons["Gauche"]
         XCTAssertTrue(steering.waitForExistence(timeout: 10))
         let racers = app.descendants(matching: .any)
         XCTAssertTrue(racers["racerHUD-player0"].exists)
         XCTAssertFalse(racers["racerHUD-player1"].exists)
+        print("TM_TRIAL step=hud")
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 20))
         steering.press(forDuration: 0.25)
+        print("TM_TRIAL step=steer")
         assertPauseAndResume(in: app)
         app.terminate()
     }
@@ -106,7 +129,7 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    func testSeasonFinishesOnThreeSpecialLayouts() {
+    func testSeasonFinishesOnThreeSpecialLayouts() throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -121,21 +144,84 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertNotNil(hud.range(of: "tour [12] sur 2", options: .regularExpression), hud)
             // Poll the actual action, as in the Promenade cup. Resolving the
             // entire result hierarchy on a moving scene can stall XCTest.
-            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 240), title)
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"]
+            #if os(iOS) && targetEnvironment(simulator)
+            let deadline = ProcessInfo.processInfo.systemUptime + 240
+            #endif
+            XCTAssertTrue(action.firstMatch.waitForExistence(timeout: 240), title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             XCTAssertFalse(app.descendants(matching: .any)["newAchievements"].exists)
-            capture("Saison-podium-\(index + 1)", app: app)
-            if index < 2 { tap("nextRoundButton", in: app) }
+            let name = "Saison-podium-\(index + 1)"
+            #if os(iOS) && targetEnvironment(simulator)
+            try captureSeasonPodium(name, deadline: deadline)
+            if index == 0 {
+                XCTAssertTrue(app.buttons["showRaceReplay"].firstMatch.isHittable, "Replay clipped on the podium")
+            }
+            #else
+            capture(name, app: app)
+            #endif
+            if index < 2 { tapReady(action, in: app) }
             else {
                 XCTAssertTrue(app.staticTexts["La coupe des flocons"].exists, "Missing final season title")
                 XCTAssertFalse(app.buttons["nextRoundButton"].exists)
-                tap("playAgainButton", in: app)
+                tapReady(action, in: app)
                 XCTAssertTrue(app.staticTexts["SAISON 1/3"].waitForExistence(timeout: 45))
             }
         }
         app.terminate()
     }
+
+    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    // Subscribe before launch. A fresh UUID and room number prevent another
+    // cup or an earlier round from satisfying any expectation.
+    @MainActor
+    private struct CupProbe {
+        private let startTopics: [String]
+        let frames: [XCTDarwinNotificationExpectation]
+        let finishes: [XCTDarwinNotificationExpectation]
+        let panels: [XCTDarwinNotificationExpectation]
+
+        init(_ app: XCUIApplication, rooms: Int, podiums: Int) {
+            let id = UUID().uuidString
+            app.launchEnvironment["TM_CUP_PROBE"] = id
+            let topics = (1...rooms).map { "fr.pieper.turbomiette.cup.\(id).\($0)" }
+            // Promenade inspects all three podiums. The house test ends
+            // while driving in the bedroom, so never hold that second grid.
+            app.launchEnvironment["TM_CUP_HOLD"] = String(podiums)
+            startTopics = topics.prefix(podiums).map { $0 + ".frame.drive" }
+            frames = topics.map { XCTDarwinNotificationExpectation(notificationName: $0 + ".frame") }
+            finishes = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0) }
+            panels = topics.prefix(podiums).map { XCTDarwinNotificationExpectation(notificationName: $0 + ".panel") }
+        }
+
+        // The title can appear before RealityView starts advancing the room.
+        func waitForRoom(_ index: Int, budget: inout TimeInterval) {
+            print("TM_CUP round=\(index + 1) step=opening")
+            wait(frames[index], budget: &budget, message: "Missing scene update")
+            print("TM_CUP round=\(index + 1) step=frame")
+        }
+
+        // Avoid repeated accessibility snapshots of an active race. The
+        // actual podium and its controls must still fit the original deadline.
+        func waitForPodium(_ index: Int, budget: inout TimeInterval) {
+            print("TM_CUP round=\(index + 1) step=hud")
+            let name = CFNotificationName(rawValue: startTopics[index] as CFString)
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            print("TM_CUP round=\(index + 1) step=release")
+            wait(finishes[index], budget: &budget, message: "Missing end-of-round signal")
+            print("TM_CUP round=\(index + 1) step=finish")
+            wait(panels[index], budget: &budget, message: "Missing podium presentation")
+            print("TM_CUP round=\(index + 1) step=panel")
+        }
+
+        private func wait(_ signal: XCTestExpectation, budget: inout TimeInterval, message: String) {
+            let start = ProcessInfo.processInfo.systemUptime
+            XCTAssertEqual(XCTWaiter.wait(for: [signal], timeout: budget), .completed, message)
+            budget -= ProcessInfo.processInfo.systemUptime - start
+            XCTAssertGreaterThan(budget, 0, message)
+        }
+    }
+    #endif
 
     func testPromenadeCupFinishesInTheChristmasGarden() {
         continueAfterFailure = false
@@ -146,35 +232,29 @@ final class TurboMietteUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
                                "--race", "--demo", "--promenade-cup", "--duel"]
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        // Subscribe before launching. A previous run or another round
-        // cannot satisfy a wait on this simulator.
-        let probe = UUID().uuidString
-        app.launchEnvironment["TM_PROMENADE_PROBE"] = probe
-        let rounds = (1...3).map { round in
-            XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.promenade.\(probe).\(round)")
-        }
+        let probe = CupProbe(app, rooms: 3, podiums: 3)
         #endif
         app.launch()
         for (index, title) in ["PELLE POSITION", "MIETTES EN SOUS-BOIS", "MON BEAU DÉRAPAGE"].enumerated() {
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 45), title)
-            XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].exists)
-            XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].exists)
+            var opening: TimeInterval = 45
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            probe.waitForRoom(index, budget: &opening)
+            #endif
+            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: opening), title)
+            XCTAssertTrue(app.staticTexts["COUPE \(index + 1)/3"].firstMatch.exists)
+            XCTAssertTrue(app.descendants(matching: .any)["racerHUD-player1"].firstMatch.exists)
             var remaining: TimeInterval = 240
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
-            // XCUITest queried the moving forest 87 times before a single
-            // snapshot blocked for 137 s. Share the original deadline with
-            // the engine, then check the actual UI once the race is over.
-            let start = ProcessInfo.processInfo.systemUptime
-            let result = XCTWaiter.wait(for: [rounds[index]], timeout: remaining)
-            XCTAssertEqual(result, .completed, "\(title): no end-of-round signal")
-            remaining -= ProcessInfo.processInfo.systemUptime - start
-            XCTAssertGreaterThan(remaining, 0, title)
+            probe.waitForPodium(index, budget: &remaining)
             #endif
-            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: remaining), "\(title): missing podium action")
+            let action = app.buttons[index < 2 ? "nextRoundButton" : "playAgainButton"]
+            XCTAssertTrue(action.firstMatch.waitForExistence(timeout: remaining), "\(title): missing podium action")
+            let raceCards = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "racerHUD-"))
+            XCTAssertFalse(raceCards.firstMatch.exists, title)
             XCTAssertTrue(app.descendants(matching: .any)["specialRaceResult"].firstMatch.exists, title)
             _ = capture("Promenade-podium-\(index + 1)", app: app)
-            if index < 2 { tap("nextRoundButton", in: app) }
+            if index < 2 { tapReady(action, in: app) }
             else {
                 XCTAssertTrue(app.staticTexts["Coupe en promenade"].exists)
                 XCTAssertFalse(app.buttons["nextRoundButton"].exists)
@@ -196,6 +276,7 @@ final class TurboMietteUITests: XCTestCase {
         var labels = [String]()
         var duelSummary = ""
         while let item = pending.popLast() {
+            XCTAssertFalse(item.identifier.hasPrefix("racerHUD-"), "Race controls behind the podium")
             if item.identifier == "duelGap" { duelSummary = item.label }
             if item.identifier.hasPrefix(prefix) {
                 identifiers.insert(item.identifier)
@@ -218,9 +299,21 @@ final class TurboMietteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO",
                                "--race", "--demo", "--house-cup", "--duel"]
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        let probe = CupProbe(app, rooms: 2, podiums: 1)
+        #endif
         app.launch()
-        XCTAssertTrue(app.staticTexts["COUPE 1/3"].waitForExistence(timeout: 45))
-        XCTAssertTrue(app.buttons["nextRoundButton"].waitForExistence(timeout: 210))
+        var kitchen: TimeInterval = 45
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        probe.waitForRoom(0, budget: &kitchen)
+        #endif
+        XCTAssertTrue(app.staticTexts["COUPE 1/3"].firstMatch.waitForExistence(timeout: kitchen))
+        var podium: TimeInterval = 210
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        probe.waitForPodium(0, budget: &podium)
+        #endif
+        let nextRound = app.buttons["nextRoundButton"]
+        XCTAssertTrue(nextRound.firstMatch.waitForExistence(timeout: podium))
         for label in try podiumLabels(in: app) {
             if label.contains("position 1") { XCTAssertTrue(label.contains("Médaille d’or"), label) }
             else if label.contains("position 2") { XCTAssertTrue(label.contains("Médaille d’argent"), label) }
@@ -231,8 +324,12 @@ final class TurboMietteUITests: XCTestCase {
             }
         }
         capture("Coupe-classement-premiere-manche", app: app)
-        tap("nextRoundButton", in: app)
-        XCTAssertTrue(app.staticTexts["COUPE 2/3"].waitForExistence(timeout: 45))
+        tapReady(nextRound, in: app)
+        var bedroom: TimeInterval = 45
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        probe.waitForRoom(1, budget: &bedroom)
+        #endif
+        XCTAssertTrue(app.staticTexts["COUPE 2/3"].firstMatch.waitForExistence(timeout: bedroom))
         XCTAssertTrue(app.staticTexts["DODO RODÉO"].exists)
         XCTAssertTrue(app.staticTexts["Enfin… presque."].waitForNonExistence(timeout: 15))
         // A single accessibility snapshot avoids querying the live scene once per button.
@@ -264,13 +361,29 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
+    #if TM_CAMERA_GROUPS
+    func testCockpitSwitchPauseAndNavigationAtHome() throws {
+        try checkCameras(on: 0..<3)
+    }
+
+    func testCockpitSwitchPauseAndNavigationOutdoors() throws {
+        try checkCameras(on: 3..<6)
+    }
+    #else
     func testCockpitSwitchPauseAndNavigationOnAllSixTracks() throws {
+        try checkCameras(on: 0..<6)
+    }
+    #endif
+
+    private func checkCameras(on indices: Range<Int>) throws {
         continueAfterFailure = false
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
         let circuits = ["", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden"]
-        for (index, trackArgument) in circuits.enumerated() {
+        // Keep the original track button indices in both groups.
+        for index in indices {
+            let trackArgument = circuits[index]
             let app = XCUIApplication()
             // Register the menu's accessibility tree before building the
             // RealityKit room, as in a normal start from track selection.
@@ -279,10 +392,7 @@ final class TurboMietteUITests: XCTestCase {
             let track = trackArgument.isEmpty ? "cuisine" : trackArgument
             print("TM_COCKPIT track=\(track) step=launch")
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
-            // Listen before launching, even if the first HUD tick precedes launch() returning.
-            let probe = UUID().uuidString
-            app.launchEnvironment["TM_CAMERA_PROBE"] = probe
-            let ready = XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
+            let ready = firstSceneUpdate(in: app)
             #endif
             app.launch()
             XCTAssertTrue(app.buttons["track-\(index)"].wait(for: \.isSelected, toEqual: true, timeout: 5), track)
@@ -314,18 +424,31 @@ final class TurboMietteUITests: XCTestCase {
             tap("pauseButton", in: app)
             let guide = app.descendants(matching: .any)["pauseGuide-0"].firstMatch
             XCTAssertTrue(guide.waitForExistence(timeout: 5), track)
+            print("TM_COCKPIT track=\(track) step=paused")
             let direction = guide.label
             XCTAssertNotNil(direction.range(of: "portes validées, [0-3] sur 3", options: .regularExpression), track)
             tap("pauseCameraButton", in: app)
             XCTAssertEqual(guide.label, direction, "The driver’s direction changed with the camera on " + track)
             XCTAssertEqual(app.buttons["pauseCameraButton"].label, "Caméra : vue aérienne · changer", track)
+            print("TM_COCKPIT track=\(track) step=switched")
             tap("resumeButton", in: app)
             XCTAssertTrue(camera.waitForExistence(timeout: 5), "Camera missing after resume")
             XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             XCTAssertFalse(map.exists, track)
-            tap("cameraModeButton", in: app)
+            print("TM_COCKPIT track=\(track) step=overview")
+            // The live HUD can replace its accessibility nodes while XCTest
+            // handles interruptions. Bind this single tap to the app using
+            // the current centre of the unique, hittable control.
+            let target = app.buttons["cameraModeButton"]
+            XCTAssertTrue(target.isHittable, track)
+            let bounds = app.frame, button = target.frame
+            XCTAssertTrue(bounds.contains(button) && button.width >= 44 && button.height >= 44, track)
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: button.midX - bounds.minX, dy: button.midY - bounds.minY)).tap()
+            print("TM_COCKPIT track=\(track) step=tapped")
             XCTAssertEqual(camera.value as? String, "Vue pilote", track)
             XCTAssertTrue(map.exists, track)
+            print("TM_COCKPIT track=\(track) step=verified")
             app.terminate()
             print("TM_COCKPIT track=\(track) step=complete")
         }
@@ -775,10 +898,13 @@ final class TurboMietteUITests: XCTestCase {
             format: "label BEGINSWITH %@ AND label CONTAINS %@", "Lola Pop, ", ", arrivé en ")).firstMatch
         XCTAssertTrue(firstArrival.waitForExistence(timeout: 180))
         let lolaTime = firstArrival.label.components(separatedBy: "arrivé en ").last!
-        let bobHUD = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label BEGINSWITH %@ AND label CONTAINS %@", "Bob Myrtille, ", " points")).firstMatch
-        XCTAssertTrue(bobHUD.exists)
-        if !bobHUD.label.contains("arrivé en ") {
+        // If XCTest resumes after deceleration, the result row has replaced
+        // the racing card. An unfinished driver must still have a live card.
+        let bob = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR (identifier BEGINSWITH %@ AND label CONTAINS %@))",
+            "Bob Myrtille, ", " points", "result-row-", ", arrivé en ")).firstMatch
+        XCTAssertTrue(bob.exists)
+        if !bob.label.contains("arrivé en ") {
             XCTAssertFalse(app.buttons["nextRoundButton"].exists, "A local driver is still racing.")
             assertRaceCanvasIsVisible(in: capture("12-Chambre-attente-de-J2", app: app))
         }
@@ -837,11 +963,20 @@ final class TurboMietteUITests: XCTestCase {
         app.terminate()
     }
 
-    private func launchGame() -> XCUIApplication {
+    #if DEBUG && os(iOS) && targetEnvironment(simulator)
+    // Subscribe before launch, even if the first HUD update precedes the tap returning.
+    private func firstSceneUpdate(in app: XCUIApplication) -> XCTDarwinNotificationExpectation {
+        let probe = UUID().uuidString
+        app.launchEnvironment["TM_CAMERA_PROBE"] = probe
+        return XCTDarwinNotificationExpectation(notificationName: "fr.pieper.turbomiette.camera.\(probe)")
+    }
+    #endif
+
+    @discardableResult
+    private func launchGame(_ app: XCUIApplication = XCUIApplication()) -> XCUIApplication {
         #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
-        let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-soundEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons["playButton"].waitForExistence(timeout: 20))
@@ -913,6 +1048,38 @@ final class TurboMietteUITests: XCTestCase {
     }
 
     #if os(iOS) && targetEnvironment(simulator)
+    private func readThumbnail<T>(_ screenshot: XCUIScreenshot, maxSize: Int,
+                                  read: (UnsafeRawBufferPointer, Int, Int) throws -> T) throws -> T {
+        let image = try uprightThumbnail(screenshot, maxSize: maxSize)
+        let width = image.width, height = image.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        return try rgba.withUnsafeMutableBytes { pixels in
+            let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return try read(UnsafeRawBufferPointer(pixels), width, height)
+        }
+    }
+
+    // The result fade lasts up to 0.55 s. Only resample a missing panel
+    // and never restart the deadline while waiting for the compositor.
+    private func captureSeasonPodium(_ name: String, deadline: TimeInterval) throws {
+        for sample in 1...3 {
+            let frame = XCUIScreen.main.screenshot()
+            if try readThumbnail(frame, maxSize: 328, read: CupPodium.visible) {
+                attach(frame, named: name)
+                return
+            }
+            guard sample < 3 && ProcessInfo.processInfo.systemUptime + 0.35 < deadline else {
+                attach(frame, named: "Incomplete-" + name)
+                XCTFail("Missing visible cup panel or primary action in " + name)
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.35)
+        }
+    }
+
     private func assertCockpitInstruments(in first: XCUIScreenshot, track: String) throws {
         // This journey starts with Lola. Other display layouts have different projections.
         let raw = try XCTUnwrap(first.image.cgImage)
@@ -932,15 +1099,8 @@ final class TurboMietteUITests: XCTestCase {
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            let image = try uprightThumbnail(screenshot, maxSize: 656)
-            let width = image.width, height = image.height
-            var rgba = [UInt8](repeating: 0, count: width * height * 4)
-            let reading = try rgba.withUnsafeMutableBytes { pixels in
-                let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: width, height: height,
-                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                return try XCTUnwrap(CockpitReadability(rgba: UnsafeRawBufferPointer(pixels), width: width, height: height))
+            let reading = try readThumbnail(screenshot, maxSize: 656) { pixels, width, height in
+                try XCTUnwrap(CockpitReadability(rgba: pixels, width: width, height: height))
             }
             print("TM_INSTRUMENTS track=\(track) sample=\(sample) dial=\(reading.dial) rim=\(reading.rim) bonnet=\(reading.bonnet)")
             if reading.complete {
@@ -961,7 +1121,9 @@ final class TurboMietteUITests: XCTestCase {
         add(attachment)
         let image = try uprightThumbnail(screenshot, maxSize: 200)
         // The colored fill is saturated. The empty track, percentage and 20% marker are neutral.
-        let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 3 / 4, width: image.width, height: 1)))
+        // The bar is 4–11 points from the bottom. At 80% of the
+        // thumbnail height we sample inside it with one or two text rows.
+        let row = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: image.height * 4 / 5, width: image.width, height: 1)))
         let width = 100
         var rgba = [UInt8](repeating: 0, count: width * 4)
         return try rgba.withUnsafeMutableBytes { pixels in
@@ -995,8 +1157,17 @@ final class TurboMietteUITests: XCTestCase {
     private func tap(_ identifier: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[identifier]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button: \(identifier)", file: file, line: line)
-        if !button.isHittable, app.scrollViews.firstMatch.exists { app.scrollViews.firstMatch.swipeUp() }
-        XCTAssertTrue(button.isHittable, "Button is not reachable: \(identifier)", file: file, line: line)
+        tapReady(button, in: app, file: file, line: line)
+    }
+
+    // The caller has already waited for firstMatch. Resolve the unique button
+    // for the tap, without polling the accessibility tree a second time.
+    private func tapReady(_ button: XCUIElement, in app: XCUIApplication,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        if !button.isHittable {
+            if app.scrollViews.firstMatch.exists { app.scrollViews.firstMatch.swipeUp() }
+            XCTAssertTrue(button.isHittable, "Button is not reachable: \(button.identifier)", file: file, line: line)
+        }
         button.tap()
     }
 
@@ -1066,11 +1237,15 @@ final class TurboMietteUITests: XCTestCase {
         #else
         let screenshot = app.screenshot()
         #endif
+        attach(screenshot, named: name)
+        return screenshot
+    }
+
+    private func attach(_ screenshot: XCUIScreenshot, named name: String) {
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-        return screenshot
     }
 
     private func assertRaceCanvasFillsDisplay(in screenshot: XCUIScreenshot, file: StaticString = #filePath, line: UInt = #line) {

@@ -42,6 +42,7 @@ final class GameSession: ObservableObject {
     private(set) var preferences = ArcadePreferences()
     private var systemReduceMotion = false
     var comfortable: Bool { preferences.comfort || systemReduceMotion }
+    var resultFadeDuration: Double { comfortable ? 0 : 0.55 }
     private var brakeInputs: [Bool] = [false, false]
 
     private func drivingNow(_ racer: RacerState) -> Bool {
@@ -166,6 +167,9 @@ final class GameSession: ObservableObject {
 
     func stop() {
         isStopped = true
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        releaseCupStart()
+        #endif
         subscription?.cancel()
         subscription = nil
         controllers.stopFeedback()
@@ -295,11 +299,60 @@ final class GameSession: ObservableObject {
     #if DEBUG && os(iOS) && targetEnvironment(simulator)
     // Opt in per process. No process identifiers or payloads cross the simulator.
     private static var cameraProbe = ProcessInfo.processInfo.environment["TM_CAMERA_PROBE"].flatMap { UUID(uuidString: $0) }
-    private static let cupProbe = ProcessInfo.processInfo.environment["TM_PROMENADE_PROBE"].flatMap { UUID(uuidString: $0) }
+    private var firstFrameRound = 0
+    private static let cupProbe = ProcessInfo.processInfo.environment["TM_CUP_PROBE"].flatMap { UUID(uuidString: $0) }
+    private var displayedRound = 0
+    private static weak var openingCup: GameSession?
+    private static let cupObserver = NSObject()
+    private var cupStartTopic: String?
+
+    // launch() and the tap that loads the next room can both outlive a
+    // short demo. Hold only rounds whose podium XCTest will wait for.
+    // Subscribe before signalling the frame to avoid a lost reply.
+    private func holdCupStart(_ topic: String) {
+        Self.openingCup = self
+        cupStartTopic = topic
+        let observer = Unmanaged.passUnretained(Self.cupObserver).toOpaque()
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, {
+            _, _, name, _, _ in
+            guard let name else { return }
+            let topic = name.rawValue as String
+            DispatchQueue.main.async {
+                guard let session = GameSession.openingCup, session.cupStartTopic == topic else { return }
+                session.releaseCupStart()
+            }
+        }, topic as CFString, nil, .deliverImmediately)
+    }
+
+    private func releaseCupStart() {
+        guard let topic = cupStartTopic else { return }
+        cupStartTopic = nil
+        Self.openingCup = nil
+        let observer = Unmanaged.passUnretained(Self.cupObserver).toOpaque()
+        CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer,
+                                           CFNotificationName(rawValue: topic as CFString), nil)
+    }
+
+    // The engine finishes before the scene and SwiftUI have updated. Observe
+    // the actual panel's lifetime, including its optional fade, before XCUI
+    // takes a snapshot. Leaving the panel cancels this task.
+    func observeCupPanel(round: Int) async {
+        guard let probe = Self.cupProbe, demo, engine.mode.isCircuitCup else { return }
+        try? await Task.sleep(for: .seconds(resultFadeDuration))
+        guard !Task.isCancelled, !isStopped, !paused, showingResults,
+              recordedRound == round, engine.roundNumber == round, displayedRound != round else { return }
+        displayedRound = round
+        let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(round).panel"
+        let name = CFNotificationName(rawValue: topic as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+    }
     #endif
 
     func tick(dt rawDT: Double) {
         guard !isStopped else { return }
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        guard cupStartTopic == nil else { return }
+        #endif
         let dt = rawDT.isFinite ? min(0.25, max(0, rawDT)) : 0
         guard sceneActive else { return }
         controllers.poll(racing: !paused && !showingResults, allowJoin: !showingSettings && !showingResults)
@@ -355,8 +408,8 @@ final class GameSession: ObservableObject {
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             // Wake the simulator test once per completed round. It must
             // still find the visible podium and operate the real controls.
-            if demo, engine.mode == .promenadeCup, let probe = Self.cupProbe {
-                let topic = "fr.pieper.turbomiette.promenade.\(probe.uuidString).\(recordedRound)"
+            if let probe = Self.cupProbe, demo, engine.mode.isCircuitCup {
+                let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(recordedRound)"
                 let name = CFNotificationName(rawValue: topic as CFString)
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
             }
@@ -430,6 +483,17 @@ final class GameSession: ObservableObject {
             hudElapsed = 0
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             // Real SceneEvents.Update, after the world and HUD have both advanced.
+            if let probe = Self.cupProbe, demo, engine.mode.isCircuitCup,
+               firstFrameRound != engine.roundNumber {
+                firstFrameRound = engine.roundNumber
+                let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(firstFrameRound).frame"
+                let heldRounds = Int(ProcessInfo.processInfo.environment["TM_CUP_HOLD"] ?? "") ?? 0
+                if firstFrameRound <= heldRounds {
+                    holdCupStart(topic + ".drive")
+                }
+                let name = CFNotificationName(rawValue: topic as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            }
             if let probe = Self.cameraProbe {
                 Self.cameraProbe = nil
                 let name = CFNotificationName(rawValue: "fr.pieper.turbomiette.camera.\(probe.uuidString)" as CFString)
@@ -495,6 +559,7 @@ struct RaceScreen: View {
             let start = startSignal
             let compact = geometry.size.height < 550
             let covered = session.paused || session.showingSettings
+            let raceObscured = covered || session.showingResults
             ZStack {
                 // Measure after expanding the canvas. Measuring the outer safe
                 // area first left black strips below and beside the 3D surface.
@@ -520,15 +585,19 @@ struct RaceScreen: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityLabel(L("Circuit \(session.engine.track.name) en trois dimensions"))
-                .accessibilityHidden(covered)
+                .accessibilityHidden(raceObscured)
                 VStack(spacing: 0) {
-                    #if os(tvOS)
-                    if !session.paused && !session.showingResults { tvHUD }
-                    #else
-                    hud(compact: compact)
-                    #endif
+                    // Keep the finish times through deceleration. Once results take
+                    // over, remove the individual racer elements from the hierarchy.
+                    if !session.showingResults {
+                        #if os(tvOS)
+                        if !session.paused { tvHUD }
+                        #else
+                        hud(compact: compact)
+                        #endif
+                    }
                     Spacer()
-                    if !session.message.isEmpty && (session.lesson == nil || !compact) {
+                    if !session.showingResults && !session.message.isEmpty && (session.lesson == nil || !compact) {
                         Text(L(session.message)).font(.system(.headline, design: .rounded).weight(.black))
                             .padding(12).background(Palette.yellow, in: Capsule()).padding(.bottom, 12)
                     }
@@ -553,8 +622,8 @@ struct RaceScreen: View {
                 }.padding(.horizontal, compact ? 16 : 26).padding(.top, compact ? 9 : 18).padding(.bottom, compact ? 12 : 24)
                 // Preserve the view under the dimmer without exposing its controls
                 // to touch or VoiceOver while the pause menu has focus.
-                .allowsHitTesting(!covered)
-                .accessibilityHidden(covered)
+                .allowsHitTesting(!raceObscured)
+                .accessibilityHidden(raceObscured)
                 if let start, !covered {
                     if start.lights > 0 {
                         countdownCard(start, compact: compact)
@@ -596,9 +665,14 @@ struct RaceScreen: View {
                     if !session.paused && (session.engine.phase == .roundOver || session.engine.phase == .finished) {
                         resultPanel(compact: geometry.size.height < 650, availableHeight: geometry.size.height)
                             .transition(.opacity)
+                            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+                            .task(id: session.engine.roundNumber) { [round = session.engine.roundNumber] in
+                                await session.observeCupPanel(round: round)
+                            }
+                            #endif
                     }
                 }
-                .animation(.easeOut(duration: session.comfortable ? 0 : 0.55), value: session.engine.phase)
+                .animation(.easeOut(duration: session.resultFadeDuration), value: session.engine.phase)
                 #if os(tvOS)
                 if !session.showingSettings && !session.showingResults && (!session.paused || session.waitingForPlayer != nil) {
                     ControllerCapture { session.setPaused(true) }
@@ -1228,11 +1302,22 @@ struct RaceScreen: View {
         let gauge = gaugeText(for: racer, player: player, percent: percent, state: state)
         let tint = state == .active ? Palette.cyan : state == .ready ? Palette.mint : Palette.yellow
         return VStack(spacing: 3) {
-            HStack(spacing: 2) {
-                Text(gauge.status).lineLimit(1).minimumScaleFactor(0.65)
-                Spacer(minLength: 0)
-                Text("\(percent)%").monospacedDigit()
-            }.font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            // Keep both labels at full size when the charge leaves too
+            // little room for the status. The bar stays above the controls.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 2) {
+                    Text(gauge.status).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(verbatim: "\(percent)%").monospacedDigit().fixedSize()
+                }
+                VStack(spacing: 0) {
+                    Text(gauge.status).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(verbatim: "\(percent)%").monospacedDigit()
+                }
+            }
+            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.21))

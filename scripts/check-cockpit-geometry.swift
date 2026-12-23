@@ -135,7 +135,34 @@ enum CheckInstruments {
         }
     }
 
+    private static func verifyPodiumCapture() {
+        let w = 328, h = 151
+        var frame = [UInt8](repeating: 245, count: w * h * 4)
+        func paint(_ rows: Range<Int>, _ rgb: [UInt8]) {
+            for y in rows {
+                for x in 0..<w {
+                    let p = 4 * (y * w + x)
+                    frame[p] = rgb[0]
+                    frame[p + 1] = rgb[1]
+                    frame[p + 2] = rgb[2]
+                }
+            }
+        }
+        func visible() -> Bool {
+            frame.withUnsafeBytes { CupPodium.visible(rgba: $0, width: w, height: h) }
+        }
+        paint(96..<108, [255, 228, 59])
+        precondition(!visible(), "A yellow finish marker alone is not a podium")
+        paint(10..<140, [9, 20, 67])
+        precondition(!visible(), "The blue panel alone has no action")
+        paint(96..<108, [255, 228, 59])
+        precondition(visible(), "The composed podium must pass")
+        frame.removeLast()
+        precondition(!visible(), "A truncated frame must fail")
+    }
+
     static func main() {
+        verifyPodiumCapture()
         for outdoor in [false, true] {
             let frame = CockpitGateFrame(outdoor: outdoor)
             let crown: Float = outdoor ? 1.6955 : 0.8455

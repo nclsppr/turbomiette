@@ -413,10 +413,6 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
     let baseHeight = aspect < 1.1 ? 1150.0 : 840.0
     let secondID = e.racers.first(where: { $0.playerIndex == 1 })?.id
     e.viewportSize = RaceCameraFraming.viewport(height: max(Session.sharedHeight, baseHeight), aspectRatio: aspect)
-    // High refresh rates can draw a physics pose more than once. Advance the
-    // cockpit filters only with the car, including after the race clock stops.
-    var drivingTime: Double { e.roundTime + (e.phase == .finishing ? e.phaseTime : 0) }
-    let previousDrivingTime = drivingTime
     if demo != 0 { e.updateDemo(dt: dt) }
     else {
         e.update(dt: dt, input: RaceInput(steering: steering, brake: brake != 0, boost: boost != 0),
@@ -440,8 +436,7 @@ func step(_ dt: Double, _ steering: Double, _ brake: Int32, _ boost: Int32,
         viewportHeight = RaceCameraFraming.advance(current: Session.sharedHeight, target: required, dt: dt, reduceMotion: reduceMotion != 0)
         Session.sharedHeight = viewportHeight
     }
-    let cockpitStep = e.phase == .racing || e.phase == .finishing ? drivingTime - previousDrivingTime : dt
-    let pose = Session.cockpit.update(racer: p, track: e.track, dt: cockpitStep,
+    let pose = Session.cockpit.update(racer: p, engine: e, dt: dt,
                                       reduceMotion: reduceMotion != 0, recoveryCount: e.recoveryCount(for: playerID))
     let phases = Session.phases
     let out = Session.frame
