@@ -134,21 +134,31 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if(racer)kits.update(owner,p,racer,duel ? driver(config.secondDriver) : null);
     panel.replaceChildren();
     if (mode==='grandPrix' && chapter) {
+      let stars;
       for (const button of byId('tracks').children) {
         const id=button.dataset.course;
         const item=chapters.find(c=>c.trackID===id);
         if (item) showChapterScore(button,chapterScore(item,p.medals),catalog.artworkDescriptions[id]);
+        if (item===chapter) stars=previewStars(button);
       }
+      const group=tag('section');
+      group.id='garage-grand-prix';
+      group.tabIndex=0;
+      const title=tag('strong',chapter.title);
+      title.id='garage-chapter';
+      group.setAttribute('aria-labelledby',title.id);
       const row=tag('div',null,'gp-chapter');
       const rival=driver(chapter.rivalID);
       const thumb=tag('img');
       thumb.src='./art/'+chapter.rivalID+'.webp'; thumb.alt=rival?.name??'';
       const info=tag('div');
-      info.append(tag('small','Chapitre '+(chapters.indexOf(chapter)+1)+' / 6 · '+(rival?.name??'')),tag('strong',chapter.title));
+      info.append(tag('small','Chapitre '+(chapters.indexOf(chapter)+1)+' / 6 · '+(rival?.name??'')),title);
       row.append(thumb,info);
-      panel.append(row,text(chapter.brief),objectives(chapter,p.medals));
+      if (stars) row.append(stars);
+      group.append(row,text(chapter.brief),objectives(chapter,p.medals));
+      panel.append(group);
       if (!isDemo && owner!==2 && chapter.rivalID===config.driver && !p.rivals.includes(config.driver)) {
-        panel.append(text('Choisis un autre pilote pour gagner cet autocollant.'));
+        group.append(text('Choisis un autre pilote pour gagner cet autocollant.'));
       }
     }
     if (mode==='season' || mode==='special') {
