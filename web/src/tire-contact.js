@@ -46,12 +46,44 @@ export function rugContactLift(x,north) {
 
 // The two 1.30 m rainbow ramps in UnicornBedroomLayout, in scene units.
 // Each falls four units over 10.4. Only the 1.44-wide deck supports chips.
-export function bedroomRampHeight(x,north,y) {
+export function bedroomRampHeight(x,north,y=Infinity) {
   let deck=0;
   if(x>=8.8 && x<=19.2 && Math.abs(north-15.2)<=.72)deck=(19.2-x)/2.6;
   else if(north>=2.8 && north<=13.2 && Math.abs(x-3.2)<=.72)deck=(north-2.8)/2.6;
   // Chips below the 0.20-high side fascia stay under the ramp.
   return deck-y>.20 ? 0 : deck;
+}
+
+// The outermost spark stays within .85 of the axle. Only at a foot
+// can the frozen chassis plane run into the other side of the joint.
+export function nearBedroomJoint(racer) {
+  const x=racer.x/100, north=racer.y/100;
+  return ((Math.abs(19.2-x)<=.85 && Math.abs(north-15.2)<=.72) ||
+          (Math.abs(north-2.8)<=.85 && Math.abs(x-3.2)<=.72)) &&
+    racer.height+.01>=bedroomRampHeight(x,north);
+}
+
+const tip=new Vector3();
+// The six vertices are the ends of the three packed axes. Test the
+// finite ramp under each one, including tips that leave the side edge.
+export function clearBedroomJoint(a,j,frame) {
+  let lift=0;
+  for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
+    tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
+    if(frame)tip.applyMatrix4(frame);
+    lift=Math.max(lift,bedroomRampHeight(tip.x,-tip.z)+.001-tip.y);
+  }
+  if(lift===0)return;
+  if(!frame) {
+    a[j+10]+=lift;
+    return;
+  }
+  // Sparks are local to the launch frame. Its rotation is orthonormal,
+  // so its Y row maps a vertical correction back to local coordinates.
+  const m=frame.elements;
+  a[j+9]+=m[1]*lift;
+  a[j+10]+=m[5]*lift;
+  a[j+11]+=m[9]*lift;
 }
 
 // OutdoorTracks.hump in scene units. Only a tire on the wooden patch

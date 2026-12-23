@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
+import { bedroomRampHeight, nearBedroomJoint, clearBedroomJoint, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -165,7 +165,7 @@ function humanMarker(scene,i,duel) {
   return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
     const hideSparks=driverView || reduced;
-    if(!state.paused || hideSparks)sparks(p,dt,!!(bits & 16),hideSparks);
+    if(!state.paused || hideSparks)sparks(p,dt,!!(bits & 16),hideSparks,state.track);
     ring.visible = state.camera.height>2 && !driverView && !p.falling && !p.eliminated &&
       !p.rescueMark && !p.finished && (duel || !(p.recovery>0));
     ring.position.set(p.x/100,p.height+.025,-p.y/100);
@@ -540,6 +540,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
         g.age=0;g.life=.22;g.power=true;
         // The nozzle and thrust follow the smoothed chassis pose across
         // crests. Build the axes just once, before the car moves on.
+        g.joint=state.track==='unicorn-bedroom' && nearBedroomJoint(p);
         g.launch.makeRotationFromQuaternion(rotation);
         origin.set(-.32,.09,side*.08).applyQuaternion(rotation);
         g.x=p.x/100+origin.x; g.y=chassisHeight+origin.y; g.z=-p.y/100+origin.z;
@@ -584,6 +585,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
         writePose(matrices,count,position,g.launch,scale);
+        if(g.joint)clearBedroomJoint(matrices.array,count*matrices.stride);
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {

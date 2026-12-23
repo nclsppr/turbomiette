@@ -863,6 +863,60 @@ for (const [track,probes,inks,stage] of [
     const offset=d/Math.hypot(.37,.55);
     return [6.36-.37*offset,14.12+.55*offset];
   }) : probes;
+  if(ramps.length) {
+    // Fire just once. Inspect the packed octahedra while the driver moves
+    // away. The launch plane must stay with the original pose.
+    const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
+    const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
+    for(const [index,strips] of ramps.entries()) for(const light of [false,true]) for(const hz of [60,120]) {
+      const world=new Scene();
+      // Isolate a single power pulse without rolling grains. The centre
+      // is .13 past each joint, just beyond both .12 chassis probes.
+      const driver={...p,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0,
+        ...(index===0 ? {x:1933,y:1520,heading:0,height:0,pitch:0}
+                     : {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)})};
+      const rival={...driver,id:'opponent',playerIndex:null,events:0};
+      const race={...state,track,racers:[driver,rival]}, step=raceEffects(world,race,light);
+      const jets=world.getObjectByName('Tire debris'), sparks=world.getObjectByName('Drift sparks');
+      const launch=new Matrix4().makeRotationFromEuler(new Euler(0,driver.heading,driver.pitch,'YZX'));
+      launch.setPosition(driver.x/100,driver.height,-driver.y/100);
+      const nozzle=new Vector3();
+      let closeJets=0, closeSparks=0;
+      for(let n=1;n<.30*hz;n++) {
+        step(race,{},1/hz,640,false,false,light);
+        driver.x=rival.x=1200;
+        driver.y=rival.y=800;
+        driver.boosting=rival.boosting=false;
+        driver.events=0;
+        assert.equal(jets.count,n<.22*hz ? 2 : 0);
+        assert(sparks.visible && sparks.count===8);
+        nozzle.set(-.32-.67*n/hz,.09,-.08).applyMatrix4(launch);
+        for(const mesh of [jets,sparks]) for(let slot=0;slot<mesh.count;slot++) {
+          debrisPose(mesh,slot,model);
+          if(mesh===sparks) {
+            origin.setFromMatrixPosition(model);
+            assert(origin.distanceTo(sparks.boundingSphere.center)+model.getMaxScaleOnAxis()<sparks.boundingSphere.radius);
+            model.premultiply(sparks.matrix);
+          }
+          origin.setFromMatrixPosition(model);
+          if(mesh===jets)assert(Math.hypot(origin.x-nozzle.x,origin.z-nozzle.z)<2e-6);
+          let gap=Infinity;
+          for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
+            tip.setFromMatrixColumn(model,axis).multiplyScalar(sign).add(origin);
+            probe.ray.origin.set(tip.x,1,tip.z);
+            const [hit]=probe.intersectObjects(strips,false);
+            gap=Math.min(gap,tip.y-Math.max(0,hit?.point.y??0));
+          }
+          assert(gap>=0,mesh.name+' below joint '+index+' at '+hz+' Hz, frame '+n+' slot '+slot);
+          if(gap<.003) {
+            if(mesh===jets)closeJets++;
+            else closeSparks++;
+          }
+        }
+      }
+      assert(closeJets>0 && closeSparks>0,'the trails skim the floor instead of floating over the joint');
+    }
+  }
   // In a duel the trailing car can hit the joint at a different angle.
   // Probe both axles as the centre moves on and off each ramp, including
   // the reverse approaches of the special courses. Those are solo only.
