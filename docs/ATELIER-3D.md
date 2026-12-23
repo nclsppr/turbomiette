@@ -2450,6 +2450,12 @@ La fiche du chapitre reprend les étoiles du circuit sélectionné à côté du 
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie la lecture dans les deux sens à 320 × 320, texte à 200 %, en français et en anglais. Il vérifie aussi que ce point de navigation disparaît en revenant à la Coupe des flocons.
 
+## Turbo et étincelles au bord de la tartine Web
+
+En sortant de la tartine, le bolide retrouve la table avant que les dernières projections aient franchi la croûte. La gerbe et les jets conservent désormais ce relief à leur point de départ. Les six pointes de chaque éclat suivent le contour tourné de la tranche, le beurre et la flèche posée sur le pain. Sous la partie de la flèche qui dépasse, un jet au ras de la table conserve sa hauteur. Le calcul réutilise la grille des marquages et les lots de particules existants.
+
+Le [test de contact](../web/scripts/test-contact.mjs) simule une impulsion sur chacun des quatre côtés de la tartine, à 60 et 120 Hz, en qualité normale et légère. Il confronte les pointes au modèle GLB jusqu’à extinction, puis vérifie séparément le passage sous la flèche. La physique des roues et du saut reste inchangée.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

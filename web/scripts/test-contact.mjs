@@ -689,6 +689,47 @@ function checkToast(model,ink) {
   const launch={...state,track:'breakfast',racers:[low]}, probe=new Scene();
   raceEffects(probe,launch,false,null,null,ink)(launch,{},1e-7,640,false,false,false);
   assert(originAt(probe.getObjectByName('Tire debris'),0).distanceTo(point.setY(.026))<1e-5);
+  // At the same overhang a jet aimed towards the crust should still
+  // travel under the arrow. Its leading tip is just outside the bread.
+  const flat={...low,x:1636,y:215,height:0,chassisLift:0,speed:0,heading:Math.PI,boosting:true};
+  const bare=new Scene(), table={...launch,racers:[flat]};
+  raceEffects(bare,table,false,null,null,ink)(table,{},1e-7,640,false,false,false);
+  const jet=debrisPose(bare.getObjectByName('Tire debris'),0,new Matrix4());
+  assert(point.set(-1,0,0).applyMatrix4(jet).distanceTo(new Vector3(16.86,.09,-2.07))<1e-5);
+  assert(below()>.14);
+  // Fire one pulse back across each edge with the chassis already on
+  // the table. Keep its launch transform after the car has moved away.
+  const pose=new Matrix4(), centre=new Vector3();
+  const breadRay=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.079);
+  for(const hz of [60,120]) for(const light of [false,true]) for(let side=0;side<4;side++) {
+    const heading=1.07+side*Math.PI/2, d=(side%2 ? .40 : .48)+.32;
+    const car={...low,x:(17.2+d*Math.cos(heading))*100,y:(2.48+d*Math.sin(heading))*100,
+      heading,boosting:true,events:16,speed:0,height:0,chassisLift:0};
+    const world=new Scene(), race={...launch,racers:[car]}, step=raceEffects(world,race,light,null,null,ink);
+    const jets=world.getObjectByName('Tire debris'), sparks=world.getObjectByName('Drift sparks');
+    let jetHits=0, sparkHits=0;
+    for(let n=1;n<.30*hz;n++) {
+      step(race,{},1/hz,640,false,false,light);
+      car.boosting=false; car.events=0; car.x=1200; car.y=800;
+      assert.equal(jets.count,n<.22*hz ? 1 : 0);
+      assert(sparks.visible && sparks.count===8);
+      for(const mesh of [jets,sparks]) for(let slot=0;slot<mesh.count;slot++) {
+        debrisPose(mesh,slot,pose);
+        if(mesh===sparks)pose.premultiply(sparks.matrix);
+        centre.setFromMatrixPosition(pose);
+        for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
+          point.setFromMatrixColumn(pose,axis).multiplyScalar(sign).add(centre);
+          // The overhanging part of the arrow has no bread below it.
+          breadRay.ray.origin.set(point.x,.139,point.z);
+          if(!breadRay.intersectObjects(meshes,false).length)continue;
+          const top=below();
+          if(mesh===jets)jetHits++; else sparkHits++;
+          assert(point.y>top,mesh.name+' through toast '+side+' at '+hz+' Hz frame '+n+' ('+point.y+' / '+top+')');
+        }
+      }
+    }
+    assert(jetHits && sparkHits,'missing pulse across toast edge '+side);
+  }
   for (const hz of [60,120]) for (const [brakeAt,light] of [[1500,false],[1500,true],[1600,false]]) {
     engine.start({track:'breakfast',driver:'lola',seed:42});
     const world=new Scene(), update=raceEffects(world,engine.step(0),light,null,null,ink);

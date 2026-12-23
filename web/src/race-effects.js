@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, nearBedroomJoint, clearRampJoint, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -267,7 +267,6 @@ function jamHeight(x,north) {
 }
 
 const launchHeight=.026;
-const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
 
 // Only check the raised surfaces near the launch and landing points.
 function crumbHeight(x,north,initial,inkAt) {
@@ -275,9 +274,7 @@ function crumbHeight(x,north,initial,inkAt) {
     // Match the rotated 12 × 10 cm slice in KitchenTrack. A crumb can
     // return to the crust even after the tire has left it. The arrow
     // overhangs that edge, so keep the raised ink for crumbs from above.
-    const dx=x-17.2, dz=2.48-north;
-    const onBread=Math.abs(dx*toastCos-dz*toastSin)<.48 && Math.abs(dx*toastSin+dz*toastCos)<.40;
-    if (onBread || initial>=toastHeight) {
+    if (onToast(x,north) || initial>=toastHeight) {
       return Math.max(toastHeight,(inkAt?.(x,north,toastHeight) ?? 0)-launchHeight);
     }
     return 0;
@@ -540,7 +537,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
         g.age=0;g.life=.22;g.power=true;
         // The nozzle and thrust follow the smoothed chassis pose across
         // crests. Build the axes just once, before the car moves on.
-        g.joint=state.track==='unicorn-bedroom' && nearBedroomJoint(p);
+        g.jetFloor=jetFloor(state.track,p);
         g.launch.makeRotationFromQuaternion(rotation);
         origin.set(-.32,.09,side*.08).applyQuaternion(rotation);
         g.x=p.x/100+origin.x; g.y=chassisHeight+origin.y; g.z=-p.y/100+origin.z;
@@ -585,7 +582,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
         writePose(matrices,count,position,g.launch,scale);
-        if(g.joint)clearRampJoint(matrices.array,count*matrices.stride,bedroomRampHeight);
+        if(g.jetFloor)clearParticleTips(matrices.array,count*matrices.stride,g.jetFloor,null,inkAt);
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {
