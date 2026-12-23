@@ -2442,6 +2442,14 @@ Au pied d’une pente, les roues peuvent déjà rouler à plat alors que les ét
 
 Le [test des contacts](../web/scripts/test-contact.mjs) lance une impulsion aux deux extrémités des reliefs, en qualité légère et normale, à 60, 120 et 144 Hz. Il confronte aussi les pointes aux marquages des modèles GLB sur des positions de duel et de spéciale, à la naissance de la gerbe et juste avant son extinction. Seul le rendu Web change, sans modifier la trajectoire ni les portes.
 
+## Lire les objectifs du Grand Prix dans le garage Web
+
+La fiche du chapitre reprend les étoiles du circuit sélectionné à côté du portrait du rival. En gros caractères, elles passent sous le titre. Le [test du Grand Prix](../web/scripts/qualify-grand-prix.mjs) compare les étoiles aux objectifs gagnés du profil actif, y compris après un changement de langue, un aperçu du circuit voisin et un passage en invité.
+
+À la manette, une pression vers le bas depuis « Son » donne le focus à la fiche du chapitre. Un contour bleu entoure la présentation du rival, les trois objectifs et, le cas échéant, la consigne pour gagner son autocollant. Les pressions suivantes avancent d’un demi-écran au maximum avant d’atteindre « Réglages ». Le chemin inverse permet de relire le chapitre. La touche Tab donne accès à la même région, nommée d’après le titre du chapitre.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie la lecture dans les deux sens à 320 × 320, texte à 200 %, en français et en anglais. Il vérifie aussi que ce point de navigation disparaît en revenant à la Coupe des flocons.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

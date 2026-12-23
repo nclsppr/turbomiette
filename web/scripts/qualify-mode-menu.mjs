@@ -50,6 +50,42 @@ async function checkGarageDrivers(page,lang) {
   await page.locator('#drivers [data-id="'+current+'"]').tap();
 }
 
+async function checkGarageGoals(page) {
+  await chooseMode(page,'grandPrix');
+  await page.setViewportSize({width:320,height:320});
+  const large=await page.addStyleTag({content:'html{font-size:32px}'});
+  const press=await garagePad(page);
+  const sound=page.locator('#sound'), goals=page.locator('#garage-grand-prix');
+  await sound.focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await goals.evaluate(el=>el.matches(':focus') && el.scrollWidth<=el.clientWidth &&
+    el.contains(document.getElementById(el.getAttribute('aria-labelledby'))) && el.querySelectorAll('li').length===3));
+  await sound.focus();
+  for(const down of [true,false]) {
+    const direction=down ? 13 : 12;
+    await press(direction);
+    const bounds=()=>goals.evaluate(el=>{
+      const {top,bottom}=el.getBoundingClientRect();
+      return {top,bottom,focused:el.matches(':focus.pad-focus')};
+    });
+    let rect=await bounds();
+    assert.ok(rect.focused && (down ? rect.top>=0 && rect.bottom>320 : rect.bottom<=320 && rect.top<0));
+    for(let i=0;i<16 && (down ? rect.bottom>315 : rect.top<5);i++) {
+      const previous=rect;
+      await press(direction);
+      rect=await bounds();
+      const delta=(previous.top-rect.top)*(down ? 1 : -1);
+      assert.ok(rect.focused && delta>0 && delta<=161,'Read the chapter in overlapping steps');
+    }
+    assert.ok(down ? rect.bottom<=315 : rect.top>=5);
+    await press(direction);
+    assert.ok(await page.locator(down ? '#race-options summary:focus' : '#sound:focus').count());
+  }
+  await large.evaluate(el=>el.remove());
+  await chooseMode(page,'season');
+  assert.equal(await goals.count(),0,'No chapter stop in the Snowflake Cup');
+}
+
 async function checkGuideDots(page) {
   assert.ok(await page.locator('.map-guide').evaluate(guide=>{
     const rim=guide.querySelector('.map-rim > *');
@@ -978,6 +1014,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.equal(await tracks.first().getAttribute('aria-current'),'step');
       assert.deepEqual(await state(),before);
       await checkGarageDrivers(page,lang);
+      await checkGarageGoals(page);
     }
     await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);

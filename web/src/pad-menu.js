@@ -41,7 +41,7 @@ export function toolbarTarget(button,key) {
   }
 }
 
-const readingStops = '#panel-body > :is(ol,.trial-sheet,.control-guide,.driving-tips,#pause-grand-prix,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
+const readingStops = '#garage-grand-prix,#panel-body > :is(ol,.trial-sheet,.control-guide,.driving-tips,#pause-grand-prix,#pause-guidance)[tabindex="0"],#panel-body .online-board,.gp-drawer .honours ul[tabindex="0"]';
 const padStops = 'button,select,input,summary,'+readingStops;
 
 // A pointer may have suppressed :focus-visible. Opening a dialog and
@@ -96,18 +96,23 @@ export function createPadMenu(onArrow) {
     const current = controls.indexOf(active);
     const element = controls[current];
     const step = command==='ArrowLeft' || command==='ArrowUp' ? -1 : 1;
-    // Help and profile dialogs scroll as a whole. Results have a separate
-    // scroller above the actions. Read tall sections in overlapping steps.
+    // Read tall sections in overlapping steps. The garage scrolls with
+    // the document, while dialogs have their own scrolling areas.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
       const body = root.dataset.kind==='help' ? root : element.closest('#panel-body,.gp-drawer');
-      const box = body.getBoundingClientRect(), section = element.getBoundingClientRect();
-      // Leave space for the dialog focus ring, which sits outside the text.
-      const inset = body===root ? 8 : 0;
-      const top = box.top + body.clientTop + inset;
-      const bottom = box.top + body.clientTop + body.clientHeight - inset;
+      const section = element.getBoundingClientRect();
+      const start = body ? body.getBoundingClientRect().top + body.clientTop : 0;
+      const height = body?.clientHeight ?? window.innerHeight;
+      // Leave room for the focus outline outside the text.
+      const inset = !body ? 6 : body===root ? 8 : 0;
+      const top = start + inset;
+      const bottom = start + height - inset;
       const remaining = step<0 ? top-section.top : section.bottom-bottom;
       if (remaining>1) {
-        body.scrollTop += step*Math.min(remaining,Math.ceil(body.clientHeight/2));
+        const halfPage = Math.ceil(height/2);
+        // Space the stops evenly to avoid a final press for a few pixels.
+        const distance = body ? Math.min(remaining,halfPage) : remaining/Math.ceil(remaining/halfPage);
+        (body ?? document.scrollingElement).scrollTop += step*distance;
         markPadFocus(element);
         return;
       }

@@ -223,7 +223,14 @@ async function checkGarageStars() {
   const totals=()=>tracks.evaluateAll(buttons=>buttons.map(b=>b.querySelectorAll('.gp-stars .earned').length));
   const kitchen=tracks.first();
   const description='2 étoiles sur 3 · '+game.catalog.artworkDescriptions.breakfast;
+  const chapter=page.locator('#garage-grand-prix');
+  async function checkChapter(label,total) {
+    assert.ok(await chapter.getByRole('img',{name:label,exact:true}).isVisible());
+    assert.equal(await chapter.locator('.gp-stars .earned').count(),total);
+    assert.equal(await chapter.locator('.gp-objectives .earned').count(),total);
+  }
   async function checkPreview(two,one) {
+    await checkChapter(two,2);
     await page.locator('#enlarge-circuit').click();
     const title=page.locator('#panel-title');
     assert.equal(await page.locator('#map-brief').count(),0);
@@ -236,6 +243,7 @@ async function checkGarageStars() {
     await page.keyboard.press('ArrowRight');
     assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
     assert.equal(await title.locator('.gp-stars .earned').count(),1);
+    await checkChapter(two,2); // Previewing another map leaves the chapter unchanged.
     assert.equal(await kitchen.getAttribute('aria-pressed'),'true');
     await page.keyboard.press('ArrowLeft');
     assert.ok(await title.getByRole('img',{name:two,exact:true}).isVisible());
@@ -255,7 +263,6 @@ async function checkGarageStars() {
   }
   assert.deepEqual(await totals(),counts);
   assert.equal(await kitchen.getAttribute('aria-description'),description);
-  assert.equal(await page.locator('#grand-prix .gp-objectives .earned').count(),2);
   await checkPreview('2 étoiles sur 3','1 étoile sur 3');
   await page.locator('#language').click();
   assert.equal(await kitchen.getAttribute('aria-label'),'Kitchen · Toast on the Run');
@@ -263,12 +270,13 @@ async function checkGarageStars() {
   assert.match(await tracks.nth(1).getAttribute('aria-description'),/^1 star out of 3 · /);
   await checkPreview('2 stars out of 3','1 star out of 3');
   await tracks.nth(1).click();
-  assert.equal(await page.locator('#grand-prix .gp-objectives .earned').count(),1);
+  await checkChapter('1 star out of 3',1);
   await page.locator('#language').click();
   assert.equal(await kitchen.getAttribute('aria-description'),description);
   await click('Profils et options');
   await click('Invité');
   assert.deepEqual(await totals(),counts.map(()=>0));
+  await checkChapter('0 étoiles sur 3',0);
   await click('J2');
   await click('Fermer');
   await kitchen.click();
