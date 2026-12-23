@@ -284,6 +284,8 @@ function openCircuit(trigger, stop) {
     }
     choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
     drawMap();
+    // Return from a scrolled driving tip to the new course title.
+    panel.scrollTop=0;
   }
   function arrow(symbol, label, step) {
     const button = makeButton(symbol, () => preview(step), 'map-step');
@@ -311,6 +313,16 @@ function browseCircuit(key, pad=false) {
     if (horizontal) body.scrollLeft+=step*Math.round(body.clientWidth/3);
     else body.scrollTop+=step*Math.round(body.clientHeight/3);
     return true;
+  }
+  // On short screens the final control sits above the rest of the tip.
+  // Let the pad read it before wrapping to the first control.
+  if (pad && !horizontal && document.activeElement?.matches('#panel-actions .primary')) {
+    const tip=byId('map-brief');
+    if (tip && tip.offsetTop>=byId('panel-actions').offsetTop+byId('panel-actions').offsetHeight) {
+      const before=panel.scrollTop;
+      panel.scrollTop+=step*Math.ceil(panel.clientHeight/2);
+      if (panel.scrollTop!==before) return true;
+    }
   }
   if (!horizontal) return false;
   const button=panel.querySelectorAll('.map-step')[step<0 ? 0 : 1];

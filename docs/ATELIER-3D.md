@@ -2418,6 +2418,12 @@ Une feuille pouvait tourner sous une flèche alors que son centre restait bien a
 
 Le [test de contact](../web/scripts/test-contact.mjs) projette un rayon à la position de cette pointe sur les quatre parcours, en qualité normale et légère, à 60 et 120 Hz. Avec Lola et la graine 42, 235 des 10 535 passages mesurés au-dessus des marquages traversaient la peinture avant la correction. Aucun ne la traverse après. Les rayons restent réservés au test. Le nombre de particules, la taille de la grille, les transferts GPU et la conduite restent inchangés.
 
+## Choisir une spéciale avec le texte à 200 % sur le Web
+
+À 320 × 320 pixels, le conseil de conduite pouvait repousser « Choisir » et « Fermer » sous le bord inférieur du dialogue. Sur les écrans courts et étroits à gros caractères, il passe après les commandes. La carte reste entière et la taille du texte ne change pas. À la manette, une pression vers le bas depuis « Fermer » permet de lire la fin du conseil. En passant à la carte suivante, le titre revient en haut. Une étape consultée dans le mode Coupes reste un aperçu.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) parcourt les trois cartes de la Coupe des flocons puis les spéciales à la carte. Il contrôle le titre, le plan, les boutons et la lecture du conseil à la manette à 200 %. Il vérifie toujours le zoom et la conservation du choix de départ.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
