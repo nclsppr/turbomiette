@@ -769,6 +769,30 @@ export async function qualifyModeMenu(browser,site,catalog) {
     const tracks=page.locator('#tracks button');
     assert.match(await holdOnMap(tracks.last()),/North Star/);
     assert.equal(await tracks.first().getAttribute('aria-current'),'step');
+    async function shortMap(canChoose) {
+      const viewport=page.viewportSize();
+      await page.setViewportSize({width:320,height:320});
+      await page.click('#enlarge-circuit');
+      await panel.locator('.map-view').click();
+      assert.equal(await panel.locator('.map-choose').count(),Number(canChoose));
+      for (let i=0;i<3;i++) {
+        assert.ok(await panel.evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          return [...el.querySelectorAll('#panel-title,.map-zoom,#panel-actions button:not([hidden])')].every(node=>{
+            const r=node.getBoundingClientRect();
+            return r.top>=box.top && r.bottom<=box.bottom && r.left>=box.left && r.right<=box.right;
+          });
+        }),'The title, map and controls fit above the tip at 200%');
+        await panel.locator('#panel-actions .primary').focus();
+        await pressPad(13);
+        assert.ok(await panel.evaluate(el=>el.querySelector('#map-brief').getBoundingClientRect().bottom
+          <=el.getBoundingClientRect().bottom),'The pad reaches the end of the driving tip');
+        await page.keyboard.press('ArrowRight');
+      }
+      await page.keyboard.press('Escape');
+      await page.setViewportSize(viewport);
+    }
+    await shortMap(false);
     async function lastTrackInView(context) {
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       assert.ok(await tracks.last().evaluate(el=>{
@@ -781,6 +805,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.setViewportSize({width:320,height:568});
       await chooseMode(page,mode);
       await holdOnMap(page.locator('#enlarge-circuit'));
+      if (mode==='special') await shortMap(true);
       await page.evaluate(()=>scrollTo(0,0));
       await largeTrackNames();
       await tracks.first().focus();
