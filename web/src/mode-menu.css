@@ -90,7 +90,9 @@
   border-width:4px 4px 0 0; transform:rotate(45deg);
 }
 #mode:hover { background:var(--blue); }
-@container event (width < 320px) {
+/* Keep the full mode name together before making room for the
+   optional label, including at 200% on a 375px phone. */
+@container event (width < max(320px,11rem)) {
   #mode span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
   #mode { gap:5px; padding-inline:4px 10px; }
   #mode strong { font-size:max(18px,1rem); }

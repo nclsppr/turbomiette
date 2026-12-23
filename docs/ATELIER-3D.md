@@ -2596,6 +2596,12 @@ En forêt, les fibres soulevées par les roues pouvaient traverser le coton ou s
 
 Le [test de contact](../web/scripts/test-contact.mjs) repère la nappe, ses deux ourlets et la plaque de glace par lancer de rayons sur les modèles décodés. Il suit les six pointes des fibres et des éclats à 60 et 120 Hz en qualité normale et légère, dans les deux sens de course. Les deux côtés de la gerbe frôlent aussi l’ourlet à 144 et 240 Hz.
 
+## Lire le mode sélectionné dans le garage Web à 200 %
+
+Sur un téléphone de 375 pixels de large, le bouton du garage affichait de nouveau le libellé « Game mode » alors que la dernière lettre de « Championship » ne tenait plus sur la ligne. Le [menu](../web/src/mode-menu.css) tient désormais compte de la taille du texte pour choisir sa présentation compacte. Le titre garde sa taille agrandie et le libellé reste disponible pour le lecteur d’écran.
+
+Le [parcours du garage](../web/scripts/qualify-mode-menu.mjs) choisit le championnat puis les spéciales et vérifie le titre à 375 × 812 avant de revenir au petit format et de passer en paysage. Il conserve les deux niveaux de choix, avec les trois coupes derrière « Coupes ».
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
