@@ -223,7 +223,15 @@ const ctx={
   lineTo(x){this.path.push(['L',x]);},
   stroke(){if (this.lineWidth===3 || this.lineWidth===2) strokes.push(this.path);},
 };
-globalThis.document={createElement:()=>({setAttribute(k,v){this[k]=v;},getContext:()=>ctx,append(...children){this.children=children;}})};
+globalThis.document={createElement:()=>({
+  setAttribute(k,v){this[k]=v;},getContext:()=>ctx,append(...children){this.children=children;},
+  get classList(){
+    return {
+      add:name=>{this.className+=' '+name;},
+      remove:name=>{this.className=this.className.replace(' '+name,'');}
+    };
+  }
+})};
 globalThis.matchMedia=()=>({matches:true});
 globalThis.cancelAnimationFrame=()=>{};
 const clip=lastCorner();
@@ -242,7 +250,8 @@ const end=sample(.21,100,{finished:true},'roundOver');
 for (const state of [sample(0,0),sample(.1,10),sample(.11,2000,{falling:true}),
   sample(.12,2000,{recovery:.1}),sample(.13,90),sample(.2,95),end,sample(.3,110)]) clip.record(state);
 const panel=clip.panel(true,end,catalog);
-panel.open=true;
+panel.open=panel.isConnected=true;
+panel.closest=()=>panel;
 panel.ontoggle();
 const [seek,playback]=panel.children[2].children;
 assert.equal(playback.hidden,true);
@@ -275,14 +284,24 @@ for (const {state,replay} of stages) {
   globalThis.performance={now:()=>now};
   globalThis.requestAnimationFrame=callback=>{raf=callback; return 1;};
   globalThis.cancelAnimationFrame=()=>{raf=undefined;};
-  const motion={matches:false};
+  let changed, mutation;
+  const motion={matches:false,
+    addEventListener(type,fn){assert.equal(type,'change');assert.equal(changed,undefined);changed=fn;},
+    removeEventListener(type,fn){assert.equal(type,'change');assert.equal(changed,fn);changed=undefined;}
+  };
+  globalThis.MutationObserver=class {
+    constructor(fn){mutation=fn;}
+    observe(){}
+    disconnect(){mutation=undefined;}
+  };
   globalThis.matchMedia=()=>motion;
   document.documentElement={lang:'en'};
   const replay=lastCorner();
   for (const s of [sample(0,0),sample(.2,40),sample(.25,60),{...end,roundTime:.4}]) replay.record(s);
   const box=replay.panel(false,end,catalog);
   box.open=box.isConnected=true;
-  box.closest=()=>box;
+  const dialog={open:true};
+  box.closest=()=>dialog.open ? dialog : null;
   box.ontoggle();
   const [slider,button,time]=box.children[2].children;
   assert.equal(button.className,'gp-button is-playing');
@@ -307,16 +326,43 @@ for (const {state,replay} of stages) {
   motion.matches=true;
   raf(now+170);
   assert.equal(raf,undefined);
+  assert.equal(button.hidden,true);
   near(tip(),175);
   slider.valueAsNumber=2;
   slider.oninput();
   near(tip(),205);
   motion.matches=false;
+  changed();
+  assert.equal(button.hidden,false);
+  assert.equal(raf,undefined);
   button.onclick();
   raf(now+500);
   near(tip(),325);
   assert.equal(slider.value,slider.max);
   assert.equal(raf,undefined);
+  box.open=false;
+  box.ontoggle();
+  assert.equal(changed,undefined);
+  assert.equal(mutation,undefined);
+  // Even a replay opened with motion already reduced must track later
+  // changes and release the listener without another animation frame.
+  for (const close of [()=>{dialog.open=false;},()=>{box.isConnected=false;}]) {
+    dialog.open=box.open=true;
+    motion.matches=true;
+    box.ontoggle();
+    assert.equal(button.hidden,true);
+    assert.equal(slider.value,slider.max);
+    motion.matches=false;
+    changed();
+    assert.equal(button.hidden,false);
+    assert.equal(button.textContent,'Relire l’extrait');
+    assert.equal(raf,undefined);
+    close();
+    mutation();
+    assert.equal(changed,undefined);
+    assert.equal(mutation,undefined);
+  }
+  delete globalThis.MutationObserver;
   globalThis.performance=clock;
   delete globalThis.requestAnimationFrame;
 }

@@ -2584,6 +2584,12 @@ Quand une seule roue effleurait le tapis, l’ombre pouvait disparaître sous le
 
 Le [test de contact](../web/scripts/test-contact.mjs) retrouve la bordure sur le modèle décodé. À 60 et 120 Hz, il suit les roues des deux joueurs en duel et les pointes des débris en solo. Il vérifie aussi les gerbes au centre et au bord du tapis jusqu’à 144 Hz, en qualité normale et légère.
 
+## Garder la main sur la relecture quand les animations sont réduites sur le Web
+
+Si le système activait la réduction des mouvements sur le podium, le bouton « Pause » ou « Reprendre » disparaissait et le clavier perdait sa position. La [relecture](../web/src/last-corner.js) fige l’image et transfère le focus au curseur avant de masquer ce bouton. À la manette, le contour de sélection suit le curseur. Le choix du joueur reste intact. Quand le réglage revient à la normale, le bouton redevient disponible sans relancer la lecture. L’option calme du jeu garde la priorité.
+
+Le [test de relecture](../web/scripts/test-last-corner.mjs) couvre les bascules en cours de lecture et à l’arrêt, puis le retrait de l’écouteur à la fermeture ou au remplacement du podium. Le [parcours Chromium](../web/scripts/qualify-resilience.mjs) change la préférence système au clavier et à la manette simulée et vérifie qu’on peut avancer d’une image sans devoir retrouver le curseur. Le [test en duel](../web/scripts/qualify-duel.mjs) vérifie que le deuxième joueur reste sélectionné sur l’image qu’il avait choisie.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
