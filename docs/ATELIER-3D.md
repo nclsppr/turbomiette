@@ -2578,6 +2578,12 @@ Dans la cuisine, une impulsion au-dessus de la confiture pouvait disparaître d�
 
 Le [test de contact](../web/scripts/test-contact.mjs) vérifie les six pointes sur le modèle GLB décodé à 60, 120 et 144 Hz, en qualité normale et légère. Il couvre la confiture dans les deux sens, les quatre extrémités et les deux flèches des règles avec le jet du joueur, celui d’un rival et les huit étincelles. Le bolide s’éloigne après la première image pour vérifier que la gerbe garde son point de départ.
 
+## Ombres et fibres sur la bordure brodée de Dodo Rodéo sur le Web
+
+Quand une seule roue effleurait le tapis, l’ombre pouvait disparaître sous le fil rose. Le [calcul du contact](../web/src/tire-contact.js) tient compte de la largeur de l’ombre, même en saut, puis la fait redescendre progressivement vers le parquet ou le tissu. Les segments de la broderie simplifiée du GLB s’avancent un peu plus vers le centre que le modèle d’origine. Les [fibres et les éclats de bois](../web/src/race-effects.js) ainsi que les étincelles ne remontent que si une pointe frôle le relief. La pose du bolide, la physique, les lots de rendu et le nombre de particules restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) retrouve la bordure sur le modèle décodé. À 60 et 120 Hz, il suit les roues des deux joueurs en duel et les pointes des débris en solo. Il vérifie aussi les gerbes au centre et au bord du tapis jusqu’à 144 Hz, en qualité normale et légère.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

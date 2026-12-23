@@ -44,6 +44,20 @@ export function rugContactLift(x,north) {
   return rug>0 ? .025+.029*Math.sqrt(rug) : 0;
 }
 
+// BedroomArt.rugBinding is an 80-sided elliptical strip at .050.
+// Use the short radius for a conservative distance to either edge.
+// The .12 inset reaches .1512 along the simplified GLB chords.
+// Quantised vertices can extend .0003 beyond the outer ellipse.
+const bindingTop=.052;
+function bindingDistance(x,north) {
+  const d=4.64*(Math.sqrt(((x-14.1)/5.84)**2+((north-9)/4.64)**2)-1);
+  return Math.max(d-.001,-d-.153);
+}
+
+export function rugTop(x,north) {
+  return bindingDistance(x,north)<=0 ? bindingTop : rugContactLift(x,north);
+}
+
 // The two 1.30 m rainbow ramps in UnicornBedroomLayout, in scene units.
 // Each falls four units over 10.4. Only the 1.44-wide deck supports chips.
 export function bedroomRampHeight(x,north,y=Infinity) {
@@ -75,8 +89,12 @@ export function jetFloor(track,racer) {
 }
 
 export function sparkFloor(track,racer) {
-  if(track==='breakfast' || track==='unicorn-bedroom')return jetFloor(track,racer);
+  if(track==='breakfast')return jetFloor(track,racer);
   const x=racer.x/100, north=racer.y/100;
+  if(track==='unicorn-bedroom') {
+    if(nearBedroomJoint(racer))return bedroomRampHeight;
+    if(Math.abs(x-14.1)<=6.85 && Math.abs(north-9)<=5.65)return rugTop;
+  }
   if(track==='garage-workshop') {
     const dx=x-6.36, dy=north-14.12;
     if(Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2 &&
@@ -99,6 +117,7 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     // Table ink is capped at .110 below the toast. Skip the grid for
     // the high part of the arc, even when the launch was on a ruler.
     if(floor===crossingTop && tip.y>=.111)continue;
+    if(floor===rugTop && tip.y>=.056)continue;
     const x=tip.x, north=-tip.z;
     let y=floor(x,north);
     // The printed arrow overhangs the crust. A tip over bare table
@@ -340,7 +359,8 @@ export function placeTireContact(contact,racer,track,ink) {
   } else if (track==='garage-workshop') {
     clearance=surfaceLift(Math.max(3.75-x,x-6.17,19.17-north,north-22.36),spread,.018);
   } else if (track==='unicorn-bedroom') {
-    clearance=floor>=4 && north<24.4 ? .028 : rugContactLift(x,north) || clearance;
+    clearance=floor>=4 && north<24.4 ? .028 : Math.max(rugContactLift(x,north),
+      surfaceLift(bindingDistance(x,north),spread,bindingTop));
   } else if (track==='sandbox-square' || track==='forest-picnic' || track==='christmas-garden') {
     clearance=.018;
   }

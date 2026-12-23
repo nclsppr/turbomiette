@@ -79,6 +79,11 @@ for(const hz of [144,240]) {
   assert(Math.abs(clearance(1410,900)-.054)<1e-8);
   assert(Math.abs(clearance(1890,900)-(.025+.029*.6))<1e-8);
   assert.equal(clearance(2300,900),.009);
+  const seam=clearance(1410,1358);
+  assert.equal(clearance(1410,1394),seam,'one tire still over the embroidery');
+  assert.equal(clearance(1410,1410,0,1),seam,'jump widens the contact patch');
+  assert(clearance(1410,1410)>.009 && clearance(1410,1410)<seam);
+  assert.equal(clearance(1410,1420),.009);
   // One wheel on the ruler is enough, even with no route markings.
   // At the same point a jump widens the footprint without raising it.
   for (const y of [168,712]) {
@@ -576,7 +581,14 @@ for (const [track,material,x,north] of [
       const height=poseOrigin.getY(i);
       if (-poseOrigin.getZ(i)<north) {
         if (material==='toast') assert(Math.abs(height-.136)<1e-6,'crumb on the raised crust');
-        else assert(height>.05 && height<.066,material+' launch above the raised edge');
+        else if (material==='cloth') {
+          // The centre starts on the rug. Only a tip dipping into
+          // the weave or the adjacent raised rim can lift it further.
+          const m=debrisPose(trail,i,new Matrix4()).elements;
+          const reach=Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9]));
+          const launch=.026+.025+.029*Math.sqrt(1-((4.8-.146)/4.8)**2);
+          assert(height>=launch-1e-6 && height<=Math.max(launch,.053+reach)+1e-6);
+        } else assert(height>.05 && height<.066,material+' launch above the raised edge');
         raised++;
       } else assert(Math.abs(height-.026)<1e-6,'other tire keeps its original height');
     }
@@ -809,7 +821,12 @@ for (const [track,probes,inks,stage] of [
   // actual model. The rear wheels can still be on the slope after the
   // car's centre reaches the parquet, and chips fly back up the incline.
   const ramps=[];
+  let binding;
   if(track==='unicorn-bedroom') {
+    ray.ray.origin.set(14.1,top,-13.58);
+    const [seam]=ray.intersectObject(glb.scene,true);
+    assert(seam.object.material.depthWrite && Math.abs(seam.point.y-.05)<.001);
+    binding=seam.object;
     for(const descent of [true,false]) {
       const strips=new Set();
       for(let i=0;i<6;i++) {
@@ -917,7 +934,9 @@ for (const [track,probes,inks,stage] of [
     ])
   ].map(pose=>({height:0,pitch:0,...pose})) : ramps.length ? [
     {x:1933,y:1520,heading:0,height:0,pitch:0},
-    {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)}
+    {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)},
+    {x:1410,y:900,heading:0,height:0,pitch:0},
+    {x:1428,y:1373,heading:0,height:0,pitch:0}
   ] : exits.map(([x,north],index)=>{
     const heading=(garage ? Math.atan2(.55,-.37) : 0)+(index===0 ? Math.PI : 0);
     return {x:x*100+13*Math.cos(heading),y:north*100+13*Math.sin(heading),heading,height:0,pitch:0};
@@ -944,16 +963,17 @@ for (const [track,probes,inks,stage] of [
       });
       assert(toppings.includes(jam) && toppings.length>1,'jam and seeds');
     }
+    const rug=binding && [binding,...floor.filter(m=>m.material.depthWrite)];
     // Fire just once. Inspect the packed octahedra while the driver moves
     // away. The launch plane must stay with the original pose.
     for(const [index,pose] of launches.entries()) for(const light of [false,true]) for(const hz of [60,120,144]) {
       const world=new Scene();
-      const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[index]??floor;
+      const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[index]??rug??floor;
       // Isolate a single power pulse without rolling grains.
       const driver={...p,...pose,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0};
       const rival={...driver,id:'opponent',playerIndex:null,events:0};
       const race={...state,track,racers:[driver,rival]};
-      const step=raceEffects(world,race,light,null,null,jam ? ink : null);
+      const step=raceEffects(world,race,light,null,null,jam || strips===rug ? ink : null);
       const jets=world.getObjectByName('Tire debris'), sparks=world.getObjectByName('Drift sparks');
       const launch=new Matrix4().makeRotationFromEuler(new Euler(0,driver.heading,driver.pitch,'YZX'));
       launch.setPosition(driver.x/100,driver.height,-driver.y/100);
@@ -969,6 +989,8 @@ for (const [track,probes,inks,stage] of [
         assert(sparks.visible && sparks.count===8);
         // Only the tail of a burst can reach the shallower slopes.
         if(!ramps.length && !jam && n>1 && n<.26*hz)continue;
+        // Sample takeoff and landing over the two large woven meshes.
+        if(strips===rug && n>1 && n<.29*hz)continue;
         nozzle.set(-.32-.67*n/hz,.09,-.08).applyMatrix4(launch);
         for(const mesh of [jets,sparks]) for(let slot=0;slot<mesh.count;slot++) {
           debrisPose(mesh,slot,model);
@@ -982,13 +1004,13 @@ for (const [track,probes,inks,stage] of [
           assert(gap>=0,track+' '+mesh.name+' below joint '+index+' at '+hz+' Hz, frame '+n+' slot '+slot);
           // Between seeds the jam dips below its highest point.
           // The bridge supports an extra .020 of chalk above the deck.
-          if(gap<(jam ? .030 : garage ? .023 : .003)) {
+          if(gap<(jam ? .030 : strips===rug ? .010 : garage ? .023 : .003)) {
             if(mesh===jets)closeJets++;
             else closeSparks++;
           }
         }
       }
-      if(ramps.length)assert(closeJets>0,'the turbo jets skim the rainbow ramp');
+      if(ramps[index])assert(closeJets>0,'the turbo jets skim the rainbow ramp');
       if(jam && pose.x<800)assert(closeJets>0,'turbo over the jam');
       if(jam || ramps.length || hz===144)assert(closeSparks>0,track+' sparks skim the surface');
     }
@@ -1009,6 +1031,7 @@ for (const [track,probes,inks,stage] of [
     const sparks=world.getObjectByName('Drift sparks');
     let painted=0, sparksOnInk=0;
     const ends=jam && new Set();
+    const onSeam=[0,0];
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
       if (race.phase==='roundOver' || race.phase==='finished') break;
@@ -1018,7 +1041,22 @@ for (const [track,probes,inks,stage] of [
         const index=feetAt.findIndex(([u,v])=>jam
           ? Math.abs(x-u)<1.8 && Math.abs(north-v)<1
           : Math.hypot(x-u,north-v)<.7);
-        if (index<0) continue;
+        if (index<0) {
+          if(!binding || Math.abs(Math.hypot((x-14.1)/5.84,(north-9)/4.64)-1)>.13)continue;
+          const car=cars[driver.playerIndex];
+          placeTireContact(car.contact,driver,track,paint);
+          alignVehicle(car,driver);
+          car.contact.updateMatrix();
+          for (const u of [-.155,.155]) for (const v of [-.148,.148]) {
+            tire.set(u,v,0).applyMatrix4(car.contact.matrix);
+            down.ray.origin.set(tire.x,.12,tire.z);
+            const [hit]=down.intersectObject(binding,false);
+            if(!hit)continue;
+            onSeam[driver.playerIndex]++;
+            assert(tire.y>hit.point.y && tire.y<hit.point.y+.01,'shadow over the binding');
+          }
+          continue;
+        }
         // Sample the longest tip at launch and the next one as it lands
         // across the printed guides. Use the actual pitch of each axle.
         if(burst) {
@@ -1058,6 +1096,7 @@ for (const [track,probes,inks,stage] of [
     // Seau express leaves the side of the plank before the second foot.
     assert(players.every(n=>n>0) && (layout.specialStageID==='seau-express' || feet.every(n=>n>0)),
       (layout.specialStageID??track)+' missing ramp samples');
+    if (binding) assert(onSeam.every(n=>n>0),'both players cross the embroidery');
     if (jam) assert.equal(ends.size,4,'both ends of both rulers with one axle still on the table');
     if (burst) assert(sparksOnInk>0,'missing spark samples over ink');
     if (markedJoint) {
@@ -1074,7 +1113,7 @@ for (const [track,probes,inks,stage] of [
     let marked=0, inclined=0, sandOnInk=0, tipsOnInk=0;
     const axes=[poseX,poseY,poseZ];
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
-    let crumbsOnWood=0, crumbsOnJam=0;
+    let crumbsOnWood=0, crumbsOnJam=0, onSeam=0;
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -1218,6 +1257,13 @@ for (const [track,probes,inks,stage] of [
             assert(poseOrigin.getY(i)>hit.point.y+.015,'jam drop buried at '+hz+' Hz, frame '+n);
           }
         }
+        if(binding && bottom<.06 && Math.abs(Math.hypot((poseOrigin.getX(i)-14.1)/5.84,
+            (poseOrigin.getZ(i)+9)/4.64)-1)<.06) {
+          debrisPose(trail,i,model);
+          const gap=tipGap([binding],-Infinity);
+          if(gap<Infinity)onSeam++;
+          assert(gap>=0,'tumbling tip under the binding at '+hz+' Hz, frame '+n);
+        }
         if(ramps.length && woodInks.includes(hex)) {
           ray.ray.origin.set(poseOrigin.getX(i),4.2,poseOrigin.getZ(i));
           ray.far=4.21;
@@ -1239,6 +1285,7 @@ for (const [track,probes,inks,stage] of [
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
+    if(binding) assert(onSeam>0,'check low fibres over the embroidery');
     if (probes.length) assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
     if (track==='forest-picnic' || track==='christmas-garden') {
       assert(tipsOnInk>100,'missing tips over ink on '+(layout.specialStageID??track)+' at '+hz+' Hz');

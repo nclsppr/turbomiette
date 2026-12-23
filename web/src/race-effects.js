@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -243,6 +243,9 @@ function writeTumble(buffer,index,position,g,t,flutter,size) {
     position.y=Math.max(position.y,g.floor+reach);
   }
   a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
+  // Test only low tips. A fibre just outside the embroidery should
+  // keep its usual launch height, even if it later crosses the seam.
+  if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
 }
 
 // Keep the two silhouettes in one indexed buffer so a mixed trail stays one draw.
@@ -522,6 +525,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // Sample once at emission and clear stale support on slot reuse.
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow)
             ? inkAt(g.x,-g.z,0) : null;
+          // Allow for the longest fibre's travel and flutter at the rim.
+          g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
+            Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
