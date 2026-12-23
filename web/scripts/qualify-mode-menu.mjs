@@ -10,6 +10,21 @@ import {chooseMode} from './choose-mode.mjs';
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
 
+async function checkGuideDots(page) {
+  assert.ok(await page.locator('.map-guide').evaluate(guide=>{
+    const rim=guide.querySelector('.map-rim > *');
+    const {x,y,width,height}=rim.getBBox();
+    const corner=(rim.r ?? rim.rx).baseVal.value;
+    const stroke=parseFloat(getComputedStyle(rim).strokeWidth);
+    const dots=guide.querySelectorAll('.map-crumbs circle');
+    return dots.length>0 && [...dots].every(dot=>{
+      const dx=Math.abs(dot.cx.baseVal.value-x-width/2)-width/2+corner;
+      const dy=Math.abs(dot.cy.baseVal.value-y-height/2)-height/2+corner;
+      return Math.hypot(Math.max(0,dx),Math.max(0,dy))>=corner+stroke/2+dot.r.baseVal.value;
+    });
+  }),'The guide dots clear the painted rim of the next gate or finish flag');
+}
+
 // A failed poster must not send a special back to the room’s standard map.
 async function checkMissingPoster(page,url,catalog) {
   const missing='**/art/etoile-polaire.webp*';
@@ -47,6 +62,7 @@ async function checkMissingPoster(page,url,catalog) {
   for (const [index,gate] of ['Gate 1','Gate 2','Gate 3','Finish'].entries()) {
     await tour.click();
     assert.equal(await page.textContent('.map-reading'),gate);
+    await checkGuideDots(page);
     assert.deepEqual(await passed.evaluateAll(marks=>marks.map(m=>{
       const {e,f}=m.transform.baseVal.getItem(0).matrix;
       return [e,f].map(n=>Math.round(n*10)/10);
@@ -136,6 +152,7 @@ async function checkMissingPoster(page,url,catalog) {
   await toggle.click();
   const zoom=page.locator('.map-zoom');
   for (let i=0;i<4;i++) await tour.click();
+  await checkGuideDots(page);
   await zoom.press('Enter');
   assert.equal(await zoom.getAttribute('aria-pressed'),'true');
   assert.ok(await car.evaluate(c=>{
@@ -149,6 +166,7 @@ async function checkMissingPoster(page,url,catalog) {
   const mapWidth=await zoom.evaluate(el=>el.clientWidth);
   await tour.click();
   await tour.click();
+  await checkGuideDots(page);
   assert.equal(await zoom.evaluate(el=>el.clientWidth),mapWidth,'The tour keeps the full map width');
   // A fractional canvas width used to amplify rounding on WebKit.
   for(const [width,height] of [[320,480],[393,860],[844,390]]) {

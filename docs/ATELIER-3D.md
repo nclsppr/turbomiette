@@ -2400,6 +2400,12 @@ Maintenir **Entrée** sur une étape de coupe ou sur **Agrandir le circuit** lai
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) simule deux appuis avant un seul relâchement. Il parcourt le plan de la troisième spéciale de la coupe, le championnat et les spéciales à la carte. Il contrôle aussi les deux sens du zoom, le passage de la dernière carte à la première, les réglages et le retour du focus avec le texte agrandi.
 
+## Des points de guidage lisibles entre les portes sur le Web
+
+Les points orange suivent le même tracé dans l’aperçu animé et le parcours pas à pas du garage. Leur emplacement tient compte du centre réel de chaque porte, de son ombre et du contour arrondi de l’arrivée. Le franchissement peut être décalé par rapport au centre du dessin. Le deuxième tronçon de la chambre garde ainsi son unique point en amont du halo. Dans le dernier virage de la cuisine, le point se décale de deux unités dans le ruban blanc de dix unités. Le calcul se fait à la préparation du plan et ne change ni le trajet du bolide ni les portes.
+
+Le [test des plans](../web/scripts/test-minimap.mjs) vérifie que chaque tronçon reste guidé, que le point entier tient sur la route et que son centre reste à deux unités au moins des repères. Sur les 37 tronçons des six circuits, des trois spéciales et du sprint, 12 points touchaient le halo et deux autres recouvraient une ombre. Les 348 points retenus dégagent les deux. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) mesure aussi le contour SVG et son épaisseur dans le navigateur, y compris pour les deux passages étroits.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
