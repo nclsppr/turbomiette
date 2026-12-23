@@ -2608,6 +2608,12 @@ Dans la chambre, les [débris des roues](../web/src/race-effects.js) lancés pr�
 
 Le [test de contact](../web/scripts/test-contact.mjs) rejoue les deux démonstrations avec Lola, graine 42, à 60 et 120 Hz dans les deux qualités. Entre les secondes 4 et 13, 165 des 1 427 positions échantillonnées au-dessus d’un marquage avaient au moins une pointe sous ses triangles avant correction. Aucune dans le même essai local après correction. Le contrôle vérifie aussi la hauteur des éclats sur le sol nu et une roue dans l’huile à 240 Hz sans grille en tours libres.
 
+## Sept modes sur téléphone et choix du pilote après rotation
+
+Sur le Web, « Duel express » tient avec les six autres [modes](../web/src/mode-menu.css) dès 320 × 480 à taille de texte normale, avec des boutons hauts d’au moins 44 pixels. Sur un téléphone en paysage à partir de 760 × 360, la règle se lit sous le nom et le nombre de joueurs. Les trois coupes apparaissent seulement en ouvrant « Coupes ». Les petits écrans conservent les descriptions pour les lecteurs d’écran.
+
+À 200 %, le dernier portrait du [garage](../web/src/ui.js) pouvait garder le focus sous le bord de l’écran. Le même contrôle que pour les circuits garde désormais le contour du pilote visible après rotation, sans valider le choix. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) couvre les deux langues, les sept boutons et le passage de 568 × 320 à 320 × 320 puis 320 × 480 et retour au clavier et à la manette simulée. Sur téléphone, vérifier aussi le changement d’orientation avec le réglage de taille de texte du système.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -578,21 +578,21 @@ function populate() {
   }
   setupPortraits();
   setupChoices(byId('tracks'));
-  // Large text or a rotation can move the whole course strip. Keep the
+  // Large text or a rotation can move either toolbar below the fold. Keep the
   // pending keyboard or pad choice visible without selecting it on resize.
   const trackBox=garage.querySelector('.track-box');
-  function fitTracks() {
+  function fitGarage() {
     if (garage.hidden) return;
     // A pinned panel needs both six-pixel gutters. Otherwise the last
     // row can stay below the viewport even when it receives focus.
     trackBox.classList.toggle('fits-screen',trackBox.offsetHeight+12<=innerHeight);
-    const pick=byId('tracks').querySelector('button:is(:focus-visible,.pad-focus:focus)');
-    pick?.scrollIntoView({block:'nearest'});
+    const pick=garage.querySelector(':is(#tracks,#drivers) button:is(:focus-visible,.pad-focus:focus)');
+    pick?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  const observer=new ResizeObserver(fitTracks);
+  const observer=new ResizeObserver(fitGarage);
   observer.observe(garage);
   observer.observe(trackBox);
-  window.addEventListener('resize',fitTracks);
+  window.addEventListener('resize',fitGarage);
   secondDriver.value = catalog.drivers.some(d=>d.id===pref('second-driver','malia')) ? pref('second-driver','malia') : 'malia';
   for (const seat of [1,2]) {
     const trigger=byId('crew-'+seat);

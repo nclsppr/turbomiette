@@ -736,6 +736,7 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
 /* The pale garage and dark gallery need different focus colours.
    Keep the solid pink selection inside the keyboard or pad outline. */
 #garage #drivers button:is(:focus-visible,.pad-focus:focus) {
+  scroll-margin-block:7px;
   outline:3px dashed var(--blue) !important; outline-offset:2px;
 }
 #garage #drivers button[aria-pressed=true]:is(:focus-visible,.pad-focus:focus) {

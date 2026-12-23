@@ -10,6 +10,26 @@ import {chooseMode} from './choose-mode.mjs';
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
 
+async function checkCompactModes(page,lang) {
+  await page.locator('#mode').click();
+  for(const [width,height] of [[320,480],[568,320],[760,360],[844,390],[760,415],[840,415]]) {
+    await page.setViewportSize({width,height});
+    const buttons=page.locator('#panel[data-kind=modes] button[data-mode]');
+    assert.equal(await buttons.count(),modes.length);
+    assert.ok(await buttons.evaluateAll(choices=>choices.every(button=>{
+      const box=button.getBoundingClientRect(), body=button.closest('#panel-body').getBoundingClientRect();
+      if (box.top<body.top+5 || box.bottom>body.bottom-5 || box.height<44 || button.scrollWidth>button.clientWidth+1) return false;
+      if (innerWidth<760) return true;
+      const rule=button.querySelector(':scope > span > span');
+      const line=rule.getBoundingClientRect();
+      return line.height>=14 && getComputedStyle(rule).clipPath==='none' &&
+        line.top>=button.querySelector('strong').getBoundingClientRect().bottom &&
+        line.bottom<=box.bottom && line.left>=box.left && line.right<=box.right;
+    })),lang+' seven modes and landscape rules at '+width+'×'+height);
+  }
+  await page.keyboard.press('Escape');
+}
+
 async function checkGarageDrivers(page,lang) {
   const drivers=page.locator('#drivers button');
   const current=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
@@ -37,16 +57,35 @@ async function checkGarageDrivers(page,lang) {
   assert.ok(await drivers.nth(3).evaluate(b=>b===document.activeElement));
   await page.keyboard.press('End');
   await page.setViewportSize({width:568,height:320});
-  await page.waitForFunction(()=>{
+  const lastInView=()=>page.waitForFunction(()=>{
     const bar=document.querySelector('#drivers'), last=bar.lastElementChild;
     const box=last.getBoundingClientRect(), row=bar.getBoundingClientRect();
     return last===document.activeElement && bar.scrollWidth>bar.clientWidth &&
       box.left>=row.left+5 && box.right<=row.right-5 && box.top>=5 && box.bottom<=innerHeight-5;
   },null,{timeout:3000});
+  await lastInView();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await drivers.first().getAttribute('aria-pressed'),'true');
   await drivers.last().tap();
   assert.equal(await drivers.last().getAttribute('aria-pressed'),'true');
+  await page.locator('#drivers [data-id="'+current+'"]').tap();
+
+  // A pending portrait can move below the fold while keeping focus.
+  await chooseMode(page,'championship');
+  const large=await page.addStyleTag({content:'html{font-size:32px}'});
+  for(const pad of [false,true]) {
+    await page.setViewportSize({width:568,height:320});
+    await drivers.first().tap();
+    await drivers.first().focus();
+    if (pad) await pressPad(14);
+    else await page.keyboard.press('End');
+    for(const [width,height] of [[320,320],[320,480],[568,320]]) {
+      await page.setViewportSize({width,height});
+      await lastInView();
+      assert.equal(await drivers.first().getAttribute('aria-pressed'),'true');
+    }
+  }
+  await large.evaluate(el=>el.remove());
   await page.locator('#drivers [data-id="'+current+'"]').tap();
 }
 
@@ -1037,6 +1076,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.ok(await last.evaluate(b=>b===document.activeElement));
       assert.equal(await tracks.first().getAttribute('aria-current'),'step');
       assert.deepEqual(await state(),before);
+      await checkCompactModes(page,lang);
       await checkGarageDrivers(page,lang);
       await checkGarageGoals(page);
     }
