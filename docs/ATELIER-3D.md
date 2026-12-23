@@ -2394,6 +2394,12 @@ Dans **Pelle Position** et **Seau express**, un grain retombe à 0,012 unité au
 
 Le [test de contact](../web/scripts/test-contact.mjs) suit Lola en pilotage automatique avec la graine 42, les deux profils et des pas de 1/60 et 1/120 s. Il compare la limite basse de chaque grain aux triangles des flèches et des cartes. Sur 2 958 positions au-dessus de ces marquages, 282 centres passaient sous la peinture avant correction. Aucun ne passe dessous dans les mêmes essais locaux, même en tenant compte du volume du grain. La planche, les trajectoires et le nombre de particules restent inchangés.
 
+## Plans du garage au clavier sur le Web
+
+Maintenir **Entrée** sur une étape de coupe ou sur **Agrandir le circuit** laisse le plan ouvert. Chaque pression suivante zoome, réduit ou ferme le plan selon le bouton actif. Une fois le plan fermé, le focus revient à l’étape consultée. Les flèches peuvent toujours défiler en continu et la grille de départ reste inchangée. La même protection s’applique aux boutons et aux volets de réglages.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) simule deux appuis avant un seul relâchement. Il parcourt le plan de la troisième spéciale de la coupe, le championnat et les spéciales à la carte. Il contrôle aussi les deux sens du zoom, le passage de la dernière carte à la première, les réglages et le retour du focus avec le texte agrandi.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
