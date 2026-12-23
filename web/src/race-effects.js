@@ -236,6 +236,12 @@ function writeTumble(buffer,index,position,g,t,flutter,size) {
   a[j]=cy*cz*length; a[j+1]=(cs+sc*sy)*length; a[j+2]=(ss-cc*sy)*length;
   a[j+3]=-cy*sz*thickness; a[j+4]=(cc-ss*sy)*thickness; a[j+5]=(sc+cs*sy)*thickness;
   a[j+6]=sy*size; a[j+7]=-sx*cy*size; a[j+8]=cx*cy*size;
+  // A dry chip is an octahedron. Its lowest tip lies on the most
+  // vertical of the three scaled axes, even as the leaf turns over.
+  if(g.floor!=null) {
+    const reach=Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
+    position.y=Math.max(position.y,g.floor+reach);
+  }
   a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
 }
 
@@ -515,6 +521,10 @@ function wheelDust(scene,state,light,cars,inkAt) {
           }
           g.h=surface.rise*(.76+force*.52+.21*variance);
           g.size=surface.size*(.9+.18*variance+.16*force);
+          // The ink grid includes a .38 margin around each triangle.
+          // Sample once at emission and clear stale support on slot reuse.
+          g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow)
+            ? inkAt(g.x,-g.z,0) : null;
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.

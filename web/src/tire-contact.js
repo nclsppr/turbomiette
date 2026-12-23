@@ -96,14 +96,13 @@ function surfaceLift(distance,spread,top) {
 }
 
 // Index opaque markings once, after the track matrices are frozen.
-// Sand bounces below the usual .018 shadow, even over thin arrows.
+// Tumbling leaves, snow and sand can all reach below the .018 shadow.
 // Indoors only the visible route counts, not raised yarn or straw.
 // One byte per cell, from 12 KiB outside to 18.5 KiB in the workshop.
 export function contactInk(track,room,artwork) {
   const garage=room==='garage-workshop', bedroom=room==='unicorn-bedroom';
   const indoor=garage || bedroom || room==='breakfast';
-  const sand=room==='sandbox-square';
-  const minInk=indoor ? .008 : sand ? .010 : .018;
+  const minInk=indoor ? .008 : .010;
   const rows=garage ? 148 : bedroom ? 112 : 96;
   const heights=new Uint8Array(128*rows);
   // Allow an extra half cell for interpolation on indoor floors.
@@ -173,7 +172,7 @@ export function contactInk(track,room,artwork) {
     };
   }
   track.traverseVisible(indexMesh);
-  if (sand && artwork) {
+  if (artwork) {
     const print=artwork.getObjectByName('Stage ribbon and cards') ?? artwork.getObjectByName('Classic cards');
     if (print?.visible) indexMesh(print);
   }
