@@ -523,8 +523,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.size=surface.size*(.9+.18*variance+.16*force);
           // The ink grid includes a .38 margin around each triangle.
           // Sample once at emission and clear stale support on slot reuse.
-          g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow)
-            ? inkAt(g.x,-g.z,0) : null;
+          const onBlanket=surface===surfaces.cloth && state.track==='forest-picnic';
+          g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
+            surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
           // Allow for the longest fibre's travel and flutter at the rim.
           g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
             Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;

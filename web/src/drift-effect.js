@@ -42,6 +42,12 @@ export function makeDriftSparks(scene,inkAt) {
     fan.visible=age<.30;
     if(!fan.visible)return;
     const t=age/.30, size=1-t, rise=.15*Math.sin(t*Math.PI);
+    // On flat outdoor ground even the longest tip clears the .035
+    // markings after the first .021 s. Only sample the low launch,
+    // including the blanket hem, at the original axle position.
+    const flat=!floor && t<.07 && (track==='forest-picnic' ||
+      track==='sandbox-square' || track==='christmas-garden');
+    const support=flat ? inkAt : floor;
     // Reflect the right fan across the car's XY plane. Mirror both the
     // basis and its local Z axis to preserve winding. The Y component
     // of that axis is always zero (no X rotation). Left slots draw first.
@@ -62,9 +68,9 @@ export function makeDriftSparks(scene,inkAt) {
       a[left+10] = a[right+10] = .045+rise*(1+i*.12);
       a[right+11] = .14+t*(.12+i*.045);
       a[left+11] = -a[right+11];
-      if(floor) {
-        clearParticleTips(a,left,floor,fan.matrix,inkAt);
-        clearParticleTips(a,right,floor,fan.matrix,inkAt);
+      if(support) {
+        clearParticleTips(a,left,support,fan.matrix,flat ? null : inkAt);
+        clearParticleTips(a,right,support,fan.matrix,flat ? null : inkAt);
       }
     }
     poses.needsUpdate=true;

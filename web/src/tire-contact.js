@@ -237,7 +237,11 @@ export function contactInk(track,room,artwork) {
     }
   }
   function indexMesh(mesh) {
-    if (!mesh.isMesh || mesh.material.transparent || !mesh.material.depthWrite) return;
+    if (!mesh.isMesh) return;
+    // The driving sheet is translucent but still supports shards and
+    // flakes. Leave the decorative pond and all other overlays out.
+    const ice=room==='christmas-garden' && mesh.name==='StudioIce';
+    if (!ice && (mesh.material.transparent || !mesh.material.depthWrite)) return;
     const g=mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     for (let i=0;i<mesh.count;i++) {
