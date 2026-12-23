@@ -10,6 +10,46 @@ import {chooseMode} from './choose-mode.mjs';
 const modes=['championship','grandPrix','cups','special','timeTrial','freeLaps','sprint'];
 const cups=['houseCup','promenadeCup','season'];
 
+async function checkGarageDrivers(page,lang) {
+  const drivers=page.locator('#drivers button');
+  const current=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+  const pressPad=await garagePad(page);
+  for (const [width,height] of [[320,700],[390,844]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await drivers.evaluateAll(picks=>{
+      const bar=document.querySelector('#drivers');
+      const rects=picks.map(b=>b.getBoundingClientRect());
+      return picks.length===8 && bar.scrollWidth===bar.clientWidth &&
+        picks.filter(b=>b.tabIndex===0).length===1 &&
+        rects.every((r,i)=>r.width>=44 && r.height>=44 && r.left>=5 && r.right<=innerWidth-5 &&
+          r.top===rects[i<4 ? 0 : 4].top && (i%4===0 || r.left>=rects[i-1].right+10) &&
+          (i<4 || (r.left===rects[i-4].left && r.top>=rects[i-4].bottom+10))) &&
+        document.querySelector('#go').getBoundingClientRect().bottom+scrollY+6<=innerHeight;
+    }),lang+' all eight drivers and Start at '+width+'×'+height);
+  }
+  await drivers.first().tap();
+  await drivers.first().focus();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await drivers.nth(4).evaluate(b=>b===document.activeElement));
+  await pressPad(14); // left wraps within the bottom row
+  assert.ok(await drivers.last().evaluate(b=>b===document.activeElement));
+  await pressPad(12);
+  assert.ok(await drivers.nth(3).evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('End');
+  await page.setViewportSize({width:568,height:320});
+  await page.waitForFunction(()=>{
+    const bar=document.querySelector('#drivers'), last=bar.lastElementChild;
+    const box=last.getBoundingClientRect(), row=bar.getBoundingClientRect();
+    return last===document.activeElement && bar.scrollWidth>bar.clientWidth &&
+      box.left>=row.left+5 && box.right<=row.right-5 && box.top>=5 && box.bottom<=innerHeight-5;
+  },null,{timeout:3000});
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await drivers.first().getAttribute('aria-pressed'),'true');
+  await drivers.last().tap();
+  assert.equal(await drivers.last().getAttribute('aria-pressed'),'true');
+  await page.locator('#drivers [data-id="'+current+'"]').tap();
+}
+
 async function checkGuideDots(page) {
   assert.ok(await page.locator('.map-guide').evaluate(guide=>{
     const rim=guide.querySelector('.map-rim > *');
@@ -937,6 +977,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.ok(await last.evaluate(b=>b===document.activeElement));
       assert.equal(await tracks.first().getAttribute('aria-current'),'step');
       assert.deepEqual(await state(),before);
+      await checkGarageDrivers(page,lang);
     }
     await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);
