@@ -306,9 +306,9 @@ final class GameSession: ObservableObject {
     private static let cupObserver = NSObject()
     private var cupStartTopic: String?
 
-    // A slow XCUIApplication.launch() can outlive the opening race. Hold
-    // only this demo's first HUD while XCTest inspects it, never the UI
-    // thread. Subscribe before signalling the frame to avoid a lost reply.
+    // launch() and the tap that loads the next room can both outlive a
+    // short demo. Hold only rounds whose podium XCTest will wait for.
+    // Subscribe before signalling the frame to avoid a lost reply.
     private func holdCupStart(_ topic: String) {
         Self.openingCup = self
         cupStartTopic = topic
@@ -487,7 +487,8 @@ final class GameSession: ObservableObject {
                firstFrameRound != engine.roundNumber {
                 firstFrameRound = engine.roundNumber
                 let topic = "fr.pieper.turbomiette.cup.\(probe.uuidString).\(firstFrameRound).frame"
-                if firstFrameRound == 1, ProcessInfo.processInfo.environment["TM_CUP_HOLD"] == "1" {
+                let heldRounds = Int(ProcessInfo.processInfo.environment["TM_CUP_HOLD"] ?? "") ?? 0
+                if firstFrameRound <= heldRounds {
                     holdCupStart(topic + ".drive")
                 }
                 let name = CFNotificationName(rawValue: topic as CFString)

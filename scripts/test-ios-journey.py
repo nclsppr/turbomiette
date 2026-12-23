@@ -195,9 +195,13 @@ PROMENADE_SECOND_LOG = f"""Test Case '-[TurboMietteUITests.TurboMietteUITests {c
     t =   111.86s Added attachment named 'Promenade-podium-1'
     t =   114.01s Tap "nextRoundButton" Button
     t =   114.76s Synthesize event
+TM_CUP round=2 step=opening
+TM_CUP round=2 step=frame
     t =   118.06s Waiting 45.0s for "MIETTES EN SOUS-BOIS" StaticText to exist
     t =   119.28s Checking existence of `"COUPE 2/3" StaticText`
     t =   119.40s Checking existence of `"racerHUD-player1" Any`
+TM_CUP round=2 step=hud
+TM_CUP round=2 step=release
     t =   187.02s Interface orientation changed to Portrait
 <unknown>:0: error: -[TurboMietteUITests.TurboMietteUITests {check["PROMENADE"]}] : fr.pieper.turbomiette crashed"""
 APP_LINE = "2026-12-13 11:18:18.123456+0000 TurboMiette[13637:1791] render"
@@ -920,19 +924,19 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
                           "Tableau de bord · manche 1/3", "Signal de fin · manche 1/3", "Capture du podium de la cuisine",
                           "Première mise à jour · manche 2/3", "Capture du duel dans la chambre"])
 
-    def test_only_first_circuit_cup_grid_can_signal_release(self):
-        for test in (TEST, check["PROMENADE"], check["SEASON"]):
+    def test_only_rounds_with_a_cup_probe_and_podium_can_signal_release(self):
+        for test, rounds in ((TEST, 1), (check["PROMENADE"], 3), (check["SEASON"], 0)):
             with self.subTest(test=test):
                 progress = check["JourneyProgress"](test, False)
                 progress.note = Mock()
                 progress.observe("TM_CUP round=1 step=release")
                 progress.observe(f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.")
-                progress.observe("TM_CUP round=2 step=release")
                 progress.observe("TM_CUP round=1 step=release private")
-                progress.observe("TM_CUP round=1 step=release")
+                for i in range(5):
+                    progress.observe(f"TM_CUP round={i} step=release")
                 expected = ["Début du parcours XCTest"]
-                if test in (TEST, check["PROMENADE"]):
-                    expected.append("Départ autorisé après lecture du tableau de bord")
+                expected.extend(f"Départ autorisé après lecture du tableau de bord · manche {i}/3"
+                                for i in range(1, rounds + 1))
                 self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
 
     def test_cup_panel_is_distinct_from_finish_and_capture(self):
@@ -1507,6 +1511,17 @@ UITests.swift:79: error: -[TurboMietteUITests.TurboMietteUITests {self.test}] : 
                 self.assertFalse(matches(*args, 13637, stamp))
         for app in (None, 13638):
             self.assertFalse(matches(*args, app, resume_capture(160)))
+
+    def test_forest_driver_loss_requires_release_after_the_second_hud(self):
+        matches = check["matches_xctest_failure"]
+        release = "TM_CUP round=2 step=release"
+        for replacement in ("", "TM_CUP round=1 step=release", release + "\n" + release,
+                            release + "\nTM_CUP round=2 step=finish"):
+            with self.subTest(replacement=replacement):
+                log = PROMENADE_SECOND_LOG.replace(release, replacement)
+                self.assertFalse(matches(check["PROMENADE"], log, 13637, 13637, resume_capture(160)))
+        early = PROMENADE_SECOND_LOG.replace(release, "").replace("TM_CUP round=2 step=frame", release)
+        self.assertFalse(matches(check["PROMENADE"], early, 13637, 13637, resume_capture(160)))
 
     def test_promenade_title_only_uses_time_left_after_scene_update(self):
         matches = check["matches_xctest_failure"]

@@ -92,15 +92,19 @@ def waiting_for_first_podium(operations):
 TIMED_EVENT = re.compile(r"\s*t =\s*(\d+\.\d+)s\s+(.+)")
 
 
-def interrupted_square_round(lines, events, capture_time):
-    # CupProbe waits for the engine without polling a button. Keep the
-    # markers interleaved with XCTest so that an early release cannot pass.
+def cup_steps(lines):
+    # Keep the markers interleaved with XCTest so that an early release cannot pass.
     steps = []
     for line in lines:
         if match := TIMED_EVENT.fullmatch(line):
             steps.append(match[2])
         elif line.strip().startswith("TM_CUP"):
             steps.append(line.strip())
+    return steps
+
+
+def interrupted_square_round(lines, events, capture_time):
+    steps = cup_steps(lines)
     launch = "Launch fr.pieper.turbomiette"
     if [op for op in steps if op.startswith(("Launch ", "Terminate ", "Tap ", "Added attachment "))] != [launch]:
         return False
@@ -122,7 +126,7 @@ def interrupted_square_round(lines, events, capture_time):
             and during(events, capture_time, -2, -1))
 
 
-def interrupted_forest_round(events, capture_time):
+def interrupted_forest_round(lines, events, capture_time):
     # The second Promenade race waits for the engine without polling the UI.
     # Only accept a driver loss between the forest HUD and the return to
     # portrait, before XCTest even queries the second podium.
@@ -131,9 +135,15 @@ def interrupted_forest_round(events, capture_time):
     round_two = 'Checking existence of `"COUPE 2/3" StaticText`'
     if ops[-3:] != [round_two, hud, "Interface orientation changed to Portrait"]:
         return False
+    steps = cup_steps(lines)
+    markers = [f"TM_CUP round=2 step={step}" for step in ("opening", "frame", "hud", "release")]
+    if [op for op in steps if op.startswith("TM_CUP round=2 ")] != markers:
+        return False
+    if steps[-5:] != [round_two, hud, *markers[2:], "Interface orientation changed to Portrait"]:
+        return False
     # The first scene update and the title share a 45 s deadline.
     forest = [op for op in ops if op.startswith("Waiting ") and '"MIETTES EN SOUS-BOIS"' in op]
-    if len(forest) != 1:
+    if len(forest) != 1 or steps[steps.index(markers[0]):steps.index(forest[0])] != markers[:2]:
         return False
     title = re.fullmatch(r'Waiting (\d+\.\d+)s for "MIETTES EN SOUS-BOIS" StaticText to exist', forest[0])
     if not title or not 0 < float(title[1]) <= 45:
@@ -352,9 +362,9 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
         if app_pid is None or pid != app_pid:
             return False
-        if interrupted_forest_round(events, capture_time):
-            return True
         current = lines[start+1:index]
+        if interrupted_forest_round(current, events, capture_time):
+            return True
         if any(line.strip().startswith("TM_CUP") for line in current):
             return interrupted_square_round(current, events, capture_time)
         return waiting_for_first_podium(operations)
@@ -521,12 +531,13 @@ class JourneyProgress:
                 for i in range(1, 4):
                     self.events[f"Added attachment named '{cup}-podium-{i}'"] = f"Capture du podium {i}/3"
             if test in (PROMENADE, HOUSE):
-                self.events["TM_CUP round=1 step=release"] = "Départ autorisé après lecture du tableau de bord"
                 for i in range(1, 3 if test == HOUSE else 4):
                     self.events[f"TM_CUP round={i} step=opening"] = f"Ouverture · manche {i}/3"
                     self.events[f"TM_CUP round={i} step=frame"] = f"Première mise à jour · manche {i}/3"
                     if test == PROMENADE or i == 1:
                         self.events[f"TM_CUP round={i} step=hud"] = f"Tableau de bord · manche {i}/3"
+                        self.events[f"TM_CUP round={i} step=release"] = (
+                            f"Départ autorisé après lecture du tableau de bord · manche {i}/3")
                         self.events[f"TM_CUP round={i} step=finish"] = f"Signal de fin · manche {i}/3"
                         self.events[f"TM_CUP round={i} step=panel"] = f"Podium affiché · manche {i}/3"
         else:
