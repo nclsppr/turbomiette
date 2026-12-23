@@ -56,18 +56,25 @@ export function bedroomRampHeight(x,north,y=Infinity) {
 
 // The outermost spark stays within .85 of the axle. Only at a foot
 // can the frozen chassis plane run into the other side of the joint.
-export function nearBedroomJoint(racer) {
+function nearBedroomJoint(racer) {
   const x=racer.x/100, north=racer.y/100;
   return ((Math.abs(19.2-x)<=.85 && Math.abs(north-15.2)<=.72) ||
           (Math.abs(north-2.8)<=.85 && Math.abs(x-3.2)<=.72)) &&
     racer.height+.01>=bedroomRampHeight(x,north);
 }
 
-// Choose the support once per burst. Beyond the side edges there is
-// open air, and the shorter turbo jets only need the steep bedroom ramps.
+// Pick the support once at launch. The jets are shorter than the sparks
+// and only reach the steep bedroom ramps and the raised toast.
+export function jetFloor(track,racer) {
+  if(track==='unicorn-bedroom' && nearBedroomJoint(racer))return bedroomRampHeight;
+  // Half the slice diagonal (.625) plus at most .85 of flight.
+  if(track==='breakfast' && Math.abs(racer.x-1720)<150 && Math.abs(racer.y-248)<150)return toastTop;
+  return null;
+}
+
 export function sparkFloor(track,racer) {
+  if(track==='breakfast' || track==='unicorn-bedroom')return jetFloor(track,racer);
   const x=racer.x/100, north=racer.y/100;
-  if(track==='unicorn-bedroom')return nearBedroomJoint(racer) ? bedroomRampHeight : null;
   if(track==='garage-workshop') {
     const dx=x-6.36, dy=north-14.12;
     if(Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2 &&
@@ -81,16 +88,18 @@ export function sparkFloor(track,racer) {
 
 const tip=new Vector3();
 // The six vertices are the ends of the three packed axes. Test the
-// finite ramp under each one, including tips that leave the side edge.
-export function clearRampJoint(a,j,floor,frame,inkAt) {
+// finite surface under each one, including tips that leave the side edge.
+export function clearParticleTips(a,j,floor,frame,inkAt) {
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
     if(frame)tip.applyMatrix4(frame);
     const x=tip.x, north=-tip.z;
     let y=floor(x,north);
-    if(inkAt) {
-      // Indoor ink is relative to the slope. The bridge already includes
+    // The printed arrow overhangs the crust. A tip over bare table
+    // must stay below it. On the bread the print is an absolute height.
+    if(inkAt && (floor!==toastTop || y>0)) {
+      // Ramp ink is relative to the slope. The bridge already includes
       // its usual chalk allowance. Outdoor markings use absolute heights.
       const ink=inkAt(x,north,y);
       if(floor===bedroomRampHeight)y+=ink;
@@ -136,6 +145,19 @@ export function bridgeHeight(x,north) {
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
 export const toastHeight=.01375*8;
+const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
+export function onToast(x,north) {
+  const dx=x-17.2, dz=2.48-north;
+  return Math.abs(dx*toastCos-dz*toastSin)<.48 && Math.abs(dx*toastSin+dz*toastCos)<.40;
+}
+
+function butterEdge(x,north) {
+  return Math.max(17.05-x,x-17.38,2.35-north,north-2.71);
+}
+function toastTop(x,north) {
+  if(!onToast(x,north))return 0;
+  return toastHeight+(butterEdge(x,north)<=0 ? .025*.96 : 0);
+}
 
 // Signed edge clearance of the two 30 × 12 cm kitchen crossings.
 // Shadows and crumbs use the same board, including its graduations.
@@ -293,8 +315,7 @@ export function placeTireContact(contact,racer,track,ink) {
     if (floor>=.10) {
       // Only raise a shadow already on the bread. The butter extends
       // .025 of the .96-wide slice above its surface, including in jumps.
-      const butter=Math.max(17.05-x,x-17.38,2.35-north,north-2.71);
-      clearance=surfaceLift(butter,spread,.025*.96+.009);
+      clearance=surfaceLift(butterEdge(x,north),spread,.025*.96+.009);
     } else if (edge<.5*spread) {
       clearance=Math.max(clearance,surfaceLift(edge,spread,rulerHeight+.009)-floor);
     } else {

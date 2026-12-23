@@ -1,5 +1,5 @@
 import { Color, Euler, FrontSide, InstancedBufferAttribute, Matrix4, Sphere, Vector3 } from 'three/webgpu';
-import { sparkFloor, clearRampJoint } from './tire-contact.js';
+import { sparkFloor, clearParticleTips } from './tire-contact.js';
 import { chipGeometry, particleBatch } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
@@ -63,8 +63,8 @@ export function makeDriftSparks(scene,inkAt) {
       a[right+11] = .14+t*(.12+i*.045);
       a[left+11] = -a[right+11];
       if(floor) {
-        clearRampJoint(a,left,floor,fan.matrix,inkAt);
-        clearRampJoint(a,right,floor,fan.matrix,inkAt);
+        clearParticleTips(a,left,floor,fan.matrix,inkAt);
+        clearParticleTips(a,right,floor,fan.matrix,inkAt);
       }
     }
     poses.needsUpdate=true;
