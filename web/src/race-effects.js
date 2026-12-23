@@ -238,14 +238,18 @@ function writeTumble(buffer,index,position,g,t,flutter,size) {
   a[j+6]=sy*size; a[j+7]=-sx*cy*size; a[j+8]=cx*cy*size;
   // A dry chip is an octahedron. Its lowest tip lies on the most
   // vertical of the three scaled axes, even as the leaf turns over.
-  if(g.floor!=null) {
-    const reach=Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
+  if(g.floor!=null && position.y<g.floor+length) {
+    // The workshop batch can switch to a rounded silhouette beside
+    // oil drops. Bound that profile too, even before the draw is chosen.
+    const reach=g.surface===surfaces.metal ? Math.hypot(a[j+1],a[j+4],a[j+7])
+      : Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
     position.y=Math.max(position.y,g.floor+reach);
   }
   a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
   // Test only low tips. A fibre just outside the embroidery should
   // keep its usual launch height, even if it later crosses the seam.
   if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
+  if(g.tape)clearParticleTips(a,j,g.tape);
 }
 
 // Keep the two silhouettes in one indexed buffer so a mixed trail stays one draw.
@@ -289,6 +293,10 @@ function crumbHeight(x,north,initial,inkAt) {
   return edge<.041 ? rulerHeight*(1-Math.max(0,edge)/.041) : 0;
 }
 
+function onBed(x,north) {
+  return x>=1.6 && x<=8.8 && north>=13.2 && north<=29.2;
+}
+
 // Both rear axles share a single draw. Debris leaves the tire at an angle,
 // while a boost plume trails along the chassis axis at launch.
 function wheelDust(scene,state,light,cars,inkAt) {
@@ -309,6 +317,13 @@ function wheelDust(scene,state,light,cars,inkAt) {
   const deck=state.track==='breakfast' ? jamHeight : state.track==='unicorn-bedroom' ? bedroomRampHeight :
     state.track==='garage-workshop' ? bridgeHeight :
     state.track==='sandbox-square' ? plankHeight : state.track==='forest-picnic' ? rootHeight : null;
+  function bedroomTape(x,north,y) {
+    // Keep low chips under the ramps. The tape can also continue
+    // across the top joint onto the flat mattress.
+    const base=y>3.8 && onBed(x,north) ? 4 : bedroomRampHeight(x,north,y);
+    // The grid stores at most .052 above the support.
+    return y>base+.054 ? base : base+inkAt(x,north,base);
+  }
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
   // positions change. These palette entries are shared and immutable.
@@ -499,7 +514,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           else if(state.track==='unicorn-bedroom') {
             // UnicornBedroomLayout.bed and the rug both shed cloth. On
             // the way down, the axle can still be on the flat mattress.
-            const bed=material==='cloth' && g.x>=1.6 && g.x<=8.8 && -g.z>=13.2 && -g.z<=29.2;
+            const bed=material==='cloth' && onBed(g.x,-g.z);
             g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
@@ -526,6 +541,12 @@ function wheelDust(scene,state,light,cars,inkAt) {
           const onBlanket=surface===surfaces.cloth && state.track==='forest-picnic';
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
             surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
+          // The workshop floor is level, but even a bare tile can cut
+          // through a long metal shaving. Keep clear of the paint as well.
+          if(surface===surfaces.metal)g.floor=(inkAt?.(g.x,-g.z,0) ?? 0)+.001;
+          // On the ramp the paint height is relative to the slope at
+          // each tip. Only launches near a marking need to follow it.
+          g.tape=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
           // Allow for the longest fibre's travel and flutter at the rim.
           g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
             Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;

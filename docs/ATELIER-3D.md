@@ -2602,6 +2602,12 @@ Sur un téléphone de 375 pixels de large, le bouton du garage affichait de nouv
 
 Le [parcours du garage](../web/scripts/qualify-mode-menu.mjs) choisit le championnat puis les spéciales et vérifie le titre à 375 × 812 avant de revenir au petit format et de passer en paysage. Il conserve les deux niveaux de choix, avec les trois coupes derrière « Coupes ».
 
+## Copeaux sur les rampes de Dodo Rodéo et éclats sur les dalles de Boucan au garage
+
+Dans la chambre, les [débris des roues](../web/src/race-effects.js) lancés près du ruban suivent sa hauteur au-dessus du parquet, de la rampe ou du matelas. Les six pointes restent libres de passer sous la rampe quand elles viennent de l’étage inférieur. Dans le garage, les éclats métalliques restent au-dessus des dalles et de leurs flèches, y compris quand des gouttes d’huile arrondissent la géométrie du lot. En tours libres, le sol nu suffit. La correction réutilise la grille des ombres et les lots de 20 ou 60 particules. Aucun changement du pilotage ni des versions Apple.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue les deux démonstrations avec Lola, graine 42, à 60 et 120 Hz dans les deux qualités. Entre les secondes 4 et 13, 165 des 1 427 positions échantillonnées au-dessus d’un marquage avaient au moins une pointe sous ses triangles avant correction. Aucune dans le même essai local après correction. Le contrôle vérifie aussi la hauteur des éclats sur le sol nu et une roue dans l’huile à 240 Hz sans grille en tours libres.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
