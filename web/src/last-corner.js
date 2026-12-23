@@ -68,6 +68,7 @@ export function lastCorner() {
     const seek=document.createElement('input'), clock=document.createElement('span');
     controls.className='gp-transport';
     playback.type='button';
+    playback.className='gp-button';
     playback.hidden=true;
     seek.type='range';
     seek.min='0';
@@ -75,7 +76,7 @@ export function lastCorner() {
     clock.setAttribute('aria-hidden','true');
     controls.append(seek,playback,clock);
     const buttons=[];
-    let frame, playhead, timer, history, last, duration, view;
+    let frame, playhead, timer, history, last, duration, view, observer;
     const choices=state.duel ? document.createElement('div') : null;
     if (choices) {
       const viewer=document.createElement('div');
@@ -145,16 +146,32 @@ export function lastCorner() {
     function pause() {
       cancelAnimationFrame(timer);
       timer=undefined;
-      playback.hidden=Boolean(calm);
-      playback.className='gp-button';
+      // Hiding the focused button via CSS would send focus back to the page.
+      const hide=reduced();
+      if (hide && document.activeElement===playback) {
+        const pad=playback.classList.contains('pad-focus');
+        seek.focus({preventScroll:true});
+        if (pad) markPadFocus(seek);
+        seek.scrollIntoView({block:'nearest'});
+      }
+      playback.hidden=hide;
+      playback.classList.remove('is-playing');
       playback.textContent=frame===last?'Relire l’extrait':'Reprendre';
+    }
+    function stop() {
+      if (observer) {
+        observer.disconnect();
+        observer=undefined;
+        motion.removeEventListener('change',pause);
+      }
+      pause();
     }
     function play() {
       if (reduced()) { pause(); return; }
       if (frame===last) draw(0);
       const start=performance.now(), origin=playhead;
       let tick=0;
-      playback.className='gp-button is-playing';
+      playback.classList.add('is-playing');
       playback.textContent='Pause';
       function advance(now) {
         if (!box.isConnected || !box.open || !box.closest('dialog[open]') || reduced()) {
@@ -179,8 +196,20 @@ export function lastCorner() {
     seek.oninput=()=>{ draw(seek.valueAsNumber); pause(); };
     playback.onclick=()=>timer===undefined?play():pause();
     box.ontoggle=()=>{
-      pause();
-      if (!box.open) return;
+      stop();
+      if (!box.open || !box.isConnected) return;
+      const dialog=box.closest('dialog[open]');
+      if (!dialog) return;
+      if (!calm) {
+        // A paused replay has no animation loop. The dialog can close or
+        // replace its podium without ever toggling the details element.
+        observer=new MutationObserver(()=>{
+          if (!dialog.open || !box.isConnected) stop();
+        });
+        observer.observe(dialog,{attributeFilter:['open']});
+        observer.observe(box.parentElement,{childList:true});
+        motion.addEventListener('change',pause);
+      }
       if (!view) {
         prepareSeats();
         select(seats[0]);

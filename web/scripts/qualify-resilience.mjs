@@ -374,6 +374,12 @@ try {
   assert.match(await seek.getAttribute('aria-valuetext'),/^\d,\d{2} secondes? sur \d,\d{2} secondes?$/);
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await playback.waitFor({state:'visible'});
+  assert.equal(await playback.textContent(),'Relire l’extrait');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await playback.waitFor({state:'hidden'});
+  assert.ok(await seek.evaluate(el=>el===document.activeElement));
   await page.keyboard.press('Escape');
   await seek.waitFor({state:'hidden'});
   assert.ok(await summary.evaluate(el=>el===document.activeElement));
@@ -387,18 +393,34 @@ try {
   });
   // The OS preference can change without closing the replay. Freeze in
   // place and leave the slider usable. Turning motion back on is opt-in.
+  await page.keyboard.press('Tab');
+  assert.ok(await playback.evaluate(el=>el===document.activeElement));
   await page.emulateMedia({reducedMotion:'reduce'});
   await playback.waitFor({state:'hidden'});
   await pollInput();
+  assert.ok(await seek.evaluate(el=>el===document.activeElement));
   const frozen=await seek.inputValue();
   await page.emulateMedia({reducedMotion:'no-preference'});
   await playback.waitFor({state:'visible'});
   assert.equal(await seek.inputValue(),frozen);
   assert.notEqual(await playback.textContent(),'Pause');
   await playback.click();
+  await seek.press('End');
   await seek.press('Home');
   await pollInput();
   assert.equal(await seek.inputValue(),'0');
+  // While paused there is no animation frame to recover controller focus.
+  await padPress(13);
+  assert.ok(await playback.evaluate(el=>el.matches('.pad-focus:focus')));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await playback.waitFor({state:'hidden'});
+  assert.ok(await seek.evaluate(el=>el.matches('.pad-focus:focus')));
+  await padPress(15);
+  assert.equal(await seek.inputValue(),'1');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await playback.waitFor({state:'visible'});
+  assert.equal(await seek.inputValue(),'1');
+  assert.equal(await playback.textContent(),'Reprendre');
   await summary.click();
   console.log('Static finish path, keyboard seeking and playback interruption passed');
   const disconnectAtPodium = process.env.DISCONNECT_AT_PODIUM === '1';

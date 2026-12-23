@@ -662,6 +662,16 @@ try {
     assert.match(await slider.getAttribute('aria-valuetext'),/^\d\.\d{2} seconds? of \d\.\d{2} seconds?$/);
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }
+  // Changing the system preference must keep the second player's
+  // chosen frame and accessible viewpoint, even while paused.
+  const playback=replay.locator('.gp-transport button');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await playback.waitFor({state:'visible'});
+  await playback.focus();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await playback.waitFor({state:'hidden'});
+  assert.ok(await replay.getByRole('slider').evaluate(el=>el===document.activeElement && el.value==='1'));
+  assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');
   await snapshot('duel-replay');
   // Back belongs to the open replay first. Reopening should restore the
   // second seat without sending either player back to the garage.
