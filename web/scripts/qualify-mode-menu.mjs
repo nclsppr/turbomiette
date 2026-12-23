@@ -899,6 +899,11 @@ export async function qualifyModeMenu(browser,site,catalog) {
     for (const mode of ['championship','special']) {
       await page.setViewportSize({width:320,height:568});
       await chooseMode(page,mode);
+      // Keep the selected name whole at 200%, even when the ticket
+      // crosses the old 320px threshold for showing the extra label.
+      await page.setViewportSize({width:375,height:812});
+      await wholeWords('#mode strong');
+      await page.setViewportSize({width:320,height:568});
       await holdOnMap(page.locator('#enlarge-circuit'));
       if (mode==='special') await shortMap(true);
       await page.evaluate(()=>scrollTo(0,0));
