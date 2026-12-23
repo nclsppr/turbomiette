@@ -2572,6 +2572,12 @@ Pendant le chargement, choisir « Coupes », « Promenade » puis « À deux sur
 
 Le [test de démarrage](../web/scripts/qualify-startup.mjs) vérifie la reprise automatique, puis une seconde panne suivie d’un essai manuel depuis les spéciales. Il contrôle la coupe, les deux places, la vue aérienne imposée en duel et la restitution de l’état de l’historique. Le contre-la-montre repasse ensuite en solo et rend le choix de caméra.
 
+## Jets et étincelles au-dessus de la confiture et des règles sur le Web
+
+Dans la cuisine, une impulsion au-dessus de la confiture pouvait disparaître dès la première image. À la sortie d’une règle, le bolide était déjà sur la table alors que les étincelles traversaient encore les graduations. Les [effets de contact](../web/src/tire-contact.js) choisissent le relief à la naissance du jet ou de la gerbe. Une ellipse englobe la pulpe et les pépins. Chaque règle garde sa propre limite, et les pointes tiennent compte des flèches imprimées. La correction ne change que la hauteur des particules. Elle réutilise la grille des marquages, la géométrie et les lots de rendu existants.
+
+Le [test de contact](../web/scripts/test-contact.mjs) vérifie les six pointes sur le modèle GLB décodé à 60, 120 et 144 Hz, en qualité normale et légère. Il couvre la confiture dans les deux sens, les quatre extrémités et les deux flèches des règles avec le jet du joueur, celui d’un rival et les huit étincelles. Le bolide s’éloigne après la première image pour vérifier que la gerbe garde son point de départ.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

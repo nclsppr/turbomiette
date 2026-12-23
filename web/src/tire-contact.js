@@ -63,12 +63,14 @@ function nearBedroomJoint(racer) {
     racer.height+.01>=bedroomRampHeight(x,north);
 }
 
-// Pick the support once at launch. The jets are shorter than the sparks
-// and only reach the steep bedroom ramps and the raised toast.
+// Pick the support once at launch, including up to .85 of flight.
 export function jetFloor(track,racer) {
   if(track==='unicorn-bedroom' && nearBedroomJoint(racer))return bedroomRampHeight;
-  // Half the slice diagonal (.625) plus at most .85 of flight.
-  if(track==='breakfast' && Math.abs(racer.x-1720)<150 && Math.abs(racer.y-248)<150)return toastTop;
+  if(track==='breakfast') {
+    const x=racer.x/100, north=racer.y/100;
+    if(Math.abs(x-17.2)<1.5 && Math.abs(north-2.48)<1.5)return toastTop;
+    if((Math.abs(x-5.6)<1.67 && Math.abs(north-6.8)<1.44) || rulerEdge(x,north)<.86)return crossingTop;
+  }
   return null;
 }
 
@@ -94,6 +96,9 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
     if(frame)tip.applyMatrix4(frame);
+    // Table ink is capped at .110 below the toast. Skip the grid for
+    // the high part of the arc, even when the launch was on a ruler.
+    if(floor===crossingTop && tip.y>=.111)continue;
     const x=tip.x, north=-tip.z;
     let y=floor(x,north);
     // The printed arrow overhangs the crust. A tip over bare table
@@ -164,6 +169,14 @@ function toastTop(x,north) {
 export const rulerHeight=.0048*8;
 export function rulerEdge(x,north) {
   return Math.max(Math.abs(x-11.36)-1.2,Math.abs(north-(north<4.4 ? 1.68 : 7.12))-.48);
+}
+
+// Upper bounds of the opaque GLB details, independent of wheel physics.
+// The ellipse includes both the pulp and seeds. The two boards also
+// carry raised graduations. Allow for quantization at the board edges.
+function crossingTop(x,north) {
+  if(x<8)return ((x-5.6)/.82)**2+((north-6.8)/.59)**2<=1 ? .075 : 0;
+  return rulerEdge(x,north)<=.001 ? .043 : 0;
 }
 
 // Spills and rulers rise above the table or floor. Cover their baked
