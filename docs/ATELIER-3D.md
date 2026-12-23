@@ -2462,6 +2462,14 @@ Le choix reste en deux temps. Les trois coupes apparaissent après « Coupes ».
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie chaque mot des titres et des neuf légendes en français et en anglais, de part et d’autre du changement de mise en page, à 539, 540 et 600 pixels de large ainsi qu’au format paysage 568 × 320. Il contrôle également la place des plans dans les illustrations et l’absence de défilement horizontal des cartes. À taille normale, les trois coupes restent visibles sans défilement à 540 × 530.
 
+## Reprendre le chargement de la course pendant une mise à jour Web
+
+Lors des [courses publiques après la correction de la tartine](https://github.com/nclsppr/turbomiette/actions/runs/51345173886), Firefox a reçu une 404 sur le module d’entrée de la version précédente et Edge sur le module de course de la version courante. Les deux courses ont réussi à la relance sur la même révision. Les journaux ne permettent pas d’attribuer ces erreurs à un cache précis.
+
+Le [document du garage](../web/public/_headers) demande désormais aux caches de ne pas le conserver. Les fichiers nommés par leur empreinte restent en cache un an. Si [l’import du jeu](../web/src/ui.js) échoue à la première ouverture en ligne, le garage recharge la même adresse après 1,2 seconde. La reprise automatique est commune aux deux modules et limitée à un seul rechargement. Une précharge manquée suivie d’un import réussi laisse la partie démarrer. Hors ligne ou après une seconde panne, le bouton « Réessayer » reprend la main. Une panne du moteur WebAssembly conserve la reprise manuelle.
+
+Le [test du garage](../web/scripts/qualify-startup.mjs) interrompt les modules avant le lancement du moteur. Il vérifie le choix de la coupe Promenade pendant l’attente, deux pannes successives sur des modules différents, la reprise au clavier ou au clic, les deux langues et un seul chargement du moteur. Le [test du cache](../web/scripts/test-asset-headers.mjs) vérifie aussi les 100 règles exactes autorisées et le refus de la 101ᵉ.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
