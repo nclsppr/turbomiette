@@ -2456,6 +2456,12 @@ En sortant de la tartine, le bolide retrouve la table avant que les dernières p
 
 Le [test de contact](../web/scripts/test-contact.mjs) simule une impulsion sur chacun des quatre côtés de la tartine, à 60 et 120 Hz, en qualité normale et légère. Il confronte les pointes au modèle GLB jusqu’à extinction, puis vérifie séparément le passage sous la flèche. La physique des roues et du saut reste inchangée.
 
+## Titres des coupes en grands caractères sur le Web
+
+Le choix reste en deux temps. Les trois coupes apparaissent après « Coupes ». La place disponible dans la fenêtre de sélection et la taille du texte déterminent maintenant si les trois illustrations viennent sous le titre. À 540 pixels de large et 200 %, « Promenade » et « Snowflake » restent entiers. Les cartes conservent les noms, l’ordre des manches et les plans des trois spéciales.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie chaque mot des titres et des neuf légendes en français et en anglais, de part et d’autre du changement de mise en page, à 539, 540 et 600 pixels de large ainsi qu’au format paysage 568 × 320. Il contrôle également la place des plans dans les illustrations et l’absence de défilement horizontal des cartes. À taille normale, les trois coupes restent visibles sans défilement à 540 × 530.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

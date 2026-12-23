@@ -502,14 +502,26 @@ export async function qualifyModeMenu(browser,site,catalog) {
     }),id+' and its focus ring must stay visible after rotation');
   }
   async function wholeWords(selector) {
-    assert.ok(await page.locator(selector).evaluate(el=>{
+    assert.ok(await page.locator(selector).evaluateAll(labels=>{
       const range=document.createRange();
-      return [...el.textContent.matchAll(/\S+/g)].every(word=>{
+      return labels.length>0 && labels.every(el=>[...el.textContent.matchAll(/\S+/g)].every(word=>{
         range.setStart(el.firstChild,word.index);
         range.setEnd(el.firstChild,word.index+word[0].length);
         return range.getClientRects().length===1;
-      });
+      }));
     }),selector+' should wrap between words, not split them');
+  }
+  async function largeCupNames(lang) {
+    const original=page.viewportSize();
+    for(const [width,height] of [[539,600],[540,600],[568,320],[600,600]]) {
+      await page.setViewportSize({width,height});
+      await wholeWords('[data-kind=cups] .event-list strong, .cup-stop-name');
+      await itinerary(lang);
+      assert.ok(await panel.locator('[data-mode]').evaluateAll(cards=>
+        cards.length===3 && cards.every(el=>el.scrollWidth<=el.clientWidth+1)),
+        lang+' cup cards fit at '+width+'×'+height);
+    }
+    await page.setViewportSize(original);
   }
   async function holdKey(key) {
     await page.keyboard.down(key);
@@ -641,6 +653,11 @@ export async function qualifyModeMenu(browser,site,catalog) {
           photos.at(-1).right<=row.getBoundingClientRect().right-24;
       }),id+' visible on short phones with space for the selection tick');
     }
+    const compact=page.viewportSize();
+    await page.setViewportSize({width:540,height:530});
+    assert.ok(await panel.locator('#panel-body').evaluate(body=>body.scrollHeight<=body.clientHeight+1),
+      'At normal text size keep all three cups visible in a short landscape window');
+    await page.setViewportSize(compact);
     // Follow the displayed rows, including the one-column phone layout.
     const key=await card('promenadeCup').evaluate(el=>
       el.offsetTop===document.querySelector('[data-mode="houseCup"]').offsetTop?'ArrowRight':'ArrowDown');
@@ -746,6 +763,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.keyboard.press('Enter');
     await rotateOnLastChoice('season');
     await itinerary('fr');
+    await largeCupNames('fr');
     // Force a compact layout and its reversal in one frame, so the two
     // resize notifications can coalesce regardless of the CI frame rate.
     await page.keyboard.press('Home');
@@ -832,6 +850,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await holdKey('Enter');
     await menu('cups','promenadeCup');
     await itinerary('en');
+    await largeCupNames('en');
     assert.ok(await focus('promenadeCup'));
     assert.match(await card('season').textContent(),/Snowflake Cup/i);
     await card('season').tap();

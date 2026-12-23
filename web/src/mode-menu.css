@@ -219,9 +219,13 @@
 }
 @media (max-width:539px) {
   [data-kind=modes] .event-list { grid-template-columns:minmax(0,1fr); }
+}
+/* Let the posters move below the trophy when larger text would split
+   the cup name, even if the phone has crossed into landscape. */
+@container mode-picker (width < max(496px,17rem)) {
   [data-kind=cups] .event-list button { flex-wrap:wrap; }
   [data-kind=cups] .event-list button > span:first-of-type { flex:1; }
-  .cup-itinerary { width:100%; padding:2px 5px 2px 2px; }
+  [data-kind=cups] .cup-itinerary { width:100%; padding:2px 5px 2px 2px; }
   .cup-itinerary img { aspect-ratio:1.65; }
 }
 
