@@ -57,7 +57,34 @@ function checkMapTour(course) {
     assert.deepEqual(leg.target,pins[i]);
     const name=course.id+' leg '+(i+1);
     assert.ok(leg.crumbs.length>0,name+' has no guide dots');
-    for (const [x,y] of leg.crumbs) clearGround(x,y,4,'guide dot',true);
+    for (const [x,y] of leg.crumbs) {
+      clearGround(x,y,4,'guide dot',true);
+      assert.ok(points.slice(1).some(([u,v],k)=>{
+        const [a,b]=points[k], dx=u-a, dy=v-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy || 1)));
+        return Math.hypot(x-a-dx*t,y-b-dy*t)<=2.001;
+      }),name+' guide dot off the road');
+      if (plan.sprint) {
+        const [a,b]=leg.target;
+        assert.ok(Math.abs(x-a)>=20 || Math.abs(y-b+35)>=18,name+' guide dot on sprint flag');
+      }
+      // A 1.8-unit dot should be readable all the way around. Include
+      // the navy rim (stroke 6) and the offset base of each numbered pin.
+      for (const [j,[a,b]] of pins.entries()) {
+        const dx=Math.abs(x-a);
+        if (j===3) {
+          const gap=j===i
+            ? Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(y-b-.5)-12.5))-9
+            : Math.hypot(Math.max(0,dx-14),Math.max(0,Math.abs(y-b-2)-10))-4;
+          assert.ok(gap>=2,name+' guide dot on finish flag');
+        } else if (plan.sprint && j===1) {
+          assert.ok(Math.hypot(Math.max(0,dx-10),Math.max(0,Math.abs(y-b)-12))>=11,name+' guide dot on start');
+        } else {
+          assert.ok(Math.hypot(dx,y-b)>=(i===j?27:21.5),name+' guide dot on gate '+(j+1));
+          assert.ok(Math.hypot(dx,y-b-3)>=21,name+' guide dot on gate shadow');
+        }
+      }
+    }
     function clearance(x,y,radius) {
       clearGround(x,y,radius,name+' stop',true);
       if (motif) assert.ok(Math.hypot(x-motif.x,y-motif.y)>=radius+motif.radius,name+' covers drawing');

@@ -105,12 +105,38 @@ export function mapLegs(course,legs) {
       const [a,b]=sample(distance-5), [u,v]=sample(distance+5);
       return {x,y,angle:Math.atan2(v-b,u-a)};
     }
-    const crumbs=[];
-    for (let d=26;d<length-26;d+=8) {
-      const [x,y]=sample(d);
-      if (gapToGround(x,y,true)>4 && arrows.every(([a,b])=>Math.hypot(a-x,b-y)>11)) crumbs.push([x,y]);
+    const index=result.length, crumbs=[];
+    function addDot(x,y) {
+      if (gapToGround(x,y,true)<=4 || arrows.some(([a,b])=>Math.hypot(a-x,b-y)<=11)) return;
+      // Crossings can be off-centre. Keep two units for the dot beyond
+      // the actual ink, including the current rim and the pin shadows.
+      for (const [j,[a,b]] of plan.pins.entries()) {
+        const dx=Math.abs(x-a), dy=y-b;
+        if (j===3) {
+          if (index===3) {
+            // 44 × 37, centred half a unit below the flag, rx 6, stroke 6.
+            if (Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(dy-.5)-12.5))<11) return;
+          } else if (dx<20 && dy>-14 && dy<18) return;
+        } else if (plan.sprint && j===1) {
+          if (dx<21 && Math.abs(dy)<23) return;
+        } else {
+          if (Math.hypot(dx,dy)<(j===index?27:21.5) || Math.hypot(dx,dy-3)<21) return;
+          if (plan.sprint && dx<20 && Math.abs(dy+35)<18) return;
+        }
+      }
+      crumbs.push([x,y]);
     }
-    const index=result.length;
+    for (let d=26;d<length-26;d+=8) addDot(...sample(d));
+    // Between close pins try the centre line first. In a tight bend
+    // a two-unit shift keeps the whole dot inside the ten-unit road.
+    if (!crumbs.length) {
+      for (const offset of [0,2,-2]) {
+        for (let d=22;!crumbs.length && d<length-22;d++) {
+          const {x,y,angle}=pose(d);
+          addDot(x-offset*Math.sin(angle),y+offset*Math.cos(angle));
+        }
+      }
+    }
     function park(distance) {
       obstacles??={plan,arrows,signs:surfaceSigns(course,plan.project),gapToGround,motif};
       return parkCar(length,pose,obstacles,index,distance);
