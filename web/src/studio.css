@@ -1013,6 +1013,11 @@ dialog.workshop { container:workshop / inline-size; }
   #garage #vehicle-name { margin:4px 0; }
 }
 @media (max-height:760px) and (max-width:700px), (max-height:600px) {
+  #mode-rule { display:none; }
+}
+/* A second row of portraits fits on phones if Settings shares the mode
+   row. Keep the rule visible and use the compact ratings beside the car. */
+@media (max-height:920px) and (max-width:700px), (max-height:600px) {
   #garage { padding-inline:8px; }
   .mast .brand { width:53px; }
   #garage .mast h1 { font-size:20px; white-space:nowrap; }
@@ -1029,7 +1034,6 @@ dialog.workshop { container:workshop / inline-size; }
   #garage .stat meter { grid-area:2/1/3/-1; height:3px; }
   #garage .stat meter::-webkit-meter-bar { height:3px; }
   #garage #workshop { padding-block:3px; outline-offset:-2px; }
-  #mode-rule { display:none; }
   #garage .track-caption h2 { font-size:21px; }
   #garage #vehicle-name { margin:1px 0 2px; line-height:1; }
   #config { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px; }
@@ -1074,6 +1078,18 @@ dialog.workshop { container:workshop / inline-size; }
     mask-image:linear-gradient(90deg,transparent,black 8px,black calc(100% - 8px),transparent);
   }
   #garage #drivers button:enabled:hover { transform:none; }
+}
+/* A tall single-column garage can show the whole crew. Keep room
+   for the focus rings between rows and clear the strip's edge fade. */
+@media (max-width:700px) and (min-height:700px) {
+  @container setup (width < 387px) {
+    #garage #drivers {
+      grid-template-columns:repeat(4,minmax(44px,min(7svh,58px)));
+      justify-content:space-evenly; gap:12px 14px;
+      margin:0; padding:8px 6px;
+      overflow:visible; background:none; mask-image:none;
+    }
+  }
 }
 /* A long circuit label can stretch the other column. Leave the extra
    space below Start so the full focus ring stays on a short screen. */
@@ -1205,7 +1221,7 @@ dialog.workshop { container:workshop / inline-size; }
 @media (max-width:700px) and (orientation:portrait) and (min-height:561px) {
   #garage .poster:has(+ .tracks > :nth-child(6)) {
     & .map-preview { width:min(100%,58svh - 255px); }
-    @media (max-height:760px) {
+    @media (max-height:815px) {
       grid-template-columns:1fr 48%;
       & .map-preview { grid-area:1/2/3; width:min(100%,80svh - 322px); }
       & .track-caption { grid-area:2/1; background:none; }

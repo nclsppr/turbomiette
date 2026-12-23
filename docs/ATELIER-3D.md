@@ -2430,6 +2430,12 @@ Le [test du menu](../web/scripts/qualify-mode-menu.mjs) parcourt les trois carte
 
 Le [test de contact](../web/scripts/test-contact.mjs) suit une impulsion du joueur et d’un rival, puis les huit étincelles du joueur sur la maquette décodée à 60 et 120 Hz, en qualité normale et légère. Sur ces deux positions de départ, 312 jets et 292 étincelles comptés image par image traversaient la surface avant la correction. Aucun ne la traverse après. Le test contrôle également la position horizontale des jets et les limites de visibilité des étincelles. Les rayons de mesure sont réservés au test.
 
+## Les huit pilotes dans le garage Web en portrait
+
+Sur un téléphone d’au moins 700 pixels de haut où les huit portraits ne tiennent pas de front, le garage les répartit sur deux rangées de quatre. Les flèches gauche et droite bouclent sur la rangée en cours. Haut et bas changent de rangée dans la même colonne. Les réglages partagent la ligne du mode aux hauteurs intermédiaires. Les écrans courts et le paysage étroit gardent le défilement horizontal avec recentrage du portrait actif.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie en français et en anglais les huit cibles d’au moins 44 pixels, la place du départ dans la Coupe des flocons à 320 × 700 et 390 × 844, puis le passage en paysage à 568 × 320. Il distingue le déplacement du focus au clavier et à la manette de la validation tactile du huitième pilote. Le changement reste dans la feuille de style du garage, sans nouvelle image ni modification du rendu en course.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
