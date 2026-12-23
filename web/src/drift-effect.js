@@ -1,10 +1,10 @@
 import { Color, Euler, FrontSide, InstancedBufferAttribute, Matrix4, Sphere, Vector3 } from 'three/webgpu';
-import { nearBedroomJoint, clearBedroomJoint } from './tire-contact.js';
+import { sparkFloor, clearRampJoint } from './tire-contact.js';
 import { chipGeometry, particleBatch } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
 // One opaque batch per player. Only the launch pose needs a world transform.
-export function makeDriftSparks(scene) {
+export function makeDriftSparks(scene,inkAt) {
   const fan=particleBatch(chipGeometry(),8,FrontSide);
   const poses=fan.geometry.attributes.poseOrigin.data;
   const colors=new InstancedBufferAttribute(new Float32Array(8*3),3);
@@ -24,11 +24,11 @@ export function makeDriftSparks(scene) {
   colors.array.copyWithin(12,0,12);
   fan.count=8;
   fan.visible=false;scene.add(fan);
-  let age=1, joint=false;
+  let age=1, floor=null;
   return (player,dt,rewarded,reduced,track)=>{
     if(reduced) {fan.visible=false;age=1;return;}
     if(rewarded) {
-      joint=track==='unicorn-bedroom' && nearBedroomJoint(player);
+      floor=sparkFloor(track,player);
       fan.position.set(player.x/100,player.height+(player.chassisLift??0),-player.y/100);
       // Freeze the fan in the rear axle's frame, including the cross-slope.
       fan.rotation.set(player.chassisBank??player.bank??0,player.heading,player.pitch??0,'YZX');
@@ -62,9 +62,9 @@ export function makeDriftSparks(scene) {
       a[left+10] = a[right+10] = .045+rise*(1+i*.12);
       a[right+11] = .14+t*(.12+i*.045);
       a[left+11] = -a[right+11];
-      if(joint) {
-        clearBedroomJoint(a,left,fan.matrix);
-        clearBedroomJoint(a,right,fan.matrix);
+      if(floor) {
+        clearRampJoint(a,left,floor,fan.matrix,inkAt);
+        clearRampJoint(a,right,floor,fan.matrix,inkAt);
       }
     }
     poses.needsUpdate=true;
