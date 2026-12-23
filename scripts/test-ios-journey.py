@@ -734,14 +734,49 @@ worker(sys.argv[1] == "--replay", int(sys.argv[2]))
                      "TM_INSTRUMENTS track=--forest-picnic recovered=2",
                      "TM_COCKPIT track=--forest-picnic step=switch", "TM_COCKPIT track=--forest-picnic step=paused",
                      "TM_COCKPIT track=--forest-picnic step=switched", "TM_COCKPIT track=--forest-picnic step=overview",
-                     "TM_COCKPIT track=--forest-picnic step=verified", "TM_COCKPIT track=--forest-picnic step=complete",
+                     "TM_COCKPIT track=--forest-picnic step=tapped", "TM_COCKPIT track=--forest-picnic step=verified", "TM_COCKPIT track=--forest-picnic step=complete",
                      "Test Case 'unrelated' started.", "TM_COCKPIT track=--christmas-garden step=complete"):
             progress.observe(line)
         self.assertEqual([call.args[0] for call in progress.note.call_args_list],
                          ["Début du parcours XCTest", "Préparation XCTest à 233.01 s", "Première ouverture à 283.46 s",
                           "Menu prêt 5/6", "Première mise à jour 5/6", "Habitacle complet au relevé 2 · circuit 5/6",
                           "Changement de caméra 5/6", "Guide de pause visible 5/6", "Caméra changée en pause 5/6",
-                          "Retour en vue aérienne 5/6", "Vue pilote et carte vérifiées 5/6", "Circuit terminé 5/6"])
+                          "Retour en vue aérienne 5/6", "Toucher de la caméra terminé 5/6",
+                          "Vue pilote et carte vérifiées 5/6", "Circuit terminé 5/6"])
+
+    def test_first_launch_steps_are_ordered_and_scoped_to_trial_and_promenade(self):
+        for test in (check["TRIAL"], check["PROMENADE"], check["LESSON"]):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            for line in ("t = 0.40s Open fr.pieper.turbomiette",
+                         f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.",
+                         "t = 0.50s Launch fr.pieper.turbomiette", "t = 0.80s Open fr.pieper.turbomiette",
+                         "t = 1.00s Launch fr.pieper.turbomiette private", "t = 1.20s Setting up automation session",
+                         "t = 1.30s Launch fr.pieper.turbomiette", "t = 1.40s Launch fr.pieper.turbomiette",
+                         "t = 2.00s Wait for fr.pieper.turbomiette to idle",
+                         "t = 2.50s     Setting up automation session",
+                         "t = 3.00s Wait for another.app to idle", "t = 3.90s Wait for fr.pieper.turbomiette to idle",
+                         "t = 4.50s Wait for fr.pieper.turbomiette to idle", "TM_TRIAL step=menu"):
+                progress.observe(line)
+            expected = ["Début du parcours XCTest", "Première ouverture à 0.80 s"]
+            if test != check["LESSON"]:
+                expected += ["Lancement de l’app à 1.30 s", "Connexion de XCTest à 2.50 s",
+                             "Attente de stabilité au lancement à 3.90 s"]
+            if test == check["TRIAL"]:
+                expected.append("Bouton Jouer présent")
+            self.assertEqual([call.args[0] for call in progress.note.call_args_list], expected)
+
+    def test_incomplete_launch_does_not_consume_a_later_idle_wait(self):
+        for test, end in ((check["TRIAL"], 'Waiting 20.0s for "playButton" Button to exist'),
+                          (check["PROMENADE"], "TM_CUP round=1 step=opening")):
+            progress = check["JourneyProgress"](test, False)
+            progress.note = Mock()
+            for event in (f"Test Case '-[TurboMietteUITests.TurboMietteUITests {test}]' started.",
+                          "t = 1.20s Open fr.pieper.turbomiette", "t = 1.50s Launch fr.pieper.turbomiette",
+                          "t = 2.00s Setting up automation session", end, "t = 3.00s Wait for fr.pieper.turbomiette to idle"):
+                progress.observe(event)
+            self.assertNotIn("Attente de stabilité au lancement à 3.00 s",
+                             [call.args[0] for call in progress.note.call_args_list])
 
     def test_trial_records_the_post_delivery_wait_and_first_frame_only_in_its_case(self):
         for test in (check["TRIAL"], check["LESSON"]):

@@ -48,7 +48,8 @@ final class TurboMietteUITests: XCTestCase {
         let ready = firstSceneUpdate(in: app)
         #endif
         launchGame(app)
-        tap("playButton", in: app)
+        print("TM_TRIAL step=menu")
+        tapReady(app.buttons["playButton"], in: app)
         tap("chooseTrackButton", in: app)
         tap("raceModePicker", in: app)
         tap("Contre-la-montre", in: app)
@@ -435,9 +436,16 @@ final class TurboMietteUITests: XCTestCase {
             XCTAssertEqual(camera.value as? String, "Vue aérienne", track)
             XCTAssertFalse(map.exists, track)
             print("TM_COCKPIT track=\(track) step=overview")
-            // The camera was just resolved after resuming. Keep the
-            // unique, hittable target without a second existence poll.
-            tapReady(app.buttons["cameraModeButton"], in: app)
+            // The live HUD can replace its accessibility nodes while XCTest
+            // handles interruptions. Bind this single tap to the app using
+            // the current centre of the unique, hittable control.
+            let target = app.buttons["cameraModeButton"]
+            XCTAssertTrue(target.isHittable, track)
+            let bounds = app.frame, button = target.frame
+            XCTAssertTrue(bounds.contains(button) && button.width >= 44 && button.height >= 44, track)
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: button.midX - bounds.minX, dy: button.midY - bounds.minY)).tap()
+            print("TM_COCKPIT track=\(track) step=tapped")
             XCTAssertEqual(camera.value as? String, "Vue pilote", track)
             XCTAssertTrue(map.exists, track)
             print("TM_COCKPIT track=\(track) step=verified")

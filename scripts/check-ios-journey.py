@@ -508,6 +508,12 @@ class JourneyProgress:
         self.seen = set()
         self.events = {}
         self.trial = test == TRIAL
+        # Only the first launch. Later controls also wait for idleness.
+        self.startup = {
+            "Open fr.pieper.turbomiette": ("Launch fr.pieper.turbomiette", "Lancement de l’app"),
+            "Launch fr.pieper.turbomiette": ("Setting up automation session", "Connexion de XCTest"),
+            "Setting up automation session": ("Wait for fr.pieper.turbomiette to idle", "Attente de stabilité au lancement"),
+        } if test in (TRIAL, PROMENADE) else {}
         self.timed = {"Set Up": "Préparation XCTest", "Open fr.pieper.turbomiette": "Première ouverture"}
         if test in CAMERA_TRACKS:
             tracks = ("cuisine", "--bedroom", "--workshop", "--sandbox-square", "--forest-picnic", "--christmas-garden")
@@ -516,7 +522,8 @@ class JourneyProgress:
                 for step, label in (("launch", "Ouverture du circuit"), ("start", "Menu prêt"),
                                     ("controls", "Première mise à jour"), ("switch", "Changement de caméra"),
                                     ("paused", "Guide de pause visible"), ("switched", "Caméra changée en pause"),
-                                    ("overview", "Retour en vue aérienne"), ("verified", "Vue pilote et carte vérifiées"),
+                                    ("overview", "Retour en vue aérienne"), ("tapped", "Toucher de la caméra terminé"),
+                                    ("verified", "Vue pilote et carte vérifiées"),
                                     ("complete", "Circuit terminé")):
                     self.events[f"TM_COCKPIT track={track} step={step}"] = f"{label} {i}/6"
                 for sample in (2, 3):
@@ -545,7 +552,8 @@ class JourneyProgress:
                            'Tap "pauseButton" Button': "Pause demandée",
                            'Tap "resumeButton" Button': "Reprise demandée"}
             if self.trial:
-                self.events.update({"TM_TRIAL step=tapped": "Retour du toucher de départ",
+                self.events.update({"TM_TRIAL step=menu": "Bouton Jouer présent",
+                                    "TM_TRIAL step=tapped": "Retour du toucher de départ",
                                     "TM_TRIAL step=title": "Titre CHRONO visible",
                                     "TM_TRIAL step=hud": "Tableau de bord solo vérifié",
                                     "TM_TRIAL step=steer": "Direction actionnée"})
@@ -586,6 +594,11 @@ class JourneyProgress:
                 self.note("Début du parcours XCTest")
         elif self.active:
             event = re.sub(r"^\s*t =\s*\d+\.\d+s\s+", "", line)
+            if self.startup and event in ('Waiting 20.0s for "playButton" Button to exist', "TM_TRIAL step=menu",
+                                          "TM_CUP round=1 step=opening", 'Tap "startRaceButton" Button'):
+                for step, _ in self.startup.values():
+                    self.timed.pop(step, None)
+                self.startup.clear()
             if self.trial:
                 if event == 'Tap "startRaceButton" Button':
                     self.timed["Synthesize event"] = "Envoi du toucher de départ"
@@ -598,6 +611,9 @@ class JourneyProgress:
                 tick = re.fullmatch(r"\s*t =\s*(\d{1,4}\.\d{2})s\s+.+", line)
                 if tick:
                     self.note(f"{self.timed.pop(event)} à {tick[1]} s")
+                    if event in self.startup:
+                        step, label = self.startup[event]
+                        self.timed[step] = label
                     # XCTest checks idleness both before and after delivery.
                     if event == "Synthesize event":
                         self.timed["Wait for fr.pieper.turbomiette to idle"] = "Attente de stabilité après le toucher"
