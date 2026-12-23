@@ -908,7 +908,14 @@ for (const [track,probes,inks,stage] of [
   // longest sparks can still reach the slope at the end of their flight.
   const exits=garage ? feetAt : track==='sandbox-square' ? [[9.04,15.92],[15.76,15.92]]
     : track==='forest-picnic' ? [[14.64,17.44],[18.16,17.44]] : [];
-  const launches=ramps.length ? [
+  // Fire through the jam in both directions, from the table back over
+  // each ruler end, and above the raised arrows on the two boards.
+  const launches=jam ? [
+    {x:592,y:672,heading:0}, {x:528,y:688,heading:Math.PI},
+    ...[168,712].flatMap(y=>[
+      {x:1270,y,heading:0}, {x:1002,y,heading:Math.PI}, {x:y===168 ? 1142 : 1162,y,heading:0,height:.0384}
+    ])
+  ].map(pose=>({height:0,pitch:0,...pose})) : ramps.length ? [
     {x:1933,y:1520,heading:0,height:0,pitch:0},
     {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)}
   ] : exits.map(([x,north],index)=>{
@@ -929,15 +936,24 @@ for (const [track,probes,inks,stage] of [
     return gap;
   }
   if(launches.length) {
+    const toppings=[];
+    if (jam) {
+      const area=new Box3(new Vector3(4.7,.009,-7.45),new Vector3(6.49,.082,-6.15));
+      glb.scene.traverseVisible(m=>{
+        if(m.isMesh && m.material.depthWrite && area.containsBox(new Box3().setFromObject(m))) toppings.push(m);
+      });
+      assert(toppings.includes(jam) && toppings.length>1,'jam and seeds');
+    }
     // Fire just once. Inspect the packed octahedra while the driver moves
     // away. The launch plane must stay with the original pose.
     for(const [index,pose] of launches.entries()) for(const light of [false,true]) for(const hz of [60,120,144]) {
-      const world=new Scene(), strips=ramps[index]??floor;
-      // Isolate a single power pulse without rolling grains. The centre
-      // is .13 past each joint, just beyond both .12 chassis probes.
+      const world=new Scene();
+      const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[index]??floor;
+      // Isolate a single power pulse without rolling grains.
       const driver={...p,...pose,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0};
       const rival={...driver,id:'opponent',playerIndex:null,events:0};
-      const race={...state,track,racers:[driver,rival]}, step=raceEffects(world,race,light);
+      const race={...state,track,racers:[driver,rival]};
+      const step=raceEffects(world,race,light,null,null,jam ? ink : null);
       const jets=world.getObjectByName('Tire debris'), sparks=world.getObjectByName('Drift sparks');
       const launch=new Matrix4().makeRotationFromEuler(new Euler(0,driver.heading,driver.pitch,'YZX'));
       launch.setPosition(driver.x/100,driver.height,-driver.y/100);
@@ -952,7 +968,7 @@ for (const [track,probes,inks,stage] of [
         assert.equal(jets.count,n<.22*hz ? 2 : 0);
         assert(sparks.visible && sparks.count===8);
         // Only the tail of a burst can reach the shallower slopes.
-        if(!ramps.length && n>1 && n<.26*hz)continue;
+        if(!ramps.length && !jam && n>1 && n<.26*hz)continue;
         nozzle.set(-.32-.67*n/hz,.09,-.08).applyMatrix4(launch);
         for(const mesh of [jets,sparks]) for(let slot=0;slot<mesh.count;slot++) {
           debrisPose(mesh,slot,model);
@@ -961,18 +977,20 @@ for (const [track,probes,inks,stage] of [
             assert(origin.distanceTo(sparks.boundingSphere.center)+model.getMaxScaleOnAxis()<sparks.boundingSphere.radius);
             model.premultiply(sparks.matrix);
           }
-          const gap=tipGap(strips,0);
+          const gap=tipGap(strips,jam ? -Infinity : 0);
           if(mesh===jets)assert(Math.hypot(origin.x-nozzle.x,origin.z-nozzle.z)<2e-6);
           assert(gap>=0,track+' '+mesh.name+' below joint '+index+' at '+hz+' Hz, frame '+n+' slot '+slot);
+          // Between seeds the jam dips below its highest point.
           // The bridge supports an extra .020 of chalk above the deck.
-          if(gap<(garage ? .023 : .003)) {
+          if(gap<(jam ? .030 : garage ? .023 : .003)) {
             if(mesh===jets)closeJets++;
             else closeSparks++;
           }
         }
       }
       if(ramps.length)assert(closeJets>0,'the turbo jets skim the rainbow ramp');
-      if(ramps.length || hz===144)assert(closeSparks>0,track+' sparks skim the slope');
+      if(jam && pose.x<800)assert(closeJets>0,'turbo over the jam');
+      if(jam || ramps.length || hz===144)assert(closeSparks>0,track+' sparks skim the surface');
     }
   }
   // In a duel the trailing car can hit the joint at a different angle.
