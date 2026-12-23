@@ -863,18 +863,38 @@ for (const [track,probes,inks,stage] of [
     const offset=d/Math.hypot(.37,.55);
     return [6.36-.37*offset,14.12+.55*offset];
   }) : probes;
-  if(ramps.length) {
+  // At each exit the chassis probes are already on the flat, but the
+  // longest sparks can still reach the slope at the end of their flight.
+  const exits=garage ? feetAt : track==='sandbox-square' ? [[9.04,15.92],[15.76,15.92]]
+    : track==='forest-picnic' ? [[14.64,17.44],[18.16,17.44]] : [];
+  const launches=ramps.length ? [
+    {x:1933,y:1520,heading:0,height:0,pitch:0},
+    {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)}
+  ] : exits.map(([x,north],index)=>{
+    const heading=(garage ? Math.atan2(.55,-.37) : 0)+(index===0 ? Math.PI : 0);
+    return {x:x*100+13*Math.cos(heading),y:north*100+13*Math.sin(heading),heading,height:0,pitch:0};
+  });
+  const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
+  const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
+  function tipGap(meshes,base) {
+    origin.setFromMatrixPosition(model);
+    let gap=Infinity;
+    for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
+      tip.setFromMatrixColumn(model,axis).multiplyScalar(sign).add(origin);
+      probe.ray.origin.set(tip.x,1,tip.z);
+      const [hit]=probe.intersectObjects(meshes,false);
+      gap=Math.min(gap,tip.y-Math.max(base,hit?.point.y??base));
+    }
+    return gap;
+  }
+  if(launches.length) {
     // Fire just once. Inspect the packed octahedra while the driver moves
     // away. The launch plane must stay with the original pose.
-    const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
-    const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
-    for(const [index,strips] of ramps.entries()) for(const light of [false,true]) for(const hz of [60,120]) {
-      const world=new Scene();
+    for(const [index,pose] of launches.entries()) for(const light of [false,true]) for(const hz of [60,120,144]) {
+      const world=new Scene(), strips=ramps[index]??floor;
       // Isolate a single power pulse without rolling grains. The centre
       // is .13 past each joint, just beyond both .12 chassis probes.
-      const driver={...p,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0,
-        ...(index===0 ? {x:1933,y:1520,heading:0,height:0,pitch:0}
-                     : {x:320,y:293,heading:Math.PI/2,height:.13/2.6,pitch:Math.atan(1/2.6)})};
+      const driver={...p,...pose,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0};
       const rival={...driver,id:'opponent',playerIndex:null,events:0};
       const race={...state,track,racers:[driver,rival]}, step=raceEffects(world,race,light);
       const jets=world.getObjectByName('Tire debris'), sparks=world.getObjectByName('Drift sparks');
@@ -890,6 +910,8 @@ for (const [track,probes,inks,stage] of [
         driver.events=0;
         assert.equal(jets.count,n<.22*hz ? 2 : 0);
         assert(sparks.visible && sparks.count===8);
+        // Only the tail of a burst can reach the shallower slopes.
+        if(!ramps.length && n>1 && n<.26*hz)continue;
         nozzle.set(-.32-.67*n/hz,.09,-.08).applyMatrix4(launch);
         for(const mesh of [jets,sparks]) for(let slot=0;slot<mesh.count;slot++) {
           debrisPose(mesh,slot,model);
@@ -898,23 +920,18 @@ for (const [track,probes,inks,stage] of [
             assert(origin.distanceTo(sparks.boundingSphere.center)+model.getMaxScaleOnAxis()<sparks.boundingSphere.radius);
             model.premultiply(sparks.matrix);
           }
-          origin.setFromMatrixPosition(model);
+          const gap=tipGap(strips,0);
           if(mesh===jets)assert(Math.hypot(origin.x-nozzle.x,origin.z-nozzle.z)<2e-6);
-          let gap=Infinity;
-          for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
-            tip.setFromMatrixColumn(model,axis).multiplyScalar(sign).add(origin);
-            probe.ray.origin.set(tip.x,1,tip.z);
-            const [hit]=probe.intersectObjects(strips,false);
-            gap=Math.min(gap,tip.y-Math.max(0,hit?.point.y??0));
-          }
-          assert(gap>=0,mesh.name+' below joint '+index+' at '+hz+' Hz, frame '+n+' slot '+slot);
-          if(gap<.003) {
+          assert(gap>=0,track+' '+mesh.name+' below joint '+index+' at '+hz+' Hz, frame '+n+' slot '+slot);
+          // The bridge supports an extra .020 of chalk above the deck.
+          if(gap<(garage ? .023 : .003)) {
             if(mesh===jets)closeJets++;
             else closeSparks++;
           }
         }
       }
-      assert(closeJets>0 && closeSparks>0,'the trails skim the floor instead of floating over the joint');
+      if(ramps.length)assert(closeJets>0,'the turbo jets skim the rainbow ramp');
+      if(ramps.length || hz===144)assert(closeSparks>0,track+' sparks skim the slope');
     }
   }
   // In a duel the trailing car can hit the joint at a different angle.
@@ -928,7 +945,10 @@ for (const [track,probes,inks,stage] of [
     const feet=[0,0], players=cars.map(()=>0);
     const paint=solo ? reverse.ink : ink;
     const marks=solo ? reverse.guides : guides;
-    let painted=0;
+    const markedJoint=ramps.length || garage || layout.specialStageID==='grand-detour';
+    const world=new Scene(), burst=markedJoint && hz===60 && makeDriftSparks(world,paint);
+    const sparks=world.getObjectByName('Drift sparks');
+    let painted=0, sparksOnInk=0;
     const ends=jam && new Set();
     for (let n=0;n<120*hz;n++) {
       const race=engine.step(1/hz,{},1.6,false,true);
@@ -940,6 +960,19 @@ for (const [track,probes,inks,stage] of [
           ? Math.abs(x-u)<1.8 && Math.abs(north-v)<1
           : Math.hypot(x-u,north-v)<.7);
         if (index<0) continue;
+        // Sample the longest tip at launch and the next one as it lands
+        // across the printed guides. Use the actual pitch of each axle.
+        if(burst) {
+          let last=0;
+          for(const age of [.01,.29,43/144]) {
+            burst(driver,age-last,last===0,false,track);
+            debrisPose(sparks,last===0 ? 3 : 2,model).premultiply(sparks.matrix);
+            const gap=tipGap(marks,-Infinity);
+            if(Number.isFinite(gap))sparksOnInk++;
+            assert(gap>0,(layout.specialStageID??track)+' spark under ink at frame '+n+' age '+age);
+            last=age;
+          }
+        }
         const car=cars[driver.playerIndex];
         placeTireContact(car.contact,driver,track,paint);
         alignVehicle(car,driver);
@@ -967,7 +1000,8 @@ for (const [track,probes,inks,stage] of [
     assert(players.every(n=>n>0) && (layout.specialStageID==='seau-express' || feet.every(n=>n>0)),
       (layout.specialStageID??track)+' missing ramp samples');
     if (jam) assert.equal(ends.size,4,'both ends of both rulers with one axle still on the table');
-    if (ramps.length || garage || layout.specialStageID==='grand-detour') {
+    if (burst) assert(sparksOnInk>0,'missing spark samples over ink');
+    if (markedJoint) {
       assert(painted>0,'missing ink at a ramp joint on '+(layout.specialStageID??track));
     }
   }

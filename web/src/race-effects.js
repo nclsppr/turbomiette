@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, nearBedroomJoint, clearBedroomJoint, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
+import { bedroomRampHeight, nearBedroomJoint, clearRampJoint, bridgeHeight, plankHeight, rootHeight, rugContactLift, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -153,14 +153,14 @@ function soloRing() {
   return ring;
 }
 
-function humanMarker(scene,i,duel) {
+function humanMarker(scene,i,duel,inkAt) {
   const ring = duel ? new T.Mesh(new T.RingGeometry(.29,.317,40),new T.MeshBasicMaterial({
     color:colors[i], depthTest:false, depthWrite:false, transparent:true, opacity:.84, toneMapped:false
   })) : soloRing();
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 8; scene.add(ring);
   const label = duel && duelTag(scene,i);
   const heading = duel && duelHeading(scene,i);
-  const sparks = makeDriftSparks(scene);
+  const sparks = makeDriftSparks(scene,inkAt);
   let rumbleAt = -1;
   return (state,input,dt,viewport,driverView,reduced,overview) => {
     const p = state.racers[i], bits = p.events ?? state.events;
@@ -585,7 +585,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
         writePose(matrices,count,position,g.launch,scale);
-        if(g.joint)clearBedroomJoint(matrices.array,count*matrices.stride);
+        if(g.joint)clearRampJoint(matrices.array,count*matrices.stride,bedroomRampHeight);
       } else {
         const size=g.size*(1-t*t);
         if(g.surface.stretch) {
@@ -633,8 +633,8 @@ function wheelDust(scene,state,light,cars,inkAt) {
 }
 
 export function raceEffects(scene,state,light,cars,patches,inkAt) {
-  const humans = [humanMarker(scene,0,state.duel)];
-  if (state.duel) humans.push(humanMarker(scene,1,true));
+  const humans = [humanMarker(scene,0,state.duel,inkAt)];
+  if (state.duel) humans.push(humanMarker(scene,1,true,inkAt));
   const dust = wheelDust(scene,state,light,cars,inkAt);
   const prints = makeTirePrints(scene,state,patches);
   return (state,input,dt,height,driverView,reduced,low,overview,motionDt=dt) => {

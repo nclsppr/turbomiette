@@ -63,15 +63,41 @@ export function nearBedroomJoint(racer) {
     racer.height+.01>=bedroomRampHeight(x,north);
 }
 
+// Choose the support once per burst. Beyond the side edges there is
+// open air, and the shorter turbo jets only need the steep bedroom ramps.
+export function sparkFloor(track,racer) {
+  const x=racer.x/100, north=racer.y/100;
+  if(track==='unicorn-bedroom')return nearBedroomJoint(racer) ? bedroomRampHeight : null;
+  if(track==='garage-workshop') {
+    const dx=x-6.36, dy=north-14.12;
+    if(Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2 &&
+       Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=.85)return bridgeHeight;
+  } else if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44 &&
+            Math.abs(Math.abs(x-12.4)-3.36)<=.85)return plankHeight;
+  else if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52 &&
+          Math.abs(Math.abs(x-16.4)-1.76)<=.85)return rootHeight;
+  return null;
+}
+
 const tip=new Vector3();
 // The six vertices are the ends of the three packed axes. Test the
 // finite ramp under each one, including tips that leave the side edge.
-export function clearBedroomJoint(a,j,frame) {
+export function clearRampJoint(a,j,floor,frame,inkAt) {
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
     if(frame)tip.applyMatrix4(frame);
-    lift=Math.max(lift,bedroomRampHeight(tip.x,-tip.z)+.001-tip.y);
+    const x=tip.x, north=-tip.z;
+    let y=floor(x,north);
+    if(inkAt) {
+      // Indoor ink is relative to the slope. The bridge already includes
+      // its usual chalk allowance. Outdoor markings use absolute heights.
+      const ink=inkAt(x,north,y);
+      if(floor===bedroomRampHeight)y+=ink;
+      else if(floor===bridgeHeight)y=Math.max(y,Math.max(0,y-bridgeChalk)+ink);
+      else y=Math.max(y,ink);
+    }
+    lift=Math.max(lift,y+.001-tip.y);
   }
   if(lift===0)return;
   if(!frame) {
@@ -99,13 +125,13 @@ export function rootHeight(x,north) {
 // GarageLayout.bridgeHeading, in the rotated workshop. The 0.32-high
 // central deck extends .48 either way. Both ramps drop over 2.08 units.
 // Include the chalk dashes above the physical surface for loose chips.
-const bridgeLength=Math.hypot(.37,.55);
+const bridgeLength=Math.hypot(.37,.55), bridgeChalk=.020;
 const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
 export function bridgeHeight(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
   const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
-  return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+.020 : 0;
+  return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+bridgeChalk : 0;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.

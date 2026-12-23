@@ -2436,6 +2436,12 @@ Sur un téléphone d’au moins 700 pixels de haut où les huit portraits ne tie
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie en français et en anglais les huit cibles d’au moins 44 pixels, la place du départ dans la Coupe des flocons à 320 × 700 et 390 × 844, puis le passage en paysage à 568 × 320. Il distingue le déplacement du focus au clavier et à la manette de la validation tactile du huitième pilote. Le changement reste dans la feuille de style du garage, sans nouvelle image ni modification du rendu en course.
 
+## Étincelles sur le pont, la planche et la racine du Web
+
+Au pied d’une pente, les roues peuvent déjà rouler à plat alors que les étincelles retombent encore sur le bois. Chaque gerbe conserve le relief du lieu de départ pendant ses 0,30 s. Les six pointes de chaque éclat déterminent le déplacement vertical minimal. La même grille que celle des ombres tient compte de la craie du garage et des rubans, y compris au retour dans Le Grand Détour. Les huit éclats restent dans le même lot de rendu par joueur.
+
+Le [test des contacts](../web/scripts/test-contact.mjs) lance une impulsion aux deux extrémités des reliefs, en qualité légère et normale, à 60, 120 et 144 Hz. Il confronte aussi les pointes aux marquages des modèles GLB sur des positions de duel et de spéciale, à la naissance de la gerbe et juste avant son extinction. Seul le rendu Web change, sans modifier la trajectoire ni les portes.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
