@@ -2566,6 +2566,12 @@ Le [document du garage](../web/public/_headers) demande désormais aux caches de
 
 Le [test du garage](../web/scripts/qualify-startup.mjs) interrompt les modules avant le lancement du moteur. Il vérifie le choix de la coupe Promenade pendant l’attente, deux pannes successives sur des modules différents, la reprise au clavier ou au clic, les deux langues et un seul chargement du moteur. Le [test du cache](../web/scripts/test-asset-headers.mjs) vérifie aussi les 100 règles exactes autorisées et le refus de la 101ᵉ.
 
+## Garder les deux joueurs pendant la reprise du garage Web
+
+Pendant le chargement, choisir « Coupes », « Promenade » puis « À deux sur cet écran » pouvait conduire à un départ en solo après une erreur du module de course. Le [garage](../web/src/ui.js) reprend le choix des joueurs et le chemin de retour depuis les spéciales au prochain rechargement de cet onglet. Le choix temporaire est retiré de l’historique dès sa lecture. L’adresse et les préférences permanentes des joueurs restent inchangées.
+
+Le [test de démarrage](../web/scripts/qualify-startup.mjs) vérifie la reprise automatique, puis une seconde panne suivie d’un essai manuel depuis les spéciales. Il contrôle la coupe, les deux places, la vue aérienne imposée en duel et la restitution de l’état de l’historique. Le contre-la-montre repasse ensuite en solo et rend le choix de caméra.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -1316,8 +1316,31 @@ byId('mode').addEventListener('change', () => {
   else if (duel.disabled && duel.checked) duel.checked = false;
   changeMode(returning ? previousRace.track : undefined);
 });
+// A retry belongs to this history entry. Keep the optional second seat
+// and the way back from the specials out of permanent preferences.
+function reloadGarage() {
+  try {
+    const choice = {mode:modeTrigger.value, duel:duel.checked, previousRace};
+    history.replaceState({turboGarageRetry:choice, original:history.state}, '');
+  } catch { /* An embedded garage can block history changes. */ }
+  location.reload();
+}
+function restoreGarage() {
+  const state = history.state;
+  const choice = state?.turboGarageRetry;
+  if (!choice) return;
+  try { history.replaceState(state.original, ''); } catch {}
+  if (performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
+      !Object.hasOwn(rules, choice.mode)) return;
+  modeTrigger.value = choice.mode;
+  duel.checked = choice.duel === true;
+  if (choice.mode === 'special' && Object.hasOwn(rules, choice.previousRace?.mode)) {
+    previousRace = choice.previousRace;
+  }
+}
 const savedMode = pref('mode',modeTrigger.value);
 if (Object.hasOwn(rules,savedMode)) modeTrigger.value = savedMode;
+restoreGarage();
 modeTrigger.addEventListener('change',()=>store('mode',modeTrigger.value));
 for(const id of ['difficulty','view']) { const el=byId(id); const val=pref(id,el.value); if([...el.options].some(o=>o.value===val))el.value=val;el.addEventListener('change',()=>store(id,el.value));}
 changeMode();
@@ -1377,7 +1400,7 @@ async function initialize() {
     // Like the entry in index.html, retry only on the original navigation.
     // A failed preload alone is harmless if import() still resolves.
     if (!game && navigator.onLine && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
-      setTimeout(() => location.reload(), 1200);
+      setTimeout(reloadGarage, 1200);
       return;
     }
     if (game) raceError(e);
@@ -1387,7 +1410,7 @@ async function initialize() {
     retry.setAttribute('aria-describedby','status');
     retry.textContent='Réessayer';
     retry.disabled=false;
-    retry.onclick=()=>location.reload();
+    retry.onclick=reloadGarage;
     if (document.activeElement === document.body) retry.focus();
   }
 }

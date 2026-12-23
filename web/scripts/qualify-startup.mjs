@@ -4,10 +4,10 @@ import {chooseMode, readMode} from './choose-mode.mjs';
 // Block a module per document, including any speculative modulepreload.
 // Each case gets a fresh module map, HTTP cache and language preference.
 export async function qualifyStartup(browser, site) {
-  for (const {missing, english, offline, chooseCup} of [
+  for (const {missing, english, offline, chooseCup, viaSpecial} of [
     {missing:[]}, {missing:['index']}, {missing:['index','index']},
     {missing:['index','index'], english:true}, {missing:['index'], offline:true},
-    {missing:['game'], chooseCup:true}, {missing:['game','game'], english:true},
+    {missing:['game'], chooseCup:true}, {missing:['game','game'], english:true, chooseCup:true, viaSpecial:true},
     {missing:['index','game']}, {missing:['game'], offline:true}
   ]) {
     const page = await browser.newPage({viewport:{width:844, height:390}});
@@ -40,8 +40,13 @@ export async function qualifyStartup(browser, site) {
       });
       await page.goto(url.href, {waitUntil:'domcontentloaded'});
       if (chooseCup) {
-        try { await chooseMode(page, 'promenadeCup'); }
-        finally { selection.resolve(); }
+        try {
+          await page.evaluate(() => history.replaceState({source:'garage'}, ''));
+          await chooseMode(page, 'promenadeCup');
+          await page.check('#duel');
+          assert.ok(await page.isVisible('#track-duel'));
+          if (viaSpecial) await page.click('#switch-tracks');
+        } finally { selection.resolve(); }
       }
       if (failures === 2 || offline) {
         const retry = page.getByRole('button', {name:english ? 'Try again' : 'Réessayer', exact:true});
@@ -63,7 +68,20 @@ export async function qualifyStartup(browser, site) {
       await page.getByRole('button', {name:english ? 'Start race' : 'Prendre le départ', exact:true}).waitFor();
       assert.equal(await page.locator('#drivers button[data-id]').count(), 8);
       assert.ok(await page.locator('#go').isEnabled());
-      if (chooseCup) assert.equal(await readMode(page), 'promenadeCup');
+      if (chooseCup) {
+        if (viaSpecial) {
+          assert.equal(await readMode(page), 'special');
+          assert.ok(!await page.isChecked('#duel') && await page.isDisabled('#duel'));
+          await page.click('#switch-tracks');
+        }
+        assert.equal(await readMode(page), 'promenadeCup');
+        assert.ok(await page.isChecked('#duel'), 'keep both players after the module retry');
+        assert.ok(await page.isVisible('#track-duel') && await page.isVisible('#duel-setup'));
+        assert.ok(await page.isDisabled('#view'));
+        assert.deepEqual(await page.evaluate(() => history.state), {source:'garage'});
+        await chooseMode(page, 'timeTrial');
+        assert.ok(!await page.isChecked('#duel') && await page.isEnabled('#view'));
+      }
       assert.equal(page.url(), url.href);
       assert.equal(documents, failures + 1);
       assert.equal(requests.length, documents);
@@ -72,5 +90,5 @@ export async function qualifyStartup(browser, site) {
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
-  console.log('Garage and game recovery OK (one shared retry, saved cup, manual reload, offline signal, FR and EN).');
+  console.log('Garage and game recovery OK (one shared retry, two-player cup and return from specials, manual reload, offline signal, FR and EN).');
 }
