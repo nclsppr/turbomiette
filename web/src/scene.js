@@ -413,8 +413,7 @@ export async function makeRaceRenderer(canvas) {
     // During the race its instance buffer changes, its transform stays fixed.
     tightenTrackBounds(track,true);
     if (profile.outdoor || state.mode!=='freeLaps') {
-      const arrows=state.track==='garage-workshop' ? scene.getObjectByName('Garage arrows') : null;
-      current.ink=contactInk(track,state.track,arrows);
+      current.ink=contactInk(track,state.track,scene);
     }
     current.effects=raceEffects(scene,state,lightProfile,cars,circuit?.mapSurfaces,current.ink);
     if (lightProfile && state.duel && (state.track==='breakfast' || state.track==='garage-workshop' || state.track==='unicorn-bedroom')) {

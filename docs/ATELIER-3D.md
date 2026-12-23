@@ -2388,6 +2388,12 @@ Freiner avant la tartine fait apparaître deux situations absentes de la démons
 
 Le [test de contact](../web/scripts/test-contact.mjs) guide Lola vers les portes avec la graine 42 et compare chaque position au décor décodé. À 60 et 120 Hz, en freinant à partir de X = 1 500, 17 centres de miettes sur 438 passaient sous la tranche ou son marquage en cumulant les deux qualités. En freinant à partir de X = 1 600, 4 centres d’ombre sur 23 passaient sous le beurre. Aucune de ces intersections ne subsiste dans les mêmes essais locaux. Les capacités de 20 et 60 particules, l’appel de dessin commun et les versions Apple restent inchangés.
 
+## Sable sur les flèches du square Web
+
+Dans **Pelle Position** et **Seau express**, un grain retombe à 0,012 unité au premier rebond et finit sa course à 0,006. Les flèches peintes culminent à environ 0,013. La [grille des ombres](../web/src/tire-contact.js) de 12 Kio du square inclut maintenant les couches minces du sable et les dessins actifs du parcours. Le [grain](../web/src/race-effects.js) prélève la hauteur au départ. Les deux arcs tiennent dans la marge de la même cellule, sans lecture supplémentaire pendant le vol. Sur le sable nu, le rebond reste à sa hauteur d’origine.
+
+Le [test de contact](../web/scripts/test-contact.mjs) suit Lola en pilotage automatique avec la graine 42, les deux profils et des pas de 1/60 et 1/120 s. Il compare la limite basse de chaque grain aux triangles des flèches et des cartes. Sur 2 958 positions au-dessus de ces marquages, 282 centres passaient sous la peinture avant correction. Aucun ne passe dessous dans les mêmes essais locaux, même en tenant compte du volume du grain. La planche, les trajectoires et le nombre de particules restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
