@@ -1205,14 +1205,12 @@ function keyCode({code,key,location}) {
 }
 window.addEventListener('keydown',e=>{
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-  // Opening a panel can move focus to the next action (even Resume).
-  // The shortcut to the specials changes direction without moving focus.
-  // Require a fresh press to confirm or leave another menu level.
+  // Opening and closing a dialog both move focus. Don't let a held
+  // Enter activate the next button or toggle the same control twice.
+  // Arrow keys still repeat when browsing and panning the map.
   if (e.repeat && (
     (e.key==='Escape' && panel.open) ||
-    (e.key==='Enter' && (modalKind==='modes' || modalKind==='cups' || modalKind==='pause' ||
-      e.target===modeTrigger || e.target===switchTracks ||
-      e.target.matches?.('#grand-prix .resume-cup, #camera, #pause')))
+    (e.key==='Enter' && e.target.matches?.('button, summary'))
   )) {
     e.preventDefault();
     return;

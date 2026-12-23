@@ -422,6 +422,32 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.keyboard.down(key); // repeat, possibly on a newly focused button
     await page.keyboard.up(key);
   }
+  async function holdOnMap(opener) {
+    await opener.focus();
+    await holdKey('Enter');
+    assert.equal(await panel.count(),1,'holding Enter must leave the map open');
+    assert.equal(await panel.getAttribute('data-kind'),'circuit');
+    const title=panel.locator('#panel-title');
+    const initial=await title.textContent();
+    // Both arrow keydowns still count, including across the last stop.
+    await holdKey('ArrowRight');
+    assert.notEqual(await title.textContent(),initial);
+    await page.keyboard.press('ArrowLeft');
+    assert.notEqual(await title.textContent(),initial);
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await title.textContent(),initial);
+    const zoom=panel.locator('.map-zoom');
+    await zoom.focus();
+    await holdKey('Enter');
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+    await holdKey('Enter');
+    assert.equal(await zoom.getAttribute('aria-pressed'),'false');
+    await panel.locator('#panel-actions .primary').focus();
+    await holdKey('Enter');
+    assert.equal(await panel.count(),0,'holding Enter on Close must not reopen the map');
+    assert.ok(await opener.evaluate(el=>el===document.activeElement));
+    return initial;
+  }
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
     assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
@@ -475,6 +501,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
     await page.locator('#go:enabled').waitFor();
     await page.evaluate(()=>document.fonts.ready);
+    const options=page.locator('#race-options');
+    await options.locator('summary').focus();
+    for(const open of [true,false]) {
+      await holdKey('Enter');
+      assert.equal(await options.evaluate(el=>el.open),open);
+    }
     await page.check('#duel');
     const original=await state();
     await trigger.focus();
@@ -717,6 +749,8 @@ export async function qualifyModeMenu(browser,site,catalog) {
     // At 200% text, landscape can push the course strip below the fold.
     // Follow the pending choice, leaving the confirmed start unchanged.
     const tracks=page.locator('#tracks button');
+    assert.match(await holdOnMap(tracks.last()),/North Star/);
+    assert.equal(await tracks.first().getAttribute('aria-current'),'step');
     async function lastTrackInView(context) {
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       assert.ok(await tracks.last().evaluate(el=>{
@@ -728,6 +762,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     for (const mode of ['championship','special']) {
       await page.setViewportSize({width:320,height:568});
       await chooseMode(page,mode);
+      await holdOnMap(page.locator('#enlarge-circuit'));
       await page.evaluate(()=>scrollTo(0,0));
       await largeTrackNames();
       await tracks.first().focus();
