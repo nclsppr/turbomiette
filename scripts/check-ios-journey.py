@@ -89,6 +89,39 @@ def waiting_for_first_podium(operations):
     return check in polling and all(op in allowed for op in polling)
 
 
+TIMED_EVENT = re.compile(r"\s*t =\s*(\d+\.\d+)s\s+(.+)")
+
+
+def interrupted_square_round(lines, events, capture_time):
+    # CupProbe waits for the engine without polling a button. Keep the
+    # markers interleaved with XCTest so that an early release cannot pass.
+    steps = []
+    for line in lines:
+        if match := TIMED_EVENT.fullmatch(line):
+            steps.append(match[2])
+        elif line.strip().startswith("TM_CUP"):
+            steps.append(line.strip())
+    launch = "Launch fr.pieper.turbomiette"
+    if [op for op in steps if op.startswith(("Launch ", "Terminate ", "Tap ", "Added attachment "))] != [launch]:
+        return False
+    markers = [f"TM_CUP round=1 step={step}" for step in ("opening", "frame", "hud", "release")]
+    if [op for op in steps if op.startswith("TM_CUP")] != markers:
+        return False
+    start = steps.index(markers[0])
+    if launch not in steps[:start] or steps[start+1] != markers[1]:
+        return False
+    title = re.fullmatch(r'Waiting (\d+\.\d+)s for "PELLE POSITION" StaticText to exist', steps[start+2])
+    if not title or not 0 < float(title[1]) <= 45:
+        return False
+    lookup = 'Checking existence of `"PELLE POSITION" StaticText`'
+    allowed = {lookup, 'Checking `Expect predicate `existsNoRetry == 1` for object "PELLE POSITION" StaticText`',
+               "Capturing element debug description"}
+    tail = [lookup, 'Checking existence of `"COUPE 1/3" StaticText`', 'Checking existence of `"racerHUD-player1" Any`',
+            *markers[2:], "Interface orientation changed to Portrait"]
+    return (steps[-len(tail):] == tail and all(op in allowed for op in steps[start+3:-len(tail)])
+            and during(events, capture_time, -2, -1))
+
+
 def interrupted_forest_round(events, capture_time):
     # The second Promenade race waits for the engine without polling the UI.
     # Only accept a driver loss between the forest HUD and the return to
@@ -300,7 +333,7 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
     if start is None or lines[start] != f"Test Case '{case}' started.":
         return False
     events = [match.groups() for line in lines[start+1:index]
-              if (match := re.fullmatch(r"\s*t =\s*(\d+\.\d+)s\s+(.+)", line))]
+              if (match := TIMED_EVENT.fullmatch(line))]
     if test == SEASON and message == "XCTAssertTrue failed - Missing final season title":
         return app_pid == pid and interrupted_season_title(events, capture_time)
     if test == LESSON and message == ('XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") '
@@ -317,8 +350,14 @@ def matches_xctest_failure(test, log, pid, app_pid=None, capture_time=None):
         return app_pid == pid and interrupted_camera_wait(events, capture_time, pid)
     operations = [op for _, op in events]
     if test == PROMENADE and message == "fr.pieper.turbomiette crashed":
-        return (app_pid is not None and pid == app_pid
-                and (waiting_for_first_podium(operations) or interrupted_forest_round(events, capture_time)))
+        if app_pid is None or pid != app_pid:
+            return False
+        if interrupted_forest_round(events, capture_time):
+            return True
+        current = lines[start+1:index]
+        if any(line.strip().startswith("TM_CUP") for line in current):
+            return interrupted_square_round(current, events, capture_time)
+        return waiting_for_first_podium(operations)
     if test == HOUSE and message == "fr.pieper.turbomiette crashed":
         # The crash may arrive after XCTest has started its own teardown.
         while operations and operations[-1] in ("Tear Down", "Interface orientation changed to Portrait"):

@@ -2198,6 +2198,8 @@ La [capture de la cuisine sur simulateur iOS 27.0](https://github.com/nclsppr/tu
 
 Le contrôle des traductions compare séparément l’état affiché et la lecture VoiceOver. Il couvre le turbo indisponible à 100 % en français et en anglais ainsi que « Aspiration ×2 » en duel. En dérapage, le texte d’aide Apple s’affiche séparément de l’état de la jauge.
 
+**Première manche de la Coupe en promenade sur simulateur.** Sous iOS 27.0, le pilote Metal a perdu sa connexion après l’affichage de Pelle Position. Le test attend désormais le signal du moteur et le journal ne contient plus les interrogations de l’ancien bouton de podium. La reprise exige les quatre jalons de la première manche dans l’ordre, son titre, « COUPE 1/3 », le tableau de bord du joueur et le retour en portrait. Le rapport Metal doit toujours correspondre au processus de l’application identifié dans le résultat Xcode et dater de l’intervalle entre le tableau de bord et le retour en portrait. Un seul nouvel essai complet sur simulateur neuf avec la même compilation reste possible. Un deuxième échec reste bloquant. Les tests Python vérifient ces conditions localement. Seul un parcours réussi dans Xcode valide la coupe.
+
 **Caméras en promenade sous iOS 27.0.** Le test de retour en vue pilote a déjà vérifié la présence du bouton de caméra, sa valeur et la disparition de la mini-carte. Il utilise maintenant le bouton sans répéter l’attente de présence. Le contrôle de cible unique, le toucher, les deux vues, les six circuits et les délais sont conservés. Le rapport distingue l’ouverture de la pause, la bascule, la reprise en vue aérienne et le retour en vue pilote avant la fermeture de l’app.
 
 ## Revoir une manche de coupe sur iPhone
