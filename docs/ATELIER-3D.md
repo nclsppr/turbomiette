@@ -2590,6 +2590,12 @@ Si le système activait la réduction des mouvements sur le podium, le bouton «
 
 Le [test de relecture](../web/scripts/test-last-corner.mjs) couvre les bascules en cours de lecture et à l’arrêt, puis le retrait de l’écouteur à la fermeture ou au remplacement du podium. Le [parcours Chromium](../web/scripts/qualify-resilience.mjs) change la préférence système au clavier et à la manette simulée et vérifie qu’on peut avancer d’une image sans devoir retrouver le curseur. Le [test en duel](../web/scripts/qualify-duel.mjs) vérifie que le deuxième joueur reste sélectionné sur l’image qu’il avait choisie.
 
+## Fibres sur la nappe et éclats sur la glace du Web
+
+En forêt, les fibres soulevées par les roues pouvaient traverser le coton ou son ourlet. Au jardin de Noël, la transparence de la plaque de glace l’excluait du [calcul des hauteurs](../web/src/tire-contact.js). Les [projections](../web/src/race-effects.js) réutilisent maintenant la hauteur relevée au départ sur ces deux surfaces. Seule la pointe la plus basse peut faire remonter la particule. Les [étincelles](../web/src/drift-effect.js) des trois circuits extérieurs et des trois spéciales vérifient aussi le relief au début de leur envol sur le plat. Les lots de rendu, les plafonds de particules et l’adhérence restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) repère la nappe, ses deux ourlets et la plaque de glace par lancer de rayons sur les modèles décodés. Il suit les six pointes des fibres et des éclats à 60 et 120 Hz en qualité normale et légère, dans les deux sens de course. Les deux côtés de la gerbe frôlent aussi l’ourlet à 144 et 240 Hz.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

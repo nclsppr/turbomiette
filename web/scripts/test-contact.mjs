@@ -817,6 +817,16 @@ for (const [track,probes,inks,stage] of [
   }
   const floor=[...supports], tint=new Color();
   const ceiling=Math.max(0,...floor.map(mesh=>new Box3().setFromObject(mesh).max.y));
+  // Sample the blanket, its two hems and the translucent patch of ice
+  // separately from the route paint. The GLB is the height reference.
+  const fabric=track==='forest-picnic', ice=track==='christmas-garden';
+  const sheets=new Set();
+  for(const [x,north] of fabric ? [[8.64,4.8],[10,7.97],[5.9,1.64]] : ice ? [[23.12,14.32]] : []) {
+    ray.ray.origin.set(x,.05,-north);
+    const [hit]=ray.intersectObject(glb.scene,true);
+    assert(hit && hit.point.y>.01 && hit.point.y<.025 && hit.object.material.transparent===ice);
+    sheets.add(hit.object);
+  }
   // Pick the six coloured strips on each rainbow ramp halfway up the
   // actual model. The rear wheels can still be on the slope after the
   // car's centre reaches the parquet, and chips fly back up the incline.
@@ -953,6 +963,20 @@ for (const [track,probes,inks,stage] of [
       gap=Math.min(gap,tip.y-Math.max(base,hit?.point.y??base));
     }
     return gap;
+  }
+  if(fabric) {
+    // Both rear fans can reach the raised hem on their first frame.
+    for(const paint of [ink,reverse.ink]) for(const hz of [144,240]) {
+      const scene=new Scene(), burst=makeDriftSparks(scene,paint);
+      const sparks=scene.getObjectByName('Drift sparks');
+      const support=[...sheets];
+      for(const [y,slot] of [[778,3],[815,7]]) {
+        burst({x:1000,y,heading:0,height:0},1/hz,true,false,track);
+        debrisPose(sparks,slot,model).premultiply(sparks.matrix);
+        const gap=tipGap(support,-Infinity);
+        assert(gap>0 && gap<.01,'spark skims the hem at '+hz+' Hz');
+      }
+    }
   }
   if(launches.length) {
     const toppings=[];
@@ -1113,7 +1137,8 @@ for (const [track,probes,inks,stage] of [
     let marked=0, inclined=0, sandOnInk=0, tipsOnInk=0;
     const axes=[poseX,poseY,poseZ];
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
-    let crumbsOnWood=0, crumbsOnJam=0, onSeam=0;
+    let crumbsOnWood=0, crumbsOnJam=0, onSeam=0, sheetTips=0;
+    const sheetAndPaint=[...sheets,...marks];
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
     for (let n=0;n<120*hz;n++) {
@@ -1228,6 +1253,15 @@ for (const [track,probes,inks,stage] of [
             assert(tip>mark.point.y,(layout.specialStageID??track)+' tip under ink at '+hz+' Hz, frame '+n);
           }
         }
+        // Check all six tips. The lowest can be over the snow or soil
+        // while the opposite one crosses the raised edge or a ribbon.
+        if(bottom<.035 && ((fabric && (hex===0xffdfff || hex===0xc3b5f7)) ||
+           (ice && (hex===0xb8edff || hex===0xeaffff)))) {
+          debrisPose(trail,i,model);
+          const gap=tipGap(sheetAndPaint,-Infinity);
+          if(Number.isFinite(gap))sheetTips++;
+          assert(gap>0,(layout.specialStageID??track)+' fibre or shard under surface at '+hz+' Hz, frame '+n);
+        }
         // Sand skips once before settling. Check the entire grain over
         // both the baked arrows and the special's replacement ribbon.
         if(hex===0xf6bf65 || hex===0xffe6a3) {
@@ -1285,6 +1319,7 @@ for (const [track,probes,inks,stage] of [
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
+    if(sheets.size) assert(sheetTips>0,'missing low fibres or ice shards');
     if(binding) assert(onSeam>0,'check low fibres over the embroidery');
     if (probes.length) assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');
     if (track==='forest-picnic' || track==='christmas-garden') {
