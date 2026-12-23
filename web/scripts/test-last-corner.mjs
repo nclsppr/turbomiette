@@ -90,9 +90,10 @@ for (const [track,driver,secondDriver,winner] of [
 // A fixed label 16 units above the car covered the spoiler, another
 // player and the finish posts. Exercise the real clip at reduced motion
 // (last frame first) and then scrub it backwards.
-for (const layout of catalog.tracks) {
+// In the forest the two players can arrive beside the same post.
+for (const layout of catalog.tracks) for (const seed of layout.id==='forest-picnic' ? [42,2] : [42]) {
   const tape=finishRecorder();
-  engine.start({track:layout.id,driver:'lola',secondDriver:'lola',bodyKit:'sprint',seed:42});
+  engine.start({track:layout.id,driver:'lola',secondDriver:'lola',bodyKit:'sprint',seed});
   let state;
   for (let i=0;i<1200;i++) {
     state=engine.step(.125,{},1.65,true,true);
@@ -119,11 +120,11 @@ for (const layout of catalog.tracks) {
       near(x-cx,offset[0]); near(y-cy,offset[1]);
       assert.ok(x>=9 && x<=341 && y>=9 && y<=167);
       assert.ok(Math.hypot(x-cx,y-cy)>=24);
-      const other=clip[i].cars[1-seat];
-      if (!other.hidden) {
-        const next=clip[i+1]?.cars[1-seat];
+      for (const [index,other] of clip[i].cars.entries()) {
+        if (index===seat || other.hidden) continue;
+        const next=clip[i+1]?.cars[index];
         const [u,v]=position(view.project(other),next && !next.hidden && view.project(next));
-        assert.ok(Math.hypot(x-u,y-v)>=24,layout.id+' rival');
+        assert.ok(Math.hypot(x-u,y-v)>=24,layout.id+' seat '+seat+' covers car '+index+' at '+step/8);
       }
       for (const [u,v] of view.gates.flat()) assert.ok(Math.hypot(x-u,y-v)>=12,layout.id+' post');
       const [a,b]=view.gates.at(-1);

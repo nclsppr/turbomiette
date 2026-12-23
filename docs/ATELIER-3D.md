@@ -2406,6 +2406,12 @@ Les points orange suivent le même tracé dans l’aperçu animé et le parcours
 
 Le [test des plans](../web/scripts/test-minimap.mjs) vérifie que chaque tronçon reste guidé, que le point entier tient sur la route et que son centre reste à deux unités au moins des repères. Sur les 37 tronçons des six circuits, des trois spéciales et du sprint, 12 points touchaient le halo et deux autres recouvraient une ombre. Les 348 points retenus dégagent les deux. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) mesure aussi le contour SVG et son épaisseur dans le navigateur, y compris pour les deux passages étroits.
 
+## Garder les quatre bolides visibles dans la relecture d’un duel Web
+
+Le numéro du joueur est dessiné au premier plan. Au square et au jardin, il pouvait recouvrir l’avant d’un bolide qui revenait dans le dernier virage. Son placement tient maintenant compte des trois autres pilotes pendant tout l’extrait, y compris entre deux images. Chaque pilote garde son indice quand un autre disparaît pendant un sauvetage. Si aucune direction courte ne convient, deux longueurs de trait supplémentaires permettent de dégager le numéro dans les arrivées serrées en forêt. La direction reste fixe jusqu’au changement de joueur.
+
+Le [test de la relecture](../web/scripts/test-last-corner.mjs) vérifie les deux points de vue sur les six circuits, avec deux arrivées différentes en forêt. Il contrôle la distance à chaque bolide visible par huitième d’intervalle et conserve les contrôles de la ligne, des poteaux, du drapeau et du cadre. La recherche se fait une fois par point de vue. Les poses, la planche de miniatures et le fond de carte restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

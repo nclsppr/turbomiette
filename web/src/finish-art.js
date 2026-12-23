@@ -215,7 +215,9 @@ function clearance(x,y,vx,vy) {
 // Pick one callout direction for the whole clip so the number cannot
 // jump sides during a pass. Score only once, in the plan's 350 × 176 space.
 function seatOffset({path,history,project,focus,gates,flag}) {
-  const rival=history.map(({cars})=>cars[1-focus].hidden ? null : project(cars[1-focus]));
+  // The label is painted last, above all four cars. Keep the indices
+  // stable through a rescue so we never connect two different drivers.
+  const rivals=history.map(({cars})=>cars.map((car,j)=>j===focus || car.hidden ? null : project(car)));
   const posts=gates.slice(0,-1).flat();
   const finish=gates.at(-1);
   const [[ax,ay],[bx,by]]=finish ?? [[0,0],[0,0]];
@@ -224,7 +226,9 @@ function seatOffset({path,history,project,focus,gates,flag}) {
   let best=[16,15],least=Infinity;
   // Try short leaders first. Allow eight units for the disc and outline,
   // plus the rival's 16-unit envelope, the flag or a post as appropriate.
-  for (const radius of [26,32,39,46]) {
+  // A close finish in the forest can block every direction at 46.
+  // Try the two longer leaders only if no shorter one is clear.
+  for (const radius of [26,32,39,46,54,62]) {
     for (let k=0;k<16;k++) {
       const dx=Math.round(radius*Math.cos(k*Math.PI/8)),dy=Math.round(radius*Math.sin(k*Math.PI/8));
       let cost=0;
@@ -234,8 +238,10 @@ function seatOffset({path,history,project,focus,gates,flag}) {
         if (x<9 || x>341 || y<9 || y>167) { cost=Infinity; break; }
         const end=path[i+1] ?? path[i];
         const vx=end[0]-path[i][0],vy=end[1]-path[i][1];
-        if (rival[i]) {
-          const [rx,ry]=rival[i], [sx,sy]=rival[i+1] ?? rival[i];
+        for (let j=0;j<rivals[i].length;j++) {
+          const other=rivals[i][j];
+          if (!other) continue;
+          const [rx,ry]=other, [sx,sy]=rivals[i+1]?.[j] ?? other;
           cost+=Math.max(0,24-clearance(x-rx,y-ry,vx-(sx-rx),vy-(sy-ry)));
         }
         for (const [px,py] of posts) cost+=Math.max(0,12-clearance(x-px,y-py,vx,vy));
