@@ -596,6 +596,27 @@ for (const [track,material,x,north] of [
   }
 }
 
+// Free laps leave out the ink grid. At the edge of an oil spill the
+// same batch can use rounded or pointed geometry for both rear wheels.
+for(const light of [true,false]) {
+  const world=new Scene(), driver={...p,x:500,y:2100,height:0,pitch:0,bank:0,heading:0,
+    rearLeftSurface:'table',rearRightSurface:'oil',drift:.8,speed:220,jumpHeight:0,boosting:false};
+  const race={...state,track:'garage-workshop',mode:'freeLaps',racers:[driver]};
+  const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+  let checked=0;
+  for(let n=0;n<60;n++) {
+    frame(race,{},1/240,640,false,false,light);
+    const {color,poseOrigin,poseX,poseY,poseZ}=trail.geometry.attributes;
+    for(let i=0;i<trail.count;i++) {
+      const hex=new Color().fromBufferAttribute(color,i).getHex();
+      if(hex!==0xa1b6cb && hex!==0xffcf79)continue;
+      checked++;
+      assert(poseOrigin.getY(i)>Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i)));
+    }
+  }
+  assert(checked>0,'free laps with metal shavings');
+}
+
 // A cached engine only knows the centre material. Keep the smoothed
 // chassis height instead of inferring a rear tire from the crumb colour.
 for (const surface of ['table','toast']) {
@@ -953,12 +974,12 @@ for (const [track,probes,inks,stage] of [
   });
   const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
   const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
-  function tipGap(meshes,base) {
+  function tipGap(meshes,base,ceiling=1) {
     origin.setFromMatrixPosition(model);
     let gap=Infinity;
     for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
       tip.setFromMatrixColumn(model,axis).multiplyScalar(sign).add(origin);
-      probe.ray.origin.set(tip.x,1,tip.z);
+      probe.ray.origin.set(tip.x,ceiling,tip.z);
       const [hit]=probe.intersectObjects(meshes,false);
       gap=Math.min(gap,tip.y-Math.max(base,hit?.point.y??base));
     }
@@ -1138,6 +1159,7 @@ for (const [track,probes,inks,stage] of [
     const axes=[poseX,poseY,poseZ];
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     let crumbsOnWood=0, crumbsOnJam=0, onSeam=0, sheetTips=0;
+    let paintedChips=0, rampChips=0, bedFibres=0;
     const sheetAndPaint=[...sheets,...marks];
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
@@ -1234,6 +1256,22 @@ for (const [track,probes,inks,stage] of [
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
         const hex=tint.getHex();
+        // Follow the bedroom descent from the bed to the parquet, and
+        // the workshop shavings at the two sets of arrows. Cast just
+        // above each particle to exclude tape on a higher storey.
+        const shaving=garage && (hex===0xa1b6cb || hex===0xffcf79);
+        if(shaving)assert(bottom>0,'workshop shaving under a bare tile');
+        if((shaving || (binding && (woodInks.includes(hex) || hex===0xffdfff || hex===0xc3b5f7))) &&
+            n>=4*hz && n<13*hz && (bottom<.055 || bottom>.12)) {
+          debrisPose(trail,i,model);
+          const gap=tipGap(marks,-Infinity,poseOrigin.getY(i)+.075);
+          if(gap<Infinity) {
+            paintedChips++;
+            if(binding && bottom>.2 && bottom<3.8)rampChips++;
+            if(binding && bottom>4 && !woodInks.includes(hex))bedFibres++;
+            assert(gap>0,track+' debris under paint at '+hz+' Hz, frame '+n);
+          }
+        }
         // The centre can clear a stripe while a spinning tip cuts it.
         // Trace the actual lowest vertex of this octahedron in world space.
         if(hex===0xdeb05b || hex===0xacc964 || hex===0xf6faff || hex===0xbedaff) {
@@ -1319,6 +1357,8 @@ for (const [track,probes,inks,stage] of [
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
+    if(garage || binding)assert(paintedChips>0,'missing debris above indoor markings');
+    if(binding)assert(rampChips && bedFibres,'check both the slope and the bed');
     if(sheets.size) assert(sheetTips>0,'missing low fibres or ice shards');
     if(binding) assert(onSeam>0,'check low fibres over the embroidery');
     if (probes.length) assert(checked>=10,track+' emitted on the raised surface at '+hz+' Hz');

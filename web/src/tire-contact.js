@@ -119,7 +119,9 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     if(floor===crossingTop && tip.y>=.111)continue;
     if(floor===rugTop && tip.y>=.056)continue;
     const x=tip.x, north=-tip.z;
-    let y=floor(x,north);
+    // A loose chip can travel below a ramp. Its own height selects
+    // the correct layer, while jets and sparks use the launch surface.
+    let y=floor===bedroomRampHeight ? floor(x,north) : floor(x,north,tip.y);
     // The printed arrow overhangs the crust. A tip over bare table
     // must stay below it. On the bread the print is an absolute height.
     if(inkAt && (floor!==toastTop || y>0)) {
