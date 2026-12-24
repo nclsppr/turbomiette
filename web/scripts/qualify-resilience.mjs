@@ -34,6 +34,30 @@ async function checkCamera(mode,description,english=false) {
   const box=await button.boundingBox();
   assert.ok(box.width>=44 && box.height===44,'camera fits its original touch target');
 }
+// Both the compact View label and the longer retry must leave Pause
+// inside the safe area. Check the real touch targets, including the icon.
+async function checkLargeControls() {
+  const initialViewport = page.viewportSize();
+  const largeText = await page.addStyleTag({content:'html { font-size:32px }'});
+  for (const [width,height] of [[320,568],[390,844]]) {
+    await page.setViewportSize({width,height});
+    for (const id of ['camera','pause']) {
+      const reachable = await page.locator('#'+id).evaluate(button => {
+        const box = button.getBoundingClientRect();
+        const hud = button.closest('.hud').getBoundingClientRect();
+        const timing = document.querySelector('#first-hud .timing').getBoundingClientRect();
+        const map = document.querySelector('#minimap').getBoundingClientRect();
+        const center = document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+        return box.left>=timing.right && box.right<=hud.right && box.top>=0 && box.bottom<=innerHeight &&
+          (!map.width || box.bottom<=map.top) &&
+          box.width>=44 && box.height>=44 && button.contains(center);
+      });
+      assert.ok(reachable, id+' must be reachable with 200% text at '+width);
+    }
+  }
+  await largeText.evaluate(style => style.remove());
+  await page.setViewportSize(initialViewport);
+}
 const pollInput = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 async function padPress(index,seat=1) {
   for (const pressed of [true,false]) {
@@ -189,23 +213,8 @@ try {
   await page.getByText('Réessayer', {exact:true}).waitFor();
   assert.ok(await page.locator('#camera svg').isHidden());
   assert.equal(await page.locator('#camera').getAttribute('aria-description'),'Vue aérienne · Vue pilote indisponible. Réessayer.');
-  // A longer retry label and enlarged text must not push Pause off a phone.
   const initialViewport = page.viewportSize();
-  const largeText = await page.addStyleTag({content:'html { font-size:32px }'});
-  for (const [width,height] of [[320,568],[390,844]]) {
-    await page.setViewportSize({width,height});
-    for (const id of ['camera','pause']) {
-      const reachable = await page.locator('#'+id).evaluate(button => {
-        const box = button.getBoundingClientRect();
-        const center = document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
-        return box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight &&
-          box.width>=44 && box.height>=44 && button.contains(center);
-      });
-      assert.ok(reachable, id+' must be reachable with 200% text at '+width);
-    }
-  }
-  await largeText.evaluate(style => style.remove());
-  await page.setViewportSize(initialViewport);
+  await checkLargeControls();
   // A cached 404 can reject the next attempt before another frame sees
   // the pending load. Exercise that race without relying on network speed.
   const rejected=await page.evaluate(async()=>{
@@ -227,6 +236,7 @@ try {
   assert.equal(await page.inputValue('#view'),'cockpit','one click retries after both failures');
   await waitCamera('cockpit');
   await checkCamera('cockpit','Vue pilote');
+  await checkLargeControls();
   assert.equal(await page.locator('#camera').getAttribute('title'),null);
   // Restoring the cockpit also restores the single row of controls.
   await page.setViewportSize({width:320,height:480});
@@ -508,9 +518,11 @@ try {
   await page.waitForFunction(() => document.querySelector('#hud-time').textContent !== '0:00.0');
   assert.ok(await page.locator('#race').isVisible());
   await checkCamera('overhead','Overhead view',true);
+  await checkLargeControls();
   await page.keyboard.press('KeyC');
   await waitCamera('cockpit');
   await checkCamera('cockpit','Cockpit view',true);
+  await checkLargeControls();
   // Check the guide in actual race layouts. A low-resolution 3D canvas
   // must not change its size, cover the turbo meter or double the live cue.
   const sign=page.locator('#cockpit-guide');

@@ -23,6 +23,16 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 @media(max-width:640px){.timing{gap:5px;font-size:12px;max-width:68%}.race-actions button{padding:5px 8px}}
 /* Keep Pause reachable when the camera label expands to Réessayer. */
 #race[data-duel=false] .race-actions:has(#camera[title]) { flex-wrap:wrap; justify-content:flex-end; }
+/* Leave the lap badge intact at 200% text. Use the pedal lettering
+   to fit both actions above the map, and allow a wider fallback font. */
+@media (max-width:380px) {
+  #race[data-duel=false] .timing { flex:1 1 0; }
+  #race[data-duel=false] .race-actions { flex-wrap:wrap; justify-content:flex-end; }
+  #race[data-duel=false] .race-actions button {
+    min-width:44px; padding-inline:6px;
+    font:italic 800 1rem/1 var(--display); text-transform:uppercase;
+  }
+}
 /* Use the existing 44px target without taking width from the race clock. */
 #camera:not([title]) {
   display:flex; flex-direction:column; align-items:center; justify-content:center;
