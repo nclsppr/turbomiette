@@ -2620,6 +2620,12 @@ Au départ de la roue, une goutte de café, d’huile ou de confiture peut être
 
 Le [test des contacts](../web/scripts/test-contact.mjs) compare les sommets dessinés aux triangles des flaques et des marquages. Sur les démonstrations Web de Lola, graine 42, à 60 et 120 Hz dans les deux qualités, le relevé local couvre 8 247 positions de gouttes. Avant correction, 60 positions de café, 16 de confiture et 99 d’huile avaient au moins un sommet sous la surface du liquide. Après correction, aucune sur les mêmes courses. Vérifier sur appareil le bord de la confiture et le reflet des gouttes d’huile.
 
+## Duel express en portrait sur le Web
+
+En quittant « Coupes » pour « Duel express » avec le texte à 200 %, on pouvait retrouver le bouton de mode sans voir pourquoi le départ était désactivé. Le [garage](../web/src/ui.js) garde désormais le bouton et le conseil de rotation ensemble dès la sélection et quand la fenêtre rétrécit encore. Le [message](../web/src/studio.css) suit la taille du texte, de 14 à 28 pixels à 200 %. Le seuil pour jouer à deux reste de 560 × 320.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) part de la Coupe des flocons en français et en anglais, au clavier puis à la manette simulée. Il vérifie le focus, le lien entre le bouton et son explication, la lecture à 320 × 568 puis 320 × 320 et le retour aux coupes au premier clic. Le geste de rotation et les annonces vocales restent à vérifier sur téléphone.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -364,6 +364,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 }
 #second-vehicle-name { color:white; }
 #garage #duel-size {
+  font-size:max(14px,.875rem); text-wrap:pretty;
   background:#18244b; border-left:5px solid var(--yellow); padding:6px 10px;
   border-radius:8px; line-height:1.25; font-weight:800; scroll-margin-block:6px;
 }

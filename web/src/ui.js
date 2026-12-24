@@ -478,6 +478,9 @@ const picker = modeMenu(modeTrigger,showPanel,closePanel,id=>{
   if (id==='special' && !isSeasonal(modeTrigger.value)) visitSpecials();
   else modeTrigger.value = id;
   modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
+  // Wait for the menu to restore focus. Moving the button on pointer
+  // focus instead would put it out of reach before the click completes.
+  if (id==='sprint') queueMicrotask(frameDuelNotice);
 },supportsDuel);
 let previousRace;
 let requestedStage = new URL(location.href).searchParams.get('special');
@@ -588,6 +591,7 @@ function populate() {
     trackBox.classList.toggle('fits-screen',trackBox.offsetHeight+12<=innerHeight);
     const pick=garage.querySelector(':is(#tracks,#drivers) button:is(:focus-visible,.pad-focus:focus)');
     pick?.scrollIntoView({block:'nearest',inline:'nearest'});
+    frameDuelNotice();
   }
   const observer=new ResizeObserver(fitGarage);
   observer.observe(garage);
@@ -1101,6 +1105,10 @@ function clearGrid() {
 function frameDuelChoice(control) {
   control.scrollIntoView({block:'center'});
   if (!duelSize.hidden) duelSize.scrollIntoView({block:'nearest'});
+}
+function frameDuelNotice() {
+  const choice=duel.disabled ? modeTrigger : duel;
+  if (!duelSize.hidden && choice===document.activeElement) frameDuelChoice(choice);
 }
 function focusGarageStart(pad=false) {
   // In portrait a two-player start is disabled. Keep the way out of
