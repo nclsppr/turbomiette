@@ -1098,6 +1098,35 @@ for (const [track,probes,inks,stage] of [
     }
     return gap;
   }
+  // The root probes also pick up the forest floor. Sample that flat
+  // mesh just west of the foot and test the two supports separately.
+  ray.ray.origin.set(14.4,.05,-17.44);
+  const soil=fabric && ray.intersectObjects(floor,false)[0];
+  if(fabric)assert(soil && soil.point.y>0 && soil.point.y<.002);
+  // The rear tires have just cleared the wood. A leaf can turn back
+  // into the root on launch, or sand can skip back onto the plank.
+  if (fabric || track==='sandbox-square') {
+    const surface=fabric ? 'earth' : 'sand';
+    const wood=fabric ? floor.filter(m=>m!==soil.object) : floor;
+    for (const [index,[x,north]] of exits.entries()) for (const light of [false,true]) for (const hz of [60,120]) {
+      const driver={...p,x:x*100+(index ? 18 : -18),y:north*100,heading:index ? 0 : Math.PI,
+        speed:320,drift:1,jumpHeight:0,height:0,chassisLift:0,pitch:0,bank:0,chassisBank:0,
+        rearLeftSurface:surface,rearRightSurface:surface,boosting:false};
+      const race={...state,track,racers:[driver]}, world=new Scene();
+      const frame=raceEffects(world,race,light,null,null,ink), trail=world.getObjectByName('Tire debris');
+      let closest=Infinity;
+      for(let n=1;n<=(fabric ? 1 : hz*.26);n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        driver.speed=0;
+        if(!fabric && n<hz*.16)continue;
+        for(let i=0;i<trail.count;i++) {
+          debrisPose(trail,i,model);
+          closest=Math.min(closest,tipGap(wood,-Infinity,top));
+        }
+      }
+      assert(closest>0 && closest<.03,surface+' above wood at exit '+index+' at '+hz+' Hz, gap '+closest);
+    }
+  }
   if (binding) {
     // Drift across a bare quilt panel, away from the protection of the tape.
     ray.ray.origin.set(4,4.06,-22);
@@ -1521,7 +1550,7 @@ for (const [track,probes,inks,stage] of [
             x=poseOrigin.getX(i)+sign*axis.getX(i);
             z=poseOrigin.getZ(i)+sign*axis.getZ(i);
           }
-          assert(tip>=0,track+' buried tip at '+hz+' Hz, frame '+n);
+          assert(fabric ? tip>soil.point.y : tip>=0,track+' buried tip at '+hz+' Hz, frame '+n);
           down.ray.origin.set(x,.07,z);
           const [mark]=down.intersectObjects(marks,false);
           if(mark) {

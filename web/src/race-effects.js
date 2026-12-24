@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, outdoorFoot, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -260,7 +260,7 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // Test only low tips. A fibre just outside the embroidery should
   // keep its usual launch height, even if it later crosses the seam.
   if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
-  if(g.tape)clearParticleTips(a,j,g.tape);
+  if(g.tipFloor)clearParticleTips(a,j,g.tipFloor);
 }
 
 // Keep the two silhouettes in one indexed buffer so a mixed trail stays one draw.
@@ -558,6 +558,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           const onBlanket=surface===surfaces.cloth && state.track==='forest-picnic';
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
             surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
+          // The decoded forest soil sits at .000977 even away from
+          // markings. Leave the same .001 clearance as on the root.
+          if(surface===surfaces.earth && g.floor===0)g.floor=.002;
           g.onBread=state.track==='breakfast' && material==='toast';
           // A dry crumb travels at most .214 from the axle, plus .041
           // for its longest axis. Skip distant relief for its whole flight.
@@ -588,7 +591,13 @@ function wheelDust(scene,state,light,cars,inkAt) {
           }
           // On the ramp the paint height is relative to the slope at
           // each tip. Only launches near a marking need to follow it.
-          g.tape=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
+          g.tipFloor=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
+          // A tire on soft ground can still throw debris back uphill.
+          // Bound the whole skip or flight, including flutter and spin.
+          if(surface===surfaces.sand || surface===surfaces.earth) {
+            const reach=surface===surfaces.sand ? .22 : .40;
+            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,reach);
+          }
           // Allow for the longest fibre's travel and flutter at the rim.
           g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
             Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;
