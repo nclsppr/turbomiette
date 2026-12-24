@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, coffeeHeight, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -240,7 +240,11 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // vertical of the three scaled axes, even as the leaf turns over.
   // Free laps have no printed arrow over the butter. The longest axis
   // also bounds a crumb rounded by the other driver's spray in a duel.
-  const floor=g.onBread ? Math.max(g.floor,breadHeight(position.x,-position.z,length)+.001) : g.floor;
+  let floor=g.floor;
+  if(g.onBread)floor=Math.max(floor,breadHeight(position.x,-position.z,length)+.001);
+  // A tip can reach the crossing or a spill before the centre does.
+  if(g.tableTop && position.y-length<g.tableTop+.001)
+    floor=Math.max(floor,tableHeight(position.x,-position.z,length)+.001);
   if(floor!=null && position.y<floor+length) {
     // The whole batch can become round beside a drop. Bound that
     // silhouette even for a crumb packed before the first drop.
@@ -551,6 +555,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
             surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
           g.onBread=state.track==='breakfast' && material==='toast';
+          // A dry crumb travels at most .214 from the axle, plus .041
+          // for its longest axis. Skip distant relief for its whole flight.
+          g.tableTop=state.track==='breakfast' && material==='table' ? tableHeight(g.x,-g.z,.26) : 0;
           if(bed)g.floor=bedFibreFloor(g.x,-g.z);
           // The workshop floor is level, but even a bare tile can cut
           // through a long metal shaving. Keep clear of the paint as well.

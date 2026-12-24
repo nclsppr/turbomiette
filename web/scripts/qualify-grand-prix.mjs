@@ -82,7 +82,7 @@ async function startGuidedRace(page,{gates=true,lesson=false}={}) {
   const launch=await page.evaluate(()=>window.launchHint);
   const hint=await page.locator(selector).boundingBox();
   assert.ok(launch && hint && hint.y>=launch.y-1 && hint.y<=launch.y+1 && hint.x===launch.x,
-    'Driving instructions stay in place when the launch word gives way to the guide');
+    'Driving instructions stay in place when the launch word disappears');
   return {hint,launch,word:await page.evaluate(()=>window.launchWord)};
 }
 async function checkLargeText(gates) {
@@ -193,13 +193,31 @@ async function checkLargeText(gates) {
   await phone.setViewportSize(gates ? {width:320,height:480} : {width:568,height:320});
   if (!await phone.locator('#view').isVisible()) await phone.locator('#race-options summary').click();
   await phone.selectOption('#view','overhead');
-  const above=await startGuidedRace(phone,{gates:false});
-  assert.equal(await phone.getAttribute('#race','data-camera'),'overhead');
-  const meterTop=await phone.locator('#first-hud .boost-meter').boundingBox();
-  const touch=await phone.locator('#touch-1').boundingBox();
-  assert.ok(above.word.height>0 && above.launch.bottom<=above.word.top &&
-    above.word.bottom<=meterTop.y && meterTop.y+meterTop.height<=touch.y,
-    'The objective, launch word, turbo and touch controls stay separate from above');
+  for (const lesson of [false,true]) {
+    if (lesson) {
+      await returnToGarage();
+      if (!gates) await phone.setViewportSize({width:320,height:320});
+    }
+    const above=await startGuidedRace(phone,{gates:false,lesson});
+    assert.equal(await phone.getAttribute('#race','data-camera'),'overhead');
+    const meterTop=await phone.locator('#first-hud .boost-meter').boundingBox();
+    const touch=await phone.locator('#touch-1').boundingBox();
+    assert.ok(above.word.height>0 && above.launch.bottom<=above.word.top &&
+      above.word.bottom<=meterTop.y && meterTop.y+meterTop.height<=touch.y,
+      'The hint, launch word, turbo and touch controls stay separate from above');
+    if (lesson) {
+      assert.ok(await phone.locator('#grand-prix-hud').isHidden());
+      const coach=phone.locator('#coach');
+      assert.ok(await coach.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=17 &&
+        el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth),
+        'The lesson follows text enlargement even on a square screen');
+      await phone.keyboard.down('ArrowLeft');
+      await coach.filter({hasText:'Freine'}).waitFor();
+      await phone.keyboard.up('ArrowLeft');
+      assert.ok(await coach.evaluate((el,meter)=>el.getBoundingClientRect().bottom<=meter,meterTop.y),
+        'The second instruction fits above the turbo');
+    }
+  }
   await phone.close();
 }
 async function checkResumeMenu(available=false,english=false) {

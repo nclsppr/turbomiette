@@ -236,9 +236,15 @@ export function rulerEdge(x,north) {
 // Upper bounds of the opaque GLB details, independent of wheel physics.
 // The ellipse includes both the pulp and seeds. The two boards also
 // carry raised graduations. Allow for quantization at the board edges.
+export function tableHeight(x,north,radius=0) {
+  // Use the short axis to cover a spinning tip on either side of the ellipse.
+  if(x<8)return ((x-5.6)/.82)**2+((north-6.8)/.59)**2<=(1+radius/.59)**2 ? .075 : 0;
+  if(x>15)return coffeeEdge(x,north)<=radius ? coffeeHeight : 0;
+  return rulerEdge(x,north)<=radius+.001 ? .043 : 0;
+}
+
 function crossingTop(x,north) {
-  if(x<8)return ((x-5.6)/.82)**2+((north-6.8)/.59)**2<=1 ? .075 : 0;
-  return rulerEdge(x,north)<=.001 ? .043 : 0;
+  return tableHeight(x,north);
 }
 
 // Spills and rulers rise above the table or floor. Cover their baked

@@ -845,6 +845,55 @@ function checkToast(model,ink) {
   }
 }
 
+// On the table the rear wheels are dry, but the rotating tips can
+// cross a ruler end or the rim of a spill before the centre does.
+function checkTableCrumbs(rulers,toppings,coffee) {
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.11);
+  const point=new Vector3(), pose=new Matrix4();
+  const cases=[
+    [1276,168,0,rulers],[996,168,Math.PI,rulers],
+    [1276,712,0,rulers],[996,712,Math.PI,rulers],
+    [654,667.4,0,toppings],[1804,557.4,0,[coffee]]
+  ];
+  const failures=[];
+  for(const [x,y,heading,meshes] of cases) {
+    for(const [hz,light,mixed=false] of [[60,false],[60,true],[120,false],[120,true],[120,false,true]]) {
+      const driver={...p,x,y,heading,drift:1,speed:260,boosting:false,height:0,chassisLift:0,
+        pitch:0,bank:0,chassisBank:0,jumpHeight:0,rearLeftSurface:'table',rearRightSurface:'table'};
+      const race={...state,track:'breakfast',mode:'freeLaps',racers:[driver]}, world=new Scene();
+      const frame=raceEffects(world,race,light), crumbs=world.getObjectByName('Tire debris');
+      if(mixed) {
+        const splash={...driver,x:1738,y:608,rearLeftSurface:'coffee',rearRightSurface:'coffee'};
+        frame({...race,racers:[splash]},{},1/hz,640,false,false,light);
+      }
+      const {position,poseOrigin}=crumbs.geometry.attributes;
+      let checked=0, clipped=0;
+      for(let n=0;n<hz;n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        const round=crumbs.geometry.drawRange.start>0;
+        if(round!==mixed)continue;
+        for(let i=0;i<crumbs.count;i++) {
+          if(mixed && Math.abs(poseOrigin.getX(i)-x/100)>.5)continue;
+          debrisPose(crumbs,i,pose);
+          let over=false, through=false;
+          for(let k=round?6:0;k<(round?18:6);k++) {
+            point.fromBufferAttribute(position,k).applyMatrix4(pose);
+            ray.ray.origin.set(point.x,.11,point.z);
+            const [hit]=ray.intersectObjects(meshes,false);
+            if(!hit)continue;
+            over=true;
+            if(point.y<=hit.point.y)through=true;
+          }
+          if(over)checked++;
+          if(through)clipped++;
+        }
+      }
+      if(!checked || clipped)failures.push({x,y,hz,light,mixed,checked,clipped});
+    }
+  }
+  assert.deepEqual(failures,[],'table crumbs must clear the kitchen model');
+}
+
 const bridgeProbes=[-2,-1,0,1,2].map(d=>{
   const offset=d/Math.hypot(.37,.55);
   return [6.36-.37*offset,14.12+.55*offset];
@@ -1126,6 +1175,7 @@ for (const [track,probes,inks,stage] of [
         if(m.isMesh && m.material.depthWrite && area.containsBox(new Box3().setFromObject(m))) toppings.push(m);
       });
       assert(toppings.includes(jam) && toppings.length>1,'jam and seeds');
+      checkTableCrumbs(rulers,toppings,puddles[1]);
     }
     const rug=binding && [binding,...floor.filter(m=>m.material.depthWrite)];
     // Fire just once. Inspect the packed octahedra while the driver moves

@@ -2720,6 +2720,24 @@ Le [duel](../web/scripts/qualify-duel.mjs) vérifie en anglais qu’une autre ma
 
 Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) mesure les rectangles dès l’apparition du signal en course, en portrait à 320 × 480 et en paysage à 568 × 320. À 200 %, la consigne, le signal, la jauge de turbo et les commandes tactiles doivent rester séparés.
 
+## Garder la consigne de Lola en place au départ sur le Web
+
+En vue du dessus, la leçon remplace l’objectif du Grand Prix. Sur un écran de 320 × 320 px, son texte remontait de 37 px à la disparition de « Partez ! ». La [consigne](../web/src/grand-prix.css) occupe maintenant la même ligne que l’objectif, au-dessus du signal, et suit le réglage de taille du texte.
+
+Le [test de la leçon](../web/scripts/qualify-grand-prix.mjs) contrôle la position du texte au départ à 200 %, en 320 × 480 et 320 × 320 px. Il vérifie aussi que la consigne suivante, déclenchée en tournant, reste au-dessus de la jauge de turbo.
+
+## Suivre les réglages à la manette sur le Web
+
+Dans « Son et confort », le titre « Effets et moteurs » peut occuper tout l’espace disponible et masquer le curseur sous les boutons de pause. La [navigation à la manette](../web/src/pad-menu.js) montre le réglage entier quand il tient dans le panneau. Sinon, elle fait défiler le panneau juste assez pour afficher la commande sélectionnée.
+
+Le [test des commandes](../web/scripts/qualify-input.mjs) parcourt les sept réglages dans les deux sens en 320 × 320 px à 200 %. Il vérifie le focus et la visibilité de chaque commande, y compris au centre de sa zone tactile.
+
+## Garder les miettes au-dessus des règles, de la confiture et du café sur le Web
+
+Même quand les deux roues arrière roulent sur le bois sec, une miette peut pivoter et toucher un relief avant que son centre ne le survole. Les [effets de contact](../web/src/race-effects.js) repèrent à l’émission les miettes à portée d’un obstacle. Pour celles qui volent assez bas, la [hauteur du décor](../web/src/tire-contact.js) tient compte de leur axe le plus long. La physique des roues, le nombre de particules et le lot de dessin restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets des miettes au modèle 3D aux quatre extrémités des règles et au bord des deux flaques. Il couvre les deux qualités à 60 et 120 Hz ainsi que la forme arrondie du lot en présence de gouttes de café. Sur 17 129 positions au-dessus de ces reliefs dans les essais locaux, 93 traversaient le décor avant la correction et aucune après.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

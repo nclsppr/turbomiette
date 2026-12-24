@@ -1,4 +1,5 @@
 import { chooseMode } from './choose-mode.mjs';
+import {garagePad} from './garage-pad.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
@@ -177,9 +178,28 @@ try {
         });
     }),'three readable, reachable pause actions at 200% on '+size.width+'px');
   }
+  // The effects slider sits below a wrapped title. At double text size
+  // the focused control must stay reachable even if its label cannot fit.
+  await page.setViewportSize({width:320,height:320});
+  const press=await garagePad(page);
+  await page.locator('#panel .race-settings summary').focus();
+  await press(0);
+  const settings=['music','effects','night','haptics','calm','gates','leftHanded'];
+  for (const direction of [13,12]) {
+    for (const name of direction===13 ? settings : settings.slice(0,-1).reverse()) {
+      await press(direction);
+      assert.ok(await page.locator('#panel [data-setting="'+name+'"]').evaluate(input=>{
+        const body=input.closest('#panel-body').getBoundingClientRect();
+        const label=input.closest('label').getBoundingClientRect();
+        const control=input.getBoundingClientRect();
+        const target=label.height<=body.height ? label : control;
+        return input.matches('.pad-focus:focus') && target.top>=body.top-1 && target.bottom<=body.bottom+1 &&
+          document.elementFromPoint(control.x+control.width/2,control.y+control.height/2)===input;
+      }),'Gamepad setting in view at 320×320 and 200%: '+name);
+    }
+  }
   await largeText.evaluate(style=>style.remove());
   await page.setViewportSize(viewport);
-  await page.locator('#panel .race-settings summary').click();
   await page.getByRole('checkbox',{name:'Solo · direction à droite'}).check();
   await page.getByRole('button',{name:'Reprendre'}).click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('turbo-ui-race-settings')).leftHanded),true);
