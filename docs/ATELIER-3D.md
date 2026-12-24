@@ -2662,6 +2662,16 @@ Le [test de contact](../web/scripts/test-contact.mjs) rejoue les poses du moteur
 
 Quand la carte passe au-dessus du pilote, le [garage](../web/src/ui.js) garde dans le cadre la commande active au clavier ou à la manette. Le conseil de rotation du duel reste prioritaire si le départ est bloqué. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les contours de **Mode de jeu** et **Prendre le départ** en passant de 568 × 320 à 320 × 568 puis en revenant en paysage. Le texte est à 200 % en français et en anglais, le pilote et la Coupe des flocons restent sélectionnés.
 
+## Bolides hors champ après une baisse de qualité sur le Web
+
+Le [rendu de course](../web/src/scene.js) mesure une fois les bolides au repos dans les courses à plusieurs, y compris quand les ombres dynamiques sont présentes au chargement. Dès la première image qui commence sans ces ombres, le [test de visibilité](../web/src/vehicle-motion.js) écarte les modèles entièrement hors champ. Les appuis au sol et le mouvement continuent. Les bolides à trois unités ou moins de la caméra et les animations sans limite connue gardent leur traitement habituel.
+
+Le [test de mouvement](../web/scripts/test-vehicle-motion.mjs) simule une baisse de qualité à 20 Hz, conserve les bolides qui projettent une ombre et vérifie le retour d’un adversaire à la rotation de la caméra. Il couvre aussi la course en solitaire et le retour des ombres à la course suivante. La cadence réelle reste à mesurer sur appareil.
+
+## Distinguer la sélection de l’ouverture des coupes sur le Web
+
+Dans le [menu des modes](../web/src/mode-menu.css), la coche de la coupe sélectionnée et le chevron qui ouvre les trois coupes ont chacun leur place après le texte. Sur une ligne de 44 px, les deux signes se superposaient. Le [parcours du menu](../web/scripts/qualify-mode-menu.mjs) vérifie leur séparation dans cinq formats de 320 × 480 à 840 × 415, à 100 % et 200 % en français et en anglais.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
