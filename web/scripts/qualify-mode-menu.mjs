@@ -230,10 +230,15 @@ async function checkGuideDots(page) {
     const corner=(rim.r ?? rim.rx).baseVal.value;
     const stroke=parseFloat(getComputedStyle(rim).strokeWidth);
     const dots=guide.querySelectorAll('.map-crumbs circle');
-    return dots.length>0 && [...dots].every(dot=>{
+    if (!dots.length) return false;
+    const ink=getComputedStyle(dots[0]);
+    const radius=dots[0].r.baseVal.value+parseFloat(ink.strokeWidth)/2;
+    if (ink.stroke==='none' || ink.stroke!==getComputedStyle(rim).stroke ||
+        ink.stroke===ink.fill || radius>2) return false;
+    return [...dots].every(dot=>{
       const dx=Math.abs(dot.cx.baseVal.value-x-width/2)-width/2+corner;
       const dy=Math.abs(dot.cy.baseVal.value-y-height/2)-height/2+corner;
-      return Math.hypot(Math.max(0,dx),Math.max(0,dy))>=corner+stroke/2+dot.r.baseVal.value;
+      return Math.hypot(Math.max(0,dx),Math.max(0,dy))>=corner+stroke/2+radius;
     });
   }),'The guide dots clear the painted rim of the next gate or finish flag');
 }
@@ -390,6 +395,23 @@ async function checkMissingPoster(page,url,catalog) {
       return Math.hypot(point.x-car.left-car.width/2,point.y-car.top-car.height/2)<1;
     }),'The bedroom marker points to the duo at gate 2 at '+width+'px');
   }
+  // A motion preference change must neither lose the gate nor start a
+  // car by itself. Resume from the marked stop, then freeze mid-leg.
+  const parked=await car.evaluate(c=>c.style.transform);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(title=>document.querySelector('.map-tour').title===title,tr('Reprendre','en'));
+  assert.equal(await car.evaluate(c=>c.style.transform),parked);
+  assert.equal(await line.count(),1);
+  await tour.click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>document.querySelector('.map-tour').title==='Gate 3');
+  assert.equal(await page.textContent('.map-reading'),'Gate 2');
+  assert.equal(await passed.count(),1);
+  const frozen=await car.evaluate(c=>c.style.transform);
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  assert.equal(await car.evaluate(c=>c.style.transform),frozen);
+  await tour.click();
+  assert.equal(await page.textContent('.map-reading'),'Gate 3');
   await page.keyboard.press('Escape');
   await page.setViewportSize(viewport);
 }
@@ -647,6 +669,17 @@ export async function qualifyModeMenu(browser,site,catalog) {
         return range.getClientRects().length===1;
       }));
     }),selector+' should wrap between words, not split them');
+  }
+  async function largeModeNames(lang) {
+    // At 200% the two helmets fit in landscape, but the fallback typeface
+    // can make the title too long to share the row with the player count.
+    const original=page.viewportSize();
+    const fallback=await page.addStyleTag({content:'#panel { --display:sans-serif } .event-seats { font-family:system-ui }'});
+    await page.setViewportSize({width:640,height:320});
+    await wholeWords('[data-mode=championship] strong');
+    await checkSeats('modes',lang);
+    await fallback.evaluate(style=>style.remove());
+    await page.setViewportSize(original);
   }
   async function largeCupNames(lang) {
     const original=page.viewportSize();
@@ -908,6 +941,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await largeTrackNames();
     await trigger.press('Enter');
     await wholeWords('[data-mode=championship] strong');
+    await largeModeNames('fr');
     await rotateOnLastChoice('sprint');
     await page.keyboard.press('Escape');
     await trigger.press('Enter');
@@ -1034,6 +1068,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await trigger.press('Enter');
     await menu('modes','cups');
     await checkSeats('modes','en',true);
+    await largeModeNames('en');
     assert.ok(await focus('cups'));
     assert.match(await card('championship').textContent(),/Championship/i);
     await holdKey('Enter');
