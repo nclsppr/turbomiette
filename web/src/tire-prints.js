@@ -59,15 +59,47 @@ function wheelTrail(limit) {
   return {samples,age,fade,next:0,count:0,remaining:0,x:0,z:0,heading:0,offset:0};
 }
 
-function place(a,index,x,z,c,s) {
+function place(a,k,x,z,c,s) {
   // A stamp never rotates again, even when repacked behind a new one.
   const f=.085*c, g=.085*s, r=.045*s, q=.045*c;
-  const k=index*8;
   a[k]=x-f-r; a[k+1]=z+g-q; a[k+2]=x+f-r; a[k+3]=z-g-q;
   a[k+4]=x-f+r; a[k+5]=z+g+q; a[k+6]=x+f+r; a[k+7]=z-g+q;
+  return true;
 }
 
-function roll(wheel,x,z,heading,c,s,dt) {
+// StudioIce blends over the snow without writing depth. Clip the tread
+// itself to the tangent of the same rounded boundary as the wheel probes.
+// The two triangles stay entirely outside, even on a glancing approach.
+function stamp(a,index,x,z,c,s,ice) {
+  const k=index*8;
+  if(!ice)return place(a,k,x,z,c,s);
+  const {center,size}=ice;
+  const dx=x-center.x/100, dz=z+center.y/100;
+  const rx=size.x*.46/100, rz=size.y*.46/100;
+  if(Math.abs(dx)>rx+.1 || Math.abs(dz)>rz+.1)return place(a,k,x,z,c,s);
+  const u=dx/rx, v=dz/rz, d=u**6+v**6;
+  if(d<1)return false; // A long step can cut through a rounded corner.
+  place(a,k,x,z,c,s);
+  // Gradient of the sixth power, scaled to omit the common factor 6.
+  // The tangent touches the radial point (u,v)/d^(1/6). Allow a
+  // few millionths for the final Float32 coordinates at x = 23.
+  const nx=u**5/rx, nz=v**5/rz, margin=d-d**(5/6)-.000005;
+  const along=nx*(a[k+2]-a[k])+nz*(a[k+3]-a[k+1]);
+  const across=nx*(a[k+4]-a[k])+nz*(a[k+5]-a[k+1]);
+  // Slide along the more perpendicular pair of edges to keep the winding.
+  const edge=Math.abs(along)>Math.abs(across) ? 2 : 4;
+  const span=Math.max(Math.abs(along),Math.abs(across));
+  for(let j=0;j<8;j+=2) {
+    const i=k+j, gap=margin+nx*(a[i]-x)+nz*(a[i+1]-z);
+    if(gap>=0)continue;
+    const other=k+(j^edge), t=Math.min(1,-gap/span);
+    a[i]+=(a[other]-a[i])*t;
+    a[i+1]+=(a[other+1]-a[i+1])*t;
+  }
+  return true;
+}
+
+function roll(wheel,x,z,heading,c,s,dt,ice) {
   let added=0;
   const dx=x-wheel.x, dz=z-wheel.z;
   const length=wheel.remaining && (dx || dz) ? Math.hypot(dx,dz) : 0;
@@ -84,7 +116,7 @@ function roll(wheel,x,z,heading,c,s,dt) {
           const a=wheel.heading+angle*t;
           c=Math.cos(a); s=Math.sin(a);
         }
-        place(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,c,s);
+        if(!stamp(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,c,s,ice))continue;
         wheel.age[i]=(1-t)*dt;
         wheel.fade[i]=1;
         added++;
@@ -102,7 +134,7 @@ function roll(wheel,x,z,heading,c,s,dt) {
 export const printOffset=new Vector3(0,.030,.030*overviewSlope);
 
 // Keep the original depth where the edge of a stamp can touch the
-// blanket, ice or wood. The GLB then clips the tread to the soft ground.
+// blanket, ice or wood. Opaque surfaces also clip the tread by depth.
 // All outdoor patches are axis-aligned. Allow for the half-diagonal
 // (.097), quantization of the mesh and the embroidered hem.
 function printLift(samples,slot,patches) {
@@ -118,6 +150,7 @@ export function makeTirePrints(scene,state,patches=[]) {
   const terrain=ground[state.track];
   if(!terrain)return null;
   const [surface,life,deep,rim]=terrain;
+  const ice=surface==='snow' && patches.find(p=>p.kind==='ice');
   const patterns=[pattern(state.racers[0])];
   if(state.duel && pattern(state.racers[1])!==patterns[0])patterns.push(pattern(state.racers[1]));
   const split=patterns.length===2;
@@ -196,7 +229,7 @@ export function makeTirePrints(scene,state,patches=[]) {
           c=Math.cos(heading); s=Math.sin(heading);
         }
         const side=right ? .148 : -.148;
-        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,heading,c,s,dt);
+        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,heading,c,s,dt,ice);
       }
       // If earlier wheels retired as many prints as this wheel added,
       // the older marks are still in their exact slots in the upload buffer.

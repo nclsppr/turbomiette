@@ -1738,6 +1738,26 @@ for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
     lifted.project(camera); corner.project(camera);
     assert(Math.hypot(lifted.x-corner.x,lifted.y-corner.y)<1e-10 && lifted.z<corner.z);
   }
+  if(track==='christmas-garden') {
+    // The decoded sheet blends over the snow. A stamp centred outside
+    // the ice can still cross it, even when depth testing is enabled.
+    const sheet=scene.getObjectByName('StudioIce');
+    assert(sheet.material.transparent && !sheet.material.depthWrite);
+    const box=new Box3().setFromObject(sheet);
+    const edge=box.min.x+.04*(box.max.x-box.min.x);
+    state.round++;
+    step(state,.1,false,false);
+    car.x=(edge-.02+.155-.2)*100;
+    step(state,.1,false,false);
+    car.x+=20.5;
+    step(state,.1,false,false);
+    assert.equal(mesh.count,2);
+    for(let i=0;i<2;i++) {
+      const back=treadCorner(mesh,i,0), front=treadCorner(mesh,i,1);
+      assert(Math.abs(back.x-(edge-.105))<1e-5,'keep the trailing edge in snow');
+      assert(Math.abs(front.x-edge)<.001,'trim only the part crossing the frost');
+    }
+  }
 }
 // A low, fixed-frequency display and a high-refresh panel should leave the
 // same marks on the ground. Read the submitted vertices, not a trail counter.
@@ -2178,7 +2198,8 @@ for(const course of [...outdoor,...engine.catalog.season.stages]) {
   const world=new Scene(), start=engine.step(0);
   // Exercise the full integration in solo. A duel also has two Web-only
   // labels that need a DOM, so drive its two axle samplers directly here.
-  const update=start.duel?makeTirePrints(world,start):raceEffects(world,start,false);
+  const update=start.duel ? makeTirePrints(world,start,course.mapSurfaces)
+    : raceEffects(world,start,false,null,course.mapSurfaces);
   const draw=(state,cockpit=false)=>start.duel?update(state,.1,cockpit,false)
     :update(state,{},.1,640,cockpit,false,false);
   const mesh=world.getObjectByName('Tire prints');
@@ -2201,6 +2222,13 @@ for(const course of [...outdoor,...engine.catalog.season.stages]) {
       if(track==='christmas-garden') {
         const u=(x-23.12)/(2.88*.46), v=(north-14.32)/(2*.46);
         assert(u**6+v**6>=1,'snow on ice');
+        if(Math.abs(u)<1.1 && Math.abs(v)<1.12) {
+          for(let k=0;k<4;k++) {
+            const tip=treadCorner(mesh,j,k);
+            assert(((tip.x-23.12)/(2.88*.46))**6+((-tip.z-14.32)/(2*.46))**6>=1,
+              course.id+' tread corner on ice');
+          }
+        }
       }
       centers++;
     }
