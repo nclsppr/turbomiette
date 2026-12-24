@@ -364,11 +364,15 @@ function syncPlayers() {
   const instructions = keyboard.map((keys,i) => 'J' + (i+1) + ' · ' +
     (byId('controls-'+(i+1)).value === 'pad' ? padSummary(i)+' · Options ou Menu pour rejoindre au départ' : keys));
   byId('duel-help').textContent = instructions.join('\n');
+  syncDuelSpace();
+}
+function syncDuelSpace() {
+  const sprint = modeTrigger.value==='sprint';
   duelSize.hidden = !duel.checked || duelSpace.matches;
   // Quick Duel hides the checkbox. Describe its size limit on the mode
   // button instead, alongside the rule that still applies in landscape.
   modeTrigger.setAttribute('aria-describedby',sprint && !duelSize.hidden ? 'mode-rule duel-size' : 'mode-rule');
-  if (locked || duelSize.hidden) duel.removeAttribute('aria-describedby');
+  if (duel.disabled || duelSize.hidden) duel.removeAttribute('aria-describedby');
   else duel.setAttribute('aria-describedby',duelSize.id);
   if (catalog) byId('go').disabled = duel.checked && !duelSpace.matches;
 }
@@ -1382,7 +1386,9 @@ duelSpace.addEventListener('change',()=>{
     // Capture the input method before blur removes the pad indicator.
     const active=document.activeElement;
     const pad=active.classList.contains('pad-focus');
-    updateDuel();
+    // A resize only changes whether two players fit. Rebuilding the
+    // campaign here would detach the focused chapter or resume button.
+    syncDuelSpace();
     if (active===byId('go') && active.disabled) focusGarageStart(pad);
     else if (duel.checked && active===(duel.disabled ? modeTrigger : duel) &&
       (pad || active.matches(':focus-visible'))) frameDuelChoice(active);
