@@ -106,6 +106,23 @@ export function sparkFloor(track,racer) {
   return null;
 }
 
+// The same opaque films support both droplets and drifting sparks.
+// Use the decal bounds, without its extra spread onto dry ground.
+export const coffeeHeight=.021, oilHeight=.014;
+function coffeeEdge(x,north) {
+  return Math.max(16.37-x,x-18.15,5.27-north,north-6.91);
+}
+function oilEdge(x,north) {
+  return Math.max(3.75-x,x-6.17,19.17-north,north-22.36);
+}
+const coffeeTop=(x,north)=>coffeeEdge(x,north)<=0 ? coffeeHeight : 0;
+const oilTop=(x,north)=>oilEdge(x,north)<=0 ? oilHeight : 0;
+export function sparkFilm(track) {
+  if(track==='breakfast')return coffeeTop;
+  if(track==='garage-workshop')return oilTop;
+  return null;
+}
+
 const tip=new Vector3();
 // The six vertices are the ends of the three packed axes. Test the
 // finite surface under each one, including tips that leave the side edge.
@@ -360,10 +377,10 @@ export function placeTireContact(contact,racer,track,ink) {
       // Strawberry pulp at x=5.6 and the thinner coffee film at x=17.2.
       clearance=x<11
         ? surfaceLift(Math.max(4.87-x,x-6.41,6.30-north,north-7.38),spread,.078)
-        : surfaceLift(Math.max(16.37-x,x-18.15,5.27-north,north-6.91),spread,.025);
+        : surfaceLift(coffeeEdge(x,north),spread,.025);
     }
   } else if (track==='garage-workshop') {
-    clearance=surfaceLift(Math.max(3.75-x,x-6.17,19.17-north,north-22.36),spread,.018);
+    clearance=surfaceLift(oilEdge(x,north),spread,.018);
   } else if (track==='unicorn-bedroom') {
     clearance=floor>=4 && north<24.4 ? .028 : Math.max(rugContactLift(x,north),
       surfaceLift(bindingDistance(x,north),spread,bindingTop));

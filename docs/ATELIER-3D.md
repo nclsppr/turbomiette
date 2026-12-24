@@ -2640,6 +2640,12 @@ En tournant la miniature, on retrouve le feu central monté sur le coffre Raid o
 
 Le [test des miniatures](../web/scripts/test-showroom.mjs) regarde le centre et les deux extrémités du feu depuis l’arrière puis les deux trois-quarts. Il contrôle le premier triangle visible et la teinte de ses trois sommets après assemblage, soit 288 visées sur les huit équipages, deux kits et deux qualités. Le feu partage le maillage des optiques et ajoute six triangles à la miniature exposée. Le nombre d’appels de dessin et les ressources de la course restent inchangés.
 
+## Étincelles sur les flaques et les flèches à l’intérieur sur le Web
+
+En dérapant sur la table de la cuisine, une pointe d’étincelle pouvait disparaître sous le café dès la première image. À 120 Hz, la flèche sur le café et le ruban de la chambre pouvaient déjà masquer une partie de la gerbe. Sur le plat, les [étincelles](../web/src/drift-effect.js) suivent maintenant les hauteurs des marquages, du café et de l’huile pendant les 21 premières millisecondes. Les gouttes et les étincelles partagent la même hauteur de liquide. Le nombre de particules et les lots de rendu restent identiques.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les six pointes des étincelles extérieures des deux roues arrière aux modèles décodés de la cuisine, de la chambre et du garage. Il simule des pas de 120, 144, 240 et 360 Hz, isole les flaques de la grille de peinture et vérifie la trajectoire sur sol nu. Ce contrôle géométrique ne mesure pas le débit d’un écran.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

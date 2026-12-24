@@ -995,6 +995,41 @@ for (const [track,probes,inks,stage] of [
     }
     return gap;
   }
+  if(jam || garage || binding) {
+    // Aim the outer tips at a spill or a raised marking. Isolate the film
+    // too, since the paint grid extends beyond the actual printed arrow.
+    const targets=jam ? [[17.2,6.08,[puddles[1]]],[16.82,6.53,guides]]
+      : garage ? [[4.96,20.88,puddles],[22.30,6.58,guides]]
+      : [[19.75,16.42,guides],[19.68,15.94,guides]];
+    for(const [x,north,meshes] of targets) {
+      const scene=new Scene(), burst=makeDriftSparks(scene,meshes===guides ? ink : undefined);
+      const sparks=scene.getObjectByName('Drift sparks');
+      let closest=Infinity;
+      for(const hz of [120,144,240,360]) for(const side of [-1,1]) {
+        const pose={x:x*100+20.56,y:north*100+side*18.33,height:0,heading:0};
+        burst(pose,1/hz,true,false,track);
+        debrisPose(sparks,side<0 ? 3 : 7,model).premultiply(sparks.matrix);
+        const gap=tipGap(meshes,-Infinity);
+        assert(gap>0,track+' spark below surface at '+x+' / '+north+' at '+hz+' Hz');
+        closest=Math.min(closest,gap);
+      }
+      // The raised arrow shares a grid cell with lower bedroom tape.
+      assert(closest<(binding ? .016 : .01),track+' missing close spark over '+x+' / '+north);
+    }
+    // No lift over bare ground, no more paint samples high in the arc.
+    const scene=new Scene(), pose={x:100,y:100,height:0,heading:0};
+    let reads=0;
+    const burst=makeDriftSparks(scene,()=>{reads++;return 0;});
+    const bare=new Scene(), dry=makeDriftSparks(bare);
+    burst(pose,1/360,true,false,track);
+    dry(pose,1/360,true,false);
+    assert.deepEqual(scene.children[0].geometry.attributes.poseOrigin.data.array,
+      bare.children[0].geometry.attributes.poseOrigin.data.array);
+    const count=reads;
+    assert(count>0);
+    burst(pose,.025,false,false,track);
+    assert.equal(reads,count);
+  }
   if(fabric) {
     // Both rear fans can reach the raised hem on their first frame.
     for(const paint of [ink,reverse.ink]) for(const hz of [144,240]) {
