@@ -104,7 +104,10 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   // After rotation, a two-column grid can become a much taller list.
   // Follow keyboard and pad focus, even if only the text size changes.
   let reading;
-  const resize = new ResizeObserver(()=>{
+  function rememberChoice(button) {
+    reading = {top:button.offsetTop,height:button.offsetHeight,viewport:button.closest('#panel-body').clientHeight};
+  }
+  function followChoice() {
     const active = document.activeElement;
     if (!active.matches('#panel[open] .event-list button')) return;
     // focusin re-observes the grid. Its initial notification can arrive
@@ -113,7 +116,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
         active.closest('#panel-body').clientHeight===reading.viewport) return;
     reading = null;
     revealChoice(active);
-  });
+  }
+  const resize = new ResizeObserver(followChoice);
   document.getElementById('panel').addEventListener('close',event=>{
     if (!event.currentTarget.open) resize.disconnect();
   });
@@ -192,8 +196,12 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   function refresh() {
     const list=document.querySelector('#panel[open] .event-list');
     if (!list) return;
+    // A save in another tab often leaves this card unchanged. Preserve
+    // touch scrolling too, even when no arrow key has recorded a position.
+    const active=document.activeElement;
+    if (!reading && list.contains(active)) rememberChoice(active);
     decorate(list);
-    if (list.contains(document.activeElement)) revealChoice(document.activeElement);
+    followChoice();
   }
 
   function open(level='modes',returning=false) {
@@ -270,7 +278,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       let next;
       if (vertical) {
         if (active.parentElement===list && readChoice(active,key==='ArrowDown')) {
-          reading = {top:active.offsetTop,height:active.offsetHeight,viewport:list.parentElement.clientHeight};
+          rememberChoice(active);
           return true;
         }
         // Read the column again after rotation or a change of text size.
