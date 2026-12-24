@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {installCrew} from '../src/crew-art.js';
 import {garageRatings,showroomSide} from '../src/studio.js';
 import {makeGaragePlinth} from '../src/garage-plinth.js';
-import {frameShowroom,portraitPose,showroomCamera} from '../src/showroom.js';
+import {frameShowroom,mountShowroomKit,portraitPose,showroomCamera} from '../src/showroom.js';
 import {makeTireContact} from '../src/tire-contact.js';
 import {bakePaint,bodyKit,paintPanels,simplifyModel} from '../src/studio-models.js';
 import {createEngine} from '../src/engine.js';
@@ -290,11 +290,47 @@ for(const [kit,accent] of [['classic',0xffd06b],['raid',0xfff0cf],['sprint',0x48
 }
 console.log('Enamel garage plinth, 8 team badges, 3 finishes, 360 tire positions, closed seams and framing OK');
 
+// Check the first visible triangle after the same paint merge as in the
+// workshop, from the rear and both rear quarters of the turntable.
+function checkKitLamps(car,id,low) {
+  const ray=new Raycaster(), target=new Vector3();
+  const back=Math.atan2(camera.position.x,camera.position.z)+Math.PI/2;
+  for (const [kit,x,y] of [['raid',-.333,.279],['sprint',-.348,.294]]) {
+    const copy=car.clone(true);
+    const lamps=copy.getObjectByName('Car_brake_lamps') ?? copy.getObjectByName('Carbrakelamps');
+    const lens=lamps.getObjectByProperty('isMesh',true);
+    const {emissive,emissiveIntensity}=lens.material;
+    const glow=emissive.toArray().map(c=>Math.round(c*emissiveIntensity*255));
+    const indices=lens.geometry.index.count;
+    mountShowroomKit(copy,kit,low);
+    assert.equal(lens.geometry.index.count,indices+18,'six triangles in the existing lens');
+    const paint=bakePaint(copy,low);
+    assert.equal(paint.length,2,'no extra paint pass for the brake strip');
+    for (const angle of [0,-.7,.7]) {
+      copy.rotation.y=back+angle;
+      copy.updateMatrixWorld(true);
+      for (const z of [-.055,0,.055]) {
+        const point=copy.localToWorld(target.set(x,y,z));
+        ray.setFromCamera(point.clone().project(camera),camera);
+        const [hit]=ray.intersectObject(copy);
+        const label=id+' '+kit+' rear lens at '+angle+', '+z;
+        assert(hit && hit.point.distanceTo(point)<.0001,label+' hidden');
+        const tint=hit.object.geometry.attributes.lensGlow;
+        assert(tint && glow[0]>glow[1] && glow[0]>glow[2],label+' unlit');
+        for (const i of [hit.face.a,hit.face.b,hit.face.c]) {
+          assert.deepEqual([tint.getX(i),tint.getY(i),tint.getZ(i)].map(c=>Math.round(c*255)),glow,label);
+        }
+      }
+    }
+  }
+}
+
 // Compare the indexed faces of the actual lenses, including the separate
 // headlamp tints on Rita. A lit material alone is not proof that its light
 // survived the merge or that the surrounding paint stayed dark.
 async function checkLensPaint(car,id,low) {
   await simplifyModel(car,low);
+  checkKitLamps(car,id,low);
   const original=new Map(), merged=new Map();
   const byte=x=>Math.round(x*255);
   let lamps=0;

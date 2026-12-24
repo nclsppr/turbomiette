@@ -1,4 +1,5 @@
 import { makeGaragePlinth } from './garage-plinth.js';
+import { addBrakeStrip } from './car-lights.js';
 import { makeTireContact } from './tire-contact.js';
 import * as T from 'three/webgpu';
 import { gameAssetURL } from './asset-url.js';
@@ -129,6 +130,15 @@ export function showroomCamera() {
   return frameShowroom(new T.OrthographicCamera(-.4*4/3,.4*4/3,.4,-.4,.01,10));
 }
 
+// Mount the same high brake lens as in the race. Baking it with the
+// stock lamps preserves their resting tint without a separate draw.
+export function mountShowroomKit(car, kit, light) {
+  if (kit !== 'raid' && kit !== 'sprint') return;
+  car.add(bodyKit(kit,light));
+  const lamps = car.getObjectByName('Car_brake_lamps') ?? car.getObjectByName('Carbrakelamps');
+  addBrakeStrip(car,[lamps],kit);
+}
+
 // The race is stopped. Borrow its renderer, never a second GPU context.
 // Only the selected car is resident and nothing animates at rest.
 export async function prepareShowroom(driver, kit, signal,
@@ -149,7 +159,7 @@ export async function prepareShowroom(driver, kit, signal,
     await simplifyModel(car, light);
     signal.throwIfAborted();
     const panels = paint && paintPanels(car,paint.factoryPaint,paint.color);
-    if (kit === 'raid' || kit === 'sprint') car.add(bodyKit(kit,light));
+    mountShowroomKit(car,kit,light);
     // Only the paint workshop needs mutable panels. A swatch tap never
     // downloads or decodes another model or rebuilds the scene.
     bakePaint(car,light,paint?.editable ? panels : undefined);
