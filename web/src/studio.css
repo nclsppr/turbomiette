@@ -23,7 +23,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   font:italic 800 clamp(32px,3.8vw,56px)/.98 var(--display);
   text-transform:uppercase; letter-spacing:-.025em;
 }
-#garage .mast { display:flex; align-items:center; gap:10px; padding:4px 0 10px; }
+#garage .mast { container:mast / inline-size; display:flex; align-items:center; gap:10px; padding:4px 0 10px; }
 .mast .brand { width:clamp(74px,14vh,144px); height:auto; margin:0 10px 0 0; transform:rotate(-4deg); }
 #garage h1 { font-size:clamp(32px,3.7vw,54px); color:white; text-shadow:0 4px 0 #071754; }
 #garage h1::after {
@@ -171,13 +171,29 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
     & .map-choose { grid-column:span 2; }
   }
 }
+/* Show the full sheet beside the title while zoomed. Keep the artwork
+   and controls clear, including when the heading has very little room. */
+#panel[data-kind=circuit] #panel-title:has(.map-locator) {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  container:map-title / inline-size;
+}
+.map-locator {
+  position:relative; flex:none; width:clamp(64px,21cqw,104px); aspect-ratio:8/5;
+  overflow:hidden; border-radius:6px; outline:1px solid #91bfff; pointer-events:none;
+}
+.map-locator img { display:block; width:100%; height:100%; }
+.map-locator span {
+  position:absolute; box-sizing:border-box; border:2px solid var(--yellow);
+  outline:1px solid var(--ink); box-shadow:0 0 0 110px #03103399,inset 0 0 0 1px var(--ink);
+}
+@container map-title (width < max(280px,16rem)) { .map-locator { display:none; } }
 .map-zoom { position:relative; display:block; width:100%; cursor:zoom-in; padding:0; border:none; box-shadow:none; }
 .map-zoom[aria-pressed=true] { width:max(200%,900px); cursor:zoom-out; }
 /* A button outline inside the scroll area gets clipped, especially at 2×. */
 #panel[data-kind=circuit] #panel-body:has(.map-zoom:is(:focus-visible,.pad-focus:focus)) {
   outline:3px solid var(--cyan); outline-offset:1px;
 }
-.map-zoom img { display:block; width:100%; height:auto; }
+.map-zoom img { display:block; width:100%; height:auto; aspect-ratio:8/5; }
 .map-guide,.map-car { position:absolute; inset:0 auto auto 0; pointer-events:none; }
 /* Keep size containment off the zoom button. Its image sizes the dialog. */
 .map-scale { position:absolute; inset:0; pointer-events:none; container-type:inline-size; }
@@ -1232,6 +1248,13 @@ dialog.workshop { container:workshop / inline-size; }
   #garage #tracks .completed::after { position:absolute; }
   #garage #tracks button:is([aria-pressed=true],[aria-current=step])::before { left:26px; top:0; }
 }
+/* When the garage itself is narrow the fallback face is wider than
+   the wordmark. Keep the language switch entirely inside the header. */
+@container mast (width < 342px) {
+  #garage .mast .brand { min-width:0; }
+  #garage .mast h1 { font-size:18px; }
+  #garage .mast h1::after { display:none; }
+}
 /* Keep the compact poster's height. Zoom still offers the full plan. */
 @media (max-width:539px) and (max-height:560px), (max-height:360px),
        (max-width:700px) and (orientation:portrait) and (max-height:640px) {
@@ -1241,7 +1264,11 @@ dialog.workshop { container:workshop / inline-size; }
    The caption keeps the full width for the special stage instructions. */
 @media (min-width:540px) and (max-height:460px),
        (max-width:700px) and (orientation:portrait) and (min-height:561px) {
-  #garage .poster { display:grid; grid-template-columns:minmax(104px,34%) 1fr; align-items:center; }
+  /* A wider fallback font can push the zoom beyond the poster. Let
+     the controls take their minimum and fit the image in what remains. */
+  #garage .poster {
+    display:grid; grid-template-columns:minmax(min-content,max(104px,34%)) minmax(0,1fr); align-items:center;
+  }
   #garage .poster .poster-tools { position:static; grid-area:1/1; justify-self:center; flex-direction:column; }
   #garage .poster .map-preview { grid-area:1/2; width:min(100%,max(145px,135svh - 280px)); }
   #garage .poster .track-caption { grid-area:2/1/3/-1; }
@@ -1250,7 +1277,7 @@ dialog.workshop { container:workshop / inline-size; }
   #garage .poster:has(+ .tracks > :nth-child(6)) {
     & .map-preview { width:min(100%,58svh - 255px); }
     @media (max-height:815px) {
-      grid-template-columns:1fr 48%;
+      grid-template-columns:minmax(min-content,52%) minmax(0,1fr); column-gap:4px;
       & .poster-tools { flex-direction:row; gap:5px; }
       & #quick-map { width:50px; flex:none; padding-inline:1px; }
       & .map-preview { grid-area:1/2/3; width:min(100%,80svh - 322px); }

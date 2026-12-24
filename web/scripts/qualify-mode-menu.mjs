@@ -395,6 +395,39 @@ async function checkMissingPoster(page,url,catalog) {
       return Math.hypot(point.x-car.left-car.width/2,point.y-car.top-car.height/2)<1;
     }),'The bedroom marker points to the duo at gate 2 at '+width+'px');
   }
+  // Keep a keyboard zoom on the crew when both the sheet and its
+  // viewport shrink. Then follow the player's pan instead of the car.
+  await page.setViewportSize({width:1280,height:820});
+  await zoom.press('Enter');
+  const locator=page.locator('.map-locator');
+  assert.equal(await locator.getAttribute('aria-hidden'),'true');
+  assert.equal(await locator.locator('img').getAttribute('src'),await zoom.locator('img').getAttribute('src'));
+  async function checkWindow(panned=false) {
+    await page.waitForFunction(panned=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect();
+      const sheet=rect('.map-zoom img'), body=rect('#panel-body'), car=rect('.map-car');
+      const mini=rect('.map-locator'), box=rect('.map-locator span');
+      if (mini.width<60 || mini.right>innerWidth || mini.bottom>body.top) return false;
+      // Project the four viewport edges onto the small overview.
+      for (const edge of ['left','right','top','bottom']) {
+        const horizontal=edge==='left' || edge==='right';
+        const start=horizontal?'left':'top', span=horizontal?'width':'height';
+        const expected=mini[start]+(body[edge]-sheet[start])*mini[span]/sheet[span];
+        if (Math.abs(box[edge]-expected)>1) return false;
+      }
+      return panned ? box.left<mini.left+4 && box.top<mini.top+4 :
+        car.left>=body.left && car.right<=body.right && car.top>=body.top && car.bottom<=body.bottom;
+    },panned);
+  }
+  await checkWindow();
+  await page.setViewportSize({width:390,height:844});
+  await checkWindow();
+  await page.locator('#panel-body').evaluate(b=>b.scrollTo(0,0));
+  await checkWindow(true);
+  await page.setViewportSize({width:360,height:780});
+  await checkWindow(true);
+  await zoom.press('Enter');
+  assert.equal(await locator.count(),0);
   // A motion preference change must neither lose the gate nor start a
   // car by itself. Resume from the marked stop, then freeze mid-leg.
   const parked=await car.evaluate(c=>c.style.transform);
@@ -1265,6 +1298,20 @@ export async function qualifyModeMenu(browser,site,catalog) {
       const shortcut=page.locator('#quick-map');
       const first=catalog.season.stages[0];
       assert.equal(await shortcut.getAttribute('aria-label'),tr('Mini-carte',lang)+' · '+tr(first.title,lang));
+      // Change language in place after the course label was assigned.
+      for (const locale of [lang==='fr'?'en':'fr',lang]) {
+        await page.click('#language');
+        const name=tr('Mini-carte',locale)+' · '+tr(first.title,locale);
+        assert.equal(await shortcut.getAttribute('title'),name);
+        assert.equal(await shortcut.getAttribute('aria-label'),name);
+      }
+      await page.setViewportSize({width:390,height:844});
+      await shortcut.focus();
+      await page.setViewportSize({width:568,height:320});
+      await page.locator('#enlarge-circuit:focus').waitFor();
+      await page.keyboard.press('Enter');
+      assert.equal(await page.getAttribute('.map-view','aria-pressed'),'false');
+      await page.keyboard.press('Escape');
       await page.setViewportSize({width:390,height:844});
       assert.ok(await shortcut.evaluate(b=>{
         const box=b.getBoundingClientRect();
@@ -1301,6 +1348,24 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await checkGarageGoals(page);
       await checkQuickDuelNotice(page,lang);
     }
+    // A wider fallback face must leave both the switch and the zoom
+    // inside the poster on either side of the compact layout change.
+    const fallback=await page.addStyleTag({content:'#garage { --display:sans-serif; font-family:system-ui }'});
+    await chooseMode(page,'championship');
+    for (let i=0;i<2;i++) {
+      for (const height of [641,815,816,1024]) {
+        await page.setViewportSize({width:320,height});
+        assert.ok(await page.evaluate(()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect();
+          const poster=box('.poster'), map=box('.map-preview');
+          return box('#language').right<=innerWidth && map.right<=poster.right+1 &&
+            box('#enlarge-circuit svg').right<=poster.right &&
+            ['#switch-tracks','#quick-map'].every(s=>box(s).left>=poster.left-1 && box(s).right<=map.left+1);
+        }),'Poster and language fit with fallback fonts at 320×'+height);
+      }
+      await page.click('#language');
+    }
+    await fallback.evaluate(el=>el.remove());
     // A special reuses a room, but the stamp and finish follow its route.
     await page.setViewportSize({width:1280,height:720});
     const shortcut=page.locator('#quick-map');
