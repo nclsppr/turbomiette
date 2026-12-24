@@ -78,8 +78,36 @@ try {
     }
   }
   await page.emulateMedia({forcedColors:null,colorScheme:null});
+  // Chrono is wider than a number plate. Measure the live countdown
+  // and the brief launch word before the elapsed clock replaces them.
+  await page.setViewportSize({width:320,height:320});
+  const zoom=await page.addStyleTag({content:'html{font-size:200%}'});
+  await page.evaluate(()=>{
+    const lamp=document.querySelector('#signal'), reading=document.querySelector('#signal-reading');
+    window.trialStart=[];
+    const observer=new MutationObserver(()=>{
+      if (document.querySelector('#race[data-loading]')) return;
+      const launch=reading.classList.contains('launch');
+      if (!launch && !lamp.dataset.lights) return;
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      const {top,bottom}=(launch ? reading : lamp).getBoundingClientRect();
+      window.trialStart.push({cue:launch?'launch':lamp.dataset.lights,top,bottom,
+        hud:Math.max(rect('.timing').bottom,rect('.race-actions').bottom),
+        turbo:rect('#first-hud .boost-meter').top});
+      if (launch) observer.disconnect();
+    });
+    observer.observe(reading,{childList:true});
+  });
   await page.getByRole('button',{name:'Prendre le départ'}).click();
   await page.waitForFunction(()=>document.querySelector('#hud-time')?.textContent==='0:01.0' || Number(document.querySelector('#hud-time')?.textContent?.split(':')[1])>1,null,{timeout:90000});
+  const start=await page.evaluate(()=>window.trialStart);
+  assert.deepEqual(start.slice(-3).map(step=>step.cue),['2','1','launch']);
+  for (const {cue,top,bottom,hud,turbo} of start) {
+    assert.ok(hud<=top && top<bottom && bottom<=turbo,
+      'Time trial '+cue+' must fit between clock and turbo at 200%: '+[hud,top,bottom,turbo]);
+  }
+  await zoom.evaluate(style=>style.remove());
+  await page.setViewportSize(viewport);
   const session=await page.context().newCDPSession(page);
   const touchLayout=async order=>{
     const keys=await page.locator('#touch-1 button').evaluateAll(list=>list.map(button=>{

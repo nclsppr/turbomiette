@@ -136,6 +136,15 @@
 .event-list button > span:first-of-type { display:grid; gap:4px; font-size:max(15px,.9375rem); line-height:1.15; }
 .event-list strong { font:italic 800 max(26px,1.25rem)/1 var(--display); text-transform:uppercase; padding-right:8px; }
 .event-list small { font-size:max(13px,.8125rem); font-weight:800; color:var(--blue); }
+.event-seats { display:flex; align-items:center; }
+.event-seats svg {
+  width:1.18em; height:1.1em; margin-right:.3em; flex:none;
+  color:var(--cyan); stroke:var(--ink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round;
+}
+.event-seats svg + svg { margin-left:-.44em; color:var(--yellow); }
+@container mode-picker (width < 16rem) {
+  .event-seats svg { display:none; }
+}
 /* On a 44px row the selected tick would cover the submenu arrow.
    Let the two marks share the end of the row, beyond the resume label. */
 .event-list [data-mode=cups]::after { border-color:var(--blue); }

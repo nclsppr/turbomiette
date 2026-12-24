@@ -604,27 +604,6 @@ for (const [track,material,x,north] of [
   }
 }
 
-// Free laps leave out the ink grid. At the edge of an oil spill the
-// same batch can use rounded or pointed geometry for both rear wheels.
-for(const light of [true,false]) {
-  const world=new Scene(), driver={...p,x:500,y:2100,height:0,pitch:0,bank:0,heading:0,
-    rearLeftSurface:'table',rearRightSurface:'oil',drift:.8,speed:220,jumpHeight:0,boosting:false};
-  const race={...state,track:'garage-workshop',mode:'freeLaps',racers:[driver]};
-  const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
-  let checked=0;
-  for(let n=0;n<60;n++) {
-    frame(race,{},1/240,640,false,false,light);
-    const {color,poseOrigin,poseX,poseY,poseZ}=trail.geometry.attributes;
-    for(let i=0;i<trail.count;i++) {
-      const hex=new Color().fromBufferAttribute(color,i).getHex();
-      if(hex!==0xa1b6cb && hex!==0xffcf79)continue;
-      checked++;
-      assert(poseOrigin.getY(i)>Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i)));
-    }
-  }
-  assert(checked>0,'free laps with metal shavings');
-}
-
 // A cached engine only knows the centre material. Keep the smoothed
 // chassis height instead of inferring a rear tire from the crumb colour.
 for (const surface of ['table','toast']) {
@@ -894,6 +873,46 @@ function checkTableCrumbs(rulers,toppings,coffee) {
   assert.deepEqual(failures,[],'table crumbs must clear the kitchen model');
 }
 
+// Leave the oil in both directions. In free laps there is no ink grid
+// to lift a dry tire's shavings. One wet tire rounds the entire batch.
+function checkGarageShavings(oil) {
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.05);
+  const tip=new Vector3(), pose=new Matrix4(), tint=new Color();
+  const cases=[
+    [625,2136,0,'table','table'],[363,2100,Math.PI,'table','table'],
+    [575,1980,0,'oil','table'],[391,2044,Math.PI,'table','oil']
+  ];
+  for(const [x,y,heading,rearLeftSurface,rearRightSurface] of cases) {
+    for(const light of [true,false]) for(const hz of [60,120,240]) {
+      const world=new Scene(), driver={...p,x,y,heading,height:0,pitch:0,bank:0,chassisBank:0,chassisLift:0,
+        rearLeftSurface,rearRightSurface,drift:1,speed:260,jumpHeight:0,boosting:false};
+      const race={...state,track:'garage-workshop',mode:'freeLaps',racers:[driver]};
+      const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+      const {color,position,poseOrigin,poseX,poseY,poseZ}=trail.geometry.attributes;
+      let closest=Infinity;
+      for(let n=0;n<hz;n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        const round=trail.geometry.drawRange.start>0;
+        for(let i=0;i<trail.count;i++) {
+          const hex=tint.fromBufferAttribute(color,i).getHex();
+          if(hex!==0xa1b6cb && hex!==0xffcf79)continue;
+          const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
+          assert(bottom>0,'shaving below the workshop floor');
+          if(bottom>.03)continue;
+          debrisPose(trail,i,pose);
+          for(let k=round?6:0;k<(round?18:6);k++) {
+            tip.fromBufferAttribute(position,k).applyMatrix4(pose);
+            ray.ray.origin.set(tip.x,.05,tip.z);
+            const [hit]=ray.intersectObject(oil,false);
+            if(hit)closest=Math.min(closest,tip.y-hit.point.y);
+          }
+        }
+      }
+      assert(closest>0 && closest<.03,'shaving over oil at '+x+' / '+y+' at '+hz+' Hz, gap '+closest);
+    }
+  }
+}
+
 const bridgeProbes=[-2,-1,0,1,2].map(d=>{
   const offset=d/Math.hypot(.37,.55);
   return [6.36-.37*offset,14.12+.55*offset];
@@ -1025,6 +1044,7 @@ for (const [track,probes,inks,stage] of [
   }
   const {ink,guides}=floorArt({track});
   if (jam) checkToast(glb.scene,ink);
+  if (garage) checkGarageShavings(puddles[0]);
   const reverse=stage && floorArt({mode:'special',specialStageID:stage});
   const shadow={pose:new Group(),contact:makeTireContact()}, tire=new Vector3();
   const down=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.3);

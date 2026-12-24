@@ -691,6 +691,18 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await opener.evaluate(el=>el===document.activeElement));
     return initial;
   }
+  async function checkSeats(kind,lang,compact=false) {
+    const mixed='1 ou 2 joueurs';
+    const expected=kind==='modes' ? [mixed,'Solo',mixed,'Solo','Solo',mixed,'2 joueurs'] : [mixed,mixed,'Solo'];
+    const seats=panel.locator('.event-seats');
+    assert.deepEqual(await seats.allTextContents(),expected.map(label=>tr(label,lang)));
+    assert.ok(await seats.evaluateAll(labels=>labels.every(el=>
+      el.offsetHeight>0 && el.scrollWidth<=el.clientWidth+1)),'Number of players fits even without helmets');
+    assert.deepEqual(await seats.evaluateAll(labels=>labels.map(el=>
+      [...el.querySelectorAll('svg[aria-hidden=true] use[href="#event-helmet"]')]
+        .filter(icon=>icon.getBoundingClientRect().width>0).length)),
+      expected.map(label=>compact ? 0 : label==='Solo' ? 1 : 2),'Room for helmets at normal text size');
+  }
   async function menu(kind,active) {
     assert.equal(await panel.getAttribute('data-kind'),kind);
     assert.deepEqual(await panel.locator('button[data-mode]').evaluateAll(choices=>
@@ -755,6 +767,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await trigger.focus();
     await holdKey('Enter');
     await menu('modes','championship');
+    await checkSeats('modes','fr');
     assert.ok(await focus('championship'));
     assert.match(await card('championship').textContent(),/Championnat/i);
     // Leaving either column at a vertical edge must reach the header,
@@ -776,6 +789,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await focus('freeLaps'));
     await card('cups').click();
     await menu('cups',null);
+    await checkSeats('cups','fr');
     await itinerary('fr');
     assert.ok(await focus('houseCup'));
     for (const id of cups) {
@@ -1019,11 +1033,13 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.click('#language');
     await trigger.press('Enter');
     await menu('modes','cups');
+    await checkSeats('modes','en',true);
     assert.ok(await focus('cups'));
     assert.match(await card('championship').textContent(),/Championship/i);
     await holdKey('Enter');
     await menu('cups','promenadeCup');
     await itinerary('en');
+    await checkSeats('cups','en',true);
     await largeCupNames('en');
     assert.ok(await focus('promenadeCup'));
     assert.match(await card('season').textContent(),/Snowflake Cup/i);

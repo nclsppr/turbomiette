@@ -33,6 +33,14 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
     font:italic 800 1rem/1 var(--display); text-transform:uppercase;
   }
 }
+/* Chrono replaces the narrow place number. Keep the extra line clear
+   of the lamps at double text size, even with a camera retry. */
+@media (max-width:440px) {
+  #race[data-camera=overhead][data-duel=false] .timing:has(#hud-rank[data-place=""]) {
+    padding:5px 6px; gap:3px;
+  }
+  #race[data-camera=overhead][data-duel=false] .race-actions:has(#camera[title]) { flex-basis:min-content; }
+}
 /* Use the existing 44px target without taking width from the race clock. */
 #camera:not([title]) {
   display:flex; flex-direction:column; align-items:center; justify-content:center;
