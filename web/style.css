@@ -417,6 +417,33 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
 .podium-prize img { display: block; width: 35px; height: 35px; object-fit: contain; }
 [data-medal$="-gold"] .podium-prize img { width: 58px; height: 58px; }
 .podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Keep the live region mounted before a controller is lost. */
+#panel:not([data-kind=results]) #podium-pad { display:none; }
+#podium-pad:empty { position:absolute; width:0; height:0; overflow:hidden; }
+#podium-pad:not(:empty) {
+  display:flex; align-items:center; gap:8px; flex:none;
+  padding:5px 8px; margin:3px 0; border-radius:8px;
+  background:var(--yellow); color:var(--ink);
+  font:800 max(16px,.75rem)/1.08 var(--display); overflow-wrap:anywhere;
+}
+#podium-pad b {
+  flex:none; background:var(--ink); color:white; padding:4px 6px;
+  border-radius:5px; font-style:italic;
+}
+#podium-pad kbd { display:none; }
+/* Reserve the standings and both actions, even at double text size.
+   The dialog keeps its name and the live region its full instructions. */
+@media (max-height:540px) {
+  @container cup (width < 22em) {
+    #panel #panel-title:has(+ #podium-pad:not(:empty)), #podium-pad span span {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    #podium-pad kbd {
+      display:inline-block; font:inherit; white-space:nowrap;
+      padding-inline:5px; border:1px solid; border-radius:5px;
+    }
+  }
+}
 dialog[open]:has(.race-podium,.online-board) {
   display: flex;
   flex-direction: column;
