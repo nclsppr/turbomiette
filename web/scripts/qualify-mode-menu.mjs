@@ -89,6 +89,51 @@ async function checkGarageDrivers(page,lang) {
   await page.locator('#drivers [data-id="'+current+'"]').tap();
 }
 
+// Choosing Quick Duel from the Snowflake Cup disables Start in
+// portrait. The explanation must travel with the focused mode button.
+async function checkQuickDuelNotice(page,lang) {
+  const large=await page.addStyleTag({content:'html{font-size:200%}'});
+  const press=await garagePad(page);
+  const mode=page.locator('#mode');
+  for(const pad of [false,true]) {
+    await page.setViewportSize({width:320,height:568});
+    await page.locator('#profile-button').focus();
+    for(let i=0;i<16 && !await mode.evaluate(el=>el===document.activeElement);i++) {
+      if(pad) await press(13);
+      else await page.keyboard.press('Tab');
+    }
+    assert.ok(await mode.evaluate(el=>el===document.activeElement && el.value==='season'));
+    if(pad) {
+      await press(0);
+      for(let i=modes.indexOf('cups');i<modes.indexOf('sprint');i++) await press(13);
+      await press(0);
+    } else {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+    }
+    assert.ok(await page.isDisabled('#go'));
+    assert.equal(await mode.getAttribute('aria-describedby'),'mode-rule duel-size');
+    for (const height of [568,320]) {
+      if (height===320) await page.setViewportSize({width:320,height});
+      await page.waitForFunction(pad=>{
+        const el=document.querySelector('#mode'), hint=document.querySelector('#duel-size');
+        const box=el.getBoundingClientRect(), note=hint.getBoundingClientRect();
+        return el.value==='sprint' && el===document.activeElement && el.matches(pad ? '.pad-focus' : ':focus-visible') &&
+          box.top>=7 && box.bottom<=note.top && note.height>0 && note.bottom<=innerHeight;
+      },pad,{timeout:3000});
+      assert.ok(await page.locator('#duel-size').evaluate(el=>
+        parseFloat(getComputedStyle(el).fontSize)>=28 && el.scrollWidth<=el.clientWidth
+      ),lang+' large Quick Duel hint at 320×'+height);
+    }
+    // A click near the top must not lose its target on pointer focus.
+    await page.locator('#sound').focus();
+    await mode.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await chooseMode(page,'season');
+  }
+  await large.evaluate(el=>el.remove());
+}
+
 async function checkGarageGoals(page) {
   await chooseMode(page,'grandPrix');
   await page.setViewportSize({width:320,height:320});
@@ -1079,6 +1124,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await checkCompactModes(page,lang);
       await checkGarageDrivers(page,lang);
       await checkGarageGoals(page);
+      await checkQuickDuelNotice(page,lang);
     }
     await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);
