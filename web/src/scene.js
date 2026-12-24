@@ -4,7 +4,7 @@ import { gameAssetURL } from './asset-url.js';
 import { CockpitCamera, OverviewCamera, cockpitParts, updateCockpit } from './race-camera.js';
 import { renderQuality } from './render-quality.js';
 import { sceneryMotion } from './scenery-motion.js';
-import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleStep } from './vehicle-motion.js';
+import { VehicleGroup, alignVehicle, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleStep, vehicleView } from './vehicle-motion.js';
 import { addBrakeStrip, carLights } from './car-lights.js';
 import { makeGhost, updateGhost } from './ghost-art.js';
 import { rescuePrints, rescueTemplate, updateRescue } from './rescue-art.js';
@@ -345,9 +345,6 @@ export async function makeRaceRenderer(canvas) {
     // recompute its world transform on every render, even off screen.
     scene.matrixAutoUpdate = false;
     const cars = new Map();
-    // Cars outside the picture can still cast shadows into it. Only
-    // prepare bounds for races loaded without dynamic shadows.
-    const cullCars = !keyLight.castShadow && state.racers.length > 1;
     let firstContact;
     const markers = rescueTemplate(rescueMaps);
     let ghost;
@@ -392,7 +389,9 @@ export async function makeRaceRenderer(canvas) {
       firstContact ??= contact;
       contact.rotation.order = 'YZX';
       scene.add(contact);
-      const radius = cullCars ? vehicleRadius(object,suspension) : Infinity;
+      // Measure at rest, before any suspension travel. If the quality drops
+      // later, switching visibility must not walk the models on a slow frame.
+      const radius = state.racers.length > 1 ? vehicleRadius(object,suspension) : Infinity;
       cars.set(racer.id, { pose, radius, contact, rescue, wheels, updateWheels, heads, suspension, lights:carLights(brakes,jets), lastSpeed: undefined, wheelAngle: 0, tilt: 0, compression: 0, airborne: false, steering:0, roll:0 });
     }
     const cockpit = models.get('cockpit');
@@ -402,7 +401,7 @@ export async function makeRaceRenderer(canvas) {
     scene.add(perspective);
     const primary = state.racers[0], kit = kitColors(primary.bodyKit);
     const livery = primary.paint ? {...kit,paint:primary.paint} : kit;
-    current = { scene, cars, cullCars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
+    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile,ghost),
       course,
@@ -455,7 +454,7 @@ export async function makeRaceRenderer(canvas) {
       }).finally(() => { race.cockpitPending = false; });
     }
   }
-  const carView = new T.Frustum(), clip = new T.Matrix4(), bound = new T.Sphere();
+  const carView = vehicleView();
   function draw(state, dt, reduced, input = {}, demo = false) {
     if (!current) return;
     reduced ||= preferences.calm;
@@ -470,11 +469,7 @@ export async function makeRaceRenderer(canvas) {
       updateCockpit(gauges, c, player, reduced, input.steering);
     }
     const camera = driverView ? perspective : overview;
-    if (current.cullCars) {
-      camera.updateWorldMatrix(false,false);
-      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-      carView.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
-    }
+    const clip = carView.update(camera,keyLight,cars.size);
     const step = vehicleStep(current, state, dt);
     for (const racer of state.racers) {
       const car = cars.get(racer.id);
@@ -485,12 +480,7 @@ export async function makeRaceRenderer(canvas) {
       car.contact.visible = car.pose.visible && !racer.falling;
       if (car.contact.visible) placeTireContact(car.contact,racer,current.trackID,current.ink);
       // Keep the independent ground contact and advance the motion history.
-      // Leave the first three units around the cockpit to Three's normal
-      // per-part checks, including close passes behind the camera.
-      if (car.pose.visible && Number.isFinite(car.radius) && car.pose.position.distanceToSquared(camera.position)>9) {
-        bound.set(car.pose.position, car.radius * Math.abs(racer.rescueScale) + .001);
-        car.pose.visible = carView.intersectsSphere(bound);
-      }
+      if (car.pose.visible) car.pose.visible = carView.visible(car);
       alignVehicle(car, racer);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
       car.lights(racer,controls,state.phase === 'racing',step,car.lastSpeed);
@@ -500,7 +490,7 @@ export async function makeRaceRenderer(canvas) {
     current.shadows(c,driverView,aspect);
     current.surround?.(c,overview,driverView);
     current.distant?.(overview);
-    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,current.cullCars ? clip : null);
+    current.scenery(dt,reduced,quality.light,driverView?c.eye:null,camera,state.racers,clip);
     current.course(state,driverView);
     current.effects(state,input,dt,height,driverView,reduced,quality.light,overview,step);
     if (state.phase === 'roundOver' && current.nextTrack) {

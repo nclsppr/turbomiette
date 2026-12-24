@@ -8,8 +8,9 @@ import { installCrew } from '../src/crew-art.js';
 import { createEngine } from '../src/engine.js';
 import { instanceWheels } from '../src/studio-models.js';
 import { makeGhost } from '../src/ghost-art.js';
+import { renderQuality } from '../src/render-quality.js';
 import { rescueTemplate } from '../src/rescue-art.js';
-import { VehicleGroup, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius } from '../src/vehicle-motion.js';
+import { VehicleGroup, cacheRigidTransforms, crewPivot, updateVehicleMotion, vehicleRadius, vehicleView } from '../src/vehicle-motion.js';
 
 // Never overwrite manually authored matrices or freeze an animation's targets.
 const manual = new Group(), animated = new Group(), target = new Group();
@@ -343,6 +344,39 @@ const world = new Scene();
 world.matrixAutoUpdate = false;
 const pose = new VehicleGroup().add(scene);
 car.pose = pose;
+// Drop shadows mid-race without reloading Malia. A rival behind the eye
+// must still cast a shadow until the last resolution step has failed.
+{
+  const view=vehicleView(), eye=new CockpitCamera(90,1,.015,90);
+  const quality=renderQuality({deviceRatio:1}), light={castShadow:true};
+  const rival={pose,radius:vehicleRadius(scene)};
+  assert(Number.isFinite(rival.radius));
+  pose.position.set(0,0,8);
+  quality.startRace();
+  for (let n=0;n<140;n++) {
+    quality.sample(.05,n*50,true);
+    light.castShadow=!quality.light;
+    const clip=view.update(eye,light,4);
+    assert.equal(!!clip,quality.light);
+    assert.equal(view.visible(rival),!quality.light);
+  }
+  assert(quality.light);
+  assert(view.visible({pose,radius:Infinity}),'unknown motion stays visible');
+  pose.position.z=3;
+  assert(view.visible(rival),'close pass behind the cockpit');
+  pose.position.z=8;
+  eye.rotation.y=Math.PI;
+  view.update(eye,light,4);
+  assert(view.visible(rival),'camera turns back to the rival');
+  eye.rotation.y=0;
+  view.update(eye,light,4);
+  assert(!view.visible(rival));
+  assert.equal(view.update(eye,light,1),null);
+  assert(view.visible(rival),'no clipping in a solo grid');
+  assert.equal(view.update(eye,{castShadow:true},4),null);
+  assert(view.visible(rival),'the next full-quality race restores casters');
+  pose.position.z=0;
+}
 const dash = await model('models/cockpits');
 const gauges = cockpitParts(dash);
 const camera = new CockpitCamera(72, 1.6, .015, 90).add(dash);
