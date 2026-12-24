@@ -201,7 +201,7 @@ try {
   assert.ok(changed(original,await sample())<15,'Touch must restore the same pose');
   // L1 and R1 turn the display from the portrait grid. The D-pad remains
   // available for browsing, even with a shoulder button still held.
-  await garagePad(page);
+  const press=await garagePad(page);
   await pick('malia').focus();
   await holdPad(page);
   await holdPad(page,5);
@@ -223,6 +223,54 @@ try {
   await holdPad(page,5);
   await holdPad(page);
   await ready('malia');
+  // Large type can push the active portrait off screen when the names
+  // wrap. Check a pending choice, the same grid after rotation, and the
+  // return to the model after reading both scores.
+  const large=await page.addStyleTag({content:'html {font-size:200%}'});
+  async function inFrame(selector) {
+    await page.waitForFunction(selector=>{
+      const panel=document.querySelector('#panel');
+      const top=panel.getBoundingClientRect().top+panel.clientTop;
+      const node=panel.querySelector(selector);
+      if (!node) return false;
+      const rect=node.getBoundingClientRect();
+      return rect.top>=top+6 && rect.bottom<=top+panel.clientHeight-6;
+    },selector,{timeout:5000});
+  }
+  await page.setViewportSize({width:640,height:360});
+  await inFrame('.crew-pick.pad-focus:focus[aria-pressed=false]');
+  await press(15);
+  await inFrame('.crew-pick.pad-focus:focus[data-id=malia]');
+  await page.setViewportSize({width:320,height:320});
+  await inFrame('.crew-model');
+  await inFrame('.drivers');
+  await press(13);
+  await inFrame('.crew-caption');
+  await inFrame('.crew-pick:focus[data-id=malia]');
+  await press(5);
+  await ready('malia',firstKit,45);
+  await inFrame('.crew-model');
+  await page.keyboard.press('ArrowDown');
+  await inFrame('.crew-caption');
+  await page.keyboard.press('Home');
+  await ready('malia');
+  await inFrame('.crew-model');
+  await press(13);
+  await press(13);
+  await inFrame('#panel-actions button:focus');
+  // Press Down in the same task as focus, before a queued recenter.
+  await pick('malia').evaluate(pick=>{
+    pick.focus();
+    pick.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  });
+  await inFrame('.crew-caption');
+  await page.keyboard.press('ArrowDown');
+  await inFrame('#panel-actions button:focus');
+  await page.setViewportSize({width:640,height:220});
+  assert.ok(await gallery.evaluate(el=>el.querySelector('.crew-stage').getBoundingClientRect().right<=
+    el.querySelector('.drivers').getBoundingClientRect().left),'Keep landscape columns in low windows');
+  await large.evaluate(style=>style.remove());
+  await page.setViewportSize({width:1024,height:720});
   await page.evaluate(()=>delete navigator.getGamepads);
   const ids=all?await gallery.locator('.crew-pick').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)):['malia','rita'];
   assert.equal(new Set(ids).size,all?8:2);

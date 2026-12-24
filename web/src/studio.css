@@ -632,7 +632,7 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
   background:white; color:var(--blue); }
 .honours .unlocked { background:#ffeb86; font-weight:800; }
 .honours .unlocked span { background:var(--blue); color:var(--yellow); }
-#panel[data-kind=crew][open] { display:grid; container:gallery / inline-size; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center;
+#panel[data-kind=crew][open] { display:grid; container:gallery / inline-size; scroll-padding-block:8px; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center;
   width:min(880px,calc(100vw - 16px),max(300px,calc(108dvh - 168px))); max-width:98vw; max-height:96dvh;
   padding:12px; background:#061747; color:white; border:2px solid #689aff; }
 #panel[data-kind=crew] #panel-title { margin:0 0 0 6px; color:var(--yellow);
@@ -758,6 +758,13 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
   .crew-gallery .drivers { width:auto; margin:2px 5px; align-self:start; }
   .crew-gallery .drivers button { aspect-ratio:1; }
   .crew-caption { align-self:end; }
+}
+/* Keep the two-column landscape layout above, even on very low
+   windows. On short single-column cards put the car and grid together. */
+@media (max-height:480px) and ((width < 452px) or (aspect-ratio < 4/3)) {
+  .crew-content { display:flex; flex-direction:column; }
+  .crew-caption { order:1; margin-top:12px; }
+  .crew-gallery .drivers { margin-top:10px; }
 }
 dialog.workshop { container:workshop / inline-size; }
 .paint-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; grid-column:1/-1; }

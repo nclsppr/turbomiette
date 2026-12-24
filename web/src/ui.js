@@ -595,6 +595,7 @@ function populate() {
     trackBox.classList.toggle('fits-screen',trackBox.offsetHeight+12<=innerHeight);
     const pick=garage.querySelector(':is(#tracks,#drivers) button:is(:focus-visible,.pad-focus:focus)');
     pick?.scrollIntoView({block:'nearest',inline:'nearest'});
+    openGallery?.framePortrait();
     frameDuelNotice();
   }
   const observer=new ResizeObserver(fitGarage);
@@ -927,7 +928,7 @@ function updateInput(pads = connectedPads()) {
   if (c && !priorPadCamera) flipCamera();
   priorPadCamera=c;
 }
-const navigate = createPadMenu(key=>browseCircuit(key,true) || picker.move(key));
+const navigate = createPadMenu(key=>browseCircuit(key,true) || picker.move(key) || openGallery?.readRatings(key));
 const options=byId('race-options');
 function closeOptions() {
   if (!options.open || !options.contains(document.activeElement)) return;
