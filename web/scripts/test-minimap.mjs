@@ -158,6 +158,23 @@ const surfaces={
   'sandbox-square':['wood'],'forest-picnic':['cloth','wood'],'christmas-garden':['ice']
 };
 const printed=svg=>Array.from(svg.matchAll(/data-surface="(\w+)"/g),m=>m[1]);
+// The stripe and its white stitches must stop at the painted edge, even
+// in the corners of a rotated patch. Cloth sits entirely under the road.
+function checkSurfaceClips(svg) {
+  const patches=[...svg.matchAll(/<g data-surface="(\w+)" transform="([^"]+)"[^>]*>\s*(<(?:ellipse|rect) [^>]+\/>)/g)];
+  assert.equal(patches.length,printed(svg).length);
+  for (const [index,[,kind,transform,shape]] of patches.entries()) {
+    const id='patch'+index;
+    if (kind==='cloth') {
+      assert.ok(!svg.includes('id="'+id+'"'));
+      continue;
+    }
+    const oval=['jam','coffee','oil'].includes(kind);
+    assert.ok(shape.startsWith(oval?'<ellipse ':'<rect '),kind+' footprint');
+    assert.ok(svg.includes('clip-path="url(#'+id+')"'),kind+' missing cutout');
+    assert.ok(svg.includes(`<clipPath id="${id}" transform="${transform}">${shape}</clipPath>`),kind+' edge');
+  }
+}
 for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages]) {
   checkMapTour(course);
   const svg=decodeURIComponent(routePreview(course));
@@ -171,6 +188,7 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   if (course.trackID) assert.equal(cut,drawings.get(room),course.id+' keeps the room’s motif');
   else drawings.set(room,cut);
   assert.deepEqual(printed(svg),surfaces[room],course.id);
+  checkSurfaceClips(svg);
   const classic=engine.catalog.tracks.find(t=>t.id===room);
   assert.deepEqual(course.mapSurfaces,classic.mapSurfaces);
   // No decorations may reshape the ribbon, change a sign or remove a
@@ -199,6 +217,7 @@ const sprint=decodeURIComponent(routePreview(shortCourse));
 assert.match(sprint,/id="lap" d="M[0-9., ]+"/);
 assert.equal(sprint.match(/<text /g).length,1);
 assert.deepEqual(printed(sprint),['toast','ruler']);
+checkSurfaceClips(sprint);
 assert.match(sprint,/id="breakfast-tray"/);
 assert.doesNotMatch(sprint,/id="souvenir"/);
 assert.ok(projectRoute(shortCourse).points.every(([x,y])=>x>180 || y>108),

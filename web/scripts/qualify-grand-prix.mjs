@@ -14,16 +14,17 @@ url.searchParams.set('quality','low');
 url.searchParams.delete('demo');
 url.hash='defi=4.garage-workshop.rita.spicy.44128';
 const game=await createEngine(await fetch(new URL('./runtime/race.wasm',url)));
-game.start({driver:'lola',mode:'houseCup',seed:42});
-let state;
-for(let i=0;i<800;i++) {
-  state=game.step(.25,{},1.65,true,true);
-  if(state.phase==='roundOver')break;
+function finishRound() {
+  for(let i=0;i<800;i++) {
+    const state=game.step(.25,{},1.65,true,true);
+    if(state.phase==='roundOver' && state.cupResume)return state;
+  }
+  assert.fail('Missing starting grid for the next round');
 }
-assert.ok(state.cupResume);
+game.start({driver:'lola',mode:'houseCup',seed:42});
 const data={};
 const book=progressBook(game.catalog.grandPrix,{getItem:k=>data[k],setItem:(k,v)=>data[k]=v});
-book.podium({id:'recovery',owner:1,duel:false,previous:null},state);
+book.podium({id:'recovery',owner:1,duel:false,previous:null},finishRound());
 const key='turbo-miette.progress.v1';
 // Give the restored second profile a different record on each course.
 // A single earned goal need not be the first objective.
@@ -43,6 +44,12 @@ const errors=[],requests=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('request',req=>requests.push(req.url()));
 const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+async function updateProgress(value) {
+  await page.evaluate(([key,value])=>{
+    localStorage.setItem(key,value);
+    window.dispatchEvent(new StorageEvent('storage',{key,newValue:value}));
+  },[key,value]);
+}
 async function capture(name) {
   if(!output)return;
   await mkdir(output,{recursive:true});
@@ -299,8 +306,33 @@ async function checkGarageStars() {
     })), 'Stars, artwork and names fit at '+width+'px with '+size+'px text');
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  // J1 saves in another tab while J2 is reading the chapter with a pad.
+  const press=await garagePad(page);
+  await page.locator('#sound').focus();
+  await press(13);
+  assert.ok(await chapter.evaluate(el=>el.matches(':focus.pad-focus')));
+  await page.evaluate(()=>delete navigator.getGamepads);
+  const other=structuredClone(saved);
+  other.players[0].podiums++;
+  await updateProgress(JSON.stringify(other));
+  assert.ok(await chapter.evaluate(el=>el.matches(':focus.pad-focus')),'Keep pad focus on the chapter when J1 saves');
   await chooseMode(page,'houseCup');
   assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible());
+  await updateProgress(data[key]);
+  assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible(),'Keep keyboard focus on the same grid');
+  // The same session can now lead to a different round. Require a new choice.
+  game.nextRound();
+  other.players[1].series.houseCup.raw=finishRound().cupResume;
+  await updateProgress(JSON.stringify(other));
+  assert.match(await page.locator('#grand-prix .resume-cup').innerText(),/manche 3/);
+  assert.ok(await page.locator('#mode:focus').isVisible());
+  await page.locator('#grand-prix .resume-cup').focus();
+  other.players[1].series={};
+  await updateProgress(JSON.stringify(other));
+  assert.equal(await page.locator('#grand-prix .resume-cup').count(),0);
+  assert.ok(await page.locator('#mode:focus').isVisible());
+  assert.ok(await page.locator('#race').isHidden());
+  await updateProgress(data[key]);
   assert.equal(await tracks.locator('.gp-stars').count(),0);
   assert.equal(await kitchen.getAttribute('aria-description'),game.catalog.artworkDescriptions.breakfast);
   await kitchen.click();
@@ -387,10 +419,7 @@ try {
   const empty=JSON.parse(data[key+'.backup']);
   empty.players[1].series={};
   for (const [value,count] of [[JSON.stringify(empty),0],[data[key],1]]) {
-    await page.evaluate(([key,value])=>{
-      localStorage.setItem(key,value);
-      window.dispatchEvent(new StorageEvent('storage',{key,newValue:value}));
-    },[key,value]);
+    await updateProgress(value);
     assert.ok(await house.evaluate(row=>row===document.activeElement));
     assert.equal(await house.locator('.event-resume').count(),count);
     assert.equal(await house.locator('.upcoming').count(),count);

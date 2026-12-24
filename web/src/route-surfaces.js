@@ -57,22 +57,24 @@ function sticker(kind,x,y) {
 }
 
 function patch(kind,room,w,h) {
-  const rect=(fill,r=3)=>`<rect x="-${w/2}" y="-${h/2}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-  if (kind==='cloth' && room==='unicorn-bedroom') return `
-    <ellipse rx="${w/2}" ry="${h/2}" fill="#b152ca"/>
+  const oval=`<ellipse rx="${w/2}" ry="${h/2}"/>`;
+  const rect=(r=3)=>`<rect x="-${w/2}" y="-${h/2}" width="${w}" height="${h}" rx="${r}"/>`;
+  if (kind==='cloth' && room==='unicorn-bedroom') return {shape:oval,fill:'#b152ca',detail:`
     <ellipse rx="${w/2-4}" ry="${h/2-4}" stroke="#ffe1b2" stroke-dasharray="3 3" fill="#f69ece"/>
-    <path d="M0-16L5-6L16-5L8 3L10 14L0 9L-10 14L-8 3L-16-5L-5-6Z" fill="#ffe679" stroke="#ad477f"/>`;
-  if (kind==='cloth') return rect('url(#gingham)');
+    <path d="M0-16L5-6L16-5L8 3L10 14L0 9L-10 14L-8 3L-16-5L-5-6Z" fill="#ffe679" stroke="#ad477f"/>`};
+  if (kind==='cloth') return {shape:rect(),fill:'url(#gingham)'};
   if (kind==='wood') {
     const root=room==='forest-picnic';
-    return rect(root?'#965027':'#ed9d47',root?10:3)+`
+    return {shape:rect(root?10:3),fill:root?'#965027':'#ed9d47',detail:`
       <path d="M${-w*.4} -11q4 -2 9 0t10 0M${w*.4} 11q-7 2-14 0t-11 0" stroke="#ffd08a" fill="none"/>
       ${root?'<path d="M-7-13Q-18-10-21-21Q-11-23-7-13Z" fill="#a6ed62"/>':
-        [-1,1].map(i=>[-1,1].map(j=>`<circle cx="${i*(w/2-5)}" cy="${j*(h/2-5)}" r="1.8" fill="#d9e6fd"/>`).join('')).join('')}`;
+        [-1,1].map(i=>[-1,1].map(j=>`<circle cx="${i*(w/2-5)}" cy="${j*(h/2-5)}" r="1.8" fill="#d9e6fd"/>`).join('')).join('')}`};
   }
-  if (kind==='ruler') return rect('#ffce48',1);
-  if (kind==='ice') return rect('#7af6ff',5);
-  return `<ellipse rx="${w/2}" ry="${h/2}" fill="${tones[kind]}"/>`;
+  if (kind==='ruler') return {shape:rect(1),fill:'#ffce48'};
+  if (kind==='ice') return {shape:rect(5),fill:'#7af6ff'};
+  if (kind==='toast') return {shape:rect(2),fill:tones.toast,detail:`
+    <rect x="${2-w/2}" y="${2-h/2}" width="${w-4}" height="${h-4}" rx="1" fill="#ffe39a" stroke="none"/>`};
+  return {shape:oval,fill:tones[kind]};
 }
 
 export function terrainArt(course,{project,scale}) {
@@ -84,11 +86,12 @@ export function terrainArt(course,{project,scale}) {
     const angle=round(-p.rotation*180/Math.PI);
     if (![x,y,w,h,angle].every(Number.isFinite)) continue;
     const transform=`translate(${x} ${y}) rotate(${angle})`;
-    floor+=`<g data-surface="${p.kind}" transform="${transform}" stroke="${ink}" stroke-width="1.6">${patch(p.kind,room,w,h)}</g>`;
+    const {shape,fill,detail=''}=patch(p.kind,room,w,h);
+    floor+=`<g data-surface="${p.kind}" transform="${transform}" stroke="${ink}" stroke-width="1.6" fill="${fill}">${shape}${detail}</g>`;
     if (Object.hasOwn(stickers,p.kind)) floor+=sticker(p.kind,x,y);
     if (p.kind==='cloth') continue;
     const id='patch'+index;
-    lane+=`<clipPath id="${id}"><rect transform="${transform}" x="-${w/2}" y="-${h/2}" width="${w}" height="${h}" rx="3"/></clipPath>
+    lane+=`<clipPath id="${id}" transform="${transform}">${shape}</clipPath>
       <g clip-path="url(#${id})"><use href="#lap" stroke="${tones[p.kind]}" stroke-width="10"/>
       <use href="#lap" stroke="#fff" opacity=".75" stroke-width="2" stroke-dasharray="2 6"/></g>`;
   }

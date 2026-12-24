@@ -2684,6 +2684,18 @@ En Tours libres à 320 × 568 px avec le texte à 200 %, le bord droit de **Paus
 
 Le [test des commandes](../web/scripts/qualify-resilience.mjs) vérifie que la zone tactile de chaque bouton reste dans les marges, à droite du chronomètre et au-dessus de la carte. Il couvre la vue aérienne, la vue pilote et la nouvelle tentative après un échec de chargement de l’habitacle.
 
+## Contours des surfaces sur les plans du garage Web
+
+Les bandes de couleur et les pointillés dépassaient des flaques, surtout à l’entrée du virage du café. Le [plan illustré](../web/src/route-surfaces.js) réutilise maintenant le contour et la rotation de chaque surface pour découper la portion de route correspondante. La tartine reprend la forme rectangulaire de la mini-carte avec une bordure de croûte dorée. Le tracé, les portes et les contacts en course restent inchangés.
+
+Le [test des plans](../web/scripts/test-minimap.mjs) compare chaque découpe au dessin des six circuits, des trois spéciales et du sprint. Il vérifie aussi que le tapis et la nappe restent sous la route.
+
+## Garder le focus dans le garage Web entre deux sauvegardes
+
+Quand un autre onglet enregistre la progression, le [garage](../web/src/grand-prix.js) redessine les objectifs et la reprise de coupe. Le focus clavier ou manette revient sur le chapitre consulté ou sur la même grille de départ. Si la manche change ou que la reprise disparaît, le bouton de choix du mode reprend le focus.
+
+Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) simule les notifications de stockage pendant que J2 consulte ses objectifs avec une manette virtuelle. Il vérifie aussi au clavier la restauration de la même grille, le passage de la manche 2 à la manche 3 et la disparition de la sauvegarde sans départ automatique.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
