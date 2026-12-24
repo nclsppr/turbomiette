@@ -350,18 +350,21 @@ try {
   assert.equal(await clipped(),false);
   // At double text size, two long button labels must not squeeze the
   // results to zero height or push the way back to the garage off screen.
-  for (const [width,height] of [[480,320],[320,480]]) {
-    await page.setViewportSize({width,height});
-    assert.ok(await page.evaluate(()=>{
-      const body=document.querySelector('#panel-body');
-      return body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
-        [...document.querySelectorAll('#panel-actions button')].every(button=>{
-          const r=button.getBoundingClientRect();
-          return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&
-            r.left>=0 && r.right<=innerWidth && button.scrollWidth<=button.clientWidth+1;
-        });
-    }), 'Cup podium at '+width+'×'+height);
+  async function checkCupSize() {
+    for (const [width,height] of [[480,320],[320,480]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await page.evaluate(()=>{
+        const body=document.querySelector('#panel-body');
+        return body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
+          [...document.querySelectorAll('#panel-actions button')].every(button=>{
+            const r=button.getBoundingClientRect();
+            return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&
+              r.left>=0 && r.right<=innerWidth && button.scrollWidth<=button.clientWidth+1;
+          });
+      }), 'Cup podium at '+width+'×'+height);
+    }
   }
+  await checkCupSize();
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
   await page.setViewportSize(viewport);
   console.log('Solo podium, overall standings and gamepad scrolling at 200% passed');
@@ -435,7 +438,26 @@ try {
   console.log('Static finish path, keyboard seeking and playback interruption passed');
   const disconnectAtPodium = process.env.DISCONNECT_AT_PODIUM === '1';
   if (disconnectAtPodium) {
-    await page.evaluate(() => { window.pads[1] = null; });
+    await advance.focus();
+    await page.evaluate(() => {
+      window.pads[0] = {...window.pads[1],index:0};
+      window.pads[1] = null;
+    });
+    await pollInput();
+    const reconnect=page.locator('#podium-pad');
+    assert.match(await reconnect.innerText(),/J1.*Manette déconnectée.*Options ou Menu/s);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    await checkCupSize();
+    await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+    await page.setViewportSize(viewport);
+    await padPress(12,0);
+    assert.ok(await advance.evaluate(el=>el===document.activeElement));
+    await padPress(9,0);
+    assert.ok(await reconnect.isHidden());
+    assert.ok(await advance.evaluate(el=>el===document.activeElement));
+    await padPress(12,0);
+    assert.ok(await summary.evaluate(el=>el.matches('.pad-focus:focus')));
+    await page.evaluate(() => { window.pads[0] = null; });
     await pollInput();
     assert.ok(await advance.isVisible());
   }

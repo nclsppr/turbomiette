@@ -94,6 +94,7 @@ function dismissGallery() {
 }
 function showPanel(kind, title, content, actions) {
   if (kind!=='crew') dismissGallery();
+  byId('podium-pad').replaceChildren();
   if (!panel.open) focusTrigger = document.activeElement;
   panel.setAttribute('closedby', racing ? 'closerequest' : 'any');
   panel.dataset.kind = kind;
@@ -898,11 +899,33 @@ function connectedPads() {
   try { return [...(navigator.getGamepads?.() || [])].filter(pad => pad && pad.connected !== false); }
   catch { return []; }
 }
+const joinInstructions = '· Relâche les commandes et appuie sur Options ou Menu pour prendre le volant.';
+function podiumController() {
+  const notice = byId('podium-pad'), waiting = seats.waiting;
+  notice.replaceChildren();
+  if (waiting < 0) return;
+  const player = document.createElement('b');
+  player.textContent = tr('J'+(waiting+1));
+  const message = document.createElement('span');
+  const instructions = document.createElement('span');
+  instructions.textContent = tr(joinInstructions).replace(/^· /,'');
+  const shortcut = document.createElement('kbd');
+  shortcut.setAttribute('aria-hidden','true');
+  shortcut.textContent = 'Options / Menu';
+  message.append(tr('Manette déconnectée.')+' ', instructions, shortcut);
+  notice.append(player, message);
+  // A shorter results list must not clip the replay control in use.
+  const focus = document.activeElement;
+  if (byId('panel-body').contains(focus) && focus.matches('summary,button,input'))
+    focus.scrollIntoView({block:'nearest'});
+}
 function padLost() {
   priorPadCamera = false;
   // Keep the result visible. The next grid must wait for an explicit choice.
-  if (['roundOver','finished'].includes(lastState?.phase)) lostPadOnPodium = true;
-  else if (modalKind === 'pause') showPause();
+  if (['roundOver','finished'].includes(lastState?.phase)) {
+    lostPadOnPodium = true;
+    podiumController();
+  } else if (modalKind === 'pause') showPause();
   else pauseRace();
 }
 window.addEventListener('gamepaddisconnected', event => {
@@ -910,9 +933,13 @@ window.addEventListener('gamepaddisconnected', event => {
 });
 function updateInput(pads = connectedPads()) {
   if (!engine || !racing) return;
-  const {assigned, menu, lost, joined} = seats.poll(pads, !panel.open || modalKind === 'pause');
+  // Only an already assigned seat can rejoin on the podium. poll requires
+  // a fresh Menu press with the controls released to reclaim that seat.
+  const rejoin = modalKind === 'results' && seats.slots[seats.waiting]?.lost === true;
+  const {assigned, menu, lost, joined} = seats.poll(pads, !panel.open || modalKind === 'pause' || rejoin);
   if (lost) { padLost(); return; }
   if (paused || panel.open) {
+    if (rejoin && joined) podiumController();
     if (modalKind === 'pause') {
       if (joined && seats.waiting >= 0) showPause();
       else if (joined || menu) resume();
@@ -998,7 +1025,7 @@ function showPause() {
   } else if (waiting >= 0) {
     const player = 'J' + (waiting+1);
     const reason = seats.slots[waiting].lost ? 'Manette déconnectée. ' : '';
-    content.push(paragraph(reason + player + ' · Relâche les commandes et appuie sur Options ou Menu pour prendre le volant.'));
+    content.push(paragraph(reason + player + ' ' + joinInstructions));
     actions.push([player + ' · Utiliser le clavier ou le tactile', () => {
       seats.useKeyboard(waiting);
       if (duel.checked) {

@@ -693,6 +693,27 @@ try {
   assert.ok(await summary.evaluate(el=>el.matches('.pad-focus:focus')));
   assert.ok(await insidePause(summary));
   assert.ok(await podium.isVisible());
+  // A spare controller cannot take over an occupied seat on the podium.
+  await menu(1);
+  await menu(1,13);
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  await page.evaluate(()=>{ window.pads[0]=null; });
+  await poll();
+  const reconnect=page.locator('#podium-pad');
+  assert.match(await reconnect.innerText(),/P1.*Controller disconnected.*Options or Menu/s);
+  assert.ok(await reconnect.evaluate(el=>el.scrollWidth<=el.clientWidth &&
+    el.getBoundingClientRect().bottom<=document.getElementById('panel-body').getBoundingClientRect().top));
+  assert.ok(await insidePause(summary),'the reconnect notice keeps the focused replay in view');
+  await snapshot('duel-reconnect');
+  await menu(1,13);
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  await menu(1);
+  assert.ok(await reconnect.isHidden());
+  assert.ok(await summary.evaluate(el=>el===document.activeElement),'Menu only reconnects the pad');
+  await menu(1,13);
+  assert.ok(await page.locator('#panel-actions .primary:focus.pad-focus').isVisible(),
+    'a replacement pad can navigate the podium');
+  assert.ok(await podium.isVisible());
   assert.deepEqual(errors,[]);
   console.log('Duel · four finishers, local gap, keyboard focus and scrollable standings passed');
 } catch (error) {

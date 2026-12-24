@@ -152,7 +152,40 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
   .gp-tabs button { padding:8px; }
 }
 @media (max-height:480px) and (min-width:640px) {
-  #grand-prix-hud, #race[data-camera=cockpit] #grand-prix-hud { top:calc(100% + 10px); left:50%; transform:translateX(-50%); max-width:min(40vw, 100% - 388px); font-size:.78rem; padding:5px 8px; }
+  #race[data-camera=cockpit] #grand-prix-hud { top:calc(100% + 10px); left:50%; transform:translateX(-50%); max-width:min(40vw, 100% - 388px); font-size:.78rem; padding:5px 8px; }
+}
+
+/* Let the objective set the launch word's position, including when
+   the clock or camera retry wraps. Keep its row after the start. */
+#race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) {
+  display:grid; grid-template-columns:1fr fit-content(60%);
+}
+#race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) .timing {
+  width:fit-content; max-width:none;
+}
+#race[data-camera=overhead] #grand-prix-hud {
+  position:static; grid-column:1/-1; grid-row:2;
+  max-width:min(100%,24em); padding-block:4px;
+  font-family:Barlow,system-ui,sans-serif; font-weight:600; line-height:1.1;
+}
+#race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) #signal-reading.launch {
+  position:static; grid-column:1/-1;
+}
+/* Mixed case leaves room for the wider fallback font on small phones. */
+@media (max-width:380px) {
+  #race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) .race-actions button {
+    text-transform:none;
+  }
+}
+@media (max-height:390px) {
+  #race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) { row-gap:4px; }
+  #race[data-camera=overhead] .hud:has(#grand-prix-hud:not([hidden])) .timing { padding-inline:6px; }
+  #race[data-camera=overhead] #grand-prix-hud {
+    font:italic 800 min(.8rem,5.4vw)/1.1 var(--display);
+  }
+  #race[data-camera=overhead] .hud:has(#camera[title]) #grand-prix-hud {
+    font-size:min(.8rem,5svh);
+  }
 }
 
 .gp-summary .gp-rival {
