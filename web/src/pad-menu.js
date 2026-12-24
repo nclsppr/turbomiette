@@ -54,8 +54,18 @@ export function markPadFocus(next) {
 
 function focusWithPad(next) {
   next.focus({preventScroll:true});
-  // The checkbox can be visible while its text or the focus ring is cut off.
-  (next.closest('.race-settings label') ?? next).scrollIntoView({block:'nearest'});
+  const label = next.closest('.race-settings label');
+  (label ?? next).scrollIntoView({block:'nearest'});
+  // Keep the entire setting in view when it fits. On a short screen the
+  // enlarged label can fill the scroll port before its slider even starts.
+  const body = label?.closest('#panel-body,.gp-drawer');
+  if (body && label.offsetHeight > body.clientHeight) {
+    const top = body.getBoundingClientRect().top + body.clientTop;
+    const bottom = top + body.clientHeight;
+    const control = next.getBoundingClientRect();
+    if (control.bottom > bottom) body.scrollTop += Math.ceil(control.bottom - bottom);
+    else if (control.top < top) body.scrollTop -= Math.ceil(top - control.top);
+  }
   markPadFocus(next);
 }
 
