@@ -144,6 +144,13 @@ async function checkGarageGoals(page) {
   await page.keyboard.press('Tab');
   assert.ok(await goals.evaluate(el=>el.matches(':focus') && el.scrollWidth<=el.clientWidth &&
     el.contains(document.getElementById(el.getAttribute('aria-labelledby'))) && el.querySelectorAll('li').length===3));
+  // Cross the two-player width threshold with a chapter in focus.
+  // Let the media query run before checking that Tab can still resume here.
+  for (const width of [568,320]) {
+    await page.setViewportSize({width,height:320});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.ok(await goals.evaluate(el=>el.matches(':focus-visible')),'keep chapter focus on rotation');
+  }
   await sound.focus();
   for(const down of [true,false]) {
     const direction=down ? 13 : 12;
@@ -893,6 +900,16 @@ export async function qualifyModeMenu(browser,site,catalog) {
         (await visible()).forEach((shown,i)=>{ read[i] ||= shown; });
       }
       assert.deepEqual(read,[true,true,true,true]);
+      // A single column has no lateral choice. Keep the last leg in view
+      // even when the player nudges a diagonal on the controller.
+      const body=page.locator('#panel-body');
+      const offset=await body.evaluate(el=>el.scrollTop);
+      for(const right of [false,true]) {
+        if (pad) await pressPad(right ? 15 : 14);
+        else await page.keyboard.press(right ? 'ArrowRight' : 'ArrowLeft');
+        assert.ok(await focus('promenadeCup'));
+        assert.equal(await body.evaluate(el=>el.scrollTop),offset,'stay on the current leg');
+      }
       for(let i=0;i<5 && !(await visible())[0];i++) await up();
       assert.ok(await focus('promenadeCup') && (await visible())[0],'return to the cup title');
       // A press past either edge still changes the pending choice.
@@ -904,6 +921,26 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await up();
       assert.ok(await focus('promenadeCup'));
     }
+    // At the fit threshold the card fits the raw height, but the focus
+    // ring still needs both gutters. Use the actual font metrics.
+    await page.setViewportSize({width:320,height:480});
+    const middle=card('promenadeCup');
+    await middle.evaluate(el=>{ el.closest('#panel-body').style.maxHeight=el.offsetHeight+'px'; });
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
+    const edgeInView=bottom=>middle.evaluate((el,bottom)=>{
+      const body=el.closest('#panel-body');
+      const card=el.getBoundingClientRect(), box=body.getBoundingClientRect();
+      return el===document.activeElement && body.clientHeight===el.offsetHeight &&
+        (bottom ? box.bottom-card.bottom : card.top-box.top)>=5;
+    },bottom);
+    assert.ok(await edgeInView(false),'show the title and its focus ring');
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await edgeInView(true),'read the final stop before advancing');
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await focus('season'));
+    await middle.evaluate(el=>el.closest('#panel-body').style.removeProperty('max-height'));
+    await page.setViewportSize({width:320,height:320});
     // Two arrows within a paint. The focus observer must not undo the
     // second press, even though it was re-armed by the first one.
     await page.keyboard.press('End');

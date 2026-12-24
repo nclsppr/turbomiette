@@ -2626,6 +2626,14 @@ En quittant « Coupes » pour « Duel express » avec le texte à 200 %, on pouv
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) part de la Coupe des flocons en français et en anglais, au clavier puis à la manette simulée. Il vérifie le focus, le lien entre le bouton et son explication, la lecture à 320 × 568 puis 320 × 320 et le retour aux coupes au premier clic. Le geste de rotation et les annonces vocales restent à vérifier sur téléphone.
 
+## Lire une coupe sans perdre la manche sur le Web
+
+Avec le texte à 200 %, une flèche latérale pouvait ramener la [carte de la coupe](../web/src/mode-menu.js) à son titre pendant la lecture des trois manches. Sur une ligne sans voisin, la carte garde maintenant sa position. Les flèches horizontales continuent de changer de mode quand deux choix sont côte à côte.
+
+Le menu réserve les deux marges du contour de focus pour décider si une carte tient à l’écran. À la limite, on voit d’abord le titre entier en remontant depuis la Coupe des flocons. Bas montre la fin du parcours avant de passer à la coupe suivante. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie la lecture à 320 × 320 au clavier et à la manette simulée, puis le cas où la hauteur de la carte égale celle de la liste.
+
+En Grand Prix, une rotation qui franchissait le seuil du jeu à deux pouvait retirer la section des objectifs pendant la lecture et faire perdre le focus. Le [garage](../web/src/ui.js) ajuste maintenant le départ et le conseil de rotation sans reconstruire le chapitre. Le test passe de 320 à 568 pixels de large et revient sur les objectifs, à 200 % en français et en anglais.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

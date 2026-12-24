@@ -67,27 +67,33 @@ export function nextCourse(course) {
   return ticket;
 }
 
-// On a short screen with large type, aligning the bottom of a tall
-// card when moving up can hide its name above the list.
-function revealChoice(button) {
+// scrollIntoView reserves space for the focus ring at both ends.
+// Use that same height to decide when an itinerary needs another step.
+function tallChoice(button) {
   const body = button.closest('#panel-body');
-  const tall = body && button.offsetHeight > body.clientHeight;
-  button.scrollIntoView({block:tall ? 'start' : 'nearest'});
+  if (!body) return;
+  const style = getComputedStyle(body);
+  const inset = parseFloat(style.scrollPaddingTop);
+  const height = body.clientHeight - inset - parseFloat(style.scrollPaddingBottom);
+  if (button.offsetHeight > height) return {body,inset,height};
+}
+
+function revealChoice(button) {
+  button.scrollIntoView({block:tallChoice(button) ? 'start' : 'nearest'});
 }
 
 // Leave a line of overlap between views of a tall card. Once the reader
 // has reached the edge, the same arrow moves to the neighbouring choice.
 function readChoice(button,down) {
-  const body = button.closest('#panel-body');
-  if (!body || button.offsetHeight<=body.clientHeight) return false;
-  const box = body.getBoundingClientRect(), card = button.getBoundingClientRect();
-  const style = getComputedStyle(body);
-  const top = box.top + body.clientTop + parseFloat(style.scrollPaddingTop);
-  const bottom = box.top + body.clientTop + body.clientHeight - parseFloat(style.scrollPaddingBottom);
-  const remaining = down ? card.bottom-bottom : top-card.top;
+  const view = tallChoice(button);
+  if (!view) return false;
+  const {body,inset,height} = view;
+  const card = button.getBoundingClientRect();
+  const top = body.getBoundingClientRect().top + body.clientTop + inset;
+  const remaining = down ? card.bottom-(top+height) : top-card.top;
   if (remaining<=1) return false;
   const before = body.scrollTop;
-  body.scrollTop += (down ? 1 : -1)*Math.min(remaining, (bottom-top)*2/3);
+  body.scrollTop += (down ? 1 : -1)*Math.min(remaining, height*2/3);
   return body.scrollTop!==before;
 }
 
@@ -277,6 +283,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
         next = column[(i+(key==='ArrowUp' ? -1 : 1)+column.length)%column.length];
       } else if (active.parentElement===list) next = toolbarTarget(active,key);
       if (!next) return false;
+      // A lone card wraps to itself. Keep its current reading position.
+      if (next===active && (key==='ArrowLeft' || key==='ArrowRight')) return true;
       next.focus({preventScroll:true});
       revealChoice(next);
       return true;
