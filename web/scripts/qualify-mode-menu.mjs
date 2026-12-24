@@ -27,6 +27,22 @@ async function checkCompactModes(page,lang) {
         line.bottom<=box.bottom && line.left>=box.left && line.right<=box.right;
     })),lang+' seven modes and landscape rules at '+width+'×'+height);
   }
+  // This menu opens from a selected cup. Both marks must fit after
+  // the text, even when the selected row is only 44 pixels high.
+  const selected=page.locator('#panel [data-mode=cups][aria-pressed=true]');
+  for (const scale of [100,200]) {
+    const style=await page.addStyleTag({content:'html{font-size:'+scale+'%}'});
+    for (const [width,height] of [[320,480],[540,320],[568,320],[760,360],[840,415]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await selected.evaluate(row=>{
+        const tick=getComputedStyle(row,'::before'), arrow=getComputedStyle(row,'::after');
+        const gap=row.getBoundingClientRect().right-row.querySelector('span').getBoundingClientRect().right;
+        return tick.position==='static' && +tick.order>0 && +arrow.order>+tick.order &&
+          gap>=36 && row.scrollWidth<=row.clientWidth+1;
+      }),lang+' separate cup tick and chevron at '+width+'×'+height+' '+scale+'%');
+    }
+    await style.evaluate(el=>el.remove());
+  }
   await page.keyboard.press('Escape');
 }
 

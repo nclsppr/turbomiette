@@ -1,4 +1,4 @@
-import { Group, MathUtils, Quaternion, Sphere, Vector3 } from 'three/webgpu';
+import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu';
 
 const zAxis = new Vector3(0, 0, 1), yAxis = new Vector3(0, 1, 0);
 const turn = new Quaternion(), yaw = new Quaternion(), spin = new Quaternion(), steered = new Quaternion();
@@ -32,6 +32,30 @@ export function vehicleRadius(model, suspension) {
     radius = Math.max(radius, ball.center.length() + ball.radius);
   });
   return radius;
+}
+
+// A rival beyond the camera can still cast a shadow into the picture.
+// Use the live light, since a slow race can switch off shadows mid-lap.
+export function vehicleView() {
+  const frustum = new Frustum(), clip = new Matrix4(), bound = new Sphere();
+  let eye;
+  return {
+    update(camera, light, count) {
+      eye = null;
+      if (light.castShadow || count < 2) return null;
+      camera.updateWorldMatrix(false,false);
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
+      eye = camera.position;
+      return clip;
+    },
+    visible({pose, radius}) {
+      // Leave close passes behind the cockpit to Three's per-part checks.
+      if (!eye || !Number.isFinite(radius) || pose.position.distanceToSquared(eye) <= 9) return true;
+      bound.set(pose.position,radius * Math.abs(pose.scale.x) + .001);
+      return frustum.intersectsSphere(bound);
+    }
+  };
 }
 
 // Three normally propagates world matrices even below invisible roots.
