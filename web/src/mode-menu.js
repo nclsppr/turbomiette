@@ -216,7 +216,12 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       row.setAttribute('aria-pressed', String(id===selected));
       const copy = document.createElement('span');
       copy.append(text('strong',name),text('span',description));
-      if (id!=='cups') copy.append(text('small',id==='sprint' ? '2 joueurs' : supportsDuel(id) ? '1 ou 2 joueurs' : 'Solo'));
+      const pair = id==='cups' ? Object.keys(cups).some(supportsDuel) : supportsDuel(id);
+      const seats = text('small',id==='sprint' ? '2 joueurs' : pair ? '1 ou 2 joueurs' : 'Solo');
+      seats.className = 'event-seats';
+      seats.prepend(emblem('helmet'));
+      if (pair) seats.prepend(emblem('helmet'));
+      copy.append(seats);
       row.append(emblem(id),copy);
       // Quick Duel spans both columns. Remember which one led to it.
       if (id!=='sprint') row.onfocus = () => { lastMode = id; };

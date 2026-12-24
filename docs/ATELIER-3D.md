@@ -2738,6 +2738,24 @@ Même quand les deux roues arrière roulent sur le bois sec, une miette peut piv
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets des miettes au modèle 3D aux quatre extrémités des règles et au bord des deux flaques. Il couvre les deux qualités à 60 et 120 Hz ainsi que la forme arrondie du lot en présence de gouttes de café. Sur 17 129 positions au-dessus de ces reliefs dans les essais locaux, 93 traversaient le décor avant la correction et aucune après.
 
+## Lire les feux du contre-la-montre sur le Web
+
+À 320 × 320 px avec le texte à 200 %, le bandeau « Chrono » empiétait de 8 px sur les feux puis sur « Partez ! ». En vue aérienne, le [bandeau](../web/style.css) resserre ses marges pour laisser le décompte en place. Quand la caméra propose « Réessayer », les boutons peuvent se ranger l’un sous l’autre pour laisser au chrono sa largeur.
+
+Le [test des commandes](../web/scripts/qualify-input.mjs) relève les dimensions du bandeau, des feux, du signal de départ et du turbo pendant un vrai départ en contre-la-montre. L’essai Chromium local laisse 4 px entre le bandeau et les feux.
+
+## Copeaux au bord de la flaque d’huile sur le Web
+
+Dans Boucan au garage, une roue qui retrouve le sol sec peut encore projeter un copeau au-dessus de l’huile. Les [effets de contact](../web/src/race-effects.js) utilisent le [contour de la flaque](../web/src/tire-contact.js) et la longueur du copeau pour garder sa pointe au-dessus du liquide. Le même contrôle couvre le lot arrondi quand l’autre roue roule encore dans l’huile.
+
+Le [test de contact](../web/scripts/test-contact.mjs) vérifie le sol et les sommets des copeaux contre le modèle de la flaque en Tours libres. Les quatre positions couvrent les deux sens de passage avec une ou deux roues arrière sur le sec, en qualité normale et allégée à 60, 120 et 240 Hz.
+
+## Repérer les modes et les coupes jouables à deux sur le Web
+
+Le [choix du mode](../web/src/mode-menu.js) indique le nombre de joueurs dès le premier écran, y compris pour « Coupes ». Les trois itinéraires apparaissent seulement à l’ouverture de ce choix. Deux casques signalent les épreuves jouables à deux et le libellé précise si le duel est obligatoire. La Coupe des flocons reste en solo.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) compare les sept modes puis les trois coupes. Les casques décoratifs restent muets pour le lecteur d’écran. Quand le texte agrandi laisse trop peu de place, le menu conserve les libellés et masque les casques.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
