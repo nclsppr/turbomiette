@@ -2646,6 +2646,12 @@ En dérapant sur la table de la cuisine, une pointe d’étincelle pouvait dispa
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les six pointes des étincelles extérieures des deux roues arrière aux modèles décodés de la cuisine, de la chambre et du garage. Il simule des pas de 120, 144, 240 et 360 Hz, isole les flaques de la grille de peinture et vérifie la trajectoire sur sol nu. Ce contrôle géométrique ne mesure pas le débit d’un écran.
 
+## Garder le bolide en vue dans la galerie Web
+
+Sur une petite fenêtre avec le texte à 200 %, le nom du pilote et les notes pouvaient repousser le portrait actif sous le bord de la galerie. Dans la [fiche compacte](../web/src/studio.css), les huit portraits se trouvent juste sous la voiture. Quand la place le permet, le bolide et les deux rangées restent ensemble à l’écran. Une rotation du téléphone conserve le portrait parcouru sans valider le choix.
+
+Depuis la dernière rangée, la flèche du bas ou la croix de la manette révèle les notes si elles sont plus bas. En 3D, les flèches latérales, la touche Début ou les boutons d’épaule ramènent la voiture dans le cadre sans changer de pilote. Le [contrôle de la galerie](../web/scripts/qualify-showroom.mjs) passe de 640 × 360 à 320 × 320 au clavier et à la manette simulée. Il vérifie le contour du portrait, la voiture, la grille, les notes et le retour à **Fermer**.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

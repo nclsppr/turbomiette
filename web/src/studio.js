@@ -375,7 +375,10 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
     if (!turn || !pads.length) { shouldersHeld=true; return; }
     const l=pads.some(pad=>pad.buttons[4]?.pressed);
     const r=pads.some(pad=>pad.buttons[5]?.pressed);
-    if (!shouldersHeld && l!==r) turn(l ? -45 : 45);
+    if (!shouldersHeld && l!==r) {
+      turn(l ? -45 : 45);
+      framePortrait();
+    }
     shouldersHeld=l || r;
   }
   function stop() {
@@ -436,18 +439,62 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
     if (request) void preview();
     else stop();
   }
+  // The translated names can wrap after the click, moving the entire
+  // bottom row. Keep the portrait and its outline inside the dialog.
+  let pendingFrame;
+  function afterLayout() {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame=requestAnimationFrame(framePortrait);
+  }
+  function framePortrait() {
+    cancelAnimationFrame(pendingFrame);
+    const pick=row.querySelector('.crew-pick:is(:focus-visible,.pad-focus:focus)');
+    if (!pick) return;
+    // On the compact card the car and both rows precede the caption.
+    // Keep them together when they fit between the two 8px gutters.
+    const height=row.offsetTop+row.offsetHeight-stage.offsetTop;
+    if (caption.offsetTop>row.offsetTop && height+16<=gallery.closest('dialog').clientHeight)
+      stage.scrollIntoView({block:'start'});
+    else pick.scrollIntoView({block:'nearest'});
+  }
+  // At the bottom of the grid, read the ratings before moving to Close.
+  function readRatings(key) {
+    const active=document.activeElement;
+    if (key!=='ArrowDown' || !row.contains(active) ||
+        caption.offsetTop<=row.offsetTop || toolbarTarget(active,key)) return false;
+    // A quick Down can arrive before the focus or translation frame.
+    // Reading the scores takes precedence over that pending scroll.
+    cancelAnimationFrame(pendingFrame);
+    const panel=gallery.closest('dialog'), before=panel.scrollTop;
+    caption.scrollIntoView({block:'nearest'});
+    if (panel.scrollTop===before) {
+      const close=panel.querySelector('#panel-actions button');
+      close.focus({preventScroll:true});
+      close.scrollIntoView({block:'nearest'});
+    }
+    return true;
+  }
+  row.addEventListener('focusin',afterLayout);
   for (const driver of drivers) {
     row.append(driverPortrait(driver,()=>{
       choose(driver.id);
       if (driver===current) void retryCrew(image);
       render(driver);
+      afterLayout();
     },true));
   }
   row.addEventListener('keydown',event=>{
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     // Horizontal arrows and Home still rotate the car after picking a
     // driver in 3D. Up and Down can always move between portrait rows.
-    if (request && event.key!=='ArrowUp' && event.key!=='ArrowDown') return;
+    if (request && event.key!=='ArrowUp' && event.key!=='ArrowDown') {
+      if (event.key==='ArrowLeft' || event.key==='ArrowRight' || event.key==='Home') framePortrait();
+      return;
+    }
+    if (readRatings(event.key)) {
+      event.preventDefault();
+      return;
+    }
     const next=toolbarTarget(event.target,event.key);
     if (!next) return;
     event.preventDefault();
@@ -459,7 +506,7 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
   stage.append(image,finish,left,status,right);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
-  return {gallery,stop,toggle,pollShoulders};
+  return {gallery,stop,toggle,pollShoulders,framePortrait,readRatings};
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
