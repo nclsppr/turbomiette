@@ -579,9 +579,17 @@ for (const [track,material,x,north] of [
     const {poseOrigin}=trail.geometry.attributes;
     for (let i=0;i<trail.count;i++) {
       const height=poseOrigin.getY(i);
-      if (-poseOrigin.getZ(i)<north) {
-        if (material==='toast') assert(Math.abs(height-.136)<1e-6,'crumb on the raised crust');
-        else if (material==='cloth') {
+      const high=-poseOrigin.getZ(i)<north;
+      if(track==='breakfast' && (!high || material==='toast')) {
+        // The centre keeps its original .026 clearance unless a long
+        // rotating tip would cross its own side of the step.
+        const m=debrisPose(trail,i,new Matrix4()).elements;
+        const reach=Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9]));
+        const expected=(high ? .11 : 0)+Math.max(.026,reach+.001);
+        assert(Math.abs(height-expected)<1e-6,'crumb on its own side of the crust');
+        if(high)raised++;
+      } else if(high) {
+        if (material==='cloth') {
           // The centre starts on the rug. Only a tip dipping into
           // the weave or the adjacent raised rim can lift it further.
           const m=debrisPose(trail,i,new Matrix4()).elements;
@@ -882,10 +890,12 @@ for (const [track,probes,inks,stage] of [
   // The whole decal must clear the opaque liquid, even if just one tire
   // reaches the edge. Derive the surface height from the decoded model.
   const spills=garage ? [[4.96,20.88]] : jam ? [[5.6,6.8],[17.2,6.08]] : [];
+  const puddles=[];
   for(const [x,north] of spills) {
     ray.ray.origin.set(x,.12,-north);
     const [hit]=ray.intersectObject(glb.scene,true);
     assert(hit && hit.point.y>.009 && hit.object.material.depthWrite);
+    puddles.push(hit.object);
     const bounds=new Box3().setFromObject(hit.object);
     const contact=makeTireContact();
     function shadow(u,v,jumpHeight=0) {
@@ -1160,6 +1170,7 @@ for (const [track,probes,inks,stage] of [
     let checked=0, takeoffs=0, jamSamples=0, bridgeChips=0, previous;
     let crumbsOnWood=0, crumbsOnJam=0, onSeam=0, sheetTips=0;
     let paintedChips=0, rampChips=0, bedFibres=0;
+    let dropsOnFilm=0, dropsOnPulp=0, paintedCrumbs=0, paintedRuler=0;
     const sheetAndPaint=[...sheets,...marks];
     const approaches=new Set();
     const crossings=ramps.map(()=>0);
@@ -1256,6 +1267,41 @@ for (const [track,probes,inks,stage] of [
         tint.fromBufferAttribute(color,i);
         const bottom=poseOrigin.getY(i)-Math.hypot(poseX.getY(i),poseY.getY(i),poseZ.getY(i));
         const hex=tint.getHex();
+        // A mixed batch draws all grains with the same silhouette.
+        // Probe the actual 6 or 12 packed vertices, including drops
+        // stretched along the launch tangent and crumbs beside them.
+        const oil=garage && (hex===0x3c415c || hex===0x63759c);
+        const coffee=jam && (hex===0x854020 || hex===0xdd8f47);
+        const pulp=jam && jamInks.includes(hex);
+        const crumb=jam && (hex===0xffcd6f || hex===0xdb8d42);
+        const ruler=jam && inks.includes(hex);
+        if(oil || coffee || pulp || ((crumb || ruler) && bottom<.1 && paint(poseOrigin.getX(i),-poseOrigin.getZ(i),0))) {
+          debrisPose(trail,i,model);
+          const start=trail.geometry.drawRange.start ? 6 : 0;
+          let onFilm=false, onInk=false;
+          for(let k=start;k<(start ? 18 : 6);k++) {
+            tip.fromBufferAttribute(trail.geometry.attributes.position,k).applyMatrix4(model);
+            probe.ray.origin.set(tip.x,.11,tip.z);
+            if(!ruler && tip.y<.08) {
+              const [hit]=probe.intersectObjects(puddles,false);
+              if(hit) {
+                onFilm=true;
+                assert(tip.y>hit.point.y,track+' spray under liquid at '+hz+' Hz, frame '+n);
+              }
+            }
+            if(tip.y<.11) {
+              const [inkHit]=probe.intersectObjects(marks,false);
+              if(inkHit) {
+                onInk=true;
+                assert(tip.y>inkHit.point.y,track+' spray under ink at '+hz+' Hz, frame '+n);
+              }
+            }
+          }
+          if(onFilm && (oil || coffee))dropsOnFilm++;
+          if(onFilm && pulp)dropsOnPulp++;
+          if(onInk && crumb)paintedCrumbs++;
+          if(onInk && ruler)paintedRuler++;
+        }
         // Follow the bedroom descent from the bed to the parquet, and
         // the workshop shavings at the two sets of arrows. Cast just
         // above each particle to exclude tape on a higher storey.
@@ -1357,6 +1403,8 @@ for (const [track,probes,inks,stage] of [
         assert(bottom>=hit.point.y,(layout.specialStageID??track)+' at '+hz+' Hz, buried grain on frame '+n);
       }
     }
+    if(garage || jam)assert(dropsOnFilm>0,track+' drops above coffee or oil');
+    if(jam)assert(dropsOnPulp && paintedCrumbs && paintedRuler,'jam and both kitchen markings');
     if(garage || binding)assert(paintedChips>0,'missing debris above indoor markings');
     if(binding)assert(rampChips && bedFibres,'check both the slope and the bed');
     if(sheets.size) assert(sheetTips>0,'missing low fibres or ice shards');
@@ -2113,7 +2161,7 @@ for(const [kind,lifetime,stretch] of [['coffee',.27,.8],['jam',.32,.4],['oil',.2
         axis:new Vector3(0,1,0).transformDirection(m),volume:m.determinant()/(1-t*t)**3});
     }
     if(kind==='jam') {
-      assert(poses[0].center.y>.06 && poses[0].center.y<.07,'jam at the rim');
+      assert(poses[0].center.y>.085 && poses[0].center.y<.09,'stretched drop at the rim');
       assert(poses.at(-1).center.y>.09,'drop must clear the rising pulp');
     }
     for(let i=1;i<poses.length-1;i++) {

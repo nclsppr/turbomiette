@@ -226,7 +226,7 @@ function humanMarker(scene,i,duel,inkAt) {
 
 // Debris keeps the same yaw throughout its flight. Write the three
 // scaled XYZ Euler columns directly, in Matrix4.makeRotationFromEuler order.
-function writeTumble(buffer,index,position,g,t,flutter,size) {
+function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   const x=g.spin+t*4, z=t*3+12*flutter;
   const cx=Math.cos(x), sx=Math.sin(x), cy=g.cosYaw, sy=g.sinYaw;
   const cz=Math.cos(z), sz=Math.sin(z);
@@ -239,9 +239,9 @@ function writeTumble(buffer,index,position,g,t,flutter,size) {
   // A dry chip is an octahedron. Its lowest tip lies on the most
   // vertical of the three scaled axes, even as the leaf turns over.
   if(g.floor!=null && position.y<g.floor+length) {
-    // The workshop batch can switch to a rounded silhouette beside
-    // oil drops. Bound that profile too, even before the draw is chosen.
-    const reach=g.surface===surfaces.metal ? Math.hypot(a[j+1],a[j+4],a[j+7])
+    // The whole batch can become round beside a drop. Bound that
+    // silhouette even for a crumb packed before the first drop.
+    const reach=mayRound || g.surface===surfaces.metal ? Math.hypot(a[j+1],a[j+4],a[j+7])
       : Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
     position.y=Math.max(position.y,g.floor+reach);
   }
@@ -386,12 +386,13 @@ function wheelDust(scene,state,light,cars,inkAt) {
     }
     for(let i=roundedLimit-players;i<jets;i++)ordered[i].life=0;
   }
-  let cockpit=false;
+  let cockpit=false, mayRound=false;
   return (state,dt,driverView,reduced,low,motionDt) => {
     // A change of view must not leave the hidden player's exhaust in
     // front of the camera, or simulate a landing on return to overview.
     if (reduced || driverView!==cockpit) {
       cockpit=driverView;
+      mayRound=false;
       if (mesh.visible) for (const grain of pool) grain.life=0;
       for(const axle of axles) { axle.airborne=false; axle.speed=null; }
       mesh.visible=false;
@@ -544,6 +545,26 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // The workshop floor is level, but even a bare tile can cut
           // through a long metal shaving. Keep clear of the paint as well.
           if(surface===surfaces.metal)g.floor=(inkAt?.(g.x,-g.z,0) ?? 0)+.001;
+          // The longest axis of a drop points down at the puddle when
+          // it leaves the tire. Raise the start of the arc, then let the
+          // drop shrink back towards its original landing point. Changing
+          // the baseline also keeps the long axis tangent to the new arc.
+          if(surface.stretch) {
+            mayRound=true;
+            // Coffee and oil have flat upper bounds in the GLBs.
+            // For jam reuse the sampled pulp, allowing for the seeds.
+            const film=surface===surfaces.coffee ? .021 : surface===surfaces.oil ? .014 : g.y-launchHeight+.006;
+            const floor=Math.max(film,inkAt?.(g.x,-g.z,0) ?? 0);
+            const travel=.68*g.life;
+            const end=Math.max(floor,g.y+g.vy*travel);
+            g.y=Math.max(g.y,floor+g.size*(1+surface.stretch));
+            g.vy=(end-g.y)/travel;
+          } else if(state.track==='breakfast') {
+            // The toast arrow overhangs the table. Select the layer
+            // from the rear wheel, even when the chassis is higher.
+            const level=material==='toast' ? toastHeight : 0;
+            g.floor=Math.max(level,inkAt?.(g.x,-g.z,level) ?? 0)+.001;
+          }
           // On the ramp the paint height is relative to the slope at
           // each tip. Only launches near a marking need to follow it.
           g.tape=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
@@ -625,7 +646,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           scale.set(radius,size*length,radius);
           composePose(matrices,count,position,rotation,scale);
         } else {
-          writeTumble(matrices,count,position,g,t,flutter,size);
+          writeTumble(matrices,count,position,g,t,flutter,size,mayRound && liquids && !low);
         }
       }
       // Expired particles leave gaps in the pool. Compare colours at the
@@ -638,6 +659,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
       }
       count++;
     }
+    mayRound=hasDrop;
     total=count;
     mesh.count=count; mesh.visible=count>0;
     if(count) {

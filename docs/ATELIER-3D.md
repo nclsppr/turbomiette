@@ -2614,6 +2614,12 @@ Sur le Web, « Duel express » tient avec les six autres [modes](../web/src/mode
 
 À 200 %, le dernier portrait du [garage](../web/src/ui.js) pouvait garder le focus sous le bord de l’écran. Le même contrôle que pour les circuits garde désormais le contour du pilote visible après rotation, sans valider le choix. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) couvre les deux langues, les sept boutons et le passage de 568 × 320 à 320 × 320 puis 320 × 480 et retour au clavier et à la manette simulée. Sur téléphone, vérifier aussi le changement d’orientation avec le réglage de taille de texte du système.
 
+## Gouttes étirées et miettes de la cuisine sur le Web
+
+Au départ de la roue, une goutte de café, d’huile ou de confiture peut être plus longue que l’espace entre son centre et la flaque. Les [projections](../web/src/race-effects.js) tiennent compte de cet étirement dès le lancement. La goutte suit la tangente du nouvel arc et s’arrondit au sommet. Dans la cuisine, les miettes tournent au-dessus de la table et des marquages, même quand une goutte arrondit tout le lot. La flèche de la tartine laisse toujours passer une miette au niveau de la table. Le moteur de conduite et les versions Apple restent inchangés. Les roues partagent toujours un seul dessin de 20 ou 60 particules au maximum.
+
+Le [test des contacts](../web/scripts/test-contact.mjs) compare les sommets dessinés aux triangles des flaques et des marquages. Sur les démonstrations Web de Lola, graine 42, à 60 et 120 Hz dans les deux qualités, le relevé local couvre 8 247 positions de gouttes. Avant correction, 60 positions de café, 16 de confiture et 99 d’huile avaient au moins un sommet sous la surface du liquide. Après correction, aucune sur les mêmes courses. Vérifier sur appareil le bord de la confiture et le reflet des gouttes d’huile.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
