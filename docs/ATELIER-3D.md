@@ -2634,6 +2634,12 @@ Le menu réserve les deux marges du contour de focus pour décider si une carte 
 
 En Grand Prix, une rotation qui franchissait le seuil du jeu à deux pouvait retirer la section des objectifs pendant la lecture et faire perdre le focus. Le [garage](../web/src/ui.js) ajuste maintenant le départ et le conseil de rotation sans reconstruire le chapitre. Le test passe de 320 à 568 pixels de large et revient sur les objectifs, à 200 % en français et en anglais.
 
+## Le feu des kits Raid et Sprint dans la galerie Web
+
+En tournant la miniature, on retrouve le feu central monté sur le coffre Raid ou l’aileron Sprint pendant la course. La [galerie](../web/src/showroom.js) utilise le même verre à coins biseautés que la [voiture en piste](../web/src/car-lights.js). Au garage, le feu garde la teinte au repos des deux optiques arrière, même après le regroupement des peintures. Le modèle de série reste intact.
+
+Le [test des miniatures](../web/scripts/test-showroom.mjs) regarde le centre et les deux extrémités du feu depuis l’arrière puis les deux trois-quarts. Il contrôle le premier triangle visible et la teinte de ses trois sommets après assemblage, soit 288 visées sur les huit équipages, deux kits et deux qualités. Le feu partage le maillage des optiques et ajoute six triangles à la miniature exposée. Le nombre d’appels de dessin et les ressources de la course restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
