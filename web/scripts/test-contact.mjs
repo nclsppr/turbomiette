@@ -1029,6 +1029,19 @@ for (const [track,probes,inks,stage] of [
     assert(count>0);
     burst(pose,.025,false,false,track);
     assert.equal(reads,count);
+    if(binding) {
+      // At the same plan coordinates the lower layer must not be
+      // lifted onto the ramp. The launch support stays with the burst.
+      const below={...pose,x:1400,y:1520};
+      burst(below,1/240,true,false,track);
+      dry(below,1/240,true,false);
+      assert.deepEqual(scene.children[0].geometry.attributes.poseOrigin.data.array,
+        bare.children[0].geometry.attributes.poseOrigin.data.array);
+      burst({...below,height:2,pitch:-Math.atan(1/2.6)},1/240,true,false,track);
+      const atLaunch=reads;
+      burst(below,.025,false,false,track);
+      assert.equal(reads,atLaunch,'no extra paint queries high above the ramp');
+    }
   }
   if(fabric) {
     // Both rear fans can reach the raised hem on their first frame.
@@ -1119,7 +1132,7 @@ for (const [track,probes,inks,stage] of [
     const markedJoint=ramps.length || garage || layout.specialStageID==='grand-detour';
     const world=new Scene(), burst=markedJoint && hz===60 && makeDriftSparks(world,paint);
     const sparks=world.getObjectByName('Drift sparks');
-    let painted=0, sparksOnInk=0;
+    let painted=0, sparksOnInk=0, sparksOnDeck=0;
     const ends=jam && new Set();
     const onSeam=[0,0];
     for (let n=0;n<120*hz;n++) {
@@ -1132,6 +1145,18 @@ for (const [track,probes,inks,stage] of [
           ? Math.abs(x-u)<1.8 && Math.abs(north-v)<1
           : Math.hypot(x-u,north-v)<.7);
         if (index<0) {
+          // A single simulation pose can be presented at high refresh.
+          // Test both rear fans above the actual elevated paint, away
+          // from the feet where the joint already protects the full arc.
+          if(burst && (garage || ramps.length) && driver.height>.14 && n%4===0) {
+            burst(driver,1/240,true,false,track);
+            for(const slot of [3,7]) {
+              debrisPose(sparks,slot,model).premultiply(sparks.matrix);
+              const gap=tipGap(marks,-Infinity,driver.height+.3);
+              assert(gap>0,track+' spark through raised paint at frame '+n+' slot '+slot);
+              if(gap<.01)sparksOnDeck++;
+            }
+          }
           if(!binding || Math.abs(Math.hypot((x-14.1)/5.84,(north-9)/4.64)-1)>.13)continue;
           const car=cars[driver.playerIndex];
           placeTireContact(car.contact,driver,track,paint);
@@ -1189,6 +1214,7 @@ for (const [track,probes,inks,stage] of [
     if (binding) assert(onSeam.every(n=>n>0),'both players cross the embroidery');
     if (jam) assert.equal(ends.size,4,'both ends of both rulers with one axle still on the table');
     if (burst) assert(sparksOnInk>0,'missing spark samples over ink');
+    if (burst && (garage || ramps.length)) assert(sparksOnDeck>0,track+' missing close spark over raised paint');
     if (markedJoint) {
       assert(painted>0,'missing ink at a ramp joint on '+(layout.specialStageID??track));
     }

@@ -585,16 +585,16 @@ function populate() {
   }
   setupPortraits();
   setupChoices(byId('tracks'));
-  // Large text or a rotation can move either toolbar below the fold. Keep the
-  // pending keyboard or pad choice visible without selecting it on resize.
+  // Stacking the map above the seats can also move Mode or Start off screen.
+  // Follow keyboard and pad focus, leaving touch scrolling alone.
   const trackBox=garage.querySelector('.track-box');
   function fitGarage() {
     if (garage.hidden) return;
     // A pinned panel needs both six-pixel gutters. Otherwise the last
     // row can stay below the viewport even when it receives focus.
     trackBox.classList.toggle('fits-screen',trackBox.offsetHeight+12<=innerHeight);
-    const pick=garage.querySelector(':is(#tracks,#drivers) button:is(:focus-visible,.pad-focus:focus)');
-    pick?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const pick=garage.querySelector('.grid :is(button,select,summary,input):is(:focus-visible,.pad-focus:focus)');
+    if (pick) (pick.closest('.options label') ?? pick).scrollIntoView({block:'nearest',inline:'nearest'});
     openGallery?.framePortrait();
     frameDuelNotice();
   }

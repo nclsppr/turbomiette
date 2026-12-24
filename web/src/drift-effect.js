@@ -1,5 +1,5 @@
 import { Color, Euler, FrontSide, InstancedBufferAttribute, Matrix4, Sphere, Vector3 } from 'three/webgpu';
-import { sparkFloor, sparkFilm, clearParticleTips } from './tire-contact.js';
+import { sparkFloor, sparkLaunchFloor, clearParticleTips } from './tire-contact.js';
 import { chipGeometry, particleBatch } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
@@ -24,11 +24,12 @@ export function makeDriftSparks(scene,inkAt) {
   colors.array.copyWithin(12,0,12);
   fan.count=8;
   fan.visible=false;scene.add(fan);
-  let age=1, floor=null;
+  let age=1, floor=null, launchFloor=null;
   return (player,dt,rewarded,reduced,track)=>{
     if(reduced) {fan.visible=false;age=1;return;}
     if(rewarded) {
       floor=sparkFloor(track,player);
+      launchFloor=sparkLaunchFloor(track,player,floor);
       fan.position.set(player.x/100,player.height+(player.chassisLift??0),-player.y/100);
       // Freeze the fan in the rear axle's frame, including the cross-slope.
       fan.rotation.set(player.chassisBank??player.bank??0,player.heading,player.pitch??0,'YZX');
@@ -45,7 +46,7 @@ export function makeDriftSparks(scene,inkAt) {
     // On level ground even the longest tip clears the .044 paint
     // after .021 s. Only ramps and raised details need a full arc.
     const launch=t<.07;
-    const base=floor ?? (launch ? sparkFilm(track) : null);
+    const base=launch ? launchFloor : floor;
     const support=base ?? (launch ? inkAt : null);
     const paint=base ? inkAt : null;
     // Reflect the right fan across the car's XY plane. Mirror both the

@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, coffeeHeight, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, coffeeHeight, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -291,10 +291,6 @@ function crumbHeight(x,north,initial,inkAt) {
   // sample. Fade across one crumb radius (.027 × 1.24 × 1.2 at most).
   const edge=rulerEdge(x,north);
   return edge<.041 ? rulerHeight*(1-Math.max(0,edge)/.041) : 0;
-}
-
-function onBed(x,north) {
-  return x>=1.6 && x<=8.8 && north>=13.2 && north<=29.2;
 }
 
 // Both rear axles share a single draw. Debris leaves the tire at an angle,

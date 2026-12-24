@@ -117,9 +117,27 @@ function oilEdge(x,north) {
 }
 const coffeeTop=(x,north)=>coffeeEdge(x,north)<=0 ? coffeeHeight : 0;
 const oilTop=(x,north)=>oilEdge(x,north)<=0 ? oilHeight : 0;
-export function sparkFilm(track) {
+
+export function onBed(x,north) {
+  return x>=1.6 && x<=8.8 && north>=13.2 && north<=29.2;
+}
+
+function bedroomDeck(x,north) {
+  return onBed(x,north) ? 4 : bedroomRampHeight(x,north);
+}
+
+// Ink is relative to the raised deck. Select the layer at launch so a
+// car on the parquet under the ramp never throws sparks onto the bed.
+export function sparkLaunchFloor(track,racer,flight) {
+  if(track==='unicorn-bedroom' && racer.height>0) {
+    const deck=bedroomDeck(racer.x/100,racer.y/100);
+    if(deck>0 && racer.height+.01>=deck)return bedroomDeck;
+  }
+  if(flight)return flight;
   if(track==='breakfast')return coffeeTop;
-  if(track==='garage-workshop')return oilTop;
+  if(track==='garage-workshop') {
+    return racer.height>0 && bridgeHeight(racer.x/100,racer.y/100)>0 ? bridgeHeight : oilTop;
+  }
   return null;
 }
 
@@ -145,7 +163,7 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
       // Ramp ink is relative to the slope. The bridge already includes
       // its usual chalk allowance. Outdoor markings use absolute heights.
       const ink=inkAt(x,north,y);
-      if(floor===bedroomRampHeight)y+=ink;
+      if(floor===bedroomRampHeight || floor===bedroomDeck)y+=ink;
       else if(floor===bridgeHeight)y=Math.max(y,Math.max(0,y-bridgeChalk)+ink);
       else y=Math.max(y,ink);
     }
