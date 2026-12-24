@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, coffeeHeight, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, coffeeHeight, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -238,12 +238,15 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   a[j+6]=sy*size; a[j+7]=-sx*cy*size; a[j+8]=cx*cy*size;
   // A dry chip is an octahedron. Its lowest tip lies on the most
   // vertical of the three scaled axes, even as the leaf turns over.
-  if(g.floor!=null && position.y<g.floor+length) {
+  // Free laps have no printed arrow over the butter. The longest axis
+  // also bounds a crumb rounded by the other driver's spray in a duel.
+  const floor=g.onBread ? Math.max(g.floor,breadHeight(position.x,-position.z,length)+.001) : g.floor;
+  if(floor!=null && position.y<floor+length) {
     // The whole batch can become round beside a drop. Bound that
     // silhouette even for a crumb packed before the first drop.
     const reach=mayRound || g.surface===surfaces.metal ? Math.hypot(a[j+1],a[j+4],a[j+7])
       : Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
-    position.y=Math.max(position.y,g.floor+reach);
+    position.y=Math.max(position.y,floor+reach);
   }
   a[j+9]=position.x; a[j+10]=position.y; a[j+11]=position.z;
   // Test only low tips. A fibre just outside the embroidery should
@@ -547,6 +550,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           const onBlanket=surface===surfaces.cloth && state.track==='forest-picnic';
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
             surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
+          g.onBread=state.track==='breakfast' && material==='toast';
           if(bed)g.floor=bedFibreFloor(g.x,-g.z);
           // The workshop floor is level, but even a bare tile can cut
           // through a long metal shaving. Keep clear of the paint as well.
@@ -568,7 +572,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           } else if(state.track==='breakfast') {
             // The toast arrow overhangs the table. Select the layer
             // from the rear wheel, even when the chassis is higher.
-            const level=material==='toast' ? toastHeight : 0;
+            const level=g.onBread ? toastHeight : 0;
             g.floor=Math.max(level,inkAt?.(g.x,-g.z,level) ?? 0)+.001;
           }
           // On the ramp the paint height is relative to the slope at

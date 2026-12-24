@@ -950,6 +950,13 @@ export async function qualifyModeMenu(browser,site,catalog) {
       // even when the player nudges a diagonal on the controller.
       const body=page.locator('#panel-body');
       const offset=await body.evaluate(el=>el.scrollTop);
+      // A save in a second tab must not return a tall itinerary to its title.
+      await page.evaluate(()=>{
+        window.dispatchEvent(new StorageEvent('storage',{key:'turbo-miette.progress.v1.backup'}));
+        return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      });
+      assert.equal(await body.evaluate(el=>el.scrollTop),offset,'keep the current round after a save');
+      assert.ok(await focus('promenadeCup') && (await visible())[3]);
       for(const right of [false,true]) {
         if (pad) await pressPad(right ? 15 : 14);
         else await page.keyboard.press(right ? 'ArrowRight' : 'ArrowLeft');

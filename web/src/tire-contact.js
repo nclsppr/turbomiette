@@ -206,6 +206,7 @@ export function bridgeHeight(x,north) {
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
 export const toastHeight=.01375*8;
+const butterHeight=.025*.96;
 const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
 export function onToast(x,north) {
   const dx=x-17.2, dz=2.48-north;
@@ -215,9 +216,14 @@ export function onToast(x,north) {
 function butterEdge(x,north) {
   return Math.max(17.05-x,x-17.38,2.35-north,north-2.71);
 }
+// Only for particles already on the bread. A rotating crumb can brush
+// the pat before its centre crosses the edge.
+export function breadHeight(x,north,radius=0) {
+  return toastHeight+(butterEdge(x,north)<=radius ? butterHeight : 0);
+}
+
 function toastTop(x,north) {
-  if(!onToast(x,north))return 0;
-  return toastHeight+(butterEdge(x,north)<=0 ? .025*.96 : 0);
+  return onToast(x,north) ? breadHeight(x,north) : 0;
 }
 
 // Signed edge clearance of the two 30 × 12 cm kitchen crossings.
@@ -388,7 +394,7 @@ export function placeTireContact(contact,racer,track,ink) {
     if (floor>=.10) {
       // Only raise a shadow already on the bread. The butter extends
       // .025 of the .96-wide slice above its surface, including in jumps.
-      clearance=surfaceLift(butterEdge(x,north),spread,.025*.96+.009);
+      clearance=surfaceLift(butterEdge(x,north),spread,butterHeight+.009);
     } else if (edge<.5*spread) {
       clearance=Math.max(clearance,surfaceLift(edge,spread,rulerHeight+.009)-floor);
     } else {

@@ -2696,6 +2696,18 @@ Quand un autre onglet enregistre la progression, le [garage](../web/src/grand-pr
 
 Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) simule les notifications de stockage pendant que J2 consulte ses objectifs avec une manette virtuelle. Il vérifie aussi au clavier la restauration de la même grille, le passage de la manche 2 à la manche 3 et la disparition de la sauvegarde sans départ automatique.
 
+## Lire la dernière manche d’une coupe pendant une sauvegarde Web
+
+À 320 × 320 px avec le texte à 200 %, une notification de sauvegarde dans un autre onglet remontait la Coupe en promenade de 119 px sous Chromium. Son titre remplaçait le nom de la troisième manche à l’écran. Le [menu des modes](../web/src/mode-menu.js) conserve la position de lecture si la carte et la zone visible gardent les mêmes dimensions et que la carte reste à la même place dans la liste. Un changement de format peut toujours recadrer le choix.
+
+Le [parcours du menu](../web/scripts/qualify-mode-menu.mjs) vérifie au clavier et à la manette virtuelle le défilement, le focus et la visibilité de la dernière manche après une notification de sauvegarde. La coupe n’est validée qu’à la demande du joueur.
+
+## Miettes sur le beurre en Tours libres sur le Web
+
+En cuisine, les Tours libres retirent les flèches peintes. Sans la flèche au-dessus du beurre, une partie des [miettes](../web/src/race-effects.js) s’enfonçait dans la garniture. Pour une roue sur la tartine, le calcul reprend la hauteur du beurre utilisée par les [ombres et les étincelles](../web/src/tire-contact.js). Il tient compte de la taille de la miette en rotation, y compris si des gouttes arrondissent sa forme. Les roues côté table gardent leur propre hauteur. Les limites de 20 et 60 particules et le dessin en un seul lot restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets des miettes au modèle de la cuisine en lançant les rayons sous la flèche. Sur une seconde de dérapage fixe à 60 et 120 Hz simulés, les deux qualités réunies, 64 des 271 poses proches du beurre traversaient la garniture avant correction et aucune après. Un cas supplémentaire mélange les gouttes de café et les miettes dans le même lot.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
