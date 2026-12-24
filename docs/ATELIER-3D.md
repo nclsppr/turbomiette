@@ -2776,6 +2776,18 @@ En vue aérienne, quand le temps et la caméra restent fixes, la [météo](../we
 
 Le [test du rendu](../web/scripts/test-track-culling.mjs) déplace le fantôme à opacité constante puis déplace et élimine un pilote dans les deux niveaux de qualité. À projection identique, le tampon graphique reste intact, même si le moteur fournit un nouvel objet pour le pilote.
 
+## Empreintes au bord de la glace sur le Web
+
+Sur *Mon beau dérapage* et *Étoile polaire*, la glace translucide laissait apparaître les coins des [empreintes de neige](../web/src/tire-prints.js). À la pose, le dessin du pneu s’arrête maintenant à la tangente du bord arrondi de la plaque. Les deux triangles réutilisent leurs sommets. La conduite, le rythme de pose et les appels de rendu restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) contrôle aussi les quatre coins des empreintes. Lors de huit essais locaux de 28 secondes à 10, 30, 60 et 120 Hz sur les deux tracés, 1 128 observations montraient un débordement avant correction et aucune après. Une même empreinte peut être observée sur plusieurs images.
+
+## Ouvrir la mini-carte depuis le garage Web
+
+À côté du sélecteur des spéciales, un [bouton](../web/src/ui.js) dessine le tracé choisi et situe son arrivée au damier. Il ouvre directement la mini-carte. On peut feuilleter les étapes d’une coupe sans changer la manche en cours. En sprint, le plan est déjà affiché. Sur les écrans les plus courts, le plan reste accessible en agrandissant l’affiche.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les six circuits et les trois spéciales, le retour du focus après rotation et le verrouillage de la manche. En français et en anglais, il vérifie aussi que les polices de secours laissent les mots entiers à l’entrée du menu à deux colonnes et dans les légendes des coupes.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

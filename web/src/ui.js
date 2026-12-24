@@ -4,6 +4,7 @@ import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
+import {projectRoute} from './route-preview.js';
 import {mapSurfaces} from './route-surfaces.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, sprintTimes, timeText} from './race-finish.js';
 import {makeStartSignal} from './start-signal.js';
@@ -120,6 +121,8 @@ function closePanel() {
   if (panel.open) panel.close();
   if (modalKind === 'help' && duel.checked) updateDuel();
   modalKind = null;
+  // A rotation can retire the shortcut while its plan is still open.
+  if (focusTrigger===quickMap && !quickMap.getClientRects().length) focusTrigger=byId('enlarge-circuit');
   if (focusTrigger?.isConnected) {
     focusTrigger.focus({preventScroll:true});
     // After a rotation the garage can stack the two seats below the map.
@@ -134,6 +137,8 @@ byId('hearts').addEventListener('click', event => {
   if (!note.hidden) note.scrollIntoView({block:'nearest'});
 });
 byId('enlarge-circuit').addEventListener('click', event => openCircuit(event.currentTarget));
+const quickMap=byId('quick-map');
+quickMap.addEventListener('click',()=>openCircuit(quickMap,courses.findIndex(c=>c.trackID===trackID)));
 function openCircuit(trigger, stop) {
   const map = new Image();
   const zoom = makeButton('', event => {
@@ -390,6 +395,17 @@ function chooseTrack(id) {
   trackID = id;
   previewCircuit(course, courseDescription(course));
   byId('enlarge-circuit').setAttribute('aria-description',course.name);
+  // The sprint poster is already the plan. For the other events, stamp
+  // the selected layout, including its own finish in a shared room.
+  const plan=!course.sprintLeg && projectRoute(course);
+  quickMap.hidden=!plan;
+  if (plan) {
+    const [x,y]=plan.pins[3];
+    quickMap.querySelector('path').setAttribute('d',plan.path);
+    quickMap.querySelector('g').setAttribute('transform','translate('+x+' '+y+')');
+    quickMap.title=tr('Mini-carte')+' · '+tr(course.name);
+    quickMap.setAttribute('aria-label',quickMap.title);
+  }
   for (const b of byId('tracks').children) {
     const current = b.dataset.id === id;
     if (b.hasAttribute('aria-haspopup')) b.setAttribute('aria-current',current ? 'step' : 'false');

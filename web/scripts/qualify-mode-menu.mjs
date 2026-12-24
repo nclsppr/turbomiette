@@ -1262,12 +1262,66 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.ok(await last.evaluate(b=>b===document.activeElement));
       assert.equal(await tracks.first().getAttribute('aria-current'),'step');
       assert.deepEqual(await state(),before);
+      const shortcut=page.locator('#quick-map');
+      const first=catalog.season.stages[0];
+      assert.equal(await shortcut.getAttribute('aria-label'),tr('Mini-carte',lang)+' · '+tr(first.title,lang));
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await shortcut.evaluate(b=>{
+        const box=b.getBoundingClientRect();
+        return box.width>=44 && box.height>=44 && box.top>=document.getElementById('switch-tracks').getBoundingClientRect().bottom &&
+          box.right<=document.getElementById('track-image').getBoundingClientRect().left;
+      }));
+      await shortcut.tap();
+      assert.equal(await page.getAttribute('.map-zoom img','src'),routePreview(first));
+      assert.equal(await page.locator('.map-choose').count(),0);
+      await page.keyboard.press('ArrowRight');
+      await page.setViewportSize({width:568,height:320});
+      await page.keyboard.press('Escape');
+      assert.ok(await page.locator('#enlarge-circuit:focus').count(),'Return to the poster on a short phone');
+      assert.equal(await tracks.first().getAttribute('aria-current'),'step');
+      assert.deepEqual(await state(),before);
+      // The two-column menu returns at 540px. With fallback fonts,
+      // keep both the longest mode and the woodland stop in whole words.
+      const fallback=await page.addStyleTag({content:'#panel { --display:sans-serif } .event-seats { font-family:system-ui }'});
+      await trigger.press('Enter');
+      for (const width of [701,581,540]) {
+        await page.setViewportSize({width,height:720});
+        await wholeWords('[data-mode=championship] strong');
+        await checkSeats('modes',lang);
+      }
+      await card('cups').click();
+      await wholeWords('.cup-stop-name');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await fallback.evaluate(el=>el.remove());
+      await page.setViewportSize({width:1280,height:720});
       await checkCompactModes(page,lang);
       await checkCupRotation(page);
       await checkGarageDrivers(page,lang);
       await checkGarageGoals(page);
       await checkQuickDuelNotice(page,lang);
     }
+    // A special reuses a room, but the stamp and finish follow its route.
+    await page.setViewportSize({width:1280,height:720});
+    const shortcut=page.locator('#quick-map');
+    for (const [mode,layouts] of [['championship',catalog.tracks],['special',catalog.season.stages]]) {
+      await chooseMode(page,mode);
+      for (const course of layouts) {
+        await page.locator('#tracks [data-course="'+course.id+'"]').click();
+        const {path,pins}=projectRoute(course);
+        assert.equal(await shortcut.locator('path').first().getAttribute('d'),path);
+        assert.equal(await shortcut.locator('g').getAttribute('transform'),'translate('+pins[3].join(' ')+')');
+      }
+      await shortcut.press('Enter');
+      assert.equal(await page.getAttribute('.map-zoom img','src'),routePreview(layouts.at(-1)));
+      assert.equal(await page.locator('.map-choose').count(),1);
+      await page.keyboard.press('Escape');
+      assert.ok(await shortcut.evaluate(b=>b===document.activeElement));
+    }
+    await chooseMode(page,'sprint');
+    assert.ok(await shortcut.isHidden());
+    await chooseMode(page,'season');
+    await page.setViewportSize({width:320,height:320});
     await checkMissingPoster(page,url,catalog);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
