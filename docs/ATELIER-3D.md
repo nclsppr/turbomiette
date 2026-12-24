@@ -2672,6 +2672,18 @@ Le [test de mouvement](../web/scripts/test-vehicle-motion.mjs) simule une baisse
 
 Dans le [menu des modes](../web/src/mode-menu.css), la coche de la coupe sélectionnée et le chevron qui ouvre les trois coupes ont chacun leur place après le texte. Sur une ligne de 44 px, les deux signes se superposaient. Le [parcours du menu](../web/scripts/qualify-mode-menu.mjs) vérifie leur séparation dans cinq formats de 320 × 480 à 840 × 415, à 100 % et 200 % en français et en anglais.
 
+## Fibres de la couette de Dodo Rodéo sur le Web
+
+Sur le lit, une longue fibre en rotation pouvait traverser le tissu au départ de la roue. Les [projections](../web/src/race-effects.js) distinguent les panneaux rembourrés, le matelas et les deux ouvertures où la couette est rentrée sous les rampes. La roue arrière détermine le support à l’émission. Le dessin existant tient ensuite compte de la pointe la plus basse, sans changer les mouvements des voitures, la trajectoire sur le tapis ni les limites de 20 et 60 particules.
+
+Le [test de contact](../web/scripts/test-contact.mjs) maintient une pose de dérapage au-dessus d’un panneau sans ruban et compare les six pointes au modèle décodé, à 60 et 120 Hz dans les deux qualités. Dans un relevé local étendu à deux secondes au même emplacement, 50 des 2 176 poses proches du tissu traversaient le panneau avant correction et aucune après. Ce relevé ne mesure pas la cadence sur appareil.
+
+## Garder les commandes de course visibles en grands caractères sur le Web
+
+En Tours libres à 320 × 568 px avec le texte à 200 %, le bord droit de **Pause** dépassait l’écran de 12 px en français et de 18 px en anglais sous Chromium. Jusqu’à 380 px de large en solo, [Vue et Pause](../web/style.css) utilisent la même police condensée que les pédales. Les boutons conservent une cible d’au moins 44 × 44 px et peuvent passer sur deux lignes si la police de remplacement est plus large.
+
+Le [test des commandes](../web/scripts/qualify-resilience.mjs) vérifie que la zone tactile de chaque bouton reste dans les marges, à droite du chronomètre et au-dessus de la carte. Il couvre la vue aérienne, la vue pilote et la nouvelle tentative après un échec de chargement de l’habitacle.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

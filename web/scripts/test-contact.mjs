@@ -995,6 +995,33 @@ for (const [track,probes,inks,stage] of [
     }
     return gap;
   }
+  if (binding) {
+    // Drift across a bare quilt panel, away from the protection of the tape.
+    ray.ray.origin.set(4,4.06,-22);
+    const [panel]=ray.intersectObject(glb.scene,true);
+    assert(Math.abs(panel.point.y-4)<.005 && ink(4,22,4)===0);
+    const quilt=[panel.object];
+    for(const light of [false,true]) for(const hz of [60,120]) {
+      const racer={...p,x:400,y:2200,height:4,jumpHeight:0,chassisLift:0,pitch:0,
+        heading:0,bank:0,chassisBank:0,drift:1,speed:260,boosting:false,
+        rearLeftSurface:'cloth',rearRightSurface:'cloth'};
+      const race={...state,track,racers:[racer]}, world=new Scene();
+      const frame=raceEffects(world,race,light,null,null,ink);
+      const trail=world.getObjectByName('Tire debris');
+      let close=0;
+      for(let n=0;n<hz;n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        for(let i=0;i<trail.count;i++) {
+          debrisPose(trail,i,model);
+          if(model.elements[13]>4.076)continue;
+          const gap=tipGap(quilt,-Infinity,4.07);
+          assert(gap>0,'fibre under quilt at '+hz+' Hz, frame '+n+' gap '+gap);
+          if(gap<.05)close++;
+        }
+      }
+      assert(close>0,'sample tumbling tips close to the quilt');
+    }
+  }
   if(jam || garage || binding) {
     // Aim the outer tips at a spill or a raised marking. Isolate the film
     // too, since the paint grid extends beyond the actual printed arrow.

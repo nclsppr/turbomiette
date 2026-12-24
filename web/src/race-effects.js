@@ -273,6 +273,15 @@ function jamHeight(x,north) {
   return .012+1.52*(.002+(1-fraction**5)*(.018+.021*pulp));
 }
 
+// ToySurfaceArt.quilt crests at 4.0224, except where the duvet tucks
+// flat against the two ramp openings. A fibre can flutter back across
+// the seam at 24.4 from the exposed mattress near the pillow.
+function bedFibreFloor(x,north) {
+  const tucked=(x>8.56 && Math.abs(north-15.2)<.30) ||
+    (north<13.44 && Math.abs(x-3.2)<.30);
+  return tucked || north>24.7 ? 4.001 : 4.024;
+}
+
 const launchHeight=.026;
 
 // Only check the raised surfaces near the launch and landing points.
@@ -489,6 +498,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           const spread=surface.spread*(1+force*.65+.16*variance);
           const back=.21+Math.min(1,p.speed/430)*.29+.065*Math.cos(spin);
           g.age=0; g.life=surface.life*(1+.12*variance); g.power=false;
+          // The mattress and the rug both shed cloth. Only a rear tire
+          // on the bed can launch fibres above the quilt.
+          const bed=deck===bedroomRampHeight && material==='cloth' && onBed(g.x,-g.z);
           // A tire beside the plank or root launches at ground level
           // even while the other wheel is lifting the chassis. Older
           // engines without per-wheel data keep the forest body pose.
@@ -509,9 +521,6 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // is still on its 4.8 mm deck (KitchenLayout.rulerContactHeight).
           else if(surface===surfaces.ruler)g.y=Math.max(rulerHeight+launchHeight,g.y);
           else if(state.track==='unicorn-bedroom') {
-            // UnicornBedroomLayout.bed and the rug both shed cloth. On
-            // the way down, the axle can still be on the flat mattress.
-            const bed=material==='cloth' && onBed(g.x,-g.z);
             g.y=bed ? 4+launchHeight : Math.max(rugContactLift(g.x,-g.z)+launchHeight,g.y);
           }
           g.vx=-back*c+spread*s*wheel; g.vy=0; g.vz=back*s+spread*c*wheel;
@@ -538,6 +547,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           const onBlanket=surface===surfaces.cloth && state.track==='forest-picnic';
           g.floor=inkAt && (surface===surfaces.earth || surface===surfaces.snow ||
             surface===surfaces.ice || onBlanket) ? inkAt(g.x,-g.z,0) : null;
+          if(bed)g.floor=bedFibreFloor(g.x,-g.z);
           // The workshop floor is level, but even a bare tile can cut
           // through a long metal shaving. Keep clear of the paint as well.
           if(surface===surfaces.metal)g.floor=(inkAt?.(g.x,-g.z,0) ?? 0)+.001;
