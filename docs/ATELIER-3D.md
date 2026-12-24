@@ -2652,6 +2652,16 @@ Sur une petite fenêtre avec le texte à 200 %, le nom du pilote et les notes po
 
 Depuis la dernière rangée, la flèche du bas ou la croix de la manette révèle les notes si elles sont plus bas. En 3D, les flèches latérales, la touche Début ou les boutons d’épaule ramènent la voiture dans le cadre sans changer de pilote. Le [contrôle de la galerie](../web/scripts/qualify-showroom.mjs) passe de 640 × 360 à 320 × 320 au clavier et à la manette simulée. Il vérifie le contour du portrait, la voiture, la grille, les notes et le retour à **Fermer**.
 
+## Étincelles sur les rampes et le pont du garage Web
+
+Sur les rampes de Dodo Rodéo, le matelas et le pont de Boucan au garage, la hauteur de peinture est relative à la piste. Les [étincelles](../web/src/drift-effect.js) retiennent le niveau de départ et suivent le relief sous chaque pointe pendant les 21 premières millisecondes. Les raccords au pied des pentes conservent leur suivi sur toute la trajectoire. Le nombre de particules et de lots reste identique.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue les poses du moteur avec les deux pilotes et simule une première image à 240 Hz. Il compare les six pointes de chaque étincelle extérieure aux marquages décodés et vérifie qu’une gerbe sous la rampe reste au niveau du parquet.
+
+## Retrouver le départ d’une coupe après rotation sur le Web
+
+Quand la carte passe au-dessus du pilote, le [garage](../web/src/ui.js) garde dans le cadre la commande active au clavier ou à la manette. Le conseil de rotation du duel reste prioritaire si le départ est bloqué. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les contours de **Mode de jeu** et **Prendre le départ** en passant de 568 × 320 à 320 × 568 puis en revenant en paysage. Le texte est à 200 % en français et en anglais, le pilote et la Coupe des flocons restent sélectionnés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

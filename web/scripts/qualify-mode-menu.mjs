@@ -89,6 +89,36 @@ async function checkGarageDrivers(page,lang) {
   await page.locator('#drivers [data-id="'+current+'"]').tap();
 }
 
+// Stacking the course poster above the seats can push even an enabled
+// Start below the screen. Keep the pending action and its outline together.
+async function checkCupRotation(page) {
+  const large=await page.addStyleTag({content:'html{font-size:200%}'});
+  const press=await garagePad(page);
+  const driver=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
+  for (const pad of [false,true]) {
+    for (const [from,id] of [['#drivers [aria-pressed=true]','mode'],['#race-options summary','go']]) {
+      await page.setViewportSize({width:568,height:320});
+      await page.locator(from).evaluate(el=>{
+        window.scrollTo(0,0);
+        el.focus({preventScroll:true});
+      });
+      if (pad) await press(13);
+      else await page.keyboard.press('Tab');
+      for (const [width,height] of [[320,568],[568,320]]) {
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(({id,pad})=>{
+          const el=document.getElementById(id), box=el.getBoundingClientRect();
+          return el===document.activeElement && el.matches(pad ? '.pad-focus' : ':focus-visible') &&
+            box.top>=7 && box.bottom<=innerHeight-7;
+        },{id,pad},{timeout:3000});
+      }
+      assert.equal(await page.locator('#mode').evaluate(el=>el.value),'season');
+      assert.equal(await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id'),driver);
+    }
+  }
+  await large.evaluate(el=>el.remove());
+}
+
 // Choosing Quick Duel from the Snowflake Cup disables Start in
 // portrait. The explanation must travel with the focused mode button.
 async function checkQuickDuelNotice(page,lang) {
@@ -1159,6 +1189,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.equal(await tracks.first().getAttribute('aria-current'),'step');
       assert.deepEqual(await state(),before);
       await checkCompactModes(page,lang);
+      await checkCupRotation(page);
       await checkGarageDrivers(page,lang);
       await checkGarageGoals(page);
       await checkQuickDuelNotice(page,lang);
