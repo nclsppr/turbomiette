@@ -203,6 +203,8 @@ export function mapTour(panel,zoom,button,toy,calm) {
   }
   function park(at) {
     const parked=legs[index].park(at);
+    // A manual stop can become the starting point of a later animation.
+    distance=parked.distance;
     if (parked.anchor) {
       const line='<path d="M'+parked.anchor+'L'+parked.x+' '+parked.y+'"/>';
       guide.insertAdjacentHTML('afterbegin','<g class="map-tether">'+line+line+'</g>');
@@ -218,6 +220,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
   function advance() {
     if (++index===legs.length) {
       stop();
+      reading.textContent='';
       layer.remove();
       guide.remove();
       label();
@@ -226,7 +229,7 @@ export function mapTour(panel,zoom,button,toy,calm) {
     const {crumbs,target:[x,y]}=legs[index];
     const ring=index===3 ? '<rect x="'+(x-22)+'" y="'+(y-18)+'" width="44" height="37" rx="6"/>' :
       '<circle cx="'+x+'" cy="'+y+'" r="22"/>';
-    const dots=crumbs.map(([a,b])=>'<circle cx="'+a+'" cy="'+b+'" r="1.8"/>');
+    const dots=crumbs.map(([a,b])=>'<circle cx="'+a+'" cy="'+b+'" r="1.5"/>');
     // The printed pin is centred on the arch. A car may cross off-centre.
     // Change the enamel only when a new leg starts, never on each frame.
     const passed=legs.slice(0,index).map(({target:[a,b]})=>
@@ -268,8 +271,9 @@ export function mapTour(panel,zoom,button,toy,calm) {
   // Park before the zoom button measures the car for keyboard centring.
   zoom.addEventListener('click',pause,{capture:true});
   function changeMotion() {
-    reset();
-    if (legs.length) label();
+    // Keep the current leg and any zoom. Only a press can restart motion.
+    if (frame!=null) pause();
+    else if (legs.length) label();
   }
   reduced.addEventListener('change',changeMotion);
   function closeTour() {

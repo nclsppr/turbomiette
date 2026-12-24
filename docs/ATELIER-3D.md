@@ -2756,6 +2756,26 @@ Le [choix du mode](../web/src/mode-menu.js) indique le nombre de joueurs dès le
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) compare les sept modes puis les trois coupes. Les casques décoratifs restent muets pour le lecteur d’écran. Quand le texte agrandi laisse trop peu de place, le menu conserve les libellés et masque les casques.
 
+## Noms des modes et guidage sur les plans Web
+
+En paysage à 200 %, les deux casques pouvaient couper « Championnat » au milieu du mot si la police du jeu manquait. Le [menu](../web/src/mode-menu.css) place le nombre de joueurs sous le nom dès que les deux ne tiennent plus côte à côte. Les trois coupes restent accessibles après le choix « Coupes ».
+
+Sur les neuf [plans](../web/src/map-tour.js), un filet bleu marine sépare les points dorés de la route claire. L’ensemble tient dans les deux unités déjà réservées autour de chaque point. Activer la réduction des animations arrête la voiture sur le tronçon en cours et conserve les coches précédentes. La désactiver laisse la voiture en pause jusqu’à « Reprendre ». Le lecteur d’écran ne garde plus de cible une fois le trajet animé terminé.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les libellés français et anglais à 640 × 320 px avec des polices de secours, le contour des points et les deux transitions de mouvement à la deuxième porte. Le [test des plans](../web/scripts/test-minimap.mjs) contrôle les dégagements sur les six circuits et les trois spéciales.
+
+## Sable et feuilles au pied des pentes sur le Web
+
+Au sortir de la planche ou de la racine, un dérapage pouvait renvoyer un grain de sable ou une feuille dans le bois. Les [projections](../web/src/race-effects.js) contrôlent les six pointes des particules dont le trajet peut atteindre le pied de la pente. En forêt, les feuilles gardent aussi une marge au-dessus de la terre du modèle 3D, légèrement surélevée.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les pointes aux triangles du bois à chaque extrémité, en qualité normale et allégée à 60 et 120 Hz. Six des seize cas traversaient le bois avant correction. La hauteur du sol est vérifiée séparément. Les lots de particules et la physique des bolides restent inchangés.
+
+## Neige et feuilles à temps arrêté sur le Web
+
+En vue aérienne, quand le temps et la caméra restent fixes, la [météo](../web/src/scenery-motion.js) vérifie aussi la position à l’écran des pilotes et du fantôme avant de réutiliser les positions précédentes. Si un bolide se déplace ou disparaît, les flocons ou les feuilles redeviennent visibles à son ancienne place sans avancer l’animation.
+
+Le [test du rendu](../web/scripts/test-track-culling.mjs) déplace le fantôme à opacité constante puis déplace et élimine un pilote dans les deux niveaux de qualité. À projection identique, le tampon graphique reste intact, même si le moteur fournit un nouvel objet pour le pilote.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

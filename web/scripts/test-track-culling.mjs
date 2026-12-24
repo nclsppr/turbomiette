@@ -1165,6 +1165,12 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     const frame=buffer.version;
     redraw();
     assert.equal(buffer.version,frame);
+    // At fixed time and opacity the replay may have moved to another
+    // position. Only its current projection should clear the weather.
+    ghost.position.x+=1.3;
+    redraw();
+    assert.deepEqual(buffer.array.subarray(0,stride),original.subarray(0,stride),'ghost moved in '+id);
+    ghost.position.x=p.x/100;
     // At 16 % opacity the same soft edge moves to 40 % of its
     // original radius. Keep the simulation and camera stationary.
     ghost.position.x+=.925*.4;
@@ -1178,5 +1184,18 @@ for(const [id,budget] of [['forest-picnic',24],['christmas-garden',192]]) {
     redraw();
     assert.deepEqual(buffer.array.subarray(0,stride),original.subarray(0,stride));
     assert.equal(scale(buffer.array,1),0);
+
+    racers[0]=driver(0,0);
+    redraw();
+    assert.equal(scale(buffer.array,0),0,'driver moved in '+id);
+    assert.deepEqual(buffer.array.subarray(stride,2*stride),original.subarray(stride,2*stride));
+    const stopped=buffer.version;
+    racers[0]=driver(0,0);
+    redraw();
+    assert.equal(buffer.version,stopped,'same projection with a fresh snapshot');
+    racers[0].eliminated=true;
+    redraw();
+    assert.deepEqual(buffer.array.subarray(0,stride),original.subarray(0,stride),'driver disappeared in '+id);
+    racers[0]=driver(1,0);
   }
 }

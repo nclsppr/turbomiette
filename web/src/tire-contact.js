@@ -99,10 +99,17 @@ export function sparkFloor(track,racer) {
     const dx=x-6.36, dy=north-14.12;
     if(Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2 &&
        Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=.85)return bridgeHeight;
-  } else if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44 &&
-            Math.abs(Math.abs(x-12.4)-3.36)<=.85)return plankHeight;
-  else if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52 &&
-          Math.abs(Math.abs(x-16.4)-1.76)<=.85)return rootHeight;
+  }
+  return outdoorFoot(track,x,north,.85);
+}
+
+// A loose grain can approach the corner from outside the deck width.
+// Only the actual tips over the finite slope need to clear the wood.
+export function outdoorFoot(track,x,north,reach,margin=0) {
+  if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44+margin &&
+     Math.abs(Math.abs(x-12.4)-3.36)<=reach)return plankHeight;
+  if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52+margin &&
+     Math.abs(Math.abs(x-16.4)-1.76)<=reach)return rootHeight;
   return null;
 }
 

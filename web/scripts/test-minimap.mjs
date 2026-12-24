@@ -68,7 +68,7 @@ function checkMapTour(course) {
         const [a,b]=leg.target;
         assert.ok(Math.abs(x-a)>=20 || Math.abs(y-b+35)>=18,name+' guide dot on sprint flag');
       }
-      // A 1.8-unit dot should be readable all the way around. Include
+      // Allow two units for the gold dot and its outline. Include
       // the navy rim (stroke 6) and the offset base of each numbered pin.
       for (const [j,[a,b]] of pins.entries()) {
         const dx=Math.abs(x-a);
