@@ -1,5 +1,5 @@
 import { Color, Euler, FrontSide, InstancedBufferAttribute, Matrix4, Sphere, Vector3 } from 'three/webgpu';
-import { sparkFloor, clearParticleTips } from './tire-contact.js';
+import { sparkFloor, sparkFilm, clearParticleTips } from './tire-contact.js';
 import { chipGeometry, particleBatch } from './particle-geometry.js';
 
 // A short fan of warm metal sparks on either side of the rear axle.
@@ -42,12 +42,12 @@ export function makeDriftSparks(scene,inkAt) {
     fan.visible=age<.30;
     if(!fan.visible)return;
     const t=age/.30, size=1-t, rise=.15*Math.sin(t*Math.PI);
-    // On flat outdoor ground even the longest tip clears the .035
-    // markings after the first .021 s. Only sample the low launch,
-    // including the blanket hem, at the original axle position.
-    const flat=!floor && t<.07 && (track==='forest-picnic' ||
-      track==='sandbox-square' || track==='christmas-garden');
-    const support=flat ? inkAt : floor;
+    // On level ground even the longest tip clears the .044 paint
+    // after .021 s. Only ramps and raised details need a full arc.
+    const launch=t<.07;
+    const base=floor ?? (launch ? sparkFilm(track) : null);
+    const support=base ?? (launch ? inkAt : null);
+    const paint=base ? inkAt : null;
     // Reflect the right fan across the car's XY plane. Mirror both the
     // basis and its local Z axis to preserve winding. The Y component
     // of that axis is always zero (no X rotation). Left slots draw first.
@@ -69,8 +69,8 @@ export function makeDriftSparks(scene,inkAt) {
       a[right+11] = .14+t*(.12+i*.045);
       a[left+11] = -a[right+11];
       if(support) {
-        clearParticleTips(a,left,support,fan.matrix,flat ? null : inkAt);
-        clearParticleTips(a,right,support,fan.matrix,flat ? null : inkAt);
+        clearParticleTips(a,left,support,fan.matrix,paint);
+        clearParticleTips(a,right,support,fan.matrix,paint);
       }
     }
     poses.needsUpdate=true;

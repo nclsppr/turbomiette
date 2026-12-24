@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, coffeeHeight, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -553,7 +553,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
             mayRound=true;
             // Coffee and oil have flat upper bounds in the GLBs.
             // For jam reuse the sampled pulp, allowing for the seeds.
-            const film=surface===surfaces.coffee ? .021 : surface===surfaces.oil ? .014 : g.y-launchHeight+.006;
+            const film=surface===surfaces.coffee ? coffeeHeight : surface===surfaces.oil ? oilHeight : g.y-launchHeight+.006;
             const floor=Math.max(film,inkAt?.(g.x,-g.z,0) ?? 0);
             const travel=.68*g.life;
             const end=Math.max(floor,g.y+g.vy*travel);
