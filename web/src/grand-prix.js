@@ -5,6 +5,7 @@ import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from 
 import {raceSettings, preferences} from './race-settings.js';
 import {lastCorner} from './last-corner.js';
 import {localChallenges} from './time-challenge.js';
+import {markPadFocus} from './pad-menu.js';
 import './grand-prix.css';
 
 const byId = id => document.getElementById(id);
@@ -103,7 +104,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
   drawer.setAttribute('closedby','any');
   document.body.append(drawer);
   const settings = raceSettings();
-  let current={}, session, pendingGrid;
+  let current={}, session, pendingGrid, garageGrid;
   function warning() {
     if (isDemo) return 'Démonstration · aucun résultat enregistré.';
     if (owner===2) return 'Invité · cette partie ne modifie aucun profil.';
@@ -185,8 +186,8 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
           stage.brief,' ',catalog.artworkDescriptions[stage.id]);
       }
     }
-    const saved=p.series[mode];
-    if (saved && !isDemo) panel.append(resumeButton(saved));
+    garageGrid=p.series[mode];
+    if (garageGrid && !isDemo) panel.append(resumeButton(garageGrid));
     if (duel && mode!=='sprint') panel.append(text(owner===2?'Duel invité · aucun résultat enregistré.':
       'Volant 1 · profil '+profileNames[owner]+'   /   Volant 2 · profil '+profileNames[1-owner]));
     if (warning() && !duel) panel.append(text(warning()));
@@ -295,7 +296,19 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
   profileButton.onclick=openProfiles;
   window.addEventListener('storage',e=>{
     if (e.key?.startsWith('turbo-miette.progress.v1') && byId('race').hidden) {
+      const active=document.activeElement;
+      const chapter=active.id==='garage-grand-prix';
+      const resume=active.matches('#grand-prix .resume-cup');
+      const pad=active.classList.contains('pad-focus');
+      const previous=garageGrid;
       book.refresh();garage(current);onProgressChange();
+      if (!chapter && !resume) return;
+      // The panel was rebuilt. Keep the reading position, but never put a
+      // different starting grid under a pending press of Enter or A.
+      const next=chapter ? byId('garage-grand-prix') :
+        sameGrid(previous,garageGrid) ? panel.querySelector('.resume-cup') : mode;
+      next.focus({preventScroll:next!==mode});
+      if (pad) markPadFocus(next);
     }
   });
   function starting({mode,duel,resuming,confirmReplacement}) {
