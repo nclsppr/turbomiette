@@ -112,7 +112,7 @@ export const coffeeHeight=.021, oilHeight=.014;
 function coffeeEdge(x,north) {
   return Math.max(16.37-x,x-18.15,5.27-north,north-6.91);
 }
-function oilEdge(x,north) {
+export function oilEdge(x,north) {
   return Math.max(3.75-x,x-6.17,19.17-north,north-22.36);
 }
 const coffeeTop=(x,north)=>coffeeEdge(x,north)<=0 ? coffeeHeight : 0;

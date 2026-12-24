@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -245,6 +245,10 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // A tip can reach the crossing or a spill before the centre does.
   if(g.tableTop && position.y-length<g.tableTop+.001)
     floor=Math.max(floor,tableHeight(position.x,-position.z,length)+.001);
+  // A metal shaving can turn back over the oil from a dry rear tire.
+  // Its longest axis also bounds the rounded silhouette in a mixed spray.
+  if(g.surface===surfaces.metal && position.y-length<oilHeight+.001 && oilEdge(position.x,-position.z)<=length)
+    floor=Math.max(floor,oilHeight+.001);
   if(floor!=null && position.y<floor+length) {
     // The whole batch can become round beside a drop. Bound that
     // silhouette even for a crumb packed before the first drop.
