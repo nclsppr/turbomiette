@@ -154,7 +154,14 @@ function makeWeather(track,winter,ghost) {
   }
   const depth=[4.5,9,13.5,17.4];
   const right=new T.Vector3(), up=new T.Vector3(), drivers=new Float64Array(4);
-  let lastView=null, lastLimit=0, lastOpacity=0, sampled=-1;
+  let lastView=null, lastLimit=0, lastWeight=1, sampled=-1;
+  let used=0, moved=false;
+  function projectDriver(position) {
+    const x=position.dot(right), y=position.dot(up);
+    if(drivers[used]!==x || drivers[used+1]!==y)moved=true;
+    drivers[used++]=x;
+    drivers[used++]=y;
+  }
   return (time,eye,low,camera,racers,carClip)=>{
     if(!time) { field.visible=false; sampled=-1; return; }
     // A shadow pass must not replace the camera's visible prefix.
@@ -165,11 +172,35 @@ function makeWeather(track,winter,ghost) {
     // When the cars were culled this frame, both the camera transform and
     // its world-to-clip matrix are current. The field still uses local space.
     if(!carClip && (cull || clearCars))camera.updateWorldMatrix(false,false);
+    // Project each human once onto the two axes of the overhead camera.
+    // Use the visible body height, including a lift back onto the track.
+    const previousUsed=used;
+    used=0;
+    moved=false;
+    let secondWeight=1;
+    if(clearCars) {
+      right.setFromMatrixColumn(camera.matrixWorld,0);
+      up.setFromMatrixColumn(camera.matrixWorld,1);
+      for(const car of racers) {
+        if(car.playerIndex==null || (car.eliminated && !car.falling))continue;
+        point.set(car.x/100,car.height+(car.chassisLift??0)+(car.rescueLift??0),-car.y/100);
+        projectDriver(point);
+        if(used===drivers.length)break;
+      }
+      // In time trial the spare seat protects the visible replay. Scale
+      // the cleared area with its opacity as the player catches up.
+      if(opacity>0 && used===2) {
+        projectDriver(ghost.position);
+        secondWeight=1/opacity;
+      }
+    }
     if(cull) {
       const clip=lastView===viewA ? viewB : viewA;
       if(carClip)clip.multiplyMatrices(carClip,track.matrixWorld);
       else clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(track.matrixWorld);
-      if(time===sampled && limit===lastLimit && opacity===lastOpacity && lastView && clip.equals(lastView))return;
+      // At dt = 0 the field can be still while a car moves or disappears.
+      if(time===sampled && limit===lastLimit && !moved && used===previousUsed &&
+         secondWeight===lastWeight && lastView && clip.equals(lastView))return;
       lastView=clip;
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth);
       planeCount=4;
@@ -179,32 +210,11 @@ function makeWeather(track,winter,ghost) {
       }
     } else lastView=null;
     lastLimit=limit;
-    lastOpacity=opacity;
+    lastWeight=secondWeight;
     // On resume the clock can still be frozen while the camera has changed.
     // Keep the particle paths frozen but clear the current windshield.
     sampled=time;
     if(eye)windshield.fromArray(eye);
-    // Project each human once onto the two axes of the overhead camera.
-    // Use the visible body height, including a lift back onto the track.
-    let used=0, secondWeight=1;
-    if(clearCars) {
-      right.setFromMatrixColumn(camera.matrixWorld,0);
-      up.setFromMatrixColumn(camera.matrixWorld,1);
-      for(const car of racers) {
-        if(car.playerIndex==null || (car.eliminated && !car.falling))continue;
-        point.set(car.x/100,car.height+(car.chassisLift??0)+(car.rescueLift??0),-car.y/100);
-        drivers[used++]=point.dot(right);
-        drivers[used++]=point.dot(up);
-        if(used===drivers.length)break;
-      }
-      // In time trial the spare seat protects the visible replay. Scale
-      // the cleared area with its opacity as the player catches up.
-      if(opacity>0 && used===2) {
-        drivers[used++]=ghost.position.dot(right);
-        drivers[used++]=ghost.position.dot(up);
-        secondWeight=1/opacity;
-      }
-    }
     let breeze,sx,cx,sz,cz,t,flow;
     if(winter) {
       breeze=.25*sin(time*1.1);
