@@ -2708,6 +2708,18 @@ En cuisine, les Tours libres retirent les flèches peintes. Sans la flèche au-d
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les sommets des miettes au modèle de la cuisine en lançant les rayons sous la flèche. Sur une seconde de dérapage fixe à 60 et 120 Hz simulés, les deux qualités réunies, 64 des 271 poses proches du beurre traversaient la garniture avant correction et aucune après. Un cas supplémentaire mélange les gouttes de café et les miettes dans le même lot.
 
+## Reprendre la main au podium sur le Web
+
+Si la seule manette se déconnectait pendant les résultats, même sa remplaçante ne pouvait plus parcourir le classement. Le [podium](../web/src/ui.js) indique maintenant le siège libre. Le joueur relâche les commandes puis appuie sur Options ou Menu. Cette pression réassocie la manette sans valider de bouton. Le classement et la rediffusion restent ouverts. La grille suivante conserve sa pause de sécurité.
+
+Le [duel](../web/scripts/qualify-duel.mjs) vérifie en anglais qu’une autre manette ne prend pas une place occupée et que la commande de rediffusion garde le focus à la déconnexion. En solo, lancer le [test de reprise](../web/scripts/qualify-resilience.mjs) avec `DISCONNECT_AT_PODIUM=1` pour contrôler en français le changement de manette, les boutons de coupe à 200 % et la pause de la manche suivante. Dans une coupe sur écran court avec peu de place, le raccourci remplace temporairement le titre à l’écran. Le dialogue garde son nom et la région de statut conserve la consigne complète.
+
+## Lire le départ du Grand Prix en vue du dessus sur le Web
+
+À 320 × 480 px avec le texte à 200 %, la première consigne de Lola recouvrait entièrement « Partez ! ». Dans la [vue du dessus](../web/src/grand-prix.css), la hauteur du chrono et de la consigne détermine maintenant la position du signal. Quand il disparaît, l’objectif garde sa place. Le décompte et la vue pilote conservent leur disposition.
+
+Le [parcours Grand Prix](../web/scripts/qualify-grand-prix.mjs) mesure les rectangles dès l’apparition du signal en course, en portrait à 320 × 480 et en paysage à 568 × 320. À 200 %, la consigne, le signal, la jauge de turbo et les commandes tactiles doivent rester séparés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

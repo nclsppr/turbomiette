@@ -59,7 +59,7 @@ async function back() {
   await page.locator('#pause').click();
   await click('Retour au garage');
 }
-async function startCockpitRace(page,{gates=true,lesson=false}={}) {
+async function startGuidedRace(page,{gates=true,lesson=false}={}) {
   // Sample both states inside the page, even on a slow first frame.
   const selector=lesson ? '#coach' : '#grand-prix-hud';
   await page.evaluate(selector=>{
@@ -98,7 +98,7 @@ async function checkLargeText(gates) {
   await phone.locator('#race-options summary').click();
   await phone.selectOption('#view','cockpit');
   await phone.addStyleTag({content:'html{font-size:32px}'});
-  const {launch,word}=await startCockpitRace(phone,{gates});
+  const {launch,word}=await startGuidedRace(phone,{gates});
   assert.equal(await phone.locator('#cockpit-guide').isVisible(),gates);
   const boost=await phone.locator('#first-hud .boost-meter').boundingBox();
   assert.ok(word.height>0 && launch.bottom<=word.top && word.bottom<=boost.y,
@@ -151,7 +151,7 @@ async function checkLargeText(gates) {
   }
   await returnToGarage();
   await phone.setViewportSize({width:320,height:320});
-  const square=await startCockpitRace(phone,{gates});
+  const square=await startGuidedRace(phone,{gates});
   const buttons=await phone.locator('#touch-1 [data-input=left]').boundingBox();
   const turbo=await phone.locator('#first-hud .boost-meter').boundingBox();
   assert.ok(square.word.height>0 && turbo.y+turbo.height<=square.word.top &&
@@ -166,7 +166,7 @@ async function checkLargeText(gates) {
   // The lesson replaces the Grand Prix hint on the same dashboard.
   await returnToGarage();
   await phone.setViewportSize({width:320,height:gates?320:450});
-  const lesson=await startCockpitRace(phone,{gates,lesson:true});
+  const lesson=await startGuidedRace(phone,{gates,lesson:true});
   assert.equal(await phone.getAttribute('#race','data-camera'),'cockpit');
   const gauge=await phone.locator('#first-hud .boost-meter').boundingBox();
   const controls=await phone.locator('#touch-1 [data-input=left]').boundingBox();
@@ -186,6 +186,20 @@ async function checkLargeText(gates) {
     const steering=await phone.locator('#touch-1 [data-input=left]').boundingBox();
     assert.ok(prompt.y+prompt.height<=steering.y,'Lola still clears the buttons on a shorter screen');
   }
+
+  // From above the touch turbo sits below the start word. Sample the
+  // real launch, before the word disappears and the objective changes.
+  await returnToGarage();
+  await phone.setViewportSize(gates ? {width:320,height:480} : {width:568,height:320});
+  if (!await phone.locator('#view').isVisible()) await phone.locator('#race-options summary').click();
+  await phone.selectOption('#view','overhead');
+  const above=await startGuidedRace(phone,{gates:false});
+  assert.equal(await phone.getAttribute('#race','data-camera'),'overhead');
+  const meterTop=await phone.locator('#first-hud .boost-meter').boundingBox();
+  const touch=await phone.locator('#touch-1').boundingBox();
+  assert.ok(above.word.height>0 && above.launch.bottom<=above.word.top &&
+    above.word.bottom<=meterTop.y && meterTop.y+meterTop.height<=touch.y,
+    'The objective, launch word, turbo and touch controls stay separate from above');
   await phone.close();
 }
 async function checkResumeMenu(available=false,english=false) {
@@ -510,7 +524,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#race-options summary').click();
   await page.selectOption('#view','cockpit');
-  const {hint}=await startCockpitRace(page);
+  const {hint}=await startGuidedRace(page);
   const sign=await page.locator('#cockpit-guide').boundingBox();
   assert.ok(hint.y>=sign.y+sign.height,'objectives below the guide');
   assert.match(await page.locator('#grand-prix-hud').innerText(),/★ [0-3]\/3/);
