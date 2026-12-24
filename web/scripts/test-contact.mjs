@@ -742,6 +742,40 @@ function checkToast(model,ink) {
   // the table. Keep its launch transform after the car has moved away.
   const pose=new Matrix4(), centre=new Vector3();
   const breadRay=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.079);
+  // Free laps hide the arrow and omit the ink grid. In a duel the
+  // other car's coffee spray can round every crumb in the shared batch.
+  for(const [hz,light,mixed=false] of [[60,false],[60,true],[120,false],[120,true],[120,false,true]]) {
+    const driver={...low,x:1738,y:238,height:.11,chassisLift:0,drift:1,speed:260,
+      rearLeftSurface:'toast',rearRightSurface:'toast'};
+    const world=new Scene(), race={...launch,mode:'freeLaps',racers:[driver]};
+    const frame=raceEffects(world,race,light), crumbs=world.getObjectByName('Tire debris');
+    // Seed one coffee spray in the same batch without the two-player HUD.
+    if(mixed) {
+      const coffee={...low,x:1738,y:608,height:0,rearLeftSurface:'coffee',rearRightSurface:'coffee'};
+      frame({...race,racers:[coffee]}, {},1/hz,640,false,false,light);
+    }
+    const {position}=crumbs.geometry.attributes;
+    let checked=0;
+    for(let n=0;n<hz;n++) {
+      frame(race,{},1/hz,640,false,false,light);
+      const round=crumbs.geometry.drawRange.start>0;
+      for(let i=0;i<crumbs.count;i++) {
+        debrisPose(crumbs,i,pose);
+        centre.setFromMatrixPosition(pose);
+        if(centre.y>.18 || centre.z<-4)continue;
+        // The first six vertices form the chip, the next twelve the drop.
+        for(let k=round?6:0;k<(round?18:6);k++) {
+          point.fromBufferAttribute(position,k).applyMatrix4(pose);
+          breadRay.ray.origin.set(point.x,.139,point.z);
+          const [hit]=breadRay.intersectObjects(meshes,false);
+          if(!hit || hit.point.y<.12)continue;
+          if(round===mixed)checked++;
+          assert(point.y>hit.point.y,'crumb through butter at '+hz+' Hz, light='+light+', mixed='+mixed);
+        }
+      }
+    }
+    assert(checked>0,'missing crumbs over butter');
+  }
   for(const hz of [60,120]) for(const light of [false,true]) for(let side=0;side<4;side++) {
     const heading=1.07+side*Math.PI/2, d=(side%2 ? .40 : .48)+.32;
     const car={...low,x:(17.2+d*Math.cos(heading))*100,y:(2.48+d*Math.sin(heading))*100,
