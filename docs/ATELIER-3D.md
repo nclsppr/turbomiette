@@ -2788,6 +2788,22 @@ Le [test de contact](../web/scripts/test-contact.mjs) contrôle aussi les quatre
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les six circuits et les trois spéciales, le retour du focus après rotation et le verrouillage de la manche. En français et en anglais, il vérifie aussi que les polices de secours laissent les mots entiers à l’entrée du menu à deux colonnes et dans les légendes des coupes.
 
+## Repères du garage Web sur petit écran
+
+Avec une police de secours à 320 px de large, le sélecteur des spéciales pouvait pousser la loupe hors de l’affiche. La [grille du garage](../web/src/studio.css) réserve la place des boutons avant de dimensionner l’image. L’en-tête garde le changement de langue à portée. Si une rotation masque le raccourci de la mini-carte pendant la navigation au clavier ou à la manette, la loupe prend le relais. Après un choix de circuit en anglais, le passage au français rétablit aussi le titre et le nom accessible du raccourci.
+
+## Se repérer dans le plan agrandi sur le Web
+
+En passant d’une grande fenêtre au format téléphone, le zoom conservait un décalage en pixels et pouvait perdre le bolide. Le [zoom](../web/src/map-zoom.js) conserve maintenant la position relative du point choisi au toucher, de l’équipage visé au clavier ou de la zone explorée après déplacement. Si le titre laisse assez de place, une vue d’ensemble y montre la zone visible dans un cadre jaune. Elle réutilise l’affiche ou le plan courant et disparaît à la reprise de la visite.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie les changements de langue, les polices de secours, le focus pendant une rotation, le cadrage de l’équipage et les quatre bords du repère avant et après déplacement. Le plan garde ses portes, son tracé et le sens de la visite.
+
+## Éclats métalliques au pied du pont sur le Web
+
+Sur *Boucan au garage* en Tours libres, les roues qui viennent de quitter le pont peuvent rejeter des copeaux sur la pente. Le [contrôle de hauteur](../web/src/tire-contact.js) vérifie les pointes des éclats assez proches de l’une des deux sorties pour atteindre le bois. La physique et les lots de particules restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les six pointes au modèle décodé dans les deux qualités à 60, 120 et 240 Hz. Un relevé local à cinq distances de chaque sortie a compté 76 pénétrations avant correction et aucune après, sur 45 434 observations au-dessus du pont.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

@@ -95,11 +95,7 @@ export function sparkFloor(track,racer) {
     if(nearBedroomJoint(racer))return bedroomRampHeight;
     if(Math.abs(x-14.1)<=6.85 && Math.abs(north-9)<=5.65)return rugTop;
   }
-  if(track==='garage-workshop') {
-    const dx=x-6.36, dy=north-14.12;
-    if(Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2 &&
-       Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=.85)return bridgeHeight;
-  }
+  if(track==='garage-workshop' && nearBridgeFoot(x,north,.85,0))return bridgeHeight;
   return outdoorFoot(track,x,north,.85);
 }
 
@@ -204,11 +200,28 @@ export function rootHeight(x,north) {
 // Include the chalk dashes above the physical surface for loose chips.
 const bridgeLength=Math.hypot(.37,.55), bridgeChalk=.020;
 const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
-export function bridgeHeight(x,north) {
+function nearBridgeFoot(x,north,reach,margin) {
+  const dx=x-6.36, dy=north-14.12;
+  return Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2+margin &&
+    Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=reach;
+}
+
+function bridgeDeck(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
   const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
-  return along<2.56 ? Math.min(.32,(2.56-along)/6.5)+bridgeChalk : 0;
+  return along<2.56 ? Math.min(.32,(2.56-along)/6.5) : 0;
+}
+
+export function bridgeHeight(x,north) {
+  const y=bridgeDeck(x,north);
+  return y>0 ? y+bridgeChalk : 0;
+}
+
+// A metal shaving travels less than .16 and its longest axis is <.058.
+// The first chalk dash starts beyond its reach. Use the bare slope.
+export function shavingFloor(x,north) {
+  return nearBridgeFoot(x,north,.22,.22) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.

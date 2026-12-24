@@ -1098,6 +1098,28 @@ for (const [track,probes,inks,stage] of [
     }
     return gap;
   }
+  // In free laps, the metal shaving has no route paint to lift it.
+  // Start each rear emitter just .005 past the lip of the cable bridge.
+  if (garage) {
+    for (const [index,[x,north]] of exits.entries()) for (const light of [false,true]) for (const hz of [60,120,240]) {
+      const {heading}=launches[index];
+      const driver={...p,x:x*100+18.5*Math.cos(heading),y:north*100+18.5*Math.sin(heading),heading,
+        speed:320,drift:1,jumpHeight:0,height:0,chassisLift:0,pitch:0,bank:0,chassisBank:0,
+        rearLeftSurface:'table',rearRightSurface:'table',boosting:false};
+      const race={...state,track,mode:'freeLaps',racers:[driver]}, world=new Scene();
+      const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+      frame(race,{},1/hz,640,false,false,light);
+      let closest=Infinity;
+      for(let i=0;i<trail.count;i++) {
+        const hex=tint.fromBufferAttribute(trail.geometry.attributes.color,i).getHex();
+        assert(hex===0xa1b6cb || hex===0xffcf79,'metal from the workshop floor');
+        debrisPose(trail,i,model);
+        closest=Math.min(closest,tipGap(floor,-Infinity,top));
+      }
+      const limit=index===0 && hz===240 ? .002 : .04;
+      assert(closest>0 && closest<limit,'shaving at bridge exit '+index+' at '+hz+' Hz, gap '+closest);
+    }
+  }
   // The root probes also pick up the forest floor. Sample that flat
   // mesh just west of the foot and test the two supports separately.
   ray.ray.origin.set(14.4,.05,-17.44);

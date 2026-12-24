@@ -4,6 +4,7 @@ import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
+import {mapZoom} from './map-zoom.js';
 import {projectRoute} from './route-preview.js';
 import {mapSurfaces} from './route-surfaces.js';
 import {driverFinish, duelGap, finishWatch, makeRaceClock, raceFinish, sprintTimes, timeText} from './race-finish.js';
@@ -139,29 +140,21 @@ byId('hearts').addEventListener('click', event => {
 byId('enlarge-circuit').addEventListener('click', event => openCircuit(event.currentTarget));
 const quickMap=byId('quick-map');
 quickMap.addEventListener('click',()=>openCircuit(quickMap,courses.findIndex(c=>c.trackID===trackID)));
+// A short screen folds the shortcut into the poster. Some browsers
+// blur the button before dispatching the first resize event.
+quickMap.addEventListener('blur',event=>{
+  if (event.relatedTarget || quickMap.hidden || garage.hidden || panel.open || quickMap.getClientRects().length) return;
+  const pad=quickMap.classList.contains('pad-focus');
+  requestAnimationFrame(()=>{
+    if (panel.open || garage.hidden || document.activeElement!==document.body) return;
+    const poster=byId('enlarge-circuit');
+    poster.focus();
+    if (pad) markPadFocus(poster);
+  });
+});
 function openCircuit(trigger, stop) {
   const map = new Image();
-  const zoom = makeButton('', event => {
-    const bounds = map.getBoundingClientRect();
-    const body = byId('panel-body');
-    const enlarged = zoom.getAttribute('aria-pressed') !== 'true';
-    // Without a pointer, magnify the current pair of cars (or the solo
-    // driver). Read the transformed canvas only on activation.
-    const car = enlarged && !event.detail && zoom.querySelector('.map-car')?.getBoundingClientRect();
-    const x = event.detail ? (event.clientX - bounds.left) / bounds.width :
-      car ? (car.left + car.width/2 - bounds.left) / bounds.width : .5;
-    const y = event.detail ? (event.clientY - bounds.top) / bounds.height :
-      car ? (car.top + car.height/2 - bounds.top) / bounds.height : .5;
-    // Touch and assistive activation can leave focus on Close. Keep
-    // keyboard and controller panning on the map, at the point tapped.
-    if (enlarged) zoom.focus({preventScroll:true});
-    zoom.setAttribute('aria-pressed', String(enlarged));
-    body.scrollLeft = x * map.clientWidth - body.clientWidth / 2;
-    body.scrollTop = y * map.clientHeight - body.clientHeight / 2;
-  }, 'map-zoom');
-  zoom.setAttribute('aria-pressed','false');
-  zoom.setAttribute('aria-label', 'Agrandir le circuit');
-  zoom.append(map);
+  const {zoom,resetZoom}=mapZoom(panel,map);
   // Browsing never writes the garage selection, even on a locked cup itinerary.
   const route = courses;
   let index = stop ?? route.findIndex(course => course.trackID === trackID);
@@ -193,11 +186,12 @@ function openCircuit(trigger, stop) {
   tour.type='button';
   tour.className='map-tour';
   tour.hidden=true;
+  tour.addEventListener('click',resetZoom);
   let follow;
   function drawMap() {
     const course=route[index];
     const source=picks[index].querySelector('img').src;
-    zoom.setAttribute('aria-pressed','false');
+    resetZoom();
     let forced=false;
     function describe() {
       const plan=showPlan || forced;
@@ -403,7 +397,7 @@ function chooseTrack(id) {
     const [x,y]=plan.pins[3];
     quickMap.querySelector('path').setAttribute('d',plan.path);
     quickMap.querySelector('g').setAttribute('transform','translate('+x+' '+y+')');
-    quickMap.title=tr('Mini-carte')+' · '+tr(course.name);
+    quickMap.title='Mini-carte · '+course.name;
     quickMap.setAttribute('aria-label',quickMap.title);
   }
   for (const b of byId('tracks').children) {

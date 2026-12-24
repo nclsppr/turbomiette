@@ -255,7 +255,6 @@ export function mapTour(panel,zoom,button,toy,calm) {
   }
   button.onclick=()=>{
     if (frame!=null) return pause();
-    zoom.setAttribute('aria-pressed','false');
     if (index===legs.length) reset();
     if (manual()) {
       if (index===legs.length-1) reset();

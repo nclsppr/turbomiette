@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, outdoorFoot, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, outdoorFoot, clearParticleTips, onBed, onToast, bridgeHeight, shavingFloor, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -598,6 +598,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
             const reach=surface===surfaces.sand ? .22 : .40;
             g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,reach);
           }
+          // A dry wheel just off the bridge can throw metal back onto
+          // the slope. Sample only the tips of those nearby shavings.
+          if(bridge && !support)g.tipFloor=shavingFloor(g.x,-g.z);
           // Allow for the longest fibre's travel and flutter at the rim.
           g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
             Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;
