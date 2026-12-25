@@ -96,19 +96,20 @@ export function sparkFloor(track,racer) {
     if(nearBedroomJoint(racer))return bedroomRampHeight;
     if(Math.abs(x-14.1)<=6.85 && Math.abs(north-9)<=5.65)return rugTop;
   }
-  if(track==='garage-workshop' && nearBridgeFoot(x,north,.85,0))return bridgeHeight;
+  if(track==='garage-workshop' && nearBridgeFoot(x,north,.85))return bridgeHeight;
   // Only the side transition of the plank blends the chassis height.
   // Its frozen bank can send sparks into sand even far from either foot.
   if(track==='sandbox-square' && racer.chassisLift)return plankHeight;
   return outdoorFoot(track,x,north,.85);
 }
 
-// A loose grain can approach the corner from outside the deck width.
+// A spark or grain can approach a corner from any heading. Include its
+// reach across the deck as well as along it, also on the rotated bridge.
 // Only the actual tips over the finite slope need to clear the wood.
-export function outdoorFoot(track,x,north,reach,margin=0) {
-  if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44+margin &&
+export function outdoorFoot(track,x,north,reach) {
+  if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44+reach &&
      Math.abs(Math.abs(x-12.4)-3.36)<=reach)return plankHeight;
-  if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52+margin &&
+  if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52+reach &&
      Math.abs(Math.abs(x-16.4)-1.76)<=reach)return rootHeight;
   return null;
 }
@@ -204,9 +205,9 @@ export function rootHeight(x,north) {
 // Include the chalk dashes above the physical surface for loose chips.
 const bridgeLength=Math.hypot(.37,.55), bridgeChalk=.020;
 const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
-function nearBridgeFoot(x,north,reach,margin) {
+function nearBridgeFoot(x,north,reach) {
   const dx=x-6.36, dy=north-14.12;
-  return Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2+margin &&
+  return Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2+reach &&
     Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=reach;
 }
 
@@ -225,7 +226,7 @@ export function bridgeHeight(x,north) {
 // A metal shaving travels less than .16 and its longest axis is <.058.
 // The first chalk dash starts beyond its reach. Use the bare slope.
 export function shavingFloor(x,north) {
-  return nearBridgeFoot(x,north,.22,.22) ? bridgeDeck : null;
+  return nearBridgeFoot(x,north,.22) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
