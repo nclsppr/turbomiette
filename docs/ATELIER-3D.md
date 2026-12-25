@@ -2872,6 +2872,22 @@ Dès le premier résultat, **Grand Prix** affiche les étoiles gagnées sur 18 e
 
 Le [contrôle du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie les libellés en français et en anglais, le profil invité, la restauration de J2 et une mise à jour depuis un autre onglet. Les compteurs restent indépendants de la reprise d’une grille et suivent le profil sans déplacer le focus.
 
+## Effets de turbo au bord des rampes de Dodo Rodéo sur le Web
+
+Au pied des deux rampes arc-en-ciel, un bolide sur le parquet peut frôler le bord surélevé. Le [calcul de contact](../web/src/tire-contact.js) tient compte de la hauteur du flanc lorsque les jets ou les étincelles atteignent la pente par le côté. Sous le tablier, les effets restent sur le parquet. Les [essais](../web/scripts/test-contact.mjs) vérifient les deux orientations à 60, 120 et 144 Hz simulés dans les deux qualités. Les quantités de particules et la physique restent inchangées.
+
+## Résultats des chapitres et kits entre onglets sur le Web
+
+Dans **Profils et options**, les six chapitres reprennent les affiches et les étoiles du garage. Un portrait indique le rival battu. À grande taille de texte, le nom dispose de toute la largeur sur petit écran. Lorsqu’un autre onglet enregistre une course, les [résultats du profil](../web/src/grand-prix.js) et les choix de [carrosserie](../web/src/studio.js) suivent la nouvelle sauvegarde. Les grilles de reprise gardent leur contrôle d’identité au lancement.
+
+Les [essais Grand Prix](../web/scripts/qualify-grand-prix.mjs) passent de la sauvegarde de secours de J2 à un palmarès complet, puis reviennent au profil initial. Ils vérifient le focus, les succès ouverts, les autocollants, la lecture à 320 pixels et 200 %, le verrouillage du kit Raid et la conservation d’une teinte en cours d’essai.
+
+## Déplacer la carte agrandie sur le Web
+
+Sur le plan et l’affiche, un [glissement à la souris](../web/src/map-zoom.js) déplace la vue agrandie. Un clic simple revient à la vue entière. Pendant une visite, le point bleu clair repère le bolide arrêté et le cadre jaune suit la zone visible. Le défilement tactile reste natif.
+
+Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) vérifient le glissement, son annulation, le clic suivant et la position du bolide dans la miniature après un changement de taille ou de cadrage.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
