@@ -314,6 +314,32 @@ try {
   await close();
   console.log('Showroom: illustration first, '+ids.length+' cars in both framings, stable pose, shoulders, keyboard and touch passed');
 
+  // Try paint on the actual car. Hover and pad navigation are reversible
+  // even when the turntable is already open and the stock chip has focus.
+  await page.click('#workshop');
+  await page.locator('.paint-actions button').first().click();
+  const model=page.locator('.paint-shop .crew-model[data-angle="0"]');
+  const chips=page.locator('.paint-chip');
+  await model.waitFor();
+  const fetched=models.length;
+  const stock=await sample('stock',model);
+  await chips.nth(2).hover();
+  assert.equal(await page.textContent('.paint-name strong'),'Menthe');
+  assert.ok(changed(stock,await sample('mint',model))>15,'Hover must recolour the 3D car');
+  await page.mouse.move(0,0);
+  assert.ok(changed(stock,await sample(null,model))<15,'Restore the exact stock finish and pose');
+  const tryPaint=await garagePad(page);
+  await tryPaint(15);
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise');
+  assert.equal(await chips.first().getAttribute('aria-pressed'),'true');
+  assert.ok(changed(stock,await sample('raspberry',model))>15,'Pad preview');
+  assert.equal(models.length,fetched,'Trying colours must not fetch more models');
+  await page.keyboard.press('Escape');
+  await model.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-paint-0')),null);
+  assert.equal(await page.getAttribute('#crew-1','data-paint'),null);
+  await page.evaluate(()=>delete navigator.getGamepads);
+
   if(all) {
     const primary=await page.locator('#drivers [aria-pressed=true]').getAttribute('data-id');
     const primaryScores=await page.locator('.stat b').allTextContents();

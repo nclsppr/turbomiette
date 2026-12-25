@@ -2804,6 +2804,18 @@ Sur *Boucan au garage* en Tours libres, les roues qui viennent de quitter le pon
 
 Le [test de contact](../web/scripts/test-contact.mjs) compare les six pointes au modèle décodé dans les deux qualités à 60, 120 et 240 Hz. Un relevé local à cinq distances de chaque sortie a compté 76 pénétrations avant correction et aucune après, sur 45 434 observations au-dessus du pont.
 
+## Empreintes au pied des pentes sur le Web
+
+Sur *Pelle Position* et *Miettes en sous-bois*, le bois commence sous le niveau des traces. Le [dessin des pneus](../web/src/tire-prints.js) s’arrête maintenant au bord de la planche et de la racine, y compris dans les spéciales qui les empruntent. Les deux triangles de chaque empreinte servent aussi au découpage. La cadence des traces, les appels de rendu et la physique restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) sonde les deux extrémités des modèles décodés et vérifie les quatre coins de la marque de face et de biais. Sur 128 simulations locales à 10, 30, 60 et 120 Hz, le relevé géométrique passe de 1 147 observations au-dessus du bois à zéro. Une même empreinte peut être observée sur plusieurs images.
+
+## Essayer une peinture dans le garage Web
+
+Dans **Atelier → Peinture**, les cinq miniatures reprennent le bolide, sa carrosserie et le repère de joueur. Le survol ou les flèches du clavier et de la manette permettent d’essayer une teinte. La coche indique la peinture enregistrée. Un clic, un toucher ou une validation l’applique au profil concerné. Quitter sans valider conserve le choix précédent.
+
+Le [test du garage 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant, pendant et après l’essai sur le même modèle. Les cinq dessins fixes de 96 × 72 pixels réutilisent les miniatures du ralenti. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie le repli 2D, les deux profils, la rotation de l’écran et les couleurs forcées. Il contrôle aussi que la vue d’ensemble du plan de *Mon beau dérapage* laisse les commandes accessibles en paysage à 200 %.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

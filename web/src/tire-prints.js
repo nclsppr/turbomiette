@@ -67,23 +67,34 @@ function place(a,k,x,z,c,s) {
   return true;
 }
 
-// StudioIce blends over the snow without writing depth. Clip the tread
-// itself to the tangent of the same rounded boundary as the wheel probes.
-// The two triangles stay entirely outside, even on a glancing approach.
-function stamp(a,index,x,z,c,s,ice) {
+// At the foot of the plank and root the bevel starts below the tread
+// plane. The ice blends without writing depth. Trim the same two triangles
+// against the exposed edge without changing the sampling distance.
+function stamp(a,index,x,z,c,s,patch) {
   const k=index*8;
-  if(!ice)return place(a,k,x,z,c,s);
-  const {center,size}=ice;
+  if(!patch)return place(a,k,x,z,c,s);
+  const {center,size,kind}=patch;
   const dx=x-center.x/100, dz=z+center.y/100;
-  const rx=size.x*.46/100, rz=size.y*.46/100;
-  if(Math.abs(dx)>rx+.1 || Math.abs(dz)>rz+.1)return place(a,k,x,z,c,s);
-  const u=dx/rx, v=dz/rz, d=u**6+v**6;
-  if(d<1)return false; // A long step can cut through a rounded corner.
+  const ice=kind==='ice', radius=ice ? .46 : .5;
+  const rx=size.x*radius/100, rz=size.y*radius/100;
+  const gx=Math.abs(dx)-rx, gz=Math.abs(dz)-rz;
+  if(gx>.1 || gz>.1)return place(a,k,x,z,c,s);
+  let nx,nz,margin;
+  if(ice) {
+    const u=dx/rx, v=dz/rz, d=u**6+v**6;
+    if(d<1)return false; // A long step can cut through a rounded corner.
+    // Gradient of the sixth power, scaled to omit the common factor 6.
+    // The tangent touches the radial point (u,v)/d^(1/6).
+    nx=u**5/rx; nz=v**5/rz; margin=d-d**(5/6);
+  } else {
+    // Use a separating face of the rectangular wooden deck.
+    margin=Math.max(gx,gz);
+    if(margin<0)return false;
+    nx=gx>=gz ? Math.sign(dx) : 0;
+    nz=gx>=gz ? 0 : Math.sign(dz);
+  }
   place(a,k,x,z,c,s);
-  // Gradient of the sixth power, scaled to omit the common factor 6.
-  // The tangent touches the radial point (u,v)/d^(1/6). Allow a
-  // few millionths for the final Float32 coordinates at x = 23.
-  const nx=u**5/rx, nz=v**5/rz, margin=d-d**(5/6)-.000005;
+  margin-=.000005; // Allow for final Float32 coordinates.
   const along=nx*(a[k+2]-a[k])+nz*(a[k+3]-a[k+1]);
   const across=nx*(a[k+4]-a[k])+nz*(a[k+5]-a[k+1]);
   // Slide along the more perpendicular pair of edges to keep the winding.
@@ -99,7 +110,7 @@ function stamp(a,index,x,z,c,s,ice) {
   return true;
 }
 
-function roll(wheel,x,z,heading,c,s,dt,ice) {
+function roll(wheel,x,z,heading,c,s,dt,patch) {
   let added=0;
   const dx=x-wheel.x, dz=z-wheel.z;
   const length=wheel.remaining && (dx || dz) ? Math.hypot(dx,dz) : 0;
@@ -116,7 +127,7 @@ function roll(wheel,x,z,heading,c,s,dt,ice) {
           const a=wheel.heading+angle*t;
           c=Math.cos(a); s=Math.sin(a);
         }
-        if(!stamp(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,c,s,ice))continue;
+        if(!stamp(wheel.samples,i,wheel.x+dx*t,wheel.z+dz*t,c,s,patch))continue;
         wheel.age[i]=(1-t)*dt;
         wheel.fade[i]=1;
         added++;
@@ -146,11 +157,12 @@ function printLift(samples,slot,patches) {
   return 255;
 }
 
-export function makeTirePrints(scene,state,patches=[]) {
+export function makeTirePrints(scene,state,patches) {
   const terrain=ground[state.track];
   if(!terrain)return null;
   const [surface,life,deep,rim]=terrain;
-  const ice=surface==='snow' && patches.find(p=>p.kind==='ice');
+  patches??=[];
+  const patch=patches.find(p=>p.kind==='ice' || p.kind==='wood');
   const patterns=[pattern(state.racers[0])];
   if(state.duel && pattern(state.racers[1])!==patterns[0])patterns.push(pattern(state.racers[1]));
   const split=patterns.length===2;
@@ -229,7 +241,7 @@ export function makeTirePrints(scene,state,patches=[]) {
           c=Math.cos(heading); s=Math.sin(heading);
         }
         const side=right ? .148 : -.148;
-        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,heading,c,s,dt,ice);
+        added=roll(wheel,p.x/100-.155*c+side*s,-p.y/100+.155*s+side*c,heading,c,s,dt,patch);
       }
       // If earlier wheels retired as many prints as this wheel added,
       // the older marks are still in their exact slots in the upload buffer.

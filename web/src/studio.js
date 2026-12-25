@@ -729,41 +729,76 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   shop.append(stage,choices);
   panel.replaceChildren(heading,shop);
   panel.scrollTop=0;
-  let turn, fallback, color=profile[driver.id] ?? 0;
+  const badge=element('span','Aperçu','paint-preview');
+  badge.hidden=true;
+  stage.append(badge);
+  let turn, fallback, color, saved=profile[driver.id] ?? 0;
+  // Preview on the same turntable, even while the model is loading.
+  // Only activation changes the tick, the garage and the saved profile.
+  function preview(next) {
+    badge.hidden=next===saved;
+    if (next===color) return;
+    color=next;
+    selected.textContent=colors.find(c=>c.color===color).name;
+    if (fallback) enamelCar(fallback,driver,kit,color,seat);
+    turn?.(0);
+  }
   function showChoice() {
     for (const choice of tray.children) {
-      const checked=Number(choice.value)===color;
+      const checked=Number(choice.value)===saved;
       choice.setAttribute('aria-pressed',String(checked));
       choice.tabIndex=checked ? 0 : -1;
-      if (checked) selected.textContent=colors.find(c=>c.color===color).name;
     }
+    preview(saved);
   }
   for(const item of colors) {
     const swatch=button('',()=>{
-      color=item.color;
-      if (color) profile[driver.id]=color;
+      saved=item.color;
+      if (saved) profile[driver.id]=saved;
       else delete profile[driver.id];
       try { localStorage.setItem('turbo-ui-paint-'+index,JSON.stringify(profile)); } catch {}
       showChoice();
       changed();
-      if (fallback) enamelCar(fallback,driver,kit,color,seat);
-      turn?.(0);
     },'paint-chip');
     swatch.value=item.color;
     swatch.setAttribute('aria-label',item.name);
     swatch.title=item.name;
     swatch.style.setProperty('--swatch',chip(item.color || driver.factoryPaint));
+    const miniature=paintCanvas(3);
+    if (enamelCar(miniature,driver,kit,item.color,seat)) swatch.append(miniature);
+    // WebKit can dispatch a zero-distance move when the dialog opens
+    // or scrolls under a stationary mouse.
+    swatch.onpointermove=event=>{
+      if (event.pointerType==='mouse' && (event.movementX || event.movementY) && item.color!==color) {
+        preview(item.color);
+      }
+    };
     tray.append(swatch);
   }
   showChoice();
   const current=tray.querySelector('[aria-pressed=true]');
   current.focus({preventScroll:true});
-  current.scrollIntoView({block:'nearest',inline:'nearest'});
-  // The gamepad confirms the current tab stop. A focused colour need not
-  // be the one already on the car.
+  // Rotation can move the focused chip below a short dialog. The
+  // palette survives a failed model request, so observe until close.
+  const reveal=()=>tray.querySelector(':focus')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  reveal();
+  const resize=new ResizeObserver(reveal);
+  resize.observe(panel);
+  panel.addEventListener('close',()=>resize.disconnect(),{once:true});
+  // The gamepad confirms the current tab stop. Leaving the palette
+  // cancels an unconfirmed colour without firing a garage update.
   tray.addEventListener('focusin',event=>{
     for (const choice of tray.children) choice.tabIndex=choice===event.target ? 0 : -1;
+    preview(Number(event.target.value));
   });
+  tray.addEventListener('focusout',event=>{
+    if (!tray.contains(event.relatedTarget)) preview(saved);
+  });
+  tray.onpointerleave=event=>{
+    if (event.pointerType!=='mouse') return;
+    const focused=tray.querySelector(':focus');
+    preview(focused ? Number(focused.value) : saved);
+  };
   tray.onkeydown=event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target=toolbarTarget(event.target,event.key);
