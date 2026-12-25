@@ -202,11 +202,21 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     return 'Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
       ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
   }
-  function resumableEvents() {
+  function completedStages(player) {
+    return catalog.season.stages.filter(stage=>player.stages.includes(stage.id)).length;
+  }
+  function menuEvents() {
     const events={};
     if (isDemo || owner===2) return events;
     book.refresh();
-    for (const {raw} of Object.values(book.player(owner).series)) {
+    const player=book.player(owner);
+    const stars=player.medals.length, stages=completedStages(player);
+    if (stars) events.grandPrix={score:stars,total:chapters.reduce((n,c)=>n+c.objectives.length,0)};
+    if (stages) events.special={score:stages,total:catalog.season.stages.length};
+    // A set of single finishes is neither a completed cup nor a saved grid.
+    if (player.champions.includes(catalog.season.id)) events.season={award:'Champion de saison'};
+    else if (player.seasons.includes(catalog.season.id)) events.season={award:'Saison terminée'};
+    for (const {raw} of Object.values(player.series)) {
       // The book checks the shape. Ask Swift to check points, drivers and
       // itinerary before advertising a resume, preserving the original seed.
       const grid=decodeGrid(raw);
@@ -263,7 +273,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
         '   ·   '+p.cups+(p.cups===1?' coupe':' coupes')));
     const next=titles.find(([n])=>n>p.medals.length);
     if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
-    score.append(text('Coupe des flocons · '+p.stages.length+' / '+catalog.season.stages.length));
+    score.append(text('Coupe des flocons · '+completedStages(p)+' / '+catalog.season.stages.length));
     drawer.append(score,honours(p),settings);
     if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
       drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));
@@ -395,7 +405,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     if (clip) content.push(clip);
     garage(current);
   }
-  return {garage,resumableEvents,starting,onState,pauseGoals,results,friendGhost:challenges.match,
+  return {garage,menuEvents,starting,onState,pauseGoals,results,friendGhost:challenges.match,
     get bodyKit(){return kits.chosen(owner,book.player(owner));},
     get paints(){return kits.paints(owner);},
     get guest() { return owner===2; }};

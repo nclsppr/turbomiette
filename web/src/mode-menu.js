@@ -98,7 +98,7 @@ function readChoice(button,down) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog, lastMode, resumableEvents;
+  let catalog, lastMode, menuEvents;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
@@ -167,18 +167,42 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     row.append(strip);
   }
 
+  function showScore(row,event) {
+    const meta=row.querySelector('.event-meta');
+    meta.querySelector('.event-score')?.remove();
+    if (!event) {
+      row.removeAttribute('aria-description');
+      return;
+    }
+    const {score,total}=event;
+    const stars=row.dataset.mode==='grandPrix';
+    const count=score+'/'+total;
+    const badge=text('span',count);
+    badge.className='event-score';
+    badge.setAttribute('aria-hidden','true');
+    badge.prepend(text('b',stars?'★':'✓'));
+    meta.append(badge);
+    row.setAttribute('aria-description',stars
+      ? score+(score===1?' étoile':' étoiles')+' sur '+total
+      : 'Terminé · '+score+' sur '+total);
+  }
+
   function decorate(list) {
     if (!catalog) return;
-    const saved=resumableEvents();
+    const saved=menuEvents();
     for (const row of list.children) {
       const id=row.dataset.mode;
       const event=saved[id];
       const label=id==='cups' && (saved.houseCup || saved.promenadeCup)
         ? 'Reprendre une épreuve' : event?.label;
-      row.querySelector('.event-resume')?.remove();
-      if (label) {
-        const badge=text('small',label);
-        badge.className='event-resume';
+      if (id==='grandPrix' || id==='special') {
+        showScore(row,event);
+        continue;
+      }
+      row.querySelector('.event-resume, .event-award')?.remove();
+      if (label || event?.award) {
+        const badge=text('small',label || event.award);
+        badge.className=label ? 'event-resume' : 'event-award';
         row.querySelector('span').append(badge);
       }
       if (!isCup(id)) continue;
@@ -217,11 +241,14 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const copy = document.createElement('span');
       copy.append(text('strong',name),text('span',description));
       const pair = id==='cups' ? Object.keys(cups).some(supportsDuel) : supportsDuel(id);
-      const seats = text('small',id==='sprint' ? '2 joueurs' : pair ? '1 ou 2 joueurs' : 'Solo');
+      const seats = text('span',id==='sprint' ? '2 joueurs' : pair ? '1 ou 2 joueurs' : 'Solo');
       seats.className = 'event-seats';
       seats.prepend(emblem('helmet'));
       if (pair) seats.prepend(emblem('helmet'));
-      copy.append(seats);
+      const meta=document.createElement('small');
+      meta.className='event-meta';
+      meta.append(seats);
+      copy.append(meta);
       row.append(emblem(id),copy);
       // Quick Duel spans both columns. Remember which one led to it.
       if (id!=='sprint') row.onfocus = () => { lastMode = id; };
@@ -270,7 +297,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     refresh,
     ready(data,readEvents) {
       catalog = data;
-      resumableEvents = readEvents;
+      menuEvents = readEvents;
       refresh();
     },
     back:()=>open('modes',true),

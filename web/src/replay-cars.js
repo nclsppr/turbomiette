@@ -57,9 +57,8 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box(ink,axle-w/2,side*6-h/2,w,h,.8);
       box('#495577',axle-w/2+.7,side*6-h/2+.4,w-1.4,.7);
     }
-    const nose=id==='rita'?2:3;
     const light=id==='gigi'?7:id==='bob'?8:9;
-    dot(cream,light,side*nose,1);
+    if (id!=='gigi' && id!=='rita') dot(cream,light,side*3,1);
     dot('#ff544c',-light,side*3,.95);
   }
 
@@ -89,8 +88,15 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
     case 'rita':
       box(ink,-8,-4.5,8.5,9,[4,1,1,4]);
       box(glass,-1.8,-3.6,1.4,7.2);
-      box('#263558',2,-2.2,5,4.4,.8);
+      box('#263558',2,-2.2,4.5,4.4,.8);
       box('#d7e9f4',2,-1.8,3.5,3.6,.6);
+      // The outer pair sits further back on Rita’s tapered nose.
+      for (const side of [-1,1]) {
+        dot(ink,7.9,side*1.15,1.18);
+        dot('#fff6ba',7.9,side*1.15,.82);
+        dot(ink,6.5,side*3.3,1.18);
+        dot('#fff5b9',6.5,side*3.3,.82);
+      }
       break;
     case 'bob':
       box(ink,-8,-5,14,10,5);
@@ -108,6 +114,9 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box(ink,-6,-3.6,9,7.2,1.8);
       for (const x of [-5,1]) box('#f4f7fa',x,-4,1.3,8,.5);
       box('#ff9b2a',-3.3,-1.8,3.6,3.6,1.8);
+      // Gigi’s four lenses share a straight bar above the bonnet.
+      box(ink,4.3,-4.3,2.4,8.6,.9);
+      for (const y of [-3,-1,1,3]) dot('#f2ffcf',5.5,y,.78);
       break;
     case 'prune':
       box(ink,-7,-4.6,11,9.2,[1,4,4,1]);

@@ -1095,6 +1095,14 @@ for (const [track,probes,inks,stage] of [
     const heading=(garage ? Math.atan2(.55,-.37) : 0)+(index===0 ? Math.PI : 0);
     return {x:x*100+13*Math.cos(heading),y:north*100+13*Math.sin(heading),heading,height:0,pitch:0};
   });
+  // The car is level alongside the wood. Aim the left nozzle back
+  // across a corner, then across the long side far from either foot.
+  const lateral=garage ? [2.3,1.6].map(along=>{
+    const heading=Math.atan2(.55,-.37), u=Math.cos(heading), v=Math.sin(heading);
+    return {x:100*(6.36+along*u+1.24*v),y:100*(14.12+along*v-1.24*u),heading};
+  }) : fabric ? [1790,1710].map(x=>({x,y:1588,heading:0})) :
+    stage==='seau-express' ? [{x:1240,y:1407,heading:-Math.PI/2}] : [];
+  for(const pose of lateral)launches.push({...pose,height:0,pitch:0});
   const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
   const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
   function tipGap(meshes,base,ceiling=1) {
@@ -1313,6 +1321,7 @@ for (const [track,probes,inks,stage] of [
     // away. The launch plane must stay with the original pose.
     for(const [index,pose] of launches.entries()) for(const light of [false,true]) for(const hz of [60,120,144]) {
       const world=new Scene();
+      const sideExit=index>=launches.length-lateral.length;
       const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[index]??rug??floor;
       // Isolate a single power pulse without rolling grains.
       const driver={...p,...pose,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0};
@@ -1333,7 +1342,7 @@ for (const [track,probes,inks,stage] of [
         assert.equal(jets.count,n<.22*hz ? 2 : 0);
         assert(sparks.visible && sparks.count===8);
         // Only the tail of a burst can reach the shallower slopes.
-        if(!ramps.length && !jam && n>1 && n<.26*hz)continue;
+        if(!ramps.length && !jam && !sideExit && n>1 && n<.26*hz)continue;
         // Sample takeoff and landing over the two large woven meshes.
         if(strips===rug && n>1 && n<.29*hz)continue;
         nozzle.set(-.32-.67*n/hz,.09,-.08).applyMatrix4(launch);
@@ -1355,6 +1364,7 @@ for (const [track,probes,inks,stage] of [
           }
         }
       }
+      if(sideExit)assert(closeJets && closeSparks,track+' missing close jet or spark along the side');
       if(ramps[index])assert(closeJets>0,'the turbo jets skim the rainbow ramp');
       if(jam && pose.x<800)assert(closeJets>0,'turbo over the jam');
       if(jam || ramps.length || hz===144)assert(closeSparks>0,track+' sparks skim the surface');

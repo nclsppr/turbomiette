@@ -1447,7 +1447,7 @@ async function initialize() {
     drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
-    picker.ready(catalog,campaign.resumableEvents);
+    picker.ready(catalog,campaign.menuEvents);
   } catch(e) {
     // Like the entry in index.html, retry only on the original navigation.
     // A failed preload alone is harmless if import() still resolves.

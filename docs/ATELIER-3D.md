@@ -2854,6 +2854,24 @@ Quand le bolide longeait le pied d’une pente par le côté, la gerbe pouvait t
 
 Le [test de contact](../web/scripts/test-contact.mjs) place le bolide à plat aux quatre coins du pont du garage, près de la racine en forêt et au bord de la planche du square. Il mesure les six pointes des huit étincelles sur les modèles décodés, à 60 et 120 Hz, avec et sans marquages, y compris ceux du Grand détour et de Seau express. Ces positions sont imposées pour reproduire les sorties latérales.
 
+## Casques et optiques des bolides Web
+
+En l’absence des équipages Studio, la peinture de la carrosserie changeait aussi onze pièces de Rita, Gigi, Lola et Malia. Les [modèles de secours](../web/src/studio-models.js) conservent les couleurs des casques et des tenues. Le [test des huit bolides](../web/scripts/test-showroom.mjs) vérifie aussi que le toit de Baron et la carrosserie de Papi restent personnalisables.
+
+Sur les [miniatures](../web/src/replay-cars.js) du plan, du podium, du ralenti et de l’atelier, les quatre phares de Gigi forment une rampe droite. Les deux optiques extérieures de Rita sont en retrait. Le [contrôle du menu](../web/scripts/qualify-mode-menu.mjs) distingue ces phares des quatre projecteurs supplémentaires du Raid pour les trois carrosseries, même quand les illustrations manquent.
+
+## Jets de turbo et étincelles le long du bois sur le Web
+
+Quand le bolide roule à plat juste à côté du pont du garage, de la planche du square ou de la racine en forêt, les jets et les étincelles peuvent atteindre le flanc du bois. Le [calcul du support](../web/src/tire-contact.js) tient compte de la portée de chaque effet au départ. Seules les pointes qui atteignent la surface du bois imposent de relever la particule. Les copeaux et les grains suivent toujours leurs propres points de contact.
+
+Le [test de contact](../web/scripts/test-contact.mjs) ajoute cinq positions imposées le long des flancs et aux coins des trois obstacles. Il examine les pointes des jets et des étincelles sur les modèles décodés à 60, 120 et 144 Hz dans les deux qualités de rendu. Ces fréquences sont des pas de simulation. Les lots de dessin et la physique restent identiques.
+
+## Progression du profil dans le choix des modes Web
+
+Dès le premier résultat, **Grand Prix** affiche les étoiles gagnées sur 18 et **Épreuve spéciale** le nombre de tracés terminés sur trois. Le [menu](../web/src/mode-menu.js) compte chaque tracé actuel une seule fois. Les trois coupes apparaissent après le choix de **Coupes**. Sur la Coupe des flocons, « Saison terminée » et « Champion de saison » indiquent le résultat de la série. Finir les trois spéciales séparément ne décerne aucun de ces titres.
+
+Le [contrôle du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifie les libellés en français et en anglais, le profil invité, la restauration de J2 et une mise à jour depuis un autre onglet. Les compteurs restent indépendants de la reprise d’une grille et suivent le profil sans déplacer le focus.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

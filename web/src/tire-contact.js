@@ -78,15 +78,16 @@ function nearBedroomJoint(racer) {
   return Math.abs(depth)<=.85 && racer.height+.01>=depth/2.6;
 }
 
-// Pick the support once at launch, including up to .85 of flight.
+// The shrinking jet reaches at most .50 along the chassis, with a
+// .08 offset and .09 lift. Allow for the tilt of the launch frame.
 export function jetFloor(track,racer) {
   if(track==='unicorn-bedroom' && nearBedroomJoint(racer))return bedroomRampHeight;
+  const x=racer.x/100, north=racer.y/100;
   if(track==='breakfast') {
-    const x=racer.x/100, north=racer.y/100;
     if(Math.abs(x-17.2)<1.5 && Math.abs(north-2.48)<1.5)return toastTop;
     if((Math.abs(x-5.6)<1.67 && Math.abs(north-6.8)<1.44) || rulerEdge(x,north)<.86)return crossingTop;
   }
-  return null;
+  return deckEdge(track,x,north,.53);
 }
 
 export function sparkFloor(track,racer) {
@@ -96,21 +97,24 @@ export function sparkFloor(track,racer) {
     if(nearBedroomJoint(racer))return bedroomRampHeight;
     if(Math.abs(x-14.1)<=6.85 && Math.abs(north-9)<=5.65)return rugTop;
   }
-  if(track==='garage-workshop' && nearBridgeFoot(x,north,.85))return bridgeHeight;
-  // Only the side transition of the plank blends the chassis height.
-  // Its frozen bank can send sparks into sand even far from either foot.
-  if(track==='sandbox-square' && racer.chassisLift)return plankHeight;
-  return outdoorFoot(track,x,north,.85);
+  return deckEdge(track,x,north,.85);
 }
 
-// A spark or grain can approach a corner from any heading. Include its
-// reach across the deck as well as along it, also on the rotated bridge.
-// Only the actual tips over the finite slope need to clear the wood.
-export function outdoorFoot(track,x,north,reach) {
-  if(track==='sandbox-square' && Math.abs(north-15.92)<=1.44+reach &&
-     Math.abs(Math.abs(x-12.4)-3.36)<=reach)return plankHeight;
-  if(track==='forest-picnic' && Math.abs(north-17.44)<=1.52+reach &&
-     Math.abs(Math.abs(x-16.4)-1.76)<=reach)return rootHeight;
+function deckEdge(track,x,north,reach) {
+  if(track==='garage-workshop')return nearBridgeFoot(x,north,reach,true) ? bridgeHeight : null;
+  return outdoorFoot(track,x,north,reach,true);
+}
+
+// Jets and sparks leave the chassis and can cross any edge of the deck.
+// Grains from a tire on the ground stay beside a vertical side and can
+// only ride back up the sloping ends. Include the corners in both cases.
+function nearEdge(along,across,reach,sides) {
+  return across<=reach && along<=reach && (along>=-reach || (sides && across>=-reach));
+}
+
+export function outdoorFoot(track,x,north,reach,sides=false) {
+  if(track==='sandbox-square' && nearEdge(Math.abs(x-12.4)-3.36,Math.abs(north-15.92)-1.44,reach,sides))return plankHeight;
+  if(track==='forest-picnic' && nearEdge(Math.abs(x-16.4)-1.76,Math.abs(north-17.44)-1.52,reach,sides))return rootHeight;
   return null;
 }
 
@@ -205,10 +209,9 @@ export function rootHeight(x,north) {
 // Include the chalk dashes above the physical surface for loose chips.
 const bridgeLength=Math.hypot(.37,.55), bridgeChalk=.020;
 const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
-function nearBridgeFoot(x,north,reach) {
+function nearBridgeFoot(x,north,reach,sides=false) {
   const dx=x-6.36, dy=north-14.12;
-  return Math.abs(dx*bridgeNorth-dy*bridgeX)<=1.2+reach &&
-    Math.abs(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56)<=reach;
+  return nearEdge(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56,Math.abs(dx*bridgeNorth-dy*bridgeX)-1.2,reach,sides);
 }
 
 function bridgeDeck(x,north) {

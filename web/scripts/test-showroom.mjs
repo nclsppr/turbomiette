@@ -382,25 +382,34 @@ assert.deepEqual(custom.slice(0,2).map(r=>r.paint),tints);
 assert.notEqual(custom[0].color,custom[1].color);
 const telemetry=({paint,color,...race})=>race;
 assert.deepEqual(custom.map(telemetry),runDuel().map(telemetry),'Paint changed the race');
-// The wheel moulds and print retain their team colours, even when
-// their enamel happens to match the factory shell (Gigi).
+// Without Studio the helmets and suits may use the same enamel as
+// the shell, just like Gigi’s hubs. Keep those parts out of the swatches.
 function paintedCopy(car,factoryPaint,tint) {
   const copy=car.clone(true), wheels=[];
   copy.traverse(node=>{ if (node.name.startsWith('wheel-')) wheels.push(node); });
   assert.equal(wheels.length,4);
-  const parts=wheels.flatMap(w=>w.getObjectsByProperty('isMesh',true));
-  const original=parts.map(part=>part.material);
+  const fixed=new Map();
+  for (const group of [...wheels,copy.getObjectByName('LegacyDriver')]) {
+    group?.traverse(part=>{ if (part.isMesh) fixed.set(part,part.material); });
+  }
   const panels=paintPanels(copy,factoryPaint,tint);
-  for (const [i,part] of parts.entries()) {
-    assert(!panels.has(part),'Wheel in editable paint set: '+part.name);
-    assert.equal(part.material,original[i],'Changed wheel finish: '+part.name);
+  for (const [part,material] of fixed) {
+    assert(!panels.has(part),'Wheel or driver in editable paint set: '+part.name);
+    assert.equal(part.material,material,'Changed wheel or driver finish: '+part.name);
   }
   return panels;
 }
 for (const {id,factoryPaint} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
-  assert(paintedCopy(car,factoryPaint,tints[0]).size>0,id+' missing fallback paint');
+  const fallback=paintedCopy(car,factoryPaint,tints[0]);
+  assert(fallback.size>0,id+' missing fallback paint');
+  // LegacyCabin also contains actual body panels on the van and coupé.
+  if (id==='papi' || id==='baron') {
+    const cabin=car.getObjectByName('LegacyCabin');
+    const shell=cabin.getObjectsByProperty('isMesh',true).find(part=>part.material.color.getHex()===factoryPaint);
+    assert([...fallback].some(part=>part.geometry===shell.geometry),id+' missing cabin paint');
+  }
   assert(installCrew(car,id,crew),id);
   // Two seats may start from the very same GLB, including shared materials.
   const first=paintedCopy(car,factoryPaint,tints[0]);

@@ -136,7 +136,22 @@
 .event-list button > span:first-of-type { display:grid; gap:4px; font-size:max(15px,.9375rem); line-height:1.15; }
 .event-list strong { font:italic 800 max(26px,1.25rem)/1 var(--display); text-transform:uppercase; padding-right:8px; }
 .event-list small { font-size:max(13px,.8125rem); font-weight:800; color:var(--blue); }
+.event-meta { display:flex; flex-wrap:wrap; align-items:center; gap:2px .65em; }
 .event-seats { display:flex; align-items:center; }
+.event-score {
+  display:inline-flex; align-items:center; gap:.25em; white-space:nowrap;
+  padding:0 .45em; border-radius:.4em; font-variant-numeric:tabular-nums;
+  background:var(--ink); color:white;
+}
+.event-score b { color:var(--yellow); font-family:system-ui; line-height:1; }
+[data-mode=special] .event-score b { color:#a1efa8; }
+.event-list .event-award {
+  justify-self:start; border-radius:6px; padding:3px 7px;
+  background:#a1efa8; color:var(--ink); border:1px solid currentColor;
+}
+@media (forced-colors:active) {
+  .event-score { outline:1px solid ButtonText; }
+}
 .event-seats svg {
   width:1.18em; height:1.1em; margin-right:.3em; flex:none;
   color:var(--cyan); stroke:var(--ink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round;
