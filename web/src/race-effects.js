@@ -260,6 +260,14 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // Test only low tips. A fibre just outside the embroidery should
   // keep its usual launch height, even if it later crosses the seam.
   if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
+  if(g.sideEntry) {
+    // A lateral spray may pass below the wood or clear its side.
+    // Remember which level the particle entered for the descent.
+    const deck=g.tipFloor(position.x,-position.z);
+    if(!deck)return;
+    g.sideEntry=false;
+    if(position.y<deck)g.tipFloor=null;
+  }
   if(g.tipFloor)clearParticleTips(a,j,g.tipFloor);
 }
 
@@ -594,9 +602,11 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.tipFloor=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
           // A tire on soft ground can still throw debris back uphill.
           // Bound the whole skip or flight, including flutter and spin.
+          g.sideEntry=false;
           if(surface===surfaces.sand || surface===surfaces.earth) {
             const reach=surface===surfaces.sand ? .22 : .40;
-            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach);
+            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,true);
+            if(g.tipFloor)g.sideEntry=!outdoorFoot(state.track,g.x,-g.z,reach);
           }
           // A dry wheel just off the bridge can throw metal back onto
           // the slope. Sample only the tips of those nearby shavings.

@@ -1203,6 +1203,31 @@ for (const [track,probes,inks,stage] of [
   if (fabric || track==='sandbox-square') {
     const surface=fabric ? 'earth' : 'sand';
     const wood=fabric ? floor.filter(m=>m!==soil.object) : floor;
+    // Leave the long side at right angles. Near the end, sand and
+    // leaves clear the vertical edge and land back on the slope.
+    // Near the crest the same spray must stay on the lower level.
+    for(const [side,paint] of [[-1,ink],[1,reverse.ink]]) for(const crest of [false,true])
+      for(const light of [false,true]) for(const hz of [60,120,144]) {
+        const x=fabric ? 16.4 : 12.4, north=fabric ? 17.44 : 15.92;
+        const driver={...p,x:100*x+(crest ? 0 : side*(fabric ? 124 : 298)),
+          y:100*north+side*(fabric ? 178 : 167),heading:side*Math.PI/2,
+          speed:320,drift:1,jumpHeight:0,height:0,chassisLift:0,pitch:0,bank:0,chassisBank:0,
+          rearLeftSurface:surface,rearRightSurface:surface,boosting:false};
+        const race={...state,track,racers:[driver]}, world=new Scene();
+        const frame=raceEffects(world,race,light,null,null,paint), trail=world.getObjectByName('Tire debris');
+        let closest=Infinity, peak=0;
+        for(let n=1;n<hz*(fabric ? .48 : .30);n++) {
+          frame(race,{},1/hz,640,false,false,light);
+          driver.speed=driver.drift=0;
+          for(let slot=0;slot<trail.count;slot++) {
+            debrisPose(trail,slot,model);
+            peak=Math.max(peak,model.elements[13]);
+            if(!crest)closest=Math.min(closest,tipGap(wood,-Infinity,top));
+          }
+        }
+        if(crest)assert(peak>0 && peak<(fabric ? .22 : .15),surface+' lifted onto the crest');
+        else assert(closest>0 && closest<.003,surface+' side '+side+' at '+hz+' Hz, gap '+closest);
+      }
     for (const [index,[x,north]] of exits.entries()) for (const light of [false,true]) for (const hz of [60,120]) {
       const driver={...p,x:x*100+(index ? 18 : -18),y:north*100,heading:index ? 0 : Math.PI,
         speed:320,drift:1,jumpHeight:0,height:0,chassisLift:0,pitch:0,bank:0,chassisBank:0,
