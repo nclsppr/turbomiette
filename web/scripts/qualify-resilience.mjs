@@ -266,6 +266,9 @@ try {
   await advance.waitFor({timeout:process.env.BROWSER_QA_SOFTWARE ? 540000 : 240000});
   assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-houseCup');
   assert.equal(await page.locator('.cup-title small').textContent(),'Manche 1/3');
+  assert.deepEqual(await page.locator('.cup-stages i').evaluateAll(marks=>
+    marks.map(mark=>mark.classList.contains('done'))),[true,false,false]);
+  assert.equal(await advance.locator('svg').count(),0);
   assert.equal(await advance.locator('strong').textContent(),'Dodo Rodéo');
   assert.match(await advance.locator('img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');
@@ -351,11 +354,13 @@ try {
   // At double text size, two long button labels must not squeeze the
   // results to zero height or push the way back to the garage off screen.
   async function checkCupSize() {
-    for (const [width,height] of [[480,320],[320,480]]) {
+    for (const [width,height] of [[480,320],[320,480],[320,568],[430,568],[320,320],[390,360],[414,340],[568,320],[660,320]]) {
       await page.setViewportSize({width,height});
       assert.ok(await page.evaluate(()=>{
         const body=document.querySelector('#panel-body');
-        return body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
+        const panel=document.querySelector('#panel');
+        return panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1 &&
+          body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
           [...document.querySelectorAll('#panel-actions button')].every(button=>{
             const r=button.getBoundingClientRect();
             return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&

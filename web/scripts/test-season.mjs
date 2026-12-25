@@ -33,6 +33,7 @@ function podium(stage,standalone,kit) {
     if (standalone) assert.equal(round,undefined);
     else {
       assert.equal(round.label,'Manche '+s.round+'/3');
+      assert.deepEqual([round.number,round.total],[s.round,ids.length]);
       assert.equal(round.next?.id,ids[s.round]);
       assert.equal(round.champion?.id,s.winnerID);
     }

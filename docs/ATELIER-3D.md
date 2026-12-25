@@ -2916,6 +2916,16 @@ Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de m
 
 Le [test de contact](../web/scripts/test-contact.mjs) utilise le modèle décodé et couvre les deux côtés du pont, la pente et le centre, les deux qualités et les fréquences simulées de 60, 120 et 144 Hz. Le nombre de particules, les lots de dessin et la conduite restent inchangés.
 
+## Du profil au podium sur le Web
+
+Si une sauvegarde apparaît ou disparaît dans un autre onglet, le [profil](../web/src/grand-prix.js) garde la reprise ou le chapitre actif à la même hauteur dans la fenêtre, dans la limite du défilement disponible. Un défilement volontaire vers une autre partie du profil reste possible. Si la grille active change, la sélection revient à l’onglet du joueur.
+
+Les [miniatures](../web/src/replay-cars.js) reprennent les motifs des [huit modèles](../scripts/studio3d/bonnet_art.py), dont l’étoile de Lola et la cocarde de Papi. Le dessin tient entre le pare-brise, les phares et les accessoires de chaque carrosserie. Les modèles 3D et les palettes de peinture restent inchangés.
+
+Au [podium](../web/src/mode-menu.js), un segment plein sous le numéro de manche représente une course disputée. Dans la Coupe des flocons, l’affiche de la manche suivante reprend le contour de la spéciale. Sur les petits écrans, les noms et les commandes restent prioritaires. Le classement défile entre le titre et les deux boutons. En cas de déconnexion de la manette, le raccourci Options / Menu reste visible et le lecteur d’écran conserve la consigne complète.
+
+Les essais du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) suivent la sélection à la manette pendant les mises à jour. Les essais du [garage](../web/scripts/qualify-mode-menu.mjs) vérifient les motifs sur les trois carrosseries. Les [essais de podium](../web/scripts/qualify-resilience.mjs) contrôlent la place du classement et les deux boutons à 200 % de texte jusqu’à 320 × 320 pixels. La variable `DISCONNECT_AT_PODIUM=1` rejoue ce contrôle après la perte d’une manette.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

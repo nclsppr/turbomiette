@@ -34,6 +34,7 @@ for (const mode of Object.keys(cupNames)) {
     if (mode==='championship') assert.equal(round,undefined);
     else {
       assert.equal(round.label,'Manche '+s.round+'/3');
+      assert.deepEqual([round.number,round.total],[s.round,engine.catalog.cups[mode].length]);
       assert.equal(round.champion?.id,s.winnerID);
     }
     const before=[book.player(0).cups,book.player(1).cups];
