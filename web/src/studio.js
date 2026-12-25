@@ -732,7 +732,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const badge=element('span','Aperçu','paint-preview');
   badge.hidden=true;
   stage.append(badge);
-  let turn, fallback, color, saved=profile[driver.id] ?? 0;
+  let turn, fallback, color, cursor, saved=profile[driver.id] ?? 0;
   // Preview on the same turntable, even while the model is loading.
   // Only activation changes the tick, the garage and the saved profile.
   function preview(next) {
@@ -748,7 +748,9 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
       const checked=Number(choice.value)===saved;
       choice.setAttribute('aria-pressed',String(checked));
       choice.tabIndex=checked ? 0 : -1;
+      if (checked) cursor=choice;
     }
+    cursor.focus({preventScroll:true});
     preview(saved);
   }
   for(const item of colors) {
@@ -770,14 +772,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     // or scrolls under a stationary mouse.
     swatch.onpointermove=event=>{
       if (event.pointerType==='mouse' && (event.movementX || event.movementY) && item.color!==color) {
-        preview(item.color);
+        // Inside the toolbar Enter, A and the next arrow must all start
+        // on the visible paint. Restore the earlier choice on mouse exit
+        // unless keyboard or pad navigation has taken over.
+        if (tray.contains(document.activeElement)) {
+          const previous=cursor;
+          swatch.focus({preventScroll:true});
+          cursor=previous;
+        } else preview(item.color);
       }
     };
     tray.append(swatch);
   }
   showChoice();
-  const current=tray.querySelector('[aria-pressed=true]');
-  current.focus({preventScroll:true});
   // Rotation can move the focused chip below a short dialog. The
   // palette survives a failed model request, so observe until close.
   const reveal=()=>tray.querySelector(':focus')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -785,19 +792,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const resize=new ResizeObserver(reveal);
   resize.observe(panel);
   panel.addEventListener('close',()=>resize.disconnect(),{once:true});
-  // The gamepad confirms the current tab stop. Leaving the palette
-  // cancels an unconfirmed colour without firing a garage update.
   tray.addEventListener('focusin',event=>{
-    for (const choice of tray.children) choice.tabIndex=choice===event.target ? 0 : -1;
-    preview(Number(event.target.value));
+    cursor=event.target;
+    for (const choice of tray.children) choice.tabIndex=choice===cursor ? 0 : -1;
+    preview(Number(cursor.value));
   });
-  tray.addEventListener('focusout',event=>{
-    if (!tray.contains(event.relatedTarget)) preview(saved);
+  // The turntable and palette share the same unconfirmed paint.
+  shop.addEventListener('focusout',event=>{
+    if (!shop.contains(event.relatedTarget)) preview(saved);
   });
   tray.onpointerleave=event=>{
     if (event.pointerType!=='mouse') return;
-    const focused=tray.querySelector(':focus');
-    preview(focused ? Number(focused.value) : saved);
+    if (tray.contains(document.activeElement)) cursor.focus({preventScroll:true});
+    else preview(stage.contains(document.activeElement) ? Number(cursor.value) : saved);
   };
   tray.onkeydown=event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
