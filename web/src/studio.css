@@ -823,25 +823,44 @@ dialog.workshop { container:workshop / inline-size; }
 .paint-name { display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between; margin-bottom:10px;
   font:italic 800 24px/1 var(--display); text-transform:uppercase; overflow-wrap:anywhere; }
 .paint-name strong { color:var(--blue); }
-.paint-tray { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; }
-.paint-chip { scroll-margin-block:8px; border:none; display:grid; place-items:center; padding:0; width:clamp(44px,17cqi,64px);
-  aspect-ratio:1; border-radius:50%; box-shadow:inset 0 0 0 2px #08143b25;
-  background:radial-gradient(ellipse at 32% 22%,#ffffffe6,transparent 24%),linear-gradient(150deg,#ffffff44,transparent 56%,#0617478a),var(--swatch); }
-.paint-chip[aria-pressed=true]::after { content:'✓'; display:grid; place-items:center;
-  width:24px; height:24px; background:var(--ink); border-radius:50%; font:bold 18px/1 system-ui; color:white; }
+.paint-preview {
+  position:absolute; top:8px; right:8px; padding:4px 9px; border-radius:6px; pointer-events:none;
+  font:italic 800 16px/1.1 var(--display); text-transform:uppercase; color:var(--ink); background:var(--yellow);
+}
+.paint-tray { display:grid; grid-template-columns:repeat(5,minmax(44px,1fr)); gap:6px; }
+.paint-chip {
+  position:relative; scroll-margin-block:8px; border:none; display:grid; place-items:center;
+  padding:0; min-width:0; height:clamp(44px,15cqi,68px); border-radius:12px;
+  box-shadow:inset 0 0 0 2px #08143b30,inset 0 -5px 0 #08143b26;
+  background:linear-gradient(155deg,#fffb,transparent 58%,#06174745),var(--swatch);
+}
+.paint-chip canvas { width:90%; max-width:79px; height:auto; pointer-events:none; transform:rotate(-10deg); }
+.paint-chip[aria-pressed=true]::after {
+  content:'✓'; position:absolute; top:-3px; right:-2px; display:grid; place-items:center;
+  width:18px; height:18px; background:var(--ink); border:1px solid white; border-radius:50%;
+  font:bold 14px/1 system-ui; color:white;
+}
 .paint-chip:hover { box-shadow:inset 0 0 0 3px var(--ink); }
+.paint-chip:focus-visible,.paint-chip.pad-focus { outline:3px solid var(--blue); outline-offset:1px; }
 @media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
   .paint-shop { display:grid; grid-template-columns:minmax(0,1fr) max(244px,40%); align-items:center; gap:16px; }
   .paint-shop .crew-stage { max-width:calc((100svh - 109px) * 4 / 3); }
   .paint-choices { margin:0; }
-  .paint-tray .paint-chip { width:44px; }
+  .paint-tray .paint-chip { height:44px; }
   .paint-name { flex-direction:column; }
 }
+@media (max-width:539px) and (max-height:414px) {
+  .paint-choices { margin-top:8px; }
+  .paint-name { margin-bottom:6px; font-size:20px; }
+  .paint-tray .paint-chip { height:44px; }
+}
 @media (forced-colors:active) {
-  /* In system colours the five gradients all become the same blank disc. */
+  /* In system colours use the names instead of relying on the paint. */
+  .paint-chip canvas { display:none; }
+  .paint-chip[aria-pressed=true]::after { position:static; }
   .paint-tray { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
   .paint-tray .paint-chip {
-    width:auto; min-height:44px; aspect-ratio:auto; grid-template-columns:1fr auto;
+    height:auto; min-height:44px; grid-template-columns:1fr auto;
     border:1px solid ButtonText; border-radius:8px; padding:3px; overflow-wrap:anywhere;
     font:700 1rem/1.1 Barlow,system-ui,sans-serif;
   }

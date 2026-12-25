@@ -453,13 +453,14 @@ async function checkMissingPoster(page,url,catalog) {
 // full first row. The side controls must still fit below both.
 async function checkShortZoom(page) {
   const viewport=page.viewportSize();
-  await page.setViewportSize({width:1600,height:320});
+  await page.setViewportSize({width:1280,height:768});
   await page.click('#language');
   await page.click('#tracks [data-course=christmas-garden]');
-  const large=await page.addStyleTag({content:'html {font-size:200%}'});
   await page.click('#quick-map');
   await page.click('.map-tour');
   await page.locator('.map-zoom').press('Enter');
+  const large=await page.addStyleTag({content:'html {font-size:200%}'});
+  await page.setViewportSize({width:1600,height:320});
   await page.evaluate(()=>document.fonts.ready);
   assert.ok(await page.locator('.map-locator').isVisible());
   assert.ok(await page.locator('#panel-actions').evaluate(actions=>{
@@ -536,8 +537,47 @@ async function checkDuelPaint(page,url,catalog) {
     assert.equal(await dialog.locator('.paint-tray').getAttribute('aria-label'),label);
     const fallback=dialog.locator('.paint-fallback');
     await fallback.waitFor();
+    // The pointer may now be above an unselected chip at 320 × 320.
+    await dialog.locator('.paint-chip').nth(1).dispatchEvent('pointermove',{pointerType:'mouse'});
     await checkBody(fallback,'Série');
-    await dialog.getByRole('button',{name,exact:true}).click();
+    const saved=()=>page.evaluate(i=>localStorage.getItem('turbo-ui-paint-'+i),i);
+    const before=await saved();
+    const badge=dialog.locator('.paint-preview');
+    const chips=dialog.locator('.paint-chip');
+    assert.ok(await chips.evaluateAll(buttons=>buttons.length===5 && buttons.every(b=>{
+      const c=b.querySelector('canvas'), box=b.getBoundingClientRect();
+      return c && c.width*c.height<=96*72 && box.width>=44 && box.height>=44;
+    })));
+    for (const paint of catalog.paints) {
+      await checkBody(dialog.getByRole('button',{name:paint.name,exact:true}).locator('canvas'),paint.name);
+    }
+    if (!i) {
+      const viewport=page.viewportSize();
+      await page.mouse.move(0,0);
+      await page.setViewportSize({width:390,height:844});
+      await page.keyboard.press('End');
+      await page.waitForFunction(()=>document.querySelector('.paint-chip:last-child:focus')?.getBoundingClientRect().bottom>320);
+      await page.setViewportSize({width:480,height:320});
+      await page.waitForFunction(()=>{
+        const panel=document.querySelector('.workshop').getBoundingClientRect();
+        const chip=document.querySelector('.paint-chip:last-child:focus')?.getBoundingClientRect();
+        const badge=document.querySelector('.paint-preview').getBoundingClientRect();
+        return chip && chip.bottom<=panel.bottom-4 && badge.top>=panel.top && badge.width>0;
+      });
+      await checkBody(fallback,'Vanille');
+      await page.setViewportSize(viewport);
+      await page.keyboard.press('Home');
+    }
+    await page.keyboard.press('ArrowRight');
+    await checkBody(fallback,'Framboise');
+    assert.ok(await badge.isVisible());
+    assert.equal(await chips.first().getAttribute('aria-pressed'),'true');
+    assert.equal(await saved(),before);
+    await dialog.locator('.gp-heading button').focus();
+    await checkBody(fallback,'Série');
+    assert.ok(await badge.isHidden());
+    await dialog.getByRole('button',{name,exact:true}).tap();
+    assert.ok(await badge.isHidden());
     await checkBody(fallback,name);
     await close();
     assert.ok((await page.getAttribute('#crew-'+(i+1),'aria-description')).includes('Pampy · La Bricabrac · '+name+' · '));
@@ -626,7 +666,10 @@ async function checkDuelPaint(page,url,catalog) {
   await actions.last().click();
   assert.equal(await dialog.locator('h2').textContent(),'P2 paint');
   await page.keyboard.press('Home');
+  assert.equal(await dialog.locator('.paint-preview:visible').textContent(),'Preview');
+  assert.equal(await dialog.locator('.paint-chip[aria-pressed=true]').getAttribute('aria-label'),'Raspberry');
   await page.keyboard.press('Enter');
+  assert.ok(await dialog.locator('.paint-preview').isHidden());
   assert.equal(await dialog.locator('.paint-name strong').textContent(),'Stock');
   await close();
   assert.equal(await page.getAttribute('#crew-2','data-paint'),null);
