@@ -32,6 +32,9 @@ const saved=JSON.parse(data[key+'.backup']);
 const counts=[2,1,3,0,1,3];
 saved.players[1].medals=game.catalog.grandPrix.flatMap((chapter,i)=>
   chapter.objectives.slice(3-counts[i]).map(o=>o.id));
+// Completing the same special twice or an obsolete route must not inflate the score.
+const stages=game.catalog.season.stages.map(stage=>stage.id);
+saved.players[1].stages=[stages[0],stages[0],stages[2],'old-stage'];
 data[key+'.backup']=JSON.stringify(saved);
 data[key]='{truncated';
 const browser=await chromium.launch({
@@ -220,7 +223,7 @@ async function checkLargeText(gates) {
   }
   await phone.close();
 }
-async function checkResumeMenu(available=false,english=false) {
+async function checkResumeMenu({available=false,english=false,progress=available}={}) {
   const list=page.locator('#panel[open] .event-list');
   const badges=list.locator('.event-resume');
   const cups=list.locator('[data-mode=cups]');
@@ -230,6 +233,15 @@ async function checkResumeMenu(available=false,english=false) {
   await page.locator('#mode').click();
   assert.equal(await list.locator('.cup-itinerary').count(),0);
   assert.equal(await badges.count(),Number(available));
+  assert.deepEqual(await list.locator('.event-score').allTextContents(),progress ? ['★10/18','✓2/3'] : []);
+  if (progress) {
+    assert.equal(await list.locator('[data-mode=grandPrix]').getAttribute('aria-description'),
+      english?'10 stars out of 18':'10 étoiles sur 18');
+    assert.equal(await list.locator('[data-mode=special]').getAttribute('aria-description'),
+      english?'Done · 2 out of 3':'Terminé · 2 sur 3');
+    assert.ok(await list.locator('.event-score').evaluateAll(badges=>badges.every(b=>
+      b.offsetHeight>0 && b.scrollWidth<=b.clientWidth+1 && b.closest('button').scrollWidth<=b.closest('button').clientWidth+1)));
+  }
   if (available) assert.equal(await cups.locator('.event-resume').textContent(),
     english?'Resume event':'Reprendre une épreuve');
   await cups.click();
@@ -440,19 +452,43 @@ try {
   await capture('chapitre');
   await checkGarageStars();
   await page.setViewportSize({width:360,height:800});
-  await checkResumeMenu(true); // Re-select the current mode from J2's backup.
+  await checkResumeMenu({available:true}); // Re-select the current mode from J2's backup.
   // A save in another tab must update existing rows without moving focus.
   await page.setViewportSize({width:820,height:590});
   await page.click('#mode');
   assert.ok(await page.locator('#panel-body').evaluate(b=>b.scrollHeight<=b.clientHeight+1));
+  const special=page.locator('[data-mode=special]');
+  await special.focus();
+  const partial=structuredClone(saved);
+  partial.players[1].medals=partial.players[1].medals.slice(0,1);
+  partial.players[1].stages=[];
+  await updateProgress(JSON.stringify(partial));
+  assert.equal(await page.getAttribute('[data-mode=grandPrix]','aria-description'),'1 étoile sur 18');
+  assert.equal(await special.getAttribute('aria-description'),null);
+  assert.equal(await special.locator('.event-score').count(),0);
+  await updateProgress(data[key]);
+  assert.ok(await special.evaluate(row=>row===document.activeElement));
+  assert.equal(await special.locator('.event-score').textContent(),'✓2/3');
   await page.click('[data-mode=cups]');
   const house=page.locator('[data-mode=houseCup]');
   assert.ok(await house.evaluate(row=>row===document.activeElement));
+  // Single finishes, a full season and a win are distinct. None is a resume.
+  const updated=structuredClone(saved);
+  updated.players[1].stages=stages;
+  const award=page.locator('[data-mode=season] .event-award');
+  for (const [field,label] of [[null,null],['seasons','Saison terminée'],['champions','Champion de saison']]) {
+    if (field) updated.players[1][field].push(game.catalog.season.id);
+    await updateProgress(JSON.stringify(updated));
+    assert.deepEqual(await award.allTextContents(),label?[label]:[]);
+    assert.equal(await page.locator('[data-mode=season] .event-resume').count(),0);
+    assert.ok(await house.evaluate(row=>row===document.activeElement));
+  }
   const empty=JSON.parse(data[key+'.backup']);
   empty.players[1].series={};
   for (const [value,count] of [[JSON.stringify(empty),0],[data[key],1]]) {
     await updateProgress(value);
     assert.ok(await house.evaluate(row=>row===document.activeElement));
+    assert.equal(await award.count(),0);
     assert.equal(await house.locator('.event-resume').count(),count);
     assert.equal(await house.locator('.upcoming').count(),count);
     assert.equal(await house.locator('.cup-stop-photo').count(),3);
@@ -462,7 +498,7 @@ try {
   await page.setViewportSize({width:360,height:800});
   await page.click('#language');
   await page.evaluate(()=>document.documentElement.style.fontSize='32px');
-  await checkResumeMenu(true,true);
+  await checkResumeMenu({available:true,english:true});
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
   await page.click('#language');
   await page.setViewportSize({width:720,height:450});
@@ -497,7 +533,7 @@ try {
   await setPrimary(JSON.stringify(changed));
   await click('Profils et options');
   await refused(/invalide ou incompatible/);
-  await checkResumeMenu(); // Swift rejected the otherwise readable score.
+  await checkResumeMenu({progress:true}); // Invalid grid, independent awards still visible.
   await setPrimary(data[key]);
   await click('Profils et options');
   // Keep interception active through cancellation. A one-shot route can
