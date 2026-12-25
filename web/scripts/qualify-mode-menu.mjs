@@ -636,8 +636,9 @@ async function checkDuelPaint(page,url,catalog) {
       const {width:w,height:h}=c;
       const rgba=c.getContext('2d').getImageData(0,0,w,h).data;
       let body=0,rim=0,lamps=0,strip=0,previous=false;
+      let headlights=0,lastHeadlight=false;
       for (let y=0;y<h;y++) {
-        let lit=false;
+        let lit=false,headlight=false;
         for (let x=0;x<w;x++) {
           const j=(y*w+x)*4;
           const rgb=rgba[j]<<16 | rgba[j+1]<<8 | rgba[j+2];
@@ -646,14 +647,18 @@ async function checkDuelPaint(page,url,catalog) {
           if (rgb===0x62f5f2) rim++;
           if (x<w/4 && rgb===0xe92246) strip++;
           if (x>w*.8 && rgb===0xfff0cf) lit=true;
+          if (x>w*.62 && x<w*.8 && (rgb===0xf2ffcf || rgb===0xfff6ba || rgb===0xfff5b9)) headlight=true;
         }
         if (lit && !previous) lamps++;
+        if (headlight && !lastHeadlight) headlights++;
+        lastHeadlight=headlight;
         previous=lit;
       }
-      return [w,h,body>w*h*.02,rim>w*h*.02,lamps,strip>0];
+      return [w,h,body>w*h*.02,rim>w*h*.02,lamps,strip>0,headlights];
     }),id==='malia' ? colour('Framboise') : factoryPaint);
-    assert.deepEqual(pixels,[[96,72,true,true,0,false],[96,72,true,true,4,true],
-      [96,72,true,true,0,true]],id+' paint, J1 rim, rally lights and rear strip');
+    const lights=id==='gigi' || id==='rita' ? 4 : 0;
+    assert.deepEqual(pixels,[[96,72,true,true,0,false,lights],[96,72,true,true,4,true,lights],
+      [96,72,true,true,0,true,lights]],id+' paint, J1 rim, team and rally lights and rear strip');
     await close();
   }
   await page.unroute(kitStrip);
