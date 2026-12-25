@@ -565,6 +565,13 @@ async function checkDuelPaint(page,url,catalog) {
         return chip && chip.bottom<=panel.bottom-4 && badge.top>=panel.top && badge.width>0;
       });
       await checkBody(fallback,'Vanille');
+      assert.ok(await dialog.evaluate(panel=>{
+        const box=panel.getBoundingClientRect();
+        return ['.gp-heading button','.paint-hint','.paint-tray','.crew-stage'].every(selector=>{
+          const r=panel.querySelector(selector).getBoundingClientRect();
+          return r.width>0 && r.top>=box.top && r.bottom<=box.bottom;
+        });
+      }),'Touch hint, palette, model and close button fit in short landscape');
       await page.setViewportSize(viewport);
       await page.keyboard.press('Home');
     }
@@ -691,6 +698,7 @@ async function checkDuelPaint(page,url,catalog) {
   assert.deepEqual(await actions.locator('small').allTextContents(),['Mint','Raspberry']);
   await actions.last().click();
   assert.equal(await dialog.locator('h2').textContent(),'P2 paint');
+  assert.equal(await dialog.locator('.paint-hint').textContent(),'Slide to preview, tap to choose');
   await page.keyboard.press('Home');
   assert.equal(await dialog.locator('.paint-preview:visible').textContent(),'Preview');
   assert.equal(await dialog.locator('.paint-chip[aria-pressed=true]').getAttribute('aria-label'),'Raspberry');

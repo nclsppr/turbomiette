@@ -346,14 +346,42 @@ try {
   await tryPaint(4);
   await angle(0);
   assert.equal(await page.textContent('.paint-name strong'),'Framboise');
-  for (const [width,height] of [[320,480],[568,320],[1024,720]]) {
+  for (const [width,height] of [[320,480],[480,320],[568,320],[1024,720]]) {
     await page.setViewportSize({width,height});
     assert.ok(await shop.locator('.crew-stage').evaluate(stage=>{
-      const {left,right}=stage.getBoundingClientRect();
+      const {left,right,top,height}=stage.getBoundingClientRect();
+      const panel=stage.closest('dialog').getBoundingClientRect();
       const controls=Array.from(stage.querySelectorAll('button'),b=>b.getBoundingClientRect());
       return controls.length===3 && controls.every((r,i)=>r.width>=44 && r.height>=44 &&
-        r.left>=left && r.right<=right && (!i || controls[i-1].right<=r.left));
+        r.left>=left && r.right<=right && (!i || controls[i-1].right<=r.left) &&
+        (innerWidth!==480 || (r.top>top+.78*height && r.bottom<=panel.bottom-4)));
     }),'Reachable paint turntable controls at '+width);
+  }
+  if (browser.browserType()===chromium) {
+    // Exercise native touch capture, including the click a release might
+    // synthesize on the starting chip. Keep the same GLB and saved profile.
+    const session=await page.context().newCDPSession(page);
+    const points=await chips.evaluateAll(nodes=>nodes.map(n=>{
+      const r=n.getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2};
+    }));
+    const touch=(type,i)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:i==null ? [] : [points[i]]});
+    await touch('touchStart',1);
+    await touch('touchMove',2);
+    await touch('touchMove',3);
+    await touch('touchEnd');
+    assert.equal(await page.textContent('.paint-name strong'),'Myrtille');
+    assert.ok(changed(raspberry,await sample(null,model))>15,'Slide recolours the same car');
+    await touch('touchStart',3);
+    await touch('touchMove',4);
+    await page.locator('.paint-chip:last-child:focus').waitFor();
+    await touch('touchCancel');
+    assert.equal(await page.textContent('.paint-name strong'),'Myrtille','Interrupted slide restores the trial');
+    await touch('touchStart',3);
+    await touch('touchMove',1);
+    await touch('touchEnd');
+    assert.equal(await chips.first().getAttribute('aria-pressed'),'true');
+    await session.detach();
   }
   await shop.locator('.crew-left').tap();
   await angle(315);

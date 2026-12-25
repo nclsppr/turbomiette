@@ -720,6 +720,35 @@ function paintLabel(seat) {
   return seat===1 ? 'Peinture J1' : seat===2 ? 'Peinture J2' : 'Peinture';
 }
 
+// A tap still activates the button. After a horizontal slide the tray
+// captures the release instead, so no swatch receives a synthetic click.
+function slidePaint(tray) {
+  let drag;
+  tray.onpointerdown=event=>{
+    if (event.pointerType!=='touch' || !event.isPrimary) return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,original:tray.querySelector('[tabindex="0"]')};
+  };
+  tray.onpointermove=event=>{
+    if (event.pointerId!==drag?.id) return;
+    if (!drag.sliding) {
+      const dx=Math.abs(event.clientX-drag.x);
+      if (dx<10 || dx<=Math.abs(event.clientY-drag.y)) return;
+      drag.sliding=true;
+      tray.setPointerCapture(event.pointerId);
+    }
+    const chip=document.elementFromPoint(event.clientX,event.clientY)?.closest('.paint-chip');
+    if (tray.contains(chip)) chip.focus({preventScroll:true});
+  };
+  tray.onpointerup=tray.onpointercancel=event=>{
+    if (event.pointerId!==drag?.id) return;
+    if (drag.sliding && (event.type==='pointercancel' ||
+        !tray.contains(document.elementFromPoint(event.clientX,event.clientY)))) {
+      drag.original.focus({preventScroll:true});
+    }
+    drag=null;
+  };
+}
+
 // Use the existing turntable, canvas and cancellation path. Painting only
 // updates the active profile's copy of this driver, even in a mirror match.
 function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,close}) {
@@ -740,7 +769,9 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   tray.setAttribute('role','toolbar');
   tray.setAttribute('aria-label',paintLabel(seat));
   const choices=element('div',null,'paint-choices');
-  choices.append(caption,tray);
+  const hint=element('span','Glisse pour essayer, touche pour choisir','paint-hint');
+  choices.append(caption,tray,hint);
+  slidePaint(tray);
   const shop=element('div',null,'paint-shop');
   shop.append(stage,choices);
   panel.replaceChildren(heading,shop);
