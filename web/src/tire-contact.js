@@ -68,13 +68,14 @@ export function bedroomRampHeight(x,north,y=Infinity) {
   return deck-y>.20 ? 0 : deck;
 }
 
-// The outermost spark stays within .85 of the axle. Only at a foot
-// can the frozen chassis plane run into the other side of the joint.
+// The outermost spark can approach the corner from .85 beyond either
+// side. Compare the height against the extended slope at launch to keep
+// bursts on the parquet underneath the ramp on their own level.
 function nearBedroomJoint(racer) {
   const x=racer.x/100, north=racer.y/100;
-  return ((Math.abs(19.2-x)<=.85 && Math.abs(north-15.2)<=.72) ||
-          (Math.abs(north-2.8)<=.85 && Math.abs(x-3.2)<=.72)) &&
-    racer.height+.01>=bedroomRampHeight(x,north);
+  const depth=Math.abs(north-15.2)<=.72+.85 ? 19.2-x :
+    Math.abs(x-3.2)<=.72+.85 ? north-2.8 : Infinity;
+  return Math.abs(depth)<=.85 && racer.height+.01>=depth/2.6;
 }
 
 // Pick the support once at launch, including up to .85 of flight.
@@ -96,6 +97,9 @@ export function sparkFloor(track,racer) {
     if(Math.abs(x-14.1)<=6.85 && Math.abs(north-9)<=5.65)return rugTop;
   }
   if(track==='garage-workshop' && nearBridgeFoot(x,north,.85,0))return bridgeHeight;
+  // Only the side transition of the plank blends the chassis height.
+  // Its frozen bank can send sparks into sand even far from either foot.
+  if(track==='sandbox-square' && racer.chassisLift)return plankHeight;
   return outdoorFoot(track,x,north,.85);
 }
 
