@@ -231,8 +231,8 @@ export function bridgeHeight(x,north) {
 
 // A metal shaving travels less than .16 and its longest axis is <.058.
 // The first chalk dash starts beyond its reach. Use the bare slope.
-export function shavingFloor(x,north) {
-  return nearBridgeFoot(x,north,.22) ? bridgeDeck : null;
+export function shavingFloor(x,north,sides=false) {
+  return nearBridgeFoot(x,north,.22,sides) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
