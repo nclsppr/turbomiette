@@ -585,6 +585,11 @@ async function checkDuelPaint(page,url,catalog) {
     await checkBody(fallback,'Myrtille');
     assert.equal(await saved(),before);
     await chips.nth(4).hover();
+    await page.keyboard.press('End');
+    await page.mouse.move(0,0);
+    await checkBody(fallback,'Vanille');
+    await page.keyboard.press('Home');
+    await chips.nth(4).hover();
     if (i) await pad(0);
     else await page.keyboard.press('Enter');
     await page.mouse.move(0,0);

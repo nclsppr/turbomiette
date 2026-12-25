@@ -748,7 +748,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const badge=element('span','Aperçu','paint-preview');
   badge.hidden=true;
   stage.append(badge);
-  let turn, fallback, color, cursor, saved=profile[driver.id] ?? 0;
+  let turn, fallback, color, cursor, hover, saved=profile[driver.id] ?? 0;
   // Preview on the same turntable, even while the model is loading.
   // Only activation changes the tick, the garage and the saved profile.
   function preview(next) {
@@ -759,15 +759,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     if (fallback) enamelCar(fallback,driver,kit,color,seat);
     turn?.(0);
   }
+  function pointTo(chip) {
+    hover=null;
+    cursor=chip;
+    for (const choice of tray.children) choice.tabIndex=choice===chip ? 0 : -1;
+    preview(Number(chip.value));
+  }
   function showChoice() {
     for (const choice of tray.children) {
       const checked=Number(choice.value)===saved;
       choice.setAttribute('aria-pressed',String(checked));
-      choice.tabIndex=checked ? 0 : -1;
-      if (checked) cursor=choice;
+      if (checked) pointTo(choice);
     }
     cursor.focus({preventScroll:true});
-    preview(saved);
   }
   for(const item of colors) {
     const swatch=button('',()=>{
@@ -787,16 +791,15 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     // WebKit can dispatch a zero-distance move when the dialog opens
     // or scrolls under a stationary mouse.
     swatch.onpointermove=event=>{
-      if (event.pointerType==='mouse' && (event.movementX || event.movementY) && item.color!==color) {
-        // Inside the toolbar Enter, A and the next arrow must all start
-        // on the visible paint. Restore the earlier choice on mouse exit
-        // unless keyboard or pad navigation has taken over.
-        if (tray.contains(document.activeElement)) {
-          const previous=cursor;
-          swatch.focus({preventScroll:true});
-          cursor=previous;
-        } else preview(item.color);
-      }
+      if (event.pointerType!=='mouse' || !(event.movementX || event.movementY)) return;
+      const focus=document.activeElement;
+      if (focus===swatch) return;
+      // While hovering, Enter and A act on the displayed finish even if
+      // a turn button had focus. Keep the original tab stop for mouse exit.
+      const previous=hover ?? {focus,cursor};
+      if (shop.contains(focus) || focus===document.body) swatch.focus({preventScroll:true});
+      else preview(item.color);
+      hover=previous;
     };
     tray.append(swatch);
   }
@@ -808,25 +811,27 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const resize=new ResizeObserver(reveal);
   resize.observe(panel);
   panel.addEventListener('close',()=>resize.disconnect(),{once:true});
-  tray.addEventListener('focusin',event=>{
-    cursor=event.target;
-    for (const choice of tray.children) choice.tabIndex=choice===cursor ? 0 : -1;
-    preview(Number(cursor.value));
-  });
+  tray.addEventListener('focusin',event=>pointTo(event.target));
   // The turntable and palette share the same unconfirmed paint.
   shop.addEventListener('focusout',event=>{
+    if (!tray.contains(event.relatedTarget)) hover=null;
     if (!shop.contains(event.relatedTarget)) preview(saved);
   });
   tray.onpointerleave=event=>{
-    if (event.pointerType!=='mouse') return;
-    if (tray.contains(document.activeElement)) cursor.focus({preventScroll:true});
-    else preview(stage.contains(document.activeElement) ? Number(cursor.value) : saved);
+    if (event.pointerType!=='mouse' || !hover) return;
+    const previous=hover;
+    hover=null;
+    if (!tray.contains(document.activeElement)) return preview(saved);
+    pointTo(previous.cursor);
+    const target=shop.contains(previous.focus) ? previous.focus : cursor;
+    target.focus({preventScroll:true});
   };
   tray.onkeydown=event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target=toolbarTarget(event.target,event.key);
     if (!target) return;
     event.preventDefault();
+    hover=null; // Home or End may already be focused.
     target.focus();
   };
   const request=new AbortController();
@@ -848,7 +853,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     clearTimeout(timeout);
     const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
     turn=displayModel(stage,crewDescription(driver),(angle,width)=>draw(angle,width,color),signal,failed,
-      {status,bodywork,pose:{angle:0}});
+      {status,bodywork,pose:{angle:0},afterTurn:()=>{hover=null;}});
   }).catch(failed);
   return request;
 }
