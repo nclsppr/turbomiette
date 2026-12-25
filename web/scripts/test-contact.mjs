@@ -1238,6 +1238,32 @@ for (const [track,probes,inks,stage] of [
   if (fabric || track==='sandbox-square') {
     const surface=fabric ? 'earth' : 'sand';
     const wood=fabric ? floor.filter(m=>m!==soil.object) : floor;
+    // Compare the first chip at a common age on an unmarked course.
+    // A shift along the slope puts the entry just above or below the wood.
+    // The last case starts inside the edge on the lower layer.
+    const sideProbes=fabric ? [[77,177,false],[78,177,true],[78,169,false]]
+      : [[255,166,false],[257,166,true],[257,161,false]];
+    for(const side of [-1,1]) for(const [along,across,above] of sideProbes) {
+      let reference;
+      for(const light of [false,true]) for(const hz of [30,60,120,240]) {
+        const driver={...p,x:(fabric ? 1640 : 1240)+side*along,y:(fabric ? 1744 : 1592)+side*across,
+          heading:side*Math.PI/2,speed:320,drift:1,jumpHeight:0,height:0,chassisLift:0,pitch:0,
+          bank:0,chassisBank:0,rearLeftSurface:surface,rearRightSurface:surface,boosting:false};
+        const race={...state,track,mode:'freeLaps',racers:[driver]}, world=new Scene();
+        const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+        for(let n=0;n<(fabric ? 12 : 8)*(hz/30);n++) {
+          frame(race,{},1/hz,640,false,false,light);
+          driver.speed=driver.drift=0;
+        }
+        const label=surface+' edge '+side+' / '+along+' / '+across+' at '+hz+' Hz';
+        assert(trail.count,label+' missing first grain');
+        debrisPose(trail,0,model);
+        const gap=tipGap(wood,-Infinity,top);
+        assert(above ? gap>0 && gap<.003 : gap<-.05,label+' gap '+gap);
+        reference??=model.elements[13];
+        assert(Math.abs(model.elements[13]-reference)<1e-6,label+' height changed');
+      }
+    }
     // Leave the long side at right angles. Near the end, sand and
     // leaves clear the vertical edge and land back on the slope.
     // Near the crest the same spray must stay on the lower level.

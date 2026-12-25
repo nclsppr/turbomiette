@@ -2890,9 +2890,9 @@ Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) vérifient le glissem
 
 ## Sable et feuilles sur les côtés du bois sur le Web
 
-Sur **Pelle Position**, **Miettes en sous-bois** et leurs spéciales **Seau express** et **Le grand détour**, une gerbe projetée par une roue sur le sol peut passer au-dessus du bord de la planche ou de la racine. À l’entrée sur le bois, le [rendu des particules](../web/src/race-effects.js) compare le centre du grain ou de la feuille à la pente. Les débris qui franchissent le flanc retombent sur le bois. Ceux qui passent plus bas gardent leur niveau. Les réglages de conduite, les portes et les lots de dessin restent identiques.
+Sur **Pelle Position**, **Miettes en sous-bois** et leurs spéciales **Seau express** et **Le grand détour**, une gerbe projetée par une roue sur le sol peut passer au-dessus du bord de la planche ou de la racine. Dès le départ, le [rendu des particules](../web/src/race-effects.js) estime la hauteur du centre à l’entrée sur le bois à partir du vol qui sera affiché. Il tient compte du rebond du grain et du mouvement latéral de la feuille, qui peut changer de sens. Le choix du niveau reste ainsi le même à 30 et à 240 Hz. Les débris qui franchissent le flanc retombent sur le bois. Ceux qui passent plus bas gardent leur niveau. Les réglages de conduite, les portes et les lots de dessin restent identiques.
 
-Le [test de contact](../web/scripts/test-contact.mjs) vérifie les deux côtés, près du pied et du sommet, dans les deux qualités et à 60, 120 et 144 Hz simulés. Il compare les pointes des débris aux surfaces des modèles décodés.
+Le [test de contact](../web/scripts/test-contact.mjs) vérifie les deux côtés, près du pied et du sommet, dans les deux qualités et à 60, 120 et 144 Hz simulés. Il compare les pointes des débris aux surfaces des modèles décodés. Pour chacun des deux décors, trois positions latérales supplémentaires couvrent le passage au-dessus, le passage en dessous et un départ sous le bord. À âge égal, la hauteur du premier débris doit rester identique à 30, 60, 120 et 240 Hz dans les deux qualités et des deux côtés.
 
 ## Suivre sa progression sur les cartes Web
 
@@ -2912,7 +2912,7 @@ Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) utilisent les 
 
 ## Copeaux sur les flancs du pont du garage sur le Web
 
-Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de métal au-dessus du bord de la rampe. Le [calcul de contact](../web/src/tire-contact.js) détermine dès l’émission la hauteur du copeau à l’instant où sa trajectoire franchit le flanc du pont. Ainsi, deux images espacées de part et d’autre du sommet de l’arc donnent la même décision qu’une série d’images plus rapprochées. Si le copeau passe au-dessus du bois, le [rendu](../web/src/race-effects.js) protège ses pointes dès qu’elles atteignent la pente, même avant le centre du copeau. Les copeaux trop bas poursuivent leur trajet sous le tablier.
+Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de métal au-dessus du bord de la rampe. Le [calcul de contact](../web/src/tire-contact.js) fournit la pente du pont au même calcul de vol que pour le sable et les feuilles. Dès l’émission, celui-ci estime la hauteur du copeau au franchissement du flanc. Ainsi, deux images espacées de part et d’autre du sommet de l’arc donnent la même décision qu’une série d’images plus rapprochées. Si le copeau passe au-dessus du bois, le [rendu](../web/src/race-effects.js) protège ses pointes dès qu’elles atteignent la pente, même avant le centre du copeau. Les copeaux trop bas poursuivent leur trajet sous le tablier.
 
 Le [test de contact](../web/scripts/test-contact.mjs) croise quatre positions de départ, les deux côtés du pont, les deux qualités et cinq fréquences simulées (30, 60, 120, 144 et 240 Hz). Sur le modèle décodé, deux départs distants de 0,01 unité placent les copeaux de part et d’autre du tablier. Le nombre de particules, les lots de dessin et la conduite restent inchangés.
 

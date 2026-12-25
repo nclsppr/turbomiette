@@ -104,8 +104,8 @@ export function sparkFloor(track,racer) {
 }
 
 function deckEdge(track,x,north,reach) {
-  if(track==='garage-workshop')return nearBridgeFoot(x,north,reach,true) ? bridgeHeight : null;
-  return outdoorFoot(track,x,north,reach,true);
+  const deck=woodFoot(track,x,north,reach,true);
+  return deck===bridgeDeck ? bridgeHeight : deck;
 }
 
 // Jets and sparks leave the chassis and can cross any edge of the deck.
@@ -115,7 +115,8 @@ function nearEdge(along,across,reach,sides) {
   return across<=reach && along<=reach && (along>=-reach || (sides && across>=-reach));
 }
 
-export function outdoorFoot(track,x,north,reach,sides=false) {
+export function woodFoot(track,x,north,reach,sides=false) {
+  if(track==='garage-workshop' && nearBridgeFoot(x,north,reach,sides))return bridgeDeck;
   if(track==='sandbox-square' && nearEdge(Math.abs(x-12.4)-3.36,Math.abs(north-15.92)-1.44,reach,sides))return plankHeight;
   if(track==='forest-picnic' && nearEdge(Math.abs(x-16.4)-1.76,Math.abs(north-17.44)-1.52,reach,sides))return rootHeight;
   return null;
@@ -217,39 +218,16 @@ function nearBridgeFoot(x,north,reach,sides=false) {
   return nearEdge(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56,Math.abs(dx*bridgeNorth-dy*bridgeX)-1.2,reach,sides);
 }
 
-function bridgeProfile(along) {
-  return Math.max(0,Math.min(.32,(2.56-Math.abs(along))/6.5));
-}
-
 function bridgeDeck(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
-  return bridgeProfile(dx*bridgeX+dy*bridgeNorth);
+  const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
+  return along<2.56 ? Math.min(.32,(2.56-along)/6.5) : 0;
 }
 
 export function bridgeHeight(x,north) {
   const y=bridgeDeck(x,north);
   return y>0 ? y+bridgeChalk : 0;
-}
-
-// A metal shaving travels less than .16 and its longest axis is <.058.
-// The first chalk dash starts beyond its reach. Use the bare slope.
-export function shavingFloor({x,z,vx,vz,y,life,h}) {
-  if(!nearBridgeFoot(x,-z,.22,true))return null;
-  if(nearBridgeFoot(x,-z,.22))return bridgeDeck;
-  // The first frame inside can fall on either side of the arc's
-  // apex. Metal travels in a straight line in plan view. Invert
-  // distance = life*t*(1-.32*t) once at launch to find the exact
-  // crossing height and protect tips that reach the edge first.
-  const dx=x-6.36, dy=-z-14.12;
-  const across=dx*bridgeNorth-dy*bridgeX;
-  const inward=-Math.sign(across)*(vx*bridgeNorth+vz*bridgeX);
-  if(inward<=0)return null;
-  const distance=(Math.abs(across)-1.2)/inward;
-  if(distance>.68*life)return null;
-  const t=(1-Math.sqrt(1-1.28*distance/life))/.64;
-  const along=(dx+distance*vx)*bridgeX+(dy-distance*vz)*bridgeNorth;
-  return y+4*t*(1-t)*h>=bridgeProfile(along) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.

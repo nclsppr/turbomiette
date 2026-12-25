@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, outdoorFoot, clearParticleTips, onBed, onToast, bridgeHeight, shavingFloor, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, woodFoot, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -224,6 +224,58 @@ function humanMarker(scene,i,duel,inkAt) {
   };
 }
 
+// Use the same trajectory at launch and when drawing the debris.
+function flight(g,age,t,position) {
+  const arc=4*t*(1-t);
+  let distance=age*(g.power?1:1-.32*t), height=arc*g.h, flutter=0;
+  if(!g.power && g.surface===surfaces.sand) {
+    // A single skip inside the same lifetime. The second flight takes
+    // a third as long, so the same gravity gives a ninth of the rise.
+    if(t<.75) {
+      const u=t*4/3;
+      height=4*u*(1-u)*g.h-.014*u;
+    } else {
+      const u=4*t-3;
+      height=4*u*(1-u)*g.h/9-.014-.006*u;
+      // Match the first arc at .75*(1-.32*.75), then brake to rest.
+      distance=g.life*(.57+.04*u*(2-u));
+    }
+  }
+  position.set(g.x+g.vx*distance,g.y+g.vy*distance+height,g.z+g.vz*distance);
+  if(!g.power && g.surface.flutter) {
+    flutter=g.surface.flutter*arc*Math.sin(g.spin+8*t);
+    position.x+=g.rightX*flutter;
+    position.z+=g.rightZ*flutter;
+  }
+  return flutter;
+}
+
+// Loose debris from beside the wood can pass below a raised edge.
+// Classify the first crossing once, independently of the frame rate.
+// Sand and metal never reverse in plan view. A leaf can double back,
+// so sample its flutter before refining the first detected crossing.
+function clearsWood(g,position) {
+  const deck=g.tipFloor(g.x,-g.z);
+  if(deck)return g.y>=deck;
+  const step=g.surface.flutter ? 1/64 : 1;
+  for(let end=step;end<=1;end+=step) {
+    flight(g,end*g.life,end,position);
+    const support=g.tipFloor(position.x,-position.z);
+    if(!support)continue;
+    let lo=end-step, hi=end, gap=position.y-support;
+    // A fixed bound at launch keeps the error below a millionth of a flight.
+    for(let i=0;i<20;i++) {
+      const mid=(lo+hi)/2;
+      flight(g,mid*g.life,mid,position);
+      const y=g.tipFloor(position.x,-position.z);
+      if(y) { hi=mid; gap=position.y-y; }
+      else lo=mid;
+    }
+    return gap>=0;
+  }
+  return false;
+}
+
 // Debris keeps the same yaw throughout its flight. Write the three
 // scaled XYZ Euler columns directly, in Matrix4.makeRotationFromEuler order.
 function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
@@ -260,14 +312,6 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // Test only low tips. A fibre just outside the embroidery should
   // keep its usual launch height, even if it later crosses the seam.
   if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
-  if(g.sideEntry) {
-    // A lateral spray may pass below the wood or clear its side.
-    // Remember which level the particle entered for the descent.
-    const deck=g.tipFloor(position.x,-position.z);
-    if(!deck)return;
-    g.sideEntry=false;
-    if(position.y<deck)g.tipFloor=null;
-  }
   if(g.tipFloor)clearParticleTips(a,j,g.tipFloor);
 }
 
@@ -597,24 +641,25 @@ function wheelDust(scene,state,light,cars,inkAt) {
             const level=g.onBread ? toastHeight : 0;
             g.floor=Math.max(level,inkAt?.(g.x,-g.z,level) ?? 0)+.001;
           }
-          // On the ramp the paint height is relative to the slope at
-          // each tip. Only launches near a marking need to follow it.
-          g.tipFloor=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
-          // A tire on soft ground can still throw debris back uphill.
-          // Bound the whole skip or flight, including flutter and spin.
-          g.sideEntry=false;
-          if(surface===surfaces.sand || surface===surfaces.earth) {
-            const reach=surface===surfaces.sand ? .22 : .40;
-            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,true);
-            if(g.tipFloor)g.sideEntry=!outdoorFoot(state.track,g.x,-g.z,reach);
-          } else if(bridge && !support)g.tipFloor=shavingFloor(g);
-          // Allow for the longest fibre's travel and flutter at the rim.
-          g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
-            Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;
           g.tone=surface.tones[variance>0?1:0]; g.surface=surface;
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
           if(surface.flutter) { g.rightX=s; g.rightZ=c; }
+          // On the ramp the paint height is relative to the slope at
+          // each tip. Only launches near a marking need to follow it.
+          g.tipFloor=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
+          // Bound the whole skip or flight, including flutter and spin.
+          // The metal chip and its tips stay within .22 of the wheel,
+          // short of the first chalk dash. Use the bare slope there.
+          if((bridge && !support) || surface===surfaces.sand || surface===surfaces.earth) {
+            const reach=surface===surfaces.earth ? .40 : .22;
+            g.tipFloor=woodFoot(state.track,g.x,-g.z,reach,true);
+            if(g.tipFloor && !woodFoot(state.track,g.x,-g.z,reach) && !clearsWood(g,position))
+              g.tipFloor=null;
+          }
+          // Allow for the longest fibre's travel and flutter at the rim.
+          g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
+            Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;
           if(!surface.stretch) {
             const yaw=p.heading+spin;
             g.cosYaw=Math.cos(yaw); g.sinYaw=Math.sin(yaw);
@@ -647,27 +692,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
       const t=g.age/g.life;
       // Compact in place, in step with the packed vertex data.
       active[count]=slot;
-      const arc=4*t*(1-t);
-      let distance=g.age*(g.power?1:1-.32*t), height=arc*g.h, flutter=0;
-      if(!g.power && g.surface===surfaces.sand) {
-        // A single skip inside the same lifetime. The second flight takes
-        // a third as long, so the same gravity gives a ninth of the rise.
-        if(t<.75) {
-          const u=t*4/3;
-          height=4*u*(1-u)*g.h-.014*u;
-        } else {
-          const u=4*t-3;
-          height=4*u*(1-u)*g.h/9-.014-.006*u;
-          // Match the first arc at .75*(1-.32*.75), then brake to rest.
-          distance=g.life*(.57+.04*u*(2-u));
-        }
-      }
-      position.set(g.x+g.vx*distance,g.y+g.vy*distance+height,g.z+g.vz*distance);
-      if(!g.power && g.surface.flutter) {
-        flutter=g.surface.flutter*arc*Math.sin(g.spin+8*t);
-        position.x+=g.rightX*flutter;
-        position.z+=g.rightZ*flutter;
-      }
+      const flutter=flight(g,g.age,t,position);
       if(g.power) {
         scale.set(.18*(1-t),.032*(1-t*t),.023*(1-t));
         writePose(matrices,count,position,g.launch,scale);
