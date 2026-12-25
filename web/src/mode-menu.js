@@ -1,5 +1,5 @@
 import './mode-menu.css';
-import {racePhoto, showCourseImage} from './studio.js';
+import {crewPortrait, racePhoto, showCourseImage} from './studio.js';
 import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
@@ -162,6 +162,11 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
 
   function illustrations(row,courses) {
     const id = row.dataset.mode;
+    const laps=courses.map(course=>course.laps);
+    const distance=laps.every(n=>n===laps[0]) ? laps.length+' × '+laps[0] : laps.reduce((a,b)=>a+b,0);
+    const format=text('span',distance+' tours');
+    format.className='event-distance';
+    row.querySelector('.event-meta').append(format);
     const strip = document.createElement('span');
     strip.className = 'cup-itinerary';
     strip.setAttribute('aria-hidden','true');
@@ -202,6 +207,24 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       : 'Terminé · '+score+' sur '+total);
   }
 
+  // Show the validated seats only on the event that owns this save.
+  // A missing portrait leaves the driver's initials in the same place.
+  function savedCrew(drivers) {
+    const crew=document.createElement('span');
+    crew.className='event-crew';
+    for (const driver of drivers) {
+      const seat=document.createElement('span');
+      seat.setAttribute('role','img');
+      seat.setAttribute('aria-label',driver.name);
+      seat.title=driver.name;
+      seat.dataset.initials=driver.name.split(' ').map(word=>word[0]).join('');
+      const portrait=crewPortrait(driver.id);
+      if (portrait) seat.append(portrait);
+      crew.append(seat);
+    }
+    return crew;
+  }
+
   function decorate(list) {
     if (!catalog) return;
     const saved=menuEvents();
@@ -218,13 +241,16 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       if (label || event?.award) {
         const badge=text('small',label || event.award);
         badge.className=label ? 'event-resume' : 'event-award';
+        if (event?.next && event.drivers.every(Boolean)) {
+          badge.replaceChildren(savedCrew(event.drivers),text('span',label),text('b',event.next.name));
+        }
         row.querySelector('span').append(badge);
       }
       if (!isCup(id)) continue;
       const courses=cupCourses(catalog,id);
       if (!row.querySelector('.cup-itinerary')) illustrations(row,courses);
       const stops=row.querySelectorAll('.cup-itinerary > span');
-      const next=event ? courses.findIndex(course=>course.id===event.next) : -1;
+      const next=courses.indexOf(event?.next);
       stops.forEach((stop,i)=>{
         stop.classList.toggle('completed',i<next);
         stop.classList.toggle('upcoming',i===next);

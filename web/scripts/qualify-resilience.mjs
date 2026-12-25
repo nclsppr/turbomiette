@@ -3,8 +3,8 @@ import { qualifyStartup } from './qualify-startup.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-// Use the bundled game and real Wasm. Only the controllers, visibility changes
-// and failing/slow asset responses are synthetic.
+// Use the bundled game and real Wasm. Only the controllers, visibility changes,
+// failing/slow asset responses and a final banner layout are synthetic.
 const url = new URL(process.argv[2]);
 url.searchParams.set('quality', 'low');
 url.searchParams.set('demo', '1');
@@ -354,19 +354,41 @@ try {
   // At double text size, two long button labels must not squeeze the
   // results to zero height or push the way back to the garage off screen.
   async function checkCupSize() {
-    for (const [width,height] of [[480,320],[320,480],[320,568],[430,568],[320,320],[390,360],[414,340],[568,320],[660,320]]) {
+    for (const [width,height,final=false] of [
+      [480,320],[320,480],[320,568],[430,568],[320,320],[390,360],[414,340],[568,320],[660,320],
+      [421,541,true],[320,701,true]
+    ]) {
       await page.setViewportSize({width,height});
-      assert.ok(await page.evaluate(()=>{
+      assert.ok(await page.evaluate(final=>{
         const body=document.querySelector('#panel-body');
         const panel=document.querySelector('#panel');
-        return panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1 &&
+        // Measure a final with a long name and the width of the painted crew.
+        // Restore the actual title and next round before the game sees input.
+        const title=panel.querySelector('.cup-title'), ticket=panel.querySelector('.next-course');
+        const banner=title.cloneNode(true), replay=document.createTextNode('Rejouer');
+        if (final) {
+          const winner=document.createElement('span'), crew=document.createElement('span');
+          winner.textContent='Joueur 2 · Prune Panique remporte la coupe\u00a0!';
+          crew.className='crew-badge';
+          banner.classList.add('cup-victory');
+          banner.querySelector('strong').append(winner);
+          banner.querySelector('small').replaceWith(crew);
+          title.replaceWith(banner);
+          ticket.replaceWith(replay);
+        }
+        const fits=panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1 &&
           body.clientHeight>=80 && body.scrollWidth<=body.clientWidth+1 &&
           [...document.querySelectorAll('#panel-actions button')].every(button=>{
             const r=button.getBoundingClientRect();
             return r.height>=44 && r.top>=0 && r.bottom<=innerHeight &&
               r.left>=0 && r.right<=innerWidth && button.scrollWidth<=button.clientWidth+1;
           });
-      }), 'Cup podium at '+width+'×'+height);
+        if (final) {
+          banner.replaceWith(title);
+          replay.replaceWith(ticket);
+        }
+        return fits;
+      },final), 'Cup podium at '+width+'×'+height);
     }
   }
   await checkCupSize();

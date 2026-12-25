@@ -982,6 +982,10 @@ export async function qualifyModeMenu(browser,site,catalog) {
       .every(row=>row.scrollWidth<=row.clientWidth+1)),'mode choices should fit without horizontal scrolling');
   }
   async function itinerary(lang) {
+    const formats=panel.locator('.event-distance');
+    assert.deepEqual(await formats.allTextContents(),[3,3,2].map(laps=>'3 × '+laps+' '+tr('tours',lang)));
+    assert.ok(await formats.evaluateAll(items=>items.every(el=>el.offsetHeight>0 &&
+      el.scrollWidth<=el.clientWidth+1 && el.parentElement.scrollWidth<=el.parentElement.clientWidth+1)));
     const stamps=panel.locator('.cup-itinerary svg');
     assert.deepEqual(await stamps.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
       catalog.season.stages.map(routeOutline));

@@ -104,8 +104,8 @@ export function sparkFloor(track,racer) {
 }
 
 function deckEdge(track,x,north,reach) {
-  if(track==='garage-workshop')return nearBridgeFoot(x,north,reach,true) ? bridgeHeight : null;
-  return outdoorFoot(track,x,north,reach,true);
+  const deck=woodFoot(track,x,north,reach,true);
+  return deck===bridgeDeck ? bridgeHeight : deck;
 }
 
 // Jets and sparks leave the chassis and can cross any edge of the deck.
@@ -115,7 +115,8 @@ function nearEdge(along,across,reach,sides) {
   return across<=reach && along<=reach && (along>=-reach || (sides && across>=-reach));
 }
 
-export function outdoorFoot(track,x,north,reach,sides=false) {
+export function woodFoot(track,x,north,reach,sides=false) {
+  if(track==='garage-workshop' && nearBridgeFoot(x,north,reach,sides))return bridgeDeck;
   if(track==='sandbox-square' && nearEdge(Math.abs(x-12.4)-3.36,Math.abs(north-15.92)-1.44,reach,sides))return plankHeight;
   if(track==='forest-picnic' && nearEdge(Math.abs(x-16.4)-1.76,Math.abs(north-17.44)-1.52,reach,sides))return rootHeight;
   return null;
@@ -227,12 +228,6 @@ function bridgeDeck(x,north) {
 export function bridgeHeight(x,north) {
   const y=bridgeDeck(x,north);
   return y>0 ? y+bridgeChalk : 0;
-}
-
-// A metal shaving travels less than .16 and its longest axis is <.058.
-// The first chalk dash starts beyond its reach. Use the bare slope.
-export function shavingFloor(x,north,sides=false) {
-  return nearBridgeFoot(x,north,.22,sides) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
