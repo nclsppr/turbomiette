@@ -152,6 +152,28 @@ quickMap.addEventListener('blur',event=>{
     if (pad) markPadFocus(poster);
   });
 });
+// A player can be inspecting a different course from the one selected
+// for the start. Update just its results, leaving the tour and zoom intact.
+function refreshMapProgress() {
+  const caption=panel.querySelector('#panel-title [data-preview]');
+  if (!caption || !panel.open) return;
+  const index=Number(caption.dataset.preview);
+  const pick=byId('tracks').children[index];
+  const stars=caption.querySelector('.gp-stars');
+  if (pick.dataset.stars!==undefined && stars?.dataset.stars!==pick.dataset.stars) {
+    const current=previewStars(pick);
+    current.dataset.stars=pick.dataset.stars;
+    if (stars) stars.replaceWith(current);
+    else caption.append(' ',current);
+  }
+  const badge=byId('map-brief')?.querySelector('strong');
+  const completed=pick.classList.contains('completed');
+  if (badge && badge.dataset.completed!==String(completed)) {
+    badge.dataset.completed=String(completed);
+    badge.textContent=courses[index].laps+' tours';
+    if (completed) badge.append(' · ','Terminé');
+  }
+}
 function openCircuit(trigger, stop) {
   const map = new Image();
   const {zoom,resetZoom}=mapZoom(panel,map);
@@ -273,15 +295,9 @@ function openCircuit(trigger, stop) {
     const position = document.createElement('small');
     position.textContent = tr('Aperçu')+' '+(index+1)+'/'+route.length+' · '+tr('Départ inchangé');
     caption.replaceChildren(position, tr(course.name));
-    const pick=picks[index];
-    const stars=previewStars(pick);
-    if (stars) caption.append(' ',stars);
-    if (brief) {
-      const badge=document.createElement('strong');
-      badge.textContent=course.laps+' tours';
-      if (pick.classList.contains('completed')) badge.append(' · ','Terminé');
-      brief.replaceChildren(badge,' ',course.brief);
-    }
+    caption.dataset.preview=index;
+    if (brief) brief.replaceChildren(document.createElement('strong'),' ',course.brief);
+    refreshMapProgress();
     choose?.setAttribute('aria-label', tr('Choisir')+' · '+tr(course.name));
     drawMap();
     // Return from a scrolled driving tip to the new course title.
@@ -641,7 +657,10 @@ function populate() {
     };
   }
   campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, say, leave, validResume:engine.validResume,
-    onProgressChange:picker.refresh});
+    onProgressChange:()=>{
+      picker.refresh();
+      refreshMapProgress();
+    }});
   chooseDriver(catalog.drivers.some(d=>d.id===pref('driver','lola')) ? pref('driver','lola') : 'lola');
   // A shared link previews a catalog entry without starting a race or saving a choice.
   const stage = catalog.season.stages.find(s => s.id === requestedStage);

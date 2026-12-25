@@ -316,6 +316,31 @@ async function checkProfileRefresh() {
   assert.match(await drawer.innerText(),/Bats chaque pilote/);
   await drawer.locator('.honours summary').press('Enter');
 }
+async function checkSpecialPreview() {
+  const updated=structuredClone(saved);
+  updated.players[1].stages=[stages[1]];
+  for (const mode of ['special','season']) {
+    await chooseMode(page,mode);
+    await page.locator('#quick-map').press('Enter');
+    await page.keyboard.press('ArrowRight');
+    const badge=page.locator('#map-brief strong');
+    const zoom=page.locator('.map-zoom');
+    const title=await page.locator('#panel-title').textContent();
+    assert.ok(title.includes(game.catalog.season.stages[1].title));
+    assert.equal(await page.locator('.map-choose').count(),Number(mode==='special'));
+    await zoom.press('Enter');
+    assert.doesNotMatch(await badge.textContent(),/Terminé/);
+    await updateProgress(JSON.stringify(updated));
+    assert.match(await badge.textContent(),/Terminé/);
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+    assert.ok(await zoom.evaluate(el=>el===document.activeElement));
+    await updateProgress(data[key]);
+    assert.doesNotMatch(await badge.textContent(),/Terminé/);
+    assert.equal(await page.locator('#panel-title').textContent(),title);
+    await page.keyboard.press('Escape');
+  }
+  await chooseMode(page,'grandPrix');
+}
 async function checkWorkshopRefresh() {
   const panel=page.locator('.workshop[open]');
   const raid=panel.locator('.kit-choice[data-kit=raid]');
@@ -381,6 +406,19 @@ async function checkGarageStars() {
     await page.keyboard.press('ArrowRight');
     assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
     assert.equal(await title.locator('.gp-stars .earned').count(),1);
+    // J2 earns another star on the map being inspected, not on the selected course.
+    const more=structuredClone(saved);
+    more.players[1].medals.push(game.catalog.grandPrix[1].objectives[0].id);
+    const zoom=page.locator('.map-zoom');
+    await zoom.press('Enter');
+    await updateProgress(JSON.stringify(more));
+    assert.ok(await title.getByRole('img',{name:two,exact:true}).isVisible());
+    assert.equal(await title.locator('.gp-stars .earned').count(),2);
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+    assert.ok(await zoom.evaluate(el=>el===document.activeElement));
+    await updateProgress(data[key]);
+    assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
+    await zoom.press('Enter');
     await checkChapter(two,2); // Previewing another map leaves the chapter unchanged.
     assert.equal(await kitchen.getAttribute('aria-pressed'),'true');
     await page.keyboard.press('ArrowLeft');
@@ -540,6 +578,7 @@ try {
   await capture('chapitre');
   await checkGarageStars();
   await checkWorkshopRefresh();
+  await checkSpecialPreview();
   await page.setViewportSize({width:360,height:800});
   await checkResumeMenu({available:true}); // Re-select the current mode from J2's backup.
   // A save in another tab must update existing rows without moving focus.
