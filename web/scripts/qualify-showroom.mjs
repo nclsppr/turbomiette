@@ -346,14 +346,48 @@ try {
   await tryPaint(4);
   await angle(0);
   assert.equal(await page.textContent('.paint-name strong'),'Framboise');
-  for (const [width,height] of [[320,480],[568,320],[1024,720]]) {
+  for (const [width,height] of [[320,480],[480,220],[480,240],[480,320],[568,220],[568,320],[1024,720]]) {
     await page.setViewportSize({width,height});
     assert.ok(await shop.locator('.crew-stage').evaluate(stage=>{
-      const {left,right}=stage.getBoundingClientRect();
+      const {left,right,top,height}=stage.getBoundingClientRect();
+      const panel=stage.closest('dialog');
+      const box=panel.getBoundingClientRect();
+      const compact=innerWidth===480 || innerHeight<=240;
+      if (compact && [...panel.querySelectorAll('button')].some(button=>{
+        const r=button.getBoundingClientRect();
+        return r.top<box.top+4 || r.bottom>box.bottom-4;
+      })) return false;
       const controls=Array.from(stage.querySelectorAll('button'),b=>b.getBoundingClientRect());
       return controls.length===3 && controls.every((r,i)=>r.width>=44 && r.height>=44 &&
-        r.left>=left && r.right<=right && (!i || controls[i-1].right<=r.left));
-    }),'Reachable paint turntable controls at '+width);
+        r.left>=left && r.right<=right && (!i || controls[i-1].right+4<=r.left) &&
+        (!compact || r.top>top+.78*height));
+    }),'Reachable paint turntable controls at '+width+'x'+height);
+  }
+  if (browser.browserType()===chromium) {
+    // Exercise native touch capture, including the click a release might
+    // synthesize on the starting chip. Keep the same GLB and saved profile.
+    const session=await page.context().newCDPSession(page);
+    const points=await chips.evaluateAll(nodes=>nodes.map(n=>{
+      const r=n.getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2};
+    }));
+    const touch=(type,i)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:i==null ? [] : [points[i]]});
+    await touch('touchStart',1);
+    await touch('touchMove',2);
+    await touch('touchMove',3);
+    await touch('touchEnd');
+    assert.equal(await page.textContent('.paint-name strong'),'Myrtille');
+    assert.ok(changed(raspberry,await sample(null,model))>15,'Slide recolours the same car');
+    await touch('touchStart',3);
+    await touch('touchMove',4);
+    await page.locator('.paint-chip:last-child:focus').waitFor();
+    await touch('touchCancel');
+    assert.equal(await page.textContent('.paint-name strong'),'Myrtille','Interrupted slide restores the trial');
+    await touch('touchStart',3);
+    await touch('touchMove',1);
+    await touch('touchEnd');
+    assert.equal(await chips.first().getAttribute('aria-pressed'),'true');
+    await session.detach();
   }
   await shop.locator('.crew-left').tap();
   await angle(315);
@@ -371,10 +405,36 @@ try {
   await page.locator('.paint-shop .crew-home').tap();
   await model.waitFor();
   assert.ok(changed(raspberry,await sample(null,model))<15,'Return to the same pose and trial paint');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-paint-0')),null);
+  const right=shop.locator('.crew-right');
+  await right.focus();
+  await chips.nth(2).hover();
+  await page.mouse.move(0,0);
+  assert.ok(await right.evaluate(b=>b===document.activeElement),'Return to the turntable after hovering');
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise');
+  await chips.nth(3).hover();
+  await tryPaint(0);
+  await page.mouse.move(0,0);
+  assert.equal(await chips.nth(3).getAttribute('aria-pressed'),'true','A confirms the displayed colour');
+  await angle(0);
+  await chips.nth(1).hover();
+  await page.keyboard.press('Shift+Tab');
+  await page.mouse.move(0,0);
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise','Keeping the trial when tabbing to rotation');
+  await page.keyboard.press('Tab');
+  await chips.nth(2).hover();
+  await tryPaint(5);
+  await page.mouse.move(0,0);
+  await angle(45);
+  assert.equal(await page.textContent('.paint-name strong'),'Menthe');
+  assert.equal(await chips.nth(3).getAttribute('aria-pressed'),'true');
+  await tryPaint(4);
+  await angle(0);
+  await chips.first().click();
   assert.equal(models.length,fetched,'Trying colours must not fetch more models');
   await page.keyboard.press('Escape');
   await model.waitFor({state:'detached'});
-  assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-paint-0')),null);
+  assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('turbo-ui-paint-0'))),{});
   assert.equal(await page.getAttribute('#crew-1','data-paint'),null);
   await page.evaluate(()=>delete navigator.getGamepads);
 

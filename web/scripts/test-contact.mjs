@@ -9,7 +9,7 @@ import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
-import {bedroomRampHeight,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
+import {bedroomRampHeight,jetFloor,sparkFloor,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
 import {installRouteBorder} from '../src/route-border.js';
 import {installClassicCards,installStageRibbon} from '../src/stage-ribbon.js';
 import {OverviewCamera} from '../src/race-camera.js';
@@ -120,6 +120,16 @@ for(const hz of [144,240]) {
   }
   assert.equal(bedroomRampHeight(14,15.2,.026),0,'a chip under the ramp stays below it');
   assert(Math.abs(bedroomRampHeight(14,15.2,2)-2)<1e-8);
+  // Reach the outer corner of either ramp, but keep the two levels
+  // separate when the vehicle passes underneath the raised strips.
+  for (const floor of [jetFloor,sparkFloor]) {
+    for (const [x,y] of [[1940,1600],[400,260]]) {
+      assert.equal(floor('unicorn-bedroom',{x,y,height:0}),bedroomRampHeight);
+    }
+    for (const [x,y] of [[1860,1520],[320,340],[1940,1680],[480,260]]) {
+      assert.equal(floor('unicorn-bedroom',{x,y,height:0}),null);
+    }
+  }
   const world=new Scene();
   world.matrixAutoUpdate=false;
   world.add(one,two);
@@ -1097,6 +1107,39 @@ for (const [track,probes,inks,stage] of [
       gap=Math.min(gap,tip.y-Math.max(base,hit?.point.y??base));
     }
     return gap;
+  }
+  // Trigger one drift reward at Malia's exit from the rainbow ramp
+  // or beside the plank on Seau express. Both centres are off the deck.
+  // The outer sparks can still hit the corner, or dive into the sand
+  // because the launch retains the bank of the chassis.
+  if (binding || stage==='seau-express') {
+    engine.start({track,driver:'malia',seed:42,mode:binding?'championship':'special',
+      specialStageID:stage});
+    let driver;
+    for(let n=0;n<=(binding ? 489 : 1168);n++)driver=engine.step(1/60,{},1.6,false,true).racers[0];
+    assert.equal(driver.height,0);
+    assert(binding ? driver.y>1592 && driver.x>1920 : driver.y<1448 && driver.chassisLift>0);
+    ray.ray.origin.set(14.45,.05,-13.64);
+    const support=binding ? ramps[0] : [ray.intersectObject(glb.scene,true)[0].object];
+    for (const paint of [null,binding ? ink : reverse.ink]) for (const hz of [60,120]) {
+      const scene=new Scene(), burst=makeDriftSparks(scene,paint);
+      const sparks=scene.getObjectByName('Drift sparks');
+      let closest=Infinity;
+      for(let n=1;n<.30*hz;n++) {
+        burst(driver,1/hz,n===1,false,track);
+        assert(sparks.visible && sparks.count===8);
+        for(let slot=0;slot<sparks.count;slot++) {
+          debrisPose(sparks,slot,model);
+          origin.setFromMatrixPosition(model);
+          assert(origin.distanceTo(sparks.boundingSphere.center)+model.getMaxScaleOnAxis()<sparks.boundingSphere.radius);
+          model.premultiply(sparks.matrix);
+          closest=Math.min(closest,tipGap(support,-Infinity,.5));
+        }
+      }
+      // On the descent the tape can add .044 above the bare strips.
+      const limit=binding && paint ? .047 : .003;
+      assert(closest>0 && closest<limit,track+' side exit at '+hz+' Hz, spark gap '+closest);
+    }
   }
   // In free laps, the metal shaving has no route paint to lift it.
   // Start each rear emitter just .005 past the lip of the cable bridge.

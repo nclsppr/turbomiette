@@ -720,6 +720,35 @@ function paintLabel(seat) {
   return seat===1 ? 'Peinture J1' : seat===2 ? 'Peinture J2' : 'Peinture';
 }
 
+// A tap still activates the button. After a horizontal slide the tray
+// captures the release instead, so no swatch receives a synthetic click.
+function slidePaint(tray) {
+  let drag;
+  tray.onpointerdown=event=>{
+    if (event.pointerType!=='touch' || !event.isPrimary) return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,original:tray.querySelector('[tabindex="0"]')};
+  };
+  tray.onpointermove=event=>{
+    if (event.pointerId!==drag?.id) return;
+    if (!drag.sliding) {
+      const dx=Math.abs(event.clientX-drag.x);
+      if (dx<10 || dx<=Math.abs(event.clientY-drag.y)) return;
+      drag.sliding=true;
+      tray.setPointerCapture(event.pointerId);
+    }
+    const chip=document.elementFromPoint(event.clientX,event.clientY)?.closest('.paint-chip');
+    if (tray.contains(chip)) chip.focus({preventScroll:true});
+  };
+  tray.onpointerup=tray.onpointercancel=event=>{
+    if (event.pointerId!==drag?.id) return;
+    if (drag.sliding && (event.type==='pointercancel' ||
+        !tray.contains(document.elementFromPoint(event.clientX,event.clientY)))) {
+      drag.original.focus({preventScroll:true});
+    }
+    drag=null;
+  };
+}
+
 // Use the existing turntable, canvas and cancellation path. Painting only
 // updates the active profile's copy of this driver, even in a mirror match.
 function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,close}) {
@@ -740,7 +769,23 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   tray.setAttribute('role','toolbar');
   tray.setAttribute('aria-label',paintLabel(seat));
   const choices=element('div',null,'paint-choices');
-  choices.append(caption,tray);
+  const hint=element('span',null,'paint-hint');
+  // Pair each gesture with its action, even on a single short line.
+  for (const [label,gesture] of [
+    ['Aperçu','M3 5h18M6 2 3 5l3 3M18 2l3 3-3 3'],
+    ['Choisir','M10 2v2M4 5l2 2M16 5l-2 2M2 11h2M18 11h-2']
+  ]) {
+    const action=element('span');
+    action.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${gesture}"/>
+      <path d="M8 22l-4-6a1.6 1.6 0 0 1 2.5-2l2 2V10a1.6 1.6 0 0 1 3.2 0v3l5 1a3 3 0 0 1 2.3 3.6L18 22Z"/>
+    </svg>`;
+    action.append(label);
+    hint.append(action);
+  }
+  choices.append(caption,tray,hint);
+  slidePaint(tray);
   const shop=element('div',null,'paint-shop');
   shop.append(stage,choices);
   panel.replaceChildren(heading,shop);
@@ -748,7 +793,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const badge=element('span','Aperçu','paint-preview');
   badge.hidden=true;
   stage.append(badge);
-  let turn, fallback, color, cursor, saved=profile[driver.id] ?? 0;
+  let turn, fallback, color, cursor, hover, saved=profile[driver.id] ?? 0;
   // Preview on the same turntable, even while the model is loading.
   // Only activation changes the tick, the garage and the saved profile.
   function preview(next) {
@@ -759,15 +804,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     if (fallback) enamelCar(fallback,driver,kit,color,seat);
     turn?.(0);
   }
+  function pointTo(chip) {
+    hover=null;
+    cursor=chip;
+    for (const choice of tray.children) choice.tabIndex=choice===chip ? 0 : -1;
+    preview(Number(chip.value));
+  }
   function showChoice() {
     for (const choice of tray.children) {
       const checked=Number(choice.value)===saved;
       choice.setAttribute('aria-pressed',String(checked));
-      choice.tabIndex=checked ? 0 : -1;
-      if (checked) cursor=choice;
+      if (checked) pointTo(choice);
     }
     cursor.focus({preventScroll:true});
-    preview(saved);
   }
   for(const item of colors) {
     const swatch=button('',()=>{
@@ -787,16 +836,15 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     // WebKit can dispatch a zero-distance move when the dialog opens
     // or scrolls under a stationary mouse.
     swatch.onpointermove=event=>{
-      if (event.pointerType==='mouse' && (event.movementX || event.movementY) && item.color!==color) {
-        // Inside the toolbar Enter, A and the next arrow must all start
-        // on the visible paint. Restore the earlier choice on mouse exit
-        // unless keyboard or pad navigation has taken over.
-        if (tray.contains(document.activeElement)) {
-          const previous=cursor;
-          swatch.focus({preventScroll:true});
-          cursor=previous;
-        } else preview(item.color);
-      }
+      if (event.pointerType!=='mouse' || !(event.movementX || event.movementY)) return;
+      const focus=document.activeElement;
+      if (focus===swatch) return;
+      // While hovering, Enter and A act on the displayed finish even if
+      // a turn button had focus. Keep the original tab stop for mouse exit.
+      const previous=hover ?? {focus,cursor};
+      if (shop.contains(focus) || focus===document.body) swatch.focus({preventScroll:true});
+      else preview(item.color);
+      hover=previous;
     };
     tray.append(swatch);
   }
@@ -808,25 +856,27 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const resize=new ResizeObserver(reveal);
   resize.observe(panel);
   panel.addEventListener('close',()=>resize.disconnect(),{once:true});
-  tray.addEventListener('focusin',event=>{
-    cursor=event.target;
-    for (const choice of tray.children) choice.tabIndex=choice===cursor ? 0 : -1;
-    preview(Number(cursor.value));
-  });
+  tray.addEventListener('focusin',event=>pointTo(event.target));
   // The turntable and palette share the same unconfirmed paint.
   shop.addEventListener('focusout',event=>{
+    if (!tray.contains(event.relatedTarget)) hover=null;
     if (!shop.contains(event.relatedTarget)) preview(saved);
   });
   tray.onpointerleave=event=>{
-    if (event.pointerType!=='mouse') return;
-    if (tray.contains(document.activeElement)) cursor.focus({preventScroll:true});
-    else preview(stage.contains(document.activeElement) ? Number(cursor.value) : saved);
+    if (event.pointerType!=='mouse' || !hover) return;
+    const previous=hover;
+    hover=null;
+    if (!tray.contains(document.activeElement)) return preview(saved);
+    pointTo(previous.cursor);
+    const target=shop.contains(previous.focus) ? previous.focus : cursor;
+    target.focus({preventScroll:true});
   };
   tray.onkeydown=event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target=toolbarTarget(event.target,event.key);
     if (!target) return;
     event.preventDefault();
+    hover=null; // Home or End may already be focused.
     target.focus();
   };
   const request=new AbortController();
@@ -848,7 +898,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     clearTimeout(timeout);
     const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
     turn=displayModel(stage,crewDescription(driver),(angle,width)=>draw(angle,width,color),signal,failed,
-      {status,bodywork,pose:{angle:0}});
+      {status,bodywork,pose:{angle:0},afterTurn:()=>{hover=null;}});
   }).catch(failed);
   return request;
 }

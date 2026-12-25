@@ -827,7 +827,14 @@ dialog.workshop { container:workshop / inline-size; }
   position:absolute; top:8px; right:8px; padding:4px 9px; border-radius:6px; pointer-events:none;
   font:italic 800 16px/1.1 var(--display); text-transform:uppercase; color:var(--ink); background:var(--yellow);
 }
-.paint-tray { display:grid; grid-template-columns:repeat(5,minmax(44px,1fr)); gap:6px; }
+.paint-tray { display:grid; grid-template-columns:repeat(5,minmax(44px,1fr)); gap:6px; touch-action:pan-y pinch-zoom; }
+.paint-hint { display:none; }
+@media (any-pointer:coarse) {
+  .paint-hint { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; margin-top:8px; font:700 .9375rem/1.2 Barlow,sans-serif; }
+  .paint-hint span { display:inline-flex; align-items:center; gap:5px; }
+  .paint-hint svg { width:24px; height:24px; color:var(--blue); }
+  .paint-shop:has(.paint-preview:not([hidden])) .paint-chip:focus { outline:3px solid var(--blue); outline-offset:1px; }
+}
 .paint-chip {
   position:relative; scroll-margin-block:8px; border:none; display:grid; place-items:center;
   padding:0; min-width:0; height:clamp(44px,15cqi,68px); border-radius:12px;
@@ -842,14 +849,25 @@ dialog.workshop { container:workshop / inline-size; }
 }
 .paint-chip:hover { box-shadow:inset 0 0 0 3px var(--ink); }
 .paint-chip:focus-visible,.paint-chip.pad-focus { outline:3px solid var(--blue); outline-offset:1px; }
-@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
+@media (min-width:480px) and (max-height:520px) and (orientation:landscape) {
   .paint-shop { display:grid; grid-template-columns:minmax(0,1fr) max(244px,40%); align-items:center; gap:16px; }
   .paint-shop .crew-stage { max-width:calc((100svh - 109px) * 4 / 3); }
   .paint-choices { margin:0; }
   .paint-tray .paint-chip { height:44px; }
   .paint-name { flex-direction:column; }
 }
-@media (max-width:539px) and (max-height:414px) {
+@media (min-width:480px) and (max-width:539px) and (orientation:landscape) {
+  dialog.workshop:has(.paint-shop) { width:calc(100vw - 8px); max-width:99vw; padding:8px; }
+  .paint-shop { grid-template-columns:minmax(0,1fr) 236px; gap:8px; }
+  .paint-tray { gap:4px; }
+}
+/* Leave the front wheels clear even when the plate is only 206px wide. */
+@media (min-width:480px) and (max-width:575px) and (orientation:landscape),
+       (min-width:576px) and (max-height:290px) {
+  .paint-shop .crew-stage { margin-bottom:20px; box-shadow:0 20px #0b2056; }
+  .paint-shop :is(.crew-status,.crew-left,.crew-right) { bottom:-14px; }
+}
+@media (max-width:479px) and (max-height:414px) {
   .paint-choices { margin-top:8px; }
   .paint-name { margin-bottom:6px; font-size:20px; }
   .paint-tray .paint-chip { height:44px; }
@@ -912,6 +930,19 @@ dialog.workshop { container:workshop / inline-size; }
   dialog.workshop p { margin:2px 0 0; line-height:1.2; }
   .workshop .kit-choice { margin-top:6px; padding:4px 8px 4px 4px; gap:1px 7px; line-height:1.16; }
   .workshop .kit-choice i { width:clamp(52px,16svh,76px); }
+}
+/* In a shallow window, put the heading over the palette so the 4:3
+   turntable keeps enough width for three separate touch targets. */
+@media (min-width:480px) and (max-height:290px) {
+  dialog.workshop[open]:has(.paint-shop) {
+    display:grid; grid-template-columns:minmax(0,1fr) max(236px,50%); align-items:center; gap:8px;
+    width:min(610px,100vw - 8px); max-width:99vw; max-height:97svh; padding:8px;
+  }
+  .workshop:has(.paint-shop) .gp-heading { grid-area:1/2; align-self:end; }
+  .paint-shop { display:contents; }
+  .paint-shop .crew-stage { grid-area:1/1/3/2; max-width:max(206px,calc((100svh - 52px) * 4 / 3)); margin:0 auto 20px; }
+  .paint-choices { grid-area:2/2; align-self:start; }
+  .paint-name { flex-direction:row; font-size:18px; margin-bottom:8px; }
 }
 @container workshop (width < 15.5rem) {
   .kit-choice { grid-template-columns:auto minmax(0,1fr); }

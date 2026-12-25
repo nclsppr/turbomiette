@@ -2824,6 +2824,22 @@ L’atelier partage les commandes de rotation de la galerie. Les deux flèches �
 
 Le [test du menu](../web/scripts/qualify-mode-menu.mjs) alterne souris, clavier, manette et toucher sur les deux profils en duel. Le [test 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant et après rotation, vérifie le maintien du focus et contrôle les trois cibles tactiles de 44 pixels au minimum.
 
+## Étincelles aux sorties latérales sur le Web
+
+Sur *Dodo Rodéo*, une gerbe de dérapage peut revenir au coin d’une rampe arc-en-ciel alors que le centre du bolide est déjà sur le parquet. Le [calcul du support](../web/src/tire-contact.js) tient compte de la portée latérale des pointes au pied des deux rampes, y compris pour les jets de turbo. Un bolide qui passe dessous reste au niveau du parquet. Sur *Seau express*, les étincelles gardent l’inclinaison du châssis au bord de la planche et remontent juste assez pour dégager le sable.
+
+Le [test de contact](../web/scripts/test-contact.mjs) rejoue deux positions de Malia avec la graine 42 et y déclenche une gerbe. Il compare les six pointes de chacune des huit étincelles aux modèles décodés à 60 et 120 Hz, avec et sans marquages, et vérifie que les étincelles restent dans le volume de rendu existant. Le changement conserve la géométrie, le nombre de particules et la physique.
+
+## Comparer les teintes au doigt sur le Web
+
+Dans **Atelier → Peinture**, glisser sur les miniatures permet de comparer les teintes sur le bolide. Lever le doigt conserve l’essai, toucher une miniature enregistre la teinte. Un geste interrompu ou relâché hors du nuancier rétablit l’essai précédent. Le défilement vertical reste disponible. Les pictogrammes « Aperçu » et « Choisir » illustrent les deux gestes avec les libellés bilingues du jeu.
+
+À 480 × 220, les flèches de rotation recouvraient le bouton central de 20 pixels. En paysage, à partir de 480 pixels de large et jusqu’à 290 pixels de haut, le titre et le bouton de fermeture passent au-dessus des teintes. Le plateau conserve son format 4:3 et les trois commandes gardent chacune au moins 44 × 44 pixels. Les contrôles vérifient aussi l’espace entre les commandes à 480 × 240, 480 × 320 et 568 × 220.
+
+Après une rotation, survoler une miniature puis appuyer sur Entrée ou A valide la teinte affichée. En quittant le nuancier sans agir, le joueur retrouve le bouton de rotation et l’essai précédents. Les touches Début et Fin, la tabulation vers le plateau et les boutons d’épaule conservent la teinte à l’essai.
+
+Le [contrôle 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant et après glissement, teste une interruption et vérifie le profil ainsi que les chargements de modèles. Le [contrôle du menu](../web/scripts/qualify-mode-menu.mjs) couvre le repli 2D, le petit écran en paysage et les consignes en français et en anglais.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
