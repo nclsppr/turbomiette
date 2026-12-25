@@ -1729,7 +1729,7 @@ for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
   const state={track,racers:[car],phase:'racing',round:0};
   const step=makeTirePrints(world,state,patches);
   const mesh=world.getObjectByName('Tire prints'), style=mesh.geometry.attributes.treadStyle;
-  for(const {center,size,rotation} of patches) {
+  for(const {center,size,rotation,kind} of patches) {
     assert.equal(rotation,0);
     // Approach the west edge. On the blanket the last mark has its
     // centre at 2.03, with the front corners just inside the cloth.
@@ -1746,7 +1746,8 @@ for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
     step(state,.1,false,false);
     assert.equal(mesh.count,4);
     assert(treadCenter(mesh,0).x*100<center.x-size.x/2);
-    assert(treadCorner(mesh,0,1).x*100>center.x-size.x/2);
+    if(kind==='wood')assert(Math.abs(treadCorner(mesh,0,1).x*100-(center.x-size.x/2))<.001);
+    else assert(treadCorner(mesh,0,1).x*100>center.x-size.x/2);
     assert.deepEqual([0,1,2,3].map(i=>style.getY(i)),[0,1,0,1],track+' clip both tires at patch edge');
   }
   world.updateMatrixWorld();
@@ -1759,6 +1760,37 @@ for (const track of ['sandbox-square','forest-picnic','christmas-garden']) {
     assert(lifted.y>highest && lifted.y<.038,track+' between print and arch foot');
     lifted.project(camera); corner.project(camera);
     assert(Math.hypot(lifted.x-corner.x,lifted.y-corner.y)<1e-10 && lifted.z<corner.z);
+  }
+  const wood=patches.find(p=>p.kind==='wood');
+  if(wood) {
+    // At both feet of the slope the wood starts below the tread plane.
+    // Even an opaque deck lets the print show on its first bevel.
+    const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.05);
+    for(const side of [-1,1]) {
+      const edge=(wood.center.x+side*wood.size.x/2)/100;
+      ray.ray.origin.set(edge-side*.018,.05,-wood.center.y/100-.148);
+      const [hit]=ray.intersectObject(scene,true);
+      assert(hit && hit.object.material.depthWrite && hit.point.y>.001 && hit.point.y<.004,
+        track+' exposed wood at the foot of the slope');
+      for(const tilt of [0,-.38]) {
+        state.round++;
+        step(state,.1,false,false);
+        // Leave the left rear probe .02 outside the deck at emission.
+        car.heading=(side<0 ? 0 : Math.PI)+tilt;
+        car.x=100*(edge+side*.22+.155*Math.cos(car.heading)+.148*Math.sin(car.heading));
+        car.y=wood.center.y;
+        step(state,.1,false,false);
+        car.x-=side*20.5;
+        step(state,.1,false,false);
+        assert.equal(mesh.count,2);
+        for(let k=0;k<4;k++) {
+          const dx=side*(treadCorner(mesh,0,k).x-edge);
+          assert(dx>=0,track+' print visible on wood at '+edge);
+          if(!tilt)assert(Math.abs(dx-(k===0 || k===3 ? .105 : 0))<1e-5,
+            'keep the dry end of the tread');
+        }
+      }
+    }
   }
   if(track==='christmas-garden') {
     // The decoded sheet blends over the snow. A stamp centred outside
