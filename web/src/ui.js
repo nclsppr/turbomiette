@@ -530,6 +530,14 @@ function visitSpecials() {
   byId('mode').value = 'special';
 }
 
+// Use the same actions as the garage shortcut and a thumbnail press.
+// In particular, remember both seats before switching to the solo event.
+function chooseSpecial(stage) {
+  visitSpecials();
+  modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
+  byId('tracks').querySelector('[data-course="'+stage.id+'"]').click();
+}
+
 switchTracks.addEventListener('click', () => {
   if (isSeasonal(byId('mode').value)) {
     byId('mode').value = previousRace?.mode ?? 'championship';
@@ -656,7 +664,7 @@ function populate() {
       focusTrigger=trigger;
     };
   }
-  campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, say, leave, validResume:engine.validResume,
+  campaign = setupGrandPrix({catalog, showroom:engine.showroom, startResume, chooseTrack, chooseSpecial, say, leave, validResume:engine.validResume,
     onProgressChange:()=>{
       picker.refresh();
       refreshMapProgress();

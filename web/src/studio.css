@@ -131,6 +131,13 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
 /* On a short, narrow screen the tip can push Choose and Close entirely
    below the fold. Keep the full-size tip after the map controls. */
 @media (max-width:450px) and (max-height:414px) {
+  /* Leave both rows of controls visible at 200% text. The Grand Prix
+     stars share the course line below the condensed preview label. */
+  @container map (width < 12rem) {
+    #panel[data-kind=circuit] #panel-title { font-size:.9375rem; }
+    #panel[data-kind=circuit] #panel-title small { font:italic 800 .8125rem/1.1 var(--display); }
+    #panel[data-kind=circuit] #panel-title .gp-stars { width:1.75em; }
+  }
   @container map (width < 18rem) {
     #panel[data-kind=circuit]:has(#map-brief) #panel-actions { grid-row:3; }
   }

@@ -1,4 +1,5 @@
 import {tr} from './i18n.js';
+import {coursePoster} from './mode-menu.js';
 import {achievements, awardNotices, honours, showCourseImage, vehicleKits} from './studio.js';
 import './studio.css';
 import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
@@ -82,7 +83,7 @@ function objectives(chapter, medals, hint) {
   return ul;
 }
 
-export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say, leave, validResume, onProgressChange}) {
+export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, chooseSpecial, say, leave, validResume, onProgressChange}) {
   const chapters = catalog.grandPrix ?? [];
   const driver = id=>catalog.drivers.find(d=>d.id===id);
   const track = id=>catalog.tracks.find(c=>c.id===id);
@@ -117,6 +118,9 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     mode.value='grandPrix';
     mode.dispatchEvent(new Event('change'));
     chooseTrack(circuit);
+    focusStart();
+  }
+  function focusStart() {
     // Wait for the translation observer: a goal may wrap onto another
     // line in English. Scroll just enough to reveal Start on a phone.
     const start=byId('go');
@@ -124,6 +128,25 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
     queueMicrotask(()=>{
       if (document.activeElement===start) start.scrollIntoView({block:'nearest'});
     });
+  }
+  function describeStage(button,stage,player,prefix='brief-') {
+    const done=player.stages.includes(stage.id);
+    let details=button.querySelector('.stage-brief');
+    if (details && button.classList.contains('completed')===done) return;
+    button.classList.toggle('completed',done);
+    // The drawer and the garage can both show this stage. Give each
+    // button its own description, including the gate directions.
+    if (!details) {
+      details=tag('small',null,'stage-brief');
+      details.id=prefix+stage.id;
+      details.hidden=true;
+      button.append(details);
+      button.setAttribute('aria-describedby',details.id);
+    }
+    details.replaceChildren(...(done ? ['Terminé',' · '] : []),stage.laps+' tours. ',
+      stage.brief,' ',catalog.artworkDescriptions[stage.id]);
+    const badge=button.querySelector('.stage-mark');
+    if (badge) badge.textContent=done?'Terminé':stage.laps+' tours';
   }
   function garage(config) {
     current=config;
@@ -166,24 +189,8 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       if (mode==='season') panel.append(text(catalog.season.brief),
         tag('small','Trois manches en une session. Les succès sont enregistrés à chaque arrivée.'));
       for (const button of byId('tracks').children) {
-        const done=p.stages.includes(button.dataset.course);
-        let details=button.querySelector('.stage-brief');
-        if (details && button.classList.contains('completed')===done) continue;
         const stage=catalog.season.stages.find(s=>s.id===button.dataset.course);
-        button.classList.toggle('completed',done);
-        // A check mark alone is silent. Keep each sentence separate so the
-        // language switch can translate it in place, including previews of later rounds.
-        if (!details) {
-          details=tag('small',null,'stage-brief');
-          details.id='brief-'+stage.id;
-          details.hidden=true;
-          button.append(details);
-          button.setAttribute('aria-describedby',details.id);
-        }
-        // aria-describedby takes precedence over aria-description. Preserve
-        // the gate directions when adding the shorter driving hint.
-        details.replaceChildren(...(done ? ['Terminé',' · '] : []),stage.laps+' tours. ',
-          stage.brief,' ',catalog.artworkDescriptions[stage.id]);
+        describeStage(button,stage,p);
       }
     }
     garageGrid=p.series[mode];
@@ -285,6 +292,18 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       list.append(btn);
       return {btn,label};
     });
+    const specials=tag('div',null,'gp-specials');
+    for (const stage of catalog.season.stages) {
+      const card=button('',()=>{
+        drawer.close();
+        chooseSpecial(stage);
+        focusStart();
+      });
+      const mark=tag('small',null,'stage-mark');
+      mark.setAttribute('aria-hidden','true');
+      card.append(coursePoster(stage,true),tag('strong',stage.title),mark);
+      specials.append(card);
+    }
     // Keep the focused controls, open sections and exact resume grids in
     // place while another tab saves a race or restores a different book.
     updateProfile=player=>{
@@ -298,6 +317,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
       score.append(text('Coupe des flocons · '+completedStages(player)+' / '+catalog.season.stages.length));
       awards.update(player);
+      catalog.season.stages.forEach((stage,i)=>describeStage(specials.children[i],stage,player,'profile-brief-'));
       tip.hidden=owner===2 || isDemo || player.rivals.length>=chapters.length;
       for (const [index,c] of chapters.entries()) {
         const {btn,label}=cards[index];
@@ -319,7 +339,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       }
     };
     updateProfile(p);
-    drawer.append(list,challenges.menu(()=>drawer.close()));
+    drawer.append(list,tag('h3','Épreuves spéciales'),specials,challenges.menu(()=>drawer.close()));
     if(!isDemo && owner!==2) drawer.append(challenges.transfer(book,()=>{garage(current);openProfiles();},validResume));
     if(!drawer.open) drawer.showModal();
   }

@@ -192,7 +192,7 @@
   border-radius:26% / 40%; box-shadow:0 1px 0 1px var(--ink);
   fill:none; stroke:white; stroke-width:19; stroke-linejoin:round; pointer-events:none;
 }
-.cup-itinerary img[src^="data:"] + svg { display:none; }
+.cup-stop-photo img[src^="data:"] + svg { display:none; }
 @media (forced-colors:active) {
   .cup-stop-photo > svg { background:Canvas; stroke:CanvasText; border-color:CanvasText; }
 }
