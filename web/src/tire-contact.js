@@ -217,11 +217,14 @@ function nearBridgeFoot(x,north,reach,sides=false) {
   return nearEdge(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56,Math.abs(dx*bridgeNorth-dy*bridgeX)-1.2,reach,sides);
 }
 
+function bridgeProfile(along) {
+  return Math.max(0,Math.min(.32,(2.56-Math.abs(along))/6.5));
+}
+
 function bridgeDeck(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
-  const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
-  return along<2.56 ? Math.min(.32,(2.56-along)/6.5) : 0;
+  return bridgeProfile(dx*bridgeX+dy*bridgeNorth);
 }
 
 export function bridgeHeight(x,north) {
@@ -231,8 +234,22 @@ export function bridgeHeight(x,north) {
 
 // A metal shaving travels less than .16 and its longest axis is <.058.
 // The first chalk dash starts beyond its reach. Use the bare slope.
-export function shavingFloor(x,north,sides=false) {
-  return nearBridgeFoot(x,north,.22,sides) ? bridgeDeck : null;
+export function shavingFloor({x,z,vx,vz,y,life,h}) {
+  if(!nearBridgeFoot(x,-z,.22,true))return null;
+  if(nearBridgeFoot(x,-z,.22))return bridgeDeck;
+  // The first frame inside can fall on either side of the arc's
+  // apex. Metal travels in a straight line in plan view. Invert
+  // distance = life*t*(1-.32*t) once at launch to find the exact
+  // crossing height and protect tips that reach the edge first.
+  const dx=x-6.36, dy=-z-14.12;
+  const across=dx*bridgeNorth-dy*bridgeX;
+  const inward=-Math.sign(across)*(vx*bridgeNorth+vz*bridgeX);
+  if(inward<=0)return null;
+  const distance=(Math.abs(across)-1.2)/inward;
+  if(distance>.68*life)return null;
+  const t=(1-Math.sqrt(1-1.28*distance/life))/.64;
+  const along=(dx+distance*vx)*bridgeX+(dy-distance*vz)*bridgeNorth;
+  return y+4*t*(1-t)*h>=bridgeProfile(along) ? bridgeDeck : null;
 }
 
 // KitchenLayout.toastContactHeight. The pat is a local detail only.

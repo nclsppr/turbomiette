@@ -607,12 +607,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
             const reach=surface===surfaces.sand ? .22 : .40;
             g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,true);
             if(g.tipFloor)g.sideEntry=!outdoorFoot(state.track,g.x,-g.z,reach);
-          } else if(bridge && !support) {
-            // A shaving beside the cable bridge can cross its low
-            // side, just like a leaf beside the root.
-            g.tipFloor=shavingFloor(g.x,-g.z,true);
-            if(g.tipFloor)g.sideEntry=!shavingFloor(g.x,-g.z);
-          }
+          } else if(bridge && !support)g.tipFloor=shavingFloor(g);
           // Allow for the longest fibre's travel and flutter at the rim.
           g.rug=state.track==='unicorn-bedroom' && g.y<.12 &&
             Math.abs(g.x-14.1)<6.32 && Math.abs(g.z+9)<5.12;

@@ -1194,31 +1194,38 @@ for (const [track,probes,inks,stage] of [
     }
     // Drive straight away from each long edge. A shaving from the
     // concrete clears the low side and lands on the slope. The same
-    // spray at the centre must stay beneath the level deck.
+    // spray at the centre must stay beneath the level deck. A .01
+    // change in offset lets the chip rise above the edge before entry,
+    // even when two frames straddle the crossing.
     const angle=Math.atan2(.55,-.37), u=Math.cos(angle), v=Math.sin(angle);
-    for(const side of [-1,1]) for(const crest of [false,true])
-      for(const light of [false,true]) for(const hz of [60,120,144]) {
-        const along=crest ? 0 : -side*2.35, across=side*1.42;
+    for(const side of [-1,1]) for(const [distance,offset,above] of [
+      [2.35,1.42,true],[0,1.42,false],[2.17,1.40,false],[2.17,1.41,true]
+    ])
+      for(const light of [false,true]) for(const hz of [30,60,120,144,240]) {
+        const along=-side*distance, across=side*offset;
         const driver={...p,x:100*(6.36+along*u+across*v),y:100*(14.12+along*v-across*u),
           heading:angle-side*Math.PI/2,speed:320,drift:1,jumpHeight:0,height:0,
           chassisLift:0,pitch:0,bank:0,chassisBank:0,boosting:false,
           rearLeftSurface:'table',rearRightSurface:'table'};
         const race={...state,track,mode:'freeLaps',racers:[driver]}, world=new Scene();
         const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
-        let closest=Infinity, peak=0;
+        let closest=Infinity, peak=0, last;
         for(let n=1;n<hz*.24;n++) {
           frame(race,{},1/hz,640,false,false,light);
           driver.speed=driver.drift=0;
           if(!trail.count)break;
           debrisPose(trail,0,model);
-          // Wait for the centre to cross the edge of the decoded deck.
+          // A tip can reach the slope while the centre is outside.
+          if(above)closest=Math.min(closest,tipGap(floor,-Infinity,top));
           probe.ray.origin.set(model.elements[12],top,model.elements[14]);
           if(!probe.intersectObjects(floor,false).length)continue;
-          peak=Math.max(peak,model.elements[13]);
-          if(!crest)closest=Math.min(closest,tipGap(floor,-Infinity,top));
+          last=model.elements[13];
+          peak=Math.max(peak,last);
         }
-        if(crest)assert(peak>0 && peak<.13,'shaving lifted onto the bridge');
-        else assert(closest>0 && closest<.003,'shaving at bridge side '+side+' at '+hz+' Hz, gap '+closest);
+        const label='shaving at bridge side '+side+' / '+distance+' / '+offset+' at '+hz+' Hz';
+        assert(last>0,label+' missed the deck');
+        if(above)assert(closest>0 && closest<.003,label+', gap '+closest);
+        else assert(peak<.13 && last<.065,label+' lifted onto the bridge, peak '+peak+', height '+last);
       }
   }
   // The root probes also pick up the forest floor. Sample that flat
