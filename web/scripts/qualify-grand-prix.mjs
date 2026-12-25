@@ -269,6 +269,53 @@ async function checkResumeMenu({available=false,english=false,progress=available
   assert.equal(await driver.getAttribute('data-id'),before);
   assert.ok(await page.locator('#race').isHidden());
 }
+async function checkProfileRefresh() {
+  const drawer=page.locator('.gp-drawer[open]');
+  const cards=drawer.locator('.gp-courses button');
+  const totals=()=>cards.evaluateAll(rows=>rows.map(b=>b.querySelectorAll('.gp-stars .earned').length));
+  const full=structuredClone(saved);
+  const p=full.players[1];
+  p.medals=game.catalog.grandPrix.flatMap(c=>c.objectives.map(o=>o.id));
+  p.rivals=game.catalog.grandPrix.map(c=>c.rivalID);
+  p.stages=stages;
+  p.cups=1;
+  await drawer.locator('.honours summary').press('Enter');
+  await drawer.locator('.honours ul').focus();
+  await updateProgress(JSON.stringify(full));
+  assert.match(await drawer.locator('.gp-score').innerText(),/18\/18.*1 coupe/);
+  assert.match(await drawer.locator('.gp-score').innerText(),/Coupe des flocons · 3 \/ 3/);
+  assert.doesNotMatch(await drawer.innerText(),/restauré|Bats chaque pilote/);
+  assert.equal(await drawer.locator('.honours[open] ul:focus .unlocked').count(),6);
+  assert.deepEqual(await totals(),[3,3,3,3,3,3]);
+  assert.equal(await cards.locator('.gp-sticker').count(),6);
+  assert.match(await cards.first().getAttribute('aria-description'),/^Autocollant · /);
+  const art=cards.locator('.gp-poster');
+  assert.deepEqual(await art.evaluateAll(images=>images.map(img=>img.src)),
+    await page.locator('#tracks button img').evaluateAll(images=>images.map(img=>img.src)));
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:320,height:480});
+  for (const scale of [100,200]) {
+    const large=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+    assert.ok(await cards.evaluateAll(rows=>rows.every(b=>{
+      const boxes=[...b.children].map(n=>n.getBoundingClientRect());
+      return b.clientWidth>=b.scrollWidth && b.clientHeight>=b.scrollHeight &&
+        b.offsetWidth<=b.closest('dialog').clientWidth && boxes.every((r,i)=>r.width>0 &&
+          boxes.slice(i+1).every(t=>r.right<=t.left || t.right<=r.left || r.bottom<=t.top || t.bottom<=r.top));
+    })),'poster, title, sticker and stars fit at '+scale+'%');
+    await large.evaluate(style=>style.remove());
+  }
+  await page.setViewportSize(viewport);
+  await cards.first().focus();
+  await updateProgress(data[key]);
+  assert.ok(await cards.first().evaluate(b=>b===document.activeElement));
+  assert.match(await cards.first().getAttribute('aria-label'),/2 étoiles sur 3$/);
+  assert.equal(await cards.first().getAttribute('aria-description'),null);
+  assert.equal(await cards.locator('.gp-sticker').count(),0);
+  assert.deepEqual(await totals(),counts);
+  assert.match(await drawer.innerText(),/restauré/);
+  assert.match(await drawer.innerText(),/Bats chaque pilote/);
+  await drawer.locator('.honours summary').press('Enter');
+}
 async function checkWorkshopRefresh() {
   const panel=page.locator('.workshop[open]');
   const raid=panel.locator('.kit-choice[data-kit=raid]');
@@ -465,6 +512,7 @@ try {
   assert.equal(await page.locator('.gp-courses button').count(),6);
   assert.match(await page.locator('.gp-drawer').innerText(),/restauré/);
   await capture('profils');
+  await checkProfileRefresh();
   await page.locator('.gp-drawer .race-settings summary').click();
   await page.locator('.gp-drawer [data-setting=night]').check();
   await page.locator('.gp-drawer .race-settings summary').click();

@@ -582,25 +582,29 @@ export function achievements(p) {
 export function unlocks(p) {
   return {classic:true,raid:p.medals.length>=3 || !!p.stages.length,sprint:p.medals.length>=9 || !!p.seasons.length};
 }
-export function honours(player) {
-  const list=achievements(player);
+export function honours() {
   const group=element('details',null,'honours');
-  const summary=element('summary','Succès · '+list.filter(([,got])=>got).length+' / '+list.length);
+  const summary=element('summary');
   summary.id='honours-title';
   const grid=element('ul');
   grid.tabIndex=0;
   // Keep the list semantics in Safari when the stars replace the bullets.
   grid.setAttribute('role','list');
   grid.setAttribute('aria-labelledby',summary.id);
-  for(const [label,got] of list) {
-    const row=element('li',null,got?'unlocked':'');
-    const award=element('span',got?'★':'☆');
-    award.setAttribute('role','img');
-    award.setAttribute('aria-label',got?'Obtenu':'À gagner');
-    row.append(award,label); grid.append(row);
-  }
   group.append(summary,grid);
-  return group;
+  function update(player) {
+    const list=achievements(player);
+    summary.textContent='Succès · '+list.filter(([,got])=>got).length+' / '+list.length;
+    grid.replaceChildren(...list.map(([label,got])=>{
+      const row=element('li',null,got?'unlocked':'');
+      const award=element('span',got?'★':'☆');
+      award.setAttribute('role','img');
+      award.setAttribute('aria-label',got?'Obtenu':'À gagner');
+      row.append(award,label);
+      return row;
+    }));
+  }
+  return {group,update};
 }
 const chip = color => '#'+color.toString(16).padStart(6,'0');
 
