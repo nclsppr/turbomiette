@@ -769,7 +769,21 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   tray.setAttribute('role','toolbar');
   tray.setAttribute('aria-label',paintLabel(seat));
   const choices=element('div',null,'paint-choices');
-  const hint=element('span','Glisse pour essayer, touche pour choisir','paint-hint');
+  const hint=element('span',null,'paint-hint');
+  // Pair each gesture with its action, even on a single short line.
+  for (const [label,gesture] of [
+    ['Aperçu','M3 5h18M6 2 3 5l3 3M18 2l3 3-3 3'],
+    ['Choisir','M10 2v2M4 5l2 2M16 5l-2 2M2 11h2M18 11h-2']
+  ]) {
+    const action=element('span');
+    action.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${gesture}"/>
+      <path d="M8 22l-4-6a1.6 1.6 0 0 1 2.5-2l2 2V10a1.6 1.6 0 0 1 3.2 0v3l5 1a3 3 0 0 1 2.3 3.6L18 22Z"/>
+    </svg>`;
+    action.append(label);
+    hint.append(action);
+  }
   choices.append(caption,tray,hint);
   slidePaint(tray);
   const shop=element('div',null,'paint-shop');

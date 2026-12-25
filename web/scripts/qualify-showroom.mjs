@@ -346,16 +346,22 @@ try {
   await tryPaint(4);
   await angle(0);
   assert.equal(await page.textContent('.paint-name strong'),'Framboise');
-  for (const [width,height] of [[320,480],[480,320],[568,320],[1024,720]]) {
+  for (const [width,height] of [[320,480],[480,220],[480,240],[480,320],[568,220],[568,320],[1024,720]]) {
     await page.setViewportSize({width,height});
     assert.ok(await shop.locator('.crew-stage').evaluate(stage=>{
       const {left,right,top,height}=stage.getBoundingClientRect();
-      const panel=stage.closest('dialog').getBoundingClientRect();
+      const panel=stage.closest('dialog');
+      const box=panel.getBoundingClientRect();
+      const compact=innerWidth===480 || innerHeight<=240;
+      if (compact && [...panel.querySelectorAll('button')].some(button=>{
+        const r=button.getBoundingClientRect();
+        return r.top<box.top+4 || r.bottom>box.bottom-4;
+      })) return false;
       const controls=Array.from(stage.querySelectorAll('button'),b=>b.getBoundingClientRect());
       return controls.length===3 && controls.every((r,i)=>r.width>=44 && r.height>=44 &&
-        r.left>=left && r.right<=right && (!i || controls[i-1].right<=r.left) &&
-        (innerWidth!==480 || (r.top>top+.78*height && r.bottom<=panel.bottom-4)));
-    }),'Reachable paint turntable controls at '+width);
+        r.left>=left && r.right<=right && (!i || controls[i-1].right+4<=r.left) &&
+        (!compact || r.top>top+.78*height));
+    }),'Reachable paint turntable controls at '+width+'x'+height);
   }
   if (browser.browserType()===chromium) {
     // Exercise native touch capture, including the click a release might

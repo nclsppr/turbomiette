@@ -557,21 +557,26 @@ async function checkDuelPaint(page,url,catalog) {
       await page.setViewportSize({width:390,height:844});
       await page.keyboard.press('End');
       await page.waitForFunction(()=>document.querySelector('.paint-chip:last-child:focus')?.getBoundingClientRect().bottom>320);
-      await page.setViewportSize({width:480,height:320});
-      await page.waitForFunction(()=>{
-        const panel=document.querySelector('.workshop').getBoundingClientRect();
-        const chip=document.querySelector('.paint-chip:last-child:focus')?.getBoundingClientRect();
-        const badge=document.querySelector('.paint-preview').getBoundingClientRect();
-        return chip && chip.bottom<=panel.bottom-4 && badge.top>=panel.top && badge.width>0;
-      });
-      await checkBody(fallback,'Vanille');
-      assert.ok(await dialog.evaluate(panel=>{
-        const box=panel.getBoundingClientRect();
-        return ['.gp-heading button','.paint-hint','.paint-tray','.crew-stage'].every(selector=>{
-          const r=panel.querySelector(selector).getBoundingClientRect();
-          return r.width>0 && r.top>=box.top && r.bottom<=box.bottom;
+      assert.deepEqual((await dialog.locator('.paint-hint span').allTextContents()).map(text=>text.trim()),['Aperçu','Choisir']);
+      for (const [width,height] of [[480,320],[480,220],[568,220]]) {
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(()=>{
+          const panel=document.querySelector('.workshop').getBoundingClientRect();
+          const chip=document.querySelector('.paint-chip:last-child:focus')?.getBoundingClientRect();
+          const badge=document.querySelector('.paint-preview').getBoundingClientRect();
+          return chip && chip.bottom<=panel.bottom-4 && badge.top>=panel.top && badge.width>0;
         });
-      }),'Touch hint, palette, model and close button fit in short landscape');
+        await checkBody(fallback,'Vanille');
+        assert.ok(await dialog.evaluate(panel=>{
+          const box=panel.getBoundingClientRect();
+          const gestures=Array.from(panel.querySelectorAll('.paint-hint svg'),svg=>svg.getBoundingClientRect());
+          return gestures.length===2 && gestures[0].top===gestures[1].top && gestures.every(r=>r.width>=24) &&
+            ['.gp-heading button','.paint-hint','.paint-tray','.crew-stage'].every(selector=>{
+              const r=panel.querySelector(selector).getBoundingClientRect();
+              return r.width>0 && r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom;
+            });
+        }),'Touch hints, palette, car and close button fit at '+width+'x'+height);
+      }
       await page.setViewportSize(viewport);
       await page.keyboard.press('Home');
     }
@@ -698,7 +703,7 @@ async function checkDuelPaint(page,url,catalog) {
   assert.deepEqual(await actions.locator('small').allTextContents(),['Mint','Raspberry']);
   await actions.last().click();
   assert.equal(await dialog.locator('h2').textContent(),'P2 paint');
-  assert.equal(await dialog.locator('.paint-hint').textContent(),'Slide to preview, tap to choose');
+  assert.deepEqual((await dialog.locator('.paint-hint span').allTextContents()).map(text=>text.trim()),['Preview','Choose']);
   await page.keyboard.press('Home');
   assert.equal(await dialog.locator('.paint-preview:visible').textContent(),'Preview');
   assert.equal(await dialog.locator('.paint-chip[aria-pressed=true]').getAttribute('aria-label'),'Raspberry');
