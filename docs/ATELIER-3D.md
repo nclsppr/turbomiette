@@ -2840,6 +2840,20 @@ Après une rotation, survoler une miniature puis appuyer sur Entrée ou A valide
 
 Le [contrôle 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant et après glissement, teste une interruption et vérifie le profil ainsi que les chargements de modèles. Le [contrôle du menu](../web/scripts/qualify-mode-menu.mjs) couvre le repli 2D, le petit écran en paysage et les consignes en français et en anglais.
 
+## Peinture des roues et finitions des miniatures Web
+
+Sur le Boulon Buggy de Gigi, les moyeux et les inscriptions des pneus partagent le vert citron de la coque. La [peinture personnalisée](../web/src/studio-models.js) les laissait changer de couleur dans le garage et en course. Les pièces sous les quatre pivots de roue conservent maintenant leurs matériaux d’origine, comme sur Apple. Le [test des modèles](../web/scripts/test-showroom.mjs) contrôle les huit bolides de base, puis les huit équipages Studio avec deux teintes distinctes.
+
+La galerie montre la carrosserie équipée dès l’illustration, même avec la couleur d’origine. Les [miniatures](../web/src/replay-cars.js) reprennent les quatre optiques et la valise du Raid, la lame et l’aileron du Sprint et le feu central de chacun. Le contour du joueur suit les accessoires. La carte, le podium et le ralenti partagent ce dessin. Le ralenti conserve une seule planche précalculée.
+
+Si la planche d’atelier manque, trois miniatures de 96 × 72 pixels montrent le bolide et sa peinture, y compris pour comparer les carrosseries verrouillées. Le [contrôle du menu](../web/scripts/qualify-mode-menu.mjs) coupe la requête pour les huit équipages. Il compte les optiques séparées, vérifie le feu central, la couleur et le contour du premier joueur, puis rétablit la planche à la réouverture.
+
+## Étincelles aux coins du pont, de la planche et de la racine sur le Web
+
+Quand le bolide longeait le pied d’une pente par le côté, la gerbe pouvait traverser le bois. Le [choix du support](../web/src/tire-contact.js) tient compte de la portée de la gerbe dans les deux axes de la pente. Seules les pointes au-dessus du bois suivent le relief. La physique, le nombre de particules et le volume de rendu restent inchangés.
+
+Le [test de contact](../web/scripts/test-contact.mjs) place le bolide à plat aux quatre coins du pont du garage, près de la racine en forêt et au bord de la planche du square. Il mesure les six pointes des huit étincelles sur les modèles décodés, à 60 et 120 Hz, avec et sans marquages, y compris ceux du Grand détour et de Seau express. Ces positions sont imposées pour reproduire les sorties latérales.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

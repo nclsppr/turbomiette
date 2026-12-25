@@ -596,7 +596,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // Bound the whole skip or flight, including flutter and spin.
           if(surface===surfaces.sand || surface===surfaces.earth) {
             const reach=surface===surfaces.sand ? .22 : .40;
-            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach,reach);
+            g.tipFloor=outdoorFoot(state.track,g.x,-g.z,reach);
           }
           // A dry wheel just off the bridge can throw metal back onto
           // the slope. Sample only the tips of those nearby shavings.

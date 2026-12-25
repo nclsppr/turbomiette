@@ -1108,20 +1108,8 @@ for (const [track,probes,inks,stage] of [
     }
     return gap;
   }
-  // Trigger one drift reward at Malia's exit from the rainbow ramp
-  // or beside the plank on Seau express. Both centres are off the deck.
-  // The outer sparks can still hit the corner, or dive into the sand
-  // because the launch retains the bank of the chassis.
-  if (binding || stage==='seau-express') {
-    engine.start({track,driver:'malia',seed:42,mode:binding?'championship':'special',
-      specialStageID:stage});
-    let driver;
-    for(let n=0;n<=(binding ? 489 : 1168);n++)driver=engine.step(1/60,{},1.6,false,true).racers[0];
-    assert.equal(driver.height,0);
-    assert(binding ? driver.y>1592 && driver.x>1920 : driver.y<1448 && driver.chassisLift>0);
-    ray.ray.origin.set(14.45,.05,-13.64);
-    const support=binding ? ramps[0] : [ray.intersectObject(glb.scene,true)[0].object];
-    for (const paint of [null,binding ? ink : reverse.ink]) for (const hz of [60,120]) {
+  function checkSparkExit(driver,support,paints,limit) {
+    for (const paint of paints) for (const hz of [60,120]) {
       const scene=new Scene(), burst=makeDriftSparks(scene,paint);
       const sparks=scene.getObjectByName('Drift sparks');
       let closest=Infinity;
@@ -1136,10 +1124,39 @@ for (const [track,probes,inks,stage] of [
           closest=Math.min(closest,tipGap(support,-Infinity,.5));
         }
       }
-      // On the descent the tape can add .044 above the bare strips.
-      const limit=binding && paint ? .047 : .003;
-      assert(closest>0 && closest<limit,track+' side exit at '+hz+' Hz, spark gap '+closest);
+      // The tape on the bedroom descent can add .044 above the strips.
+      const clearance=binding && paint ? .047 : limit;
+      assert(closest>0 && closest<clearance,track+' side exit at '+driver.x+','+driver.y+
+        ' at '+hz+' Hz, spark gap '+closest);
     }
+  }
+  // Trigger one drift reward at Malia's exit from the rainbow ramp
+  // or beside the plank on Seau express. Both centres are off the deck.
+  // The outer sparks can still hit the corner, or dive into the sand
+  // because the launch retains the bank of the chassis.
+  if (binding || stage==='seau-express') {
+    engine.start({track,driver:'malia',seed:42,mode:binding?'championship':'special',
+      specialStageID:stage});
+    let driver;
+    for(let n=0;n<=(binding ? 489 : 1168);n++)driver=engine.step(1/60,{},1.6,false,true).racers[0];
+    assert.equal(driver.height,0);
+    assert(binding ? driver.y>1592 && driver.x>1920 : driver.y<1448 && driver.chassisLift>0);
+    ray.ray.origin.set(14.45,.05,-13.64);
+    const support=binding ? ramps[0] : [ray.intersectObject(glb.scene,true)[0].object];
+    checkSparkExit(driver,support,[null,binding ? ink : reverse.ink],.003);
+  }
+  // Fire from the flat just outside a corner. The launch point misses
+  // the deck laterally, but the tips cross back onto the incline.
+  if (garage) {
+    const heading=Math.atan2(.55,-.37), u=Math.cos(heading), v=Math.sin(heading);
+    for (const along of [-2.3,2.3]) for (const side of [-1.24,1.24]) {
+      const x=100*(6.36+along*u+side*v), y=100*(14.12+along*v-side*u);
+      checkSparkExit({x,y,height:0,heading:heading+(along<0 ? Math.PI : 0)},floor,[null,ink],.024);
+    }
+  } else if (fabric || stage==='seau-express') {
+    const [x,y]=fabric ? [1490,1588] : [903,1444];
+    checkSparkExit({x,y,height:0,heading:Math.PI},floor,[null,ink,reverse.ink],fabric ? .003 : .012);
+    assert.equal(sparkFloor(track,{x,y:y-90}),null,'Skip corners beyond the fan');
   }
   // In free laps, the metal shaving has no route paint to lift it.
   // Start each rear emitter just .005 past the lip of the cable bridge.

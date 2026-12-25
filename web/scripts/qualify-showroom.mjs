@@ -135,6 +135,9 @@ try {
   assert.match(await photo.getAttribute('alt'),/Pampy/);
   assert.ok(await gallery.locator('.crew-zoom').isHidden());
   assert.deepEqual(models,[],'The illustration must not request a 3D model');
+  const finish=gallery.locator('.crew-finish');
+  assert.equal(await finish.textContent(),all ? 'Raid' : '');
+  assert.equal(await finish.locator('canvas').isVisible(),all,'Show the kit even with factory paint');
   // A large-text player should be able to compare the two scores before
   // loading any 3D models, even on a compact phone turned sideways.
   const zoom=await page.addStyleTag({content:'html {font-size:200%}'});

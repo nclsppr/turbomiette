@@ -33,6 +33,13 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   else if (id==='malia') ctx.roundRect(-10,-6.5,20,13,1);
   else if (id==='baron') ctx.roundRect(-11,-6,22,12,[6,4,4,6]);
   else ctx.roundRect(-11,-6.5,22,13,[3,5,5,3]);
+  // Carry the seat outline around the kit, including the narrow buggy.
+  if (bodyKit==='raid' || bodyKit==='sprint') {
+    const rear=bodyKit==='raid' ? 5 : 7.5;
+    ctx.roundRect(-12,-rear,3,2*rear,.6);
+    ctx.roundRect(-3.5,-7,7,14,.5);
+    ctx.roundRect(9,-5,3,10,.6);
+  }
   ctx.lineJoin='round';
   ctx.strokeStyle=ink;
   ctx.lineWidth=seat==null?4:7;
@@ -114,13 +121,37 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box(glass,1,-3,2.4,6,1.2);
       box(cream,-5,-3.5,4.5,7,2);
   }
+  // Condense the silhouettes from KitProfiles into the 32 × 24 sprite.
+  // Keep the team's paint and the seat outline visible between the axles.
   if (bodyKit==='raid') {
-    box('#ff6533',8,-5,3.5,10,1);
-    for (const y of [-2.6,0,2.6]) dot('#fff0cf',10,y,1);
+    const orange='#ff6533', ivory='#fff0cf';
+    // Strapped luggage behind the cockpit and steps between the wheels.
+    box(ink,-12.5,-5.1,3,10.2,.8);
+    box(orange,-12.3,-4.8,2.5,9.6,.6);
+    for (const side of [-1,1]) {
+      box(ivory,-12.3,side*3-.4,2.5,.8);
+      box(orange,-3.4,side*6.9-.5,6.8,1,.4);
+      box(ivory,-2.4,side*7.2-.2,4.8,.4);
+    }
+    // Four recessed rally lights, in two pairs either side of the grille.
+    box(orange,9,-5.5,3.5,11,.8);
+    box(ink,9.7,-4.9,2.1,9.8,.7);
+    for (const y of [-3.6,-1.2,1.2,3.6]) dot(ivory,10.75,y,.9);
   } else if (bodyKit==='sprint') {
-    box('#235aca',-12,-8,4,16,1);
-    box('#48eedc',-11,-7,1.6,14,.5);
-  }
+    const cobalt='#235aca', aqua='#48eedc';
+    box(cobalt,-12.5,-7.5,3.8,15,.7);
+    box(aqua,-12,-7,.8,14);
+    box(cobalt,10,-6,1.9,12,.6);
+    box(aqua,11.3,-5.5,.6,11);
+    for (const side of [-1,1]) {
+      box(aqua,-12.5,side*7.4-.5,5,1,.4);
+      box(aqua,-11.4,side*4.5-.5,2.7,1);
+      box(cobalt,-3.5,side*6.9-.5,7,1,.4);
+    }
+  } else return;
+  // The rear strip sits on the luggage lid or wing, as in car-lights.js.
+  box(ink,-12,-2.4,2,4.8,.6);
+  box('#e92246',-11.6,-2,1.2,4,.35);
 }
 
 // Rasterise the whole grid once, only for an opened replay. A threefold
