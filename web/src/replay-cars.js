@@ -17,6 +17,17 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
     ctx.fill();
   }
 
+  // Simplify the transfers in bonnet_art.py for the 32 × 24 silhouette.
+  // Keep them on the body, between the cockpit, lamps and optional kit.
+  function transfer(fill,points,side=1) {
+    ctx.beginPath();
+    ctx.moveTo(points[0],side*points[1]);
+    for (let i=2;i<points.length;i+=2) ctx.lineTo(points[i],side*points[i+1]);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+  }
+
   ctx.beginPath();
   if (id==='rita' || id==='prune') {
     const nose=id==='rita'?3.5:5;
@@ -76,6 +87,12 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
         dot('#09144380',x,y+.4,1.15);
         dot('#ffffff9c',x,y-.25,1);
       }
+      // Mint paw pads on Pampy's studs, hearts on Malia's.
+      for (const x of [4.6,7.4]) {
+        dot('#42f6b8',x-.25,-3,.65);
+        for (const y of [-3.55,-3,-2.45]) dot(cream,x+.48,y,.25);
+        transfer(cream,[x-.9,2.6, x-.5,2.15, x,2.15, x+.9,3, x,3.85, x-.5,3.85, x-.9,3.4, x-.5,3]);
+      }
       break;
     case 'lola':
       box('#ffe43b',2,-2,8,3);
@@ -84,6 +101,10 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box(glass,1,-3.7,2,7.4,1);
       dot('#ffe43b',-3,0,3);
       box('#19d9f4',-6,-.6,6,1.2);
+      dot('#de0e6e',6.5,0,2.45);
+      dot(cream,6.5,0,2.05);
+      transfer('#de0e6e',[8.6,0, 7.3,.6, 7.1,2, 6.2,1, 4.8,1.25, 5.45,0, 4.8,-1.25, 6.2,-1, 7.1,-2, 7.3,-.6]);
+      transfer('#ffcc29',[8,0, 7,.4, 6.95,1.4, 6.3,.62, 5.3,.85, 5.85,0, 5.3,-.85, 6.3,-.62, 6.95,-1.4, 7,-.4]);
       break;
     case 'rita':
       box(ink,-8,-4.5,8.5,9,[4,1,1,4]);
@@ -92,6 +113,8 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box('#d7e9f4',2,-1.8,3.5,3.6,.6);
       // The outer pair sits further back on Rita’s tapered nose.
       for (const side of [-1,1]) {
+        transfer('#910c1a',[1,3.9, 3,2.25, 3.2,2.8, 4.6,2.25, 5.4,3.15, 4.4,4],side);
+        transfer('#ffc012',[1.7,3.65, 2.9,2.7, 3.1,3.15, 4.5,2.65, 5,3.15, 4.3,3.65],side);
         dot(ink,7.9,side*1.15,1.18);
         dot('#fff6ba',7.9,side*1.15,.82);
         dot(ink,6.5,side*3.3,1.18);
@@ -103,11 +126,25 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       box('#2465a1',-6,-4,10,8,4);
       box(glass,-4,-3.7,6,1.7,.8);
       dot(paper,2.8,-1.3,.9);
+      dot('#142985',7.5,0,1.55);
+      dot('#82fff8',7.6,0,1.12);
+      dot(paper,7.1,-.44,.46);
+      for (const side of [-1,1]) {
+        dot('#142985',6.35,side*1.7,.7);
+        dot('#82fff8',6.35,side*1.7,.4);
+      }
       break;
     case 'papi':
       box(ink,-9,-5.3,18,10.6,2);
       box(cream,-8.5,-4.7,13,9.4,1.7);
-      for (const x of [-6,-3,0]) box('#e6b974',x,-3,1,6);
+      // Winged pilot roundel and biscuit chevrons on the roof.
+      for (const side of [-1,1]) {
+        for (let i=0;i<3;i++) box(i===1?'#1e4265':'#ffc455',-7.5+i,side*(2.6-i)-.4,5-i,.8);
+        transfer('#682611',[1,3, 2.3,3, 3.8,0, 2.5,0],side);
+      }
+      dot('#1e4265',-1.5,0,2.85);
+      dot('#ffc455',-1.5,0,2.15);
+      dot(cream,-1.5,0,1.45);
       for (const y of [-4,.5]) box(glass,5.4,y,2.6,3.5,.5);
       break;
     case 'gigi':
@@ -117,18 +154,27 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
       // Gigi’s four lenses share a straight bar above the bonnet.
       box(ink,4.3,-4.3,2.4,8.6,.9);
       for (const y of [-3,-1,1,3]) dot('#f2ffcf',5.5,y,.78);
+      transfer('#1b2c53',[6.65,0, 7.2,-1.15, 8.45,-1.15, 9,0, 8.45,1.15, 7.2,1.15]);
+      dot('#ff8320',7.85,0,.89);
+      dot(ink,7.85,0,.41);
       break;
     case 'prune':
       box(ink,-7,-4.6,11,9.2,[1,4,4,1]);
       box('#b8ed27',-6,-3.6,3.5,7.2);
       box(glass,.7,-3,2.1,6,[0,2,2,0]);
       box('#6ceaff',-11,-7.4,2.4,14.8,.6);
+      for (const side of [-1,1]) {
+        transfer('#2e0c4d',[4,2.2, 6.9,.4, 6.6,1.6, 9,.65, 5.35,3.95, 5.6,2.85, 4,3.9],side);
+        transfer('#47f4ff',[4.25,2.4, 6.5,.98, 6.25,2.05, 7.8,1.53, 5.8,3.3, 6,2.22, 4.25,3.35],side);
+      }
       break;
     default: // Baron
       box(cream,-10,-.9,20,1.8);
       box(ink,-7,-4.5,12,9,4.5);
       box(glass,1,-3,2.4,6,1.2);
       box(cream,-5,-3.5,4.5,7,2);
+      transfer('#902338',[5.2,-2, 7.1,-2, 8.9,0, 7.1,2, 5.2,2]);
+      transfer('#ffda62',[5.85,-1.5, 6.5,-.6, 5.6,0, 6.5,.6, 5.85,1.5, 7.5,1.1, 7.5,-1.1]);
   }
   // Condense the silhouettes from KitProfiles into the 32 × 24 sprite.
   // Keep the team's paint and the seat outline visible between the axles.

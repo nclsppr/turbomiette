@@ -675,6 +675,10 @@ async function checkDuelPaint(page,url,catalog) {
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
   await checkCard('#vehicle-image','Framboise',1);
   await checkCard('#second-image','Menthe',2);
+  // Signature enamel from bonnet_art.py, on the bonnet or Papi's roof.
+  // None of these colours comes from the paint, wheels or seat outline.
+  const transfers={rita:0xffc012,bob:0x82fff8,papi:0x1e4265,gigi:0xff8320,
+    prune:0x47f4ff,baron:0x902338,lola:0xffcc29,malia:0x42f6b8};
   // A missing strip still shows the three kits on the correct car. Malia
   // has a different paint in each seat.
   for (const {id,factoryPaint} of catalog.drivers) {
@@ -682,11 +686,11 @@ async function checkDuelPaint(page,url,catalog) {
     await open();
     const cars=dialog.locator('.kit-choice canvas');
     await cars.nth(2).waitFor();
-    const pixels=await cars.evaluateAll((canvases,paint)=>canvases.map(c=>{
+    const pixels=await cars.evaluateAll((canvases,[paint,transfer])=>canvases.map(c=>{
       const {width:w,height:h}=c;
       const rgba=c.getContext('2d').getImageData(0,0,w,h).data;
       let body=0,rim=0,lamps=0,strip=0,previous=false;
-      let headlights=0,lastHeadlight=false;
+      let headlights=0,lastHeadlight=false,art=0;
       for (let y=0;y<h;y++) {
         let lit=false,headlight=false;
         for (let x=0;x<w;x++) {
@@ -694,6 +698,7 @@ async function checkDuelPaint(page,url,catalog) {
           const rgb=rgba[j]<<16 | rgba[j+1]<<8 | rgba[j+2];
           if (rgba[j+3]!==255) continue;
           if (rgb===paint) body++;
+          if (x>=w/2 && rgb===transfer) art++;
           if (rgb===0x62f5f2) rim++;
           if (x<w/4 && rgb===0xe92246) strip++;
           if (x>w*.8 && rgb===0xfff0cf) lit=true;
@@ -704,11 +709,11 @@ async function checkDuelPaint(page,url,catalog) {
         lastHeadlight=headlight;
         previous=lit;
       }
-      return [w,h,body>w*h*.02,rim>w*h*.02,lamps,strip>0,headlights];
-    }),id==='malia' ? colour('Framboise') : factoryPaint);
+      return [w,h,body>w*h*.02,rim>w*h*.02,lamps,strip>0,headlights,art>0];
+    }),[id==='malia' ? colour('Framboise') : factoryPaint,transfers[id]]);
     const lights=id==='gigi' || id==='rita' ? 4 : 0;
-    assert.deepEqual(pixels,[[96,72,true,true,0,false,lights],[96,72,true,true,4,true,lights],
-      [96,72,true,true,0,true,lights]],id+' paint, J1 rim, team and rally lights and rear strip');
+    assert.deepEqual(pixels,[[96,72,true,true,0,false,lights,true],[96,72,true,true,4,true,lights,true],
+      [96,72,true,true,0,true,lights,true]],id+' paint, J1 rim, team and rally lights, rear strip and transfer');
     await close();
   }
   await page.unroute(kitStrip);
