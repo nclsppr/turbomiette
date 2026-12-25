@@ -2912,9 +2912,9 @@ Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) utilisent les 
 
 ## Copeaux sur les flancs du pont du garage sur le Web
 
-Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de métal au-dessus du bord de la rampe. Lors du franchissement, le [rendu](../web/src/race-effects.js) compare la hauteur du copeau à celle du pont. Les pointes restent au-dessus de la pente à la retombée. Au centre, les copeaux trop bas poursuivent leur trajet sous le tablier.
+Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de métal au-dessus du bord de la rampe. Le [calcul de contact](../web/src/tire-contact.js) détermine dès l’émission la hauteur du copeau à l’instant où sa trajectoire franchit le flanc du pont. Ainsi, deux images espacées de part et d’autre du sommet de l’arc donnent la même décision qu’une série d’images plus rapprochées. Si le copeau passe au-dessus du bois, le [rendu](../web/src/race-effects.js) protège ses pointes dès qu’elles atteignent la pente, même avant le centre du copeau. Les copeaux trop bas poursuivent leur trajet sous le tablier.
 
-Le [test de contact](../web/scripts/test-contact.mjs) utilise le modèle décodé et couvre les deux côtés du pont, la pente et le centre, les deux qualités et les fréquences simulées de 60, 120 et 144 Hz. Le nombre de particules, les lots de dessin et la conduite restent inchangés.
+Le [test de contact](../web/scripts/test-contact.mjs) croise quatre positions de départ, les deux côtés du pont, les deux qualités et cinq fréquences simulées (30, 60, 120, 144 et 240 Hz). Sur le modèle décodé, deux départs distants de 0,01 unité placent les copeaux de part et d’autre du tablier. Le nombre de particules, les lots de dessin et la conduite restent inchangés.
 
 ## Du profil au podium sur le Web
 
@@ -2925,6 +2925,14 @@ Les [miniatures](../web/src/replay-cars.js) reprennent les motifs des [huit mod�
 Au [podium](../web/src/mode-menu.js), un segment plein sous le numéro de manche représente une course disputée. Dans la Coupe des flocons, l’affiche de la manche suivante reprend le contour de la spéciale. Sur les petits écrans, les noms et les commandes restent prioritaires. Le classement défile entre le titre et les deux boutons. En cas de déconnexion de la manette, le raccourci Options / Menu reste visible et le lecteur d’écran conserve la consigne complète.
 
 Les essais du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) suivent la sélection à la manette pendant les mises à jour. Les essais du [garage](../web/scripts/qualify-mode-menu.mjs) vérifient les motifs sur les trois carrosseries. Les [essais de podium](../web/scripts/qualify-resilience.mjs) contrôlent la place du classement et les deux boutons à 200 % de texte jusqu’à 320 × 320 pixels. La variable `DISCONNECT_AT_PODIUM=1` rejoue ce contrôle après la perte d’une manette.
+
+## Comparer les coupes et reprendre une partie sur le Web
+
+Le [menu des modes](../web/src/mode-menu.js) attend le choix **Coupes** pour détailler les trois itinéraires. Dès que le moteur fournit le catalogue, chaque carte indique le nombre de manches et de tours par manche. La Maison et la Promenade proposent trois manches de trois tours. Les Flocons proposent trois spéciales de deux tours.
+
+Le championnat et les coupes avec une sauvegarde validée affichent les portraits des pilotes dans l’ordre des sièges, le numéro de manche et le nom de la prochaine piste. Si un portrait manque, les initiales prennent sa place et le nom reste accessible au lecteur d’écran. Choisir l’épreuve place le focus sur la commande de reprise du garage. Une seconde action lance la course.
+
+Sur un podium de duel, le numéro du siège rallonge le nom du vainqueur. En grands caractères, le trophée et le portrait se resserrent pour laisser les deux commandes visibles. Le [test du podium](../web/scripts/qualify-resilience.mjs) simule un long bandeau de victoire sur une arrivée du moteur Web. Les essais de [chargement](../web/scripts/qualify-garage-loading.mjs), de [sélection](../web/scripts/qualify-mode-menu.mjs) et du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) couvrent les deux langues, les changements de sauvegarde et la perte d’un portrait.
 
 ## Reproduire les exports
 

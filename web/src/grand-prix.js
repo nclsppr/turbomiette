@@ -211,6 +211,9 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
   function resumeRound(grid) {
     return ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
   }
+  function savedDrivers(grid) {
+    return grid.driverIDs.slice(0,grid.humanCount).map(driver);
+  }
   function resumeLabel(grid) {
     return 'Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+resumeRound(grid);
   }
@@ -232,7 +235,9 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
       // The book checks the shape. Ask Swift to check points, drivers and
       // itinerary before advertising a resume, preserving the original seed.
       const grid=decodeGrid(raw);
-      if (grid && validResume(raw)) events[grid.mode]={label:resumeLabel(grid),next:grid.nextTrackID};
+      if (grid && validResume(raw)) events[grid.mode]={
+        label:'Reprendre'+resumeRound(grid), next:track(grid.nextTrackID), drivers:savedDrivers(grid)
+      };
     }
     return events;
   }
@@ -260,7 +265,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
     // Show the saved seats, not the current garage choices. Keep the
     // original error path for an incompatible grid from another release.
     const course=track(grid.nextTrackID);
-    const seats=grid.driverIDs.slice(0,grid.humanCount).map(driver);
+    const seats=savedDrivers(grid);
     if (!course || seats.some(d=>!d)) {
       action.textContent=resumeLabel(grid);
       return action;

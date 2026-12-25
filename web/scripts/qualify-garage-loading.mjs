@@ -89,6 +89,7 @@ async function checkDelayedCatalog(page,site) {
     await page.click('[data-mode=cups]');
     assert.equal(await page.locator('.cup-itinerary img').count(),0);
     assert.equal(await page.locator('.cup-stop-name').count(),0);
+    assert.equal(await page.locator('.event-distance').count(),0);
     assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),null);
     assert.deepEqual(errors, []);
   } finally { resumeDownload(); }
@@ -96,6 +97,7 @@ async function checkDelayedCatalog(page,site) {
   assert.ok(await page.isEnabled('#profile-button') && await page.isEnabled('#workshop'));
   assert.equal(await page.locator('.cup-itinerary img').count(),9);
   assert.equal(await page.locator('.cup-stop-name').count(),9);
+  assert.deepEqual(await page.locator('.event-distance').allTextContents(),['3 × 3 tours','3 × 3 tours','3 × 2 tours']);
   assert.deepEqual(await page.locator('[data-mode=season] .cup-stop-name').allTextContents(),
     ['Seau express','Le grand détour','Étoile polaire']);
   assert.equal(await page.locator('[data-mode=season]').getAttribute('aria-description'),

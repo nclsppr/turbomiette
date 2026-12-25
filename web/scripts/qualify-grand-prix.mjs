@@ -231,7 +231,7 @@ async function checkResumeMenu({available=false,english=false,progress=available
   const driver=page.locator('#drivers [aria-pressed=true]');
   const before=await driver.getAttribute('data-id');
   await page.locator('#mode').click();
-  assert.equal(await list.locator('.cup-itinerary').count(),0);
+  assert.equal(await list.locator('.cup-itinerary,.event-distance,.event-crew').count(),0);
   assert.equal(await badges.count(),Number(available));
   assert.deepEqual(await list.locator('.event-score').allTextContents(),progress ? ['★10/18','✓2/3'] : []);
   if (progress) {
@@ -248,18 +248,21 @@ async function checkResumeMenu({available=false,english=false,progress=available
   assert.equal(await badges.count(),Number(available));
   assert.equal(await list.locator('.completed').count(),Number(available));
   assert.equal(await list.locator('.upcoming').count(),Number(available));
+  assert.equal(await list.locator('.event-crew').count(),Number(available));
   if (!available) {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     return;
   }
   const badge=house.locator('.event-resume');
-  assert.match(await badge.textContent(),english ? /Resume · .+ · round 2/ : /Reprendre · .+ · manche 2/);
+  assert.equal(await badge.locator(':scope > span:not(.event-crew)').textContent(),english?'Resume · round 2':'Reprendre · manche 2');
+  assert.equal(await badge.locator('.event-crew [role=img]').getAttribute('aria-label'),'Lola Pop');
+  assert.ok((await badge.locator('img').getAttribute('src')).endsWith('/lola.webp'));
   assert.equal(await house.locator('.completed').getAttribute('data-order'),'1');
   const next=house.locator('.upcoming');
   assert.equal(await next.getAttribute('data-order'),'2');
   const nextTitle=await next.locator('.cup-stop-name').textContent();
-  assert.ok((await badge.textContent()).includes(nextTitle));
+  assert.equal(await badge.locator('b').textContent(),nextTitle);
   assert.ok(await list.evaluate(row=>row.scrollWidth<=row.clientWidth+1));
   await house.focus();
   await page.keyboard.down('Enter');
@@ -710,6 +713,19 @@ try {
     assert.equal(await page.locator('[data-mode=season] .event-resume').count(),0);
     assert.ok(await house.evaluate(row=>row===document.activeElement));
   }
+  // A new two-player save must show its own drivers, even when the garage
+  // still has different seats. Keep a readable fallback if the art fails.
+  game.start({driver:'rita',secondDriver:'bob',mode:'promenadeCup',seed:42});
+  updated.players[1].series.promenadeCup={id:'duel',raw:finishRound().cupResume};
+  await updateProgress(JSON.stringify(updated));
+  const outdoor=page.locator('[data-mode=promenadeCup] .event-resume');
+  const crew=outdoor.locator('.event-crew [role=img]');
+  assert.deepEqual(await crew.evaluateAll(nodes=>nodes.map(n=>[n.getAttribute('aria-label'),
+    n.querySelector('img').getAttribute('src').split('/').pop()])),[['Rita Piment','rita.webp'],['Bob Myrtille','bob.webp']]);
+  assert.equal(await outdoor.locator('b').textContent(),'Miettes en sous-bois');
+  await crew.last().locator('img').dispatchEvent('error');
+  assert.equal(await crew.last().evaluate(n=>getComputedStyle(n,'::before').content),'"BM"');
+  assert.ok(await house.evaluate(row=>row===document.activeElement));
   const empty=JSON.parse(data[key+'.backup']);
   empty.players[1].series={};
   for (const [value,count] of [[JSON.stringify(empty),0],[data[key],1]]) {
@@ -717,6 +733,8 @@ try {
     assert.ok(await house.evaluate(row=>row===document.activeElement));
     assert.equal(await award.count(),0);
     assert.equal(await house.locator('.event-resume').count(),count);
+    assert.equal(await outdoor.count(),0);
+    assert.equal(await page.locator('.event-distance').count(),3);
     assert.equal(await house.locator('.upcoming').count(),count);
     assert.equal(await house.locator('.cup-stop-photo').count(),3);
   }
