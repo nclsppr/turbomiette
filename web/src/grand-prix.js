@@ -1,6 +1,6 @@
 import {tr} from './i18n.js';
 import {coursePoster} from './mode-menu.js';
-import {achievements, awardNotices, honours, showCourseImage, vehicleKits} from './studio.js';
+import {achievements, awardNotices, crewPortrait, honours, showCourseImage, vehicleKits} from './studio.js';
 import './studio.css';
 import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
 import {raceSettings, preferences} from './race-settings.js';
@@ -200,14 +200,19 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
     if (warning() && !duel) panel.append(text(warning()));
     challenges.garage(config,panel);
   }
+  function matchesGrid(saved,existing) {
+    return saved?.raw===existing?.raw && saved?.id===existing?.id;
+  }
   function sameGrid(saved,existing) {
-    if (existing?.raw===saved.raw && existing.id===saved.id) return true;
+    if (matchesGrid(saved,existing)) return true;
     say('Cette coupe a avancé dans un autre onglet. Ouvre à nouveau ton profil.');
     return false;
   }
+  function resumeRound(grid) {
+    return ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
+  }
   function resumeLabel(grid) {
-    return 'Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+
-      ' · manche '+(grid.roundNumber+1)+(grid.humanCount===2?' · duel':'');
+    return 'Reprendre · '+(track(grid.nextTrackID)?.name??cupNames[grid.mode])+resumeRound(grid);
   }
   function completedStages(player) {
     return catalog.season.stages.filter(stage=>player.stages.includes(stage.id)).length;
@@ -233,8 +238,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
   }
   function resumeButton(saved) {
     const grid=decodeGrid(saved.raw);
-    const label=resumeLabel(grid);
-    return button(label,async event=>{
+    const action=button('',async event=>{
       if (pendingGrid) return;
       drawer.close();
       event.currentTarget.disabled=true;
@@ -253,6 +257,26 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
       } catch { say('Cette sauvegarde est illisible. Tes médailles restent disponibles.'); }
       finally { pendingGrid=null; garage(current); }
     },'gp-button resume-cup');
+    // Show the saved seats, not the current garage choices. Keep the
+    // original error path for an incompatible grid from another release.
+    const course=track(grid.nextTrackID);
+    const seats=grid.driverIDs.slice(0,grid.humanCount).map(driver);
+    if (!course || seats.some(d=>!d)) {
+      action.textContent=resumeLabel(grid);
+      return action;
+    }
+    const poster=tag('img',null,'gp-poster');
+    poster.alt='';
+    showCourseImage(poster,course);
+    const crew=tag('span',null,'resume-drivers');
+    for (const seat of seats) {
+      const name=tag('span',seat.name);
+      const portrait=crewPortrait(seat.id);
+      if (portrait) name.prepend(portrait);
+      crew.append(name);
+    }
+    action.append(poster,tag('small','Reprendre'+resumeRound(grid)),tag('strong',course.name),crew);
+    return action;
   }
   let updateProfile;
   function openProfiles() {
@@ -275,8 +299,27 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
     }
     const notice=text(''), score=tag('div',null,'gp-score'), awards=honours();
     drawer.replaceChildren(top,options,notice,score,awards.group,settings);
-    if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
-      drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));
+    // Keep each mode in place when a different series is saved.
+    const slots=[];
+    if (!isDemo && owner!==2) for (const [id,title] of Object.entries(cupNames)) {
+      const slot=tag('div');
+      drawer.append(slot);
+      let saved;
+      slots.push(player=>{
+        const entry=player.series[id];
+        if (matchesGrid(saved,entry)) return;
+        const active=document.activeElement;
+        if (slot.contains(active)) {
+          // Never arm the new grid under a pending Enter or pad press.
+          const tab=options.querySelector('[aria-pressed=true]');
+          const pad=active.classList.contains('pad-focus');
+          tab.focus();
+          if (pad) markPadFocus(tab);
+        }
+        saved=entry;
+        if (entry) slot.replaceChildren(tag('h3',title),resumeButton(entry));
+        else slot.replaceChildren();
+      });
     }
     const list=tag('div',null,'gp-courses');
     const tip=text('Bats chaque pilote dans son chapitre pour gagner son autocollant.');
@@ -304,9 +347,8 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
       card.append(coursePoster(stage,true),tag('strong',stage.title),mark);
       specials.append(card);
     }
-    // Keep the focused controls, open sections and exact resume grids in
-    // place while another tab saves a race or restores a different book.
     updateProfile=player=>{
+      for (const update of slots) update(player);
       notice.textContent=warning();
       notice.hidden=!notice.textContent;
       const total=player.medals.length;

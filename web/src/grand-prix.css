@@ -7,6 +7,28 @@
 #grand-prix:not(:empty),.gp-summary { border-top:2px dashed #c0ae85; padding-block:10px; margin-block:8px; }
 #grand-prix p,.gp-summary p,.gp-drawer p,.workshop p,.gp-clip p { font-size:.9rem; line-height:1.35; margin:5px 0; }
 #grand-prix .gp-button,.gp-week .gp-button,.resume-cup,.gp-clip input { width:100%; margin-top:6px; }
+.resume-cup:has(.gp-poster) {
+  container:resume / inline-size;
+  display:grid; grid-template-columns:24% minmax(0,1fr); gap:3px 10px;
+  padding:7px 9px; align-items:center; text-align:left; overflow-wrap:anywhere;
+}
+.resume-cup .gp-poster { grid-row:1/4; border:2px solid var(--ink); }
+.resume-cup small { color:#0a3879; font-size:.85rem; font-weight:800; }
+.resume-cup strong { font:italic 800 max(21px,1.2rem)/1 var(--display); text-transform:uppercase; }
+.resume-drivers { display:flex; flex-wrap:wrap; gap:3px 10px; font-size:.82rem; }
+.resume-drivers span { display:flex; align-items:center; gap:5px; }
+.resume-drivers img {
+  flex:none; width:24px; height:24px; border-radius:50%;
+  border:1px solid var(--ink); background:var(--blue);
+}
+@container resume (width < 18rem) {
+  .resume-cup .gp-poster { grid-row:1/3; }
+  .resume-drivers { grid-column:1/-1; }
+}
+@container resume (width < 13rem) {
+  .resume-cup .gp-poster { display:none; }
+  .resume-cup :is(small,strong) { grid-column:1/-1; }
+}
 .gp-chapter img { width:48px; height:48px; object-fit:cover; border-radius:50%; border:2px solid var(--ink); }
 .gp-chapter small { color:var(--blue); }
 #garage-grand-prix {
