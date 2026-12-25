@@ -269,6 +269,46 @@ async function checkResumeMenu({available=false,english=false,progress=available
   assert.equal(await driver.getAttribute('data-id'),before);
   assert.ok(await page.locator('#race').isHidden());
 }
+async function checkWorkshopRefresh() {
+  const panel=page.locator('.workshop[open]');
+  const raid=panel.locator('.kit-choice[data-kit=raid]');
+  const open=()=>page.click('#workshop');
+  const reset=structuredClone(saved);
+  reset.players[1].medals=[];
+  reset.players[1].stages=[];
+  const locked=JSON.stringify(reset);
+  await open();
+  const poster=await raid.locator('img').elementHandle();
+  await raid.focus();
+  await updateProgress(locked);
+  assert.equal(await raid.getAttribute('aria-disabled'),'true');
+  assert.equal(await raid.locator('b').textContent(),'Verrouillé');
+  assert.ok(await raid.evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('Enter');
+  assert.ok(await panel.isVisible());
+  assert.equal(await page.evaluate(()=>localStorage.getItem('turbo-ui-kit-1')),null);
+  await updateProgress(data[key]);
+  assert.ok(await poster.evaluate(img=>img.isConnected));
+  assert.equal(await raid.getAttribute('aria-disabled'),null);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.getAttribute('#workshop','data-kit'),'raid');
+  await open();
+  const swatch=panel.locator('.paint-actions canvas');
+  const before=await swatch.evaluate(c=>c.toDataURL());
+  await updateProgress(locked);
+  assert.equal(await raid.getAttribute('aria-pressed'),'false');
+  assert.notEqual(await swatch.evaluate(c=>c.toDataURL()),before);
+  await swatch.click();
+  await page.keyboard.press('ArrowRight');
+  const trial=panel.locator('.paint-chip:focus');
+  const colour=await trial.getAttribute('aria-label');
+  await updateProgress(data[key]);
+  assert.equal(await trial.getAttribute('aria-label'),colour);
+  assert.ok(await panel.locator('.paint-preview').isVisible());
+  await page.keyboard.press('Escape');
+  await open();
+  await panel.locator('.kit-choice[data-kit=classic]').click();
+}
 async function checkGarageStars() {
   const tracks=page.locator('#tracks button');
   const totals=()=>tracks.evaluateAll(buttons=>buttons.map(b=>b.querySelectorAll('.gp-stars .earned').length));
@@ -451,6 +491,7 @@ try {
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
   await checkGarageStars();
+  await checkWorkshopRefresh();
   await page.setViewportSize({width:360,height:800});
   await checkResumeMenu({available:true}); // Re-select the current mode from J2's backup.
   // A save in another tab must update existing rows without moving focus.
