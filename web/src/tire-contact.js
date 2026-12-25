@@ -60,22 +60,25 @@ export function rugTop(x,north) {
 
 // The two 1.30 m rainbow ramps in UnicornBedroomLayout, in scene units.
 // Each falls four units over 10.4. Only the 1.44-wide deck supports chips.
+const rampFascia=.20;
 export function bedroomRampHeight(x,north,y=Infinity) {
   let deck=0;
   if(x>=8.8 && x<=19.2 && Math.abs(north-15.2)<=.72)deck=(19.2-x)/2.6;
   else if(north>=2.8 && north<=13.2 && Math.abs(x-3.2)<=.72)deck=(north-2.8)/2.6;
   // Chips below the 0.20-high side fascia stay under the ramp.
-  return deck-y>.20 ? 0 : deck;
+  return deck-y>rampFascia ? 0 : deck;
 }
 
-// The outermost spark can approach the corner from .85 beyond either
-// side. Compare the height against the extended slope at launch to keep
-// bursts on the parquet underneath the ramp on their own level.
+// The outermost spark can reach .85 across either side. Beside the
+// ramp the .20-high fascia blocks a burst from the parquet. Directly
+// beneath the deck, only a car already on the slope uses its surface.
 function nearBedroomJoint(racer) {
   const x=racer.x/100, north=racer.y/100;
-  const depth=Math.abs(north-15.2)<=.72+.85 ? 19.2-x :
-    Math.abs(x-3.2)<=.72+.85 ? north-2.8 : Infinity;
-  return Math.abs(depth)<=.85 && racer.height+.01>=depth/2.6;
+  const descent=Math.abs(north-15.2)<=.72+.85;
+  const depth=descent ? 19.2-x : north-2.8;
+  if(Math.abs(depth)>.85)return false;
+  const across=descent ? Math.abs(north-15.2) : Math.abs(x-3.2);
+  return across<=.72+.85 && racer.height+(across>.72 ? rampFascia : .01)>=depth/2.6;
 }
 
 // The shrinking jet reaches at most .50 along the chassis, with a

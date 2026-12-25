@@ -126,7 +126,8 @@ for(const hz of [144,240]) {
     for (const [x,y] of [[1940,1600],[400,260]]) {
       assert.equal(floor('unicorn-bedroom',{x,y,height:0}),bedroomRampHeight);
     }
-    for (const [x,y] of [[1860,1520],[320,340],[1940,1680],[480,260]]) {
+    for (const [x,y] of [[1860,1520],[320,340],[1940,1680],[480,260],
+      [1896,1520],[320,304],[1860,1612],[412,340]]) {
       assert.equal(floor('unicorn-bedroom',{x,y,height:0}),null);
     }
   }
@@ -1100,7 +1101,11 @@ for (const [track,probes,inks,stage] of [
   const lateral=garage ? [2.3,1.6].map(along=>{
     const heading=Math.atan2(.55,-.37), u=Math.cos(heading), v=Math.sin(heading);
     return {x:100*(6.36+along*u+1.24*v),y:100*(14.12+along*v-1.24*u),heading};
-  }) : fabric ? [1790,1710].map(x=>({x,y:1588,heading:0})) :
+  }) : binding ? [
+    // Just outside the rainbow ramps, pointing away from the side fascia.
+    {x:1896,y:1612,heading:Math.PI/2,ramp:0},
+    {x:412,y:304,heading:0,ramp:1}
+  ] : fabric ? [1790,1710].map(x=>({x,y:1588,heading:0})) :
     stage==='seau-express' ? [{x:1240,y:1407,heading:-Math.PI/2}] : [];
   for(const pose of lateral)launches.push({...pose,height:0,pitch:0});
   const model=new Matrix4(), tip=new Vector3(), origin=new Vector3();
@@ -1322,7 +1327,7 @@ for (const [track,probes,inks,stage] of [
     for(const [index,pose] of launches.entries()) for(const light of [false,true]) for(const hz of [60,120,144]) {
       const world=new Scene();
       const sideExit=index>=launches.length-lateral.length;
-      const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[index]??rug??floor;
+      const strips=jam ? [...(pose.x<800 ? toppings : rulers),...guides] : ramps[pose.ramp??index]??rug??floor;
       // Isolate a single power pulse without rolling grains.
       const driver={...p,...pose,speed:0,boosting:true,events:16,jumpHeight:0,chassisLift:0,bank:0,chassisBank:0};
       const rival={...driver,id:'opponent',playerIndex:null,events:0};
