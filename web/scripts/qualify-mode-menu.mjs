@@ -408,6 +408,14 @@ async function checkMissingPoster(page,url,catalog) {
       const sheet=rect('.map-zoom img'), body=rect('#panel-body'), car=rect('.map-car');
       const mini=rect('.map-locator'), box=rect('.map-locator span');
       if (mini.width<60 || mini.right>innerWidth || mini.bottom>body.top) return false;
+      // The dot belongs to the parked crew, even after panning away from it.
+      const dot=rect('.map-locator i');
+      if (!dot.width) return false;
+      for (const [start,span] of [['left','width'],['top','height']]) {
+        const centre=r=>r[start]+r[span]/2;
+        const expected=mini[start]+(centre(car)-sheet[start])*mini[span]/sheet[span];
+        if (Math.abs(centre(dot)-expected)>1) return false;
+      }
       // Project the four viewport edges onto the small overview.
       for (const edge of ['left','right','top','bottom']) {
         const horizontal=edge==='left' || edge==='right';
@@ -447,6 +455,48 @@ async function checkMissingPoster(page,url,catalog) {
   assert.equal(await page.textContent('.map-reading'),'Gate 3');
   await page.keyboard.press('Escape');
   await page.setViewportSize(viewport);
+}
+
+async function checkMousePan(page) {
+  const zoom=page.locator('.map-zoom');
+  const cursor=()=>zoom.evaluate(el=>getComputedStyle(el).cursor);
+  const scroll=()=>page.locator('#panel-body').evaluate(el=>[el.scrollLeft,el.scrollTop]);
+  assert.equal(await zoom.locator('img').evaluate(img=>img.draggable),false);
+  await zoom.click();
+  assert.equal(await cursor(),'grab');
+  assert.equal(await page.locator('.map-locator i').isVisible(),await zoom.locator('.map-car').isVisible());
+  const {x:left,y:top,width,height}=await page.locator('#panel-body').boundingBox();
+  const x=Math.round(left+width/2), y=Math.round(top+height/2);
+  const [sx,sy]=await scroll();
+  const box=await page.locator('.map-locator span').boundingBox();
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x-80,y-60,{steps:3});
+  assert.equal(await cursor(),'grabbing');
+  await page.mouse.up();
+  assert.equal(await cursor(),'grab','Releasing a drag keeps the zoom');
+  assert.deepEqual(await scroll(),[sx+80,sy+60]);
+  await page.waitForFunction(before=>{
+    const after=document.querySelector('.map-locator span').getBoundingClientRect();
+    return after.x>before.x && after.y>before.y;
+  },box);
+
+  // Cancel a second drag with its real pointer ID. WebKit can still send
+  // a click when the test mouse is released outside the sheet.
+  await page.mouse.down();
+  await zoom.evaluate(el=>el.addEventListener('pointermove',event=>{
+    el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:event.pointerId}));
+  },{once:true}));
+  await page.mouse.move(x,y);
+  assert.equal(await cursor(),'grab');
+  await page.mouse.move(x,top-5);
+  await page.mouse.up();
+  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+2,y+1);
+  await page.mouse.up();
+  assert.equal(await zoom.getAttribute('aria-pressed'),'false','A small tremor still counts as a click');
 }
 
 // On a short screen the overview and a long French title share the
@@ -1529,6 +1579,9 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await shortcut.press('Enter');
       assert.equal(await page.getAttribute('.map-zoom img','src'),routePreview(layouts.at(-1)));
       assert.equal(await page.locator('.map-choose').count(),1);
+      await checkMousePan(page);
+      await page.click('.map-view');
+      await checkMousePan(page);
       await page.keyboard.press('Escape');
       assert.ok(await shortcut.evaluate(b=>b===document.activeElement));
     }
