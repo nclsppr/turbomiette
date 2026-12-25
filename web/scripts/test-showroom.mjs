@@ -382,13 +382,29 @@ assert.deepEqual(custom.slice(0,2).map(r=>r.paint),tints);
 assert.notEqual(custom[0].color,custom[1].color);
 const telemetry=({paint,color,...race})=>race;
 assert.deepEqual(custom.map(telemetry),runDuel().map(telemetry),'Paint changed the race');
+// The wheel moulds and print retain their team colours, even when
+// their enamel happens to match the factory shell (Gigi).
+function paintedCopy(car,factoryPaint,tint) {
+  const copy=car.clone(true), wheels=[];
+  copy.traverse(node=>{ if (node.name.startsWith('wheel-')) wheels.push(node); });
+  assert.equal(wheels.length,4);
+  const parts=wheels.flatMap(w=>w.getObjectsByProperty('isMesh',true));
+  const original=parts.map(part=>part.material);
+  const panels=paintPanels(copy,factoryPaint,tint);
+  for (const [i,part] of parts.entries()) {
+    assert(!panels.has(part),'Wheel in editable paint set: '+part.name);
+    assert.equal(part.material,original[i],'Changed wheel finish: '+part.name);
+  }
+  return panels;
+}
 for (const {id,factoryPaint} of catalog.drivers) {
   const [car,crew] = await Promise.all([model('models/cars/'+id),model('studio/'+id)]);
   checkFraming(car);
+  assert(paintedCopy(car,factoryPaint,tints[0]).size>0,id+' missing fallback paint');
   assert(installCrew(car,id,crew),id);
   // Two seats may start from the very same GLB, including shared materials.
-  const first=paintPanels(car.clone(true),factoryPaint,catalog.paints[1].color);
-  const second=paintPanels(car.clone(true),factoryPaint,catalog.paints[2].color);
+  const first=paintedCopy(car,factoryPaint,tints[0]);
+  const second=paintedCopy(car,factoryPaint,tints[1]);
   assert(first.size>0 && first.size===second.size,id+' missing body paint');
   for (const [panels,paint] of [[first,catalog.paints[1]],[second,catalog.paints[2]]]) {
     for (const part of panels) {

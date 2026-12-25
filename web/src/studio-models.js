@@ -668,6 +668,9 @@ export function paintPanels(car,factoryPaint,color) {
   car.traverse(part=>{
     const surface=part.material;
     if (!part.isMesh || surface?.map || surface?.color?.getHex()!==factoryPaint) return;
+    // Gigi's hubs and tyre lettering share the shell's lime green.
+    // They keep the team finish on the base model and the Studio wheels.
+    for (let node=part;node;node=node.parent) if (node.name.startsWith('wheel-')) return;
     if (!finishes.has(surface)) {
       const finish=surface.clone();
       finish.color.setHex(color || factoryPaint);
