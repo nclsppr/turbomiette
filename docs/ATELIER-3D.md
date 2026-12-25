@@ -2902,6 +2902,20 @@ Si une autre fenêtre enregistre une course, l’[aperçu agrandi](../web/src/ui
 
 Les essais de [collection](../web/scripts/qualify-collection.mjs) et du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) couvrent le changement de profil, les cartes et leurs descriptions en français et en anglais, le retour au duel, la mise à jour d’une autre manche que celle du départ et les six plans avant et après zoom.
 
+## Retrouver sa coupe et ses pilotes sur le Web
+
+Depuis la Coupe des flocons, on peut choisir une spéciale dans le profil ou le menu des modes. Le raccourci **Ma coupe** revient à la première manche de la série. Une fois dans la coupe, le raccourci **6 circuits** reste disponible. L’[essai de collection](../web/scripts/qualify-collection.mjs) parcourt les deux chemins depuis la coupe et vérifie le retour au championnat.
+
+Au garage et dans le [profil](../web/src/grand-prix.js), chaque reprise indique la prochaine manche et montre le circuit ainsi que les portraits des pilotes de la sauvegarde, dans l’ordre des volants. Les noms restent lisibles lorsque l’écran est trop étroit pour l’affiche. Un changement dans un autre onglet actualise uniquement les reprises concernées. Si le bouton actif change de manche ou disparaît, le focus revient au profil sélectionné. Il faut alors choisir à nouveau la course.
+
+Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) utilisent les grilles produites par le moteur pour la Coupe de la maison et la Coupe en promenade. Ils vérifient les reprises solo et duel, le remplacement et le retrait d’une grille, le maintien du focus sur une autre grille, les deux langues et le texte à 200 %. Les contrôles de validité et d’identité au départ restent en place.
+
+## Copeaux sur les flancs du pont du garage sur le Web
+
+Dans **Boucan au garage**, une roue sur le béton peut projeter des copeaux de métal au-dessus du bord de la rampe. Lors du franchissement, le [rendu](../web/src/race-effects.js) compare la hauteur du copeau à celle du pont. Les pointes restent au-dessus de la pente à la retombée. Au centre, les copeaux trop bas poursuivent leur trajet sous le tablier.
+
+Le [test de contact](../web/scripts/test-contact.mjs) utilise le modèle décodé et couvre les deux côtés du pont, la pente et le centre, les deux qualités et les fréquences simulées de 60, 120 et 144 Hz. Le nombre de particules, les lots de dessin et la conduite restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
