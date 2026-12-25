@@ -182,13 +182,21 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   overflow:hidden; border-radius:6px; outline:1px solid #91bfff; pointer-events:none;
 }
 .map-locator img { display:block; width:100%; height:100%; }
+.map-locator i {
+  position:absolute; transform:translate(-50%,-50%); width:8px; height:8px;
+  border-radius:50%; background:var(--cyan); border:2px solid var(--ink); outline:1px solid white;
+}
+@media (forced-colors:active) {
+  .map-locator i { background:Highlight; border-color:Canvas; outline-color:CanvasText; forced-color-adjust:none; }
+}
 .map-locator span {
   position:absolute; box-sizing:border-box; border:2px solid var(--yellow);
   outline:1px solid var(--ink); box-shadow:0 0 0 110px #03103399,inset 0 0 0 1px var(--ink);
 }
 @container map-title (width < max(280px,16rem)) { .map-locator { display:none; } }
 .map-zoom { position:relative; display:block; width:100%; cursor:zoom-in; padding:0; border:none; box-shadow:none; }
-.map-zoom[aria-pressed=true] { width:max(200%,900px); cursor:zoom-out; }
+.map-zoom[aria-pressed=true] { width:max(200%,900px); cursor:grab; }
+.map-zoom.dragging { cursor:grabbing; }
 /* A button outline inside the scroll area gets clipped, especially at 2×. */
 #panel[data-kind=circuit] #panel-body:has(.map-zoom:is(:focus-visible,.pad-focus:focus)) {
   outline:3px solid var(--cyan); outline-offset:1px;

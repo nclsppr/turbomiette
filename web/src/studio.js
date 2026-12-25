@@ -582,25 +582,29 @@ export function achievements(p) {
 export function unlocks(p) {
   return {classic:true,raid:p.medals.length>=3 || !!p.stages.length,sprint:p.medals.length>=9 || !!p.seasons.length};
 }
-export function honours(player) {
-  const list=achievements(player);
+export function honours() {
   const group=element('details',null,'honours');
-  const summary=element('summary','Succès · '+list.filter(([,got])=>got).length+' / '+list.length);
+  const summary=element('summary');
   summary.id='honours-title';
   const grid=element('ul');
   grid.tabIndex=0;
   // Keep the list semantics in Safari when the stars replace the bullets.
   grid.setAttribute('role','list');
   grid.setAttribute('aria-labelledby',summary.id);
-  for(const [label,got] of list) {
-    const row=element('li',null,got?'unlocked':'');
-    const award=element('span',got?'★':'☆');
-    award.setAttribute('role','img');
-    award.setAttribute('aria-label',got?'Obtenu':'À gagner');
-    row.append(award,label); grid.append(row);
-  }
   group.append(summary,grid);
-  return group;
+  function update(player) {
+    const list=achievements(player);
+    summary.textContent='Succès · '+list.filter(([,got])=>got).length+' / '+list.length;
+    grid.replaceChildren(...list.map(([label,got])=>{
+      const row=element('li',null,got?'unlocked':'');
+      const award=element('span',got?'★':'☆');
+      award.setAttribute('role','img');
+      award.setAttribute('aria-label',got?'Obtenu':'À gagner');
+      row.append(award,label);
+      return row;
+    }));
+  }
+  return {group,update};
 }
 const chip = color => '#'+color.toString(16).padStart(6,'0');
 
@@ -966,13 +970,44 @@ export function vehicleKits(catalog,showroom) {
     // name and the kit in separate nodes for live language changes.
     if (selected==='classic') trigger.removeAttribute('aria-labelledby');
     else trigger.setAttribute('aria-labelledby','workshop-kit workshop');
+    // A save in another tab can change both availability and the effective
+    // kit. Keep the buttons, focus and loaded pictures, and bind activation
+    // to this snapshot. An open paint trial owns its turntable until close.
+    function refreshChoices() {
+      const picture=panel.querySelector('.kit-hero img');
+      if (!picture) return;
+      showCrew(picture,d,selected,firstPaint?.[d.id],second ? 1 : null);
+      const toy=panel.querySelector('.paint-actions canvas');
+      if (toy) enamelCar(toy,d,selected,firstPaint?.[d.id],second ? 1 : null);
+      const available=unlocks(p);
+      for (const [id,,rule] of lines) {
+        const control=panel.querySelector('[data-kit="'+id+'"]');
+        const open=available[id];
+        const detail=id==='raid'?'Orange mandarine · phares de rallye':id==='sprint'?'Bleu cobalt · aileron de piste':rule;
+        if (!open || owner===2) control.setAttribute('aria-disabled','true');
+        else control.removeAttribute('aria-disabled');
+        control.setAttribute('aria-pressed',String(selected===id));
+        if (!open && id!=='classic') control.setAttribute('aria-description',detail);
+        else control.removeAttribute('aria-description');
+        control.querySelector('small').textContent=open?detail:rule;
+        control.querySelector('b').textContent=!open?'Verrouillé':selected===id?'Équipé':'Équiper';
+        control.onclick=()=>{
+          if (!open || owner===2) return;
+          picks[owner]=id;
+          try { localStorage.setItem('turbo-ui-kit-'+owner,id); } catch {}
+          panel.close();
+          update(owner,p,d,second);
+        };
+      }
+    }
+    if (panel.open) refreshChoices();
     trigger.onclick=()=>{
       stopPreview();
       const heading=element('div',null,'gp-heading');
       const title=element('h2','Atelier des bolides');title.id='workshop-title';
       heading.append(title,button('Fermer',()=>panel.close()));
       const hero=element('div',null,'kit-hero');
-      const picture=element('img'); showCrew(picture,d,selected,firstPaint?.[d.id],second ? 1 : null);
+      const picture=element('img');
       const bio=element('div');
       bio.append(element('strong',crewName(d)),element('b',d.vehicleName),element('p',d.title),element('p',d.quote));
       hero.append(picture,bio);
@@ -982,22 +1017,10 @@ export function vehicleKits(catalog,showroom) {
       // One baked strip per crew, requested only when the workshop opens.
       // The race canvas stays in place, including for locked previews.
       const strip=gameAssetURL('./art/kits/'+d.id+'.webp');
-      for(const [id,label,rule] of lines) {
-        const open=unlocks(p)[id];
-        const control=button('',()=>{
-          if(!open || owner===2) return;
-          picks[owner]=id;
-          try { localStorage.setItem('turbo-ui-kit-'+owner,id); } catch {}
-          update(owner,p,d,second);
-          panel.close();
-        },'kit-choice');
+      for(const [id,label] of lines) {
+        // Locked cards stay in keyboard and controller reading order.
+        const control=button('',null,'kit-choice');
         control.dataset.kit=id;
-        // Locked cards contain the unlock goals. Keep them in the keyboard
-        // and controller reading order, with activation guarded above.
-        if (!open || owner===2) control.setAttribute('aria-disabled','true');
-        control.setAttribute('aria-pressed',String(selected===id));
-        const detail=id==='raid'?'Orange mandarine · phares de rallye':id==='sprint'?'Bleu cobalt · aileron de piste':rule;
-        if (!open && id!=='classic') control.setAttribute('aria-description',detail);
         const swatch=element('i');
         const view=element('img');
         view.alt='';
@@ -1010,8 +1033,7 @@ export function vehicleKits(catalog,showroom) {
         };
         view.src=strip;
         swatch.append(view);
-        control.append(swatch,element('strong',label),element('small',open?detail:rule),
-          element('b',!open?'Verrouillé':selected===id?'Équipé':'Équiper'));
+        control.append(swatch,element('strong',label),element('small'),element('b'));
         panel.append(control);
       }
       if (owner!==2 && colors.length) {
@@ -1019,17 +1041,17 @@ export function vehicleKits(catalog,showroom) {
         for (const [slot,driver] of (second ? [d,second] : [d]).entries()) {
           const seat=second ? slot+1 : null;
           const index=slot ? 1-owner : owner;
-          const profile=finishes[index], kit=slot ? 'classic' : selected;
+          const profile=finishes[index], kit=()=>slot ? 'classic' : trigger.dataset.kit;
           const color=profile[driver.id] ?? 0;
           const go=button('',()=>{
             preview=paintShop(panel,showroom,colors,{
-              driver,kit,profile,index,seat,
-              changed:()=>markPaint(driver,slot+1,profile,kit,!!second),
+              driver,kit:kit(),profile,index,seat,
+              changed:()=>markPaint(driver,slot+1,profile,kit(),!!second),
               close:()=>{stopPreview();panel.close();}
             });
           });
           const miniature=paintCanvas(4);
-          enamelCar(miniature,driver,kit,color,seat);
+          if (slot) enamelCar(miniature,driver,kit(),color,seat);
           const label=element('span',paintLabel(seat));
           label.append(element('small',colors.find(item=>item.color===color).name));
           go.append(miniature,label);
@@ -1039,6 +1061,7 @@ export function vehicleKits(catalog,showroom) {
         }
         panel.append(shops);
       }
+      refreshChoices();
       panel.showModal();
     };
   }

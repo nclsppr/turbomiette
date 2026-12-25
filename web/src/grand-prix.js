@@ -1,5 +1,5 @@
 import {tr} from './i18n.js';
-import {achievements, awardNotices, honours, vehicleKits} from './studio.js';
+import {achievements, awardNotices, honours, showCourseImage, vehicleKits} from './studio.js';
 import './studio.css';
 import {progressBook, titleOf, titles, profileNames, cupNames, decodeGrid} from './progress-book.js';
 import {raceSettings, preferences} from './race-settings.js';
@@ -44,7 +44,7 @@ function showChapterScore(button, score, description) {
   // Changing drivers or moving between tracks does not change saved medals.
   if (button.dataset.stars===String(score.total)) return;
   button.dataset.stars=score.total;
-  button.setAttribute('aria-description',score.label+' · '+description);
+  if (description) button.setAttribute('aria-description',score.label+' · '+description);
   let stars=button.querySelector('.gp-stars');
   if (!stars) {
     const ns='http://www.w3.org/2000/svg';
@@ -247,6 +247,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       finally { pendingGrid=null; garage(current); }
     },'gp-button resume-cup');
   }
+  let updateProfile;
   function openProfiles() {
     book.refresh();
     const p=book.player(owner);
@@ -265,40 +266,59 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       tab.setAttribute('aria-pressed',String(i===owner));
       options.append(tab);
     }
-    drawer.replaceChildren(top,options);
-    if(warning()) drawer.append(text(warning()));
-    const score=tag('div',null,'gp-score');
-    score.append(tag('strong',titleOf(p.medals.length)),
-      text('★ '+p.medals.length+'/18   ·   '+p.podiums+(p.podiums===1?' podium':' podiums')+
-        '   ·   '+p.cups+(p.cups===1?' coupe':' coupes')));
-    const next=titles.find(([n])=>n>p.medals.length);
-    if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
-    score.append(text('Coupe des flocons · '+completedStages(p)+' / '+catalog.season.stages.length));
-    drawer.append(score,honours(p),settings);
+    const notice=text(''), score=tag('div',null,'gp-score'), awards=honours();
+    drawer.replaceChildren(top,options,notice,score,awards.group,settings);
     if (!isDemo) for(const [mode,entry] of Object.entries(p.series)) {
       drawer.append(tag('h3',cupNames[mode]),resumeButton(entry));
     }
     const list=tag('div',null,'gp-courses');
-    for (const [index,c] of chapters.entries()) {
+    const tip=text('Bats chaque pilote dans son chapitre pour gagner son autocollant.');
+    drawer.append(tag('h3','Grand Prix des Miettes'),tip);
+    const cards=chapters.map((c,index)=>{
       const btn=button('',()=>{drawer.close();selectChapter(c.trackID);});
-      const score=chapterScore(c,p.medals);
-      const label=String(index+1).padStart(2,'0')+' '+track(c.trackID).name;
-      btn.append(tag('span',label));
-      if (p.rivals.includes(c.rivalID)) {
-        const sticker=tag('img');
-        sticker.src='./art/'+c.rivalID+'.webp';
-        sticker.alt='';
-        btn.append(sticker);
-        btn.setAttribute('aria-description',tr('Autocollant')+' · '+driver(c.rivalID).name);
-      }
-      btn.append(tag('b','★'.repeat(score.total)+'☆'.repeat(3-score.total)));
-      // A voice command can use the same number and track name as the card.
-      btn.setAttribute('aria-label',label+' · '+c.title+' · '+score.label);
+      const course=track(c.trackID);
+      const label=String(index+1).padStart(2,'0')+' '+course.name;
+      const poster=tag('img',null,'gp-poster');
+      poster.alt='';
+      showCourseImage(poster,course);
+      btn.append(poster,tag('span',label));
       list.append(btn);
-    }
-    drawer.append(tag('h3','Grand Prix des Miettes'));
-    if (owner!==2 && !isDemo && p.rivals.length<chapters.length)
-      drawer.append(text('Bats chaque pilote dans son chapitre pour gagner son autocollant.'));
+      return {btn,label};
+    });
+    // Keep the focused controls, open sections and exact resume grids in
+    // place while another tab saves a race or restores a different book.
+    updateProfile=player=>{
+      notice.textContent=warning();
+      notice.hidden=!notice.textContent;
+      const total=player.medals.length;
+      score.replaceChildren(tag('strong',titleOf(total)),
+        text('★ '+total+'/18   ·   '+player.podiums+(player.podiums===1?' podium':' podiums')+
+          '   ·   '+player.cups+(player.cups===1?' coupe':' coupes')));
+      const next=titles.find(([n])=>n>total);
+      if (next) score.append(tag('small','À '+next[0]+' étoiles · '+next[1]));
+      score.append(text('Coupe des flocons · '+completedStages(player)+' / '+catalog.season.stages.length));
+      awards.update(player);
+      tip.hidden=owner===2 || isDemo || player.rivals.length>=chapters.length;
+      for (const [index,c] of chapters.entries()) {
+        const {btn,label}=cards[index];
+        const stars=chapterScore(c,player.medals);
+        showChapterScore(btn,stars);
+        btn.setAttribute('aria-label',label+' · '+c.title+' · '+stars.label);
+        const sticker=btn.querySelector('.gp-sticker');
+        if (player.rivals.includes(c.rivalID)) {
+          if (sticker) continue;
+          const portrait=tag('img',null,'gp-sticker');
+          portrait.src='./art/'+c.rivalID+'.webp';
+          portrait.alt='';
+          btn.append(portrait);
+          btn.setAttribute('aria-description',tr('Autocollant')+' · '+driver(c.rivalID).name);
+        } else if (sticker) {
+          sticker.remove();
+          btn.removeAttribute('aria-description');
+        }
+      }
+    };
+    updateProfile(p);
     drawer.append(list,challenges.menu(()=>drawer.close()));
     if(!isDemo && owner!==2) drawer.append(challenges.transfer(book,()=>{garage(current);openProfiles();},validResume));
     if(!drawer.open) drawer.showModal();
@@ -312,6 +332,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, say
       const pad=active.classList.contains('pad-focus');
       const previous=garageGrid;
       book.refresh();garage(current);onProgressChange();
+      if (drawer.open && owner!==2) updateProfile(book.player(owner));
       if (!chapter && !resume) return;
       // The panel was rebuilt. Keep the reading position, but never put a
       // different starting grid under a pending press of Enter or A.
