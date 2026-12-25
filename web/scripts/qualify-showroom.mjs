@@ -332,7 +332,45 @@ try {
   await tryPaint(15);
   assert.equal(await page.textContent('.paint-name strong'),'Framboise');
   assert.equal(await chips.first().getAttribute('aria-pressed'),'true');
-  assert.ok(changed(stock,await sample('raspberry',model))>15,'Pad preview');
+  const raspberry=await sample('raspberry',model);
+  assert.ok(changed(stock,raspberry)>15,'Pad preview');
+  const shop=page.locator('.paint-shop');
+  const angle=degrees=>shop.locator('.crew-model[data-angle="'+degrees+'"]').waitFor();
+  await holdPad(page,5);
+  await angle(45);
+  await holdPad(page,5);
+  assert.equal(await shop.locator('.crew-model').getAttribute('data-angle'),'45','One step per shoulder press');
+  assert.ok(await chips.nth(1).evaluate(b=>b===document.activeElement));
+  assert.ok(changed(raspberry,await sample(null,shop.locator('.crew-model')))>100,'Shoulder rotates the painted model');
+  await holdPad(page);
+  await tryPaint(4);
+  await angle(0);
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise');
+  for (const [width,height] of [[320,480],[568,320],[1024,720]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await shop.locator('.crew-stage').evaluate(stage=>{
+      const {left,right}=stage.getBoundingClientRect();
+      const controls=Array.from(stage.querySelectorAll('button'),b=>b.getBoundingClientRect());
+      return controls.length===3 && controls.every((r,i)=>r.width>=44 && r.height>=44 &&
+        r.left>=left && r.right<=right && (!i || controls[i-1].right<=r.left));
+    }),'Reachable paint turntable controls at '+width);
+  }
+  await shop.locator('.crew-left').tap();
+  await angle(315);
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise');
+  await shop.locator('.crew-right').tap();
+  await angle(0);
+  await chips.nth(1).focus();
+  const bounds=await model.boundingBox();
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width*5/8,bounds.y+bounds.height/2);
+  await page.mouse.up();
+  await page.locator('.paint-shop .crew-model:not([data-angle="0"])').waitFor();
+  assert.equal(await page.textContent('.paint-name strong'),'Framboise','Drag keeps the trial paint');
+  await page.locator('.paint-shop .crew-home').tap();
+  await model.waitFor();
+  assert.ok(changed(raspberry,await sample(null,model))<15,'Return to the same pose and trial paint');
   assert.equal(models.length,fetched,'Trying colours must not fetch more models');
   await page.keyboard.press('Escape');
   await model.waitFor({state:'detached'});

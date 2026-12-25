@@ -2816,6 +2816,14 @@ Dans **Atelier → Peinture**, les cinq miniatures reprennent le bolide, sa carr
 
 Le [test du garage 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant, pendant et après l’essai sur le même modèle. Les cinq dessins fixes de 96 × 72 pixels réutilisent les miniatures du ralenti. Le [test du menu](../web/scripts/qualify-mode-menu.mjs) vérifie le repli 2D, les deux profils, la rotation de l’écran et les couleurs forcées. Il contrôle aussi que la vue d’ensemble du plan de *Mon beau dérapage* laisse les commandes accessibles en paysage à 200 %.
 
+## Examiner une peinture sous tous les angles sur le Web
+
+Après un survol, Entrée ou le bouton A pouvait valider l’ancienne teinte. Dans le [nuancier](../web/src/studio.js), la validation et les flèches partent maintenant de la miniature survolée. Si la souris repart sans autre action, le clavier ou la manette retrouve son choix précédent.
+
+L’atelier partage les commandes de rotation de la galerie. Les deux flèches à l’écran et les boutons L1/R1 ou LB/RB tournent le bolide par pas de 45°. Un glissement règle l’angle librement. La teinte à l’essai reste visible pendant ces gestes et au retour à l’angle initial. La coche reste sur le choix enregistré. Le plateau réutilise le même modèle et le même canevas, sans boucle de rendu supplémentaire. Les commandes de rotation disparaissent en vue de secours.
+
+Le [test du menu](../web/scripts/qualify-mode-menu.mjs) alterne souris, clavier, manette et toucher sur les deux profils en duel. Le [test 3D](../web/scripts/qualify-showroom.mjs) compare les pixels avant et après rotation, vérifie le maintien du focus et contrôle les trois cibles tactiles de 44 pixels au minimum.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

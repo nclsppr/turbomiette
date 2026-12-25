@@ -16,7 +16,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, pollModelShoulders, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView,trialSheet} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
@@ -1004,7 +1004,7 @@ function pollPad() {
   const scope = panel.open ? panel : racing ? null : document.querySelector('dialog[open]') || garage;
   const eligible = racing && scope ? pads.filter(pad=>seats.owns(pad)) : pads;
   navigate(scope,eligible,back);
-  if (scope===panel) openGallery?.pollShoulders(eligible);
+  if (scope && scope!==garage) pollModelShoulders(scope,eligible);
 }
 function flipCamera() {
   if (cancelStart || !racing || duel.checked) return;

@@ -240,9 +240,50 @@ export function showroomSide(degrees,closeUp=false) {
   return views[Math.round(bearing/45)%8];
 }
 
+// A turntable is active only while its model owns the canvas. The
+// gallery and paint shop have separate dialogs and share one pad loop.
+const turntables=new WeakMap();
+export function pollModelShoulders(dialog,pads) {
+  turntables.get(dialog)?.(pads);
+}
+
+function rotationControls(status,turn,signal,afterTurn) {
+  const left=button('',()=>turn(-45),'crew-left');
+  const right=button('',()=>turn(45),'crew-right');
+  for (const control of [left,right]) {
+    control.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v7h-7M21 10a9 9 0 1 0-.7 6"/></svg>';
+  }
+  left.setAttribute('aria-label','Tourner le bolide à gauche');
+  right.setAttribute('aria-label','Tourner le bolide à droite');
+  left.setAttribute('aria-description','L1 / LB');
+  right.setAttribute('aria-description','R1 / RB');
+  // Keep shoulder presses separate from the D-pad so a held button never
+  // traps focus. Require a release after opening, loading or cancelling.
+  let shouldersHeld=true;
+  function pollShoulders(pads) {
+    if (!pads.length) { shouldersHeld=true; return; }
+    const l=pads.some(pad=>pad.buttons[4]?.pressed);
+    const r=pads.some(pad=>pad.buttons[5]?.pressed);
+    if (!shouldersHeld && l!==r) {
+      turn(l ? -45 : 45);
+      afterTurn?.();
+    }
+    shouldersHeld=l || r;
+  }
+  status.before(left);
+  status.after(right);
+  const dialog=status.closest('dialog');
+  turntables.set(dialog,pollShoulders);
+  signal.addEventListener('abort',()=>{
+    turntables.delete(dialog);
+    left.remove();
+    right.remove();
+  },{once:true});
+}
+
 // Only the stopped race can lend out this canvas. Return it synchronously on
 // every exit, even if a GLB is still loading when the player starts a race.
-function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose}) {
+function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose,afterTurn}) {
   const canvas=byId('screen');
   const parent=canvas.parentElement, sibling=canvas.nextSibling;
   const original=canvas.getAttribute('aria-label');
@@ -261,6 +302,8 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
   home.append(bodywork,' · ',side,degrees);
   status.replaceChildren(home);
   let frame, drag, framing;
+  const step=delta=>rotate(pose.angle+delta);
+  rotationControls(status,step,signal,afterTurn);
   // Only the crew gallery offers the close-up. The paint shop needs
   // the complete body in view while the player tries colours.
   if ('closeUp' in pose) {
@@ -298,7 +341,6 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
     pose.angle=(value%360+360)%360;
     if (!frame) frame=requestAnimationFrame(paint);
   }
-  const step=delta=>rotate(pose.angle+delta);
   // Keep the shortcuts available after activating the 3D toggle or choosing
   // a different driver. Never consume modified browser or VoiceOver commands.
   stage.closest('dialog').addEventListener('keydown',event=>{
@@ -337,7 +379,7 @@ function displayModel(stage, label, draw, signal, onError, {status,bodywork,pose
     parent.insertBefore(canvas,sibling);
   },{once:true});
   paint();
-  return step;
+  return signal.aborted ? null : step;
 }
 
 // Keep the same selection and saved preference in the garage and in the gallery.
@@ -357,36 +399,12 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
   const bodywork=element('span',kit==='raid'?'Raid':kit==='sprint'?'Sprint':'Série');
   // Keep the angle and framing across swaps, never an old request.
   const pose={angle:0,closeUp:false};
-  let current, request, turn;
+  let current, request;
   const toggle=button('',()=>request ? stop() : preview(),'crew-toggle');
-  const left=button('',()=>turn(-45),'crew-left');
-  const right=button('',()=>turn(45),'crew-right');
-  for (const control of [left,right]) {
-    control.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v7h-7M21 10a9 9 0 1 0-.7 6"/></svg>';
-  }
-  left.setAttribute('aria-label','Tourner le bolide à gauche');
-  right.setAttribute('aria-label','Tourner le bolide à droite');
-  left.setAttribute('aria-description','L1 / LB');
-  right.setAttribute('aria-description','R1 / RB');
-  // Keep shoulder presses separate from the D-pad so a held button never
-  // traps focus. Require a release after opening, loading or cancelling.
-  let shouldersHeld=true;
-  function pollShoulders(pads) {
-    if (!turn || !pads.length) { shouldersHeld=true; return; }
-    const l=pads.some(pad=>pad.buttons[4]?.pressed);
-    const r=pads.some(pad=>pad.buttons[5]?.pressed);
-    if (!shouldersHeld && l!==r) {
-      turn(l ? -45 : 45);
-      framePortrait();
-    }
-    shouldersHeld=l || r;
-  }
   function stop() {
     request?.abort();
-    request=turn=null;
-    shouldersHeld=true;
+    request=null;
     image.hidden=false;
-    left.hidden=right.hidden=true;
     toggle.textContent='Voir en 3D';
     toggle.setAttribute('aria-label',toggle.textContent);
     status.textContent='';
@@ -411,12 +429,10 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
       const draw=await showroom(current.id,kit,signal,color && {color,factoryPaint:current.factoryPaint});
       if (signal.aborted) return;
       clearTimeout(timeout);
-      const step=displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose});
+      displayModel(stage,crewDescription(current),draw,signal,failed,{status,bodywork,pose,afterTurn:framePortrait});
       if (signal.aborted) return;
-      turn=step;
       Object.assign(byId('screen').dataset,{driver:current.id,kit});
       image.hidden=true;
-      left.hidden=right.hidden=false;
     } catch { failed(); }
   }
   function render(driver) {
@@ -503,10 +519,10 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
   render(drivers.find(driver=>driver.id===selected));
   const content=element('div',null,'crew-content');
   // The keyboard and gamepad follow DOM order across the controls.
-  stage.append(image,finish,left,status,right);
+  stage.append(image,finish,status);
   content.append(stage,caption,row);
   gallery.append(toggle,content);
-  return {gallery,stop,toggle,pollShoulders,framePortrait,readRatings};
+  return {gallery,stop,toggle,framePortrait,readRatings};
 }
 
 export const circuitArtwork = id => gameAssetURL('./art/'+id+'.webp');
@@ -732,7 +748,7 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const badge=element('span','Aperçu','paint-preview');
   badge.hidden=true;
   stage.append(badge);
-  let turn, fallback, color, saved=profile[driver.id] ?? 0;
+  let turn, fallback, color, cursor, saved=profile[driver.id] ?? 0;
   // Preview on the same turntable, even while the model is loading.
   // Only activation changes the tick, the garage and the saved profile.
   function preview(next) {
@@ -748,7 +764,9 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
       const checked=Number(choice.value)===saved;
       choice.setAttribute('aria-pressed',String(checked));
       choice.tabIndex=checked ? 0 : -1;
+      if (checked) cursor=choice;
     }
+    cursor.focus({preventScroll:true});
     preview(saved);
   }
   for(const item of colors) {
@@ -770,14 +788,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
     // or scrolls under a stationary mouse.
     swatch.onpointermove=event=>{
       if (event.pointerType==='mouse' && (event.movementX || event.movementY) && item.color!==color) {
-        preview(item.color);
+        // Inside the toolbar Enter, A and the next arrow must all start
+        // on the visible paint. Restore the earlier choice on mouse exit
+        // unless keyboard or pad navigation has taken over.
+        if (tray.contains(document.activeElement)) {
+          const previous=cursor;
+          swatch.focus({preventScroll:true});
+          cursor=previous;
+        } else preview(item.color);
       }
     };
     tray.append(swatch);
   }
   showChoice();
-  const current=tray.querySelector('[aria-pressed=true]');
-  current.focus({preventScroll:true});
   // Rotation can move the focused chip below a short dialog. The
   // palette survives a failed model request, so observe until close.
   const reveal=()=>tray.querySelector(':focus')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -785,19 +808,19 @@ function paintShop(panel,showroom,colors,{driver,kit,profile,index,seat,changed,
   const resize=new ResizeObserver(reveal);
   resize.observe(panel);
   panel.addEventListener('close',()=>resize.disconnect(),{once:true});
-  // The gamepad confirms the current tab stop. Leaving the palette
-  // cancels an unconfirmed colour without firing a garage update.
   tray.addEventListener('focusin',event=>{
-    for (const choice of tray.children) choice.tabIndex=choice===event.target ? 0 : -1;
-    preview(Number(event.target.value));
+    cursor=event.target;
+    for (const choice of tray.children) choice.tabIndex=choice===cursor ? 0 : -1;
+    preview(Number(cursor.value));
   });
-  tray.addEventListener('focusout',event=>{
-    if (!tray.contains(event.relatedTarget)) preview(saved);
+  // The turntable and palette share the same unconfirmed paint.
+  shop.addEventListener('focusout',event=>{
+    if (!shop.contains(event.relatedTarget)) preview(saved);
   });
   tray.onpointerleave=event=>{
     if (event.pointerType!=='mouse') return;
-    const focused=tray.querySelector(':focus');
-    preview(focused ? Number(focused.value) : saved);
+    if (tray.contains(document.activeElement)) cursor.focus({preventScroll:true});
+    else preview(stage.contains(document.activeElement) ? Number(cursor.value) : saved);
   };
   tray.onkeydown=event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
