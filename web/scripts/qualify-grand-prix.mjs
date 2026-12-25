@@ -283,6 +283,8 @@ async function checkSavedRaces() {
   const original=await resumes.elementHandle();
   const progress=structuredClone(saved);
   const series=progress.players[1].series;
+  game.start({driver:'lola',mode:'championship',seed:42});
+  const championship={id:'indoor',raw:finishRound().cupResume};
   game.start({driver:'rita',secondDriver:'bob',mode:'promenadeCup',seed:42});
   series.promenadeCup={id:'outdoor',raw:finishRound().cupResume};
   await updateProgress(JSON.stringify(progress));
@@ -302,6 +304,32 @@ async function checkSavedRaces() {
       b.querySelector('strong').offsetHeight && b.querySelector('.resume-drivers').offsetHeight)));
     await large.evaluate(style=>style.remove());
   }
+  // Adding a saved championship above the focused cup or chapter must
+  // not push the active control out of sight, even without scroll anchoring.
+  const large=await page.addStyleTag({content:'html {font-size:200%} .gp-drawer {overflow-anchor:none}'});
+  const press=await garagePad(page);
+  await resumes.first().focus();
+  for (const target of [outdoor,drawer.locator('.gp-courses button').first()]) {
+    await press(13);
+    await target.evaluate(el=>el.scrollIntoView({block:'center'}));
+    for (const entry of [championship,undefined]) {
+      series.championship=entry;
+      await updateProgress(JSON.stringify(progress));
+      assert.ok(await target.evaluate(el=>{
+        const dialog=el.closest('dialog'), box=el.getBoundingClientRect();
+        const top=dialog.getBoundingClientRect().top+dialog.clientTop;
+        return el.matches(':focus.pad-focus') && box.top>=top-1 && box.bottom<=top+dialog.clientHeight+1;
+      }),'Keep the pad selection visible while another grid changes');
+    }
+  }
+  // A player can scroll up to read their score while a chapter still has focus.
+  await drawer.evaluate(el=>el.scrollTop=0);
+  series.championship=championship;
+  await updateProgress(JSON.stringify(progress));
+  assert.equal(await drawer.evaluate(el=>el.scrollTop),0);
+  delete series.championship;
+  await page.evaluate(()=>delete navigator.getGamepads);
+  await large.evaluate(style=>style.remove());
   await page.setViewportSize(viewport);
   // A different grid must never launch under a pending key press.
   await outdoor.focus();

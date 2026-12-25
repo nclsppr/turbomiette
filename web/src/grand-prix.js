@@ -394,7 +394,19 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
       const pad=active.classList.contains('pad-focus');
       const previous=garageGrid;
       book.refresh();garage(current);onProgressChange();
-      if (drawer.open && owner!==2) updateProfile(book.player(owner));
+      if (drawer.open && owner!==2) {
+        // A new grid can push an unchanged control off screen. Follow only
+        // a visible selection, never one the player has scrolled away from.
+        const offset=()=>active.getBoundingClientRect().top-drawer.getBoundingClientRect().top-drawer.clientTop;
+        const before=drawer.contains(active) && active.matches('button') ? offset() : null;
+        const visible=before!==null && before<drawer.clientHeight && before+active.offsetHeight>0;
+        updateProfile(book.player(owner));
+        // Let translated rows wrap first. A replaced grid has already
+        // transferred focus to the profile tab.
+        if (visible) queueMicrotask(()=>{
+          if (drawer.open && document.activeElement===active) drawer.scrollTop+=offset()-before;
+        });
+      }
       if (!chapter && !resume) return;
       // The panel was rebuilt. Keep the reading position, but never put a
       // different starting grid under a pending press of Enter or A.
