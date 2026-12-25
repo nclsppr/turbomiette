@@ -74,19 +74,28 @@ export function cupTitle(mode,round,winner,catalog,duel) {
     card.classList.add('cup-victory');
     name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
     card.append(racePhoto(catalog,round.champion,duel));
-  } else card.append(text('small',round.label));
+  } else {
+    const label=text('small',round.label);
+    const stages=document.createElement('span');
+    stages.className='cup-stages';
+    stages.setAttribute('aria-hidden','true');
+    for (let i=1;i<=round.total;i++) {
+      const mark=document.createElement('i');
+      mark.classList.toggle('done',i<=round.number);
+      stages.append(mark);
+    }
+    label.append(stages);
+    card.append(label);
+  }
   return card;
 }
 
-export function nextCourse(course) {
+export function nextCourse(course,special) {
   const ticket = document.createElement('span');
   ticket.className = 'next-course';
   const copy = document.createElement('span');
   copy.append(text('small','Manche suivante'),text('strong',course.title ?? course.name));
-  const image=new Image();
-  image.alt='';
-  showCourseImage(image,course);
-  ticket.append(image,copy);
+  ticket.append(coursePoster(course,special),copy);
   return ticket;
 }
 

@@ -21,6 +21,12 @@
   margin-left:auto; color:var(--yellow); font-size:max(17px,1rem);
   text-align:center; text-wrap:balance;
 }
+.cup-stages { display:flex; gap:3px; margin:3px 2px 0; transform:skew(-14deg); }
+.cup-stages i { flex:1; height:5px; border-radius:1px; border:1px solid white; }
+.cup-stages .done { background:currentColor; border-color:currentColor; }
+@media (forced-colors:active) {
+  .cup-stages .done { border-block-width:3px; }
+}
 .cup-title strong,.next-course strong { font-weight:800; }
 .cup-victory {
   background:linear-gradient(105deg,#ffc42b,#fff299 60%,#ffcf37);
@@ -39,7 +45,8 @@
   border:2px solid var(--ink); box-shadow:0 2px 0 #09144355;
 }
 #panel #panel-actions button:has(.next-course) { padding:4px 12px 4px 5px; }
-.next-course img { width:22%; height:48px; object-fit:cover; border-radius:8px; }
+.next-course .cup-stop-photo { --rim:#cfffff; width:22%; height:48px; flex:none; }
+.next-course img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; }
 .next-course small,.next-course strong { display:block; }
 .next-course small { color:#173880; font-size:max(16px,1rem); }
 .next-course strong { font-size:max(23px,1rem); }
@@ -47,7 +54,8 @@
   content:''; width:9px; height:9px; margin-left:auto; flex:none;
   border:solid currentColor; border-width:4px 4px 0 0; transform:rotate(45deg);
 }
-#panel:has(.cup-title) { container:cup / inline-size; font-size:1rem; }
+/* Override the dialog's default 2em gutters at double text size. */
+#panel:has(.cup-title) { container:cup / inline-size; font-size:1rem; max-width:calc(100vw - 24px); }
 #panel:has(.cup-title) #panel-body { min-height:min(28svh,96px); }
 #panel:has(.cup-title) #panel-actions .outline {
   font-size:max(16px,.75rem); min-height:44px; padding-inline:6px; overflow-wrap:anywhere;
@@ -58,13 +66,13 @@
   .cup-title svg { width:32px; height:32px; }
   .cup-victory > img { max-height:48px; width:22%; }
   .cup-victory .crew-badge { font-size:20px; }
-  .next-course img { height:36px; }
+  .next-course .cup-stop-photo { height:36px; }
   .next-course strong,.cup-victory strong span { font-size:max(19px,1rem); }
 }
 /* Prefer the two names to decoration when large type would leave no
    room for the standings between the title and the fixed actions. */
 @container cup (width < 16em) {
-  .next-course img { display:none; }
+  .next-course .cup-stop-photo { display:none; }
   .cup-title small { flex:none; width:4em; }
   #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr) max(104px,25%); }
 }
@@ -76,6 +84,23 @@
   .cup-title strong { flex:1; }
   .cup-title small { width:100%; text-align:left; }
   .cup-victory > :is(img,.crew-badge) { display:none; }
+}
+@media (max-height:540px) {
+  #panel:has(.cup-title) { padding:8px; }
+  @container cup (width < 23em) {
+    .cup-title,.cup-title small,.cup-victory strong,.cup-victory strong span,
+    .next-course small,.next-course strong { font-size:max(19px,.75rem); }
+    .next-course .cup-stop-photo { display:none; }
+    #panel #panel-actions { gap:6px; }
+    #panel #panel-actions .outline { padding-block:4px; }
+    #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr) max(110px,30%); }
+  }
+  @container cup (width < 11em) {
+    .cup-title { flex-wrap:nowrap; }
+    .cup-title small { width:4em; text-align:center; }
+    .cup-title svg,.next-course::after { display:none; }
+    #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr); }
+  }
 }
 #config .event { min-width:0; container:event / inline-size; }
 #mode {

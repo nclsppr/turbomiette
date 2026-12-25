@@ -12,6 +12,7 @@ export function cupRound(catalog,state) {
   const index = courses.findIndex(course=>course.id===current);
   if (index<0) return;
   return {
+    number:index+1, total:courses.length,
     label:'Manche '+(index+1)+'/'+courses.length,
     next:state.phase==='roundOver' ? courses[index+1] : undefined,
     champion:state.phase==='finished' ? state.racers.find(car=>car.id===state.winnerID) : undefined

@@ -874,7 +874,7 @@ function finish(s) {
     s.mode==='special' ? 'Épreuve spéciale' : chapter ? 'Grand Prix' : trial ? 'Ton chrono' :
     free ? 'Tours libres' : canContinue ? 'Résultat de la manche' : 'La coupe est jouée !';
   const advance = () => start(canContinue || free);
-  const action = round?.next ? nextCourse(round.next) : canContinue ? 'Manche suivante' : 'Rejouer';
+  const action = round?.next ? nextCourse(round.next,s.mode==='season') : canContinue ? 'Manche suivante' : 'Rejouer';
   const actions = [[action,advance],['Retour au garage',leave]];
   campaign.results(s,content,actions);
   showPanel('results', title, content, actions);
