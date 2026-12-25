@@ -688,9 +688,9 @@ ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
 .crew-left svg { transform:scaleX(-1); }
 .crew-right { right:6px; }
 /* Keep the model clear at rest. Show shoulder shortcuts while the
-   controller is navigating this gallery, without moving any targets. */
+   controller navigates either turntable, without moving any targets. */
 @container (min-width:22rem) {
-  .crew-gallery:has(.pad-focus:focus) :is(.crew-left,.crew-right)::after {
+  :is(.crew-gallery,.paint-shop):has(.pad-focus:focus) :is(.crew-left,.crew-right)::after {
     content:attr(aria-description);
     position:absolute; bottom:calc(100% + 5px); white-space:nowrap;
     background:#071844; color:var(--paper); border:1px solid var(--cyan);
