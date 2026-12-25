@@ -117,6 +117,29 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
   .gp-courses .gp-stars { grid-column:2; grid-row:2; }
   .gp-sticker { grid-row:2; justify-self:end; }
 }
+.gp-specials {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; container-type:inline-size;
+}
+.gp-specials button {
+  display:grid; grid-template-rows:auto 1fr auto; gap:6px; align-items:center;
+  padding:6px; line-height:1.12; text-wrap:balance; overflow-wrap:anywhere; scroll-margin-block:8px;
+}
+.gp-specials .cup-stop-photo { --rim:var(--cyan); }
+.gp-specials img { display:block; width:100%; aspect-ratio:8/5; border-radius:7px; background:var(--ink); }
+.gp-specials .stage-mark {
+  padding:3px 6px; border-radius:6px; font-weight:800; font-size:.84rem;
+  background:#e3e9fb; color:var(--ink); justify-self:center;
+}
+.gp-specials .completed .stage-mark { background:#a1efa8; }
+.gp-specials .completed .stage-mark::before { content:'✓ '; }
+@container (width < 20rem) {
+  .gp-specials button {
+    grid-column:1/-1; grid-template-columns:32% minmax(0,1fr); grid-template-rows:auto auto;
+    gap:4px 10px; text-align:left;
+  }
+  .gp-specials .cup-stop-photo { grid-row:1/3; }
+  .gp-specials .stage-mark { justify-self:start; }
+}
 .gp-clip { margin-top:8px; }
 .gp-clip summary { padding:9px 0; font-weight:800; color:var(--blue); cursor:pointer; }
 .gp-clip canvas[role=img] { width:100%; height:auto; border-radius:10px; background:#111939; }

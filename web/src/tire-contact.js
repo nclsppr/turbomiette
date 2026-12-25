@@ -109,8 +109,8 @@ function deckEdge(track,x,north,reach) {
 }
 
 // Jets and sparks leave the chassis and can cross any edge of the deck.
-// Grains from a tire on the ground stay beside a vertical side and can
-// only ride back up the sloping ends. Include the corners in both cases.
+// Loose grains can ride straight back up the sloping ends. Separate
+// those ends and corners from a flight across the vertical side.
 function nearEdge(along,across,reach,sides) {
   return across<=reach && along<=reach && (along>=-reach || (sides && across>=-reach));
 }

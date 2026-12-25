@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {createEngine} from '../src/engine.js';
 import {progressBook} from '../src/progress-book.js';
 import {tr} from '../src/i18n.js';
-import {routePreview} from '../src/route-preview.js';
+import {routeOutline,routePreview} from '../src/route-preview.js';
 
 const url=new URL(process.argv[2]),output=process.argv[3];
 url.searchParams.set('quality','low');
@@ -1004,7 +1004,10 @@ try {
   assert.equal(await page.locator('#tracks button[aria-current=step]').count(),1);
   await page.click('#profile-button');
   assert.match(await page.innerText('.gp-score'),/Coupe des flocons · 1 \/ 3/);
+  const profileStages=page.locator('.gp-drawer .gp-specials');
+  assert.equal(await profileStages.locator('.completed').count(),1);
   await page.locator('.gp-tabs button').nth(1).click();
+  assert.equal(await profileStages.locator('.completed').count(),0);
   assert.equal(await page.locator('#tracks .completed').count(),0);
   assert.doesNotMatch(await page.textContent('#tracks .stage-brief'),/Terminé/);
   await page.locator('.gp-tabs button').first().click();
@@ -1017,7 +1020,21 @@ try {
   await chooseMode(page,'promenadeCup');
   await checkMaps(engine.catalog.cups.promenadeCup,0,true);
   await checkStageThumbnails(false);
-  assert.equal(await page.locator('.stage-laps,.stage-brief').count(),0);
+  assert.equal(await page.locator('#garage :is(.stage-laps,.stage-brief)').count(),0);
+  // The profile offers the individual stage, never a replacement cup grid.
+  await page.locator('#duel').check();
+  const seatBeforeStage=await page.locator('#second-driver').inputValue();
+  await page.locator('#profile-button').click();
+  await profileStages.locator('button').nth(1).press('Enter');
+  assert.equal(await readMode(page),'special');
+  assert.ok(await page.locator('#go:focus').isVisible());
+  assert.ok(!await page.locator('#duel').isChecked());
+  assert.equal(await decodedSource(poster),artwork(stages[1].id));
+  await page.locator('#switch-tracks').click();
+  assert.equal(await readMode(page),'promenadeCup');
+  assert.ok(await page.locator('#duel').isChecked());
+  assert.equal(await page.locator('#second-driver').inputValue(),seatBeforeStage);
+  await page.locator('#duel').uncheck();
   assert.equal(await decodedSource(poster),artwork(engine.catalog.cups.promenadeCup[0]));
   await chooseMode(page,'special');
   await checkStageThumbnails(true);
@@ -1064,6 +1081,17 @@ try {
       }),title+' and percentage clear of the slider in '+lang);
     }
     await mixer.locator('summary').press('Enter');
+    for (const [i,stage] of stages.entries()) {
+      const card=profileStages.getByRole('button',{name:tr(stage.title,lang),exact:true});
+      assert.equal(await decodedSource(card.locator('img')),artwork(stage.id));
+      assert.equal(await card.locator('svg path').getAttribute('d'),routeOutline(stage));
+      assert.equal(await card.locator('.stage-mark').innerText(),tr(i===0?'Terminé':'2 tours',lang));
+      assert.ok(await card.evaluate((b,hint)=>{
+        const details=document.getElementById(b.getAttribute('aria-describedby'));
+        return b.contains(details) && details.textContent.includes(hint) &&
+          b.clientWidth>=b.scrollWidth && b.offsetWidth<=b.closest('dialog').clientWidth;
+      },tr(stage.brief,lang)),stage.id+' fits at 200% with its own description in '+lang);
+    }
     await textZoom.evaluate(el=>el.remove());
     const chapterButtons=page.locator('.gp-courses button');
     for (const [index,chapter] of engine.catalog.grandPrix.entries()) {

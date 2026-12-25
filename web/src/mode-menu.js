@@ -5,6 +5,29 @@ import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
 
+// Flocons and Promenade share rooms. Mark the special route on its
+// poster in both menus, unless the fallback already shows the full map.
+export function coursePoster(course,special) {
+  const img = new Image();
+  img.alt = '';
+  showCourseImage(img,course);
+  const poster=document.createElement('span');
+  poster.className='cup-stop-photo';
+  poster.setAttribute('aria-hidden','true');
+  poster.append(img);
+  const path=special && routeOutline(course);
+  if (path) {
+    const stamp=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    stamp.setAttribute('viewBox','0 0 320 200');
+    stamp.setAttribute('focusable','false');
+    const line=document.createElementNS(stamp.namespaceURI,'path');
+    line.setAttribute('d',path);
+    stamp.append(line);
+    poster.append(stamp);
+  }
+  return poster;
+}
+
 // Keep the garage usable during the Wasm download. Posters and validated
 // saved grids arrive later, without replacing the focused button.
 const modes = {
@@ -137,24 +160,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const stop = document.createElement('span');
       stop.dataset.order = index+1;
       stop.title = course.title ?? course.name;
-      const img = new Image();
-      img.alt = '';
-      showCourseImage(img,course);
-      const poster=document.createElement('span');
-      poster.className='cup-stop-photo';
-      poster.append(img);
-      // Promenade and Flocons share three rooms. Stamp only the special
-      // routes, unless the fallback already shows the complete map.
-      const path=id==='season' && routeOutline(course);
-      if (path) {
-        const stamp=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        stamp.setAttribute('viewBox','0 0 320 200');
-        stamp.setAttribute('focusable','false');
-        const line=document.createElementNS(stamp.namespaceURI,'path');
-        line.setAttribute('d',path);
-        stamp.append(line);
-        poster.append(stamp);
-      }
+      const poster=coursePoster(course,id==='season');
       // Keep captions clear of the route stamp, even when a poster
       // falls back to the full map. The button already describes all stops.
       const caption=text('span',stop.title);

@@ -279,6 +279,8 @@ async function checkProfileRefresh() {
   p.rivals=game.catalog.grandPrix.map(c=>c.rivalID);
   p.stages=stages;
   p.cups=1;
+  const specials=drawer.locator('.gp-specials .completed');
+  assert.equal(await specials.count(),2);
   await drawer.locator('.honours summary').press('Enter');
   await drawer.locator('.honours ul').focus();
   await updateProgress(JSON.stringify(full));
@@ -286,6 +288,7 @@ async function checkProfileRefresh() {
   assert.match(await drawer.locator('.gp-score').innerText(),/Coupe des flocons · 3 \/ 3/);
   assert.doesNotMatch(await drawer.innerText(),/restauré|Bats chaque pilote/);
   assert.equal(await drawer.locator('.honours[open] ul:focus .unlocked').count(),6);
+  assert.equal(await specials.count(),3);
   assert.deepEqual(await totals(),[3,3,3,3,3,3]);
   assert.equal(await cards.locator('.gp-sticker').count(),6);
   assert.match(await cards.first().getAttribute('aria-description'),/^Autocollant · /);
@@ -310,11 +313,37 @@ async function checkProfileRefresh() {
   assert.ok(await cards.first().evaluate(b=>b===document.activeElement));
   assert.match(await cards.first().getAttribute('aria-label'),/2 étoiles sur 3$/);
   assert.equal(await cards.first().getAttribute('aria-description'),null);
+  assert.equal(await specials.count(),2);
   assert.equal(await cards.locator('.gp-sticker').count(),0);
   assert.deepEqual(await totals(),counts);
   assert.match(await drawer.innerText(),/restauré/);
   assert.match(await drawer.innerText(),/Bats chaque pilote/);
   await drawer.locator('.honours summary').press('Enter');
+}
+async function checkSpecialPreview() {
+  const updated=structuredClone(saved);
+  updated.players[1].stages=[stages[1]];
+  for (const mode of ['special','season']) {
+    await chooseMode(page,mode);
+    await page.locator('#quick-map').press('Enter');
+    await page.keyboard.press('ArrowRight');
+    const badge=page.locator('#map-brief strong');
+    const zoom=page.locator('.map-zoom');
+    const title=await page.locator('#panel-title').textContent();
+    assert.ok(title.includes(game.catalog.season.stages[1].title));
+    assert.equal(await page.locator('.map-choose').count(),Number(mode==='special'));
+    await zoom.press('Enter');
+    assert.doesNotMatch(await badge.textContent(),/Terminé/);
+    await updateProgress(JSON.stringify(updated));
+    assert.match(await badge.textContent(),/Terminé/);
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+    assert.ok(await zoom.evaluate(el=>el===document.activeElement));
+    await updateProgress(data[key]);
+    assert.doesNotMatch(await badge.textContent(),/Terminé/);
+    assert.equal(await page.locator('#panel-title').textContent(),title);
+    await page.keyboard.press('Escape');
+  }
+  await chooseMode(page,'grandPrix');
 }
 async function checkWorkshopRefresh() {
   const panel=page.locator('.workshop[open]');
@@ -381,6 +410,19 @@ async function checkGarageStars() {
     await page.keyboard.press('ArrowRight');
     assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
     assert.equal(await title.locator('.gp-stars .earned').count(),1);
+    // J2 earns another star on the map being inspected, not on the selected course.
+    const more=structuredClone(saved);
+    more.players[1].medals.push(game.catalog.grandPrix[1].objectives[0].id);
+    const zoom=page.locator('.map-zoom');
+    await zoom.press('Enter');
+    await updateProgress(JSON.stringify(more));
+    assert.ok(await title.getByRole('img',{name:two,exact:true}).isVisible());
+    assert.equal(await title.locator('.gp-stars .earned').count(),2);
+    assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+    assert.ok(await zoom.evaluate(el=>el===document.activeElement));
+    await updateProgress(data[key]);
+    assert.ok(await title.getByRole('img',{name:one,exact:true}).isVisible());
+    await zoom.press('Enter');
     await checkChapter(two,2); // Previewing another map leaves the chapter unchanged.
     assert.equal(await kitchen.getAttribute('aria-pressed'),'true');
     await page.keyboard.press('ArrowLeft');
@@ -393,6 +435,23 @@ async function checkGarageStars() {
         map.bottom<=panel.querySelector('#panel-actions').getBoundingClientRect().top &&
         [panel,body].every(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1);
     }),'Grand Prix preview fits with stars, map and controls at 200%');
+    // On a square screen, wrapping the stars below the course name used
+    // to push Choose and Close out of the dialog even before zooming.
+    await page.setViewportSize({width:320,height:320});
+    for (let i=0;i<game.catalog.grandPrix.length;i++) {
+      await page.keyboard.press('ArrowRight');
+      for (const enlarged of [true,false]) {
+        await zoom.press('Enter');
+        assert.equal(await zoom.getAttribute('aria-pressed'),String(enlarged));
+        assert.ok(await title.evaluate(el=>{
+          const panel=el.closest('dialog'), map=panel.querySelector('#panel-body').getBoundingClientRect();
+          const actions=panel.querySelector('#panel-actions').getBoundingClientRect();
+          return el.getBoundingClientRect().bottom<=map.top && map.height>=100 &&
+            map.bottom<=actions.top && actions.bottom<=panel.getBoundingClientRect().bottom &&
+            panel.scrollHeight<=panel.clientHeight+1 && panel.scrollWidth<=panel.clientWidth+1;
+        }),'All Grand Prix map controls fit at 320×320 and 200% text');
+      }
+    }
     await large.evaluate(el=>el.remove());
     await page.setViewportSize(viewport);
     await page.keyboard.press('Escape');
@@ -540,6 +599,7 @@ try {
   await capture('chapitre');
   await checkGarageStars();
   await checkWorkshopRefresh();
+  await checkSpecialPreview();
   await page.setViewportSize({width:360,height:800});
   await checkResumeMenu({available:true}); // Re-select the current mode from J2's backup.
   // A save in another tab must update existing rows without moving focus.

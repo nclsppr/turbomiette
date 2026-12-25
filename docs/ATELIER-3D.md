@@ -2888,6 +2888,20 @@ Sur le plan et l’affiche, un [glissement à la souris](../web/src/map-zoom.js)
 
 Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) vérifient le glissement, son annulation, le clic suivant et la position du bolide dans la miniature après un changement de taille ou de cadrage.
 
+## Sable et feuilles sur les côtés du bois sur le Web
+
+Sur **Pelle Position**, **Miettes en sous-bois** et leurs spéciales **Seau express** et **Le grand détour**, une gerbe projetée par une roue sur le sol peut passer au-dessus du bord de la planche ou de la racine. À l’entrée sur le bois, le [rendu des particules](../web/src/race-effects.js) compare le centre du grain ou de la feuille à la pente. Les débris qui franchissent le flanc retombent sur le bois. Ceux qui passent plus bas gardent leur niveau. Les réglages de conduite, les portes et les lots de dessin restent identiques.
+
+Le [test de contact](../web/scripts/test-contact.mjs) vérifie les deux côtés, près du pied et du sommet, dans les deux qualités et à 60, 120 et 144 Hz simulés. Il compare les pointes des débris aux surfaces des modèles décodés.
+
+## Suivre sa progression sur les cartes Web
+
+Le [profil](../web/src/grand-prix.js) réunit les six chapitres et les trois épreuves spéciales. Les spéciales reprennent l’affiche et le contour du tracé utilisés dans le menu **Coupes**. Une coche et le mot « Terminé » identifient les arrivées du profil actif. Choisir une spéciale prépare le départ en solo. Le raccourci du garage retrouve le circuit ou la coupe quittée et rétablit les deux sièges du duel.
+
+Si une autre fenêtre enregistre une course, l’[aperçu agrandi](../web/src/ui.js) actualise les étoiles ou la mention « Terminé » du tracé consulté. La sélection de départ, le zoom et la visite restent en place. À 320 × 320 pixels et 200 % de texte, le titre et les étoiles du Grand Prix partagent une ligne pour laisser les commandes accessibles.
+
+Les essais de [collection](../web/scripts/qualify-collection.mjs) et du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) couvrent le changement de profil, les cartes et leurs descriptions en français et en anglais, le retour au duel, la mise à jour d’une autre manche que celle du départ et les six plans avant et après zoom.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
