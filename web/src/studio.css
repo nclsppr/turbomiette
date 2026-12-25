@@ -141,7 +141,7 @@ body:has(#garage:not([hidden])) { overflow-x:clip; }
   /* Resize the query container too when text grows in an open dialog. */
   #panel[data-kind=circuit][open] { padding-inline:calc(4px + .125rem); }
   @container map (width < 23rem) {
-    #panel[data-kind=circuit] #panel-title { grid-column:1/-1; }
+    #panel[data-kind=circuit] #panel-title { grid-column:1/-1; font-size:1.0625rem; }
     #panel[data-kind=circuit] #panel-body { grid-column:1; }
     #panel[data-kind=circuit] #panel-actions { grid-area:2/2; }
     #panel[data-kind=circuit] #panel-actions:has(.map-step) {

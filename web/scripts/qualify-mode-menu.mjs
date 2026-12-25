@@ -449,6 +449,29 @@ async function checkMissingPoster(page,url,catalog) {
   await page.setViewportSize(viewport);
 }
 
+// On a short screen the overview and a long French title share the
+// full first row. The side controls must still fit below both.
+async function checkShortZoom(page) {
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:1600,height:320});
+  await page.click('#language');
+  await page.click('#tracks [data-course=christmas-garden]');
+  const large=await page.addStyleTag({content:'html {font-size:200%}'});
+  await page.click('#quick-map');
+  await page.click('.map-tour');
+  await page.locator('.map-zoom').press('Enter');
+  await page.evaluate(()=>document.fonts.ready);
+  assert.ok(await page.locator('.map-locator').isVisible());
+  assert.ok(await page.locator('#panel-actions').evaluate(actions=>{
+    const box=actions.getBoundingClientRect();
+    return box.top>=document.getElementById('panel-title').getBoundingClientRect().bottom &&
+      box.bottom<=innerHeight;
+  }),'Mon beau dérapage at 200% with the overview');
+  await page.keyboard.press('Escape');
+  await large.evaluate(el=>el.remove());
+  await page.setViewportSize(viewport);
+}
+
 // Paint follows the saved profile. The outline and label follow the seat,
 // even when both players picked the same crew and the GLB is unavailable.
 async function checkDuelPaint(page,url,catalog) {
@@ -1388,6 +1411,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await chooseMode(page,'season');
     await page.setViewportSize({width:320,height:320});
     await checkMissingPoster(page,url,catalog);
+    await checkShortZoom(page);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
     console.log('Mode menu: nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
