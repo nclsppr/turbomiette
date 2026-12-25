@@ -478,6 +478,8 @@ async function checkShortZoom(page) {
 async function checkDuelPaint(page,url,catalog) {
   url.searchParams.set('lang','fr');
   await page.route('**/models/cars/*.glb*',route=>route.abort());
+  const kitStrip='**/art/kits/*.webp*';
+  await page.route(kitStrip,route=>route.abort());
   const blocked='**/art/vehicles/malia.webp*';
   await page.route(blocked,route=>route.abort());
   await page.route('**/art/prune.webp*',route=>route.abort());
@@ -623,6 +625,43 @@ async function checkDuelPaint(page,url,catalog) {
   assert.match(await page.getAttribute('#second-driver','aria-description'),/Menthe/);
   await checkCard('#vehicle-image','Framboise',1);
   await checkCard('#second-image','Menthe',2);
+  // A missing strip still shows the three kits on the correct car. Malia
+  // has a different paint in each seat.
+  for (const {id,factoryPaint} of catalog.drivers) {
+    await page.click('#drivers [data-id='+id+']');
+    await open();
+    const cars=dialog.locator('.kit-choice canvas');
+    await cars.nth(2).waitFor();
+    const pixels=await cars.evaluateAll((canvases,paint)=>canvases.map(c=>{
+      const {width:w,height:h}=c;
+      const rgba=c.getContext('2d').getImageData(0,0,w,h).data;
+      let body=0,rim=0,lamps=0,strip=0,previous=false;
+      for (let y=0;y<h;y++) {
+        let lit=false;
+        for (let x=0;x<w;x++) {
+          const j=(y*w+x)*4;
+          const rgb=rgba[j]<<16 | rgba[j+1]<<8 | rgba[j+2];
+          if (rgba[j+3]!==255) continue;
+          if (rgb===paint) body++;
+          if (rgb===0x62f5f2) rim++;
+          if (x<w/4 && rgb===0xe92246) strip++;
+          if (x>w*.8 && rgb===0xfff0cf) lit=true;
+        }
+        if (lit && !previous) lamps++;
+        previous=lit;
+      }
+      return [w,h,body>w*h*.02,rim>w*h*.02,lamps,strip>0];
+    }),id==='malia' ? colour('Framboise') : factoryPaint);
+    assert.deepEqual(pixels,[[96,72,true,true,0,false],[96,72,true,true,4,true],
+      [96,72,true,true,0,true]],id+' paint, J1 rim, rally lights and rear strip');
+    await close();
+  }
+  await page.unroute(kitStrip);
+  await page.click('#drivers [data-id=malia]');
+  await open();
+  await dialog.locator('.kit-choice img').nth(2).evaluate(img=>img.decode());
+  assert.equal(await dialog.locator('.kit-choice img').count(),3,'Recover the original strip');
+  await close();
   await page.click('#enlarge-circuit');
   await page.click('.map-tour');
   const pair=page.locator('.map-car');

@@ -440,13 +440,18 @@ export function crewGallery(catalog,selected,choose,showroom,lineup,{kit,paints,
     const color=paints?.[driver.id];
     showCrew(image,driver,kit,color,seat);
     finish.replaceChildren();
-    // The poster keeps the original livery. Show the saved paint on the
-    // player's own miniature, including in a same-driver duel.
+    // The poster keeps the original livery. Show the equipped kit even
+    // with factory paint, including when the 3D model is unavailable.
     const paint=color && catalog.paints.find(item=>item.color===color);
-    if (paint) {
+    const equipped=kit==='raid' || kit==='sprint';
+    if (paint || equipped) {
       const car=paintCanvas(5);
       if (enamelCar(car,driver,kit,color,seat)) finish.append(car);
-      finish.append(element('span',paint.name));
+      const label=element('span');
+      if (equipped) label.append(bodywork.cloneNode(true));
+      if (paint && equipped) label.append(' · ');
+      if (paint) label.append(element('span',paint.name));
+      finish.append(label);
     }
     const ratings=element('div',null,'crew-ratings');
     renderRatings(ratings,driver);
@@ -996,7 +1001,13 @@ export function vehicleKits(catalog,showroom) {
         const swatch=element('i');
         const view=element('img');
         view.alt='';
-        view.onerror=()=>view.remove();
+        view.onerror=()=>{
+          if (!view.isConnected) return;
+          // Keep locked kits comparable offline, with the current paint.
+          const toy=paintCanvas(3);
+          if (enamelCar(toy,d,id,firstPaint?.[d.id],second ? 1 : null)) view.replaceWith(toy);
+          else view.remove();
+        };
         view.src=strip;
         swatch.append(view);
         control.append(swatch,element('strong',label),element('small',open?detail:rule),
