@@ -1017,6 +1017,25 @@ try {
   await checkStageThumbnails(true);
   assert.equal(await decodedSource(poster),artwork(stages[0].id));
   await checkMaps(stages.map(stage=>stage.id),0,true);
+  // The Snowflake Cup and solo events use the same tracks. Both paths
+  // into a solo event must restore the cup, starting on its first stage.
+  for (const viaProfile of [true,false]) {
+    if (viaProfile) {
+      await page.locator('#profile-button').click();
+      await profileStages.locator('button').nth(1).press('Enter');
+    } else await chooseMode(page,'special');
+    assert.equal(await readMode(page),'special');
+    assert.equal(await tracks.locator('[aria-pressed=true]').getAttribute('data-course'),stages[1].id);
+    assert.equal(await page.textContent('#stage-number'),'Ma coupe');
+    assert.equal(await shortcut.getAttribute('aria-description'),'Revenir à la sélection précédente');
+    await shortcut.press('Enter');
+    assert.equal(await readMode(page),'season');
+    assert.equal(await tracks.locator('[aria-current=step]').getAttribute('data-course'),stages[0].id);
+    assert.equal(await page.textContent('#stage-number'),'6 circuits');
+    assert.equal(await shortcut.getAttribute('aria-description'),null);
+  }
+  await shortcut.press('Enter');
+  assert.equal(await readMode(page),'championship');
   await chooseMode(page,'promenadeCup');
   await checkMaps(engine.catalog.cups.promenadeCup,0,true);
   await checkStageThumbnails(false);

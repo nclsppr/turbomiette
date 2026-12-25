@@ -258,16 +258,65 @@ async function checkResumeMenu({available=false,english=false,progress=available
   assert.equal(await house.locator('.completed').getAttribute('data-order'),'1');
   const next=house.locator('.upcoming');
   assert.equal(await next.getAttribute('data-order'),'2');
-  assert.ok((await badge.textContent()).includes(await next.locator('.cup-stop-name').textContent()));
+  const nextTitle=await next.locator('.cup-stop-name').textContent();
+  assert.ok((await badge.textContent()).includes(nextTitle));
   assert.ok(await list.evaluate(row=>row.scrollWidth<=row.clientWidth+1));
   await house.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter'); // the repeated press now targets Resume
   await page.keyboard.up('Enter');
   assert.equal(await readMode(page),'houseCup');
-  assert.ok(await page.locator('#grand-prix .resume-cup:focus').isVisible());
+  const resume=page.locator('#grand-prix .resume-cup:focus');
+  assert.ok(await resume.isVisible());
+  assert.equal(await resume.locator('strong').textContent(),nextTitle);
+  assert.equal(await resume.locator('small').textContent(),english?'Resume · round 2':'Reprendre · manche 2');
+  assert.deepEqual(await resume.locator('.resume-drivers span').allTextContents(),['Lola Pop']);
   assert.equal(await driver.getAttribute('data-id'),before);
   assert.ok(await page.locator('#race').isHidden());
+}
+async function checkSavedRaces() {
+  const viewport=page.viewportSize();
+  const drawer=page.locator('.gp-drawer[open]');
+  const resumes=drawer.locator('.resume-cup');
+  await click('Profils et options');
+  await resumes.focus();
+  const original=await resumes.elementHandle();
+  const progress=structuredClone(saved);
+  const series=progress.players[1].series;
+  game.start({driver:'rita',secondDriver:'bob',mode:'promenadeCup',seed:42});
+  series.promenadeCup={id:'outdoor',raw:finishRound().cupResume};
+  await updateProgress(JSON.stringify(progress));
+  assert.ok(await original.evaluate(el=>el===document.activeElement));
+  assert.equal(await resumes.count(),2);
+  const outdoor=resumes.last();
+  assert.equal(await outdoor.locator('small').textContent(),'Reprendre · manche 2 · duel');
+  assert.equal(await outdoor.locator('strong').textContent(),'Miettes en sous-bois');
+  assert.deepEqual(await outdoor.locator('.resume-drivers span').allTextContents(),['Rita Piment','Bob Myrtille']);
+  assert.deepEqual(await outdoor.locator('img').evaluateAll(images=>
+    images.map(img=>new URL(img.src).pathname.split('/').pop())),['forest-picnic.webp','rita.webp','bob.webp']);
+  for (const [width,height,scale] of [[390,844,100],[320,480,200],[568,320,200]]) {
+    await page.setViewportSize({width,height});
+    const large=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+    assert.ok(await resumes.evaluateAll(rows=>rows.every(b=>
+      b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
+      b.querySelector('strong').offsetHeight && b.querySelector('.resume-drivers').offsetHeight)));
+    await large.evaluate(style=>style.remove());
+  }
+  await page.setViewportSize(viewport);
+  // A different grid must never launch under a pending key press.
+  await outdoor.focus();
+  game.nextRound();
+  series.promenadeCup.raw=finishRound().cupResume;
+  await updateProgress(JSON.stringify(progress));
+  assert.equal(await outdoor.locator('strong').textContent(),'Mon beau dérapage');
+  assert.ok(await drawer.locator('.gp-tabs [aria-pressed=true]:focus').isVisible());
+  await outdoor.focus();
+  await updateProgress(data[key]);
+  assert.ok(await drawer.locator('.gp-tabs [aria-pressed=true]:focus').isVisible());
+  assert.ok(await original.evaluate(el=>el.isConnected));
+  assert.equal(await resumes.count(),1);
+  assert.ok(await page.locator('#race').isHidden());
+  await page.keyboard.press('Escape');
 }
 async function checkProfileRefresh() {
   const drawer=page.locator('.gp-drawer[open]');
@@ -598,6 +647,7 @@ try {
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
   await checkGarageStars();
+  await checkSavedRaces();
   await checkWorkshopRefresh();
   await checkSpecialPreview();
   await page.setViewportSize({width:360,height:800});

@@ -506,7 +506,7 @@ const switchTracks = byId('switch-tracks');
 const isSeasonal = mode => mode === 'season' || mode === 'special';
 const modeTrigger = byId('mode');
 const picker = modeMenu(modeTrigger,showPanel,closePanel,id=>{
-  if (id==='special' && !isSeasonal(modeTrigger.value)) visitSpecials();
+  if (id==='special') visitSpecials();
   else modeTrigger.value = id;
   modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
   // Wait for the menu to restore focus. Moving the button on pointer
@@ -526,7 +526,9 @@ function clearStageLink() {
 
 function visitSpecials() {
   const mode = byId('mode').value;
-  if (!isSeasonal(mode)) previousRace = {mode, duel:duel.checked, track:courses.length ? trackID : undefined};
+  // The Snowflake Cup shares the stages, but has its own starting grid.
+  // Keep that return target when browsing another individual stage.
+  if (mode!=='special') previousRace = {mode, duel:duel.checked, track:courses.length ? trackID : undefined};
   byId('mode').value = 'special';
 }
 
@@ -554,7 +556,7 @@ function changeMode(preferredTrack) {
   if (mode !== 'special') previousRace = undefined;
   const previousMode = previousRace?.mode;
   const backLabel = previousMode === 'sprint' ? 'Duel express' :
-    previousMode === 'houseCup' || previousMode === 'promenadeCup' ? 'Ma coupe' : '6 circuits';
+    ['houseCup','promenadeCup','season'].includes(previousMode) ? 'Ma coupe' : '6 circuits';
   switchTracks.dataset.back = String(seasonal);
   byId('stage-number').textContent = seasonal ? backLabel : '3 spéciales';
   if (seasonal && !previousRace) switchTracks.removeAttribute('aria-description');

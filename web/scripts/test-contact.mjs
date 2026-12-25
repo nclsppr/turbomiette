@@ -1192,6 +1192,34 @@ for (const [track,probes,inks,stage] of [
       const limit=index===0 && hz===240 ? .002 : .04;
       assert(closest>0 && closest<limit,'shaving at bridge exit '+index+' at '+hz+' Hz, gap '+closest);
     }
+    // Drive straight away from each long edge. A shaving from the
+    // concrete clears the low side and lands on the slope. The same
+    // spray at the centre must stay beneath the level deck.
+    const angle=Math.atan2(.55,-.37), u=Math.cos(angle), v=Math.sin(angle);
+    for(const side of [-1,1]) for(const crest of [false,true])
+      for(const light of [false,true]) for(const hz of [60,120,144]) {
+        const along=crest ? 0 : -side*2.35, across=side*1.42;
+        const driver={...p,x:100*(6.36+along*u+across*v),y:100*(14.12+along*v-across*u),
+          heading:angle-side*Math.PI/2,speed:320,drift:1,jumpHeight:0,height:0,
+          chassisLift:0,pitch:0,bank:0,chassisBank:0,boosting:false,
+          rearLeftSurface:'table',rearRightSurface:'table'};
+        const race={...state,track,mode:'freeLaps',racers:[driver]}, world=new Scene();
+        const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+        let closest=Infinity, peak=0;
+        for(let n=1;n<hz*.24;n++) {
+          frame(race,{},1/hz,640,false,false,light);
+          driver.speed=driver.drift=0;
+          if(!trail.count)break;
+          debrisPose(trail,0,model);
+          // Wait for the centre to cross the edge of the decoded deck.
+          probe.ray.origin.set(model.elements[12],top,model.elements[14]);
+          if(!probe.intersectObjects(floor,false).length)continue;
+          peak=Math.max(peak,model.elements[13]);
+          if(!crest)closest=Math.min(closest,tipGap(floor,-Infinity,top));
+        }
+        if(crest)assert(peak>0 && peak<.13,'shaving lifted onto the bridge');
+        else assert(closest>0 && closest<.003,'shaving at bridge side '+side+' at '+hz+' Hz, gap '+closest);
+      }
   }
   // The root probes also pick up the forest floor. Sample that flat
   // mesh just west of the foot and test the two supports separately.
