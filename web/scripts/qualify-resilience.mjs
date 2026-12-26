@@ -428,15 +428,32 @@ try {
   assert.ok(await card.locator('.crew-badge canvas').isVisible());
   assert.match(await card.getAttribute('aria-label'),/Lola Pop, arrivé en/);
   const portraitNode=await card.elementHandle();
-  for (const [width,height,size] of [
-    [560,320,100],[760,541,100],[560,320,200],[320,568,200],[390,360,200],[320,320,200]
+  const playback=page.locator('.gp-transport button');
+  for (const [width,height,size,showButton=false] of [
+    [560,320,100],[760,541,100],[680,541,100],[680,541,200,true],[390,601,200],[320,541,200],
+    [560,320,200],[320,568,200],[390,360,200],[320,320,200],[320,721,200,true]
   ]) {
     await page.keyboard.press('Escape');
     await seek.waitFor({state:'hidden'});
+    assert.ok(await summary.evaluate(el=>el.matches(':focus') && el.closest('dialog[open]')!==null),
+      'Escape closes only the replay and returns focus to its summary');
     await page.setViewportSize({width,height});
     await page.evaluate(size=>{document.documentElement.style.fontSize=size+'%';},size);
-    await summary.press('Enter');
+    if (width===680) {
+      // The cup title and next-course label take more room than the
+      // championship actions just above the short-screen breakpoint.
+      await summary.focus();
+      await padPress(0);
+    } else await summary.press('Enter');
     await page.waitForFunction(()=>document.activeElement===document.querySelector('.gp-replay input'));
+    if (showButton) {
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await playback.waitFor({state:'visible'});
+      assert.equal(await playback.textContent(),'Relire l’extrait');
+      await playback.focus();
+      await padPress(12);
+      assert.ok(await seek.evaluate(el=>el.matches('.pad-focus:focus')));
+    }
     assert.ok(await seek.evaluate(input=>{
       const body=input.closest('#panel-body'), area=body.getBoundingClientRect();
       const map=body.querySelector('.gp-replay canvas[role=img]');
@@ -446,11 +463,20 @@ try {
         return r.height>0 && r.top>=area.top-1 && r.bottom<=area.bottom+1;
       });
     }),'map, slider and clock at '+width+' × '+height+' and '+size+'%');
+    if (width===320 && height===541) {
+      assert.ok(await card.evaluate(el=>{
+        const area=el.closest('#panel-body').getBoundingClientRect(), r=el.getBoundingClientRect();
+        return r.top>=area.top-1 && r.bottom<=area.bottom+1;
+      }),'the driver and official time fit above the controls at double text size');
+    }
+    if (showButton) {
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await playback.waitFor({state:'hidden'});
+    }
   }
   assert.ok(await portraitNode.evaluate(el=>el.isConnected),'reuse the painted car');
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
   await page.setViewportSize(viewport);
-  const playback=page.locator('.gp-transport button');
   assert.ok(await playback.isHidden());
   await seek.press('Home');
   await seek.press('ArrowRight');
