@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, woodFoot, clearParticleTips, onBed, onToast, bridgeDeck, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, nearBedroomEdge, jetFloor, woodFoot, clearParticleTips, onBed, onToast, bridgeDeck, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -390,12 +390,12 @@ function wheelDust(scene,state,light,cars,inkAt) {
   const deck=state.track==='breakfast' ? jamHeight : state.track==='unicorn-bedroom' ? bedroomRampHeight :
     state.track==='garage-workshop' ? bridgeHeight :
     state.track==='sandbox-square' ? plankHeight : state.track==='forest-picnic' ? rootHeight : null;
-  function bedroomTape(x,north,y) {
+  function bedroomSupport(x,north,y) {
     // Keep low chips under the ramps. The tape can also continue
     // across the top joint onto the flat mattress.
     const base=y>3.8 && onBed(x,north) ? 4 : bedroomRampHeight(x,north,y);
     // The grid stores at most .052 above the support.
-    return y>base+.054 ? base : base+inkAt(x,north,base);
+    return !inkAt || y>base+.054 ? base : base+inkAt(x,north,base);
   }
   const plume=[new T.Color(0x71f8ff),new T.Color(0xffffd6)];
   // DynamicDrawUsage would upload the colours even on frames where only
@@ -657,9 +657,10 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
           if(surface.flutter) { g.rightX=s; g.rightZ=c; }
-          // On the ramp the paint height is relative to the slope at
-          // each tip. Only launches near a marking need to follow it.
-          g.tipFloor=deck===bedroomRampHeight && inkAt?.(g.x,-g.z,0)>0 ? bedroomTape : null;
+          // The flight baseline misses tips that clip a bare ramp edge.
+          // A wood chip travels less than .14, plus .032 for its spin.
+          g.tipFloor=deck===bedroomRampHeight && (inkAt?.(g.x,-g.z,0)>0 ||
+            (surface===surfaces.wood && nearBedroomEdge(g.x,-g.z,.18))) ? bedroomSupport : null;
           // Bound the whole skip or flight, including flutter and spin.
           // The metal chip and its tips stay within .22 of the wheel,
           // short of the first chalk dash. Use the bare slope there.

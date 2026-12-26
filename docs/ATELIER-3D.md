@@ -2962,6 +2962,22 @@ Quand une sauvegarde change dans un autre onglet, le menu tient compte de la car
 
 Les [essais des menus](../web/scripts/qualify-mode-menu.mjs) couvrent le français et l’anglais, les six affiches, la navigation à deux colonnes, le plan de secours et le retour au duel. Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) contrôlent la sélection et l’actualisation des étoiles, le profil invité et la lecture à 200 % dans les spéciales.
 
+## Copeaux au pied des rampes de Dodo Rodéo sur le Web
+
+En dérapant sur le parquet à côté d’une rampe, une pointe de copeau pouvait traverser une latte alors que son centre restait en dehors du tablier. Le [rendu des roues](../web/src/race-effects.js) vérifie les pointes à proximité des bords des deux rampes. La [surface de contact](../web/src/tire-contact.js) tient compte des bords du modèle décodé. Les copeaux soulevés au sol sous la partie haute restent sous la rampe.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) comparent les pointes au modèle 3D sur chaque rampe et lors d’un passage en dessous. Les 24 cas croisent ces trois positions, les deux niveaux de détail, la présence ou l’absence de fléchage et les fréquences de 60 et 120 Hz. Le nombre de particules, les passes de rendu et la physique restent inchangés.
+
+## Choisir son circuit de contre-la-montre sur le Web
+
+Le [menu des modes](../web/src/mode-menu.js) affiche les six circuits quand on ouvre **Contre-la-montre**. Chaque carte associe l’affiche, le tracé et les trois tours. Le fantôme indique le meilleur temps local à la milliseconde pour le pilote et la difficulté affichés. Le lecteur d’écran annonce la durée avec ses unités. Le choix prépare le circuit au garage. Le départ reste séparé.
+
+Le [jeu](../web/src/game.js) lit les fantômes un à un, vérifie la clé de la course et fait valider les données par le moteur. Le choix reste disponible pendant la lecture ou si le stockage est indisponible. Les modes Invité et démo ne consultent pas les records. Le [test de partage](../web/scripts/qualify-sharing.mjs) couvre le changement de pilote et de difficulté, un fantôme corrompu, un autre mal classé et la confidentialité du mode Invité.
+
+Après plusieurs visites de sous-menus dans le même dialogue, Chromium et WebKit peuvent imposer la fermeture du dialogue au deuxième appui sur Échap. Le [garage](../web/src/ui.js) intercepte cette touche dans les sous-menus et rend le focus au mode correspondant. Un nouvel appui au niveau des modes referme le dialogue.
+
+En paysage court, la grille du **Grand Prix** garde aussi sa disposition compacte au passage du seuil de 39 rem. Les [essais de navigation](../web/scripts/qualify-mode-menu.mjs) vérifient la visibilité de la dernière rangée et de ses étoiles, le retour à la manette sans modifier un duel et la lecture en français et en anglais jusqu’à 200 %.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

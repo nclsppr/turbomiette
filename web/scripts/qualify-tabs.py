@@ -21,6 +21,9 @@ def check_tabs(driver, report):
     wait.until(EC.element_to_be_clickable(
         (By.CSS_SELECTOR, '#panel[open] [data-mode="timeTrial"]')
     )).click()
+    wait.until(EC.element_to_be_clickable(
+        (By.CSS_SELECTOR, '#panel[open] [data-trial="breakfast"]')
+    )).click()
     wait.until(EC.invisibility_of_element_located((By.CSS_SELECTOR, '#panel[open]')))
     assert driver.find_element(By.ID, "mode").get_property("value") == "timeTrial"
     go.click()

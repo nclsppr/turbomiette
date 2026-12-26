@@ -349,6 +349,12 @@ function browseCircuit(key, pad=false) {
 panel.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey) return;
+  // A second native dialog cancel can be non-cancelable after navigating
+  // between submenus. Handle Escape here while the key is still cancelable.
+  if (event.key==='Escape' && !event.repeat && picker.back(modalKind)) {
+    event.preventDefault();
+    return;
+  }
   if (browseCircuit(event.key) || picker.move(event.key)) event.preventDefault();
 });
 function config() {
@@ -1487,6 +1493,13 @@ async function initialize() {
       if (modeTrigger.value===mode) return trackID;
       if (previousRace?.mode===mode) return previousRace.track;
       return rememberedTrack(mode);
+    },()=>{
+      const options={...config(),guest:campaign.guest};
+      return {
+        driver:driverName(options.driver),
+        difficulty:byId('difficulty').selectedOptions[0].textContent,
+        read:(course,stillOpen)=>engine.trialRecord(course,options,stillOpen)
+      };
     });
   } catch(e) {
     // Like the entry in index.html, retry only on the original navigation.

@@ -1,14 +1,16 @@
 import './mode-menu.css';
 import {chapterScore, showChapterScore} from './chapter-stars.js';
 import {crewPortrait, racePhoto, showCourseImage} from './studio.js';
+import {ghostIcon} from './ghost-marker.js';
+import {lapTime} from './race-finish.js';
 import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
 import {tr} from './i18n.js';
 import {toolbarTarget} from './pad-menu.js';
 
-// Flocons and Promenade share rooms. Mark the special route on its
-// poster in both menus, unless the fallback already shows the full map.
-export function coursePoster(course,special) {
+// Stamp the route on special and time trial posters unless the
+// fallback already shows the full map.
+export function coursePoster(course,stampRoute) {
   const img = new Image();
   img.alt = '';
   showCourseImage(img,course);
@@ -16,7 +18,7 @@ export function coursePoster(course,special) {
   poster.className='cup-stop-photo';
   poster.setAttribute('aria-hidden','true');
   poster.append(img);
-  const path=special && routeOutline(course);
+  const path=stampRoute && routeOutline(course);
   if (path) {
     const stamp=document.createElementNS('http://www.w3.org/2000/svg','svg');
     stamp.setAttribute('viewBox','0 0 320 200');
@@ -131,7 +133,7 @@ function readChoice(button,down) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog, lastChoice, menuEvents, preferredTrack;
+  let catalog, lastChoice, menuEvents, preferredTrack, trialInfo;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
@@ -230,6 +232,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     if (!catalog) return;
     const saved=menuEvents();
     for (const row of list.children) {
+      if (row.dataset.trial) continue;
       if (row.dataset.chapter) {
         const chapter=catalog.grandPrix.find(c=>c.trackID===row.dataset.chapter);
         const score=chapterScore(chapter,saved.grandPrix?.medals ?? []);
@@ -244,6 +247,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
         continue;
       }
       const id=row.dataset.mode;
+      if (id==='timeTrial') row.dataset.submenu=id;
       const event=saved[id];
       const label=id==='cups' && (saved.houseCup || saved.promenadeCup)
         ? 'Reprendre une épreuve' : event?.label;
@@ -312,35 +316,65 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     });
   }
 
+  async function showRecords(group,read) {
+    const stillOpen=()=>!!group.closest('#panel[open]');
+    group.setAttribute('aria-busy','true');
+    try {
+      for (const [i,course] of catalog.tracks.entries()) {
+        if (!stillOpen()) break;
+        const seconds=await read(course,stillOpen);
+        if (!seconds || !stillOpen()) continue;
+        const {time,spoken}=lapTime(Math.round(seconds*1000),document.documentElement.lang);
+        const badge=group.children[i].querySelector('.trial-clock');
+        badge.classList.add('trial-record');
+        badge.setAttribute('role','img');
+        badge.setAttribute('aria-label',tr('Fantôme du record')+' · '+spoken);
+        badge.append(ghostIcon(),time);
+        // Let the menu paint and handle input between replay validations.
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+    } finally {
+      group.removeAttribute('aria-busy');
+    }
+  }
+
   // Browsing must leave the previous cup, saved track and seats intact.
   // Only a confirmed choice prepares a solo race in the garage.
   function openCourses(mode) {
     const special=mode==='special';
+    const trial=mode==='timeTrial';
     const group=document.createElement('div');
     group.className='event-list';
     const preferred=preferredTrack(mode);
     let target;
-    const choices=special ? catalog.season.stages : catalog.grandPrix;
+    const choices=special ? catalog.season.stages : trial ? catalog.tracks : catalog.grandPrix;
     for (const [index,item] of choices.entries()) {
-      const course=special ? item : catalog.tracks.find(c=>c.id===item.trackID);
+      const course=special || trial ? item : catalog.tracks.find(c=>c.id===item.trackID);
       const row=document.createElement('button');
       row.type='button';
-      if (item.trackID===preferred) target=row;
+      if ((trial ? course.id : item.trackID)===preferred) target=row;
       row.setAttribute('aria-pressed',String(trigger.value===mode && row===target));
       const copy=document.createElement('span');
       const meta=document.createElement('small');
       meta.className='event-meta';
-      const poster=coursePoster(course,special);
-      copy.append(text('strong',item.title));
-      if (special) {
-        row.dataset.stage=item.id;
-        row.setAttribute('aria-description',catalog.artworkDescriptions[item.id]);
-        const distance=text('span',item.laps+' tours');
+      const poster=coursePoster(course,special || trial);
+      copy.append(text('strong',trial ? course.name : item.title));
+      if (special || trial) {
+        row.dataset[trial ? 'trial' : 'stage']=course.id;
+        row.setAttribute('aria-description',catalog.artworkDescriptions[course.id]);
+        const distance=text('span',course.laps+' tours');
         distance.className='event-distance';
-        const done=text('span','Terminé');
-        done.className='event-award';
-        meta.append(distance,done);
-        copy.append(text('span',item.brief));
+        meta.append(distance);
+        if (trial) {
+          const clock=document.createElement('span');
+          clock.className='trial-clock';
+          meta.append(clock);
+        } else {
+          const done=text('span','Terminé');
+          done.className='event-award';
+          meta.append(done);
+          copy.append(text('span',item.brief));
+        }
       } else {
         row.dataset.chapter=course.id;
         const rival=crewPortrait(item.rivalID);
@@ -353,7 +387,15 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       row.onclick=()=>select(mode,row,course);
       group.append(row);
     }
-    showChoices(mode,special ? 'Épreuves spéciales' : 'Grand Prix',group,target);
+    if (trial) {
+      const {driver,difficulty,read}=trialInfo();
+      const heading=text('span','Chrono');
+      heading.append(text('small',driver+' · '+difficulty));
+      showChoices(mode,heading,group,target);
+      showRecords(group,read);
+    } else {
+      showChoices(mode,special ? 'Épreuves spéciales' : 'Grand Prix',group,target);
+    }
   }
 
   function open(level='modes',returning) {
@@ -393,7 +435,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   }
 
   function back(level) {
-    if (level!=='cups' && level!=='special' && level!=='grandPrix') return false;
+    if (!['cups','special','grandPrix','timeTrial'].includes(level)) return false;
     open('modes',level);
     return true;
   }
@@ -427,7 +469,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   return {
     update,
     refresh,
-    ready(data,readEvents,preferred) {
+    ready(data,readEvents,preferred,readTrialInfo) {
+      trialInfo = readTrialInfo;
       preferredTrack = preferred;
       catalog = data;
       menuEvents = readEvents;

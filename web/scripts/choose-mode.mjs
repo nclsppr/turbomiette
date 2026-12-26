@@ -12,9 +12,9 @@ export async function chooseMode(page,id) {
     await panel.locator('[data-mode="cups"]').click();
   }
   await panel.locator(`[data-mode="${id}"]`).click();
-  if (id==='special' || id==='grandPrix') {
+  if (['special','grandPrix','timeTrial'].includes(id)) {
     // During loading the garage still accepts a mode without a course.
-    const choice=panel.locator('button:is([data-stage],[data-chapter]):focus');
+    const choice=panel.locator('button:is([data-stage],[data-chapter],[data-trial]):focus');
     if (await choice.count()) await choice.press('Enter');
   }
   await panel.waitFor({state:'hidden'});
