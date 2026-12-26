@@ -1,4 +1,5 @@
 import './race-settings.css';
+import {revealSetting} from './pad-menu.js';
 
 // Keep the existing master sound switch independent of the two mix levels.
 const key = 'turbo-ui-race-settings';
@@ -24,6 +25,20 @@ export function raceSettings() {
   heading.textContent = 'Son et confort';
   const grid = document.createElement('div');
   root.append(heading, grid);
+  // A rotation can move the focused slider below the pause buttons or
+  // the profile drawer. Follow layout changes only while using a setting.
+  const resize = new ResizeObserver(()=>{
+    const active=document.activeElement;
+    if (!root.contains(active) || !root.closest('dialog[open]')) resize.disconnect();
+    else if (active.matches(':focus-visible,.pad-focus')) revealSetting(active);
+  });
+  root.addEventListener('focusin',()=>{
+    const body=root.closest('#panel-body,.gp-drawer');
+    if (!body) return;
+    resize.observe(body);
+    resize.observe(root);
+  });
+  root.addEventListener('focusout',()=>resize.disconnect());
   for (const [name,title] of Object.entries({
     music:'Musique', effects:'Effets et moteurs', night:'Mode nuit · pics sonores réduits',
     haptics:'Vibrations sur manette compatible', calm:'Réduire les animations', gates:'Repères de porte en vue pilote',

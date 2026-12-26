@@ -3,10 +3,10 @@ import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {lastCorner,finishRecorder} from '../src/last-corner.js';
 import {replayCars} from '../src/replay-cars.js';
-import {drawFinish,finishView} from '../src/finish-art.js';
+import {drawFinish,finishView,landmarkSpot} from '../src/finish-art.js';
 
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
-const {catalog}=engine, stages=[];
+const {catalog}=engine, stages=[], boards=[];
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
 for (const layout of [...catalog.tracks,...catalog.season.stages]) {
   engine.start(layout.trackID ? {mode:'special',specialStageID:layout.id,seed:42} : {track:layout.id,seed:42});
@@ -24,6 +24,7 @@ for (const layout of [...catalog.tracks,...catalog.season.stages]) {
   const view=finishView(history,state,catalog);
   assert.equal(view.room,layout.trackID ?? layout.id);
   assert.equal(view.gates.length,4);
+  boards.push(view);
   assert.deepEqual(view.route,layout.route.map(view.project));
   const [x,y]=view.project({x:0,y:0}), scale=view.project({x:1,y:0})[0]-x;
   layout.gateGeometry.forEach((gate,i)=>{
@@ -217,6 +218,7 @@ for (const [i,driver] of catalog.drivers.entries()) {
 // pose must neither shrink the view nor add a shortcut across the board.
 const strokes=[];
 globalThis.Path2D=class {
+  constructor(d){this.d=d;}
   ellipse(x,y,a,b){this.size=[2*a,2*b];}
   roundRect(x,y,w,h){this.size=[w,h];}
   rect(){} moveTo(){} lineTo(){}
@@ -238,6 +240,60 @@ globalThis.document={createElement:()=>({
     };
   }
 })};
+// The same room can have two different finishes. A paper cutout stays
+// off the ribbon, flag and moving cars, and is printed only on first use.
+const cuts=new Set();
+for (const view of boards) {
+  const {id}=view.circuit;
+  const {x,y,room:r}=landmarkSpot(view);
+  assert.ok(r>=22 && Math.min(x,y,350-x,176-y)>r+6,id+' paper edge');
+  const clear=([u,v],[a,b],pad)=>{
+    for (let i=0;i<=16;i++) {
+      assert.ok(Math.hypot(u+(a-u)*i/16-x,v+(b-v)*i/16-y)>=r+pad-1e-6,id+' landmark clearance');
+    }
+  };
+  for (const [a,b] of view.gates) clear(a,b,10);
+  const pole=[view.flag.x,view.flag.y];
+  clear(pole,pole,18);
+  const half=Math.max(12,Math.min(21,view.circuit.gateGeometry.at(-1).width*view.scale*.425));
+  view.route.forEach((p,i)=>clear(p,view.route.at(i-1),half+9));
+  view.history.forEach(({cars},i)=>cars.forEach((car,j)=>{
+    if (car.hidden) return;
+    const next=view.history[i+1]?.cars[j];
+    clear(view.project(car),view.project(!next || next.hidden ? car : next),26);
+  }));
+  const create=document.createElement;
+  const prints=[];
+  document.createElement=()=>({getContext:()=>({...ctx,stroke(path){
+    if (path?.d && this.lineWidth===7 && this.strokeStyle==='#fff6d9') prints.push(path.d);
+  }})});
+  view.toys=()=>{};
+  drawFinish(ctx,view,view.history.length-1);
+  drawFinish(ctx,view,0);
+  document.createElement=create;
+  assert.equal(prints.length,1,id+' single print after rewind');
+  cuts.add(prints[0]);
+}
+assert.equal(cuts.size,9,'each replay has its own silhouette');
+
+// The first clear margin is crossed only between the two samples.
+// A rescue breaks the trail. A duel badge can still occupy this margin
+// even when the car carrying it never approaches the sticker.
+{
+  const frame=(x,hidden=false)=>({cars:[[110,47],Object.assign([x,47],{hidden})]});
+  const plan={circuit:{},route:[[175,90]],gates:[],focus:0,project:p=>p,
+    cars:[{seat:0},{}],history:[frame(-20),frame(116)]};
+  const corner={x:48,y:47,room:35};
+  assert.notDeepEqual(landmarkSpot(plan),corner,'clear the interpolated pass');
+  plan.history.splice(1,0,frame(48,true));
+  assert.deepEqual(landmarkSpot(plan),corner,'no trail across a rescue');
+  plan.cars[1].seat=1;
+  plan.offset=[-62,0];
+  assert.notDeepEqual(landmarkSpot(plan),corner,'leave the seat number clear');
+}
+const covered={...boards[0],circuit:{mapSurfaces:[{center:{x:0,y:0},size:{x:1e5,y:1e5},rotation:0}]}};
+assert.equal(landmarkSpot(covered),undefined,'leave crowded maps clear');
+
 // A printed surface is part of the cached map, in exactly the same
 // projection as the route. Stickers from the minimap would hide the cars.
 for (const layout of [...catalog.tracks,...catalog.season.stages]) {

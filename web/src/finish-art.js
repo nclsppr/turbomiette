@@ -1,6 +1,7 @@
 import {bridgeDeck} from './garage-bridge.js';
 import {materials,baseSurface} from './tire-materials.js';
 import {replayCars} from './replay-cars.js';
+import {printLandmark} from './replay-landmarks.js';
 import {drawGround} from './minimap-ground.js';
 import {gateColour} from './gate-palette.js';
 import {duelColours} from './duel-colours.js';
@@ -92,6 +93,10 @@ function gate(ctx,ends,number,finish) {
     ctx.fillStyle=colour;
     ctx.fill();
     stroke(ctx,ink,1.5);
+    ctx.fillStyle=paper;
+    ctx.beginPath();
+    ctx.arc(end-1,-1,finish ? 1.25 : .9,0,Math.PI*2);
+    ctx.fill();
   }
   ctx.restore();
   // Leave a flag above the line even if the leader covers the whole band.
@@ -178,14 +183,85 @@ function backdrop(ctx,room) {
   ctx.restore();
 }
 
-function course(ctx,{room,route,gates,flag,circuit,project,scale}) {
+function laneWidth(gates) {
+  const [[x,y],[u,v]]=gates.at(-1) ?? [[0,0],[36,0]];
+  return Math.min(42,Math.max(24,Math.hypot(u-x,v-y)*.85));
+}
+
+// Find a clear margin once per crop, before baking its static map.
+// Check spans, not just vertices. A passing rival can cross a corner
+// between samples, and the focus car may leave the road entirely.
+export function landmarkSpot(view) {
+  const {route,gates,flag,history,circuit,project,scale}=view;
+  const width=laneWidth(gates);
+  if (!route.length || !circuit) return;
+  const sites=[];
+  for (const x of [48,302,82,268,150,200]) {
+    for (const y of [47,129,88]) sites.push({x,y,room:35});
+  }
+  // The kitchen hairpin leaves only narrow corners by the table edge.
+  for (const x of [33,317,79,255,175,220]) {
+    for (const y of [33,143,76]) sites.push({x,y,room:26});
+  }
+  function clear([ax,ay],[bx,by],r) {
+    for (const p of sites) {
+      if (p.room<22) continue;
+      const gap=clearance(ax-p.x,ay-p.y,bx-ax,by-ay)-r;
+      p.room=Math.min(p.room,gap);
+    }
+  }
+  for (let i=0;i<route.length;i++) clear(route[i],route[(i+1)%route.length],width/2+10);
+  for (const [a,b] of gates) clear(a,b,10);
+  if (flag) clear([flag.x,flag.y],[flag.x,flag.y],18);
+  for (const {center,size,rotation} of circuit.mapSurfaces ?? []) {
+    const [x,y]=project(center), c=Math.cos(rotation), s=Math.sin(rotation);
+    for (const p of sites) {
+      const dx=(p.x-x)*c-(p.y-y)*s, dy=(p.x-x)*s+(p.y-y)*c;
+      const gap=Math.hypot(Math.max(0,Math.abs(dx)-size.x*scale/2),Math.max(0,Math.abs(dy)-size.y*scale/2));
+      p.room=Math.min(p.room,gap-6);
+    }
+  }
+  const offset=view.cars[1]?.seat===1 && (view.offset ??= seatOffset(view));
+  const previous=[];
+  for (const {cars} of history) {
+    for (let i=0;i<cars.length;i++) {
+      const point=cars[i].hidden ? null : project(cars[i]);
+      if (point) {
+        const from=previous[i] ?? point;
+        clear(from,point,26);
+        if (offset && i===view.focus) {
+          const [dx,dy]=offset;
+          const label=[point[0]+dx,point[1]+dy];
+          clear([from[0]+dx,from[1]+dy],label,11);
+          clear(point,label,5);
+        }
+      }
+      previous[i]=point;
+    }
+  }
+  let best;
+  for (const p of sites) if (p.room>=22 && (!best || p.room>best.room)) best=p;
+  return best;
+}
+
+function course(ctx,view) {
+  const {room,route,gates,flag,circuit,project,scale}=view;
   backdrop(ctx,room);
+  const width=laneWidth(gates);
+  const mark=landmarkSpot(view);
+  if (mark) printLandmark(ctx,circuit.id,mark.x,mark.y,mark.room/35);
   ctx.lineJoin='round';
+  // Drop a cut edge under the ribbon. Rebuild the centreline only on
+  // the static map so the road, surfaces and lap stay registered.
+  ctx.save();
+  ctx.beginPath();
+  for (const [x,y] of route) ctx.lineTo(x,y+3);
+  ctx.closePath();
+  stroke(ctx,'#050b2f75',width+9);
+  ctx.restore();
   ctx.beginPath();
   for (const point of route) ctx.lineTo(...point);
   ctx.closePath();
-  const [[x,y],[u,v]]=gates.at(-1) ?? [[0,0],[36,0]];
-  const width=Math.min(42,Math.max(24,Math.hypot(u-x,v-y)*.85));
   stroke(ctx,ink,width+7);
   stroke(ctx,'#5271aa',width+4);
   ctx.setLineDash([9,10]);

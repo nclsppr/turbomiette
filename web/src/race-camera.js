@@ -151,7 +151,7 @@ function chargeRow(lamps) {
   return row;
 }
 
-export function cockpitParts(model, livery, light = false) {
+export function cockpitParts(model, livery) {
   let wheel, needle;
   const lamps = [];
   model.traverse(node => {
@@ -180,7 +180,8 @@ export function cockpitParts(model, livery, light = false) {
   for (const lamp of lamps) lamp.traverse(part => {
     if (part.isMesh && part.material?.color) materials.add(part.material);
   });
-  const row = light && chargeRow(lamps);
+  // These lamps use unlit enamel even with reflections and shadows enabled.
+  const row = chargeRow(lamps);
   cacheRigidTransforms(model, new Set([wheel, needle]));
   return { wheel, needle, lamps, materials, row };
 }

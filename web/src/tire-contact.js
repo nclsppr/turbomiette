@@ -1,5 +1,5 @@
 import {bridgeX,bridgeNorth,bridgeDeck,bridgeProfile} from './garage-bridge.js';
-import { Box3, Matrix4, Vector3, DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
+import { Box3, Matrix4, Vector3, DataTexture, DoubleSide, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
 import { materialReference, texture } from 'three/tsl';
 
 // Hidden cockpit and falling cars keep their shadow attached for disposal.
@@ -348,19 +348,23 @@ function surfaceLift(distance,spread,top) {
 
 // Index opaque markings once, after the track matrices are frozen.
 // Tumbling leaves, snow and sand can all reach below the .018 shadow.
-// Indoors only the visible route counts, not raised yarn or straw.
+// Indoors include paper cards and visible guides, not yarn or straw.
 // One byte per cell, from 12 KiB outside to 18.5 KiB in the workshop.
 export function contactInk(track,room,artwork) {
   const garage=room==='garage-workshop', bedroom=room==='unicorn-bedroom';
   const indoor=garage || bedroom || room==='breakfast';
   const minInk=indoor ? .008 : .010;
-  const rows=garage ? 148 : bedroom ? 112 : 96;
-  const heights=new Uint8Array(128*rows);
+  // The kitchen table is only 8.8 units deep. Its 96 rows can hold
+  // two planes, so the raised arrow never erases paper beneath its pad.
+  const rows=garage ? 148 : bedroom ? 112 : room==='breakfast' ? 48 : 96;
+  const paperOffset=room==='breakfast' ? rows*128 : 0;
+  const heights=new Uint8Array(128*rows+paperOffset);
   // Allow an extra half cell for interpolation on indoor floors.
   const pad=indoor ? .50 : .38;
   const bounds=new Box3(), vertex=new Vector3(), matrix=new Matrix4();
   let tallest=0;
-  function cover({min,max}) {
+  const diagonal=new Box3(), rotated=new Vector3(), reach=pad*Math.SQRT2;
+  function cover({min,max},card) {
     // Expand by the shadow radius, including a little room for filtering.
     const x0=Math.max(0,Math.floor(4*(min.x-pad)));
     const x1=Math.min(127,Math.floor(4*(max.x+pad)));
@@ -371,13 +375,26 @@ export function contactInk(track,room,artwork) {
     // slope by .10/6.5 at its lower end. Bedroom tape follows the deck.
     let height=Math.ceil(max.y*1000)+2;
     if (garage && max.y>.022) height=38;
-    if (bedroom && max.y>.05) height=33;
+    // Race cards sit on flat ground or on the bed at 4. Their stars
+    // stand higher above the quilt than the flexible tape does.
+    if (bedroom && max.y>.05) height=card && max.y>=4 ? height-4000 : 33;
+    const start=card ? paperOffset : 0;
     tallest=Math.max(tallest,height);
     for (let y=y0;y<=y1;y++) {
-      for (let i=y*128+x0;i<=y*128+x1;i++) heights[i]=Math.max(heights[i],height);
+      for (let x=x0;x<=x1;x++) {
+        if (card) {
+          // Check both diagonals at the cell centre. The square bounds
+          // of a tilted card can otherwise reach the crust of the toast.
+          const u=(x-y)/4, v=(x+y+1)/4;
+          if (u<diagonal.min.x-reach || u>diagonal.max.x+reach ||
+              v<diagonal.min.z-reach || v>diagonal.max.z+reach) continue;
+        }
+        const i=start+y*128+x;
+        heights[i]=Math.max(heights[i],height);
+      }
     }
   }
-  function indexMesh(mesh) {
+  function indexMesh(mesh,card=false) {
     if (!mesh.isMesh) return;
     // The driving sheet is translucent but still supports shards and
     // flakes. Leave the decorative pond and all other overlays out.
@@ -395,29 +412,43 @@ export function contactInk(track,room,artwork) {
       if (!indoor && (bounds.max.y<minInk || bounds.max.y>.033 || bounds.min.y<-.01)) continue;
       // Individual cloth panels have a tight box. The ink is batched by
       // colour across the whole room, so bound each triangle separately.
-      if (mesh.isInstancedMesh) { cover(bounds); continue; }
+      if (mesh.isInstancedMesh && !card) { cover(bounds); continue; }
       const p=g.attributes.position, count=g.index?.count ?? p.count;
       for (let j=0;j<count;j+=3) {
         bounds.makeEmpty();
+        if(card)diagonal.makeEmpty();
         for (let k=j;k<j+3;k++) {
           const index=g.index ? g.index.getX(k) : k;
           bounds.expandByPoint(vertex.fromBufferAttribute(p,index).applyMatrix4(matrix));
+          if(card)diagonal.expandByPoint(rotated.set(vertex.x+vertex.z,0,vertex.x-vertex.z));
         }
-        if (bounds.max.y>=minInk) cover(bounds);
+        if (bounds.max.y>=minInk) cover(bounds,card);
       }
     }
   }
   if (indoor) {
     track.traverseVisible(layer=>{
       if (/^Zone[ _]RouteGuide[ _]/.test(layer.name)) layer.traverseVisible(indexMesh);
+      // Match the double-sided paper in TrackArtPolish, including the
+      // diffuse fallback. This layer also contains shadows and wall signs.
+      if (/^Zone[ _]FlatArt[ _]/.test(layer.name)) layer.traverseVisible(node=>{
+        const m=node.material;
+        if (m?.side===DoubleSide && !m.map &&
+            Math.abs((m.roughness??m.userData.studioRoughness)-.66)<.001) indexMesh(node,true);
+      });
     });
     const arrows=garage && artwork?.getObjectByName('Garage arrows');
     if (arrows?.visible) indexMesh(arrows);
+    // At the toast edge the arrow replaces the surrounding guide pad.
+    // Only the independent paper below can still lift a shadow there.
+    for (let i=0;i<paperOffset;i++) {
+      if (heights[i]<=110) heights[i]=Math.max(heights[i],heights[i+paperOffset]);
+    }
     // Blend between cell centres so a wheel entering a dash doesn't
     // make the shadow pop. Keep the high toast separate from the table.
     function sample(i,floor) {
       const h=heights[i];
-      return h>110 && floor<.10 ? 0 : h;
+      return h>110 && floor<.10 ? heights[i+paperOffset] : h;
     }
     const inkAt=(x,north,floor)=>{
       const u=x*4-.5, v=north*4-.5;

@@ -1218,8 +1218,13 @@ for (const [track,probes,inks,stage] of [
     }
     const ink=contactInk(model,track,artwork);
     assert(Number.isFinite(ink.maxRelief) && ink.maxRelief>0,track+' marking height bound');
-    assert.equal(ink(1,1,0),0,track+' bare floor');
-    if (jam) assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
+    // In the kitchen the card centred at (.96,1.95) reaches the pad at (1,1).
+    assert.equal(ink(1,jam ? .5 : 1,0),0,track+' bare floor');
+    if (jam) {
+      assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
+      const paper=ink(17.375,1.625,0);
+      assert(paper>.016 && paper<.020 && ink(17.375,1.625,.11)>.14,'paper and toast arrow share a cell');
+    }
     return {guides,ink};
   }
   const {ink,guides}=floorArt({track});
@@ -1289,6 +1294,45 @@ for (const [track,probes,inks,stage] of [
       gap=Math.min(gap,tip.y-Math.max(base,hit?.point.y??base));
     }
     return gap;
+  }
+  // The baked room cards are independent of the route guides. A rear
+  // tire can touch paper even on free laps, including on the high quilt.
+  if(!stage) {
+    const plain=glb.scene.clone(), cards=[];
+    plain.traverse(layer=>{
+      if(/^Zone[ _]RouteGuide[ _]/.test(layer.name))layer.visible=false;
+      if(/^Zone[ _]FlatArt[ _]/.test(layer.name))layer.traverseVisible(m=>{
+        if(m.isMesh && Math.abs(m.material.roughness-.66)<.001)cards.push(m);
+      });
+    });
+    plain.updateMatrixWorld();
+    const free=contactInk(plain,track);
+    assert(free.maxRelief<.05,'no raised arrows, signs or windows on free laps');
+    if(jam)assert.equal(ink(17.375,1.625,0),free(17.375,1.625,0),'only the paper touches the table');
+    const poses=garage ? [[2642,3119,0,'table']] : jam ? [[1781,144,0,'table']] :
+      [[470,1696,4,'cloth'],[1871,1944,0,'wood']];
+    for(const [x,y,height,surface] of poses) for(const paint of [ink,free]) for(const light of [true,false]) {
+      const racer={...p,x,y,height,heading:0,pitch:0,bank:0,chassisLift:0,chassisBank:0,
+        jumpHeight:.1,speed:0,drift:0,boosting:false,rearLeftSurface:surface,rearRightSurface:surface};
+      const race={...state,track,racers:[racer]},world=new Scene();
+      const step=raceEffects(world,race,light,null,null,paint);
+      const trail=world.getObjectByName('Tire debris');
+      step(race,{},1/120,640,false,false,light);
+      racer.jumpHeight=0;
+      step(race,{},1/120,640,false,false,light);
+      assert.equal(trail.count,light?2:4);
+      for(let i=0;i<trail.count;i++) {
+        debrisPose(trail,i,model);
+        const gap=tipGap(cards,-Infinity,height+.1);
+        assert(gap>0 && gap<.09,track+' landing on paper, gap '+gap);
+      }
+      placeTireContact(shadow.contact,racer,track,paint);
+      for(const side of [-1,1]) {
+        down.ray.origin.set(x/100-.155,height+.1,-y/100+side*.148);
+        const [hit]=down.intersectObjects(cards,false);
+        assert(hit && shadow.contact.position.y>hit.point.y,track+' rear shadow on paper');
+      }
+    }
   }
   function checkSparkExit(driver,support,paints,limit) {
     for (const paint of paints) for (const hz of [60,120]) {
