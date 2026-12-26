@@ -3020,6 +3020,10 @@ Pour une gerbe lancée à plat, la hauteur de la pointe la plus basse se déduit
 
 Le [test de contact](../web/scripts/test-contact.mjs) vérifie le cas à plat et la garde de 0,001 unité de scène après inclinaison. Une comparaison locale de 23 904 poses entre 60 et 240 Hz simulés a compté 124 524 transformations au lieu de 143 424, à positions identiques. Cette mesure concerne uniquement les pointes des particules.
 
+## Relire les deux manches du Duel express à la manette
+
+À 560 × 320 et 640 × 360 avec le texte à 200 %, le défilement s’arrêtait au dernier chrono et la consigne de permutation restait sous les boutons. La [navigation à la manette](../web/src/pad-menu.js) inclut désormais le texte sous les temps et permet de remonter au vainqueur. Le [test de Duel express](../web/scripts/qualify-sprint.mjs) parcourt le récapitulatif dans les deux sens, sur les deux manches, en paysage et en portrait.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
