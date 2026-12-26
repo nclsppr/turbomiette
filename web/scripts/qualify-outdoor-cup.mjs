@@ -137,8 +137,12 @@ try {
     await page.locator('.race-podium').evaluate(el=>el.scrollIntoView({block:'end'}));
     await pad(13);
     assert.ok(await canRead(),'champion on entering the standings at '+width);
-    await board.evaluate(list=>list.scrollIntoView({block:'end'}));
-    assert.ok(!await canRead());
+    await page.locator('#panel-body .gp-replay summary').focus();
+    await pad(12);
+    assert.ok(await board.evaluate(list=>list.matches(':focus')));
+    if (width===759) assert.ok(await board.evaluate(list=>
+      list.previousElementSibling.previousElementSibling.getBoundingClientRect().top <
+        list.parentElement.getBoundingClientRect().top-1),'the short screen requires scrolling');
     for(let i=0;i<8 && !await canRead();i++)await pad(12);
     assert.ok(await canRead(),'champion on the way back at '+width);
     await pad(12);
