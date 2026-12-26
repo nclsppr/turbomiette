@@ -2934,6 +2934,12 @@ Le championnat et les coupes avec une sauvegarde validée affichent les portrait
 
 Sur un podium de duel, le numéro du siège rallonge le nom du vainqueur. En grands caractères, le trophée et le portrait se resserrent pour laisser les deux commandes visibles. Le [test du podium](../web/scripts/qualify-resilience.mjs) simule un long bandeau de victoire sur une arrivée du moteur Web. Les essais de [chargement](../web/scripts/qualify-garage-loading.mjs), de [sélection](../web/scripts/qualify-mode-menu.mjs) et du [Grand Prix](../web/scripts/qualify-grand-prix.mjs) couvrent les deux langues, les changements de sauvegarde et la perte d’un portrait.
 
+## Miettes au bord de la tartine sur le Web
+
+Dans **Tartines en cavale**, une roue posée sur la table peut renvoyer une miette vers la croûte. Le [calcul de contact](../web/src/tire-contact.js) suit le contour de la tranche tournée et prend en compte la longueur de la miette. La pointe peut ainsi atteindre le pain avant le centre. Le [rendu](../web/src/race-effects.js) lit la hauteur du marquage une seule fois au départ de la miette. Il ne l’applique que sur le pain. Les miettes sur la table peuvent encore passer sous la partie de la flèche qui dépasse.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les pointes au modèle décodé des quatre côtés, dans les deux qualités et en présence de gouttes de café. Un départ oblique vérifie aussi la flèche au même instant à 60, 120 et 240 Hz simulés. Les emplacements des roues, la conduite, le nombre de particules et les lots de dessin restent inchangés.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
