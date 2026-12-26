@@ -2948,6 +2948,20 @@ Le bouton **Modes de jeu**, Échap ou le bouton de retour de la manette replacen
 
 Les [essais de sélection](../web/scripts/qualify-mode-menu.mjs) couvrent les deux langues, la manette, le tactile, le clavier, les images manquantes et les grands caractères. Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) vérifient que les arrivées se mettent à jour sans déplacer le focus. À 200 % de texte, les affiches passent sous les noms de reprise avant que les mots ne se coupent. Si la sauvegarde d’une autre coupe change, la ligne qu’on lit reste en place.
 
+## Copeaux sur la craie du pont du garage Web
+
+Dans **Boucan au garage**, les traits de craie horizontaux dépassent légèrement de la pente du pont. Les [copeaux](../web/src/race-effects.js) lancés par les roues en dérapage tiennent compte du relief du trait, lu une fois au départ dans la grille existante. En vol, la hauteur du tablier sous le copeau et la pente jusqu’à sa pointe la plus éloignée déterminent la hauteur minimale. En tours libres, sans craie, la trajectoire reste inchangée.
+
+Le [test de contact](../web/scripts/test-contact.mjs) compare les pointes au maillage des traits sur les deux pentes à 60, 120 et 240 Hz simulés, en qualité normale et allégée. La simulation de conduite et le nombre de particules ne changent pas.
+
+## Reprendre la lecture et choisir son chapitre sur le Web
+
+Dans le [menu des modes](../web/src/mode-menu.js), **Grand Prix** ouvre les six chapitres. Chaque affiche associe le nom du circuit au titre du chapitre, au portrait du rival et aux trois [étoiles](../web/src/chapter-stars.js) du profil. Le plan du circuit remplace une photo indisponible. La description accessible indique les étoiles gagnées, le nom du rival et les portes à franchir. Le bouton de retour, Échap et la manette permettent de retrouver le choix des modes sans modifier les sièges du duel. Valider un chapitre prépare ses trois objectifs au garage. Le départ reste une action séparée.
+
+Quand une sauvegarde change dans un autre onglet, le menu tient compte de la carte visible après un défilement tactile. Par exemple, l’arrivée de **Seau express** peut ajouter une ligne au-dessus d’**Étoile polaire**. La mise à jour conserve la position de lecture, même quand le premier bouton garde le focus hors écran.
+
+Les [essais des menus](../web/scripts/qualify-mode-menu.mjs) couvrent le français et l’anglais, les six affiches, la navigation à deux colonnes, le plan de secours et le retour au duel. Les [essais du Grand Prix](../web/scripts/qualify-grand-prix.mjs) contrôlent la sélection et l’actualisation des étoiles, le profil invité et la lecture à 200 % dans les spéciales.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

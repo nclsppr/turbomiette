@@ -218,7 +218,7 @@ function nearBridgeFoot(x,north,reach,sides=false) {
   return nearEdge(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56,Math.abs(dx*bridgeNorth-dy*bridgeX)-1.2,reach,sides);
 }
 
-function bridgeDeck(x,north) {
+export function bridgeDeck(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
   const along=Math.abs(dx*bridgeX+dy*bridgeNorth);

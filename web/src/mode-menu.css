@@ -134,7 +134,7 @@
   #mode strong { font-size:1rem; }
 }
 
-#panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special]) {
+#panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special],[data-kind=grandPrix]) {
   container:mode-picker / inline-size;
   display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr);
   width:min(830px,calc(100vw - 16px)); max-width:none; max-height:calc(100svh - 22px);
@@ -204,11 +204,11 @@
   &::before { position:static; flex:none; order:1; margin-left:auto; }
   &::after { order:2; margin-left:0; }
 }
-/* Only the stage picker shows the route, its tip and the saved finish. */
-.event-list [data-stage] {
+/* Each solo course keeps its own artwork or the offline plan. */
+.event-list :is([data-stage],[data-chapter]) {
   --rim:#cfffff; padding-right:24px;
   & .cup-stop-photo { order:-1; width:clamp(94px,30%,200px); flex:none; }
-  & img {
+  & img:first-child {
     display:block; width:100%; aspect-ratio:1.8; max-height:16svh; object-fit:cover;
     border:2px solid var(--ink); border-radius:9px; box-shadow:0 2px 0 var(--ink);
   }
@@ -219,10 +219,43 @@
   & .event-award::before { content:'✓ '; }
 }
 @container mode-picker (width < 17rem) {
-  .event-list [data-stage] {
+  .event-list :is([data-stage],[data-chapter]) {
     flex-wrap:wrap;
     & .cup-stop-photo { width:100%; }
-    & img { aspect-ratio:3; }
+    & img:first-child { aspect-ratio:3; }
+  }
+}
+/* Show the rival on the edge of each photo, leaving the chapter
+   number and its three stars together when the text grows. */
+@container mode-picker (width >= 39rem) {
+  [data-kind=grandPrix] .event-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.event-list [data-chapter] {
+  & .cup-stop-photo { margin:0 5px 5px 0; }
+  & .cup-stop-photo img + img {
+    position:absolute; right:-6px; bottom:-6px; height:clamp(33px,76%,58px); aspect-ratio:1;
+    object-fit:cover; background:var(--ink); border:2px solid white; border-radius:50%;
+    box-shadow:0 0 0 2px var(--ink);
+  }
+  & .event-meta { gap:4px 8px; }
+  & .gp-stars { width:max(62px,4.3em); padding:2px 4px; border-radius:6px; background:var(--ink); }
+}
+@media (max-height:520px) and (min-width:540px) {
+  .event-list [data-chapter] { padding-block:6px; }
+  /* Compact landscape keeps the six choices together. At larger
+     type sizes the full-width cards take over again. */
+  @container mode-picker (31rem <= width < 39rem) {
+    [data-kind=grandPrix] .event-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .event-list [data-chapter] {
+      gap:6px; padding:3px 17px 4px 6px;
+      & .cup-stop-photo { width:25%; }
+      & .cup-stop-photo img:first-child { aspect-ratio:1.35; }
+      & .cup-stop-photo img + img { height:29px; }
+      & > span:first-of-type { gap:1px; font-size:max(13px,.8125rem); }
+      & strong { font-size:max(17px,1.0625rem); padding-right:0; }
+      & .event-meta { margin-top:1px; }
+      & .gp-stars { width:52px; }
+    }
   }
 }
 /* Keep each round's name just below its poster, outside the map stamp. */
@@ -332,7 +365,7 @@
   .cup-itinerary img { aspect-ratio:1.65; }
 }
 
-#panel:is([data-kind=cups],[data-kind=special]) #panel-actions .primary::before {
+#panel:is([data-kind=cups],[data-kind=special],[data-kind=grandPrix]) #panel-actions .primary::before {
   content:''; display:inline-block; width:7px; height:7px; margin:0 6px 2px 0;
   border:solid currentColor; border-width:0 0 3px 3px; transform:rotate(45deg);
 }
@@ -348,7 +381,7 @@
 /* Keep every destination visible on a short phone at normal type size.
    Its rule stays available to screen readers and in the full-size menu. */
 @media (min-width:540px) and (max-height:414px), (max-height:530px) and (max-width:539px) {
-  #panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special]) { padding:6px; row-gap:4px; }
+  #panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special],[data-kind=grandPrix]) { padding:6px; row-gap:4px; }
   .event-list { gap:9px; }
   .event-list button { min-height:52px; padding-block:5px; }
   .event-list strong { font-size:max(19px,1.125rem); }
@@ -383,7 +416,7 @@
   [data-kind=modes] .event-list { grid-template-columns:minmax(0,1fr); }
 }
 @container mode-picker (width < 11rem) {
-  #panel:is([data-kind=cups],[data-kind=special]) #panel-actions .primary { max-width:max(96px,4.1rem); }
+  #panel:is([data-kind=cups],[data-kind=special],[data-kind=grandPrix]) #panel-actions .primary { max-width:max(96px,4.1rem); }
 }
 @container mode-picker (width < 10rem) {
   .event-list button > svg { width:25px; height:25px; }

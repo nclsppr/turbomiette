@@ -23,7 +23,8 @@ import {makeMinimap, makePauseMap} from './minimap.js';
 import {gameAssetURL} from './asset-url.js';
 import {ControllerSeats, bindings, readControls} from './controls.js';
 import {preferences, raceSettings} from './race-settings.js';
-import {setupGrandPrix, previewStars} from './grand-prix.js';
+import {setupGrandPrix} from './grand-prix.js';
+import {previewStars} from './chapter-stars.js';
 import {decodeGrid} from './progress-book.js';
 import {createPadMenu, markPadFocus, toolbarTarget} from './pad-menu.js';
 const byId = id => document.getElementById(id);
@@ -505,14 +506,17 @@ function chooseDriver(id) {
 const switchTracks = byId('switch-tracks');
 const isSeasonal = mode => mode === 'season' || mode === 'special';
 const modeTrigger = byId('mode');
-const picker = modeMenu(modeTrigger,showPanel,closePanel,id=>{
+const picker = modeMenu(modeTrigger,showPanel,closePanel,chooseEvent,supportsDuel);
+
+function chooseEvent(id,course) {
   if (id==='special') visitSpecials();
   else modeTrigger.value = id;
   modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
+  if (course) byId('tracks').querySelector('[data-course="'+course.id+'"]').click();
   // Wait for the menu to restore focus. Moving the button on pointer
   // focus instead would put it out of reach before the click completes.
   if (id==='sprint') queueMicrotask(frameDuelNotice);
-},supportsDuel);
+}
 let previousRace;
 let requestedStage = new URL(location.href).searchParams.get('special');
 
@@ -535,9 +539,7 @@ function visitSpecials() {
 // Use the same actions as the garage shortcut and a thumbnail press.
 // In particular, remember both seats before switching to the solo event.
 function chooseSpecial(stage) {
-  visitSpecials();
-  modeTrigger.dispatchEvent(new Event('change',{bubbles:true}));
-  byId('tracks').querySelector('[data-course="'+stage.id+'"]').click();
+  chooseEvent('special',stage);
 }
 
 switchTracks.addEventListener('click', () => {
@@ -1481,9 +1483,10 @@ async function initialize() {
     drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
-    picker.ready(catalog,campaign.menuEvents,{
-      preferred:()=>modeTrigger.value==='special' ? trackID : rememberedTrack('special'),
-      select:chooseSpecial
+    picker.ready(catalog,campaign.menuEvents,mode=>{
+      if (modeTrigger.value===mode) return trackID;
+      if (previousRace?.mode===mode) return previousRace.track;
+      return rememberedTrack(mode);
     });
   } catch(e) {
     // Like the entry in index.html, retry only on the original navigation.
