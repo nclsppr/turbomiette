@@ -94,8 +94,12 @@
 /* Keep both actions together across the 540px breakpoint. A second
    button row used to hide two finishers at double text size. */
 @media (min-width:760px) and (541px <= height <= 720px) {
-  #panel:has(.cup-title) { padding:clamp(8px,10svh - 46px,14px) 14px; max-height:95svh; }
-  #panel:has(.cup-title) #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+  #panel:has(.race-podium:not(.sprint-times)) {
+    padding:clamp(8px,10svh - 46px,14px) 14px; max-height:95svh;
+  }
+  #panel:has(.race-podium:not(.sprint-times)) #panel-actions {
+    grid-template-columns:minmax(0,1fr) 32%; margin-top:10px;
+  }
   /* Share one line with the champion so the save status still fits
      underneath the four scores. Let long titles wrap at large sizes. */
   @container cup (width >= 31em) {
@@ -108,7 +112,9 @@
     .cup-victory > img { max-height:52px; }
     .cup-victory .crew-badge { font-size:20px; }
     .next-course .cup-stop-photo { width:18%; }
-    #panel:has(.cup-title) .race-podium li { padding-block:2px; }
+    #panel .race-podium:not(.sprint-times) li { padding-block:2px; }
+    /* Leave room for both seat tags at double text size. */
+    #panel #duel-gap + .race-podium:not(.sprint-times) li { padding-block:1px; }
   }
 }
 @media (max-height:540px) {

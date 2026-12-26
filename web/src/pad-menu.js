@@ -122,9 +122,9 @@ export function createPadMenu(onArrow) {
       const inset = !body ? 6 : body===root ? 8 : 0;
       const top = start + inset;
       const bottom = start + height - inset;
-      // The sprint list is the only reading stop for the winner above
-      // the times and the change-of-sides or total-time note below them.
-      const remaining = element.matches('.sprint-times')
+      // The winner and duel margin above the podium have no separate
+      // stop. In a sprint the list also owns the note below the times.
+      const remaining = element.matches('.sprint-times') || (step<0 && element.matches('.race-podium'))
         ? (step<0 ? body.scrollTop : body.scrollHeight-height-body.scrollTop)
         : (step<0 ? top-section.top : section.bottom-bottom);
       if (remaining>1) {
