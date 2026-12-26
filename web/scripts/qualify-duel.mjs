@@ -532,9 +532,12 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   // Identify the car by driver, independently of finish order or points.
   const standings=page.locator('ol[aria-labelledby="cup-heading"]');
-  assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1 pt','0 pt','0 pt','0 pt']);
+  assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1/3','0/3','0/3','0/3']);
+  assert.equal(await standings.locator('.cup-score').first().getAttribute('aria-label'),'Rounds won, 1 of 3');
+  assert.deepEqual(await podium.locator('.round-wins').evaluateAll(rows=>
+    rows.map(row=>row.querySelectorAll('.won').length)),[1,0,0,0]);
   assert.deepEqual(await standings.locator('.cup-meter').evaluateAll(bars=>
-    bars.map(bar=>bar.style.getPropertyValue('--fill'))),['100%','0%','0%','0%']);
+    bars.map(bar=>bar.style.getPropertyValue('--fill'))),[100/3+'%','0%','0%','0%']);
   for (const list of [podium,standings]) {
     const seats=list.locator('.podium-seat');
     assert.equal(await seats.count(),2);
@@ -586,6 +589,13 @@ try {
           button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
     });
     assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+    assert.ok(await podium.evaluate(list=>[...list.children].every(row=>{
+      const time=row.querySelector('.podium-time').getBoundingClientRect();
+      const wins=row.querySelector('.round-wins');
+      return wins.children.length===3 && wins.offsetWidth>0 &&
+        wins.getBoundingClientRect().left>=time.right &&
+        wins.getBoundingClientRect().right<=row.getBoundingClientRect().right;
+    })),'three win slots beside every clock at '+width);
     assert.ok(await portrait.evaluate(el=>{
       const face=el.querySelector('img').getBoundingClientRect();
       const car=el.querySelector('canvas').getBoundingClientRect();

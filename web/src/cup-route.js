@@ -5,7 +5,15 @@ export function cupCourses(catalog,mode) {
   return catalog.cups[mode]?.map(id=>catalog.tracks.find(track=>track.id===id));
 }
 
+// One point per win. A championship can last more than three rounds.
+// Keep this in step with RaceEngine.pointsToWin (see test-progression).
+export const championshipTarget = 3;
+
 export function cupRound(catalog,state) {
+  if (state.mode==='championship' && state.phase==='finished' && state.winnerID) {
+    const champion=state.racers.find(car=>car.id===state.winnerID);
+    if (champion) return {champion};
+  }
   const courses = cupCourses(catalog,state.mode);
   if (!courses) return;
   const current = state.seasonStatus?.stageID ?? state.track;

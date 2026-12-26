@@ -1,6 +1,6 @@
 import {supportsDuel} from './engine.js';
 import {modeMenu, cupTitle, nextCourse, trackLabels} from './mode-menu.js';
-import {cupCourses, cupRound} from './cup-route.js';
+import {championshipTarget, cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeGateProgress, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
@@ -718,6 +718,26 @@ function leaderboard(rows) {
   for (const row of rows) { const li=document.createElement('li'); li.append(row); ol.append(li); }
   return ol;
 }
+function winCount(points) {
+  return tr('Manches gagnées')+', '+points+' '+tr('sur')+' '+championshipTarget;
+}
+
+// Use the driver's cumulative score, even when two players picked the
+// same character or when the latest winner is behind in the standings.
+function roundRecord(time,points) {
+  const record=document.createElement('span');
+  record.className='round-record';
+  const wins=document.createElement('span');
+  wins.className='round-wins';
+  wins.setAttribute('aria-hidden','true');
+  for(let i=0;i<championshipTarget;i++) {
+    const mark=document.createElement('i');
+    if (i<points) mark.className='won';
+    wins.append(mark);
+  }
+  record.append(time,wins);
+  return record;
+}
 function cupStandings(state, heading) {
   const list = document.createElement('ol');
   list.className = 'cup-standings';
@@ -726,8 +746,9 @@ function cupStandings(state, heading) {
   list.setAttribute('aria-labelledby',heading.id);
   // Keep the engine's tie-break order. Equal totals still fill the same
   // distance, even when the latest race gave the lead to another driver.
-  const lead = Math.max(1,state.standings[0].points);
-  list.style.setProperty('--step',100/lead+'%');
+  const championship = state.mode==='championship';
+  const target = championship ? championshipTarget : Math.max(1,state.standings[0].points);
+  list.style.setProperty('--step',100/target+'%');
   for (const [index,{id,points}] of state.standings.entries()) {
     const row = document.createElement('li');
     const place = document.createElement('b');
@@ -739,10 +760,14 @@ function cupStandings(state, heading) {
     const meter = document.createElement('span');
     meter.className = 'cup-meter';
     meter.setAttribute('aria-hidden','true');
-    meter.style.setProperty('--fill',100*points/lead+'%');
+    meter.style.setProperty('--fill',100*points/target+'%');
     const score = document.createElement('span');
     score.className = 'cup-score';
-    score.textContent = points+' pt'+(points>1?'s':'');
+    if (championship) {
+      score.textContent = points+'/'+target;
+      score.setAttribute('role','img');
+      score.setAttribute('aria-label',winCount(points));
+    } else score.textContent = points+' pt'+(points>1?'s':'');
     row.append(place,' ');
     if (portrait) row.append(portrait);
     row.append(driver,' ',meter,score);
@@ -763,7 +788,9 @@ function racePodium(state, circuit) {
     const finish = raceFinish(result.isDNF,result.finishTime,document.documentElement.lang);
     const time = result.isDNF ? finish.title : finish.time;
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
-    item.setAttribute('aria-label', [entrantName(state,result.id), place, result.medalName, finish.spoken].filter(Boolean).join(', '));
+    const wins=state.mode==='championship' ? state.scores[result.id] ?? 0 : null;
+    item.setAttribute('aria-label', [entrantName(state,result.id), place, result.medalName, finish.spoken,
+      wins==null ? '' : winCount(wins)].filter(Boolean).join(', '));
 
     const prize = document.createElement('span');
     prize.className = 'podium-prize';
@@ -799,7 +826,7 @@ function racePodium(state, circuit) {
     const finishTime = document.createElement('span');
     finishTime.className = 'podium-time';
     finishTime.textContent = time;
-    details.append(driver, ' ', finishTime);
+    details.append(driver, ' ', wins==null ? finishTime : roundRecord(finishTime,wins));
     item.append(details);
     list.append(item);
   }
