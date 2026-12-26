@@ -1598,6 +1598,8 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.keyboard.press('Escape');
       await fallback.evaluate(el=>el.remove());
       await page.setViewportSize({width:1280,height:720});
+      // A second native dialog cancel in the same session may be
+      // non-cancelable. Visit all three submenus without reopening it.
       const beforeStages=await state();
       await trigger.press('Enter');
       await card('timeTrial').press('Enter');

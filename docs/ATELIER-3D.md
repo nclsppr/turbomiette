@@ -2974,6 +2974,8 @@ Le [menu des modes](../web/src/mode-menu.js) affiche les six circuits quand on o
 
 Le [jeu](../web/src/game.js) lit les fantômes un à un, vérifie la clé de la course et fait valider les données par le moteur. Le choix reste disponible pendant la lecture ou si le stockage est indisponible. Les modes Invité et démo ne consultent pas les records. Le [test de partage](../web/scripts/qualify-sharing.mjs) couvre le changement de pilote et de difficulté, un fantôme corrompu, un autre mal classé et la confidentialité du mode Invité.
 
+Après plusieurs visites de sous-menus dans le même dialogue, Chromium et WebKit peuvent imposer la fermeture du dialogue au deuxième appui sur Échap. Le [garage](../web/src/ui.js) intercepte cette touche dans les sous-menus et rend le focus au mode correspondant. Un nouvel appui au niveau des modes referme le dialogue.
+
 En paysage court, la grille du **Grand Prix** garde aussi sa disposition compacte au passage du seuil de 39 rem. Les [essais de navigation](../web/scripts/qualify-mode-menu.mjs) vérifient la visibilité de la dernière rangée et de ses étoiles, le retour à la manette sans modifier un duel et la lecture en français et en anglais jusqu’à 200 %.
 
 ## Reproduire les exports

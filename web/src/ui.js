@@ -349,6 +349,12 @@ function browseCircuit(key, pad=false) {
 panel.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey ||
       event.altKey || event.metaKey || event.shiftKey) return;
+  // A second native dialog cancel can be non-cancelable after navigating
+  // between submenus. Handle Escape here while the key is still cancelable.
+  if (event.key==='Escape' && !event.repeat && picker.back(modalKind)) {
+    event.preventDefault();
+    return;
+  }
   if (browseCircuit(event.key) || picker.move(event.key)) event.preventDefault();
 });
 function config() {
