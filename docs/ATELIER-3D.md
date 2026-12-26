@@ -3032,6 +3032,18 @@ Sur le [podium Web](../web/src/ui.js), le classement général associe le rang, 
 
 Sur la finale à 960 × 620, le nom du vainqueur et **Classement général** partagent une ligne. Le message de sauvegarde reste alors lisible sous les points. Sur les écrans plus petits, la [manette](../web/scripts/qualify-resilience.mjs) permet de lire les indications sous le dernier score avant de passer à la rediffusion.
 
+## Revenir à l’écart du duel et suivre les portes du tour
+
+À 1 024 × 768 avec le texte à 200 %, la [manette](../web/src/pad-menu.js) quittait le podium alors que le portrait et l’écart du duel restaient au-dessus de l’écran. La flèche Haut remonte jusqu’au début du panneau avant de passer aux actions. À 760 × 541, les deux actions tiennent côte à côte en championnat comme en coupe. L’espacement des lignes laisse la place au quatrième temps malgré les deux écussons de joueur. Le [test du duel](../web/scripts/qualify-duel.mjs) repart du classement général aux deux tailles et vérifie qu’on peut ensuite quitter le podium.
+
+Sous le numéro de porte, chaque pilote dispose de trois repères et d’un damier. Une coche indique une porte validée, un chevron reprend la couleur de la prochaine arche et les contours vides indiquent les suivantes. Le damier s’encadre quand il reste la ligne à franchir. Les alertes de surface, de retour et de secours gardent la priorité. Le Duel express conserve son propre drapeau. Le [décompte](../web/src/gate-cue.js) partage les valeurs de la pause et se lit en français et en anglais hors des annonces automatiques. Le [test du guidage](../web/scripts/test-gate-cue.mjs) fait manquer puis retrouver une porte sur les six circuits et les trois spéciales.
+
+## Réduire les calculs au sommet des gerbes d’étincelles
+
+Sur le pont du garage, la planche du square et la racine en forêt, le [contact](../web/src/tire-contact.js) vérifie d’abord si la distance au bois suffit pour toute l’étincelle. Le calcul tient compte de son plus long axe, de la pente et de la hauteur de peinture. Si une pointe peut encore toucher le sol, les six restent vérifiées, y compris au bord du bois. Le [test de contact](../web/scripts/test-contact.mjs) contrôle le départ et le sommet de chaque gerbe.
+
+Comparaison locale avec la #282 sur les trajectoires de démonstration de Lola Pop, graine 42. Pour 71 gerbes déclenchées sur le bois et rejouées à 60, 120, 144 et 240 Hz, les 94 288 poses concordent bit à bit. Le nombre de transformations de coordonnées pour ces contacts passe de 565 728 à 147 760, centres compris. La mesure porte uniquement sur ces calculs.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

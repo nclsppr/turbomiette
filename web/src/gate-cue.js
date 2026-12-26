@@ -119,6 +119,44 @@ export function pauseGuide(car,duel,language,mode) {
   return {player,goal,sector,direction:tr(turns[sector],language),warning};
 }
 
+function gateCount(state,car) {
+  const total=state.totalCheckpoints;
+  return state.mode!=='sprint' && !car.finished && !car.eliminated &&
+    Number.isInteger(total) && total>0 && Number.isInteger(car.gates) && car.gates>=0 && car.gates<=total
+    ? total : 0;
+}
+
+function gatesReading(passed,total,language) {
+  return tr('portes validées',language)+', '+passed+' '+tr('sur',language)+' '+total;
+}
+
+// Keep the tally outside the live announcement. The gate number, steering
+// arrow and grip warnings still use the exact same space and priority.
+export function makeGateProgress(strip,description) {
+  let lastPassed,lastTotal,lastLanguage;
+  return (state,car,language)=>{
+    const total=gateCount(state,car), passed=car.gates;
+    if (total===lastTotal && passed===lastPassed && language===lastLanguage) return;
+    if (total!==lastTotal) {
+      strip.replaceChildren();
+      for (let i=0;i<total;i++) {
+        const mark=strip.ownerDocument.createElement('i');
+        mark.style.setProperty('--enamel',gateColour(i+1));
+        strip.append(mark);
+      }
+    }
+    for (let i=0;i<total;i++) {
+      const mark=strip.children[i];
+      const step=i<passed?'passed':i===passed?'next':'later';
+      if (mark.dataset.step!==step) mark.dataset.step=step;
+    }
+    description.textContent=total ? gatesReading(passed,total,language) : '';
+    lastPassed=passed;
+    lastTotal=total;
+    lastLanguage=language;
+  };
+}
+
 // Read the exact paused frame, not the last (throttled) HUD update.
 // A driver who has finished can still be waiting for the other player.
 export function pauseProgress(state,car,language) {
@@ -131,10 +169,9 @@ export function pauseProgress(state,car,language) {
   const badge=[place.rank==null ? '' : place.badge,lap.spoken ? lap.badge : ''].filter(Boolean).join(' · ');
   // The finish line is separate. A missed gate, a fall or a rescue
   // keeps the count actually earned on this lap by this driver.
-  const passed=car.gates, total=state.totalCheckpoints;
-  const gates=!car.finished && !car.eliminated && Number.isInteger(total) && total>0 &&
-    Number.isInteger(passed) && passed>=0 && passed<=total ? {passed,total} : null;
-  const cleared=gates ? tr('portes validées',language)+', '+passed+' '+tr('sur',language)+' '+total : '';
+  const passed=car.gates, total=gateCount(state,car);
+  const gates=total ? {passed,total} : null;
+  const cleared=gates ? gatesReading(passed,total,language) : '';
   const spoken=[place.spoken,lap.spoken,cleared].filter(Boolean).join(', ');
   return {badge,spoken,gates};
 }

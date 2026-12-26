@@ -108,6 +108,12 @@ try {
           disc.style.backgroundColor=colour;
           ratios.push(contrast(getComputedStyle(disc)));
         }
+        const strip=gate.querySelector('.gate-progress');
+        const marks=[...strip.children];
+        if (marks.length!==3 || marks[0].dataset.step!=='next' || !strip.offsetHeight ||
+            getComputedStyle(strip,'::after').backgroundImage==='none' ||
+            marks.some(m=>m.offsetWidth<6) || strip.scrollWidth>strip.clientWidth+1)
+          throw Error('Missing gates or finish line on a duel seat');
         const {offsetWidth,offsetHeight}=sample;
         pointer.style.transform='none';
         const caption=gate.querySelector('.gate-caption');
@@ -128,7 +134,7 @@ try {
           }
           icons.add(icon.maskImage);
           const style=getComputedStyle(gate,'::after');
-          if(!style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
+          if(strip.offsetHeight || !style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
             throw Error('Missing grip badge or unstable gate size');
           }
           ratios.push(contrast(style));

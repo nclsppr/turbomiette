@@ -123,6 +123,9 @@ try {
   await page.click('#go');
   await page.waitForFunction(()=>document.querySelector('#hud-lap').textContent.startsWith('Lap '));
   assert.equal(await page.textContent('#hud-lap-description'),'lap 1 of 3');
+  const cleared=page.locator('#first-hud .gate-count');
+  assert.equal(await cleared.textContent(),'gates cleared, 0 of 3');
+  assert.equal(await cleared.evaluate(n=>n.closest('[role=status]')),null);
   assert.equal(await page.getAttribute('#meter','aria-label'),'Turbo gauge');
   assert.match(await page.getAttribute('#meter','aria-description'),/^(?:Standby|Ready)$/);
   await page.waitForFunction(()=>window.startCues.length>=4,null,{timeout:90000});

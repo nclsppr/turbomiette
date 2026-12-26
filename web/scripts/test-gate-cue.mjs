@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEngine} from '../src/engine.js';
 import {raceFinish} from '../src/race-finish.js';
-import {gateStep,gripWarning,makeCockpitGuide,makeGateCue,pauseGuide,pauseProgress} from '../src/gate-cue.js';
+import {gateStep,gripWarning,makeCockpitGuide,makeGateCue,makeGateProgress,pauseGuide,pauseProgress} from '../src/gate-cue.js';
 
 // A fixed turn loops over the line without passing gate 1. Then use only
 // the displayed bearing to drive back to it, including across both tables.
@@ -92,10 +92,50 @@ function signFixture(catalog) {
   }
 }
 
+function gateStrip() {
+  const strip={
+    children:[],
+    ownerDocument:{createElement:()=>({dataset:{},style:{setProperty(k,v){this[k]=v;}}})},
+    replaceChildren(){this.children.length=0;},
+    append(node){this.children.push(node);}
+  };
+  const readings=[];
+  const draw=makeGateProgress(strip,{set textContent(value){readings.push(value);}});
+  return {draw,readings,marks:strip.children,steps:()=>strip.children.map(mark=>mark.dataset.step)};
+}
+
+// Match actual crossings, including a gate owed after driving the wrong
+// way. The inactive seat and the live steering announcement stay separate.
+{
+  const board=gateStrip(), state={totalCheckpoints:3};
+  board.draw(state,{gates:2},'en');
+  assert.deepEqual(board.steps(),['passed','passed','next']);
+  assert.deepEqual(board.marks.map(m=>m.style['--enamel']),['#fff035','#00dcec','#ff329b']);
+  const first=board.marks[0];
+  for(let i=0;i<60;i++)board.draw(state,{gates:2,heading:i},'en');
+  assert.deepEqual(board.readings,['gates cleared, 2 of 3']);
+  board.draw(state,{gates:3},'fr');
+  assert.deepEqual(board.steps(),['passed','passed','passed']);
+  board.draw(state,{gates:0},'fr');
+  assert.equal(board.marks[0],first);
+  assert.deepEqual(board.steps(),['next','later','later']);
+  assert.equal(board.readings.at(-1),'portes validées, 0 sur 3');
+  for(const car of [{finished:true},{eliminated:true},{gates:4}]) {
+    board.draw(state,{gates:0,...car},'fr');
+    assert.equal(board.marks.length,0);
+    assert.equal(board.readings.at(-1),'');
+    board.draw(state,{gates:0},'fr');
+  }
+  board.draw({mode:'sprint',totalCheckpoints:1},{gates:0},'fr');
+  assert.equal(board.marks.length,0);
+  assert.equal(board.readings.at(-1),'');
+}
+
 const engine=await createEngine(await readFile(new URL('../public/runtime/race.wasm',import.meta.url)));
 const courses=[...engine.catalog.tracks,...engine.catalog.season.stages];
 assert.equal(courses.length,9);
 for (const course of courses) {
+  const board=gateStrip();
   const [steer,delay]=starts[course.id];
   engine.start({track:course.trackID??course.id,mode:course.trackID?'special':'freeLaps',
     specialStageID:course.trackID?course.id:undefined,driver:'lola',seed:42});
@@ -131,7 +171,10 @@ for (const course of courses) {
     assert.equal(car.laps,0);
     // An early crossing cannot advance the paused lap either. Read the
     // driver's current place even when the course is re-used for a special.
+    board.draw(state,car,'fr');
+    assert.deepEqual(board.steps(),car.gates===1 ? ['passed','next','later'] : ['next','later','later'],course.id);
     const progress=pauseProgress(state,car,'fr');
+    assert.ok(progress.spoken.endsWith(board.readings.at(-1)));
     assert.ok(progress.badge.endsWith(course.trackID?'Tour 1/2':'Tour libre 1/3'),course.id);
     assert.ok(progress.spoken.includes('position '+car.rank+' sur 4'),progress.spoken);
     const total=course.gateGeometry.length-1;

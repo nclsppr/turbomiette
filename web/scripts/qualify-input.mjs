@@ -264,6 +264,13 @@ try {
   // The car may be stationary. The second pause still needs a painted
   // map in both ordinary and high contrast modes.
   await page.emulateMedia({forcedColors:'active'});
+  assert.ok(await page.locator('#first-hud .gate-progress').evaluate(strip=>{
+    const current=strip.querySelector('[data-step=next]'), future=strip.querySelector('[data-step=later]');
+    const ink=getComputedStyle(strip).color;
+    return getComputedStyle(strip,'::after').backgroundImage!=='none' &&
+      getComputedStyle(current).clipPath!=='none' && getComputedStyle(current).backgroundColor===ink &&
+      getComputedStyle(future).borderColor===ink && getComputedStyle(future).backgroundColor!==ink;
+  }),'the target, later arches and finish keep distinct shapes in forced colours');
   assert.ok(await plan.evaluate(map=>getComputedStyle(map).forcedColorAdjust==='none' &&
     map.getContext('2d').getImageData(0,0,map.width,map.height).data.some(value=>value>0)));
   await page.emulateMedia({forcedColors:'none'});
