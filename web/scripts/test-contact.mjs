@@ -9,7 +9,7 @@ import {renderQuality} from '../src/render-quality.js';
 import {composePose,writePose} from '../src/particle-geometry.js';
 import {makeDriftSparks} from '../src/drift-effect.js';
 import {alignVehicle,vehicleStep} from '../src/vehicle-motion.js';
-import {bedroomRampHeight,jetFloor,sparkFloor,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
+import {bedroomRampHeight,jetFloor,sparkFloor,clearParticleTips,makeTireContact,contactInk,placeTireContact} from '../src/tire-contact.js';
 import {installRouteBorder} from '../src/route-border.js';
 import {installClassicCards,installStageRibbon} from '../src/stage-ribbon.js';
 import {OverviewCamera} from '../src/race-camera.js';
@@ -434,6 +434,28 @@ function debrisPose(mesh,i,matrix) {
     assert(basis.equals(new Matrix4().makeRotationFromEuler(spin)));
   }
 }
+// Above the jam and rug, a level fan can clear all six tips without
+// computing a single world X. A pitched fan still needs the low tip.
+for(const [track,x,y,top] of [['breakfast',560,680,.075],['unicorn-bedroom',1410,900,.054]]) {
+  const support=sparkFloor(track,{x,y});
+  const frame=new Matrix4().makeTranslation(x/100,.05,-y/100);
+  const pose=new Float32Array([.069,0,0, 0,.012,0, 0,0,.011, -.16,.08,0]);
+  const original=pose.slice();
+  let horizontal=0;
+  const level={elements:new Proxy(frame.elements,{get(m,k) {
+    if(k==='0')horizontal++;
+    return m[k];
+  }})};
+  clearParticleTips(pose,0,support,level);
+  assert.equal(horizontal,0,track+' high sparks skip all world X transforms');
+  assert.deepEqual(pose,original);
+  frame.makeRotationZ(.4).setPosition(x/100,.05,-y/100);
+  clearParticleTips(pose,0,support,frame);
+  const tip=new Vector3().fromArray(pose,9).sub(new Vector3().fromArray(pose)).applyMatrix4(frame);
+  const floor=support(tip.x,-tip.z);
+  assert(Math.abs(floor-top)<.001 && Math.abs(tip.y-floor-.001)<1e-6,track+' pitched spark');
+}
+
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
   chassisBank:undefined,chassisLift:undefined});

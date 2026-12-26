@@ -169,14 +169,23 @@ const tip=new Vector3();
 // The six vertices are the ends of the three packed axes. Test the
 // finite surface under each one, including tips that leave the side edge.
 export function clearParticleTips(a,j,floor,frame,inkAt) {
+  // On a level launch the Y row is translation only. Reject the entire
+  // octahedron before transforming six tips high above the table or rug.
+  const ceiling=floor===crossingTop ? .111 : floor===rugTop ? .056 : 0;
+  if(ceiling) {
+    const m=frame?.elements;
+    if(!m || (m[1]===0 && m[5]===1 && m[9]===0)) {
+      const bottom=a[j+10]-Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
+      if(bottom+(m ? m[13] : 0)>=ceiling)return;
+    }
+  }
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
     if(frame)tip.applyMatrix4(frame);
     // Table ink is capped at .110 below the toast. Skip the grid for
     // the high part of the arc, even when the launch was on a ruler.
-    if(floor===crossingTop && tip.y>=.111)continue;
-    if(floor===rugTop && tip.y>=.056)continue;
+    if(ceiling && tip.y>=ceiling)continue;
     const x=tip.x, north=-tip.z;
     // A loose chip can travel below a ramp. Its own height selects
     // the correct layer, while jets and sparks use the launch surface.
