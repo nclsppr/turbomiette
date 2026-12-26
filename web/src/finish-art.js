@@ -235,7 +235,7 @@ function wheelMarks({history,focus,room,path}) {
       if (!Object.hasOwn(materials,kind)) continue;
       const material=materials[kind];
       const seed=Math.sin(i*2.4+side);
-      const back=8+3*seed, out=side*material.spread*(15-6*seed);
+      const back=8+3*seed, out=side*material.spread*((pose.landed?29:15)-6*seed);
       pair.push({x:x-6.5*c+side*6*s,y:y+6.5*s+side*6*c,
         dx:-back*c+out*s,dy:back*s+out*c,material,colour:paint[kind][seed<0?0:1]});
     }
@@ -350,13 +350,15 @@ function between(a,b,t) {
 function drawCar(ctx,view,poses,next,i,t,point) {
   const car=poses[i], target=next?.[i];
   if (car.hidden) return;
-  let heading=car.heading;
+  let heading=car.heading, lift=car.jump ?? 0;
   if (target && !target.hidden) {
+    lift+=t*((target.jump ?? 0)-lift);
     const delta=target.heading-heading;
     heading+=t*Math.atan2(Math.sin(delta),Math.cos(delta));
     point??=between(view.project(car),view.project(target),t);
   }
-  view.toys(ctx,i,point ?? view.project(car),heading);
+  // Height changes continuously. Keep the lamps on the recorded tick.
+  view.toys(ctx,i,point ?? view.project(car),heading,car,lift);
 }
 
 export function drawFinish(ctx,view,index,blend=0) {

@@ -2,6 +2,10 @@
 // The outline identifies the seat. Paint, crew and accessories belong to the car.
 const ink='#081639', paper='#f5fbff', glass='#80e4ff', cream='#fff2c9';
 
+function lampPosition(id) {
+  return id==='gigi'?7:id==='bob'?8:9;
+}
+
 export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   function box(fill,x,y,w,h,r=0) {
     ctx.fillStyle=fill;
@@ -60,15 +64,28 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   ctx.stroke();
   ctx.fillStyle=colour;
   ctx.fill();
+  // A narrow enamel lip on the cast body. Clip it to the actual bonnet,
+  // including the tapered noses, without touching either seat outline.
+  // Papi's roof reaches both sills. Glaze the roof itself below and
+  // leave the thin band of team paint around it intact.
+  if (id!=='papi') {
+    const edge=id==='gigi'?5:id==='baron'?6:6.5;
+    ctx.save();
+    ctx.clip();
+    box('#ffffff70',-11,-edge,22,.7);
+    box('#08163955',-11,edge-.8,22,.8);
+    ctx.restore();
+  }
 
   for (const side of [-1,1]) {
     for (const axle of [-6.5,6.5]) {
       const wide=id==='gigi' || (id==='rita' && axle<0);
       const w=wide?6:5, h=wide?4:2.6;
       box(ink,axle-w/2,side*6-h/2,w,h,.8);
-      box('#495577',axle-w/2+.7,side*6-h/2+.4,w-1.4,.7);
+      box('#657294',axle-w/2+.7,side*6-h/2+.4,w-1.4,.7);
+      for (const x of [-1,1]) box('#35415f',axle+x-.22,side*6-h/2+.25,.44,h-.5);
     }
-    const light=id==='gigi'?7:id==='bob'?8:9;
+    const light=lampPosition(id);
     if (id!=='gigi' && id!=='rita') dot(cream,light,side*3,1);
     dot('#ff544c',-light,side*3,.95);
   }
@@ -137,6 +154,8 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
     case 'papi':
       box(ink,-9,-5.3,18,10.6,2);
       box(cream,-8.5,-4.7,13,9.4,1.7);
+      box(paper,-7.3,-4.6,10.6,.7,.35);
+      box('#d89952',-7.3,3.9,10.6,.7,.35);
       // Winged pilot roundel and biscuit chevrons on the roof.
       for (const side of [-1,1]) {
         for (let i=0;i<3;i++) box(i===1?'#1e4265':'#ffc455',-7.5+i,side*(2.6-i)-.4,5-i,.8);
@@ -209,6 +228,43 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   box('#e92246',-11.6,-2,1.2,4,.35);
 }
 
+// Keep the spray tied to the ground. The exhaust is fixed to the car,
+// so it can still be lit over a jump. No oscillation when paused or seeking.
+function exhaust(ctx) {
+  for (const side of [-1,1]) {
+    const y=side*3;
+    ctx.beginPath();
+    ctx.moveTo(-9,y-2.2);
+    ctx.lineTo(-16,y-1.8);
+    ctx.lineTo(-22,y);
+    ctx.lineTo(-16,y+1.8);
+    ctx.lineTo(-9,y+2.2);
+    ctx.closePath();
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=1.8;
+    ctx.stroke();
+    ctx.fillStyle='#71f8ff';
+    ctx.fill();
+    ctx.fillStyle='#ffffd6';
+    ctx.fillRect(-17,y-.75,7,1.5);
+  }
+}
+
+function stopLights(ctx,car) {
+  // One long repeater over the luggage or wing, two separate stock lamps.
+  const strip=car.bodyKit==='raid' || car.bodyKit==='sprint';
+  const x=strip ? -11 : -lampPosition(car.driverID);
+  const height=strip ? 7 : 3.6;
+  for (let y=strip ? 0 : -3;y<=3;y+=6) {
+    ctx.fillStyle='#951036';
+    ctx.fillRect(x-2,y-height/2-.6,4,height+1.2);
+    ctx.fillStyle='#ff315c';
+    ctx.fillRect(x-1.65,y-height/2,3.3,height);
+    ctx.fillStyle=cream;
+    ctx.fillRect(x-.7,y-height/2+.5,1.4,height-1);
+  }
+}
+
 // Rasterise the whole grid once, only for an opened replay. A threefold
 // sampling leaves room for rotations on the double-resolution canvas.
 const w=32,h=24,scale=3;
@@ -225,13 +281,27 @@ export function replayCars(cars) {
       bg.translate(w,0);
     }
   }
-  return (ctx,i,position,heading)=>{
+  return (ctx,i,position,heading,pose,lift=0)=>{
     ctx.save();
     ctx.translate(...position);
-    ctx.rotate(-heading);
     if (cars[i].seat==null) ctx.scale(.78,.78);
+    if (lift>0) {
+      // Displace only the shadow. The centre stays on the recorded path.
+      const height=Math.min(1,lift);
+      ctx.save();
+      ctx.translate(3*height,2+9*height);
+      ctx.rotate(-heading);
+      ctx.fillStyle='#070e35a8';
+      ctx.beginPath();
+      ctx.roundRect(-11,-6,22,12,5);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.rotate(-heading);
+    if (pose?.boosting) exhaust(ctx);
     if (bg) ctx.drawImage(sheet,i*w*scale,0,w*scale,h*scale,-w/2,-h/2,w,h);
     else paintCar(ctx,cars[i]);
+    if (pose?.braking) stopLights(ctx,cars[i]);
     ctx.restore();
   };
 }

@@ -713,6 +713,9 @@ try {
     el.parentElement.parentElement.clientWidth+1 && [...el.querySelectorAll('button[aria-pressed]')].every(
       b=>b.clientHeight>=44 && b.scrollWidth<=b.clientWidth+1)),'duel clips at double text size');
   await page.setViewportSize({width:320,height:650});
+  await poll();
+  assert.ok(await insidePause(seats.nth(1)) && await seats.nth(1).evaluate(el=>el.matches(':focus')),
+    'the selected driver stays in view after rotating with the replay open');
   assert.ok(await seats.evaluateAll(buttons=>buttons.every(button=>{
     const time=button.querySelector('strong');
     return time.clientHeight>0 && time.clientHeight<=parseFloat(getComputedStyle(time).lineHeight)+1 &&
@@ -744,7 +747,8 @@ try {
     assert.equal(await slider.inputValue(),'1');
     assert.ok(await insidePause(plan) && await insidePause(replay.locator('.gp-transport')),
       'map and playback time visible together for '+driver);
-    assert.match(await slider.getAttribute('aria-valuetext'),/^\d\.\d{2} seconds? of \d\.\d{2} seconds?$/);
+    assert.match(await slider.getAttribute('aria-valuetext'),
+      /^\d\.\d{2} seconds? of \d\.\d{2} seconds?(?: · Brake)?(?: · Turbo)?(?: · (?:Jump|Landing))?$/);
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }
   // Changing the system preference must keep the second player's
@@ -753,8 +757,15 @@ try {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await playback.waitFor({state:'visible'});
   await playback.focus();
+  await page.setViewportSize({width:320,height:568});
+  await poll();
+  assert.ok(await playback.evaluate(el=>el.matches(':focus')) && await insidePause(plan) &&
+    await insidePause(replay.locator('.gp-transport')),'portrait playback keeps the map and controls in view');
   await page.emulateMedia({reducedMotion:'reduce'});
   await playback.waitFor({state:'hidden'});
+  await page.setViewportSize({width:560,height:320});
+  await poll();
+  assert.ok(await insidePause(plan) && await insidePause(replay.locator('.gp-transport')));
   assert.ok(await replay.getByRole('slider').evaluate(el=>el===document.activeElement && el.value==='1'));
   assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');
   await snapshot('duel-replay');

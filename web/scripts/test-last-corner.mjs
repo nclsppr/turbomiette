@@ -222,7 +222,7 @@ globalThis.Path2D=class {
   rect(){} moveTo(){} lineTo(){}
 };
 const ctx={
-  arc(){},scale(){},save(){},restore(){},rotate(){},translate(){},drawImage(){},fill(){},fillRect(){},
+  arc(){},scale(){},save(){},restore(){},rotate(){},translate(){},drawImage(){},fill(){},fillRect(){},clip(){},
   setLineDash(){},closePath(){},roundRect(){},createLinearGradient(){return {addColorStop(){}};},
   beginPath(){this.path=[];},
   moveTo(x){this.path.push(['M',x]);},
@@ -327,6 +327,79 @@ assert.equal(tape.clip(1).at(-1).time,.2);
 assert.deepEqual(tape.clip(1).map(f=>f.cars[1].hidden),[false,false,true,false,true]);
 assert.ok(tape.clip(0).every(f=>!f.cars[0].hidden));
 const end=sample(.21,100,{finished:true},'roundOver');
+// A pair of identical cars can brake independently even when the rival
+// is the one being followed. Lamps are discrete, height is continuous.
+{
+  const recording=finishRecorder();
+  const pair=(time,brakeLights,first={},second={})=>recording.record({
+    phase:'racing',duel:true,roundTime:time,brakeLights,
+    racers:[{...racer,x:10,...first},{...racer,x:100,playerIndex:1,...second}]
+  });
+  pair(0,1,{boosting:true});
+  pair(.01,2,{jumpHeight:.4},{boosting:true});
+  pair(.03,0,{speed:14,rearLeftSurface:'jam',rearRightSurface:null});
+  pair(.10,3,{rescueLift:.1,boosting:true},{falling:true,boosting:true});
+  const history=recording.clip(0);
+  assert.deepEqual(history.map(f=>f.time),[0,.01,.03,.10],'takeoff and landing between samples');
+  const view=finishView(history,{duel:true,racers:history[0].cars},catalog,1);
+  const commands=[];
+  view.map={};
+  view.toys=(_,i,point,heading,pose,lift)=>commands.push([i,pose.braking,pose.boosting,lift]);
+  drawFinish(ctx,view,0,.5);
+  drawFinish(ctx,view,1,.75);
+  assert.deepEqual(commands.slice(0,2),[[0,true,true,.2],[1,false,false,0]]);
+  assert.deepEqual(commands[2].slice(0,3),[0,false,false]);
+  near(commands[2][3],.1);
+  assert.deepEqual(commands[3],[1,true,true,0]);
+  const touchdown=history[2].cars[0];
+  assert.ok(touchdown.landed && touchdown.spray,'a slow landing still dislodges crumbs');
+  assert.ok(history[3].cars.every(c=>!c.braking && !c.boosting && !c.landed));
+  strokes.length=0;
+}
+
+// A seek restores the same lit pixels without rerasterising a body.
+// Turbo is drawn behind the sprite. The stop strip sits on top of the kit.
+for (const bodyKit of ['classic','raid','sprint']) {
+  const toy=replayCars([{driverID:'lola',bodyKit,colour:'#23bebf',seat:0,rim:'#ffe43b'}]);
+  const ops=[];
+  const out={...ctx,stroke(){},drawImage(){ops.push('car');},
+    fill(){ops.push(this.fillStyle);},fillRect(){ops.push(this.fillStyle);}};
+  const paint=(braking,boosting,jump=0)=>{
+    ops.length=0;
+    toy(out,0,[12,20],Math.PI/2,{braking,boosting},jump);
+    return ops.slice();
+  };
+  const both=paint(true,true);
+  assert.equal(both.filter(op=>op==='#ff315c').length,bodyKit==='classic'?2:1);
+  assert.equal(both.filter(op=>op==='#71f8ff').length,2);
+  assert.ok(both.indexOf('#71f8ff')<both.indexOf('car') && both.indexOf('car')<both.indexOf('#ff315c'));
+  assert.deepEqual(paint(false,false),['car']);
+  assert.deepEqual(paint(false,false,.5),['#070e35a8','car']);
+  assert.deepEqual(paint(true,true),both);
+}
+
+for (const [lang,air,land] of [['fr','Frein · Turbo · Saut','Atterrissage'],['en','Brake · Turbo · Jump','Landing']]) {
+  document.documentElement={lang};
+  const replay=lastCorner();
+  replay.record(sample(0,0));
+  replay.record({...sample(.1,10,{boosting:true,jumpHeight:.4}),brakeLights:1});
+  replay.record(sample(.15,20));
+  replay.record(end);
+  const box=replay.panel(true,end,catalog);
+  box.open=box.isConnected=true;
+  box.closest=()=>box;
+  box.ontoggle();
+  const slider=box.children[1].children[2].children[0];
+  for (const [i,action] of [[1,air],[2,land],[3,null],[1,air]]) {
+    slider.valueAsNumber=i;
+    slider.oninput();
+    const text=slider['aria-valuetext'];
+    if (action) assert.ok(text.endsWith(' · '+action),text);
+    else assert.ok(!text.includes(' · '),text);
+  }
+}
+document.documentElement={lang:'fr'};
+strokes.length=0;
 // Announce only hazards actually touched in the clip, once per material,
 // even at a crawl. Omit a wheel over air and the whole airborne axle.
 {
@@ -459,6 +532,26 @@ for (const {state,replay} of stages) {
     assert.equal(changed,undefined);
     assert.equal(mutation,undefined);
   }
+  // Calm mode still needs resize handling. A dialog can disappear
+  // without toggling the open details element or receiving a frame.
+  const observed=new Set();
+  globalThis.ResizeObserver=class {
+    observe(target){observed.add(target);}
+    disconnect(){observed.clear();}
+  };
+  dialog.open=true;
+  const calm=replay.panel(true,end,catalog);
+  calm.parentElement={};
+  calm.closest=()=>dialog;
+  calm.open=calm.isConnected=true;
+  calm.ontoggle();
+  assert.equal(changed,undefined);
+  assert.deepEqual([...observed],[calm.parentElement,calm.children[1]]);
+  calm.isConnected=false;
+  mutation();
+  assert.equal(observed.size,0);
+  assert.equal(mutation,undefined);
+  delete globalThis.ResizeObserver;
   delete globalThis.MutationObserver;
   globalThis.performance=clock;
   delete globalThis.requestAnimationFrame;

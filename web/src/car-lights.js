@@ -82,5 +82,6 @@ export function carLights(brakes,jets) {
       paint(blue,boosting ? 0x73f5ff : 0x203c59,boosting ? 3 : 0);
       turbo = boosting;
     }
+    return braking;
   };
 }

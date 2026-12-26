@@ -429,6 +429,15 @@ try {
   assert.match(await card.getAttribute('aria-label'),/Lola Pop, arrivé en/);
   const portraitNode=await card.elementHandle();
   const playback=page.locator('.gp-transport button');
+  const replayFits=()=>seek.evaluate(input=>{
+    const body=input.closest('#panel-body'), area=body.getBoundingClientRect();
+    const map=body.querySelector('.gp-replay canvas[role=img]');
+    const rail=input.closest('.gp-transport');
+    return input===document.activeElement && body.scrollWidth<=body.clientWidth+1 && [map,rail].every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.height>0 && r.top>=area.top-1 && r.bottom<=area.bottom+1;
+    });
+  });
   for (const [width,height,size,showButton=false] of [
     [560,320,100],[760,541,100],[680,541,100],[680,541,200,true],[390,601,200],[320,541,200],
     [560,320,200],[320,568,200],[390,360,200],[320,320,200],[320,721,200,true]
@@ -454,15 +463,7 @@ try {
       await padPress(12);
       assert.ok(await seek.evaluate(el=>el.matches('.pad-focus:focus')));
     }
-    assert.ok(await seek.evaluate(input=>{
-      const body=input.closest('#panel-body'), area=body.getBoundingClientRect();
-      const map=body.querySelector('.gp-replay canvas[role=img]');
-      const rail=input.closest('.gp-transport');
-      return body.scrollWidth<=body.clientWidth+1 && [map,rail].every(el=>{
-        const r=el.getBoundingClientRect();
-        return r.height>0 && r.top>=area.top-1 && r.bottom<=area.bottom+1;
-      });
-    }),'map, slider and clock at '+width+' × '+height+' and '+size+'%');
+    assert.ok(await replayFits(),'map, slider and clock at '+width+' × '+height+' and '+size+'%');
     if (width===320 && height===541) {
       assert.ok(await card.evaluate(el=>{
         const area=el.closest('#panel-body').getBoundingClientRect(), r=el.getBoundingClientRect();
@@ -483,7 +484,19 @@ try {
   await pollInput();
   assert.equal(await seek.inputValue(),'1');
   assert.equal(await card.locator('strong').textContent(),official,'scrubbing keeps the finish time');
-  assert.match(await seek.getAttribute('aria-valuetext'),/^\d,\d{2} secondes? sur \d,\d{2} secondes?$/);
+  assert.match(await seek.getAttribute('aria-valuetext'),
+    /^\d,\d{2} secondes? sur \d,\d{2} secondes?(?: · Frein)?(?: · Turbo)?(?: · (?:Saut|Atterrissage))?$/);
+  // A rotation or a text-size change does not fire focus a second time.
+  // Keep the same frame visible without closing the replay or seeking again.
+  for (const [width,height,size] of [[560,320,100],[320,560,100],[320,560,200]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(size=>{document.documentElement.style.fontSize=size+'%';},size);
+    await pollInput();
+    assert.ok(await replayFits(),'open replay after resize to '+width+' × '+height+' at '+size+'%');
+    assert.equal(await seek.inputValue(),'1');
+  }
+  await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+  await page.setViewportSize(viewport);
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);
   await page.emulateMedia({reducedMotion:'no-preference'});

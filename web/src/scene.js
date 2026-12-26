@@ -471,7 +471,11 @@ export async function makeRaceRenderer(canvas) {
     const camera = driverView ? perspective : overview;
     const clip = carView.update(camera,keyLight,cars.size);
     const step = vehicleStep(current, state, dt);
-    for (const racer of state.racers) {
+    // One bit per grid slot. The replay samples the actual stop lamps,
+    // including AI braking computed at the simulation's cadence.
+    let brakeLights = 0;
+    for (let i=0;i<state.racers.length;i++) {
+      const racer = state.racers[i];
       const car = cars.get(racer.id);
       car.pose.visible = (!racer.eliminated || racer.falling) && !(driverView && racer.id === player.id);
       car.pose.position.set(racer.x / 100, racer.height + (racer.chassisLift ?? 0) + racer.rescueLift, -racer.y / 100);
@@ -483,7 +487,7 @@ export async function makeRaceRenderer(canvas) {
       if (car.pose.visible) car.pose.visible = carView.visible(car);
       alignVehicle(car, racer);
       const controls = demo || racer.playerIndex == null ? null : racer.playerIndex === 1 ? input.second : input;
-      car.lights(racer,controls,state.phase === 'racing',step,car.lastSpeed);
+      if (car.lights(racer,controls,state.phase === 'racing',step,car.lastSpeed)) brakeLights |= 1 << i;
       updateVehicleMotion(car, racer, step, reduced);
     }
     if (ghost) updateGhost(ghost, state.ghost, player, driverView, withGhost);
@@ -507,6 +511,7 @@ export async function makeRaceRenderer(canvas) {
     }
     // Resizing the drawing buffer clears it. Draw after applying any resolution change.
     renderer.render(scene, camera);
+    return brakeLights;
   }
   function showroom(driver,kit,signal,paint) {
     return prepareShowroom(driver,kit,signal,{
