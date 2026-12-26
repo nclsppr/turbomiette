@@ -3090,6 +3090,26 @@ Le [calcul de contact](../web/src/tire-contact.js) compare la hauteur des jets a
 
 Comparaison locale avec la #285 sur 71 départs de jets imposés au pied des deux rampes de Dodo Rodéo, du pont du garage, de la planche du square et de la racine en forêt. Les points de départ proviennent de la démo de Lola Pop, graine 42, une image sur huit à 60 Hz hors chute, saut et secours. À 60, 120, 144 et 240 Hz, les 8 662 poses concordent bit à bit. Sur cet échantillon, les lectures du marquage passent de 51 972 à 15 216. Cette comparaison ne mesure pas la cadence sur appareil.
 
+## Tourner l’écran en gardant le ralenti ouvert
+
+Le [lecteur](../web/src/last-corner.js) suivait le focus à l’ouverture. Quand la fenêtre changeait de taille avec le lecteur déjà ouvert, le focus restait au même endroit dans le document. Sur la première manche de la Coupe de la maison en passant de 560 × 320 à 320 × 560, le bas du chrono pouvait ainsi dépasser de 116 px.
+
+Le lecteur observe les dimensions du panneau et de son contenu pendant l’ouverture. Il ramène à l’écran le pilote sélectionné ou le bloc de lecture selon le contrôle actif. L’image, le temps et le focus sont conservés. Le défilement manuel reste libre. Les [essais en coupe](../web/scripts/qualify-resilience.mjs) et [en duel](../web/scripts/qualify-duel.mjs) changent l’orientation et la taille du texte sans refermer le ralenti. La fermeture et le remplacement du podium libèrent les observateurs, même en mode calme.
+
+## Freins, turbo et réception des miniatures sur le Web
+
+Les [huit miniatures](../web/src/replay-cars.js) ont un liseré de lumière sur la carrosserie et des rainures sur les pneus. La même planche sert au ralenti pour toutes les positions. Les lampes classiques s’allument par paire. Sur les kits raid et sprint, le feu central reste visible sur la malle ou l’aileron. Les deux jets de turbo suivent le châssis.
+
+À chaque pose retenue, le lecteur récupère les feux réellement allumés dans la [vue de course](../web/src/scene.js), un bit par place sur la grille. Un ralentissement sur une flaque ne suffit donc pas à allumer le frein du joueur. En saut, l’ombre se décale selon la hauteur du moteur. La trajectoire reste centrée sur la position enregistrée. La réception peut projeter un grain par roue en contact même à faible vitesse. Le curseur indique aussi le frein, le turbo, le saut et la réception dans sa valeur accessible en français et en anglais.
+
+Les [tests du ralenti](../web/scripts/test-last-corner.mjs) couvrent deux bolides identiques, la lecture en sens inverse, les trois carrosseries, un saut entre deux échantillons et les secours. Les limites restent de 95 poses et de 30 dessins par seconde pendant la lecture automatique. Les [tests des feux](../web/scripts/test-car-lights.mjs) comparent les bits aux lampes de la scène de 60 à 240 Hz.
+
+## Limiter les lectures de marquage au contact
+
+Le [calcul des pointes](../web/src/tire-contact.js) utilise aussi la hauteur maximale quand le marquage constitue le sol. Une pointe déjà dégagée par la correction d’une autre peut éviter la lecture du motif. Les [tests de contact](../web/scripts/test-contact.mjs) couvrent les pentes, les étincelles inclinées et le cas d’un marquage sans hauteur maximale connue.
+
+Comparaison locale avec la #286, démo WASM de Lola Pop, graine 42, à 60 Hz et rendu simulé à 60, 120, 144 et 240 Hz. Sur les mêmes 71 départs de jets que précédemment, les 8 662 poses sont identiques bit à bit et les lectures passent de 15 216 à 1 177. Sur les neuf tracés, une gerbe d’étincelles imposée toutes les 30 images de course au sol donne 989 gerbes et 1 313 392 poses identiques bit à bit. Les lectures passent de 548 964 à 81 893. Ces compteurs ne mesurent pas la cadence sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

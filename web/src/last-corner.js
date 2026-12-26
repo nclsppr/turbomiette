@@ -7,6 +7,7 @@ import {podiumSeat,raceCrew} from './studio.js';
 import {markPadFocus} from './pad-menu.js';
 
 const hidden=car=>car.eliminated || car.falling || car.recovery>0;
+const inAir=car=>car.jumpHeight>=.02 && !car.rescueLift && !hidden(car);
 
 // Keep just one rolling window. A finish freezes its references for that
 // seat, so close finishes share poses and long gaps never extend the clip.
@@ -23,16 +24,22 @@ export function finishRecorder() {
     // A fall, a landing or either finish can occur between two samples.
     for (let i=0;!sample && i<seats;i++) {
       const p=s.racers[i];
-      if (!clips[i] && (p.finished || p.eliminated || previous.cars[i].hidden!==hidden(p))) sample=true;
+      const before=previous.cars[i];
+      if (!clips[i] && (p.finished || p.eliminated || before.hidden!==hidden(p) ||
+          !!before.jump!==inAir(p))) sample=true;
     }
     if (!sample) return;
     frames.push({time:s.roundTime,cars:s.racers.map((r,i)=>{
       const pose={x:r.x,y:r.y,heading:r.heading,hidden:hidden(r)};
-      if (i<seats && s.phase==='racing' && !r.finished && !pose.hidden &&
-          !(r.jumpHeight>=.02 || r.rescueLift>0)) {
+      if (pose.hidden || r.rescueLift>0 || r.finished || s.phase!=='racing') return pose;
+      pose.braking=!!(s.brakeLights & (1<<i));
+      pose.boosting=!!r.boosting;
+      if (inAir(r)) pose.jump=r.jumpHeight;
+      else if (i<seats) {
         pose.left=r.rearLeftSurface;
         pose.right=r.rearRightSurface;
-        pose.spray=shedsGrains(r);
+        pose.landed=!!previous?.cars[i].jump;
+        pose.spray=pose.landed || shedsGrains(r);
       }
       return pose;
     })});
@@ -94,7 +101,7 @@ export function lastCorner() {
     clock.setAttribute('aria-hidden','true');
     controls.append(seek,playback,clock);
     const buttons=[];
-    let frame, playhead, timer, history, last, duration, view, observer;
+    let frame, playhead, timer, history, last, duration, view, observer, resize;
     const viewer=document.createElement('div');
     viewer.className='gp-viewer';
     const choices=document.createElement('div');
@@ -170,7 +177,13 @@ export function lastCorner() {
         seek.value=String(i);
         const at=elapsed(i);
         clock.textContent=at.number+' / '+duration.number+' s';
-        seek.setAttribute('aria-valuetext',at.spoken+' '+tr('sur',language)+' '+duration.spoken);
+        const car=history[i].cars[view.focus];
+        let spoken=at.spoken+' '+tr('sur',language)+' '+duration.spoken;
+        if (car.braking) spoken+=' · '+tr('Frein',language);
+        if (car.boosting) spoken+=' · '+tr('Turbo',language);
+        if (car.jump) spoken+=language==='en'?' · Jump':' · Saut';
+        if (car.landed) spoken+=language==='en'?' · Landing':' · Atterrissage';
+        seek.setAttribute('aria-valuetext',spoken);
       }
       playhead=time;
       const span=i<last ? history[i+1].time-history[i].time : 0;
@@ -192,10 +205,12 @@ export function lastCorner() {
       playback.textContent=frame===last?'Relire l’extrait':'Reprendre';
     }
     function stop() {
+      resize?.disconnect();
+      resize=undefined;
       if (observer) {
         observer.disconnect();
         observer=undefined;
-        motion.removeEventListener('change',pause);
+        if (!calm) motion.removeEventListener('change',pause);
       }
       pause();
     }
@@ -226,17 +241,18 @@ export function lastCorner() {
       }
       timer=requestAnimationFrame(advance);
     }
-    // A tall driver card can fill the drawer at 200% text. Reveal the
-    // elapsed time with the slider on entry, never while playing or seeking.
-    seek.onfocus=()=>{
+    // At 200% text a driver card can fill the whole drawer. Follow the
+    // focused control on entry and reflow, never on playback ticks or scroll.
+    function revealTransport(control) {
       const room=box.parentElement.clientHeight;
       const map=canvas.getBoundingClientRect(), panel=controls.getBoundingClientRect();
       const together=Math.max(panel.bottom,map.bottom)-Math.min(panel.top,map.top)<=room;
       if (together || (map.right<=panel.left && panel.height<=room)) {
         controls.scrollIntoView({block:'nearest'});
         if (together) canvas.scrollIntoView({block:'nearest'});
-      } else seek.scrollIntoView({block:'end'});
-    };
+      } else control.scrollIntoView({block:'end'});
+    }
+    seek.onfocus=()=>revealTransport(seek);
     seek.oninput=()=>{ draw(seek.valueAsNumber); pause(); };
     playback.onclick=()=>timer===undefined?play():pause();
     box.ontoggle=()=>{
@@ -244,7 +260,16 @@ export function lastCorner() {
       if (!box.open || !box.isConnected) return;
       const dialog=box.closest('dialog[open]');
       if (!dialog) return;
-      if (!calm) {
+      if (typeof ResizeObserver!=='undefined') {
+        resize=new ResizeObserver(()=>{
+          const active=document.activeElement;
+          if (active===seek || active===playback) revealTransport(active);
+          else if (buttons.includes(active)) active.scrollIntoView({block:'nearest'});
+        });
+        resize.observe(box.parentElement);
+        resize.observe(viewer);
+      }
+      if (!calm || resize) {
         // A paused replay has no animation loop. The dialog can close or
         // replace its podium without ever toggling the details element.
         observer=new MutationObserver(()=>{
@@ -252,7 +277,7 @@ export function lastCorner() {
         });
         observer.observe(dialog,{attributeFilter:['open']});
         observer.observe(box.parentElement,{childList:true});
-        motion.addEventListener('change',pause);
+        if (!calm) motion.addEventListener('change',pause);
       }
       if (!choices.childElementCount) prepareSeats();
       if (!view) select(seats[0]);

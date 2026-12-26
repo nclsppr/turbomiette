@@ -318,6 +318,12 @@ try {
     const input={padIndex:0,second:{padIndex:1}};
     view.draw(state,.016,false,input);
     const muted=pulses.length;
+    // With both cars stationary, only the explicitly held brakes light up.
+    for (let bits=0;bits<4;bits++) {
+      const controls={brake:!!(bits&1),second:{brake:!!(bits&2)}};
+      const lamps=view.draw({...state,phase:'racing'},0,true,controls);
+      if (lamps!==bits) throw Error('Replay brake lights for the two seats: '+lamps+' vs '+bits);
+    }
     toggle('haptics'); toggle('night'); preferences.music=0;
     audio.open(); audio.play(); audio.update(state);
     view.draw(state,.016,false,input);
