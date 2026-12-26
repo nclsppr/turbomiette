@@ -476,6 +476,26 @@ for(const [track,x,y] of [['garage-workshop',525,1577],['sandbox-square',954,159
   assert.equal(horizontal,fan.count,track+' one world X per spark');
 }
 
+// Test both ramp directions. A low tip can still touch the tape
+// when the vertical gap exceeds the radius.
+for(const [x,north,heading] of [[19,15.2,0],[3.2,3,-Math.PI/2]]) {
+  const floor=sparkFloor('unicorn-bedroom',{x:x*100,y:north*100,height:.2/2.6});
+  const frame=new Matrix4().makeRotationFromEuler(new Euler(0,heading,-Math.atan(1/2.6),'YZX'));
+  frame.setPosition(x,floor(x,north)+.052+.001+.072,-north);
+  const pose=new Float32Array([.012,0,0, 0,.069,0, 0,0,.011, 0,0,0]);
+  let reads=0;
+  const tape=()=>{reads++;return .052;};
+  clearParticleTips(pose,0,floor,frame,tape);
+  const tip=new Vector3().fromArray(pose,9).sub(new Vector3().fromArray(pose,3)).applyMatrix4(frame);
+  assert(reads>0 && Math.abs(tip.y-floor(tip.x,-tip.z)-.052-.001)<1e-6,'tip just touches ramp tape');
+  reads=0;
+  frame.elements[13]+=.01;
+  const original=pose.slice();
+  clearParticleTips(pose,0,floor,frame,tape);
+  assert.equal(reads,0,'a spark above the ramp clears all six tips');
+  assert.deepEqual(pose,original);
+}
+
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
   chassisBank:undefined,chassisLift:undefined});

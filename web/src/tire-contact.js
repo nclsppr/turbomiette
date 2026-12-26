@@ -179,20 +179,25 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
       if(bottom+(m ? m[13] : 0)>=ceiling)return;
     }
   }
-  if(frame && (floor===plankHeight || floor===rootHeight || floor===bridgeHeight)) {
+  const ramp=floor===bedroomRampHeight;
+  if(frame && (ramp || floor===plankHeight || floor===rootHeight || floor===bridgeHeight)) {
     // Extend the wood across its sides, so an off-deck centre still
     // covers a low tip over the edge. Outdoor paint reaches .035 and
     // the garage chalk can add at most .038 above the bridge.
     tip.fromArray(a,j+9).applyMatrix4(frame);
-    const deck=floor===plankHeight ? plankHeight(tip.x,15.92) :
+    // Each rainbow ramp lies wholly below the other ramp's extended
+    // slope. Their minimum bounds both decks, even at a side exit.
+    const deck=ramp ? Math.max(0,Math.min(19.2-tip.x,-tip.z-2.8))/2.6 :
+      floor===plankHeight ? plankHeight(tip.x,15.92) :
       floor===rootHeight ? rootHeight(tip.x,17.44) : bridgeProfile(tip.x-6.36,-tip.z-14.12);
-    // The steepest grade is .28/1.76. A tip of radius r can close
-    // at most r * hypot(1, .28/1.76) of this gap, even on a bank.
-    const gap=tip.y-deck-.038-.001;
+    // Bedroom tape reaches .052. A tip of radius r can close at
+    // most r * hypot(1, grade), even on a bank. The steepest grades
+    // are 1/2.6 in the bedroom and .28/1.76 on the other tracks.
+    const gap=tip.y-deck-(ramp ? .052 : .038)-.001;
     if(gap>0) {
       const radiusSq=Math.max(tip.fromArray(a,j).lengthSq(),tip.fromArray(a,j+3).lengthSq(),
         tip.fromArray(a,j+6).lengthSq());
-      if(gap*gap>1.026*radiusSq)return;
+      if(gap*gap>(ramp ? 1.148 : 1.026)*radiusSq)return;
     }
   }
   let lift=0;
@@ -205,14 +210,14 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     const x=tip.x, north=-tip.z;
     // A loose chip can travel below a ramp. Its own height selects
     // the correct layer, while jets and sparks use the launch surface.
-    let y=floor===bedroomRampHeight ? floor(x,north) : floor(x,north,tip.y);
+    let y=ramp ? floor(x,north) : floor(x,north,tip.y);
     // The printed arrow overhangs the crust. A tip over bare table
     // must stay below it. On the bread the print is an absolute height.
     if(inkAt && (floor!==toastTop || y>0)) {
       // Ramp ink is relative to the slope. The bridge already includes
       // its usual chalk allowance. Outdoor markings use absolute heights.
       const ink=inkAt(x,north,y);
-      if(floor===bedroomRampHeight || floor===bedroomDeck)y+=ink;
+      if(ramp || floor===bedroomDeck)y+=ink;
       else if(floor===bridgeHeight)y=Math.max(y,Math.max(0,y-bridgeChalk)+ink);
       else y=Math.max(y,ink);
     }
