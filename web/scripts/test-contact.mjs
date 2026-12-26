@@ -496,6 +496,37 @@ for(const [x,north,heading] of [[19,15.2,0],[3.2,3,-Math.PI/2]]) {
   assert.deepEqual(pose,original);
 }
 
+// A shrinking jet is still long along the chassis, but its vertical
+// reach is small. Above the deck it should not need six ink samples.
+for(const [track,x,north] of [['unicorn-bedroom',19,15.2],['garage-workshop',5.19,15.88],
+  ['sandbox-square',9.54,15.92],['forest-picnic',15.14,17.44]]) {
+  const floor=jetFloor(track,{x:x*100,y:north*100,height:.2/2.6});
+  const deck=floor(x,north);
+  const pose=new Float32Array([.08,0,0, 0,.02,0, 0,0,.01, x,deck+.09,-north]);
+  let reads=0;
+  const paint=()=>{reads++;return .035;};
+  paint.maxRelief=.035;
+  const original=pose.slice();
+  clearParticleTips(pose,0,floor,null,paint);
+  assert.equal(reads,0,track+' high jet clears the markings');
+  assert.deepEqual(pose,original);
+  pose[10]=deck+.019;
+  clearParticleTips(pose,0,floor,null,paint);
+  assert(reads>0 && pose[10]>=deck+.021-1e-6,track+' low jet still follows the deck');
+  clearParticleTips(pose,0,floor,null,()=>.25);
+  assert(pose[10]>=.271-1e-6,track+' sampler without a known upper bound');
+}
+// At the foot of a ramp, the centre and the lowest tip clear the tape,
+// but the far end reaches uphill into it. Check both ramp directions.
+for(const [x,north,dx,dz] of [[19.2,15.2,-.18,0],[3.2,2.8,0,-.18]]) {
+  const floor=jetFloor('unicorn-bedroom',{x:x*100,y:north*100,height:0});
+  const pose=new Float32Array([dx,0,dz, 0,.032,0, -dz/8,0,dx/8, x,.09,-north]);
+  const tape=()=>.035;
+  tape.maxRelief=.035;
+  clearParticleTips(pose,0,floor,null,tape);
+  assert(Math.abs(pose[10]-(.18/2.6+.036))<1e-6,'uphill tip over rainbow tape');
+}
+
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
   chassisBank:undefined,chassisLift:undefined});
@@ -1158,6 +1189,7 @@ for (const [track,probes,inks,stage] of [
       artwork.getObjectByName(name)?.traverseVisible(collect);
     }
     const ink=contactInk(model,track,artwork);
+    assert(Number.isFinite(ink.maxRelief) && ink.maxRelief>0,track+' marking height bound');
     assert.equal(ink(1,1,0),0,track+' bare floor');
     if (jam) assert.equal(ink(16.64,2.16,0),0,'toast arrow stays off the table');
     return {guides,ink};

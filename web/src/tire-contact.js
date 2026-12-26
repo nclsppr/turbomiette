@@ -166,6 +166,9 @@ export function sparkLaunchFloor(track,racer,flight) {
 }
 
 const tip=new Vector3();
+function verticalReach(a,j) {
+  return Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
+}
 function longestAxisSq(a,j) {
   return Math.max(tip.fromArray(a,j).lengthSq(),tip.fromArray(a,j+3).lengthSq(),
     tip.fromArray(a,j+6).lengthSq());
@@ -181,7 +184,7 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
   if(ceiling) {
     const m=frame?.elements;
     if(!m || (m[1]===0 && m[5]===1 && m[9]===0)) {
-      const bottom=a[j+10]-Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
+      const bottom=a[j+10]-verticalReach(a,j);
       if(bottom+(m ? m[13] : 0)>=ceiling)return;
     }
   }
@@ -195,21 +198,30 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     if(tip.y-radius>.001 && !onToast(tip.x,-tip.z,radius))return;
   }
   const ramp=floor===bedroomRampHeight;
-  if(frame && (ramp || floor===plankHeight || floor===rootHeight || floor===bridgeHeight)) {
+  if(ramp || floor===plankHeight || floor===rootHeight || floor===bridgeHeight || floor===bridgeDeck) {
     // Extend the wood across its sides, so an off-deck centre still
     // covers a low tip over the edge. Outdoor paint reaches .035 and
     // the garage chalk can add at most .038 above the bridge.
-    tip.fromArray(a,j+9).applyMatrix4(frame);
+    tip.fromArray(a,j+9);
+    if(frame)tip.applyMatrix4(frame);
     // Each rainbow ramp lies wholly below the other ramp's extended
     // slope. Their minimum bounds both decks, even at a side exit.
     const deck=ramp ? Math.max(0,Math.min(19.2-tip.x,-tip.z-2.8))/2.6 :
       floor===plankHeight ? plankHeight(tip.x,15.92) :
       floor===rootHeight ? rootHeight(tip.x,17.44) : bridgeProfile(tip.x-6.36,-tip.z-14.12);
-    // Bedroom tape reaches .052. A tip of radius r can close at
-    // most r * hypot(1, grade), even on a bank. The steepest grades
-    // are 1/2.6 in the bedroom and .28/1.76 on the other tracks.
-    const gap=tip.y-deck-(ramp ? .052 : .038)-.001;
-    if(gap>0 && gap*gap>(ramp ? 1.148 : 1.026)*longestAxisSq(a,j))return;
+    // A spark can close at most radius * hypot(1, grade) on a bank.
+    // For a jet or chip the axes are already in world space. Subtract
+    // the actual vertical reach, leaving only radius * grade to cover.
+    // .148 and .026 round up (1/2.6)² and (.28/1.76)² respectively.
+    let relief=ramp ? .052 : .038;
+    if(!frame) {
+      // A custom sampler without a bound still checks each tip.
+      relief=inkAt ? (inkAt.maxRelief ?? Infinity) : 0;
+      if(floor===bridgeHeight)relief=Math.max(bridgeChalk,relief);
+    }
+    const gap=tip.y-deck-relief-.001-(frame ? 0 : verticalReach(a,j));
+    const factor=(frame ? 1 : 0)+(ramp ? .148 : .026);
+    if(gap>0 && gap*gap>factor*longestAxisSq(a,j))return;
   }
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
@@ -424,6 +436,7 @@ export function contactInk(track,room,artwork) {
     // Interpolation cannot exceed the highest sample. Leave .001 for
     // contact clearance and another .001 for rounding. Custom samplers
     // without this bound still get the full test above the crust.
+    inkAt.maxRelief=(tallest+1)*.001;
     if(room==='breakfast')inkAt.toastCeiling=Math.max(bareToastCeiling,(tallest+2)*.001);
     return inkAt;
   }
@@ -432,8 +445,10 @@ export function contactInk(track,room,artwork) {
     const print=artwork.getObjectByName('Stage ribbon and cards') ?? artwork.getObjectByName('Classic cards');
     if (print?.visible) indexMesh(print);
   }
-  return (x,north)=>x>=0 && x<32 && north>=0 && north<rows/4
+  const inkAt=(x,north)=>x>=0 && x<32 && north>=0 && north<rows/4
     ? heights[Math.floor(north*4)*128+Math.floor(x*4)]*.001 : 0;
+  inkAt.maxRelief=(tallest+1)*.001;
+  return inkAt;
 }
 
 // At the foot of a slope one axle can still be on level ground.
