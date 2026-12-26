@@ -608,6 +608,24 @@ try {
     row.querySelector('.podium-time').getBoundingClientRect().top>=
     row.querySelector('strong').getBoundingClientRect().bottom-1)));
   await snapshot('duel-podium');
+  // A last-place retirement can force the row onto two lines in the
+  // compact championship layout. Keep it clear of the next round.
+  for (const width of [568,600,710]) {
+    await page.setViewportSize({width,height:320});
+    assert.ok(await podium.evaluate(list=>{
+      const body=list.parentElement, row=list.lastElementChild;
+      const name=row.querySelector('strong').lastChild, time=row.querySelector('.podium-time');
+      const original=[name.data,time.textContent];
+      body.scrollTop=0;
+      name.data='Prune Panique';
+      time.textContent='Abandon';
+      const bottom=body.getBoundingClientRect().bottom;
+      const fits=[row,time].every(el=>el.getBoundingClientRect().bottom<=bottom+1);
+      [name.data,time.textContent]=original;
+      return fits;
+    }),'last championship result at '+width+' × 320');
+  }
+  await page.setViewportSize({width:560,height:320});
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
   assert.equal(await page.locator('#panel-body h3 + ol:not(.race-podium) li').count(),4);
   // A readable name alone isn't enough if the stopwatch, margin and points
@@ -662,6 +680,15 @@ try {
     const notice=list.nextElementSibling.getBoundingClientRect();
     return list.matches(':focus') && Math.abs(notice.bottom-area.bottom)<=1;
   }),'the save notice is reachable on the way up from the replay');
+  const cupTitle=page.locator('#cup-heading');
+  for (let press=0;press<12 && !await insidePause(cupTitle);press++) await menu(0,12);
+  assert.ok(await insidePause(cupTitle) && await standings.evaluate(el=>el.matches(':focus')),
+    'the intermediate heading can be read before moving back to the podium');
+  await menu(0,12);
+  assert.ok(await podium.evaluate(el=>el.matches(':focus')));
+  await menu(0,13);
+  assert.ok(await insidePause(cupTitle) && await standings.evaluate(el=>el.matches(':focus')),
+    'the first page of points starts with the title even without a champion');
   await page.setViewportSize({width:560,height:320});
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));
@@ -715,6 +742,8 @@ try {
     await slider.press('Home');
     await slider.press('ArrowRight');
     assert.equal(await slider.inputValue(),'1');
+    assert.ok(await insidePause(plan) && await insidePause(replay.locator('.gp-transport')),
+      'map and playback time visible together for '+driver);
     assert.match(await slider.getAttribute('aria-valuetext'),/^\d\.\d{2} seconds? of \d\.\d{2} seconds?$/);
     assert.ok(await replay.locator('.gp-transport button').isHidden());
   }

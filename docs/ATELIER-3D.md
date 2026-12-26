@@ -3058,6 +3058,20 @@ Le [calcul de contact](../web/src/tire-contact.js) prolonge les deux pentes au-d
 
 Comparaison locale avec la #283 sur le trajet de démonstration de Lola Pop, graine 42. Pour 28 départs de gerbes imposés au pied des rampes et rejoués à 60, 120, 144 et 240 Hz, les 37 184 poses concordent bit à bit. Sur cet échantillon, les transformations de coordonnées passent de 223 104 à 75 068, centres compris, et les lectures du marquage de 223 104 à 38 940.
 
+## Garder le bolide et le temps de lecture à l’écran
+
+À 560 × 320, le curseur du [ralenti solo](../web/src/last-corner.js) prenait le focus alors que le haut du plan et le temps de lecture restaient cachés. Sur la coupe de la maison, le nom du circuit suivant laisse encore moins de hauteur. Le [lecteur](../web/src/grand-prix.css) place le tracé à côté des commandes en paysage court et sur les très petits écrans. Quand le texte s’agrandit, le bouton de lecture garde son nom accessible et son symbole tient à côté du curseur. Le défilement suit le focus sans recalculer la disposition à chaque image.
+
+Le cartouche solo rappelle le pilote, son bolide peint et le résultat officiel pendant la relecture. Il se construit à la première ouverture et se réutilise ensuite. Le [parcours de coupe](../web/scripts/qualify-resilience.mjs) contrôle le résultat après rembobinage, la carte et les commandes jusqu’à 320 × 320 avec le texte à 200 %. Les deux points de vue du duel partagent toujours un seul plan.
+
+À la [manette](../web/src/pad-menu.js), le début du classement inclut son titre dès la première manche. La [qualification du duel](../web/scripts/qualify-duel.mjs) parcourt le classement dans les deux sens à 200 % et simule l’abandon de Prune Panique en quatrième position. À 320 px de haut, les quatre résultats du championnat tiennent au-dessus des boutons grâce à un interligne plus serré, sans réduire les caractères.
+
+## Écarter les étincelles qui passent loin de la tartine
+
+Le [calcul de contact](../web/src/tire-contact.js) retient la hauteur maximale de la flèche peinte. Il peut écarter une étincelle entière au-dessus de cette limite ou au-delà de la croûte inclinée en tenant compte de son plus long axe. Près du bord et au ras de la table, il vérifie encore les six pointes. Le [test du modèle](../web/scripts/test-contact.mjs) couvre aussi un marquage de hauteur inconnue.
+
+Comparaison locale avec la #284 dans Tartines en cavale. Huit gerbes imposées à partir de la démo de Lola Pop, graine 42, et quatre dirigées vers les côtés de la tartine à 60, 120, 144 et 240 Hz donnent 15 936 poses identiques bit à bit. Sur cet échantillon, les transformations de coordonnées passent de 95 616 à 13 662, centres compris, et les lectures du marquage de 18 672 à 6 176. Ces compteurs ne mesurent pas la cadence sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

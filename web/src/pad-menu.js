@@ -57,8 +57,9 @@ export function markPadFocus(next) {
 function standingsEdge(list,step) {
   if (!list.matches('.cup-standings')) return list;
   if (step<0) {
-    const note=list.previousElementSibling;
-    return note?.matches('#cup-heading + p') ? note.previousElementSibling : list;
+    const before=list.previousElementSibling;
+    const heading=before?.matches('p') ? before.previousElementSibling : before;
+    return heading?.matches('#cup-heading') ? heading : list;
   }
   let edge=list;
   while (edge.nextElementSibling?.matches('p')) edge=edge.nextElementSibling;
