@@ -268,6 +268,10 @@ async function checkMissingPoster(page,url,catalog) {
   await checkPlan('[data-circuit=garage-workshop] .cup-stop-photo img',routePreview(workshop));
   assert.equal(await page.locator('[data-circuit=garage-workshop] .cup-stop-photo svg:visible').count(),0);
   await page.keyboard.press('Escape');
+  await page.locator('[data-mode=cups]').press('Enter');
+  await checkPlan('[data-mode=houseCup] [data-order="3"] img',routePreview(workshop));
+  assert.equal(await page.locator('[data-mode=houseCup] .cup-itinerary svg:visible').count(),2);
+  await page.keyboard.press('Escape');
   await page.unroute('**/art/garage-workshop.webp*');
   await page.locator('[data-mode=special]').press('Enter');
   const missingStage=page.locator('[data-stage=etoile-polaire]');
@@ -1032,13 +1036,16 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.ok(await formats.evaluateAll(items=>items.every(el=>el.offsetHeight>0 &&
       el.scrollWidth<=el.clientWidth+1 && el.parentElement.scrollWidth<=el.parentElement.clientWidth+1)));
     const stamps=panel.locator('.cup-itinerary svg');
+    const courses=new Map([...catalog.tracks,...catalog.season.stages].map(c=>[c.id,c]));
     assert.deepEqual(await stamps.locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
-      catalog.season.stages.map(routeOutline));
+      cups.flatMap(id=>routes[id].map(key=>routeOutline(courses.get(key)))));
+    assert.ok(await stamps.locator('path').evaluateAll(paths=>paths.every(p=>
+      getComputedStyle(p).markerStart.includes('#lap-line') && p.ownerSVGElement.getAttribute('focusable')==='false')));
     assert.ok(await stamps.evaluateAll(items=>items.every(el=>{
       const box=el.getBoundingClientRect(), photo=el.previousElementSibling.getBoundingClientRect();
-      return el.closest('[data-mode]').dataset.mode==='season' && box.width>=24 && box.height>=14 &&
+      return box.width>=24 && box.height>=14 &&
         box.top>photo.top && box.left>photo.left && box.bottom<=photo.bottom && box.right<=photo.right;
-    })),lang+' three special routes inside the artwork');
+    })),lang+' nine cup routes inside the artwork');
     for (const id of cups) {
       const stops=routes[id].map(key=>tr(names.get(key),lang));
       assert.equal(await card(id).getAttribute('aria-description'),

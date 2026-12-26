@@ -28,6 +28,9 @@ export function coursePoster(course,stampRoute) {
     stamp.setAttribute('focusable','false');
     const line=document.createElementNS(stamp.namespaceURI,'path');
     line.setAttribute('d',path);
+    // Each closed lap begins at the chequered gate. A single shared
+    // marker follows the actual line, including the three special routes.
+    line.setAttribute('marker-start','url(#lap-line)');
     stamp.append(line);
     poster.append(stamp);
   }
@@ -96,12 +99,13 @@ export function cupTitle(mode,round,winner,catalog,duel) {
   return card;
 }
 
-export function nextCourse(course,special) {
+export function nextCourse(course,mode) {
   const ticket = document.createElement('span');
   ticket.className = 'next-course';
+  ticket.dataset.mode = mode;
   const copy = document.createElement('span');
   copy.append(text('small','Manche suivante'),text('strong',course.title ?? course.name));
-  ticket.append(coursePoster(course,special),copy);
+  ticket.append(coursePoster(course,true),copy);
   return ticket;
 }
 
@@ -180,7 +184,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const stop = document.createElement('span');
       stop.dataset.order = index+1;
       stop.title = course.title ?? course.name;
-      const poster=coursePoster(course,id==='season');
+      const poster=coursePoster(course,true);
       // Keep captions clear of the route stamp, even when a poster
       // falls back to the full map. The button already describes all stops.
       const caption=text('span',stop.title);

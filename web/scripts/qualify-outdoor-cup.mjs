@@ -1,4 +1,3 @@
-import { chooseMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,7 +30,12 @@ try {
   await page.getByRole('button', {name:'Prendre le départ'}).waitFor();
   await page.locator('#sound').check();
   await page.click('#drivers [data-id=lola]');
-  await chooseMode(page,'promenadeCup');
+  await page.locator('#mode').click();
+  await page.locator('[data-mode=cups]').click();
+  const cup=page.locator('[data-mode=promenadeCup]');
+  const routes=await cup.locator('.cup-itinerary svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')));
+  assert.equal(new Set(routes).size,3);
+  await cup.click();
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
   for (const [index, track] of tracks.entries()) {
@@ -51,6 +55,7 @@ try {
     assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-promenadeCup');
     if (index < tracks.length-1) {
       assert.equal(await page.locator('.next-course strong').textContent(),names[index+1]);
+      assert.equal(await page.locator('.next-course svg path').getAttribute('d'),routes[index+1]);
       assert.ok((await page.locator('.next-course img').getAttribute('src')).includes('/'+tracks[index+1]+'.webp'));
     } else {
       assert.equal(await page.locator('.next-course').count(),0);
