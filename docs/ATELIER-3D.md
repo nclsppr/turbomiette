@@ -3044,6 +3044,20 @@ Sur le pont du garage, la planche du square et la racine en forêt, le [contact]
 
 Comparaison locale avec la #282 sur les trajectoires de démonstration de Lola Pop, graine 42. Pour 71 gerbes déclenchées sur le bois et rejouées à 60, 120, 144 et 240 Hz, les 94 288 poses concordent bit à bit. Le nombre de transformations de coordonnées pour ces contacts passe de 565 728 à 147 760, centres compris. La mesure porte uniquement sur ces calculs.
 
+## Suivre les trois victoires et relire la finale à la manette
+
+En championnat, trois emplacements près du chrono se remplissent d’étoiles au fil des victoires. Le [podium](../web/src/ui.js) suit l’identifiant du pilote, même quand les deux joueurs choisissent le même personnage. Le classement indique le total sur trois. Le lecteur d’écran précise « 1 manche gagnée sur 3 » ou son équivalent anglais. Les deux langues distinguent le singulier du pluriel. La jauge atteint son maximum à la troisième victoire. Le bandeau doré montre alors le gagnant et son bolide. Les coupes à itinéraire conservent leurs points et leurs étapes.
+
+Le [test de progression](../web/scripts/test-progression.mjs) suit deux Rita Piment pendant cinq manches et contrôle la reprise. Le [duel](../web/scripts/qualify-duel.mjs) vérifie que les trois repères laissent le chrono libre dès 560 × 320. Si le texte agrandi laisse trop peu de largeur, le total reste dans le classement.
+
+En finale de coupe, la manette pouvait passer du dernier chrono aux scores en sautant le nom du champion. Au retour depuis le replay, elle pouvait aussi masquer le début du message de sauvegarde. Ces textes suivent maintenant la taille choisie et font partie de la [zone parcourue avec les scores](../web/src/pad-menu.js). À 200 %, le [parcours en promenade](../web/scripts/qualify-outdoor-cup.mjs) vérifie la lecture du nom dans les deux sens. Le test du duel contrôle le retour depuis le replay à 320 × 568.
+
+## Alléger le contact des étincelles sur les rampes de Dodo Rodéo
+
+Le [calcul de contact](../web/src/tire-contact.js) prolonge les deux pentes au-delà de leurs bords et tient compte de l’épaisseur maximale du ruban. Si l’étincelle entière passe au-dessus, une transformation du centre suffit. Au moindre doute, les six pointes restent contrôlées. Le [test](../web/scripts/test-contact.mjs) place une pointe au ras du ruban puis dégage la gerbe sur chacune des deux pentes.
+
+Comparaison locale avec la #283 sur le trajet de démonstration de Lola Pop, graine 42. Pour 28 départs de gerbes imposés au pied des rampes et rejoués à 60, 120, 144 et 240 Hz, les 37 184 poses concordent bit à bit. Sur cet échantillon, les transformations de coordonnées passent de 223 104 à 75 068, centres compris, et les lectures du marquage de 223 104 à 38 940.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

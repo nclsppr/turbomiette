@@ -52,10 +52,26 @@ export function markPadFocus(next) {
   next.addEventListener('blur',()=>next.classList.remove('pad-focus'),{once:true});
 }
 
-function focusWithPad(next) {
+// The champion above the standings and the save notice below them
+// share the list's pad stop. Use the same bounds in both directions.
+function standingsEdge(list,step) {
+  if (!list.matches('.cup-standings')) return list;
+  if (step<0) {
+    const note=list.previousElementSibling;
+    return note?.matches('#cup-heading + p') ? note.previousElementSibling : list;
+  }
+  let edge=list;
+  while (edge.nextElementSibling?.matches('p')) edge=edge.nextElementSibling;
+  return edge;
+}
+
+function focusWithPad(next,step) {
   next.focus({preventScroll:true});
   const label = next.closest('.race-settings label');
   (label ?? next).scrollIntoView({block:'nearest'});
+  // Enter from the podium at the heading, from the replay at the save notice.
+  const edge = standingsEdge(next,-step);
+  if (edge!==next) edge.scrollIntoView({block:step<0 ? 'end' : 'nearest'});
   // Keep the entire setting in view when it fits. On a short screen the
   // enlarged label can fill the scroll port before its slider even starts.
   const body = label?.closest('#panel-body,.gp-drawer');
@@ -110,12 +126,7 @@ export function createPadMenu(onArrow) {
     // the document, while dialogs have their own scrolling areas.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
       const body = root.dataset.kind==='help' ? root : element.closest('#panel-body,.gp-drawer');
-      // The save status below the standings has no pad stop of its own.
-      let edge = element;
-      if (step>0 && element.matches('.cup-standings')) {
-        while (edge.nextElementSibling?.matches('p')) edge=edge.nextElementSibling;
-      }
-      const section = edge.getBoundingClientRect();
+      const section = standingsEdge(element,step).getBoundingClientRect();
       const start = body ? body.getBoundingClientRect().top + body.clientTop : 0;
       const height = body?.clientHeight ?? window.innerHeight;
       // Leave room for the focus outline outside the text.
@@ -146,6 +157,6 @@ export function createPadMenu(onArrow) {
       markPadFocus(document.activeElement);
       return;
     }
-    focusWithPad(controls[current===-1 ? 0 : (current+step+controls.length)%controls.length]);
+    focusWithPad(controls[current===-1 ? 0 : (current+step+controls.length)%controls.length],step);
   };
 }

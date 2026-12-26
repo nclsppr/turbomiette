@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { garagePad } from './garage-pad.mjs';
 
 const [site, directory] = process.argv.slice(2);
 if (!site || !directory) throw new Error('Usage: qualify-outdoor-cup.mjs URL OUTPUT');
@@ -38,10 +39,17 @@ try {
   await cup.click();
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
+  const pad = await garagePad(page);
   const totals = new Map();
   for (const [index, track] of tracks.entries()) {
     await page.waitForFunction(() => /^Tour 1/.test(document.querySelector('#hud-lap').textContent)
       && !document.querySelector('#signal').textContent, null, {timeout: 90000});
+    if (index===tracks.length-1) {
+      // Assign the pad before reaching the podium.
+      await pad(9);
+      await page.locator('#panel[open][data-kind=pause]').waitFor();
+      await pad(9);
+    }
     await page.getByRole('button', {name:'Changer de caméra'}).click();
     await page.waitForFunction(() => document.getElementById('race').dataset.camera === 'cockpit');
     await page.screenshot({path:join(directory, track + '-cockpit.png')});
@@ -111,6 +119,35 @@ try {
     if (index < tracks.length - 1) await page.getByRole('button', {name:'Manche suivante'}).click();
   }
   assert.match(await page.locator('#panel-body').textContent(), /remporte la Coupe en promenade/);
+  // At large text sizes the winner can sit entirely between two pad
+  // stops. Read the complete sentence from either side of the scores.
+  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+  const board=page.locator('.cup-standings');
+  for(const [width,height] of [[1024,768],[759,541]]) {
+    await page.setViewportSize({width,height});
+    const canRead=()=>board.evaluate(list=>{
+      const area=list.parentElement.getBoundingClientRect();
+      const name=list.previousElementSibling, title=name.previousElementSibling;
+      return list.matches(':focus') && title.getBoundingClientRect().top>=area.top-1 &&
+        name.getBoundingClientRect().bottom<=area.bottom+1 &&
+        getComputedStyle(name).fontSize===getComputedStyle(title).fontSize &&
+        getComputedStyle(list.nextElementSibling).fontSize===getComputedStyle(title).fontSize;
+    });
+    await page.locator('.race-podium').focus();
+    await page.locator('.race-podium').evaluate(el=>el.scrollIntoView({block:'end'}));
+    await pad(13);
+    assert.ok(await canRead(),'champion on entering the standings at '+width);
+    await page.locator('#panel-body .gp-replay summary').focus();
+    await pad(12);
+    assert.ok(await board.evaluate(list=>list.matches(':focus')));
+    if (width===759) assert.ok(await board.evaluate(list=>
+      list.previousElementSibling.previousElementSibling.getBoundingClientRect().top <
+        list.parentElement.getBoundingClientRect().top-1),'the short screen requires scrolling');
+    for(let i=0;i<8 && !await canRead();i++)await pad(12);
+    assert.ok(await canRead(),'champion on the way back at '+width);
+    await pad(12);
+    assert.ok(await page.locator('.race-podium:focus').count());
+  }
   assert.deepEqual(errors,[]);
   for (const track of tracks) {
     for (const suffix of ['', '-final']) assert.ok(audio.has('/audio/' + track + suffix + '.m4a'), 'Missing soundtrack ' + track + suffix);

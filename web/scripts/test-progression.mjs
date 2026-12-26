@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import {progressBook, titleOf, decodeGrid, cupNames} from '../src/progress-book.js';
 import {parseChallenge} from '../src/time-challenge.js';
 import {createEngine} from '../src/engine.js';
-import {cupRound} from '../src/cup-route.js';
+import {championshipTarget,championshipWins,cupRound} from '../src/cup-route.js';
+
+assert.deepEqual([0,1,2,3].map(n=>championshipWins(n,'fr')),[
+  '0 manche gagnée sur 3','1 manche gagnée sur 3','2 manches gagnées sur 3','3 manches gagnées sur 3'
+]);
+assert.deepEqual([0,1,2,3].map(n=>championshipWins(n,'en')),[
+  '0 rounds won out of 3','1 round won out of 3','2 rounds won out of 3','3 rounds won out of 3'
+]);
 
 const bytes=await readFile(new URL('../public/runtime/race.wasm',import.meta.url));
 const engine=await createEngine(bytes), resumed=await createEngine(bytes);
@@ -31,8 +38,19 @@ for (const mode of Object.keys(cupNames)) {
   assert.equal(s.racerIDs[1],'rita-p2');
   while (true) {
     const round=cupRound(engine.catalog,s);
-    if (mode==='championship') assert.equal(round,undefined);
-    else {
+    if (mode==='championship') {
+      const lead=s.standings[0].points;
+      if (s.phase==='finished') {
+        assert.equal(lead,championshipTarget);
+        assert.equal(round.champion.id,s.standings[0].id);
+        assert.equal(round.champion.id,s.winnerID);
+        assert.ok(s.round>championshipTarget,'the trophy requires three wins, even after round three');
+      } else {
+        assert.ok(lead<championshipTarget);
+        assert.equal(round,undefined);
+      }
+      for (const {id,points} of s.standings) assert.equal(s.scores[id],points);
+    } else {
       assert.equal(round.label,'Manche '+s.round+'/3');
       assert.deepEqual([round.number,round.total],[s.round,engine.catalog.cups[mode].length]);
       assert.equal(round.champion?.id,s.winnerID);

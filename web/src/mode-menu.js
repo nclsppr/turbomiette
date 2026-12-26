@@ -77,11 +77,12 @@ export function cupTitle(mode,round,winner,catalog,duel) {
   const card = document.createElement('span');
   card.className = 'cup-title';
   card.dataset.mode = mode;
-  const name = text('strong',cups[mode][0]);
+  const championship = mode==='championship';
+  const name = text('strong',championship ? tr('Championnat')+' · '+tr('Victoire !') : cups[mode][0]);
   card.append(emblem(mode),name);
   if (round.champion) {
     card.classList.add('cup-victory');
-    name.append(text('span',winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
+    name.append(text('span',championship ? winner : winner+' '+tr('remporte la coupe !').replace(' !','\u00a0!')));
     card.append(racePhoto(catalog,round.champion,duel));
   } else {
     const label=text('small',round.label);

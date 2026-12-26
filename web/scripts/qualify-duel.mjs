@@ -532,9 +532,13 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   // Identify the car by driver, independently of finish order or points.
   const standings=page.locator('ol[aria-labelledby="cup-heading"]');
-  assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1 pt','0 pt','0 pt','0 pt']);
+  assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1/3','0/3','0/3','0/3']);
+  assert.equal(await standings.locator('.cup-score').first().getAttribute('aria-label'),'1 round won out of 3');
+  assert.match(await podium.locator('li').last().getAttribute('aria-label'),/0 rounds won out of 3/);
+  assert.deepEqual(await podium.locator('.round-wins').evaluateAll(rows=>
+    rows.map(row=>row.querySelectorAll('.won').length)),[1,0,0,0]);
   assert.deepEqual(await standings.locator('.cup-meter').evaluateAll(bars=>
-    bars.map(bar=>bar.style.getPropertyValue('--fill'))),['100%','0%','0%','0%']);
+    bars.map(bar=>bar.style.getPropertyValue('--fill'))),[100/3+'%','0%','0%','0%']);
   for (const list of [podium,standings]) {
     const seats=list.locator('.podium-seat');
     assert.equal(await seats.count(),2);
@@ -586,6 +590,13 @@ try {
           button.offsetHeight>=44 && button.getBoundingClientRect().bottom<=innerHeight)];
     });
     assert.deepEqual(shown,[5,true,true],'compact duel podium at '+width+' × '+height);
+    assert.ok(await podium.evaluate(list=>[...list.children].every(row=>{
+      const time=row.querySelector('.podium-time').getBoundingClientRect();
+      const wins=row.querySelector('.round-wins');
+      return wins.children.length===3 && wins.offsetWidth>0 &&
+        wins.getBoundingClientRect().left>=time.right &&
+        wins.getBoundingClientRect().right<=row.getBoundingClientRect().right;
+    })),'three win slots beside every clock at '+width);
     assert.ok(await portrait.evaluate(el=>{
       const face=el.querySelector('img').getBoundingClientRect();
       const car=el.querySelector('canvas').getBoundingClientRect();
@@ -643,6 +654,14 @@ try {
     await menu(0,12);
     assert.ok(await podium.evaluate(el=>document.activeElement!==el),'the pad can leave the podium at the top');
   }
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.gp-replay summary').focus();
+  await menu(0,12);
+  assert.ok(await standings.evaluate(list=>{
+    const area=list.parentElement.getBoundingClientRect();
+    const notice=list.nextElementSibling.getBoundingClientRect();
+    return list.matches(':focus') && Math.abs(notice.bottom-area.bottom)<=1;
+  }),'the save notice is reachable on the way up from the replay');
   await page.setViewportSize({width:560,height:320});
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));
