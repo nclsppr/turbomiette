@@ -45,7 +45,7 @@
   border:2px solid var(--ink); box-shadow:0 2px 0 #09144355;
 }
 #panel #panel-actions button:has(.next-course) { padding:4px 12px 4px 5px; }
-.next-course .cup-stop-photo { --rim:#cfffff; width:22%; height:48px; flex:none; }
+.next-course .cup-stop-photo { width:22%; height:48px; flex:none; }
 .next-course img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; }
 .next-course small,.next-course strong { display:block; }
 .next-course small { color:#173880; font-size:max(16px,1rem); }
@@ -90,6 +90,14 @@
   .cup-title strong { flex:1; }
   .cup-title small { width:100%; text-align:left; }
   .cup-victory > :is(img,.crew-badge) { display:none; }
+}
+/* With the winner beside the times, put both actions on one line
+   while the trophy and next circuit still have room at this text size. */
+@media (min-width:760px) and (541px <= height <= 720px) {
+  #panel:has(.cup-title) { padding:14px; max-height:95svh; }
+  @container cup (width >= 31em) {
+    #panel #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+  }
 }
 @media (max-height:540px) {
   #panel:has(.cup-title) { padding:8px; }
@@ -315,13 +323,20 @@
 }
 .cup-stop-photo > svg {
   position:absolute; right:3%; bottom:3%; width:48%; height:auto; max-height:55%;
-  background:linear-gradient(160deg,#075bae,#07164c); border:2px solid var(--rim);
+  background:linear-gradient(160deg,#075bae,#07164c); border:2px solid var(--rim,#ffe352);
   border-radius:26% / 40%; box-shadow:0 1px 0 1px var(--ink);
   fill:none; stroke:white; stroke-width:19; stroke-linejoin:round; pointer-events:none;
 }
+/* Match the ticket to the trophy on the itinerary and the podium. */
+:is(.cup-itinerary,.next-course) .cup-stop-photo > svg {
+  background:linear-gradient(160deg,var(--shade,#c94a20),var(--ink) 90%);
+}
 .cup-stop-photo img[src^="data:"] + svg { display:none; }
 @media (forced-colors:active) {
-  .cup-stop-photo > svg { background:Canvas; stroke:CanvasText; border-color:CanvasText; }
+  .cup-stop-photo > svg, :is(.cup-itinerary,.next-course) .cup-stop-photo > svg {
+    background:Canvas; stroke:CanvasText; border-color:CanvasText;
+  }
+  .cup-stop-photo > svg path { marker-start:none; }
 }
 .cup-itinerary > span::before {
   content:attr(data-order); position:absolute; z-index:1; top:-3px; left:-3px;
@@ -463,7 +478,11 @@
 }
 @container mode-picker (width < 11rem) {
   #panel:has(.event-list):not([data-kind=modes]) #panel-actions .primary { max-width:max(96px,4.1rem); }
-  .circuit-heading { font-size:.8125rem; }
+}
+/* The translated return label takes a single, wider line before the
+   longest circuit picker title can fit next to it. */
+@container mode-picker (width < 13rem) {
+  .circuit-heading { font-size:max(23px,.8125rem); }
   #panel:has(.circuit-heading):not([data-kind=modes]) #panel-actions .primary {
     max-width:3.5rem; font-size:.75rem; padding-inline:6px;
   }

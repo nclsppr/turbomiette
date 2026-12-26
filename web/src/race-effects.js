@@ -320,7 +320,8 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // On the plank and the root the longest chip reaches .0313 from
   // its centre, above the .026 launch clearance. After the first 8%
   // the arc and shrinking tips clear both grades without sampling.
-  if(g.woodLaunch && t<.08)clearParticleTips(a,j,g.woodLaunch);
+  if(g.woodLaunch && t<.08 && (g.woodLaunch!==parquetTop || position.y-length<.0055))
+    clearParticleTips(a,j,g.woodLaunch);
   if(g.tipFloor)clearParticleTips(a,j,g.tipFloor);
 }
 
@@ -352,6 +353,15 @@ function bedFibreFloor(x,north) {
   const tucked=(x>8.56 && Math.abs(north-15.2)<.30) ||
     (north<13.44 && Math.abs(x-3.2)<.30);
   return tucked || north>24.7 ? 4.001 : 4.024;
+}
+
+// BedroomArt: the long joints repeat every 1.12 units. The short
+// joints are staggered on three boards. Leave bare parquet at -.010.
+function parquetTop(x,north) {
+  const u=(x-.40)/1.12, board=Math.floor(u);
+  if(Math.abs(x-(.40+1.12*Math.round(u)))<=.0071)return .0045;
+  const offset=north-1.1-(board%3)*2;
+  return board>=0 && board<24 && Math.abs(offset-8*Math.round(offset/8))<=.0071 ? .0045 : -.010;
 }
 
 const launchHeight=.026;
@@ -661,7 +671,8 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
           if(surface.flutter) { g.rightX=s; g.rightZ=c; }
-          g.woodLaunch=surface===surfaces.wood && (deck===plankHeight || deck===rootHeight) ? deck : null;
+          g.woodLaunch=surface!==surfaces.wood ? null : deck===bedroomRampHeight ? parquetTop :
+            deck===plankHeight || deck===rootHeight ? deck : null;
           // The flight baseline misses tips that clip a bare ramp edge.
           // A wood chip travels less than .14, plus .032 for its spin.
           g.tipFloor=deck===bedroomRampHeight && (inkAt?.(g.x,-g.z,0)>0 ||

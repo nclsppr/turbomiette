@@ -1,4 +1,3 @@
-import { chooseMode } from './choose-mode.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,7 +30,12 @@ try {
   await page.getByRole('button', {name:'Prendre le départ'}).waitFor();
   await page.locator('#sound').check();
   await page.click('#drivers [data-id=lola]');
-  await chooseMode(page,'promenadeCup');
+  await page.locator('#mode').click();
+  await page.locator('[data-mode=cups]').click();
+  const cup=page.locator('[data-mode=promenadeCup]');
+  const routes=await cup.locator('.cup-itinerary svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')));
+  assert.equal(new Set(routes).size,3);
+  await cup.click();
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
   for (const [index, track] of tracks.entries()) {
@@ -47,10 +51,23 @@ try {
     assert.equal(await page.locator('#hud-lap').textContent(), 'Tour 3/3');
     const order = await page.locator('.race-podium li').allTextContents();
     assert.equal(order.length,4);
+    for (const [width,height] of [[760,541],[1280,720],[960,620]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await page.locator('#panel-body').evaluate(body=>{
+        const box=body.getBoundingClientRect();
+        return [...body.querySelectorAll('.race-podium li')].every(row=>{
+          const r=row.getBoundingClientRect();
+          return r.top>=box.top-1 && r.bottom<=box.bottom+1 && r.width>0 && row.scrollWidth<=row.clientWidth+1;
+        }) && [...document.querySelectorAll('#panel-actions button')].every(button=>
+          button.offsetHeight>=44 && button.scrollWidth<=button.clientWidth+1 &&
+          button.getBoundingClientRect().bottom<=innerHeight);
+      }),track+' four finishers and actions at '+width+' × '+height);
+    }
     assert.equal(await page.locator('.race-podium li').first().getAttribute('data-medal'),track + '-gold');
     assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-promenadeCup');
     if (index < tracks.length-1) {
       assert.equal(await page.locator('.next-course strong').textContent(),names[index+1]);
+      assert.equal(await page.locator('.next-course svg path').getAttribute('d'),routes[index+1]);
       assert.ok((await page.locator('.next-course img').getAttribute('src')).includes('/'+tracks[index+1]+'.webp'));
     } else {
       assert.equal(await page.locator('.next-course').count(),0);

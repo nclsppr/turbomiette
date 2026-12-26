@@ -1,4 +1,3 @@
-import { chooseMode } from './choose-mode.mjs';
 import { qualifyStartup } from './qualify-startup.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -117,7 +116,12 @@ try {
   await page.route('**/art/vehicles/lola.webp*',route=>route.fulfill({status:404}));
   await page.goto(url.href);
   await page.locator('#sound').uncheck();
-  await chooseMode(page,'houseCup');
+  await page.locator('#mode').click();
+  await page.locator('[data-mode=cups]').click();
+  const house=page.locator('[data-mode=houseCup]');
+  const nextPlan=await house.locator('[data-order="2"] svg path').getAttribute('d');
+  assert.ok(nextPlan);
+  await house.click();
   const lola = await hold('**/models/cars/lola.glb*');
   const first = await hold('**/models/tracks/breakfast.glb*');
   await click('Prendre le départ');
@@ -268,7 +272,9 @@ try {
   assert.equal(await page.locator('.cup-title small').textContent(),'Manche 1/3');
   assert.deepEqual(await page.locator('.cup-stages i').evaluateAll(marks=>
     marks.map(mark=>mark.classList.contains('done'))),[true,false,false]);
-  assert.equal(await advance.locator('svg').count(),0);
+  const stamp=advance.locator('.next-course svg');
+  assert.ok(await stamp.isVisible());
+  assert.equal(await stamp.locator('path').getAttribute('d'),nextPlan);
   assert.equal(await advance.locator('strong').textContent(),'Dodo Rodéo');
   assert.match(await advance.locator('img').getAttribute('src'),/unicorn-bedroom\.webp/);
   assert.ok(await page.evaluate(() => window.earlyFinish), 'No official result before the AI grace period ended');

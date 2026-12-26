@@ -197,6 +197,9 @@ for (const course of [...engine.catalog.tracks,...engine.catalog.season.stages])
   assert.deepEqual(printed(bare),[]);
   assert.ok(svg.includes('<g id="gates">'));
   assert.equal(svg.slice(svg.indexOf('<g id="gates">')),bare.slice(bare.indexOf('<g id="gates">')));
+  // The small stamp puts its chequered marker on the first point.
+  const {points,pins}=projectRoute(course);
+  assert.deepEqual(points[0],pins[3],course.id+' lap line follows the finish gate');
   const outline=routeOutline(course);
   assert.equal(outline,routeOutline({...course,mapSurfaces:undefined}));
   assert.equal(outline,svg.match(/id="lap" d="([^"]+)"/)[1]);
