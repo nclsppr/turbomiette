@@ -2978,6 +2978,22 @@ Après plusieurs visites de sous-menus dans le même dialogue, Chromium et WebKi
 
 En paysage court, la grille du **Grand Prix** garde aussi sa disposition compacte au passage du seuil de 39 rem. Les [essais de navigation](../web/scripts/qualify-mode-menu.mjs) vérifient la visibilité de la dernière rangée et de ses étoiles, le retour à la manette sans modifier un duel et la lecture en français et en anglais jusqu’à 200 %.
 
+## Garder les copeaux au-dessus du bois au départ
+
+Sur la planche de **Pelle Position** et la racine de **Miettes en sous-bois**, une pointe de copeau pouvait traverser la pente dès la première rotation, alors que son centre suivait bien le relief. Les [effets de roue](../web/src/race-effects.js) vérifient les six pointes pendant les 8 % initiaux du vol sur ces deux supports. Seule la hauteur visuelle du copeau change en cas de contact. La réserve de particules et le nombre de passes restent identiques.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) mesurent la distance minimale au maillage des deux supports à 120, 240 et 360 Hz simulés, dans les deux niveaux de détail. Ils vérifient que les copeaux frôlent le bois sans passer au travers.
+
+## Choisir le lieu du championnat ou des tours libres sur le Web
+
+Dans le [menu des modes](../web/src/mode-menu.js), **Championnat** et **Tours libres** ouvrent chacun les six circuits. Les cartes associent l’affiche, le plan du tracé, le nombre de tours et un pictogramme du lieu accompagné de son nom. Si une affiche manque, le plan prend sa place. **Duel express** garde son accès direct à la cuisine.
+
+La validation prépare le circuit dans le garage. La course attend le bouton de départ. Échap ou B ramène au mode consulté et conserve le choix précédent, y compris les deux pilotes en duel. Tant que le catalogue charge, le garage accepte encore un choix de mode seul.
+
+Avec un texte agrandi à 200 %, remonter depuis la carte suivante permet de lire d’abord le bas d’une grande carte, puis de revenir au titre. Cela rend de nouveau accessibles au clavier et à la manette les records du contre-la-montre que le haut de la carte pouvait repousser hors du cadre.
+
+Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) couvrent les deux langues, la police de secours, les pictogrammes, les plans, la sélection et le retour. Les [essais de partage](../web/scripts/qualify-sharing.mjs) vérifient aussi la remontée vers le record sur un écran de 320 × 320.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

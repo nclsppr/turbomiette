@@ -317,6 +317,10 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // Test only low tips. A fibre just outside the embroidery should
   // keep its usual launch height, even if it later crosses the seam.
   if(g.rug && position.y-length<.056)clearParticleTips(a,j,rugTop);
+  // On the plank and the root the longest chip reaches .0313 from
+  // its centre, above the .026 launch clearance. After the first 8%
+  // the arc and shrinking tips clear both grades without sampling.
+  if(g.woodLaunch && t<.08)clearParticleTips(a,j,g.woodLaunch);
   if(g.tipFloor)clearParticleTips(a,j,g.tipFloor);
 }
 
@@ -657,6 +661,7 @@ function wheelDust(scene,state,light,cars,inkAt) {
           g.spin=spin;
           // Freeze the car's lateral axis at launch, even across a turn.
           if(surface.flutter) { g.rightX=s; g.rightZ=c; }
+          g.woodLaunch=surface===surfaces.wood && (deck===plankHeight || deck===rootHeight) ? deck : null;
           // The flight baseline misses tips that clip a bare ramp edge.
           // A wood chip travels less than .14, plus .032 for its spin.
           g.tipFloor=deck===bedroomRampHeight && (inkAt?.(g.x,-g.z,0)>0 ||

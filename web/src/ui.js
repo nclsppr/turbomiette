@@ -1,5 +1,5 @@
 import {supportsDuel} from './engine.js';
-import {modeMenu, cupTitle, nextCourse} from './mode-menu.js';
+import {modeMenu, cupTitle, nextCourse, trackLabels} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
@@ -29,7 +29,6 @@ import {decodeGrid} from './progress-book.js';
 import {createPadMenu, markPadFocus, toolbarTarget} from './pad-menu.js';
 const byId = id => document.getElementById(id);
 const garage = byId('garage'), race = byId('race'), panel = byId('panel');
-const trackLabels = { breakfast: 'Cuisine', 'unicorn-bedroom': 'Chambre', 'garage-workshop': 'Garage', 'sandbox-square': 'Square', 'forest-picnic': 'Forêt', 'christmas-garden': 'Jardin de Noël' };
 const school=drivingSchool();
 const rules = {
   sprint:'Passez la porte 1, puis changez de côté. Le meilleur temps cumulé gagne.',

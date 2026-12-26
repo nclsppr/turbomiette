@@ -67,7 +67,9 @@ async function checkDelayedCatalog(page,site) {
     assert.ok(await page.locator('#ghost-option').isVisible());
     // Before the catalog arrives, solo modes still work directly.
     await page.locator('#mode').press('Enter');
-    assert.equal(await page.locator('[data-mode=timeTrial]').getAttribute('data-submenu'),null);
+    for (const mode of ['championship','freeLaps','timeTrial']) {
+      assert.equal(await page.locator('[data-mode="'+mode+'"]').getAttribute('data-submenu'),null);
+    }
     const grandPrix=page.locator('[data-mode=grandPrix]');
     assert.equal(await grandPrix.getAttribute('data-submenu'),null);
     await grandPrix.press('Enter');

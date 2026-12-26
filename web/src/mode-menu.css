@@ -134,7 +134,7 @@
   #mode strong { font-size:1rem; }
 }
 
-#panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special],[data-kind=grandPrix],[data-kind=timeTrial]) {
+#panel[open]:has(.event-list) {
   container:mode-picker / inline-size;
   display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr);
   width:min(830px,calc(100vw - 16px)); max-width:none; max-height:calc(100svh - 22px);
@@ -204,8 +204,8 @@
   &::before { position:static; flex:none; order:1; margin-left:auto; }
   &::after { order:2; margin-left:0; }
 }
-/* Each solo course keeps its own artwork or the offline plan. */
-.event-list :is([data-stage],[data-chapter],[data-trial]) {
+/* Each course keeps its own artwork or the offline plan. */
+.event-list :is([data-stage],[data-chapter],[data-trial],[data-circuit]) {
   --rim:#cfffff; padding-right:24px;
   & .cup-stop-photo { order:-1; width:clamp(94px,30%,200px); flex:none; }
   & img:first-child {
@@ -219,15 +219,33 @@
   & .event-award::before { content:'✓ '; }
 }
 @container mode-picker (width < 17rem) {
-  .event-list :is([data-stage],[data-chapter],[data-trial]) {
+  .event-list :is([data-stage],[data-chapter],[data-trial],[data-circuit]) {
     flex-wrap:wrap;
     & .cup-stop-photo { width:100%; }
     & img:first-child { aspect-ratio:3; }
   }
 }
-#panel[data-kind=timeTrial] #panel-title small {
+#panel[data-kind=timeTrial] #panel-title small, #panel-title .circuit-heading small {
   display:block; font:800 max(14px,.875rem)/1.15 Barlow,sans-serif;
   text-transform:none; color:white; letter-spacing:normal;
+}
+.circuit-heading {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:9px;
+}
+.circuit-heading svg {
+  grid-row:1/3; width:1.3em; height:1.3em;
+  stroke:var(--ink); stroke-width:3; stroke-linejoin:round; stroke-linecap:round;
+}
+.circuit-heading small { grid-column:2; }
+@container mode-picker (width < 27rem) {
+  .circuit-heading { display:block; }
+  .circuit-heading svg { display:none; }
+  .circuit-heading small { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+}
+.event-place { display:inline-flex; align-items:center; gap:.25em; }
+.event-place svg {
+  flex:none; width:1.4em; height:1.4em;
+  stroke:var(--ink); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
 }
 .trial-clock {
   display:inline-flex; align-items:center; gap:.25em; min-width:calc(8ch + 1.65em); min-height:1.4em;
@@ -235,7 +253,7 @@
 }
 .trial-clock .ghost-icon { width:1.35em; height:1.35em; }
 @container mode-picker (17rem <= width < 21rem) {
-  .event-list [data-trial] {
+  .event-list :is([data-trial],[data-circuit]) {
     gap:6px; padding:6px 18px 6px 6px;
     & .cup-stop-photo { width:25%; }
     & .cup-stop-photo img { aspect-ratio:1.35; }
@@ -246,7 +264,7 @@
 /* Show the rival on the edge of each photo, leaving the chapter
    number and its three stars together when the text grows. */
 @container mode-picker (width >= 39rem) {
-  :is([data-kind=grandPrix],[data-kind=timeTrial]) .event-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .event-list.circuit-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 .event-list [data-chapter] {
   & .cup-stop-photo { margin:0 5px 5px 0; }
@@ -259,12 +277,12 @@
   & .gp-stars { width:max(62px,4.3em); padding:2px 4px; border-radius:6px; background:var(--ink); }
 }
 @media (max-height:520px) and (min-width:540px) {
-  .event-list :is([data-chapter],[data-trial]) { padding-block:6px; }
+  .event-list.circuit-grid button { padding-block:6px; }
   /* Compact landscape keeps the six choices together. At larger
      type sizes the full-width cards take over again. */
   @container mode-picker (width >= 31rem) {
-    :is([data-kind=grandPrix],[data-kind=timeTrial]) .event-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .event-list :is([data-chapter],[data-trial]) {
+    .event-list.circuit-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .event-list.circuit-grid button {
       gap:6px; padding:3px 17px 4px 6px;
       & .cup-stop-photo { width:min(25%,clamp(66px,calc(33svh - 40px),100px)); }
       & .cup-stop-photo img:first-child { aspect-ratio:1.35; }
@@ -383,9 +401,17 @@
   .cup-itinerary img { aspect-ratio:1.65; }
 }
 
-#panel:is([data-kind=cups],[data-kind=special],[data-kind=grandPrix],[data-kind=timeTrial]) #panel-actions .primary::before {
+#panel:has(.event-list):not([data-kind=modes]) #panel-actions .primary::before {
   content:''; display:inline-block; width:7px; height:7px; margin:0 6px 2px 0;
   border:solid currentColor; border-width:0 0 3px 3px; transform:rotate(45deg);
+}
+/* Keep the selected title, check and arrow on the same line even
+   with the wider fallback typeface. Scale the artwork first. */
+[data-kind=modes] .event-list button {
+  gap:clamp(4px,calc(3cqw - 11px),10px);
+  padding-inline:clamp(4px,calc(4cqw - 16px),14px) clamp(10px,calc(3cqw - 5px),16px);
+  & > svg { max-width:clamp(24px,calc(10cqw - 28px),50px); height:auto; aspect-ratio:1; }
+  & strong { padding-right:0; }
 }
 /* At the first two-column widths leave room for the wider fallback
    typeface, including the English forest name under the second photo. */
@@ -399,7 +425,7 @@
 /* Keep every destination visible on a short phone at normal type size.
    Its rule stays available to screen readers and in the full-size menu. */
 @media (min-width:540px) and (max-height:414px), (max-height:530px) and (max-width:539px) {
-  #panel[open]:is([data-kind=modes],[data-kind=cups],[data-kind=special],[data-kind=grandPrix],[data-kind=timeTrial]) { padding:6px; row-gap:4px; }
+  #panel[open]:has(.event-list) { padding:6px; row-gap:4px; }
   .event-list { gap:9px; }
   .event-list button { min-height:52px; padding-block:5px; }
   .event-list strong { font-size:max(19px,1.125rem); }
@@ -411,7 +437,9 @@
    count, while keeping the seven choices within the short viewport. */
 @media (min-width:760px) and (min-height:360px) and (max-height:520px) {
   #panel[open][data-kind=modes] { padding:6px; row-gap:4px; }
-  [data-kind=modes] .event-list button { padding-block:clamp(2px,calc(10svh - 34px),9px); }
+  [data-kind=modes] .event-list button {
+    padding-block:clamp(2px,calc(10svh - 34px),9px); padding-inline:8px 12px; gap:7px;
+  }
   [data-kind=modes] .event-list button > span:first-of-type {
     display:flex; flex-wrap:wrap; align-items:baseline; column-gap:6px;
     & > span { position:static; width:auto; height:auto; overflow:visible; clip-path:none; order:1; flex-basis:100%; }
@@ -434,7 +462,11 @@
   [data-kind=modes] .event-list { grid-template-columns:minmax(0,1fr); }
 }
 @container mode-picker (width < 11rem) {
-  #panel:is([data-kind=cups],[data-kind=special],[data-kind=grandPrix],[data-kind=timeTrial]) #panel-actions .primary { max-width:max(96px,4.1rem); }
+  #panel:has(.event-list):not([data-kind=modes]) #panel-actions .primary { max-width:max(96px,4.1rem); }
+  .circuit-heading { font-size:.8125rem; }
+  #panel:has(.circuit-heading):not([data-kind=modes]) #panel-actions .primary {
+    max-width:3.5rem; font-size:.75rem; padding-inline:6px;
+  }
 }
 @container mode-picker (width < 10rem) {
   .event-list button > svg { width:25px; height:25px; }

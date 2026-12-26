@@ -87,7 +87,7 @@ async function checkTrialRecords() {
   });
   const panel=garage.locator('#panel[open][data-kind=timeTrial]');
   const breakfast=panel.locator('[data-trial=breakfast]');
-  async function inspect(expected) {
+  async function inspect(expected,readBack=false) {
     await garage.locator('#mode').click();
     await garage.locator('#panel[open] [data-mode=timeTrial]').click();
     await panel.locator('.event-list:not([aria-busy=true])').waitFor();
@@ -98,6 +98,28 @@ async function checkTrialRecords() {
       const {time,spoken}=lapTime(run.trial.splitsMs.at(-1),'fr');
       assert.equal(await record.innerText(),time);
       assert.ok((await record.getAttribute('aria-label'))?.includes(spoken));
+      if (readBack) {
+        // On a short screen the clock sits below the fold. Returning
+        // from Dodo Rodéo must reveal it before moving up to the poster.
+        await garage.setViewportSize({width:320,height:320});
+        const zoom=await garage.addStyleTag({content:'html {font-size:200%}'});
+        await panel.locator('[data-trial] img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+        await garage.keyboard.press('Home');
+        const settled=()=>garage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        await settled();
+        const focused=()=>garage.evaluate(()=>document.activeElement.dataset.trial);
+        for(let i=0;i<5 && await focused()==='breakfast';i++) await garage.keyboard.press('ArrowDown');
+        assert.equal(await focused(),'unicorn-bedroom');
+        await garage.keyboard.press('ArrowUp');
+        await settled();
+        assert.equal(await focused(),'breakfast');
+        assert.ok(await record.evaluate(el=>{
+          const clock=el.getBoundingClientRect(), body=el.closest('#panel-body').getBoundingClientRect();
+          return clock.top>=body.top && clock.bottom<=body.bottom;
+        }),'show the full personal best on the way back up');
+        await zoom.evaluate(el=>el.remove());
+        await garage.setViewportSize(options.viewport);
+      }
     }
     await panel.locator('[data-trial=christmas-garden]').click();
     await panel.waitFor({state:'hidden'});
@@ -105,7 +127,7 @@ async function checkTrialRecords() {
     assert.equal(await garage.locator('#tracks [aria-pressed=true]').getAttribute('data-course'),'christmas-garden');
     assert.ok(await garage.locator('#go:enabled').isVisible());
   }
-  await inspect(1);
+  await inspect(1,true);
   const busy=await garage.evaluate(()=>window.recordReads);
   assert.ok(busy.length && busy.every(value=>value==='true'));
   await garage.locator('#drivers [data-id=rita]').click();
