@@ -501,7 +501,12 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       // A lone card wraps to itself. Keep its current reading position.
       if (next===active && (key==='ArrowLeft' || key==='ArrowRight')) return true;
       next.focus({preventScroll:true});
-      revealChoice(next);
+      // When reading back up a tall poster, enter at the record, then
+      // scroll to the title. Cup itineraries always open at their heading.
+      if (key==='ArrowUp' && next.hasAttribute('data-trial') && tallChoice(next)) {
+        next.scrollIntoView({block:'end'});
+        rememberChoice(next);
+      } else revealChoice(next);
       return true;
     }
   };
