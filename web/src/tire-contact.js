@@ -166,18 +166,33 @@ export function sparkLaunchFloor(track,racer,flight) {
 }
 
 const tip=new Vector3();
+function longestAxisSq(a,j) {
+  return Math.max(tip.fromArray(a,j).lengthSq(),tip.fromArray(a,j+3).lengthSq(),
+    tip.fromArray(a,j+6).lengthSq());
+}
+
 // The six vertices are the ends of the three packed axes. Test the
 // finite surface under each one, including tips that leave the side edge.
 export function clearParticleTips(a,j,floor,frame,inkAt) {
   // On a level launch the Y row is translation only. Reject the entire
   // octahedron before transforming six tips high above the table or rug.
-  const ceiling=floor===crossingTop ? .111 : floor===rugTop ? .056 : 0;
+  const ceiling=floor===crossingTop ? .111 : floor===rugTop ? .056 :
+    floor===toastTop ? (inkAt ? inkAt.toastCeiling : bareToastCeiling) : 0;
   if(ceiling) {
     const m=frame?.elements;
     if(!m || (m[1]===0 && m[5]===1 && m[9]===0)) {
       const bottom=a[j+10]-Math.max(Math.abs(a[j+1]),Math.abs(a[j+4]),Math.abs(a[j+7]));
       if(bottom+(m ? m[13] : 0)>=ceiling)return;
     }
+  }
+  if(floor===toastTop) {
+    // The arrow overhangs the crust but only supports tips above bread.
+    // Expand the rotated footprint by the longest axis, with a small
+    // rounding margin. Even off the toast a low tip can hit the table.
+    const radius=Math.sqrt(longestAxisSq(a,j))+.000001;
+    tip.fromArray(a,j+9);
+    if(frame)tip.applyMatrix4(frame);
+    if(tip.y-radius>.001 && !onToast(tip.x,-tip.z,radius))return;
   }
   const ramp=floor===bedroomRampHeight;
   if(frame && (ramp || floor===plankHeight || floor===rootHeight || floor===bridgeHeight)) {
@@ -194,11 +209,7 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     // most r * hypot(1, grade), even on a bank. The steepest grades
     // are 1/2.6 in the bedroom and .28/1.76 on the other tracks.
     const gap=tip.y-deck-(ramp ? .052 : .038)-.001;
-    if(gap>0) {
-      const radiusSq=Math.max(tip.fromArray(a,j).lengthSq(),tip.fromArray(a,j+3).lengthSq(),
-        tip.fromArray(a,j+6).lengthSq());
-      if(gap*gap>(ramp ? 1.148 : 1.026)*radiusSq)return;
-    }
+    if(gap>0 && gap*gap>(ramp ? 1.148 : 1.026)*longestAxisSq(a,j))return;
   }
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
@@ -275,6 +286,7 @@ export function bridgeHeight(x,north) {
 // KitchenLayout.toastContactHeight. The pat is a local detail only.
 export const toastHeight=.01375*8;
 const butterHeight=.025*.96;
+const bareToastCeiling=toastHeight+butterHeight+.002;
 const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
 export function onToast(x,north,pad=0) {
   const dx=x-17.2, dz=2.48-north;
@@ -341,6 +353,7 @@ export function contactInk(track,room,artwork) {
   // Allow an extra half cell for interpolation on indoor floors.
   const pad=indoor ? .50 : .38;
   const bounds=new Box3(), vertex=new Vector3(), matrix=new Matrix4();
+  let tallest=0;
   function cover({min,max}) {
     // Expand by the shadow radius, including a little room for filtering.
     const x0=Math.max(0,Math.floor(4*(min.x-pad)));
@@ -353,6 +366,7 @@ export function contactInk(track,room,artwork) {
     let height=Math.ceil(max.y*1000)+2;
     if (garage && max.y>.022) height=38;
     if (bedroom && max.y>.05) height=33;
+    tallest=Math.max(tallest,height);
     for (let y=y0;y<=y1;y++) {
       for (let i=y*128+x0;i<=y*128+x1;i++) heights[i]=Math.max(heights[i],height);
     }
@@ -399,7 +413,7 @@ export function contactInk(track,room,artwork) {
       const h=heights[i];
       return h>110 && floor<.10 ? 0 : h;
     }
-    return (x,north,floor)=>{
+    const inkAt=(x,north,floor)=>{
       const u=x*4-.5, v=north*4-.5;
       if (u<0 || u>=127 || v<0 || v>=rows-1) return 0;
       const col=Math.floor(u), row=Math.floor(v), i=row*128+col;
@@ -407,6 +421,11 @@ export function contactInk(track,room,artwork) {
       return .001*((1-b)*((1-a)*sample(i,floor)+a*sample(i+1,floor))+
         b*((1-a)*sample(i+128,floor)+a*sample(i+129,floor)));
     };
+    // Interpolation cannot exceed the highest sample. Leave .001 for
+    // contact clearance and another .001 for rounding. Custom samplers
+    // without this bound still get the full test above the crust.
+    if(room==='breakfast')inkAt.toastCeiling=Math.max(bareToastCeiling,(tallest+2)*.001);
+    return inkAt;
   }
   track.traverseVisible(indexMesh);
   if (artwork) {

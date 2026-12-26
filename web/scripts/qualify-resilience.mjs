@@ -411,6 +411,8 @@ try {
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
   await page.setViewportSize(viewport);
   console.log('Solo podium, overall standings and gamepad scrolling at 200% passed');
+  const card=page.locator('.gp-replay .gp-solo');
+  assert.equal(await card.count(),0,'no extra portrait until opening the replay');
   await summary.click();
   const seek = page.getByRole('slider',{name:'Position dans l’extrait'});
   await seek.waitFor();
@@ -421,12 +423,40 @@ try {
     return range?.hasAttribute('aria-valuetext') && range.valueAsNumber===Number(range.max);
   });
   assert.ok(await seek.evaluate(el=>el===document.activeElement));
+  assert.equal(await card.locator('.gp-driver').textContent(),'Lola Pop');
+  assert.equal(await card.locator('strong').textContent(),official);
+  assert.ok(await card.locator('.crew-badge canvas').isVisible());
+  assert.match(await card.getAttribute('aria-label'),/Lola Pop, arrivé en/);
+  const portraitNode=await card.elementHandle();
+  for (const [width,height,size] of [
+    [560,320,100],[760,541,100],[560,320,200],[320,568,200],[390,360,200],[320,320,200]
+  ]) {
+    await page.keyboard.press('Escape');
+    await seek.waitFor({state:'hidden'});
+    await page.setViewportSize({width,height});
+    await page.evaluate(size=>{document.documentElement.style.fontSize=size+'%';},size);
+    await summary.press('Enter');
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('.gp-replay input'));
+    assert.ok(await seek.evaluate(input=>{
+      const body=input.closest('#panel-body'), area=body.getBoundingClientRect();
+      const map=body.querySelector('.gp-replay canvas[role=img]');
+      const rail=input.closest('.gp-transport');
+      return body.scrollWidth<=body.clientWidth+1 && [map,rail].every(el=>{
+        const r=el.getBoundingClientRect();
+        return r.height>0 && r.top>=area.top-1 && r.bottom<=area.bottom+1;
+      });
+    }),'map, slider and clock at '+width+' × '+height+' and '+size+'%');
+  }
+  assert.ok(await portraitNode.evaluate(el=>el.isConnected),'reuse the painted car');
+  await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+  await page.setViewportSize(viewport);
   const playback=page.locator('.gp-transport button');
   assert.ok(await playback.isHidden());
   await seek.press('Home');
   await seek.press('ArrowRight');
   await pollInput();
   assert.equal(await seek.inputValue(),'1');
+  assert.equal(await card.locator('strong').textContent(),official,'scrubbing keeps the finish time');
   assert.match(await seek.getAttribute('aria-valuetext'),/^\d,\d{2} secondes? sur \d,\d{2} secondes?$/);
   await seek.press('End');
   assert.equal(Number(await seek.inputValue()),last);

@@ -253,7 +253,7 @@ const panel=clip.panel(true,end,catalog);
 panel.open=panel.isConnected=true;
 panel.closest=()=>panel;
 panel.ontoggle();
-const [seek,playback]=panel.children[2].children;
+const [seek,playback]=panel.children[1].children[2].children;
 assert.equal(playback.hidden,true);
 assert.equal(seek.value,'5');
 const path=[['M',25],['L',55],['M',295],['L',310],['L',325]];
@@ -262,7 +262,7 @@ seek.valueAsNumber=0;
 seek.oninput();
 assert.deepEqual(strokes[2],path);
 assert.equal(seek['aria-valuetext'],'0,00 seconde sur 0,21 seconde');
-assert.equal(panel.children[2].children[2].textContent,'0,00 / 0,21 s');
+assert.equal(panel.children[1].children[2].children[2].textContent,'0,00 / 0,21 s');
 assert.equal(finishView([{cars:[racer]}],end,catalog).cars[0].colour,'#013a97');
 // A special borrows another circuit's scenery but has its own spoken name.
 const titles={'Seau express':'Bucket Express','Le grand détour':'The Long Way Round','Étoile polaire':'North Star'};
@@ -271,7 +271,7 @@ for (const {state,replay} of stages) {
   for (const lang of ['fr','en']) {
     document.documentElement={lang};
     const title=state.seasonTrack.title;
-    const spoken=replay.panel(true,state,catalog).children[1]['aria-label'];
+    const spoken=replay.panel(true,state,catalog).children[1].children[1]['aria-label'];
     assert.ok(spoken.startsWith((lang==='en'?titles[title]:title)+' · '),spoken);
     assert.ok(spoken.includes(lang==='en'?'Replay of the last':'Reconstitution des dernières'),spoken);
   }
@@ -303,7 +303,7 @@ for (const {state,replay} of stages) {
   const dialog={open:true};
   box.closest=()=>dialog.open ? dialog : null;
   box.ontoggle();
-  const [slider,button,time]=box.children[2].children;
+  const [slider,button,time]=box.children[1].children[2].children;
   assert.equal(button.className,'gp-button is-playing');
   const tip=()=>strokes.at(-1).at(-1)[1];
   const count=strokes.length;

@@ -777,6 +777,31 @@ function checkToast(model,ink) {
   // teleport onto that arrow before it has even left the tire.
   point.set(16.86,0,-2.07);
   assert(below()>.14 && ink(point.x,-point.z,.11)>.14);
+  // An entire spark can clear the arrow vertically or miss the tilted
+  // outline sideways. A centre just outside is not enough on its own.
+  {
+    const floor=sparkFloor('breakfast',{x:1720,y:248});
+    const angle=1.07, frame=new Matrix4().makeRotationY(angle);
+    let horizontal=0;
+    const level={elements:new Proxy(frame.elements,{get(m,k) {
+      if(k==='0')horizontal++;
+      return m[k];
+    }})};
+    function spark(d,h,sampler=ink) {
+      horizontal=0;
+      frame.setPosition(17.2+d*Math.cos(angle),h,-2.48-d*Math.sin(angle));
+      const pose=new Float32Array([.069,0,0, 0,.012,0, 0,0,.011, 0,0,0]);
+      clearParticleTips(pose,0,floor,level,sampler);
+      return pose[10];
+    }
+    assert.equal(spark(0,.17),0);
+    assert.equal(horizontal,0,'above the printed arrow');
+    assert.equal(spark(.60,.08),0);
+    assert.equal(horizontal,1,'clear of the rotated crust');
+    assert(spark(.52,.08)>.029,'one low tip on the bread');
+    assert(Math.abs(spark(.60,.008)-.005)<1e-6,'one low tip on the table');
+    assert(Math.abs(spark(0,.17,()=>.19)-.033)<1e-6,'unknown ink height');
+  }
   const low={...p,x:1704,y:192.4,heading:0,pitch:0,bank:0,chassisBank:0,speed:200,
     drift:0,boosting:false,jumpHeight:0,rearLeftSurface:'table',rearRightSurface:'table'};
   const launch={...state,track:'breakfast',racers:[low]}, probe=new Scene();

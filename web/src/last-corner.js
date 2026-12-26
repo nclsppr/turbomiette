@@ -34,20 +34,27 @@ export function finishRecorder() {
   return {reset,record,clip:i=>clips[i] ?? frames};
 }
 
-function seatButton(state,seat,language,catalog) {
+function finishCard(state,seat,language,catalog) {
   const car=state.racers[seat], finish=driverFinish(state,car,language);
-  const crew=raceCrew(catalog,car,true);
-  const button=document.createElement('button');
-  button.type='button';
-  const seatName=tr('Joueur '+(seat+1),language);
+  const crew=raceCrew(catalog,car,state.duel);
+  const card=document.createElement(state.duel?'button':'div');
+  if (state.duel) card.type='button';
+  else {
+    card.className='gp-solo';
+    card.setAttribute('role','group');
+  }
+  const seatName=state.duel ? tr('Joueur '+(seat+1),language) : tr('Arrivée',language);
   const name=document.createElement('span'), time=document.createElement('strong');
   name.className='gp-driver';
   name.textContent=car.name;
-  time.textContent=car.eliminated ? tr('Abandon',language) : finish?.time ?? '—';
-  button.setAttribute('aria-label',[seatName,car.name,finish?.spoken].filter(Boolean).join(', '));
-  button.setAttribute('aria-description',[crew.vehicle,crew.paint].filter(Boolean).join(' · '));
-  button.append(crew.badge,podiumSeat(seat+1,true),name,time);
-  return button;
+  const retired=car.eliminated || state.results.find(item=>item.id===car.id)?.isDNF;
+  time.textContent=retired ? tr('Abandon',language) : finish?.time ?? '—';
+  card.setAttribute('aria-label',[seatName,car.name,finish?.spoken].filter(Boolean).join(', '));
+  card.setAttribute('aria-description',[crew.vehicle,crew.paint].filter(Boolean).join(' · '));
+  card.append(crew.badge);
+  if (state.duel) card.append(podiumSeat(seat+1,true));
+  card.append(name,time);
+  return card;
 }
 
 // The replay reads poses only and never calls the simulation or writes a score.
@@ -77,18 +84,21 @@ export function lastCorner() {
     controls.append(seek,playback,clock);
     const buttons=[];
     let frame, playhead, timer, history, last, duration, view, observer;
-    const choices=state.duel ? document.createElement('div') : null;
-    if (choices) {
-      const viewer=document.createElement('div');
-      viewer.className='gp-viewer';
-      choices.className='gp-seats';
-      viewer.append(choices,canvas,controls);
-      box.append(title,viewer);
-    } else box.append(title,canvas,controls);
-    // Draw the painted badges once, only if the duel replay is opened.
+    const viewer=document.createElement('div');
+    viewer.className='gp-viewer';
+    const choices=document.createElement('div');
+    choices.className=state.duel?'gp-seats':'gp-driver-card';
+    viewer.append(choices,canvas,controls);
+    box.append(title,viewer);
+    // Paint the crew only on first opening. The solo time belongs to
+    // the recorded finish, even if the player scrubs back to the start.
     function prepareSeats() {
+      if (!state.duel) {
+        if (state.results?.length) choices.append(finishCard(state,0,language,catalog));
+        return;
+      }
       for (const seat of seats) {
-        const button=seatButton(state,seat,language,catalog);
+        const button=finishCard(state,seat,language,catalog);
         button.onclick=()=>{
           if (seat===view.focus) return;
           const playing=timer!==undefined && !reduced();
@@ -125,7 +135,7 @@ export function lastCorner() {
         seek.setAttribute('aria-label',label);
       }
     }
-    if (!choices) select(seats[0]);
+    if (!state.duel) select(seats[0]);
     function elapsed(i) {
       return secondsText(Math.round((history[i].time-history[0].time)*100),language);
     }
@@ -193,6 +203,17 @@ export function lastCorner() {
       }
       timer=requestAnimationFrame(advance);
     }
+    // A tall driver card can fill the drawer at 200% text. Reveal the
+    // elapsed time with the slider on entry, never while playing or seeking.
+    seek.onfocus=()=>{
+      const room=box.parentElement.clientHeight;
+      const map=canvas.getBoundingClientRect(), panel=controls.getBoundingClientRect();
+      const together=Math.max(panel.bottom,map.bottom)-Math.min(panel.top,map.top)<=room;
+      if (together || (map.right<=panel.left && panel.height<=room)) {
+        controls.scrollIntoView({block:'nearest'});
+        if (together) canvas.scrollIntoView({block:'nearest'});
+      } else seek.scrollIntoView({block:'end'});
+    };
     seek.oninput=()=>{ draw(seek.valueAsNumber); pause(); };
     playback.onclick=()=>timer===undefined?play():pause();
     box.ontoggle=()=>{
@@ -210,10 +231,8 @@ export function lastCorner() {
         observer.observe(box.parentElement,{childList:true});
         motion.addEventListener('change',pause);
       }
-      if (!view) {
-        prepareSeats();
-        select(seats[0]);
-      }
+      if (!choices.childElementCount) prepareSeats();
+      if (!view) select(seats[0]);
       if (reduced()) draw(last);
       else { draw(0); play(); }
       // A short podium can scroll the summary out of sight. Follow the
@@ -226,7 +245,6 @@ export function lastCorner() {
         if (pad) markPadFocus(control);
       }
       if (enter || state.duel) {
-        const viewer=state.duel ? canvas.parentElement : box;
         const target=viewer.offsetHeight<=box.parentElement.clientHeight ? viewer : enter ? control : canvas;
         target.scrollIntoView({block:'nearest'});
       }
