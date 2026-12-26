@@ -499,10 +499,49 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
 /* Keep the clock and points at the player's text size, even when the
    podium shares the available width with the winner's portrait. */
-#panel-body :is(.race-podium,#duel-gap,#cup-heading,ol[aria-labelledby="cup-heading"]) {
+#panel-body :is(.race-podium,#duel-gap,#cup-heading,.cup-standings) {
   font-size:1rem; overflow-wrap:anywhere;
 }
-#panel-body ol[aria-labelledby="cup-heading"] { padding-inline-start:1.5em; }
+#panel-body #cup-heading { display:flex; align-items:center; gap:.6em; }
+#cup-heading::after { content:""; flex:1; height:2px; background:#c4cce1; }
+#panel-body .cup-standings {
+  container:standings / inline-size; margin:0; padding:4px; list-style:none;
+  font-variant-numeric:tabular-nums; line-height:1.15;
+}
+.cup-standings li {
+  display:grid; grid-template-columns:1.45em minmax(0,1fr) 3.5em;
+  align-items:center; gap:.1em .45em; padding:2px 3px;
+}
+.cup-standings b {
+  text-align:center; color:white; background:#143688; border-radius:.28em;
+  padding-block:.08em; font-weight:800;
+}
+.cup-standings li:first-child b { color:var(--ink); background:var(--yellow); }
+.cup-score { color:var(--blue); font-weight:800; text-align:right; white-space:nowrap; }
+.cup-standings img,.cup-meter { display:none; }
+@container standings (width < 13em) {
+  .cup-standings li { grid-template-columns:1.45em minmax(0,1fr); align-items:start; }
+  .cup-score { grid-column:2; text-align:left; }
+}
+@container standings (width >= 23em) {
+  .cup-standings li {
+    grid-template-columns:1.45em 24px minmax(0,9em) 1fr 3.5em;
+  }
+  .cup-standings:has(.podium-seat) li { grid-template-columns:1.45em 24px minmax(0,15em) minmax(3.5em,1fr) 3.5em; }
+  .cup-standings img {
+    display:block; width:24px; height:24px; border-radius:50%; object-fit:cover; background:#163787;
+  }
+  .cup-standings strong { grid-column:3; }
+  .cup-meter {
+    display:block; height:.65em; transform:skewX(-12deg); border-radius:2px;
+    background:
+      repeating-linear-gradient(90deg,transparent 0 calc(var(--step) - 2px),#f6f8ff 0 var(--step)),
+      linear-gradient(90deg,#1752cf var(--fill),#dce4f6 0);
+  }
+}
+@media (forced-colors:active) {
+  .cup-standings b { outline:1px solid; }
+}
 #panel-body .race-podium { container:podium / inline-size; }
 .podium-details {
   display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:.4em;
@@ -585,7 +624,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .online-board:is(:focus-visible,.pad-focus:focus) {
   outline:3px solid #135ada; outline-offset:-4px; border-radius:9px;
 }
-ol[aria-labelledby="cup-heading"] { scroll-margin-top:42px; }
+.cup-standings { scroll-margin-top:42px; }
 /* Keep the exit in reach while a live or cached ranking fills in. */
 #panel[open][data-kind=records] { max-width:calc(100vw - 24px); font-size:1rem; }
 #panel[data-kind=records] #panel-actions { grid-template-columns:1fr; }
