@@ -921,6 +921,37 @@ export async function qualifyModeMenu(browser,site,catalog) {
       }));
     }),selector+' should wrap between words, not split them');
   }
+  // Enter an oversized course from its lower edge. The next Up reads
+  // within that card instead of skipping straight to the previous one.
+  async function readBack(rows) {
+    await page.setViewportSize({width:320,height:250});
+    const zoom=await page.addStyleTag({content:'html {font-size:200%}'});
+    const last=rows.last();
+    await panel.locator('#panel-actions button').press('ArrowUp');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const position=()=>last.evaluate(el=>{
+      const body=el.closest('#panel-body').getBoundingClientRect(), box=el.getBoundingClientRect();
+      return {focused:el===document.activeElement,top:box.top-body.top,bottom:box.bottom-body.bottom};
+    });
+    const end=await position();
+    assert.ok(end.focused && end.top<0 && end.bottom<=-5,'The last details and focus ring must be visible from below');
+    await page.keyboard.press('ArrowUp');
+    const previous=await position();
+    assert.ok(previous.focused && previous.top>end.top,'Up must first scroll toward the title');
+    await zoom.evaluate(el=>el.remove());
+  }
+  async function checkCircuitHeading() {
+    for (const [width,scale] of [[320,150],[360,175],[390,200]]) {
+      await page.setViewportSize({width,height:320});
+      const zoom=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+      assert.ok(await panel.locator('.circuit-heading').evaluate(title=>{
+        const range=new Range();
+        range.selectNodeContents([...title.childNodes].find(n=>n.nodeType===Node.TEXT_NODE));
+        return range.getClientRects().length===1 && title.scrollWidth<=title.clientWidth+1;
+      }),'Keep the mode name together at '+width+'px and '+scale+'%');
+      await zoom.evaluate(el=>el.remove());
+    }
+  }
   async function largeModeNames(lang) {
     // At 200% the two helmets fit in landscape, but the fallback typeface
     // can make the title too long to share the row with the player count.
@@ -1647,6 +1678,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
         const photos=rows.locator('.cup-stop-photo');
         assert.deepEqual(await rows.locator('.event-distance').allTextContents(),catalog.tracks.map(c=>c.laps+' '+tr('tours',lang)));
         if(mode!=='timeTrial') {
+          await checkCircuitHeading();
           const places=['Cuisine','Chambre','Garage','Square','Forêt','Jardin de Noël'];
           assert.deepEqual(await rows.locator('.event-place').allTextContents(),places.map(place=>tr(place,lang)));
           assert.deepEqual(await rows.locator('.event-place use').evaluateAll(icons=>
@@ -1686,6 +1718,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.keyboard.press('ArrowUp');
       assert.ok(await chapters.last().evaluate(el=>el===document.activeElement));
       await chapters.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+      await readBack(chapters);
       // Keep the last row and its stars visible on both sides of the 39rem breakpoint.
       for(const [width,height,scale] of [
         [390,844,100],[568,320,100],[656,320,100],[666,320,100],[760,320,100],[670,360,100],
@@ -1714,6 +1747,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.deepEqual(await stages.locator('.event-distance').allTextContents(),catalog.season.stages.map(s=>s.laps+' '+tr('tours',lang)));
       assert.deepEqual(await stages.locator('svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
         catalog.season.stages.map(s=>routeOutline(s)));
+      await readBack(stages);
       for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200]]) {
         await page.setViewportSize({width,height});
         const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});

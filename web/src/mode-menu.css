@@ -463,7 +463,11 @@
 }
 @container mode-picker (width < 11rem) {
   #panel:has(.event-list):not([data-kind=modes]) #panel-actions .primary { max-width:max(96px,4.1rem); }
-  .circuit-heading { font-size:.8125rem; }
+}
+/* The translated return label takes a single, wider line before the
+   longest circuit picker title can fit next to it. */
+@container mode-picker (width < 13rem) {
+  .circuit-heading { font-size:max(23px,.8125rem); }
   #panel:has(.circuit-heading):not([data-kind=modes]) #panel-actions .primary {
     max-width:3.5rem; font-size:.75rem; padding-inline:6px;
   }
