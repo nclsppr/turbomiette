@@ -91,6 +91,14 @@
   .cup-title small { width:100%; text-align:left; }
   .cup-victory > :is(img,.crew-badge) { display:none; }
 }
+/* With the winner beside the times, put both actions on one line
+   while the trophy and next circuit still have room at this text size. */
+@media (min-width:760px) and (541px <= height <= 720px) {
+  #panel:has(.cup-title) { padding:14px; max-height:95svh; }
+  @container cup (width >= 31em) {
+    #panel #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+  }
+}
 @media (max-height:540px) {
   #panel:has(.cup-title) { padding:8px; }
   @container cup (width < 23em) {

@@ -564,7 +564,7 @@ try {
   assert.ok(await toy.evaluate(hasPaint,paint),'victory paint matches the first finisher');
   assert.deepEqual(await toy.evaluate(el=>[el.width,el.height]),[192,144]);
   await portrait.locator('img').evaluate(img=>img.decode());
-  for (const [width,height] of [[800,400],[640,360],[560,320]]) {
+  for (const [width,height] of [[960,620],[760,541],[800,400],[640,360],[560,320]]) {
     await page.setViewportSize({width,height});
     const shown=await page.locator('#panel-body').evaluate(body=>{
       const box=body.getBoundingClientRect();

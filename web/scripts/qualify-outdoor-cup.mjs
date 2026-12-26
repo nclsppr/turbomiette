@@ -51,6 +51,18 @@ try {
     assert.equal(await page.locator('#hud-lap').textContent(), 'Tour 3/3');
     const order = await page.locator('.race-podium li').allTextContents();
     assert.equal(order.length,4);
+    for (const [width,height] of [[760,541],[1280,720],[960,620]]) {
+      await page.setViewportSize({width,height});
+      assert.ok(await page.locator('#panel-body').evaluate(body=>{
+        const box=body.getBoundingClientRect();
+        return [...body.querySelectorAll('.race-podium li')].every(row=>{
+          const r=row.getBoundingClientRect();
+          return r.top>=box.top-1 && r.bottom<=box.bottom+1 && r.width>0 && row.scrollWidth<=row.clientWidth+1;
+        }) && [...document.querySelectorAll('#panel-actions button')].every(button=>
+          button.offsetHeight>=44 && button.scrollWidth<=button.clientWidth+1 &&
+          button.getBoundingClientRect().bottom<=innerHeight);
+      }),track+' four finishers and actions at '+width+' × '+height);
+    }
     assert.equal(await page.locator('.race-podium li').first().getAttribute('data-medal'),track + '-gold');
     assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-promenadeCup');
     if (index < tracks.length-1) {

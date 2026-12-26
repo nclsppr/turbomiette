@@ -3008,6 +3008,12 @@ En remontant avec le clavier ou la manette dans **Grand Prix** et **Épreuve sp�
 
 Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) vérifient l’ordre, les dimensions et le secours en cas d’image absente dans les deux familles de circuits. Le [test des plans](../web/scripts/test-minimap.mjs) compare sur les neuf tracés le premier point de la boucle à la porte d’arrivée. La [Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) compare les deux annonces de manche aux vignettes du menu.
 
+## Voir les quatre pilotes sur un écran large de faible hauteur
+
+À 960 × 620, le portrait du vainqueur au-dessus des résultats repoussait le quatrième pilote presque entièrement hors de la partie visible du podium. La [mise en page en paysage](../web/src/studio.css) place maintenant le vainqueur à côté des quatre temps jusqu’à 720 pixels de hauteur à partir de 760 pixels de large. Le classement général suit sur toute la largeur. Dans une coupe, les actions se placent côte à côte quand la taille du texte le permet.
+
+La [Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) vérifie les quatre lignes et les actions sur les trois podiums à 760 × 541, 960 × 620 et 1 280 × 720. Le [test en duel](../web/scripts/qualify-duel.mjs) couvre aussi l’écart entre les pilotes et les commandes à 760 × 541 et 960 × 620.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
