@@ -277,6 +277,51 @@ async function checkResumeMenu({available=false,english=false,progress=available
   assert.equal(await driver.getAttribute('data-id'),before);
   assert.ok(await page.locator('#race').isHidden());
 }
+async function checkCupReading() {
+  const viewport=page.viewportSize();
+  const progress=structuredClone(saved);
+  const series=progress.players[1].series;
+  game.start({driver:'rita',secondDriver:'bob',mode:'promenadeCup',seed:42});
+  series.promenadeCup={id:'outdoor',raw:finishRound().cupResume};
+  await updateProgress(JSON.stringify(progress));
+  await page.locator('#mode').press('Enter');
+  await page.locator('[data-mode=cups]').press('Enter');
+  const card=page.locator('[data-mode=promenadeCup]');
+  const large=await page.addStyleTag({content:'html {font-size:200%} #panel-body {overflow-anchor:none}'});
+  await page.setViewportSize({width:580,height:414});
+  assert.ok(await card.locator('.event-resume > :is(b,span):not(.event-crew)').evaluateAll(labels=>
+    labels.length===2 && labels.every(el=>[...el.textContent.matchAll(/\p{L}+/gu)].every(({0:word,index})=>{
+      const range=new Range();
+      range.setStart(el.firstChild,index);
+      range.setEnd(el.firstChild,index+word.length);
+      return range.getClientRects().length===1;
+    }))), 'Duel resume and track names wrap between words');
+  await page.setViewportSize({width:320,height:320});
+  const pad=await garagePad(page);
+  await card.focus();
+  await pad(13);
+  await pad(13);
+  const line=()=>card.evaluate(async el=>{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    return el.getBoundingClientRect().top-el.closest('#panel-body').getBoundingClientRect().top;
+  });
+  const offset=await line();
+  assert.ok(offset<0);
+  const house=series.houseCup;
+  for(const replacement of [undefined,house]) {
+    series.houseCup=replacement;
+    await updateProgress(JSON.stringify(progress));
+    assert.equal(await page.locator('[data-mode=houseCup] .event-resume').count(),Number(!!replacement));
+    assert.ok(await card.evaluate(el=>document.activeElement===el));
+    assert.ok(Math.abs(await line()-offset)<=1,'Keep the reading position when the other cup changes');
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>delete navigator.getGamepads);
+  await large.evaluate(style=>style.remove());
+  await page.setViewportSize(viewport);
+  await updateProgress(data[key]);
+}
 async function checkSavedRaces() {
   const viewport=page.viewportSize();
   const drawer=page.locator('.gp-drawer[open]');
@@ -678,6 +723,7 @@ try {
   await page.setViewportSize({width:1080,height:790});
   await capture('chapitre');
   await checkGarageStars();
+  await checkCupReading();
   await checkSavedRaces();
   await checkWorkshopRefresh();
   await checkSpecialPreview();
@@ -699,6 +745,18 @@ try {
   await updateProgress(data[key]);
   assert.ok(await special.evaluate(row=>row===document.activeElement));
   assert.equal(await special.locator('.event-score').textContent(),'✓2/3');
+  await special.press('Enter');
+  const finished=()=>page.locator('[data-stage]:has(.event-award:visible)').evaluateAll(rows=>rows.map(row=>row.dataset.stage));
+  assert.deepEqual(await finished(),[stages[0],stages[2]]);
+  const secondStage=page.locator('[data-stage="'+stages[1]+'"]');
+  await secondStage.focus();
+  await updateProgress(JSON.stringify(partial));
+  assert.deepEqual(await finished(),[]);
+  await updateProgress(data[key]);
+  assert.deepEqual(await finished(),[stages[0],stages[2]]);
+  assert.ok(await secondStage.evaluate(row=>row===document.activeElement));
+  await page.keyboard.press('Escape');
+  assert.ok(await special.evaluate(row=>row===document.activeElement));
   await page.click('[data-mode=cups]');
   const house=page.locator('[data-mode=houseCup]');
   assert.ok(await house.evaluate(row=>row===document.activeElement));

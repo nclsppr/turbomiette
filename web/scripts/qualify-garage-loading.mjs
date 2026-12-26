@@ -65,6 +65,14 @@ async function checkDelayedCatalog(page,site) {
     assert.ok(await page.isHidden('#duel-option') && await page.isHidden('#track-duel'));
     assert.ok(await page.isEnabled('#view'));
     assert.ok(await page.locator('#ghost-option').isVisible());
+    // Before the catalog arrives, the solo mode still works directly.
+    await page.locator('#mode').press('Enter');
+    const special=page.locator('[data-mode=special]');
+    assert.equal(await special.getAttribute('data-submenu'),null);
+    await special.press('Enter');
+    assert.equal(await readMode(page),'special');
+    await page.click('#switch-tracks');
+    assert.equal(await readMode(page),'timeTrial');
     await page.click('#switch-tracks');
     assert.equal(await readMode(page), 'special');
     // The kitchen is only a loading poster. Opening it here would leave

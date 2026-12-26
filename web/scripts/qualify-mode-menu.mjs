@@ -258,8 +258,12 @@ async function checkMissingPoster(page,url,catalog) {
     });
     assert.equal(src,expected,selector);
   }
-  await chooseMode(page,'special');
-  await page.click('[data-course=etoile-polaire]');
+  await page.locator('#mode').press('Enter');
+  await page.locator('[data-mode=special]').press('Enter');
+  const missingStage=page.locator('[data-stage=etoile-polaire]');
+  await checkPlan('[data-stage=etoile-polaire] img');
+  assert.equal(await missingStage.locator('svg:visible').count(),0);
+  await missingStage.press('Enter');
   await checkPlan('[data-course=etoile-polaire] img');
   await checkPlan('#track-image');
   await page.click('#enlarge-circuit');
@@ -1154,8 +1158,28 @@ export async function qualifyModeMenu(browser,site,catalog) {
     assert.deepEqual(await state(),{mode:'promenadeCup',saved:'promenadeCup',duel:true,courses:routes.promenadeCup});
     // Going back via Modes > Cups should restore the same duel as the map shortcut.
     await page.selectOption('#second-driver','rita');
-    await chooseMode(page,'special');
+    const duelGrid=await state();
+    await trigger.tap();
+    assert.equal(await panel.locator('[data-stage]').count(),0);
+    await card('special').tap();
+    const stages=panel.locator('button[data-stage]');
+    await stages.first().focus();
+    await pressPad(13);
+    assert.ok(await stages.nth(1).evaluate(el=>el===document.activeElement));
+    await pressPad(1);
+    assert.ok(await focus('special'));
+    assert.deepEqual(await state(),duelGrid);
+    await pressPad(0);
+    await stages.first().tap();
+    await garage();
     await ticket('special');
+    assert.equal(await page.getAttribute('#tracks [aria-pressed=true]','data-course'),routes.season[0]);
+    await trigger.press('Enter');
+    await card('special').press('Enter');
+    assert.ok(await stages.first().evaluate(el=>el===document.activeElement && el.getAttribute('aria-pressed')==='true'));
+    await page.keyboard.press('Escape');
+    assert.ok(await focus('special'));
+    await page.keyboard.press('Escape');
     assert.ok(await page.isDisabled('#duel'));
     await page.locator('#drivers [data-id=malia]').press('Enter');
     await chooseMode(page,'promenadeCup');
@@ -1549,6 +1573,29 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await fallback.evaluate(el=>el.remove());
+      await page.setViewportSize({width:1280,height:720});
+      const beforeStages=await state();
+      await trigger.press('Enter');
+      await card('special').press('Enter');
+      assert.deepEqual(await stages.evaluateAll(rows=>rows.map(el=>el.dataset.stage)),routes.season);
+      assert.deepEqual(await stages.locator('strong').allTextContents(),catalog.season.stages.map(s=>tr(s.title,lang)));
+      assert.deepEqual(await stages.evaluateAll(rows=>rows.map(row=>row.getAttribute('aria-description'))),
+        catalog.season.stages.map(s=>tr(catalog.artworkDescriptions[s.id],lang)));
+      assert.deepEqual(await stages.locator('.event-distance').allTextContents(),catalog.season.stages.map(s=>s.laps+' '+tr('tours',lang)));
+      assert.deepEqual(await stages.locator('svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+        catalog.season.stages.map(s=>routeOutline(s)));
+      for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200]]) {
+        await page.setViewportSize({width,height});
+        const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+        assert.ok(await stages.evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
+          row.querySelector('img').offsetHeight>0 && row.querySelector('svg').getBoundingClientRect().width>=24)));
+        if(scale===100) assert.ok(await panel.locator('#panel-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+        await size.evaluate(el=>el.remove());
+      }
+      await panel.locator('#panel-actions button').click();
+      assert.ok(await focus('special'));
+      await page.keyboard.press('Escape');
+      assert.deepEqual(await state(),beforeStages);
       await page.setViewportSize({width:1280,height:720});
       await checkCompactModes(page,lang);
       await checkCupRotation(page);

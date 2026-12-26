@@ -227,7 +227,7 @@ export function setupGrandPrix({catalog, showroom, startResume, chooseTrack, cho
     const player=book.player(owner);
     const stars=player.medals.length, stages=completedStages(player);
     if (stars) events.grandPrix={score:stars,total:chapters.reduce((n,c)=>n+c.objectives.length,0)};
-    if (stages) events.special={score:stages,total:catalog.season.stages.length};
+    if (stages) events.special={score:stages,total:catalog.season.stages.length,completed:player.stages};
     // A set of single finishes is neither a completed cup nor a saved grid.
     if (player.champions.includes(catalog.season.id)) events.season={award:'Champion de saison'};
     else if (player.seasons.includes(catalog.season.id)) events.season={award:'Saison terminée'};
