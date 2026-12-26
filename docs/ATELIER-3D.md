@@ -3046,7 +3046,7 @@ Comparaison locale avec la #282 sur les trajectoires de démonstration de Lola P
 
 ## Suivre les trois victoires et relire la finale à la manette
 
-En championnat, trois emplacements près du chrono se remplissent d’étoiles au fil des victoires. Le [podium](../web/src/ui.js) suit l’identifiant du pilote, même quand les deux joueurs choisissent le même personnage. Le classement indique le total sur trois. Le lecteur d’écran précise « Manches gagnées, 1 sur 3 » ou son équivalent anglais. La jauge atteint son maximum à la troisième victoire. Le bandeau doré montre alors le gagnant et son bolide. Les coupes à itinéraire conservent leurs points et leurs étapes.
+En championnat, trois emplacements près du chrono se remplissent d’étoiles au fil des victoires. Le [podium](../web/src/ui.js) suit l’identifiant du pilote, même quand les deux joueurs choisissent le même personnage. Le classement indique le total sur trois. Le lecteur d’écran précise « 1 manche gagnée sur 3 » ou son équivalent anglais. Les deux langues distinguent le singulier du pluriel. La jauge atteint son maximum à la troisième victoire. Le bandeau doré montre alors le gagnant et son bolide. Les coupes à itinéraire conservent leurs points et leurs étapes.
 
 Le [test de progression](../web/scripts/test-progression.mjs) suit deux Rita Piment pendant cinq manches et contrôle la reprise. Le [duel](../web/scripts/qualify-duel.mjs) vérifie que les trois repères laissent le chrono libre dès 560 × 320. Si le texte agrandi laisse trop peu de largeur, le total reste dans le classement.
 

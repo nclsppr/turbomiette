@@ -9,6 +9,13 @@ export function cupCourses(catalog,mode) {
 // Keep this in step with RaceEngine.pointsToWin (see test-progression).
 export const championshipTarget = 3;
 
+// Read the target separately from the number of races already played.
+// French uses the singular for zero, English only for one.
+export function championshipWins(points,language) {
+  if (language==='en') return points+(points===1?' round won':' rounds won')+' out of '+championshipTarget;
+  return points+(points<2?' manche gagnée':' manches gagnées')+' sur '+championshipTarget;
+}
+
 export function cupRound(catalog,state) {
   if (state.mode==='championship' && state.phase==='finished' && state.winnerID) {
     const champion=state.racers.find(car=>car.id===state.winnerID);

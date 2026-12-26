@@ -171,7 +171,7 @@ try {
   const rows=await podium.locator('li').allTextContents();
   assert.equal(rows.length,4); assert(rows.some(row=>row.startsWith('Lola Pop') && !row.includes('Abandon')));
   assert.equal(await podium.locator('.podium-seat').count(),0);
-  assert.match(await podium.locator('li').first().getAttribute('aria-label'),/Manches gagnées, 1 sur 3/);
+  assert.match(await podium.locator('li').first().getAttribute('aria-label'),/1 manche gagnée sur 3/);
   assert.equal(await podium.locator('.round-wins .won').count(),1);
   assert.deepEqual(await page.locator('.cup-standings .cup-score').allTextContents(),['1/3','0/3','0/3','0/3']);
   assert.equal(await podium.locator('.podium-car[aria-hidden="true"]').count(),4);

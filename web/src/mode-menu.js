@@ -78,7 +78,7 @@ export function cupTitle(mode,round,winner,catalog,duel) {
   card.className = 'cup-title';
   card.dataset.mode = mode;
   const championship = mode==='championship';
-  const name = text('strong',championship ? 'Victoire en championnat' : cups[mode][0]);
+  const name = text('strong',championship ? tr('Championnat')+' · '+tr('Victoire !') : cups[mode][0]);
   card.append(emblem(mode),name);
   if (round.champion) {
     card.classList.add('cup-victory');

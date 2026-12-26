@@ -1,6 +1,6 @@
 import {supportsDuel} from './engine.js';
 import {modeMenu, cupTitle, nextCourse, trackLabels} from './mode-menu.js';
-import {championshipTarget, cupCourses, cupRound} from './cup-route.js';
+import {championshipTarget, championshipWins, cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
 import {makeGateCue, makeGateProgress, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
@@ -718,9 +718,6 @@ function leaderboard(rows) {
   for (const row of rows) { const li=document.createElement('li'); li.append(row); ol.append(li); }
   return ol;
 }
-function winCount(points) {
-  return tr('Manches gagnées')+', '+points+' '+tr('sur')+' '+championshipTarget;
-}
 
 // Use the driver's cumulative score, even when two players picked the
 // same character or when the latest winner is behind in the standings.
@@ -766,7 +763,7 @@ function cupStandings(state, heading) {
     if (championship) {
       score.textContent = points+'/'+target;
       score.setAttribute('role','img');
-      score.setAttribute('aria-label',winCount(points));
+      score.setAttribute('aria-label',championshipWins(points,document.documentElement.lang));
     } else score.textContent = points+' pt'+(points>1?'s':'');
     row.append(place,' ');
     if (portrait) row.append(portrait);
@@ -790,7 +787,7 @@ function racePodium(state, circuit) {
     const place = result.rank ? 'Position ' + result.rank : 'Non classé';
     const wins=state.mode==='championship' ? state.scores[result.id] ?? 0 : null;
     item.setAttribute('aria-label', [entrantName(state,result.id), place, result.medalName, finish.spoken,
-      wins==null ? '' : winCount(wins)].filter(Boolean).join(', '));
+      wins==null ? '' : championshipWins(wins,document.documentElement.lang)].filter(Boolean).join(', '));
 
     const prize = document.createElement('span');
     prize.className = 'podium-prize';

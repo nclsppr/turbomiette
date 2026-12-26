@@ -533,7 +533,8 @@ try {
   // Identify the car by driver, independently of finish order or points.
   const standings=page.locator('ol[aria-labelledby="cup-heading"]');
   assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1/3','0/3','0/3','0/3']);
-  assert.equal(await standings.locator('.cup-score').first().getAttribute('aria-label'),'Rounds won, 1 of 3');
+  assert.equal(await standings.locator('.cup-score').first().getAttribute('aria-label'),'1 round won out of 3');
+  assert.match(await podium.locator('li').last().getAttribute('aria-label'),/0 rounds won out of 3/);
   assert.deepEqual(await podium.locator('.round-wins').evaluateAll(rows=>
     rows.map(row=>row.querySelectorAll('.won').length)),[1,0,0,0]);
   assert.deepEqual(await standings.locator('.cup-meter').evaluateAll(bars=>
