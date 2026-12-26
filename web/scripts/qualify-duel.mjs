@@ -643,6 +643,14 @@ try {
     await menu(0,12);
     assert.ok(await podium.evaluate(el=>document.activeElement!==el),'the pad can leave the podium at the top');
   }
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.gp-replay summary').focus();
+  await menu(0,12);
+  assert.ok(await standings.evaluate(list=>{
+    const area=list.parentElement.getBoundingClientRect();
+    const notice=list.nextElementSibling.getBoundingClientRect();
+    return list.matches(':focus') && Math.abs(notice.bottom-area.bottom)<=1;
+  }),'the save notice is reachable on the way up from the replay');
   await page.setViewportSize({width:560,height:320});
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));

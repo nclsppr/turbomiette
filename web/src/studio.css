@@ -499,7 +499,7 @@ dialog:has(.race-podium,.online-board) #panel-title {
 .race-podium strong,.kit-choice strong { font-size:1.1rem; }
 /* Keep the clock and points at the player's text size, even when the
    podium shares the available width with the winner's portrait. */
-#panel-body :is(.race-podium,#duel-gap,#cup-heading,.cup-standings) {
+#panel-body :is(.race-podium,#duel-gap,#cup-heading,#cup-heading + p,.cup-standings,.cup-standings ~ p) {
   font-size:1rem; overflow-wrap:anywhere;
 }
 #panel-body #cup-heading { display:flex; align-items:center; gap:.6em; }
