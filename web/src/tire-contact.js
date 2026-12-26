@@ -1,3 +1,4 @@
+import {bridgeX,bridgeNorth,bridgeDeck,bridgeProfile} from './garage-bridge.js';
 import { Box3, Matrix4, Vector3, DataTexture, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RedFormat } from 'three/webgpu';
 import { materialReference, texture } from 'three/tsl';
 
@@ -269,25 +270,12 @@ export function rootHeight(x,north) {
   return Math.abs(north-17.44)<=1.52 ? .28*Math.max(0,1-Math.abs(x-16.4)/1.76) : 0;
 }
 
-// GarageLayout.bridgeHeading, in the rotated workshop. The 0.32-high
-// central deck extends .48 either way. Both ramps drop over 2.08 units.
-// Include the chalk dashes above the physical surface for loose chips.
-const bridgeLength=Math.hypot(.37,.55), bridgeChalk=.020;
-const bridgeX=-.37/bridgeLength, bridgeNorth=.55/bridgeLength;
+// Include chalk dashes above the physical surface for loose chips.
+export {bridgeDeck};
+const bridgeChalk=.020;
 function nearBridgeFoot(x,north,reach,sides=false) {
   const dx=x-6.36, dy=north-14.12;
   return nearEdge(Math.abs(dx*bridgeX+dy*bridgeNorth)-2.56,Math.abs(dx*bridgeNorth-dy*bridgeX)-1.2,reach,sides);
-}
-
-export function bridgeDeck(x,north) {
-  const dx=x-6.36, dy=north-14.12;
-  if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
-  return bridgeProfile(dx,dy);
-}
-
-function bridgeProfile(dx,dy) {
-  const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
-  return along<2.56 ? Math.min(.32,(2.56-along)/6.5) : 0;
 }
 
 export function bridgeHeight(x,north) {

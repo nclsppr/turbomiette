@@ -106,7 +106,7 @@ for (const layout of catalog.tracks) for (const seed of layout.id==='forest-picn
     view.map={};
     view.toys=()=>{};
     let disc,offset;
-    const canvas={beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},drawImage(){},
+    const canvas={save(){},restore(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},drawImage(){},
       arc(x,y){disc=[x,y];},fill(){},fillText(n){assert.equal(n,String(seat+1));}};
     // Include the swept path of the number between recorded positions.
     for (let step=8*(clip.length-1);step>=0;step--) {
@@ -196,8 +196,9 @@ for (const [i,driver] of catalog.drivers.entries()) {
     near(car.heading,car.i===0?Math.PI:-Math.PI);
   }
   assert.deepEqual(paths[0][0],mid);
-  assert.deepEqual(paths[1].at(-1),mid);
-  assert.deepEqual(paths[3][0],mid);
+  assert.deepEqual(paths[1],paths[0],'outline under the dotted trail');
+  assert.deepEqual(paths[2].at(-1),mid);
+  assert.deepEqual(paths[4][0],mid);
   assert.deepEqual(disc,mid.map((x,i)=>x+view.offset[i]));
   cars=[]; paths=[];
   drawFinish(canvas,view,1,.5);
@@ -215,6 +216,11 @@ for (const [i,driver] of catalog.drivers.entries()) {
 // and landing occur within one normal sampling interval. The off-map
 // pose must neither shrink the view nor add a shortcut across the board.
 const strokes=[];
+globalThis.Path2D=class {
+  ellipse(x,y,a,b){this.size=[2*a,2*b];}
+  roundRect(x,y,w,h){this.size=[w,h];}
+  rect(){} moveTo(){} lineTo(){}
+};
 const ctx={
   arc(){},scale(){},save(){},restore(){},rotate(){},translate(){},drawImage(){},fill(){},fillRect(){},
   setLineDash(){},closePath(){},roundRect(){},createLinearGradient(){return {addColorStop(){}};},
@@ -224,7 +230,7 @@ const ctx={
   stroke(){if (this.lineWidth===3 || this.lineWidth===2) strokes.push(this.path);},
 };
 globalThis.document={createElement:()=>({
-  setAttribute(k,v){this[k]=v;},getContext:()=>ctx,append(...children){this.children=children;},
+  setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];},getContext:()=>ctx,append(...children){this.children=children;},
   get classList(){
     return {
       add:name=>{this.className+=' '+name;},
@@ -232,6 +238,80 @@ globalThis.document={createElement:()=>({
     };
   }
 })};
+// A printed surface is part of the cached map, in exactly the same
+// projection as the route. Stickers from the minimap would hide the cars.
+for (const layout of [...catalog.tracks,...catalog.season.stages]) {
+  const clip=[{cars:[{x:100,y:300,heading:0}]},{cars:[{x:480,y:620,heading:0}]}];
+  const view=finishView(clip,{track:layout.id,seasonTrack:layout.trackID ? layout : null,racers:[{}]},catalog);
+  const patches=[];
+  const bg={...ctx,translate(x,y){this.center=[x,y];},rotate(angle){this.angle=angle;},
+    fill(shape){if (shape?.size) patches.push([this.center,this.angle,...shape.size]);}};
+  const create=document.createElement;
+  document.createElement=()=>({getContext:()=>bg});
+  view.toys=()=>{};
+  drawFinish(ctx,view,1);
+  drawFinish(ctx,view,0);
+  document.createElement=create;
+  assert.equal(patches.length,layout.mapSurfaces.length,layout.id+' terrain drawn once');
+  for (const [i,[center,angle,w,h]] of patches.entries()) {
+    const p=layout.mapSurfaces[i];
+    assert.deepEqual(center,view.project(p.center));
+    near(angle,-p.rotation); near(w,p.size.x*view.scale); near(h,p.size.y*view.scale);
+  }
+}
+strokes.length=0;
+
+// Only the selected player's actual contacts leave a wake. Compare the
+// recorded draw commands after a backwards seek, including a mixed axle.
+{
+  const tape=finishRecorder();
+  const driver={x:120,y:300,heading:0,speed:195,rearLeftSurface:'jam',rearRightSurface:'ruler'};
+  const rival={...driver,heading:Math.PI/2,rearLeftSurface:'snow',rearRightSurface:null};
+  const record=(roundTime,extra)=>tape.record({roundTime,duel:true,phase:'racing',
+    racers:[{...driver,...extra},rival]});
+  record(0,{});
+  record(.05,{jumpHeight:.03});
+  record(.10,{falling:true});
+  record(.15,{rescueLift:.2});
+  record(.20,{speed:0});
+  record(.25,{rearLeftSurface:undefined,rearRightSurface:undefined});
+  record(.30,{rearLeftSurface:null,rearRightSurface:'coffee'});
+  record(.40,{speed:60});
+  record(.95,{speed:0});
+  // Both tires report table at the workshop bridge. Only the right
+  // wheel is over the wooden ramp, the left stays on the concrete.
+  record(1.05,{x:798,y:1412,rearLeftSurface:'table',rearRightSurface:'table'});
+  const replay=seat=>{
+    const view=finishView(tape.clip(seat),{track:'garage-workshop',duel:true,
+      racers:[{playerIndex:0},{playerIndex:1}]},catalog,seat);
+    view.map={}; view.toys=()=>{};
+    const grains=[];
+    const output={...ctx,stroke(){},fillText(){},
+      fillRect(...rect){grains.push(['chip',this.fillStyle,this.globalAlpha,...rect]);},
+      arc(x,y,r){if(r!==7)grains.push(['drop',this.fillStyle,this.globalAlpha,x,y,r]);}};
+    return (i,t=0)=>{
+      grains.length=0;
+      drawFinish(output,view,i,t);
+      return structuredClone(grains);
+    };
+  };
+  const first=replay(0), second=replay(1);
+  const mixed=first(0,.5);
+  assert.deepEqual(mixed.map(g=>g[0]),['drop','chip']);
+  assert.ok(mixed[0][4]<mixed[1][4],'left above, right below');
+  assert.equal(second(0).length,1,'no right contact');
+  assert.equal(first(1).length,2,'no new launch while airborne');
+  for(const i of [2,3,4,5]) assert.deepEqual(first(i),[],'gap, lift, idle and missing material');
+  assert.deepEqual(first(6).map(g=>g[0]),['drop']);
+  assert.deepEqual(first(8),[],'no expired marks after a long step');
+  const bridge=first(9);
+  assert.equal(bridge.length,2);
+  assert.ok(['#a1b6cb','#ffcf79'].includes(bridge[0][1]),'concrete');
+  assert.ok(['#d89a54','#ffdaa1'].includes(bridge[1][1]),'wood');
+  assert.deepEqual(first(0,.5),mixed,'reverse seek preserves mixed materials and positions');
+  assert.notDeepEqual(first(0,.25),mixed,'smooth travel between recorded poses');
+}
+
 globalThis.matchMedia=()=>({matches:true});
 globalThis.cancelAnimationFrame=()=>{};
 const clip=lastCorner();
@@ -247,6 +327,23 @@ assert.equal(tape.clip(1).at(-1).time,.2);
 assert.deepEqual(tape.clip(1).map(f=>f.cars[1].hidden),[false,false,true,false,true]);
 assert.ok(tape.clip(0).every(f=>!f.cars[0].hidden));
 const end=sample(.21,100,{finished:true},'roundOver');
+// Announce only hazards actually touched in the clip, once per material,
+// even at a crawl. Omit a wheel over air and the whole airborne axle.
+{
+  const slow=lastCorner();
+  const axle={speed:20,rearLeftSurface:'jam',rearRightSurface:null};
+  slow.record(sample(0,10,axle));
+  slow.record(sample(.05,20,{...axle,rearRightSurface:'oil',jumpHeight:.2}));
+  slow.record(sample(.10,30,{...axle,rearRightSurface:'jam'}));
+  slow.record(sample(.15,40,{rearRightSurface:'ice'}));
+  for (const [lang,description] of [['fr','La confiture te ralentit · Glace, ça glisse'],
+    ['en','Jam slows you down · Slippery ice']]) {
+    document.documentElement={lang};
+    const map=slow.panel(true,end,catalog).children[1].children[1];
+    assert.equal(map['aria-description'],description);
+  }
+  document.documentElement={lang:'fr'};
+}
 for (const state of [sample(0,0),sample(.1,10),sample(.11,2000,{falling:true}),
   sample(.12,2000,{recovery:.1}),sample(.13,90),sample(.2,95),end,sample(.3,110)]) clip.record(state);
 const panel=clip.panel(true,end,catalog);

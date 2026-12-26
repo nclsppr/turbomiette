@@ -3072,6 +3072,24 @@ Le [calcul de contact](../web/src/tire-contact.js) retient la hauteur maximale d
 
 Comparaison locale avec la #284 dans Tartines en cavale. Huit gerbes imposées à partir de la démo de Lola Pop, graine 42, et quatre dirigées vers les côtés de la tartine à 60, 120, 144 et 240 Hz donnent 15 936 poses identiques bit à bit. Sur cet échantillon, les transformations de coordonnées passent de 95 616 à 13 662, centres compris, et les lectures du marquage de 18 672 à 6 176. Ces compteurs ne mesurent pas la cadence sur appareil.
 
+## Revoir le sol sous chaque roue
+
+Sur les six circuits et les trois spéciales, le [plan du ralenti](../web/src/finish-art.js) reprend les matières de la minicarte et les couleurs des décors sur les vibreurs. Les motifs du tapis, du bois et de la glace passent sous le tracé, le pointillé et les portes. Le fond reste en cache pendant la lecture et le rembobinage.
+
+L’[enregistrement](../web/src/last-corner.js) retient les contacts arrière des joueurs aux instants déjà échantillonnés, dans la limite de 95 poses. Le ralenti dessine au plus un grain ou une goutte par roue et par pose pour le pilote suivi. Le déplacement et le fondu dépendent du temps de l’extrait. Les deux roues peuvent ainsi rouler sur des matières différentes, y compris à cheval sur le pont du garage. La [palette et le seuil de vitesse](../web/src/tire-materials.js) sont communs avec la course. Le plan décrit une seule fois les surfaces glissantes ou collantes rencontrées par le pilote, même à faible vitesse.
+
+Les [tests du ralenti](../web/scripts/test-last-corner.mjs) vérifient les neuf projections, les essieux à cheval sur deux matières, les sauts, les secours, les changements de point de vue et le retour à la même image. Le [test de course](../web/scripts/qualify-race-effects.mjs) compte aussi les pictogrammes de danger avant de contrôler leur lisibilité sur la minicarte.
+
+## Garder le podium ouvert et le ralenti lisible
+
+À 680 × 541 dans la Coupe de la maison, le titre et le bouton de la manche suivante pouvaient rogner le plan et le temps de lecture. Le [lecteur](../web/src/grand-prix.css) mesure désormais la place entre ces deux éléments pour disposer la carte et les commandes. Après plusieurs ouvertures, Chromium pouvait aussi fermer le podium malgré l’annulation de la fermeture native. Le jeu traite Échap dès l’appui et rend le focus au titre du ralenti. Le [parcours de coupe](../web/scripts/qualify-resilience.mjs) vérifie ces retours successifs au clavier et la navigation à la manette jusqu’à 200 %.
+
+## Éviter les lectures de relief au-dessus des rampes
+
+Le [calcul de contact](../web/src/tire-contact.js) compare la hauteur des jets au prolongement de la pente en tenant compte du marquage et de la taille des éclats. Il garde le contrôle des six pointes lorsque la marge est insuffisante ou le relief inconnu.
+
+Comparaison locale avec la #285 sur 71 départs de jets imposés au pied des deux rampes de Dodo Rodéo, du pont du garage, de la planche du square et de la racine en forêt. Les points de départ proviennent de la démo de Lola Pop, graine 42, une image sur huit à 60 Hz hors chute, saut et secours. À 60, 120, 144 et 240 Hz, les 8 662 poses concordent bit à bit. Sur cet échantillon, les lectures du marquage passent de 51 972 à 15 216. Cette comparaison ne mesure pas la cadence sur appareil.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
