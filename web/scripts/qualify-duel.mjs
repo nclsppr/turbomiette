@@ -526,6 +526,9 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   // Identify the car by driver, independently of finish order or points.
   const standings=page.locator('ol[aria-labelledby="cup-heading"]');
+  assert.deepEqual(await standings.locator('.cup-score').allTextContents(),['1 pt','0 pt','0 pt','0 pt']);
+  assert.deepEqual(await standings.locator('.cup-meter').evaluateAll(bars=>
+    bars.map(bar=>bar.style.getPropertyValue('--fill'))),['100%','0%','0%','0%']);
   for (const list of [podium,standings]) {
     const seats=list.locator('.podium-seat');
     assert.equal(await seats.count(),2);
@@ -606,6 +609,12 @@ try {
       });
   }),'times, margins and points must follow text enlargement without clipping');
   assert.equal(await podium.locator('.podium-car:visible').count(),0);
+  assert.ok(await standings.evaluate(list=>[...list.children].every(row=>{
+    const points=row.querySelector('.cup-score'), box=points.getBoundingClientRect();
+    const name=row.querySelector('strong').getBoundingClientRect();
+    return parseFloat(getComputedStyle(points).fontSize)>=parseFloat(getComputedStyle(document.documentElement).fontSize)
+      && box.right<=row.getBoundingClientRect().right+1 && (box.top>=name.bottom-1 || box.left>=name.right-1);
+  })),'points remain clear of both player names at double text size');
   await snapshot('duel-podium-large');
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));

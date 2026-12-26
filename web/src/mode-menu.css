@@ -91,16 +91,31 @@
   .cup-title small { width:100%; text-align:left; }
   .cup-victory > :is(img,.crew-badge) { display:none; }
 }
-/* With the winner beside the times, put both actions on one line
-   while the trophy and next circuit still have room at this text size. */
+/* Keep both actions together across the 540px breakpoint. A second
+   button row used to hide two finishers at double text size. */
 @media (min-width:760px) and (541px <= height <= 720px) {
-  #panel:has(.cup-title) { padding:14px; max-height:95svh; }
+  #panel:has(.cup-title) { padding:clamp(8px,10svh - 46px,14px) 14px; max-height:95svh; }
+  #panel:has(.cup-title) #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+  /* Share one line with the champion so the save status still fits
+     underneath the four scores. Let long titles wrap at large sizes. */
   @container cup (width >= 31em) {
-    #panel #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+    #panel-body #cup-heading:has(+ p) { grid-column:1; margin-block:10px 4px; }
+    #panel-body #cup-heading + p { grid-column:2; margin-block:10px 4px; text-align:right; }
+  }
+  @media (max-height:600px) {
+    .cup-title { min-height:44px; padding-block:3px; }
+    .cup-title svg { width:32px; height:32px; }
+    .cup-victory > img { max-height:52px; }
+    .cup-victory .crew-badge { font-size:20px; }
+    .next-course .cup-stop-photo { width:18%; }
+    #panel:has(.cup-title) .race-podium li { padding-block:2px; }
   }
 }
 @media (max-height:540px) {
   #panel:has(.cup-title) { padding:8px; }
+  @container cup (width >= 500px) {
+    #panel #panel-actions:has(.next-course) { grid-template-columns:minmax(0,1fr) 32%; }
+  }
   @container cup (width < 23em) {
     .cup-title,.cup-title small,.cup-victory strong,.cup-victory strong span,
     .next-course small,.next-course strong { font-size:max(19px,.75rem); }

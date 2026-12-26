@@ -110,14 +110,23 @@ export function createPadMenu(onArrow) {
     // the document, while dialogs have their own scrolling areas.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
       const body = root.dataset.kind==='help' ? root : element.closest('#panel-body,.gp-drawer');
-      const section = element.getBoundingClientRect();
+      // The save status below the standings has no pad stop of its own.
+      let edge = element;
+      if (step>0 && element.matches('.cup-standings')) {
+        while (edge.nextElementSibling?.matches('p')) edge=edge.nextElementSibling;
+      }
+      const section = edge.getBoundingClientRect();
       const start = body ? body.getBoundingClientRect().top + body.clientTop : 0;
       const height = body?.clientHeight ?? window.innerHeight;
       // Leave room for the focus outline outside the text.
       const inset = !body ? 6 : body===root ? 8 : 0;
       const top = start + inset;
       const bottom = start + height - inset;
-      const remaining = step<0 ? top-section.top : section.bottom-bottom;
+      // The sprint list is the only reading stop for the winner above
+      // the times and the change-of-sides or total-time note below them.
+      const remaining = element.matches('.sprint-times')
+        ? (step<0 ? body.scrollTop : body.scrollHeight-height-body.scrollTop)
+        : (step<0 ? top-section.top : section.bottom-bottom);
       if (remaining>1) {
         const halfPage = Math.ceil(height/2);
         // Space the stops evenly to avoid a final press for a few pixels.

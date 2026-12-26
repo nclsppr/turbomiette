@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 import {chooseMode} from './choose-mode.mjs';
+import {garagePad} from './garage-pad.mjs';
 import {mkdir} from 'node:fs/promises';
 
 const [site,browserName='chrome',output]=process.argv.slice(2);
@@ -62,6 +63,9 @@ try {
   await page.setViewportSize({width:844,height:390});
   await page.locator('#go:enabled').waitFor();
   await capture('garage');
+  const pad=await garagePad(page);
+  await page.evaluate(()=>Object.assign(navigator.getGamepads()[0],{index:0,id:'Sprint pad'}));
+  await page.selectOption('#controls-1','pad');
   // Keep the actual first grid on screen until both painted cars are inspected.
   let release;
   const held=new Promise(resolve=>{release=resolve;});
@@ -84,6 +88,8 @@ try {
     await capture('grid');
   } finally {release();}
   await page.setViewportSize({width:844,height:390});
+  await page.locator('#panel[open][data-kind=pause]').waitFor();
+  await pad(9);
   const results=page.locator('#panel[open][data-kind=results]');
   const finish=safari?'Finish at gate 1':'Arrivée à la porte 1';
   for (const heat of [1,2]) {
@@ -135,6 +141,24 @@ try {
               clock.offsetHeight<=parseFloat(getComputedStyle(clock).lineHeight)+1;
           });
       }),'read both results at '+width+'px and double text size');
+      // At 200% the sprint note can sit entirely below the times. Reach
+      // it, then read back to the winner without leaving the list.
+      await podium.evaluate(list=>{list.parentElement.scrollTop=0;});
+      for (const key of [13,12]) {
+        const atEdge=()=>podium.evaluate((list,down)=>{
+          const body=list.parentElement;
+          return down ? body.scrollHeight-body.clientHeight-body.scrollTop<=1 : body.scrollTop<=1;
+        },key===13);
+        for (let n=0;n<10 && !await atEdge();n++) {
+          await pad(key);
+          assert.ok(await podium.evaluate(list=>list.matches('.pad-focus:focus')),
+            'keep focus while reading the full sprint recap');
+        }
+        assert.ok(await atEdge(),key===13?'reach the note below the times':'return to the winner');
+      }
+      await pad(12);
+      assert.ok(await results.locator('#panel-actions button').last().evaluate(el=>el===document.activeElement),
+        'leave the recap at its top edge');
     }
     if (heat===2) {
       const splits=await entries.locator('small').allTextContents();

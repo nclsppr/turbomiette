@@ -38,6 +38,7 @@ try {
   await cup.click();
   assert.equal(await page.locator('#track-name').textContent(), names[0]);
   await page.getByRole('button', {name:'Prendre le départ'}).click();
+  const totals = new Map();
   for (const [index, track] of tracks.entries()) {
     await page.waitForFunction(() => /^Tour 1/.test(document.querySelector('#hud-lap').textContent)
       && !document.querySelector('#signal').textContent, null, {timeout: 90000});
@@ -51,8 +52,24 @@ try {
     assert.equal(await page.locator('#hud-lap').textContent(), 'Tour 3/3');
     const order = await page.locator('.race-podium li').allTextContents();
     assert.equal(order.length,4);
-    for (const [width,height] of [[760,541],[1280,720],[960,620]]) {
+    // The third and fourth drivers swap places in the last race, but
+    // not in the final table. Recompute the points from each finish.
+    const drivers=await page.locator('.podium-details strong').allTextContents();
+    for (const [i,name] of drivers.entries()) totals.set(name,(totals.get(name)??0)+4-i);
+    const board=page.getByRole('list',{name:'Classement général'});
+    const expected=[...totals].sort((a,b)=>b[1]-a[1]);
+    const scores=await board.locator('li').evaluateAll(rows=>rows.map(row=>[
+      row.querySelector('b').textContent,row.querySelector('strong').textContent,
+      row.querySelector('.cup-score').textContent,parseFloat(row.querySelector('.cup-meter').style.getPropertyValue('--fill'))
+    ]));
+    assert.deepEqual(scores,expected.map(([driver,n],i)=>[String(i+1),driver,n+' pt'+(n>1?'s':''),100*n/expected[0][1]]));
+    assert.equal(await board.locator('canvas').count(),0);
+    assert.equal(await board.locator('img[alt=""]:visible').count(),4);
+    assert.ok(await board.locator('.cup-meter[aria-hidden=true]').evaluateAll(bars=>
+      bars.length===4 && bars.every(bar=>bar.offsetWidth>0 && bar.offsetLeft===bars[0].offsetLeft)));
+    for (const [width,height,size] of [[760,541,200],[960,620,200],[560,320,100],[760,541,100],[1280,720,100],[960,620,100]]) {
       await page.setViewportSize({width,height});
+      await page.evaluate(n=>{document.documentElement.style.fontSize=n===100?'':n+'%';},size);
       assert.ok(await page.locator('#panel-body').evaluate(body=>{
         const box=body.getBoundingClientRect();
         return [...body.querySelectorAll('.race-podium li')].every(row=>{
@@ -61,7 +78,7 @@ try {
         }) && [...document.querySelectorAll('#panel-actions button')].every(button=>
           button.offsetHeight>=44 && button.scrollWidth<=button.clientWidth+1 &&
           button.getBoundingClientRect().bottom<=innerHeight);
-      }),track+' four finishers and actions at '+width+' × '+height);
+      }),track+' four finishers and actions at '+width+' × '+height+' at '+size+'%');
     }
     assert.equal(await page.locator('.race-podium li').first().getAttribute('data-medal'),track + '-gold');
     assert.equal(await page.locator('.cup-title use').getAttribute('href'),'#event-promenadeCup');
@@ -85,6 +102,9 @@ try {
       assert.equal(await page.locator('.victory-lane .crew-badge').count(),0);
       assert.ok((await page.locator('.victory-lane img').getAttribute('src')).includes('/'+track+'.webp'));
     }
+    const status=page.locator('#panel-body').getByText('Démonstration · aucun résultat enregistré.',{exact:true});
+    assert.ok(await status.evaluate(p=>p.getBoundingClientRect().bottom<=p.parentElement.getBoundingClientRect().bottom+1),
+      'the save notice fits underneath the scores at 960 × 620');
     await page.screenshot({path:join(directory,track + '-podium.png')});
     stages.push({track,order});
     console.log(track + ' · trois tours, caméra et podium');

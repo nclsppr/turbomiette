@@ -16,7 +16,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-800.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import {makeTurboGauge} from './turbo-gauge.js';
-import {circuitArtwork, crewArtwork, crewGallery, driverPortrait, mapCars, markDrivers, podiumSeat, pollModelShoulders, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
+import {circuitArtwork, crewArtwork, crewGallery, crewPortrait, driverPortrait, mapCars, markDrivers, podiumSeat, pollModelShoulders, previewCircuit, previewDriver, raceCrew, raceMiniature, racePhoto, retryCrew, showCourseImage} from './studio.js';
 import {drivingSchool, padSettings, controlsPanel, controlSummary, padSummary, updateControlGuide} from './driving-school.js';
 import {boardView,trialResultView,trialSheet} from './trial-results.js';
 import {makeMinimap, makePauseMap} from './minimap.js';
@@ -716,6 +716,38 @@ function leaderboard(rows) {
   for (const row of rows) { const li=document.createElement('li'); li.append(row); ol.append(li); }
   return ol;
 }
+function cupStandings(state, heading) {
+  const list = document.createElement('ol');
+  list.className = 'cup-standings';
+  list.tabIndex = 0;
+  list.setAttribute('role','list');
+  list.setAttribute('aria-labelledby',heading.id);
+  // Keep the engine's tie-break order. Equal totals still fill the same
+  // distance, even when the latest race gave the lead to another driver.
+  const lead = Math.max(1,state.standings[0].points);
+  list.style.setProperty('--step',100/lead+'%');
+  for (const [index,{id,points}] of state.standings.entries()) {
+    const row = document.createElement('li');
+    const place = document.createElement('b');
+    place.textContent = index+1;
+    const driver = document.createElement('strong');
+    driver.append(podiumName(state,id));
+    const car = state.racers.find(r=>r.id===id);
+    const portrait = car && crewPortrait(car.driverID);
+    const meter = document.createElement('span');
+    meter.className = 'cup-meter';
+    meter.setAttribute('aria-hidden','true');
+    meter.style.setProperty('--fill',100*points/lead+'%');
+    const score = document.createElement('span');
+    score.className = 'cup-score';
+    score.textContent = points+' pt'+(points>1?'s':'');
+    row.append(place,' ');
+    if (portrait) row.append(portrait);
+    row.append(driver,' ',meter,score);
+    list.append(row);
+  }
+  return list;
+}
 function racePodium(state, circuit) {
   const list = document.createElement('ol');
   list.className = 'race-podium';
@@ -873,14 +905,7 @@ function finish(s) {
     if (s.phase === 'finished' && s.winnerID) {
       content.push(paragraph(entrantName(s,s.winnerID) + (s.mode==='season'?' remporte la Coupe des flocons.':cup ? (s.mode === 'houseCup' ? ' remporte la Coupe de la maison.' : ' remporte la Coupe en promenade.') : ' remporte le championnat.')));
     }
-    const standings = leaderboard(s.standings.map(r=>{
-      const row=podiumName(s,r.id);
-      row.append(' · '+r.points+' pt'+(r.points>1?'s':''));
-      return row;
-    }));
-    standings.tabIndex = 0;
-    standings.setAttribute('aria-labelledby',heading.id);
-    content.push(standings);
+    content.push(cupStandings(s,heading));
   }
   const title = round ? cupTitle(s.mode,round,round.champion && entrantName(s,s.winnerID),catalog,s.duel) :
     s.mode==='special' ? 'Épreuve spéciale' : chapter ? 'Grand Prix' : trial ? 'Ton chrono' :

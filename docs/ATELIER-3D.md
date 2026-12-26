@@ -3014,6 +3014,24 @@ Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) vérifient l’ordre,
 
 La [Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) vérifie les quatre lignes et les actions sur les trois podiums à 760 × 541, 960 × 620 et 1 280 × 720. Le [test en duel](../web/scripts/qualify-duel.mjs) couvre aussi l’écart entre les pilotes et les commandes à 760 × 541 et 960 × 620.
 
+## Éviter les calculs inutiles au sommet des gerbes d’étincelles
+
+Pour une gerbe lancée à plat, la hauteur de la pointe la plus basse se déduit des trois axes de la particule. Si cette pointe dépasse déjà le sommet possible du décor, [le contrôle de contact](../web/src/tire-contact.js) peut ignorer les six transformations vers les coordonnées du circuit. Ce raccourci s’applique aux règles et à la confiture de **Tartines en cavale** et au tapis de **Dodo Rodéo**. Sur un dévers ou près du sol, chaque pointe garde son contrôle habituel.
+
+Le [test de contact](../web/scripts/test-contact.mjs) vérifie le cas à plat et la garde de 0,001 unité de scène après inclinaison. Une comparaison locale de 23 904 poses entre 60 et 240 Hz simulés a compté 124 524 transformations au lieu de 143 424, à positions identiques. Cette mesure concerne uniquement les pointes des particules.
+
+## Relire les deux manches du Duel express à la manette
+
+À 560 × 320 et 640 × 360 avec le texte à 200 %, le défilement s’arrêtait au dernier chrono et la consigne de permutation restait sous les boutons. La [navigation à la manette](../web/src/pad-menu.js) inclut désormais le texte sous les temps et permet de remonter au vainqueur. Le [test de Duel express](../web/scripts/qualify-sprint.mjs) parcourt le récapitulatif dans les deux sens, sur les deux manches, en paysage et en portrait.
+
+## Comparer les points et garder les quatre temps à l’écran
+
+Sur le [podium Web](../web/src/ui.js), le classement général associe le rang, le portrait du garage et le total de chaque pilote. Un segment correspond à un point. Le premier total remplit la barre et des scores égaux occupent la même longueur, dans l’ordre décidé par le moteur. Lorsque la place manque, les chiffres et les noms restent prioritaires. En [duel](../web/scripts/qualify-duel.mjs), chaque joueur conserve son numéro et son repère de siège.
+
+À 200 % de texte, le passage de 540 à 541 pixels de hauteur empilait les actions et masquait deux temps à 760 pixels de large. Les [commandes de coupe](../web/src/mode-menu.css) restent désormais côte à côte sur ces écrans. La [Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) vérifie les trois podiums à 560 × 320 en texte normal, puis à 760 × 541 et 960 × 620 en texte normal et doublé. Elle recalcule les points à partir de chaque arrivée et contrôle les barres du classement final.
+
+Sur la finale à 960 × 620, le nom du vainqueur et **Classement général** partagent une ligne. Le message de sauvegarde reste alors lisible sous les points. Sur les écrans plus petits, la [manette](../web/scripts/qualify-resilience.mjs) permet de lire les indications sous le dernier score avant de passer à la rediffusion.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
