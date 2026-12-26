@@ -66,11 +66,16 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
   ctx.fill();
   // A narrow enamel lip on the cast body. Clip it to the actual bonnet,
   // including the tapered noses, without touching either seat outline.
-  ctx.save();
-  ctx.clip();
-  box('#ffffff70',-11,-6.5,22,1.15);
-  box('#08163955',-11,5.1,22,1.4);
-  ctx.restore();
+  // Papi's roof reaches both sills. Glaze the roof itself below and
+  // leave the thin band of team paint around it intact.
+  if (id!=='papi') {
+    const edge=id==='gigi'?5:id==='baron'?6:6.5;
+    ctx.save();
+    ctx.clip();
+    box('#ffffff70',-11,-edge,22,.7);
+    box('#08163955',-11,edge-.8,22,.8);
+    ctx.restore();
+  }
 
   for (const side of [-1,1]) {
     for (const axle of [-6.5,6.5]) {
@@ -149,6 +154,8 @@ export function paintCar(ctx,{driverID:id,colour,seat,rim,bodyKit}) {
     case 'papi':
       box(ink,-9,-5.3,18,10.6,2);
       box(cream,-8.5,-4.7,13,9.4,1.7);
+      box(paper,-7.3,-4.6,10.6,.7,.35);
+      box('#d89952',-7.3,3.9,10.6,.7,.35);
       // Winged pilot roundel and biscuit chevrons on the roof.
       for (const side of [-1,1]) {
         for (let i=0;i<3;i++) box(i===1?'#1e4265':'#ffc455',-7.5+i,side*(2.6-i)-.4,5-i,.8);
