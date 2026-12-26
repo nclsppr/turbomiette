@@ -234,9 +234,9 @@ export function bridgeHeight(x,north) {
 export const toastHeight=.01375*8;
 const butterHeight=.025*.96;
 const toastCos=Math.cos(1.07), toastSin=Math.sin(1.07);
-export function onToast(x,north) {
+export function onToast(x,north,pad=0) {
   const dx=x-17.2, dz=2.48-north;
-  return Math.abs(dx*toastCos-dz*toastSin)<.48 && Math.abs(dx*toastSin+dz*toastCos)<.40;
+  return Math.abs(dx*toastCos-dz*toastSin)<.48+pad && Math.abs(dx*toastSin+dz*toastCos)<.40+pad;
 }
 
 function butterEdge(x,north) {
@@ -265,6 +265,10 @@ export function rulerEdge(x,north) {
 export function tableHeight(x,north,radius=0) {
   // Use the short axis to cover a spinning tip on either side of the ellipse.
   if(x<8)return ((x-5.6)/.82)**2+((north-6.8)/.59)**2<=(1+radius/.59)**2 ? .075 : 0;
+  // Crumbs can spin back onto the toast from the table. The rolled
+  // crust fits within .46 × .38 of the centre in local coordinates,
+  // .02 inside the wheel footprint. Exclude the overhanging arrow.
+  if(x>15 && north<4)return onToast(x,north,radius-.02) ? breadHeight(x,north,radius) : 0;
   if(x>15)return coffeeEdge(x,north)<=radius ? coffeeHeight : 0;
   return rulerEdge(x,north)<=radius+.001 ? .043 : 0;
 }

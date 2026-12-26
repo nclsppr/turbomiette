@@ -295,8 +295,10 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   let floor=g.floor;
   if(g.onBread)floor=Math.max(floor,breadHeight(position.x,-position.z,length)+.001);
   // A tip can reach the crossing or a spill before the centre does.
-  if(g.tableTop && position.y-length<g.tableTop+.001)
-    floor=Math.max(floor,tableHeight(position.x,-position.z,length)+.001);
+  if(g.tableTop && position.y-length<g.tableTop+.001) {
+    const top=tableHeight(position.x,-position.z,length);
+    if(top)floor=Math.max(floor,Math.max(top,g.crustInk)+.001);
+  }
   // A metal shaving can turn back over the oil from a dry rear tire.
   // Its longest axis also bounds the rounded silhouette in a mixed spray.
   if(g.surface===surfaces.metal && position.y-length<oilHeight+.001 && oilEdge(position.x,-position.z)<=length)
@@ -617,6 +619,10 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // A dry crumb travels at most .214 from the axle, plus .041
           // for its longest axis. Skip distant relief for its whole flight.
           g.tableTop=state.track==='breakfast' && material==='table' ? tableHeight(g.x,-g.z,.26) : 0;
+          // The .50 ink pad covers the entire flight. Only use this
+          // elevated layer once a spinning tip can reach the bread.
+          g.crustInk=g.tableTop>=toastHeight && inkAt ? inkAt(g.x,-g.z,toastHeight) : 0;
+          if(g.crustInk>g.tableTop)g.tableTop=g.crustInk;
           if(bed)g.floor=bedFibreFloor(g.x,-g.z);
           // The workshop floor is level, but even a bare tile can cut
           // through a long metal shaving. Keep clear of the paint as well.

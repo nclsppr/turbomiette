@@ -728,10 +728,35 @@ function checkToast(model,ink) {
   const jet=debrisPose(bare.getObjectByName('Tire debris'),0,new Matrix4());
   assert(point.set(-1,0,0).applyMatrix4(jet).distanceTo(new Vector3(16.86,.09,-2.07))<1e-5);
   assert(below()>.14);
-  // Fire one pulse back across each edge with the chassis already on
-  // the table. Keep its launch transform after the car has moved away.
   const pose=new Matrix4(), centre=new Vector3();
   const breadRay=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.079);
+  // The tire is .005 past the crust, on the table. At the start of
+  // the arc a rotating tip can reach the bread before the centre does.
+  breadRay.ray.origin.set(17.2,.119,-2.48);
+  const [slice]=breadRay.intersectObjects(meshes,false);
+  assert(slice && Math.abs(slice.point.y-.11)<.001);
+  checkTableCrumbs([0,1,2,3].map(side=>{
+    const heading=1.07+side*Math.PI/2, d=(side%2 ? .40 : .48)+.185;
+    return [100*(17.2+d*Math.cos(heading)),100*(2.48+d*Math.sin(heading)),heading,[slice.object]];
+  }));
+  // The second tire throws a crumb obliquely across the printed
+  // crust. At 1/15 s its tip is over both the bread and the arrow.
+  for(const hz of [60,120,240]) {
+    const driver={...low,x:1665.71,y:196.53,heading:Math.PI+.27,height:0,chassisLift:0,speed:300,drift:1};
+    const race={...launch,racers:[driver]}, world=new Scene();
+    const frame=raceEffects(world,race,false,null,null,ink), trail=world.getObjectByName('Tire debris');
+    for(let n=0;n<hz/15;n++) {
+      frame(race,{},1/hz,640,false,false,false);
+      driver.speed=driver.drift=0;
+    }
+    assert.equal(trail.count,2);
+    debrisPose(trail,1,pose);
+    point.fromBufferAttribute(trail.geometry.attributes.position,1).applyMatrix4(pose);
+    breadRay.ray.origin.set(point.x,.139,point.z);
+    const top=below();
+    assert(breadRay.intersectObject(slice.object,false).length && top>.14);
+    assert(point.y>top,'crumb through the printed crust at '+hz+' Hz');
+  }
   // Free laps hide the arrow and omit the ink grid. In a duel the
   // other car's coffee spray can round every crumb in the shared batch.
   for(const [hz,light,mixed=false] of [[60,false],[60,true],[120,false],[120,true],[120,false,true]]) {
@@ -766,6 +791,8 @@ function checkToast(model,ink) {
     }
     assert(checked>0,'missing crumbs over butter');
   }
+  // Fire one pulse back across each edge with the chassis already on
+  // the table. Keep its launch transform after the car has moved away.
   for(const hz of [60,120]) for(const light of [false,true]) for(let side=0;side<4;side++) {
     const heading=1.07+side*Math.PI/2, d=(side%2 ? .40 : .48)+.32;
     const car={...low,x:(17.2+d*Math.cos(heading))*100,y:(2.48+d*Math.sin(heading))*100,
@@ -836,15 +863,10 @@ function checkToast(model,ink) {
 }
 
 // On the table the rear wheels are dry, but the rotating tips can
-// cross a ruler end or the rim of a spill before the centre does.
-function checkTableCrumbs(rulers,toppings,coffee) {
+// cross the crust, a ruler end or the rim of a spill before the centre does.
+function checkTableCrumbs(cases) {
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.11);
   const point=new Vector3(), pose=new Matrix4();
-  const cases=[
-    [1276,168,0,rulers],[996,168,Math.PI,rulers],
-    [1276,712,0,rulers],[996,712,Math.PI,rulers],
-    [654,667.4,0,toppings],[1804,557.4,0,[coffee]]
-  ];
   const failures=[];
   for(const [x,y,heading,meshes] of cases) {
     for(const [hz,light,mixed=false] of [[60,false],[60,true],[120,false],[120,true],[120,false,true]]) {
@@ -1405,7 +1427,11 @@ for (const [track,probes,inks,stage] of [
         if(m.isMesh && m.material.depthWrite && area.containsBox(new Box3().setFromObject(m))) toppings.push(m);
       });
       assert(toppings.includes(jam) && toppings.length>1,'jam and seeds');
-      checkTableCrumbs(rulers,toppings,puddles[1]);
+      checkTableCrumbs([
+        [1276,168,0,rulers],[996,168,Math.PI,rulers],
+        [1276,712,0,rulers],[996,712,Math.PI,rulers],
+        [654,667.4,0,toppings],[1804,557.4,0,[puddles[1]]]
+      ]);
     }
     const rug=binding && [binding,...floor.filter(m=>m.material.depthWrite)];
     // Fire just once. Inspect the packed octahedra while the driver moves

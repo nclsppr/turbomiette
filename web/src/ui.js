@@ -549,6 +549,11 @@ switchTracks.addEventListener('click', () => {
   byId('mode').dispatchEvent(new Event('change', {bubbles:true}));
 });
 
+function rememberedTrack(mode) {
+  const track=pref('track','breakfast');
+  return mode==='special' ? pref('special-track',track) : track;
+}
+
 function changeMode(preferredTrack) {
   picker.update();
   const mode = byId('mode').value;
@@ -610,7 +615,7 @@ function changeMode(preferredTrack) {
     } else b.setAttribute('aria-label',name);
     return b;
   }));
-  const remembered = preferredTrack ?? pref(key, pref('track','breakfast'));
+  const remembered = preferredTrack ?? rememberedTrack(mode);
   const selected = !itinerary && !sprint && courses.find(c => c.trackID === remembered);
   previewDriver(catalog.drivers.find(d=>d.id===driverID));
   chooseTrack((selected || courses[0]).trackID);
@@ -1015,7 +1020,7 @@ function closeReplay() {
   return true;
 }
 function back(root) {
-  if (root===panel && modalKind==='cups') return picker.back();
+  if (root===panel && picker.back(modalKind)) return;
   if (root === garage) return closeOptions();
   // Toggle off a pending key edit before leaving the controls dialog.
   if (modalKind === 'help' && document.activeElement.matches('.key-grid [aria-pressed=true]'))
@@ -1346,8 +1351,8 @@ for (const [action,b] of driveButtons) {
 }
 panel.addEventListener('cancel',e=>{
   e.preventDefault();
-  if (modalKind==='cups') picker.back();
-  else if (modalKind==='pause') resume();
+  if (picker.back(modalKind)) return;
+  if (modalKind==='pause') resume();
   else if (modalKind==='results') closeReplay();
   else closePanel();
 });
@@ -1476,7 +1481,10 @@ async function initialize() {
     drawPauseMap=makePauseMap(catalog);
     drawCockpitGuide=makeCockpitGuide(byId('cockpit-guide'),catalog);
     populate();
-    picker.ready(catalog,campaign.menuEvents);
+    picker.ready(catalog,campaign.menuEvents,{
+      preferred:()=>modeTrigger.value==='special' ? trackID : rememberedTrack('special'),
+      select:chooseSpecial
+    });
   } catch(e) {
     // Like the entry in index.html, retry only on the original navigation.
     // A failed preload alone is harmless if import() still resolves.

@@ -28,8 +28,8 @@ export function coursePoster(course,special) {
   return poster;
 }
 
-// Keep the garage usable during the Wasm download. Posters and validated
-// saved grids arrive later, without replacing the focused button.
+// Keep the garage usable during the Wasm download. Posters, the stage
+// picker and valid saves arrive without replacing the focused button.
 const modes = {
   championship:['Championnat','Gagne trois manches sur le circuit de ton choix.'],
   grandPrix:['Grand Prix','Relève trois défis par circuit et gagne des étoiles.'],
@@ -130,7 +130,7 @@ function readChoice(button,down) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog, lastMode, menuEvents;
+  let catalog, lastMode, menuEvents, stagePicker;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
@@ -229,7 +229,13 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     if (!catalog) return;
     const saved=menuEvents();
     for (const row of list.children) {
+      if (row.dataset.stage) {
+        const done=saved.special?.completed.includes(row.dataset.stage);
+        row.querySelector('.event-award').hidden=!done;
+        continue;
+      }
       const id=row.dataset.mode;
+      if (id==='special') row.dataset.submenu=id;
       const event=saved[id];
       const label=id==='cups' && (saved.houseCup || saved.promenadeCup)
         ? 'Reprendre une épreuve' : event?.label;
@@ -264,12 +270,62 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     // A save in another tab often leaves this card unchanged. Preserve
     // touch scrolling too, even when no arrow key has recorded a position.
     const active=document.activeElement;
-    if (!reading && list.contains(active)) rememberChoice(active);
+    const body=list.parentElement;
+    const offset=list.contains(active) ? active.offsetTop-body.scrollTop : null;
+    if (offset!==null) rememberChoice(active);
     decorate(list);
-    followChoice();
+    if (offset!==null && active.offsetHeight===reading.height && body.clientHeight===reading.viewport) {
+      // A different cup's resume banner can move this one. Restore the
+      // same line even in browsers that already applied scroll anchoring.
+      body.scrollTop=active.offsetTop-offset;
+      rememberChoice(active);
+    } else followChoice();
   }
 
-  function open(level='modes',returning=false) {
+  function select(id,row,stage) {
+    closePanel();
+    if (stage) stagePicker.select(stage);
+    else if (id!==trigger.value) choose(id);
+    // Only an explicit second press can restore a grid and start a race.
+    const resume=row.querySelector('.event-resume') && document.querySelector('#grand-prix .resume-cup');
+    const target=resume || trigger;
+    target.focus({preventScroll:true});
+    queueMicrotask(()=>{
+      if (document.activeElement===target) target.scrollIntoView({block:'nearest'});
+    });
+  }
+
+  // Browsing stages must leave the previous cup, saved track and seats
+  // intact. Only a confirmed choice uses the garage's solo shortcut.
+  function openStages() {
+    const group=document.createElement('div');
+    group.className='event-list';
+    const preferred=stagePicker.preferred();
+    let target;
+    for (const stage of catalog.season.stages) {
+      const row=document.createElement('button');
+      row.type='button';
+      row.dataset.stage=stage.id;
+      row.setAttribute('aria-description',catalog.artworkDescriptions[stage.id]);
+      if (stage.trackID===preferred) target=row;
+      row.setAttribute('aria-pressed',String(trigger.value==='special' && row===target));
+      const copy=document.createElement('span');
+      const meta=document.createElement('small');
+      meta.className='event-meta';
+      const distance=text('span',stage.laps+' tours');
+      distance.className='event-distance';
+      const done=text('span','Terminé');
+      done.className='event-award';
+      meta.append(distance,done);
+      copy.append(text('strong',stage.title),text('span',stage.brief),meta);
+      row.append(copy,coursePoster(stage,true));
+      row.onclick=()=>select('special',row,stage);
+      group.append(row);
+    }
+    showChoices('special','Épreuves spéciales',group,target);
+  }
+
+  function open(level='modes',returning) {
     const choosingCup = level==='cups';
     const group = document.createElement('div');
     group.className = 'event-list';
@@ -278,6 +334,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       const row = document.createElement('button');
       row.type = 'button';
       row.dataset.mode = id;
+      if (id==='cups') row.dataset.submenu=id;
       row.setAttribute('aria-pressed', String(id===selected));
       const copy = document.createElement('span');
       copy.append(text('strong',name),text('span',description));
@@ -295,23 +352,27 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       if (id!=='sprint') row.onfocus = () => { lastMode = id; };
       row.onclick = () => {
         if (id==='cups') return open('cups');
-        closePanel();
-        if (id!==trigger.value) choose(id);
-        const resume=row.querySelector('.event-resume') && document.querySelector('#grand-prix .resume-cup');
-        // Focus the existing action. Only an explicit second press can
-        // restore the drivers and launch the next race.
-        const target=resume || trigger;
-        target.focus({preventScroll:true});
-        queueMicrotask(()=>{
-          if (document.activeElement===target) target.scrollIntoView({block:'nearest'});
-        });
+        if (id==='special' && stagePicker) return openStages();
+        select(id,row);
       };
       group.append(row);
     }
-    decorate(group);
     const title = choosingCup ? 'Choisis ta coupe' : 'Choisis ton mode';
-    const back = choosingCup ? ['Modes de jeu',()=>open('modes',true)] : ['Fermer',closePanel];
-    showPanel(level,title,[group],[back]);
+    const target = returning ? group.querySelector('[data-mode="'+returning+'"]') :
+      group.querySelector('[aria-pressed=true]');
+    showChoices(level,title,group,target);
+  }
+
+  function back(level) {
+    if (level!=='cups' && level!=='special') return false;
+    open('modes',level);
+    return true;
+  }
+
+  function showChoices(level,title,group,target) {
+    decorate(group);
+    const backAction = level==='modes' ? ['Fermer',closePanel] : ['Modes de jeu',()=>back(level)];
+    showPanel(level,title,[group],[backAction]);
     resize.disconnect();
     resize.observe(group.parentElement);
     // A quick rotation can return to the previous size between two paints.
@@ -321,8 +382,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       resize.unobserve(group);
       resize.observe(group);
     });
-    const target = returning ? group.querySelector('[data-mode=cups]') :
-      group.querySelector('[aria-pressed=true]') ?? group.firstElementChild;
+    target ??= group.firstElementChild;
     lastMode = group.firstElementChild.dataset.mode;
     target.focus({preventScroll:true});
     revealChoice(target);
@@ -336,12 +396,13 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   return {
     update,
     refresh,
-    ready(data,readEvents) {
+    ready(data,readEvents,stages) {
+      stagePicker = stages;
       catalog = data;
       menuEvents = readEvents;
       refresh();
     },
-    back:()=>open('modes',true),
+    back,
     move(key) {
       const active = document.activeElement;
       const panel = active.closest('#panel[open]');
