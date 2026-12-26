@@ -47,6 +47,19 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
   let rankedTicket, legacyTime, displayedCamera, displayedFallback;
   let previous, notified = 0, lastPhase, options = {}, state, ghostSaved = false;
   function aspect() { return Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight); }
+  // Browsing the garage must never load a replay into the race or
+  // substitute a friend's challenge or an older version for a personal best.
+  async function trialRecord(course, {driver, difficulty, guest}, stillOpen) {
+    if (demo || guest) return;
+    const key = engine.ghostKey(course.id, driver, difficulty);
+    const raw = await readGhost(key);
+    if (!raw || !stillOpen() || !engine.validGhost(raw, course.laps * course.gateGeometry.length)) return;
+    try {
+      const record = JSON.parse(raw);
+      if (record?.key === key && Number.isFinite(record.finishTime) && record.finishTime > 0) return record.finishTime;
+    } catch { /* An unreadable local replay leaves its course available. */ }
+  }
+
   function ghostKey() {
     return engine.ghostKey(options.track, options.driver, options.difficulty);
   }
@@ -164,7 +177,7 @@ export async function initializeGame(canvas, { onState = () => {}, onError = () 
     else if (running && !paused) { audio.play(); void audio.setTrack(state.track); raf = requestAnimationFrame(frame); }
   }
   document.addEventListener('visibilitychange', visibility);
-  return { catalog: engine.catalog, validResume: engine.validResume, backend: view.backend, showroom: view.showroom, start, nextRound, stop, setPaused,
+  return { catalog: engine.catalog, trialRecord, validResume: engine.validResume, backend: view.backend, showroom: view.showroom, start, nextRound, stop, setPaused,
     // The regular HUD can trail the frozen frame by up to one 75 ms update.
     get pausedRace() { return paused && running ? raceSnapshot() : null; },
     flipCamera: view.flipCamera,

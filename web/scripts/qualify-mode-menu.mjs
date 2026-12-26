@@ -1166,7 +1166,15 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.selectOption('#second-driver','rita');
     const duelGrid=await state();
     await trigger.tap();
-    assert.equal(await panel.locator('[data-stage],[data-chapter]').count(),0);
+    assert.equal(await panel.locator('[data-stage],[data-chapter],[data-trial]').count(),0);
+    await card('timeTrial').tap();
+    const trials=panel.locator('button[data-trial]');
+    await trials.first().focus();
+    await pressPad(13);
+    assert.ok(await trials.nth(2).evaluate(el=>el===document.activeElement));
+    await pressPad(1);
+    assert.ok(await focus('timeTrial'));
+    assert.deepEqual(await state(),duelGrid);
     await card('grandPrix').tap();
     const chapters=panel.locator('button[data-chapter]');
     await chapters.first().focus();
@@ -1592,6 +1600,24 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.setViewportSize({width:1280,height:720});
       const beforeStages=await state();
       await trigger.press('Enter');
+      await card('timeTrial').press('Enter');
+      assert.deepEqual(await trials.locator('strong').allTextContents(),catalog.tracks.map(c=>tr(c.name,lang)));
+      assert.deepEqual(await trials.locator('.event-distance').allTextContents(),catalog.tracks.map(c=>c.laps+' '+tr('tours',lang)));
+      assert.deepEqual(await trials.locator('svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+        catalog.tracks.map(c=>routeOutline(c)));
+      await trials.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+      for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200]]) {
+        await page.setViewportSize({width,height});
+        const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+        assert.ok(await trials.evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
+          row.querySelector('img').offsetHeight>0)));
+        if(scale===100) assert.ok(await panel.locator('#panel-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+        await size.evaluate(el=>el.remove());
+      }
+      await page.keyboard.press('Escape');
+      assert.ok(await focus('timeTrial'));
+      assert.deepEqual(await state(),beforeStages);
+      await page.setViewportSize({width:1280,height:720});
       await card('grandPrix').press('Enter');
       const order=catalog.grandPrix.map(c=>c.trackID);
       assert.deepEqual(await chapters.evaluateAll(rows=>rows.map(el=>el.dataset.chapter)),order);
@@ -1605,12 +1631,21 @@ export async function qualifyModeMenu(browser,site,catalog) {
       assert.ok(await onAction());
       await page.keyboard.press('ArrowUp');
       assert.ok(await chapters.last().evaluate(el=>el===document.activeElement));
-      for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200],[540,415,175]]) {
+      await chapters.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+      // Keep the last row and its stars visible on both sides of the 39rem breakpoint.
+      for(const [width,height,scale] of [
+        [390,844,100],[568,320,100],[656,320,100],[666,320,100],[760,320,100],[670,360,100],
+        [320,320,200],[540,415,175]
+      ]) {
         await page.setViewportSize({width,height});
         const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
         await wholeWords('[data-chapter] strong');
         assert.ok(await chapters.evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
           row.querySelector('img').offsetHeight>0 && row.querySelector('.gp-stars').getBoundingClientRect().width>=44)));
+        if(scale===100 && width>height) {
+          assert.ok(await panel.locator('#panel-body').evaluate(body=>body.scrollHeight<=body.clientHeight+1),
+            lang+' Grand Prix must show all six chapters at '+width+'×'+height);
+        }
         await size.evaluate(el=>el.remove());
       }
       await page.keyboard.press('Escape');
@@ -1690,7 +1725,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await checkShortZoom(page);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: six chapters, nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: six time trials, six chapters, nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 
