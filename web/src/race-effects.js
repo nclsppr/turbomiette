@@ -3,7 +3,7 @@ import { chipGeometry, mixedGeometry, particleBatch, composePose, writePose, upl
 import { projectedNorth } from './race-camera.js';
 import { preferences } from './race-settings.js';
 import { makeDriftSparks } from './drift-effect.js';
-import { bedroomRampHeight, jetFloor, woodFoot, clearParticleTips, onBed, onToast, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
+import { bedroomRampHeight, jetFloor, woodFoot, clearParticleTips, onBed, onToast, bridgeDeck, bridgeHeight, plankHeight, rootHeight, rugContactLift, rugTop, rulerEdge, rulerHeight, toastHeight, breadHeight, tableHeight, coffeeHeight, oilEdge, oilHeight } from './tire-contact.js';
 import { makeTirePrints } from './tire-prints.js';
 import { duelColours as colors } from './duel-colours.js';
 
@@ -293,6 +293,9 @@ function writeTumble(buffer,index,position,g,t,flutter,size,mayRound) {
   // Free laps have no printed arrow over the butter. The longest axis
   // also bounds a crumb rounded by the other driver's spray in a duel.
   let floor=g.floor;
+  // The chalk is horizontal. Its downhill end can stand above the
+  // normal allowance. Cover the grade out to the longest spinning tip.
+  if(g.bridgeInk)floor=bridgeDeck(position.x,-position.z)+g.bridgeInk+length/6.5+.001;
   if(g.onBread)floor=Math.max(floor,breadHeight(position.x,-position.z,length)+.001);
   // A tip can reach the crossing or a spill before the centre does.
   if(g.tableTop && position.y-length<g.tableTop+.001) {
@@ -558,6 +561,9 @@ function wheelDust(scene,state,light,cars,inkAt) {
           // At the lip, the two tires can still be on different materials.
           const bridge=deck===bridgeHeight && material==='table';
           const support=bridge ? bridgeHeight(g.x,-g.z) : 0;
+          // The chip stays within .18 of its launch, inside the ink pad.
+          // Save the relative height once. Free laps have no chalk.
+          g.bridgeInk=support && inkAt ? inkAt(g.x,-g.z,support) : 0;
           const surface=support>0 ? surfaces.wood : surfaces[material??p.surface]??ground;
           const spin=next*2.399963, variance=Math.sin(spin);
           const spread=surface.spread*(1+force*.65+.16*variance);

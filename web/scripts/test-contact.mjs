@@ -1214,12 +1214,35 @@ for (const [track,probes,inks,stage] of [
       const limit=index===0 && hz===240 ? .002 : .04;
       assert(closest>0 && closest<limit,'shaving at bridge exit '+index+' at '+hz+' Hz, gap '+closest);
     }
+    const angle=Math.atan2(.55,-.37), u=Math.cos(angle), v=Math.sin(angle);
+    // Put one rear tire at the low end of a horizontal chalk dash.
+    // The local slope alone misses the overhang on both approaches.
+    const chalk=guides.filter(m=>new Box3().setFromObject(m).max.y>.3);
+    for(const along of [-1.51,1.86]) for(const light of [false,true]) for(const hz of [60,120,240]) {
+      const direction=-Math.sign(along), pitch=Math.atan(1/6.5);
+      const at=along+direction*(.18*Math.cos(pitch)-.026*Math.sin(pitch));
+      const driver={...p,x:100*(6.36+at*u+.146*v),y:100*(14.12+at*v-.146*u),
+        heading:angle+(direction<0?Math.PI:0),speed:260,drift:1,jumpHeight:0,height:(2.56-Math.abs(at))/6.5,
+        chassisLift:0,pitch,bank:0,chassisBank:0,boosting:false,rearLeftSurface:'table',rearRightSurface:'table'};
+      const race={...state,track,racers:[driver]}, world=new Scene();
+      const frame=raceEffects(world,race,light,null,null,ink), trail=world.getObjectByName('Tire debris');
+      let closest=Infinity;
+      for(let n=0;n<hz;n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        for(let i=0;i<trail.count;i++) {
+          debrisPose(trail,i,model);
+          // The paint spans .02 either side, plus .032 for a spinning tip.
+          if(Math.abs((model.elements[12]-6.36)*v+(model.elements[14]+14.12)*u)>.053)continue;
+          closest=Math.min(closest,tipGap(chalk,-Infinity,top));
+        }
+      }
+      assert(closest>0 && closest<.03,'bridge chip over chalk at '+along+' at '+hz+' Hz, gap '+closest);
+    }
     // Drive straight away from each long edge. A shaving from the
     // concrete clears the low side and lands on the slope. The same
     // spray at the centre must stay beneath the level deck. A .01
     // change in offset lets the chip rise above the edge before entry,
     // even when two frames straddle the crossing.
-    const angle=Math.atan2(.55,-.37), u=Math.cos(angle), v=Math.sin(angle);
     for(const side of [-1,1]) for(const [distance,offset,above] of [
       [2.35,1.42,true],[0,1.42,false],[2.17,1.40,false],[2.17,1.41,true]
     ])
