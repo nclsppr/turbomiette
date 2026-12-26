@@ -180,8 +180,10 @@ function longestAxisSq(a,j) {
 export function clearParticleTips(a,j,floor,frame,inkAt) {
   // On a level launch the Y row is translation only. Reject the entire
   // octahedron before transforming six tips high above the table or rug.
+  // Away from raised details a spark lands directly on the ink grid.
   const ceiling=floor===crossingTop ? .111 : floor===rugTop ? .056 :
-    floor===toastTop ? (inkAt ? inkAt.toastCeiling : bareToastCeiling) : 0;
+    floor===toastTop ? (inkAt ? inkAt.toastCeiling : bareToastCeiling) :
+    !inkAt && floor.maxRelief!=null ? floor.maxRelief+.001 : 0;
   if(ceiling) {
     const m=frame?.elements;
     if(!m || (m[1]===0 && m[5]===1 && m[9]===0)) {
@@ -224,6 +226,7 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     const factor=(frame ? 1 : 0)+(ramp ? .148 : .026);
     if(gap>0 && gap*gap>factor*longestAxisSq(a,j))return;
   }
+  const maxInk=inkAt?.maxRelief;
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
@@ -240,6 +243,9 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
     if(inkAt && (floor!==toastTop || y>0)) {
       // Ramp ink is relative to the slope. The bridge already includes
       // its usual chalk allowance. Outdoor markings use absolute heights.
+      // The full relief on top of the support also bounds absolute ink.
+      // A lower tip may already have lifted this one clear of the print.
+      if(maxInk!=null && y+maxInk+.001-tip.y<=lift)continue;
       const ink=inkAt(x,north,y);
       if(ramp || floor===bedroomDeck)y+=ink;
       else if(floor===bridgeHeight)y=Math.max(y,Math.max(0,y-bridgeChalk)+ink);

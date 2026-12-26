@@ -456,6 +456,20 @@ for(const [track,x,y,top] of [['breakfast',560,680,.075],['unicorn-bedroom',1410
   assert(Math.abs(floor-top)<.001 && Math.abs(tip.y-floor-.001)<1e-6,track+' pitched spark');
 }
 
+// With no raised support the markings are the floor. Only the downhill
+// end of this pitched spark reaches them, even though the centre clears.
+{
+  let reads=0;
+  const ink=()=>{reads++;return .032;};
+  ink.maxRelief=.033;
+  const pose=new Float32Array([.069,0,0, 0,.012,0, 0,0,.011, 0,0,0]);
+  const frame=new Matrix4().makeRotationZ(Math.PI/6).setPosition(10,.06,-6);
+  clearParticleTips(pose,0,ink,frame);
+  assert.equal(reads,1,'only one spark tip below the height limit');
+  const low=new Vector3().fromArray(pose,9).sub(new Vector3().fromArray(pose)).applyMatrix4(frame);
+  assert(Math.abs(low.y-.033)<1e-6,'banked spark follows the mark');
+}
+
 // A banked burst near a wooden slope needs paint samples at launch.
 // At its apex, one centre transform per spark should suffice.
 for(const [track,x,y] of [['garage-workshop',525,1577],['sandbox-square',954,1592],['forest-picnic',1514,1744]]) {
@@ -521,10 +535,24 @@ for(const [track,x,north] of [['unicorn-bedroom',19,15.2],['garage-workshop',5.1
 for(const [x,north,dx,dz] of [[19.2,15.2,-.18,0],[3.2,2.8,0,-.18]]) {
   const floor=jetFloor('unicorn-bedroom',{x:x*100,y:north*100,height:0});
   const pose=new Float32Array([dx,0,dz, 0,.032,0, -dz/8,0,dx/8, x,.09,-north]);
-  const tape=()=>.035;
+  let reads=0;
+  const tape=()=>{reads++;return .035;};
   tape.maxRelief=.035;
   clearParticleTips(pose,0,floor,null,tape);
+  assert.equal(reads,1,'only the uphill tip reaches the tape');
   assert(Math.abs(pose[10]-(.18/2.6+.036))<1e-6,'uphill tip over rainbow tape');
+
+  // Sample the uphill tip first, this time with the centre below the
+  // tape. Its correction also clears the other five tips.
+  pose[0]=-dx; pose[2]=-dz; pose[10]=.02;
+  const reference=pose.slice();
+  reads=0;
+  clearParticleTips(pose,0,floor,null,tape);
+  assert.equal(reads,1,'no more tape samples once the jet has enough lift');
+  reads=0;
+  clearParticleTips(reference,0,floor,null,()=>tape());
+  assert.equal(reads,6,'unbounded ink needs every tip');
+  assert.deepEqual(pose,reference);
 }
 
 // An older cached WASM module still supplies the car-centre surface.
