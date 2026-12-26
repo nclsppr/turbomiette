@@ -96,6 +96,12 @@
 @media (min-width:760px) and (541px <= height <= 720px) {
   #panel:has(.cup-title) { padding:clamp(8px,10svh - 46px,14px) 14px; max-height:95svh; }
   #panel:has(.cup-title) #panel-actions { grid-template-columns:minmax(0,1fr) 32%; margin-top:10px; }
+  /* Share one line with the champion so the save status still fits
+     underneath the four scores. Let long titles wrap at large sizes. */
+  @container cup (width >= 31em) {
+    #panel-body #cup-heading:has(+ p) { grid-column:1; margin-block:10px 4px; }
+    #panel-body #cup-heading + p { grid-column:2; margin-block:10px 4px; text-align:right; }
+  }
   @media (max-height:600px) {
     .cup-title { min-height:44px; padding-block:3px; }
     .cup-title svg { width:32px; height:32px; }

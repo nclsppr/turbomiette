@@ -110,7 +110,12 @@ export function createPadMenu(onArrow) {
     // the document, while dialogs have their own scrolling areas.
     if (element?.matches(readingStops) && (command==='ArrowUp' || command==='ArrowDown')) {
       const body = root.dataset.kind==='help' ? root : element.closest('#panel-body,.gp-drawer');
-      const section = element.getBoundingClientRect();
+      // The save status below the standings has no pad stop of its own.
+      let edge = element;
+      if (step>0 && element.matches('.cup-standings')) {
+        while (edge.nextElementSibling?.matches('p')) edge=edge.nextElementSibling;
+      }
+      const section = edge.getBoundingClientRect();
       const start = body ? body.getBoundingClientRect().top + body.clientTop : 0;
       const height = body?.clientHeight ?? window.innerHeight;
       // Leave room for the focus outline outside the text.

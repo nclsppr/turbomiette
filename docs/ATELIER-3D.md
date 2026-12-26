@@ -3030,6 +3030,8 @@ Sur le [podium Web](../web/src/ui.js), le classement général associe le rang, 
 
 À 200 % de texte, le passage de 540 à 541 pixels de hauteur empilait les actions et masquait deux temps à 760 pixels de large. Les [commandes de coupe](../web/src/mode-menu.css) restent désormais côte à côte sur ces écrans. La [Coupe en promenade](../web/scripts/qualify-outdoor-cup.mjs) vérifie les trois podiums à 560 × 320 en texte normal, puis à 760 × 541 et 960 × 620 en texte normal et doublé. Elle recalcule les points à partir de chaque arrivée et contrôle les barres du classement final.
 
+Sur la finale à 960 × 620, le nom du vainqueur et **Classement général** partagent une ligne. Le message de sauvegarde reste alors lisible sous les points. Sur les écrans plus petits, la [manette](../web/scripts/qualify-resilience.mjs) permet de lire les indications sous le dernier score avant de passer à la rediffusion.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

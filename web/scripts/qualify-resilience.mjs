@@ -398,6 +398,16 @@ try {
     }
   }
   await checkCupSize();
+  // Align the last score with the viewport edge. Down must reveal the
+  // save notice before focus moves to the replay.
+  await standings.focus();
+  await standings.evaluate(list=>list.scrollIntoView({block:'end'}));
+  await padPress(13);
+  assert.ok(await standings.evaluate(list=>{
+    const note=list.nextElementSibling;
+    return list.matches('.pad-focus:focus') && note.textContent.includes('aucun résultat enregistré') &&
+      note.getBoundingClientRect().bottom<=list.parentElement.getBoundingClientRect().bottom+1;
+  }),'read the status after the last score at double text size');
   await page.evaluate(()=>{document.documentElement.style.fontSize='';});
   await page.setViewportSize(viewport);
   console.log('Solo podium, overall standings and gamepad scrolling at 200% passed');

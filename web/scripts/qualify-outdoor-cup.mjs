@@ -102,6 +102,9 @@ try {
       assert.equal(await page.locator('.victory-lane .crew-badge').count(),0);
       assert.ok((await page.locator('.victory-lane img').getAttribute('src')).includes('/'+track+'.webp'));
     }
+    const status=page.locator('#panel-body').getByText('Démonstration · aucun résultat enregistré.',{exact:true});
+    assert.ok(await status.evaluate(p=>p.getBoundingClientRect().bottom<=p.parentElement.getBoundingClientRect().bottom+1),
+      'the save notice fits underneath the scores at 960 × 620');
     await page.screenshot({path:join(directory,track + '-podium.png')});
     stages.push({track,order});
     console.log(track + ' · trois tours, caméra et podium');
