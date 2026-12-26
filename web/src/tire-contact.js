@@ -60,11 +60,12 @@ export function rugTop(x,north) {
 
 // The two 1.30 m rainbow ramps in UnicornBedroomLayout, in scene units.
 // Each falls four units over 10.4. Only the 1.44-wide deck supports chips.
-const rampFascia=.20;
+// The decoded outer strip can extend .00025 beyond the design edge.
+const rampFascia=.20, rampHalfWidth=.72+.0005;
 export function bedroomRampHeight(x,north,y=Infinity) {
   let deck=0;
-  if(x>=8.8 && x<=19.2 && Math.abs(north-15.2)<=.72)deck=(19.2-x)/2.6;
-  else if(north>=2.8 && north<=13.2 && Math.abs(x-3.2)<=.72)deck=(north-2.8)/2.6;
+  if(x>=8.8 && x<=19.2 && Math.abs(north-15.2)<=rampHalfWidth)deck=(19.2-x)/2.6;
+  else if(north>=2.8 && north<=13.2 && Math.abs(x-3.2)<=rampHalfWidth)deck=(north-2.8)/2.6;
   // Chips below the 0.20-high side fascia stay under the ramp.
   return deck-y>rampFascia ? 0 : deck;
 }
@@ -113,6 +114,13 @@ function deckEdge(track,x,north,reach) {
 // those ends and corners from a flight across the vertical side.
 function nearEdge(along,across,reach,sides) {
   return across<=reach && along<=reach && (along>=-reach || (sides && across>=-reach));
+}
+
+// A wood chip can cross a side or either end of a rainbow ramp.
+// Elsewhere the straight grade is covered by its launch and landing.
+export function nearBedroomEdge(x,north,reach) {
+  return nearEdge(Math.abs(x-14)-5.2,Math.abs(north-15.2)-rampHalfWidth,reach,true) ||
+    nearEdge(Math.abs(north-8)-5.2,Math.abs(x-3.2)-rampHalfWidth,reach,true);
 }
 
 export function woodFoot(track,x,north,reach,sides=false) {

@@ -1354,6 +1354,31 @@ for (const [track,probes,inks,stage] of [
     }
   }
   if (binding) {
+    // A chip from the parquet can catch the side of a rainbow strip
+    // while its centre is still outside. Halfway up the same side,
+    // the parquet lies well below the deck, even without route paint.
+    const underpass={x:412,y:800,heading:0,ramp:1};
+    for(const pose of [...lateral,underpass]) for(const paint of [null,ink]) {
+      for(const light of [false,true]) for(const hz of [60,120]) {
+        const racer={...p,...pose,height:0,jumpHeight:0,chassisLift:0,pitch:0,
+          bank:0,chassisBank:0,drift:1,speed:260,boosting:false,
+          rearLeftSurface:'wood',rearRightSurface:'wood'};
+        const race={...state,track,racers:[racer]}, world=new Scene();
+        const frame=raceEffects(world,race,light,null,null,paint);
+        const trail=world.getObjectByName('Tire debris');
+        let closest=Infinity;
+        for(let n=0;n<.4*hz;n++) {
+          frame(race,{},1/hz,640,false,false,light);
+          for(let i=0;i<trail.count;i++) {
+            debrisPose(trail,i,model);
+            if(pose===underpass)assert(model.elements[13]<.12,'chip jumped from parquet onto ramp');
+            closest=Math.min(closest,tipGap(ramps[pose.ramp],-Infinity,pose===underpass ? 2.3 : .3));
+          }
+        }
+        if(pose===underpass)assert(closest< -1.8,'tips pass beneath the raised strips');
+        else assert(closest>0 && closest<.05,'wood chip at ramp '+pose.ramp+' at '+hz+' Hz, gap '+closest);
+      }
+    }
     // Drift across a bare quilt panel, away from the protection of the tape.
     ray.ray.origin.set(4,4.06,-22);
     const [panel]=ray.intersectObject(glb.scene,true);
