@@ -2994,6 +2994,12 @@ Avec un texte agrandi à 200 %, remonter depuis la carte suivante permet de lire
 
 Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) couvrent les deux langues, la police de secours, les pictogrammes, les plans, la sélection et le retour. Les [essais de partage](../web/scripts/qualify-sharing.mjs) vérifient aussi la remontée vers le record sur un écran de 320 × 320.
 
+## Garder les copeaux au-dessus des joints du parquet sur le Web
+
+Dans **Dodo Rodéo**, les lames reposent sous le niveau de référence, tandis que leurs joints le dépassent légèrement. À fréquence élevée, une pointe pouvait traverser un joint pendant la première rotation du copeau. Les [effets de roue](../web/src/race-effects.js) vérifient maintenant les joints longitudinaux et les raccords décalés en bout de lame pendant les 8 % initiaux du vol, uniquement si une pointe peut atteindre le parquet.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) comparent la garde au maillage des deux types de joints, en qualité normale et allégée à 120, 240 et 360 Hz simulés. La correction ne modifie ni la trajectoire des bolides ni le nombre de particules ou de passes de rendu.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

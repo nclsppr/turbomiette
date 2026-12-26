@@ -1378,6 +1378,31 @@ for (const [track,probes,inks,stage] of [
     }
   }
   if (binding) {
+    // The bare boards sit below zero, but both kinds of parquet joint
+    // stand above it. Aim one tire at each decoded strip in free laps.
+    for(const [x,north,carX,carY] of [[6,4,618,400],[6.45,5.1,645,495.4]]) {
+      ray.ray.origin.set(x,top,-north);
+      const [joint]=ray.intersectObject(glb.scene,true);
+      assert(Math.abs(joint.point.y-.0045)<.0001);
+      const strip=[joint.object];
+      for(const light of [false,true]) for(const hz of [120,240,360]) {
+        const racer={...p,x:carX,y:carY,height:0,jumpHeight:0,chassisLift:0,pitch:0,heading:0,
+          bank:0,chassisBank:0,drift:1,speed:330,boosting:false,rearLeftSurface:'wood',rearRightSurface:'wood'};
+        const race={...state,mode:'freeLaps',track,racers:[racer]}, world=new Scene();
+        const frame=raceEffects(world,race,light), trail=world.getObjectByName('Tire debris');
+        let closest=Infinity;
+        for(let n=0;n<hz;n++) {
+          frame(race,{},1/hz,640,false,false,light);
+          for(let i=0;i<trail.count;i++) {
+            debrisPose(trail,i,model);
+            const m=model.elements;
+            if(m[13]-Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9]))>.02)continue;
+            closest=Math.min(closest,tipGap(strip,-Infinity,top));
+          }
+        }
+        assert(closest>0 && closest<.012,'parquet joint '+x+' at '+hz+' Hz, low='+light+', gap '+closest);
+      }
+    }
     // A chip from the parquet can catch the side of a rainbow strip
     // while its centre is still outside. Halfway up the same side,
     // the parquet lies well below the deck, even without route paint.
