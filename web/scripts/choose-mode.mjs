@@ -12,9 +12,10 @@ export async function chooseMode(page,id) {
     await panel.locator('[data-mode="cups"]').click();
   }
   await panel.locator(`[data-mode="${id}"]`).click();
-  if (id==='special') {
-    // Keep the currently selected or remembered stage.
-    await panel.locator('[data-stage]:focus').press('Enter');
+  if (id==='special' || id==='grandPrix') {
+    // During loading the garage still accepts a mode without a course.
+    const choice=panel.locator('button:is([data-stage],[data-chapter]):focus');
+    if (await choice.count()) await choice.press('Enter');
   }
   await panel.waitFor({state:'hidden'});
   assert.equal(await readMode(page),id);

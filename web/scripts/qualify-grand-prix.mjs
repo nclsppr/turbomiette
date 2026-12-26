@@ -591,7 +591,27 @@ async function checkGarageStars() {
   assert.match(await kitchen.getAttribute('aria-description'),/^2 stars out of 3 · .+gate/i);
   assert.match(await tracks.nth(1).getAttribute('aria-description'),/^1 star out of 3 · /);
   await checkPreview('2 stars out of 3','1 star out of 3');
-  await tracks.nth(1).click();
+  const chapters=page.locator('#panel[open] button[data-chapter]');
+  const scores=()=>chapters.evaluateAll(rows=>rows.map(row=>row.querySelectorAll('.gp-stars .earned').length));
+  const openChapters=async()=>{
+    await page.locator('#mode').press('Enter');
+    await page.locator('[data-mode=grandPrix]').press('Enter');
+  };
+  await openChapters();
+  assert.deepEqual(await scores(),counts);
+  assert.match(await chapters.first().getAttribute('aria-description'),/^2 stars out of 3 · Rita Piment · .+gate/i);
+  const bedroom=chapters.nth(1);
+  await bedroom.focus();
+  const partial=structuredClone(saved);
+  partial.players[1].medals=[];
+  await updateProgress(JSON.stringify(partial));
+  assert.deepEqual(await scores(),counts.map(()=>0));
+  await updateProgress(data[key]);
+  assert.deepEqual(await scores(),counts);
+  assert.ok(await bedroom.evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('Enter');
+  assert.ok(await page.locator('#mode').evaluate(b=>b===document.activeElement));
+  assert.equal(await tracks.nth(1).getAttribute('aria-pressed'),'true');
   await checkChapter('1 star out of 3',1);
   await page.locator('#language').click();
   assert.equal(await kitchen.getAttribute('aria-description'),description);
@@ -599,6 +619,13 @@ async function checkGarageStars() {
   await click('Invité');
   assert.deepEqual(await totals(),counts.map(()=>0));
   await checkChapter('0 étoiles sur 3',0);
+  await click('Fermer');
+  await openChapters();
+  assert.deepEqual(await scores(),counts.map(()=>0));
+  assert.ok(await bedroom.evaluate(b=>b===document.activeElement && b.getAttribute('aria-pressed')==='true'));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await click('Profils et options');
   await click('J2');
   await click('Fermer');
   await kitchen.click();
@@ -755,6 +782,33 @@ try {
   await updateProgress(data[key]);
   assert.deepEqual(await finished(),[stages[0],stages[2]]);
   assert.ok(await secondStage.evaluate(row=>row===document.activeElement));
+  // Touch scrolling leaves the first choice focused but off screen.
+  // Its taller finish badge must not take the reader back to the top.
+  const portrait=page.viewportSize();
+  await page.setViewportSize({width:320,height:320});
+  const large=await page.addStyleTag({content:'html {font-size:200%}'});
+  const choices=page.locator('#panel button[data-stage]');
+  const lastPosition=()=>choices.last().evaluate(async el=>{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    return el.getBoundingClientRect().top-el.closest('#panel-body').getBoundingClientRect().top;
+  });
+  await choices.first().focus();
+  await lastPosition();
+  await page.locator('#panel-body').evaluate(body=>body.scrollTop=body.scrollHeight);
+  const initial=await lastPosition();
+  assert.ok(await choices.first().evaluate(el=>el.getBoundingClientRect().bottom<=
+    el.closest('#panel-body').getBoundingClientRect().top));
+  const progress=structuredClone(saved);
+  for (const arrivals of [[stages[2]],[stages[0],stages[2]]]) {
+    progress.players[1].stages=arrivals;
+    await updateProgress(JSON.stringify(progress));
+    assert.deepEqual(await finished(),arrivals);
+    assert.ok(Math.abs(await lastPosition()-initial)<=1,'Keep the last stage in view when the first finish changes');
+    assert.ok(await choices.first().evaluate(row=>row===document.activeElement));
+  }
+  await large.evaluate(style=>style.remove());
+  await page.setViewportSize(portrait);
+  await updateProgress(data[key]);
   await page.keyboard.press('Escape');
   assert.ok(await special.evaluate(row=>row===document.activeElement));
   await page.click('[data-mode=cups]');

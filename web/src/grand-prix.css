@@ -48,14 +48,14 @@
   #garage-grand-prix .gp-chapter { display:grid; grid-template-columns:48px 1fr; row-gap:5px; }
   #garage-grand-prix .gp-stars { grid-column:2; margin-left:0; }
 }
-:is(#panel-title,#garage-grand-prix,.gp-courses) .gp-stars, #garage #tracks .gp-stars {
+:is(#panel-title,#garage-grand-prix,.gp-courses,[data-chapter]) .gp-stars, #garage #tracks .gp-stars {
   fill:none; stroke:#c4dcff; stroke-width:1.55; stroke-linejoin:round;
 }
 #garage #tracks .gp-stars {
   align-self:center; width:min(94%,clamp(44px,3.5rem,70px)); height:auto;
   margin:0 auto 4px;
 }
-:is(#panel-title,#garage-grand-prix,.gp-courses) .gp-stars .earned, #tracks .gp-stars .earned { fill:var(--yellow); stroke:var(--yellow); }
+:is(#panel-title,#garage-grand-prix,.gp-courses,[data-chapter]) .gp-stars .earned, #tracks .gp-stars .earned { fill:var(--yellow); stroke:var(--yellow); }
 #tracks [aria-pressed=true] .gp-stars path { stroke:var(--ink); }
 #tracks [aria-pressed=true] .gp-stars .earned { fill:var(--ink); }
 #garage #tracks button:has(.gp-stars) span { margin-block:auto; padding-block:3px; }
@@ -64,8 +64,8 @@
   #garage #tracks .gp-stars { margin-block:0; }
 }
 @media (forced-colors:active) {
-  :is(#panel-title,#garage-grand-prix,.gp-courses) .gp-stars path { stroke:CanvasText; }
-  :is(#panel-title,#garage-grand-prix,.gp-courses) .gp-stars .earned { fill:CanvasText; }
+  :is(#panel-title,#garage-grand-prix,.gp-courses,[data-chapter]) .gp-stars path { stroke:CanvasText; }
+  :is(#panel-title,#garage-grand-prix,.gp-courses,[data-chapter]) .gp-stars .earned { fill:CanvasText; }
   #garage #tracks .gp-stars path { stroke:ButtonText; }
   #garage #tracks .gp-stars .earned { fill:ButtonText; }
 }

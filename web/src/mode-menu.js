@@ -1,4 +1,5 @@
 import './mode-menu.css';
+import {chapterScore, showChapterScore} from './chapter-stars.js';
 import {crewPortrait, racePhoto, showCourseImage} from './studio.js';
 import {routeOutline} from './route-preview.js';
 import {cupCourses} from './cup-route.js';
@@ -130,7 +131,7 @@ function readChoice(button,down) {
 }
 
 export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
-  let catalog, lastMode, menuEvents, stagePicker;
+  let catalog, lastChoice, menuEvents, preferredTrack;
   const icon = trigger.querySelector('svg use');
   const current = trigger.querySelector('strong');
   // After rotation, a two-column grid can become a much taller list.
@@ -229,17 +230,25 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     if (!catalog) return;
     const saved=menuEvents();
     for (const row of list.children) {
+      if (row.dataset.chapter) {
+        const chapter=catalog.grandPrix.find(c=>c.trackID===row.dataset.chapter);
+        const score=chapterScore(chapter,saved.grandPrix?.medals ?? []);
+        const rival=catalog.drivers.find(d=>d.id===chapter.rivalID);
+        showChapterScore(row.querySelector('.event-meta'),score);
+        row.setAttribute('aria-description',[score.label,rival.name,catalog.artworkDescriptions[chapter.trackID]].join(' · '));
+        continue;
+      }
       if (row.dataset.stage) {
         const done=saved.special?.completed.includes(row.dataset.stage);
         row.querySelector('.event-award').hidden=!done;
         continue;
       }
       const id=row.dataset.mode;
-      if (id==='special') row.dataset.submenu=id;
       const event=saved[id];
       const label=id==='cups' && (saved.houseCup || saved.promenadeCup)
         ? 'Reprendre une épreuve' : event?.label;
       if (id==='grandPrix' || id==='special') {
+        row.dataset.submenu=id;
         showScore(row,event);
         continue;
       }
@@ -271,21 +280,29 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     // touch scrolling too, even when no arrow key has recorded a position.
     const active=document.activeElement;
     const body=list.parentElement;
-    const offset=list.contains(active) ? active.offsetTop-body.scrollTop : null;
-    if (offset!==null) rememberChoice(active);
+    const top=body.getBoundingClientRect().top+body.clientTop;
+    const bottom=top+body.clientHeight;
+    const focused=list.contains(active);
+    const rect=focused && active.getBoundingClientRect();
+    // A touch scroll can leave focus several cards above the reader.
+    // In that case anchor the visible row, not the last button pressed.
+    const anchor=focused && rect.top>=top && rect.bottom<=bottom ? active :
+      [...list.children].find(row=>row.getBoundingClientRect().bottom>(top+bottom)/2);
+    const offset=anchor && anchor.offsetTop-body.scrollTop;
+    if (focused) rememberChoice(active);
     decorate(list);
-    if (offset!==null && active.offsetHeight===reading.height && body.clientHeight===reading.viewport) {
-      // A different cup's resume banner can move this one. Restore the
-      // same line even in browsers that already applied scroll anchoring.
-      body.scrollTop=active.offsetTop-offset;
-      rememberChoice(active);
-    } else followChoice();
+    if (anchor===active && (active.offsetHeight!==reading.height || body.clientHeight!==reading.viewport)) {
+      followChoice();
+    } else if (anchor) {
+      body.scrollTop=anchor.offsetTop-offset;
+      // Ignore the resize caused by the new badge, even off screen.
+      if (focused) rememberChoice(active);
+    }
   }
 
-  function select(id,row,stage) {
+  function select(id,row,course) {
     closePanel();
-    if (stage) stagePicker.select(stage);
-    else if (id!==trigger.value) choose(id);
+    if (course || id!==trigger.value) choose(id,course);
     // Only an explicit second press can restore a grid and start a race.
     const resume=row.querySelector('.event-resume') && document.querySelector('#grand-prix .resume-cup');
     const target=resume || trigger;
@@ -295,34 +312,48 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     });
   }
 
-  // Browsing stages must leave the previous cup, saved track and seats
-  // intact. Only a confirmed choice uses the garage's solo shortcut.
-  function openStages() {
+  // Browsing must leave the previous cup, saved track and seats intact.
+  // Only a confirmed choice prepares a solo race in the garage.
+  function openCourses(mode) {
+    const special=mode==='special';
     const group=document.createElement('div');
     group.className='event-list';
-    const preferred=stagePicker.preferred();
+    const preferred=preferredTrack(mode);
     let target;
-    for (const stage of catalog.season.stages) {
+    const choices=special ? catalog.season.stages : catalog.grandPrix;
+    for (const [index,item] of choices.entries()) {
+      const course=special ? item : catalog.tracks.find(c=>c.id===item.trackID);
       const row=document.createElement('button');
       row.type='button';
-      row.dataset.stage=stage.id;
-      row.setAttribute('aria-description',catalog.artworkDescriptions[stage.id]);
-      if (stage.trackID===preferred) target=row;
-      row.setAttribute('aria-pressed',String(trigger.value==='special' && row===target));
+      if (item.trackID===preferred) target=row;
+      row.setAttribute('aria-pressed',String(trigger.value===mode && row===target));
       const copy=document.createElement('span');
       const meta=document.createElement('small');
       meta.className='event-meta';
-      const distance=text('span',stage.laps+' tours');
-      distance.className='event-distance';
-      const done=text('span','Terminé');
-      done.className='event-award';
-      meta.append(distance,done);
-      copy.append(text('strong',stage.title),text('span',stage.brief),meta);
-      row.append(copy,coursePoster(stage,true));
-      row.onclick=()=>select('special',row,stage);
+      const poster=coursePoster(course,special);
+      copy.append(text('strong',item.title));
+      if (special) {
+        row.dataset.stage=item.id;
+        row.setAttribute('aria-description',catalog.artworkDescriptions[item.id]);
+        const distance=text('span',item.laps+' tours');
+        distance.className='event-distance';
+        const done=text('span','Terminé');
+        done.className='event-award';
+        meta.append(distance,done);
+        copy.append(text('span',item.brief));
+      } else {
+        row.dataset.chapter=course.id;
+        const rival=crewPortrait(item.rivalID);
+        if (rival) poster.append(rival);
+        copy.append(text('b',course.name));
+        meta.append(text('span','Chapitre '+(index+1)));
+      }
+      copy.append(meta);
+      row.append(copy,poster);
+      row.onclick=()=>select(mode,row,course);
       group.append(row);
     }
-    showChoices('special','Épreuves spéciales',group,target);
+    showChoices(mode,special ? 'Épreuves spéciales' : 'Grand Prix',group,target);
   }
 
   function open(level='modes',returning) {
@@ -348,11 +379,9 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
       meta.append(seats);
       copy.append(meta);
       row.append(emblem(id),copy);
-      // Quick Duel spans both columns. Remember which one led to it.
-      if (id!=='sprint') row.onfocus = () => { lastMode = id; };
       row.onclick = () => {
         if (id==='cups') return open('cups');
-        if (id==='special' && stagePicker) return openStages();
+        if (row.dataset.submenu) return openCourses(id);
         select(id,row);
       };
       group.append(row);
@@ -364,7 +393,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   }
 
   function back(level) {
-    if (level!=='cups' && level!=='special') return false;
+    if (level!=='cups' && level!=='special' && level!=='grandPrix') return false;
     open('modes',level);
     return true;
   }
@@ -377,13 +406,15 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
     resize.observe(group.parentElement);
     // A quick rotation can return to the previous size between two paints.
     // Recheck the new choice even if the list ends up the same height.
-    group.addEventListener('focusin', () => {
+    group.addEventListener('focusin', ({target}) => {
+      // Quick Duel spans both columns. Remember which one led to it.
+      if (target.dataset.mode!=='sprint') lastChoice=target;
       reading = null;
       resize.unobserve(group);
       resize.observe(group);
     });
     target ??= group.firstElementChild;
-    lastMode = group.firstElementChild.dataset.mode;
+    lastChoice = group.firstElementChild;
     target.focus({preventScroll:true});
     revealChoice(target);
   }
@@ -396,8 +427,8 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
   return {
     update,
     refresh,
-    ready(data,readEvents,stages) {
-      stagePicker = stages;
+    ready(data,readEvents,preferred) {
+      preferredTrack = preferred;
       catalog = data;
       menuEvents = readEvents;
       refresh();
@@ -416,8 +447,7 @@ export function modeMenu(trigger,showPanel,closePanel,choose,supportsDuel) {
           return true;
         }
         // Read the column again after rotation or a change of text size.
-        const anchor = list.querySelector('[data-mode="'+lastMode+'"]') ?? list.firstElementChild;
-        const x = anchor.offsetLeft;
+        const x = lastChoice.offsetLeft;
         const column = [...list.children].filter(row=>row.offsetLeft<=x && row.offsetLeft+row.offsetWidth>x);
         column.push(panel.querySelector('#panel-actions button'));
         const i = column.indexOf(active);

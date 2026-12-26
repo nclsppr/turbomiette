@@ -246,6 +246,7 @@ async function checkGuideDots(page) {
 // A failed poster must not send a special back to the room’s standard map.
 async function checkMissingPoster(page,url,catalog) {
   const missing='**/art/etoile-polaire.webp*';
+  await page.route('**/art/garage-workshop.webp*',route=>route.abort());
   await page.route(missing,route=>route.abort());
   url.searchParams.set('lang','en');
   await page.goto(url.href);
@@ -259,6 +260,11 @@ async function checkMissingPoster(page,url,catalog) {
     assert.equal(src,expected,selector);
   }
   await page.locator('#mode').press('Enter');
+  await page.locator('[data-mode=grandPrix]').press('Enter');
+  const workshop=catalog.tracks.find(c=>c.id==='garage-workshop');
+  await checkPlan('[data-chapter=garage-workshop] img:first-child',routePreview(workshop));
+  await page.keyboard.press('Escape');
+  await page.unroute('**/art/garage-workshop.webp*');
   await page.locator('[data-mode=special]').press('Enter');
   const missingStage=page.locator('[data-stage=etoile-polaire]');
   await checkPlan('[data-stage=etoile-polaire] img');
@@ -1160,7 +1166,17 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.selectOption('#second-driver','rita');
     const duelGrid=await state();
     await trigger.tap();
-    assert.equal(await panel.locator('[data-stage]').count(),0);
+    assert.equal(await panel.locator('[data-stage],[data-chapter]').count(),0);
+    await card('grandPrix').tap();
+    const chapters=panel.locator('button[data-chapter]');
+    await chapters.first().focus();
+    assert.ok(await panel.locator('#panel-body').evaluate(b=>b.scrollHeight<=b.clientHeight+1),
+      'Keep all six chapters visible in compact landscape');
+    await pressPad(13);
+    assert.ok(await chapters.nth(2).evaluate(el=>el===document.activeElement));
+    await pressPad(1);
+    assert.ok(await focus('grandPrix'));
+    assert.deepEqual(await state(),duelGrid);
     await card('special').tap();
     const stages=panel.locator('button[data-stage]');
     await stages.first().focus();
@@ -1576,6 +1592,31 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await page.setViewportSize({width:1280,height:720});
       const beforeStages=await state();
       await trigger.press('Enter');
+      await card('grandPrix').press('Enter');
+      const order=catalog.grandPrix.map(c=>c.trackID);
+      assert.deepEqual(await chapters.evaluateAll(rows=>rows.map(el=>el.dataset.chapter)),order);
+      assert.deepEqual(await chapters.locator('strong').allTextContents(),catalog.grandPrix.map(c=>tr(c.title,lang)));
+      assert.deepEqual(await chapters.locator('b').allTextContents(),order.map(id=>tr(names.get(id),lang)));
+      assert.deepEqual(await chapters.locator('img + img').evaluateAll(imgs=>imgs.map(img=>new URL(img.src).pathname.split('/').at(-1))),
+        catalog.grandPrix.map(c=>c.rivalID+'.webp'));
+      await chapters.first().focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await onAction());
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await chapters.last().evaluate(el=>el===document.activeElement));
+      for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200],[540,415,175]]) {
+        await page.setViewportSize({width,height});
+        const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+        await wholeWords('[data-chapter] strong');
+        assert.ok(await chapters.evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
+          row.querySelector('img').offsetHeight>0 && row.querySelector('.gp-stars').getBoundingClientRect().width>=44)));
+        await size.evaluate(el=>el.remove());
+      }
+      await page.keyboard.press('Escape');
+      assert.ok(await focus('grandPrix'));
+      assert.deepEqual(await state(),beforeStages);
+      await page.setViewportSize({width:1280,height:720});
       await card('special').press('Enter');
       assert.deepEqual(await stages.evaluateAll(rows=>rows.map(el=>el.dataset.stage)),routes.season);
       assert.deepEqual(await stages.locator('strong').allTextContents(),catalog.season.stages.map(s=>tr(s.title,lang)));
@@ -1649,7 +1690,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await checkShortZoom(page);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: six chapters, nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 
