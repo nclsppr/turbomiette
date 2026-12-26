@@ -213,18 +213,32 @@ try {
   await page.locator('#panel .race-settings summary').focus();
   await press(0);
   const settings=['music','effects','night','haptics','calm','gates','leftHanded'];
+  async function checkSetting(name,focus) {
+    assert.ok(await page.locator('#panel [data-setting="'+name+'"]').evaluate(async (input,focus)=>{
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      const body=input.closest('#panel-body').getBoundingClientRect();
+      const label=input.closest('label').getBoundingClientRect();
+      const control=input.getBoundingClientRect();
+      const target=label.height<=body.height ? label : control;
+      return input.matches(focus) && target.top>=body.top-1 && target.bottom<=body.bottom+1 &&
+        document.elementFromPoint(control.x+control.width/2,control.y+control.height/2)===input;
+    },focus),'Focused pause setting in view at 200%: '+name);
+  }
   for (const direction of [13,12]) {
     for (const name of direction===13 ? settings : settings.slice(0,-1).reverse()) {
       await press(direction);
-      assert.ok(await page.locator('#panel [data-setting="'+name+'"]').evaluate(input=>{
-        const body=input.closest('#panel-body').getBoundingClientRect();
-        const label=input.closest('label').getBoundingClientRect();
-        const control=input.getBoundingClientRect();
-        const target=label.height<=body.height ? label : control;
-        return input.matches('.pad-focus:focus') && target.top>=body.top-1 && target.bottom<=body.bottom+1 &&
-          document.elementFromPoint(control.x+control.width/2,control.y+control.height/2)===input;
-      }),'Gamepad setting in view at 320×320 and 200%: '+name);
+      await checkSetting(name,'.pad-focus:focus');
     }
+  }
+  // Keep the music slider active as the controls wrap. At 320×320 Tab
+  // used to leave the next slider under the fixed action buttons.
+  for (const size of [{width:560,height:320},{width:320,height:560},{width:320,height:320}]) {
+    await page.setViewportSize(size);
+    await checkSetting('music','.pad-focus:focus');
+  }
+  for (const name of ['effects','night']) {
+    await page.keyboard.press('Tab');
+    await checkSetting(name,':focus-visible');
   }
   await largeText.evaluate(style=>style.remove());
   await page.setViewportSize(viewport);

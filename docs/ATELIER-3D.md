@@ -3110,6 +3110,30 @@ Le [calcul des pointes](../web/src/tire-contact.js) utilise aussi la hauteur max
 
 Comparaison locale avec la #286, démo WASM de Lola Pop, graine 42, à 60 Hz et rendu simulé à 60, 120, 144 et 240 Hz. Sur les mêmes 71 départs de jets que précédemment, les 8 662 poses sont identiques bit à bit et les lectures passent de 15 216 à 1 177. Sur les neuf tracés, une gerbe d’étincelles imposée toutes les 30 images de course au sol donne 989 gerbes et 1 313 392 poses identiques bit à bit. Les lectures passent de 548 964 à 81 893. Ces compteurs ne mesurent pas la cadence sur appareil.
 
+## Garder les contacts au-dessus des cartes en papier
+
+Les 19 cartes de la cuisine, de la chambre et du garage restent sur le sol, y compris en Tours libres quand les guides disparaissent. Le [calcul du contact](../web/src/tire-contact.js) relève leurs triangles visibles au chargement. Il utilise les deux diagonales de chaque triangle pour éviter qu’une carte inclinée ne soulève l’ombre à côté de la tartine. Sous la flèche de la tartine, le papier sur la table et le marquage en hauteur occupent deux plans de 48 lignes dans les mêmes 12 Kio. Le lit conserve sa propre hauteur.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) vérifient les ombres et les projections à la réception, avec et sans guides, sur les deux profils de rendu. En Tours libres, les trois pièces utilisent désormais la grille de contact de 12 à 18,5 Kio. Le dessin et la physique restent inchangés. Dans une démo WASM locale du garage avec Lola, graine 42 à 60 Hz, 104 points sur 175 142 étaient masqués par les cartes avant la correction. Aucun de ces points ne l’est après.
+
+## Découper les neuf motifs du ralenti
+
+Chaque tracé a son [motif en papier](../web/src/replay-landmarks.js). Le croissant, le train, la clé, le bateau, la coccinelle et le bonhomme de neige identifient les six circuits. Le seau étoilé, le gland et l’étoile distinguent les trois spéciales. Une ombre sous le ruban et un reflet sur chaque tête d’épingle soulignent le parcours.
+
+À la création du [plan du ralenti](../web/src/finish-art.js), le lecteur cherche une marge libre sur tout l’extrait. Il tient compte des surfaces inclinées, des portes, du drapeau, des déplacements entre poses et du numéro de place en duel. Si les marges sont trop étroites, il laisse le plan libre. Le motif est imprimé dans le fond existant de 700 × 352 pixels. Les [tests du ralenti](../web/scripts/test-last-corner.mjs) vérifient les neuf silhouettes, le passage d’un rival entre deux images, la rupture de sa trace après un secours et la réutilisation du fond au rembobinage.
+
+## Regrouper les lampes du turbo en qualité haute
+
+Dans les huit [habitacles Web](../web/src/race-camera.js), la jauge utilise aussi en qualité haute le groupe de six lampes du profil léger. Les optiques incompatibles restent indépendantes. Les [tests de caméra](../web/scripts/test-race-camera.mjs) comparent les couleurs, le remplissage et les limites de visibilité des deux versions, y compris après un changement d’orientation en pause.
+
+Sur les tableaux de bord isolés, à pleine charge en paysage, la mesure locale passe de 16 à 11 appels de dessin. Les 40 comparaisons par moteur de rendu, WebGL 2 et WebGPU dans Chromium en rendu logiciel, conservent les pixels de la zone contrôlée et les nombres de triangles. La cadence sur appareil reste à mesurer.
+
+## Suivre le réglage actif quand l’écran tourne
+
+Un changement d’orientation ou un agrandissement du texte pouvait cacher le curseur actif sous les boutons de pause. Le [panneau de réglages](../web/src/race-settings.js) suit la taille de son contenu et de sa fenêtre pendant la navigation au clavier ou à la manette. Il garde le libellé entier à l’écran quand la place le permet et donne la priorité à la commande sur les écrans courts. Quitter le réglage déconnecte l’observateur.
+
+Les essais du [profil](../web/scripts/qualify-collection.mjs) et de la [pause](../web/scripts/qualify-input.mjs) vérifient le maintien du focus, la rotation et le texte agrandi à 200 %, jusqu’à 320 × 320 en pause.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

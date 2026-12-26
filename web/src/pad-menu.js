@@ -66,13 +66,9 @@ function standingsEdge(list,step) {
   return edge;
 }
 
-function focusWithPad(next,step) {
-  next.focus({preventScroll:true});
-  const label = next.closest('.race-settings label');
+export function revealSetting(next) {
+  const label = next.closest('label');
   (label ?? next).scrollIntoView({block:'nearest'});
-  // Enter from the podium at the heading, from the replay at the save notice.
-  const edge = standingsEdge(next,-step);
-  if (edge!==next) edge.scrollIntoView({block:step<0 ? 'end' : 'nearest'});
   // Keep the entire setting in view when it fits. On a short screen the
   // enlarged label can fill the scroll port before its slider even starts.
   const body = label?.closest('#panel-body,.gp-drawer');
@@ -83,6 +79,15 @@ function focusWithPad(next,step) {
     if (control.bottom > bottom) body.scrollTop += Math.ceil(control.bottom - bottom);
     else if (control.top < top) body.scrollTop -= Math.ceil(top - control.top);
   }
+}
+
+function focusWithPad(next,step) {
+  next.focus({preventScroll:true});
+  if (next.closest('.race-settings')) revealSetting(next);
+  else next.scrollIntoView({block:'nearest'});
+  // Enter from the podium at the heading, from the replay at the save notice.
+  const edge = standingsEdge(next,-step);
+  if (edge!==next) edge.scrollIntoView({block:step<0 ? 'end' : 'nearest'});
   markPadFocus(next);
 }
 

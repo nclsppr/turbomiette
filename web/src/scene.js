@@ -401,7 +401,7 @@ export async function makeRaceRenderer(canvas) {
     scene.add(perspective);
     const primary = state.racers[0], kit = kitColors(primary.bodyKit);
     const livery = primary.paint ? {...kit,paint:primary.paint} : kit;
-    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery, lightProfile),
+    current = { scene, cars, enclosures, ghost, cockpit, cockpitUnavailable, livery, gauges: cockpit && cockpitParts(cockpit, livery),
       duel:state.duel, nextTrack:catalog?.cups?.[state.mode]?.[state.round],
       scenery:sceneryMotion(track,state.track,lightProfile,ghost),
       course,
@@ -411,9 +411,10 @@ export async function makeRaceRenderer(canvas) {
     // Freeze only after sceneryMotion has installed the weather mesh.
     // During the race its instance buffer changes, its transform stays fixed.
     tightenTrackBounds(track,true);
-    if (profile.outdoor || state.mode!=='freeLaps') {
-      current.ink=contactInk(track,state.track,scene);
-    }
+    // Free laps hide the indoor route guide but leave the paper cards.
+    // Read the visible track layers only, without any separate guide arrows.
+    const cardsOnly = !profile.outdoor && state.mode==='freeLaps';
+    current.ink = contactInk(track,state.track,cardsOnly ? undefined : scene);
     current.effects=raceEffects(scene,state,lightProfile,cars,circuit?.mapSurfaces,current.ink);
     if (lightProfile && state.duel && (state.track==='breakfast' || state.track==='garage-workshop' || state.track==='unicorn-bedroom')) {
       for (const node of enclosures) node.visible=false;
@@ -446,7 +447,7 @@ export async function makeRaceRenderer(canvas) {
         await simplifyModel(gltf.scene,quality.light);
         if (current !== race) { disposeTree(gltf.scene); return; }
         if (software) useDiffuseLighting(gltf.scene);
-        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene, race.livery, quality.light); perspective.add(gltf.scene);
+        race.cockpit = gltf.scene; race.gauges = cockpitParts(gltf.scene, race.livery); perspective.add(gltf.scene);
       }).catch(() => {
         if (current !== race || mode !== 'cockpit') return;
         mode = 'overhead';

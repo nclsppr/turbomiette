@@ -184,7 +184,13 @@ function checkInstruments(scene, id) {
 
 function checkChargeRow(scene, id) {
   const model = scene.clone(true);
-  const original = cockpitParts(scene), batched = cockpitParts(model, undefined, true);
+  // Use the separate GLB lamps as reference. A translucent lens opts the
+  // original model out of batching without changing its shape or positions.
+  const part = scene.getObjectByName('Boost_charge_lamp_1').children[0];
+  part.material = part.material.clone();
+  part.material.transparent = true;
+  const original = cockpitParts(scene), batched = cockpitParts(model);
+  assert.equal(original.row,undefined,id+' separate translucent lens');
   const {row} = batched;
   assert(row?.isInstancedMesh && row.instanceMatrix.count === 6, id);
   scene.updateMatrixWorld(true);
@@ -194,7 +200,7 @@ function checkChargeRow(scene, id) {
     root.traverse(n=>{if (n.isMesh) count++;});
     return count;
   };
-  assert.equal(meshes(scene)-meshes(model),5);
+  assert.equal(meshes(scene)-meshes(model),5,id+' full detail cockpit batches the six lamps');
   const transform = new Matrix4();
   for (const [i,lamp] of original.lamps.entries()) {
     const source = lamp.children[0];
@@ -206,9 +212,11 @@ function checkChargeRow(scene, id) {
   // The outermost lamps can leave a narrow viewport. Restore them as the
   // screen widens, including a paused resize with no new charge sample.
   const states = [['active',0x54eaff],['ready',0x79f6cc],['charging',0xffe43b]];
-  for (const aspect of [1.6,.76,.55,.4,2]) {
+  for (const system of [WebGPUCoordinateSystem,WebGLCoordinateSystem]) for (const aspect of [1.6,.76,.55,.4,2]) {
     const camera = new PerspectiveCamera(72,aspect,.015,90);
-    const view = new Frustum().setFromProjectionMatrix(camera.projectionMatrix);
+    camera.coordinateSystem=system;
+    camera.updateProjectionMatrix();
+    const view = new Frustum().setFromProjectionMatrix(camera.projectionMatrix,system);
     for (const [turboState,color] of states) {
       for (const boost of [1,0,.01,1/6,.25,.5,.66,.8,.99]) {
         const player = {speed:120, turboState, boost};
@@ -241,12 +249,6 @@ function checkChargeRow(scene, id) {
       for (const [node,cached] of matrices) assert(node.matrixWorld.equals(cached),node.name);
     }
   }
-  const legacy = scene.clone(true);
-  const lamp = legacy.getObjectByName(original.lamps[1].name);
-  lamp.children[0].material = lamp.children[0].material.clone();
-  lamp.children[0].material.transparent = true;
-  assert.equal(cockpitParts(legacy,undefined,true).row,undefined);
-  assert.equal(meshes(legacy),meshes(scene));
 }
 
 // Sample the original even-odd pennant independently of the triangulation.

@@ -1099,6 +1099,18 @@ try {
           slider.width>=row.width*.9 && input.getAttribute('aria-valuetext')===value.textContent;
       }),title+' and percentage clear of the slider in '+lang);
     }
+    // The profile scrolls as a whole. Changing the text size or rotating
+    // the phone reflows the achievements above the focused control.
+    for (const [width,height,zoom] of [[800,580,100],[560,320,100],[320,480,200]]) {
+      await page.setViewportSize({width,height});
+      await textZoom.evaluate((el,zoom)=>{el.textContent='html {font-size:'+zoom+'%}'},zoom);
+      assert.ok(await mixer.locator('[data-setting=effects]').evaluate(async input=>{
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+        const row=input.closest('label').getBoundingClientRect();
+        const dialog=input.closest('dialog').getBoundingClientRect();
+        return input===document.activeElement && row.top>=dialog.top && row.bottom<=dialog.bottom;
+      }),'Effects label and slider in view after rotation in '+lang);
+    }
     await mixer.locator('summary').press('Enter');
     for (const [i,stage] of stages.entries()) {
       const card=profileStages.getByRole('button',{name:tr(stage.title,lang),exact:true});
