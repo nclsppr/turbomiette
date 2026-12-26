@@ -179,6 +179,22 @@ export function clearParticleTips(a,j,floor,frame,inkAt) {
       if(bottom+(m ? m[13] : 0)>=ceiling)return;
     }
   }
+  if(frame && (floor===plankHeight || floor===rootHeight || floor===bridgeHeight)) {
+    // Extend the wood across its sides, so an off-deck centre still
+    // covers a low tip over the edge. Outdoor paint reaches .035 and
+    // the garage chalk can add at most .038 above the bridge.
+    tip.fromArray(a,j+9).applyMatrix4(frame);
+    const deck=floor===plankHeight ? plankHeight(tip.x,15.92) :
+      floor===rootHeight ? rootHeight(tip.x,17.44) : bridgeProfile(tip.x-6.36,-tip.z-14.12);
+    // The steepest grade is .28/1.76. A tip of radius r can close
+    // at most r * hypot(1, .28/1.76) of this gap, even on a bank.
+    const gap=tip.y-deck-.038-.001;
+    if(gap>0) {
+      const radiusSq=Math.max(tip.fromArray(a,j).lengthSq(),tip.fromArray(a,j+3).lengthSq(),
+        tip.fromArray(a,j+6).lengthSq());
+      if(gap*gap>1.026*radiusSq)return;
+    }
+  }
   let lift=0;
   for(let k=j;k<j+9;k+=3) for(let sign=-1;sign<=1;sign+=2) {
     tip.set(a[j+9]+sign*a[k],a[j+10]+sign*a[k+1],a[j+11]+sign*a[k+2]);
@@ -238,6 +254,10 @@ function nearBridgeFoot(x,north,reach,sides=false) {
 export function bridgeDeck(x,north) {
   const dx=x-6.36, dy=north-14.12;
   if (Math.abs(dx*bridgeNorth-dy*bridgeX)>1.2) return 0;
+  return bridgeProfile(dx,dy);
+}
+
+function bridgeProfile(dx,dy) {
   const along=Math.abs(dx*bridgeX+dy*bridgeNorth);
   return along<2.56 ? Math.min(.32,(2.56-along)/6.5) : 0;
 }

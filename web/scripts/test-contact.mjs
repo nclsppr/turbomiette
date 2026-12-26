@@ -456,6 +456,26 @@ for(const [track,x,y,top] of [['breakfast',560,680,.075],['unicorn-bedroom',1410
   assert(Math.abs(floor-top)<.001 && Math.abs(tip.y-floor-.001)<1e-6,track+' pitched spark');
 }
 
+// A banked burst near a wooden slope needs paint samples at launch.
+// At its apex, one centre transform per spark should suffice.
+for(const [track,x,y] of [['garage-workshop',525,1577],['sandbox-square',954,1592],['forest-picnic',1514,1744]]) {
+  const floor=sparkFloor(track,{x,y}), world=new Scene();
+  const driver={x,y,height:floor(x/100,y/100),heading:.55,bank:.12,pitch:.04};
+  let reads=0, horizontal=0;
+  const burst=makeDriftSparks(world,()=>{reads++;return .035;});
+  burst(driver,1/240,true,false,track);
+  assert(reads>0,track+' low sparks still check the paint');
+  reads=0;
+  const [fan]=world.children;
+  fan.matrix.elements=new Proxy(fan.matrix.elements,{get(m,k) {
+    if(k==='0')horizontal++;
+    return m[k];
+  }});
+  burst(driver,.14,false,false,track);
+  assert.equal(reads,0,track+' high sparks clear the paint');
+  assert.equal(horizontal,fan.count,track+' one world X per spark');
+}
+
 // An older cached WASM module still supplies the car-centre surface.
 Object.assign(p,{speed:200,drift:0,jumpHeight:.5,surface:'snow',rearLeftSurface:undefined,rearRightSurface:undefined,
   chassisBank:undefined,chassisLift:undefined});

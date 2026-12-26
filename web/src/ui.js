@@ -2,7 +2,7 @@ import {supportsDuel} from './engine.js';
 import {modeMenu, cupTitle, nextCourse, trackLabels} from './mode-menu.js';
 import {cupCourses, cupRound} from './cup-route.js';
 import {tr} from './i18n.js';
-import {makeGateCue, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
+import {makeGateCue, makeGateProgress, makeCockpitGuide, pauseGuidance, surfaceHint} from './gate-cue.js';
 import {mapTour} from './map-tour.js';
 import {mapZoom} from './map-zoom.js';
 import {projectRoute} from './route-preview.js';
@@ -65,6 +65,8 @@ byId('hud-player-2').textContent = 'J2';
 const showSignal = makeStartSignal(byId('signal'),byId('signal-reading'));
 const gateCues = [...document.querySelectorAll('.hud .next-gate')].map(makeGateCue);
 const racePlaces = ['', '-2'].map(suffix => makeRacePlace(byId('hud-rank'+suffix),byId('hud-place-description'+suffix)));
+const gateProgress = [...document.querySelectorAll('.hud .player-hud')].map(row=>
+  makeGateProgress(row.querySelector('.gate-progress'),row.querySelector('.gate-count')));
 const raceLaps = ['', '-2'].map(suffix => makeRaceLap(byId('hud-lap'+suffix),byId('hud-lap-description'+suffix)));
 const updateTrialGap = makeTrialGap(byId('hud-delta'),byId('hud-gap-description'));
 const turboGauges = [...document.querySelectorAll('.hud .boost-meter')].map(makeTurboGauge);
@@ -961,6 +963,7 @@ function renderHud(s,index,watch) {
   const language=document.documentElement.lang;
   const finish = driverFinish(s,car,language);
   gateCues[index](car,s.cameraMode,s.duel,finish,s.mode);
+  gateProgress[index](s,car,language);
   raceClocks[index](s,index,finish,watch,language);
   turboGauges[index](s,car);
 }

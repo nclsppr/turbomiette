@@ -96,6 +96,8 @@ try {
     await page.waitForFunction(heat=>document.querySelector('#hud-lap').textContent.endsWith(heat+'/2'),heat);
     assert.deepEqual(await page.locator('.player-hud .gate-reading').allTextContents(),
       [1,2].map(seat=>(safari?'Player ':'Joueur ')+seat+' · '+finish));
+    assert.equal(await page.locator('.gate-progress i').count(),0);
+    assert.deepEqual(await page.locator('.gate-count').allTextContents(),['','']);
     const flags=await page.locator('.player-hud .gate-text[data-sprint]').evaluateAll(labels=>labels.map(label=>{
       const flag=getComputedStyle(label,'::after');
       return label.querySelector('.gate-number').textContent==='1' &&

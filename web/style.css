@@ -275,6 +275,39 @@ dialog{background:var(--paper);color:var(--ink);width:min(430px,calc(100vw - 28p
   grid-area:1/2; min-width:4.15em; min-height:2.2em; line-height:1.12; white-space:nowrap;
   display:flex; flex-direction:column;
 }
+/* The three arches and the chequered line share the warning row.
+   Nothing extends the timing panel, even when the clock wraps. */
+.gate-progress { display:none; }
+.next-gate[data-step=route] .gate-text:not([data-grip],[data-sprint]) .gate-progress:not(:empty) {
+  display:flex; align-items:center; gap:.22em; width:4.15em; height:.8em; margin-top:.22em;
+}
+.gate-progress i {
+  flex:1; height:.46em; border:1px solid #c9d4f2; border-radius:.13em; transform:skewX(-10deg);
+}
+.gate-progress [data-step=next] {
+  height:.72em; background:var(--enamel); border:0;
+  clip-path:polygon(0 0,66% 0,100% 50%,66% 100%,0 100%,30% 50%);
+}
+.gate-progress [data-step=passed] {
+  background:#a1ffe3; border:0; height:.68em; display:grid; place-items:center;
+}
+.gate-progress [data-step=passed]::before {
+  content:""; width:.38em; height:.17em; margin-top:-.1em; border:solid #0c1a42;
+  border-width:0 0 2px 2px; transform:rotate(-45deg);
+}
+.gate-progress::after {
+  content:""; width:.96em; height:.64em; border-radius:1px;
+  background:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%) 0 0/.64em .64em;
+}
+.gate-progress:not(:has([data-step=next]))::after { outline:1px solid currentColor; }
+@media (forced-colors:active) {
+  .gate-progress {
+    forced-color-adjust:none; --paper:Canvas; --ink:CanvasText; color:CanvasText;
+  }
+  .gate-progress i { border-color:CanvasText; }
+  .gate-progress :is([data-step=passed],[data-step=next]) { background:CanvasText; }
+  .gate-progress [data-step=passed]::before { border-color:Canvas; }
+}
 /* Gate 1 ends each sprint heat. Use the reserved warning line so the
    flag never shifts the clock or obscures a slippery surface alert. */
 .gate-text[data-sprint]:not([data-grip])::after {

@@ -108,6 +108,12 @@ try {
           disc.style.backgroundColor=colour;
           ratios.push(contrast(getComputedStyle(disc)));
         }
+        const strip=gate.querySelector('.gate-progress');
+        const marks=[...strip.children];
+        if (marks.length!==3 || marks[0].dataset.step!=='next' || !strip.offsetHeight ||
+            getComputedStyle(strip,'::after').backgroundImage==='none' ||
+            marks.some(m=>m.offsetWidth<6) || strip.scrollWidth>strip.clientWidth+1)
+          throw Error('Missing gates or finish line on a duel seat');
         const {offsetWidth,offsetHeight}=sample;
         pointer.style.transform='none';
         const caption=gate.querySelector('.gate-caption');
@@ -128,7 +134,7 @@ try {
           }
           icons.add(icon.maskImage);
           const style=getComputedStyle(gate,'::after');
-          if(!style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
+          if(strip.offsetHeight || !style.content.includes(badge) || sample.offsetWidth!==offsetWidth || sample.offsetHeight!==offsetHeight) {
             throw Error('Missing grip badge or unstable gate size');
           }
           ratios.push(contrast(style));
@@ -616,6 +622,28 @@ try {
       && box.right<=row.getBoundingClientRect().right+1 && (box.top>=name.bottom-1 || box.left>=name.right-1);
   })),'points remain clear of both player names at double text size');
   await snapshot('duel-podium-large');
+  // The winner and the margin share the podium's gamepad stop. Return
+  // from the standings without skipping either of them at large text.
+  for (const [width,height] of [[760,541],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    await standings.focus();
+    await standings.evaluate(el=>el.scrollIntoView({block:'end'}));
+    const body=page.locator('#panel-body');
+    assert.ok(await body.evaluate(el=>el.scrollTop>0));
+    for (let press=0;press<10 && await body.evaluate(el=>el.scrollTop>1);press++) {
+      await menu(0,12);
+      assert.ok(await podium.evaluate(el=>document.activeElement===el));
+    }
+    assert.ok(await body.evaluate(el=>el.scrollTop<=1 && ['.victory-lane','#duel-gap'].every(sel=>{
+      const r=el.querySelector(sel).getBoundingClientRect(), box=el.getBoundingClientRect();
+      return r.top>=box.top-1 && r.bottom<=box.bottom+1;
+    })),'winner and margin back in view at '+width);
+    if (width===760) assert.ok(await podium.evaluate(el=>el.lastElementChild.getBoundingClientRect().bottom<=
+      el.parentElement.getBoundingClientRect().bottom+1),'fourth time above the next round');
+    await menu(0,12);
+    assert.ok(await podium.evaluate(el=>document.activeElement!==el),'the pad can leave the podium at the top');
+  }
+  await page.setViewportSize({width:560,height:320});
   await podium.focus();
   assert.ok(await podium.evaluate(list=>document.activeElement===list));
   assert.ok(await page.locator('#panel-body').evaluate(body=>{
