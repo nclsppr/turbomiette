@@ -1283,6 +1283,30 @@ for (const [track,probes,inks,stage] of [
   if (fabric || track==='sandbox-square') {
     const surface=fabric ? 'earth' : 'sand';
     const wood=fabric ? floor.filter(m=>m!==soil.object) : floor;
+    // At high refresh the first visible spin can put a long tip below
+    // the grain of the wood even as the centre climbs the correct slope.
+    const grade=fabric ? .28/1.76 : .36/3.36;
+    for(const light of [false,true]) for(const hz of [120,240,360]) {
+      const driver={...p,x:fabric ? 1746 : 1506,y:fabric ? 1744 : 1592,heading:0,
+        height:.7*grade,pitch:-Math.atan(grade),jumpHeight:0,chassisLift:0,bank:0,chassisBank:0,
+        speed:330,drift:1,rearLeftSurface:'wood',rearRightSurface:'wood',boosting:false};
+      const race={...state,track,racers:[driver]}, world=new Scene();
+      const frame=raceEffects(world,race,light,null,null,ink), trail=world.getObjectByName('Tire debris');
+      let closest=Infinity;
+      for(let n=0;n<hz;n++) {
+        frame(race,{},1/hz,640,false,false,light);
+        // Only the newest pair can still be at the rear axle.
+        for(let i=Math.max(0,trail.count-2);i<trail.count;i++) {
+          debrisPose(trail,i,model);
+          const m=model.elements;
+          if(m[12]<driver.x/100-.185)continue;
+          const bottom=m[13]-Math.max(Math.abs(m[1]),Math.abs(m[5]),Math.abs(m[9]));
+          if(bottom>driver.height+.18*grade+.008)continue;
+          closest=Math.min(closest,tipGap(wood,-Infinity,top));
+        }
+      }
+      assert(closest>0 && closest<.008,track+' wood tip at '+hz+' Hz, low='+light+', gap '+closest);
+    }
     // Compare the first chip at a common age on an unmarked course.
     // A shift along the slope puts the entry just above or below the wood.
     // The last case starts inside the edge on the lower layer.

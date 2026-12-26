@@ -2978,6 +2978,12 @@ Après plusieurs visites de sous-menus dans le même dialogue, Chromium et WebKi
 
 En paysage court, la grille du **Grand Prix** garde aussi sa disposition compacte au passage du seuil de 39 rem. Les [essais de navigation](../web/scripts/qualify-mode-menu.mjs) vérifient la visibilité de la dernière rangée et de ses étoiles, le retour à la manette sans modifier un duel et la lecture en français et en anglais jusqu’à 200 %.
 
+## Garder les copeaux au-dessus du bois au départ
+
+Sur la planche de **Pelle Position** et la racine de **Miettes en sous-bois**, une pointe de copeau pouvait traverser la pente dès la première rotation, alors que son centre suivait bien le relief. Les [effets de roue](../web/src/race-effects.js) vérifient les six pointes pendant les 8 % initiaux du vol sur ces deux supports. Seule la hauteur visuelle du copeau change en cas de contact. La réserve de particules et le nombre de passes restent identiques.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) mesurent la distance minimale au maillage des deux supports à 120, 240 et 360 Hz simulés, dans les deux niveaux de détail. Ils vérifient que les copeaux frôlent le bois sans passer au travers.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
