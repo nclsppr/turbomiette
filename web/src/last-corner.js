@@ -1,3 +1,5 @@
+import {surfaceHint} from './gate-cue.js';
+import {shedsGrains} from './tire-materials.js';
 import {finishView, drawFinish} from './finish-art.js';
 import {driverFinish,secondsText} from './race-finish.js';
 import {tr} from './i18n.js';
@@ -24,7 +26,16 @@ export function finishRecorder() {
       if (!clips[i] && (p.finished || p.eliminated || previous.cars[i].hidden!==hidden(p))) sample=true;
     }
     if (!sample) return;
-    frames.push({time:s.roundTime,cars:s.racers.map(r=>({x:r.x,y:r.y,heading:r.heading,hidden:hidden(r)}))});
+    frames.push({time:s.roundTime,cars:s.racers.map((r,i)=>{
+      const pose={x:r.x,y:r.y,heading:r.heading,hidden:hidden(r)};
+      if (i<seats && s.phase==='racing' && !r.finished && !pose.hidden &&
+          !(r.jumpHeight>=.02 || r.rescueLift>0)) {
+        pose.left=r.rearLeftSurface;
+        pose.right=r.rearRightSurface;
+        pose.spray=shedsGrains(r);
+      }
+      return pose;
+    })});
     while (frames.length>95 || frames[0].time<s.roundTime-4.5) frames.shift();
     for (let i=0;i<seats;i++) {
       const p=s.racers[i];
@@ -123,6 +134,18 @@ export function lastCorner() {
       view=finishView(history,state,catalog,seat);
       view.toys=toys;
       seek.max=String(last);
+      // Describe grip once per viewpoint, including slow crossings that
+      // leave no spray. Do not announce every sample during playback.
+      const hints=new Set();
+      for (const frame of history) {
+        const car=frame.cars[seat];
+        for (const kind of [car.left,car.right]) {
+          const hint=surfaceHint(kind);
+          if (hint) hints.add(tr(hint.detail,language));
+        }
+      }
+      if (hints.size) canvas.setAttribute('aria-description',[...hints].join(' · '));
+      else canvas.removeAttribute('aria-description');
       const label=tr('Position dans l’extrait',language), course=tr(view.courseName,language);
       if (state.duel) {
         for (const i of seats) buttons[i].setAttribute('aria-pressed',String(i===seat));

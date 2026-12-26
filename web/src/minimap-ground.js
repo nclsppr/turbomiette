@@ -44,7 +44,8 @@ function sign(ctx,kind,rim,x,y,occupied,mask) {
   }
 }
 
-export function drawGround(ctx,course,point,scale,occupied,mask) {
+// The close-up replay uses the same ground without the map’s fixed-size signs.
+export function drawGround(ctx,course,point,scale,{occupied,mask,markers=true}={}) {
   const room=course.trackID ?? course.id;
   for (const {kind,center,size,rotation} of course.mapSurfaces ?? []) {
     if (!Object.hasOwn(paints,kind)) continue;
@@ -99,7 +100,7 @@ export function drawGround(ctx,course,point,scale,occupied,mask) {
       ctx.stroke(detail);
     }
     ctx.restore();
-    if (Object.hasOwn(signs,kind)) {
+    if (markers && Object.hasOwn(signs,kind)) {
       ctx.save();
       sign(ctx,kind,rim,x,y,occupied,mask);
       ctx.restore();

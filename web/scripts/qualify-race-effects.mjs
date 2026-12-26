@@ -102,7 +102,9 @@ try {
       };
       const signs=[];
       const project=p=>[128+(p.x-cx)*scale,88-(p.y-cy)*scale];
-      drawGround(flat,course,project,scale,signs);
+      drawGround(flat,course,project,scale,{occupied:signs});
+      const hazards=course.mapSurfaces.filter(p=>['jam','coffee','oil','ice'].includes(p.kind));
+      if (signs.length!==hazards.length) throw Error('Missing ground signs on '+course.id);
       for (const nextGate of [1,2,3,0]) {
         // Isolate the chevron by switching to the recovery state with
         // the driver marker covered by the same corner mask in both

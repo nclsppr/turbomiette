@@ -352,9 +352,16 @@ panel.addEventListener('keydown', event => {
       event.altKey || event.metaKey || event.shiftKey) return;
   // A second native dialog cancel can be non-cancelable after navigating
   // between submenus. Handle Escape here while the key is still cancelable.
-  if (event.key==='Escape' && !event.repeat && picker.back(modalKind)) {
-    event.preventDefault();
-    return;
+  if (event.key==='Escape' && !event.repeat) {
+    if (modalKind==='results') {
+      event.preventDefault();
+      closeReplay();
+      return;
+    }
+    if (picker.back(modalKind)) {
+      event.preventDefault();
+      return;
+    }
   }
   if (browseCircuit(event.key) || picker.move(event.key)) event.preventDefault();
 });

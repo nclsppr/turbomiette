@@ -368,7 +368,7 @@ export function makeMinimap(canvas, catalog, {pause=false}={}) {
       bg.lineJoin='round';bg.lineCap='round';
       // The signs stay put when the next gate changes. Cut them out of
       // the moving markers only once, when building this layout's mask.
-      drawGround(bg,circuit,point,scale,occupied,layoutChanged ? badgeArea : null);
+      drawGround(bg,circuit,point,scale,{occupied,mask:layoutChanged ? badgeArea : null});
       if (!free) {
         bg.beginPath();
         route.forEach(([x,y],i)=>{if(i===0)bg.moveTo(x,y);else bg.lineTo(x,y);});

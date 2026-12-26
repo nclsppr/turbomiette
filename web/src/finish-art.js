@@ -1,4 +1,7 @@
+import {bridgeDeck} from './garage-bridge.js';
+import {materials,baseSurface} from './tire-materials.js';
 import {replayCars} from './replay-cars.js';
+import {drawGround} from './minimap-ground.js';
 import {gateColour} from './gate-palette.js';
 import {duelColours} from './duel-colours.js';
 
@@ -27,7 +30,7 @@ export function finishView(history,state,catalog,focus=0) {
   });
   const posts=gates.map(pair=>pair.map(project));
   const flag=posts.length ? finishFlag(posts.at(-1),history,project) : null;
-  return {cars,focus,history,project,flag,room:circuit?.trackID ?? state.track,courseName:circuit?.title ?? circuit?.name,
+  return {cars,focus,history,project,scale,circuit,flag,room:circuit?.trackID ?? state.track,courseName:circuit?.title ?? circuit?.name,
     route:(circuit?.route ?? []).map(project),
     gates:posts,path:history.map(({cars})=>cars[focus].hidden?null:project(cars[focus]))};
 }
@@ -175,7 +178,7 @@ function backdrop(ctx,room) {
   ctx.restore();
 }
 
-function course(ctx,{room,route,gates,flag}) {
+function course(ctx,{room,route,gates,flag,circuit,project,scale}) {
   backdrop(ctx,room);
   ctx.lineJoin='round';
   ctx.beginPath();
@@ -184,12 +187,92 @@ function course(ctx,{room,route,gates,flag}) {
   const [[x,y],[u,v]]=gates.at(-1) ?? [[0,0],[36,0]];
   const width=Math.min(42,Math.max(24,Math.hypot(u-x,v-y)*.85));
   stroke(ctx,ink,width+7);
-  stroke(ctx,'#6285bc',width+3);
+  stroke(ctx,'#5271aa',width+4);
+  ctx.setLineDash([9,10]);
+  stroke(ctx,(boards[room] ?? boards['garage-workshop'])[2]+'c0',width+4);
+  ctx.setLineDash([]);
   stroke(ctx,'#304980',width);
+  // Tint the actual footprint, including the part that crosses the road.
+  // The lap dashes, posts and chequers must still read above the material.
+  if (circuit?.mapSurfaces?.length) {
+    ctx.save();
+    ctx.globalAlpha=.68;
+    drawGround(ctx,circuit,project,scale,{markers:false});
+    ctx.globalAlpha=.35;
+    stroke(ctx,'#304980',width);
+    ctx.restore();
+  }
   ctx.setLineDash([5,7]);
   stroke(ctx,'#96b1da',1);
   ctx.setLineDash([]);
   gates.forEach((pair,i)=>gate(ctx,pair,i+1,i===gates.length-1 ? flag : null));
+}
+
+// The replay keeps sampled contacts, never a copy of the live particle pool.
+// Project each rear wheel onto the miniature once. A seek in either direction
+// will replay the same short spray, even with two surfaces under one axle.
+const paint=Object.fromEntries(Object.entries(materials).map(([key,m])=>[
+  key,m.tones.map(rgb=>'#'+rgb.toString(16).padStart(6,'0'))
+]));
+const lifetime=Math.max(...Object.values(materials).map(m=>m.life));
+
+function wheelMarks({history,focus,room,path}) {
+  const marks=[];
+  for (let i=0;i<history.length;i++) {
+    const pose=history[i].cars[focus];
+    if (!path[i] || !pose.spray) continue;
+    const [x,y]=path[i], c=Math.cos(pose.heading), s=Math.sin(pose.heading);
+    const pair=[];
+    for (const side of [-1,1]) {
+      let kind=side<0 ? pose.left : pose.right;
+      // The garage reports the same ground on the concrete and bridge.
+      // Check each wheel in world units before scaling the car for the plan.
+      if (kind==='table') {
+        const wood=room==='garage-workshop' &&
+          bridgeDeck(pose.x/100-.18*c+side*.146*s,pose.y/100-.18*s-side*.146*c)>0;
+        kind=wood ? 'wood' : baseSurface[room];
+      }
+      if (!Object.hasOwn(materials,kind)) continue;
+      const material=materials[kind];
+      const seed=Math.sin(i*2.4+side);
+      const back=8+3*seed, out=side*material.spread*(15-6*seed);
+      pair.push({x:x-6.5*c+side*6*s,y:y+6.5*s+side*6*c,
+        dx:-back*c+out*s,dy:back*s+out*c,material,colour:paint[kind][seed<0?0:1]});
+    }
+    marks[i]=pair;
+  }
+  return marks;
+}
+
+function spray(ctx,view,index,blend) {
+  const marks=view.marks ??= wheelMarks(view);
+  if (!marks.length) return;
+  const {history,path}=view;
+  const time=history[index].time;
+  const now=blend ? time+blend*(history[index+1].time-time) : time;
+  ctx.save();
+  for (let i=index;i>=0 && path[i];i--) {
+    const age=now-history[i].time;
+    if (age>=lifetime) break;
+    if (!marks[i]) continue;
+    for (const chip of marks[i]) {
+      const m=chip.material, t=age/m.life;
+      if (t>=1) continue;
+      const x=chip.x+t*chip.dx, y=chip.y+t*chip.dy;
+      const r=(1.4+m.size*35)*(1-t*.5);
+      ctx.globalAlpha=1-t*t;
+      ctx.fillStyle=chip.colour;
+      if (m.stretch) {
+        ctx.beginPath();
+        ctx.arc(x,y,r,0,Math.PI*2);
+        ctx.fill();
+      } else {
+        const h=r*Math.max(.5,m.thickness);
+        ctx.fillRect(x-r,y-h,2*r,2*h);
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function trail(ctx,path,from,to,start) {
@@ -296,8 +379,10 @@ export function drawFinish(ctx,view,index,blend=0) {
   const a=view.path[index], b=view.path[index+1];
   const split=next && a && b ? between(a,b,blend) : null;
   const point=split ?? a;
+  if (point) spray(ctx,view,index,split ? blend : 0);
   trail(ctx,view.path,split ? index+1 : index,view.path.length-1,split);
   ctx.setLineDash([3,4]);
+  stroke(ctx,ink,4);
   stroke(ctx,'#b5eaff',2);
   ctx.setLineDash([]);
   trail(ctx,view.path,0,index);
