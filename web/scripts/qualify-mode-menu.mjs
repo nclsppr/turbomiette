@@ -264,6 +264,10 @@ async function checkMissingPoster(page,url,catalog) {
   const workshop=catalog.tracks.find(c=>c.id==='garage-workshop');
   await checkPlan('[data-chapter=garage-workshop] img:first-child',routePreview(workshop));
   await page.keyboard.press('Escape');
+  await page.locator('[data-mode=freeLaps]').press('Enter');
+  await checkPlan('[data-circuit=garage-workshop] .cup-stop-photo img',routePreview(workshop));
+  assert.equal(await page.locator('[data-circuit=garage-workshop] .cup-stop-photo svg:visible').count(),0);
+  await page.keyboard.press('Escape');
   await page.unroute('**/art/garage-workshop.webp*');
   await page.locator('[data-mode=special]').press('Enter');
   const missingStage=page.locator('[data-stage=etoile-polaire]');
@@ -1156,6 +1160,40 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await garage();
     assert.deepEqual(await state(),original,'backing out must preserve the duel and selected mode');
 
+    // Choose the last track, then return to the kitchen. The two seats
+    // must survive both confirmations and a pending change abandoned with B.
+    const circuits=panel.locator('button[data-circuit]');
+    const secondSeat=await page.inputValue('#second-driver');
+    const selectedTrack=()=>page.getAttribute('#tracks [aria-pressed=true]','data-course');
+    for(const [mode,key,index] of [['freeLaps','End',-1],['championship','Home',0]]) {
+      const id=catalog.tracks.at(index).id;
+      await trigger.press('Enter');
+      assert.equal(await circuits.count(),0);
+      await card(mode).press('Enter');
+      assert.equal(await panel.getAttribute('data-kind'),mode);
+      assert.equal(await panel.locator('[data-circuit][aria-pressed=true]').count(),0);
+      await page.keyboard.press(key);
+      assert.ok(await circuits.nth(index).evaluate(el=>el===document.activeElement));
+      if(mode==='freeLaps') await pressPad(0);
+      else await page.keyboard.press('Enter');
+      await garage();
+      await ticket(mode);
+      assert.ok(await page.locator('#go:enabled').isVisible());
+      assert.equal(await selectedTrack(),id);
+      await trigger.tap();
+      await card(mode).tap();
+      assert.equal(await panel.locator('[data-circuit][aria-pressed=true]:focus').getAttribute('data-circuit'),id);
+      await pressPad(index===0 ? 13 : 12);
+      assert.ok(await circuits.nth(index===0 ? 2 : 3).evaluate(el=>el===document.activeElement));
+      await pressPad(1);
+      assert.ok(await focus(mode));
+      await page.keyboard.press('Escape');
+      await garage();
+      assert.equal(await selectedTrack(),id);
+      assert.ok(await page.isChecked('#duel'));
+      assert.equal(await page.inputValue('#second-driver'),secondSeat);
+    }
+
     await trigger.tap();
     await card('cups').tap();
     await card('promenadeCup').tap();
@@ -1166,7 +1204,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await page.selectOption('#second-driver','rita');
     const duelGrid=await state();
     await trigger.tap();
-    assert.equal(await panel.locator('[data-stage],[data-chapter],[data-trial]').count(),0);
+    assert.equal(await panel.locator('[data-stage],[data-chapter],[data-trial],[data-circuit]').count(),0);
     await card('timeTrial').tap();
     const trials=panel.locator('button[data-trial]');
     await trials.first().focus();
@@ -1587,11 +1625,12 @@ export async function qualifyModeMenu(browser,site,catalog) {
       // keep both the longest mode and the woodland stop in whole words.
       const fallback=await page.addStyleTag({content:'#panel { --display:sans-serif } .event-seats { font-family:system-ui }'});
       await trigger.press('Enter');
-      for (const width of [701,581,540]) {
+      for (const width of [760,701,581,540,320]) {
         await page.setViewportSize({width,height:720});
         await wholeWords('[data-mode=championship] strong');
         await checkSeats('modes',lang);
       }
+      await page.setViewportSize({width:540,height:720});
       await card('cups').click();
       await wholeWords('.cup-stop-name');
       await page.keyboard.press('Escape');
@@ -1599,27 +1638,40 @@ export async function qualifyModeMenu(browser,site,catalog) {
       await fallback.evaluate(el=>el.remove());
       await page.setViewportSize({width:1280,height:720});
       // A second native dialog cancel in the same session may be
-      // non-cancelable. Visit all three submenus without reopening it.
+      // non-cancelable. Visit consecutive submenus without reopening it.
       const beforeStages=await state();
       await trigger.press('Enter');
-      await card('timeTrial').press('Enter');
-      assert.deepEqual(await trials.locator('strong').allTextContents(),catalog.tracks.map(c=>tr(c.name,lang)));
-      assert.deepEqual(await trials.locator('.event-distance').allTextContents(),catalog.tracks.map(c=>c.laps+' '+tr('tours',lang)));
-      assert.deepEqual(await trials.locator('svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
-        catalog.tracks.map(c=>routeOutline(c)));
-      await trials.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
-      for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200]]) {
-        await page.setViewportSize({width,height});
-        const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
-        assert.ok(await trials.evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1 &&
-          row.querySelector('img').offsetHeight>0)));
-        if(scale===100) assert.ok(await panel.locator('#panel-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
-        await size.evaluate(el=>el.remove());
+      for(const mode of ['championship','freeLaps','timeTrial']) {
+        await card(mode).press('Enter');
+        const rows=mode==='timeTrial' ? trials : circuits;
+        const photos=rows.locator('.cup-stop-photo');
+        assert.deepEqual(await rows.locator('.event-distance').allTextContents(),catalog.tracks.map(c=>c.laps+' '+tr('tours',lang)));
+        if(mode!=='timeTrial') {
+          const places=['Cuisine','Chambre','Garage','Square','Forêt','Jardin de Noël'];
+          assert.deepEqual(await rows.locator('.event-place').allTextContents(),places.map(place=>tr(place,lang)));
+          assert.deepEqual(await rows.locator('.event-place use').evaluateAll(icons=>
+            icons.map(icon=>icon.getBBox().width>0 && icon.getAttribute('href'))),catalog.tracks.map(c=>'#event-place-'+c.id));
+          assert.deepEqual(await rows.evaluateAll(list=>list.map(row=>row.dataset.circuit)),catalog.tracks.map(c=>c.id));
+          assert.equal(await panel.locator('.trial-record').count(),0);
+        }
+        assert.deepEqual(await rows.locator('strong').allTextContents(),catalog.tracks.map(c=>tr(c.name,lang)));
+        assert.deepEqual(await photos.locator('svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),
+          catalog.tracks.map(c=>routeOutline(c)));
+        await photos.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+        for(const [width,height,scale] of [[390,844,100],[568,320,100],[320,320,200]]) {
+          await page.setViewportSize({width,height});
+          const size=await page.addStyleTag({content:'html {font-size:'+scale+'%}'});
+          assert.ok(await rows.evaluateAll(list=>list.every(row=>row.scrollWidth<=row.clientWidth+1 &&
+            row.querySelector('.cup-stop-photo img').offsetHeight>0)),mode+' at '+width+'×'+height);
+          if(scale===100) assert.ok(await panel.locator('#panel-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1),
+            mode+' must show six circuits at '+width+'×'+height);
+          await size.evaluate(el=>el.remove());
+        }
+        await page.keyboard.press('Escape');
+        assert.ok(await focus(mode));
+        assert.deepEqual(await state(),beforeStages);
+        await page.setViewportSize({width:1280,height:720});
       }
-      await page.keyboard.press('Escape');
-      assert.ok(await focus('timeTrial'));
-      assert.deepEqual(await state(),beforeStages);
-      await page.setViewportSize({width:1280,height:720});
       await card('grandPrix').press('Enter');
       const order=catalog.grandPrix.map(c=>c.trackID);
       assert.deepEqual(await chapters.evaluateAll(rows=>rows.map(el=>el.dataset.chapter)),order);
@@ -1727,7 +1779,7 @@ export async function qualifyModeMenu(browser,site,catalog) {
     await checkShortZoom(page);
     await checkDuelPaint(page,url,catalog);
     assert.deepEqual(errors,[]);
-    console.log('Mode menu: six time trials, six chapters, nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
+    console.log('Mode menu: six circuits in championship, free laps and time trial, six chapters, nine cup illustrations, offline map, sprint, focus, duel paint, gamepad, keyboard, touch and large text in FR/EN passed');
   } finally {await page.close();}
 }
 

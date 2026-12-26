@@ -2984,6 +2984,16 @@ Sur la planche de **Pelle Position** et la racine de **Miettes en sous-bois**, u
 
 Les [tests de contact](../web/scripts/test-contact.mjs) mesurent la distance minimale au maillage des deux supports à 120, 240 et 360 Hz simulés, dans les deux niveaux de détail. Ils vérifient que les copeaux frôlent le bois sans passer au travers.
 
+## Choisir le lieu du championnat ou des tours libres sur le Web
+
+Dans le [menu des modes](../web/src/mode-menu.js), **Championnat** et **Tours libres** ouvrent chacun les six circuits. Les cartes associent l’affiche, le plan du tracé, le nombre de tours et un pictogramme du lieu accompagné de son nom. Si une affiche manque, le plan prend sa place. **Duel express** garde son accès direct à la cuisine.
+
+La validation prépare le circuit dans le garage. La course attend le bouton de départ. Échap ou B ramène au mode consulté et conserve le choix précédent, y compris les deux pilotes en duel. Tant que le catalogue charge, le garage accepte encore un choix de mode seul.
+
+Avec un texte agrandi à 200 %, remonter depuis la carte suivante permet de lire d’abord le bas d’une grande carte, puis de revenir au titre. Cela rend de nouveau accessibles au clavier et à la manette les records du contre-la-montre que le haut de la carte pouvait repousser hors du cadre.
+
+Les [essais du menu](../web/scripts/qualify-mode-menu.mjs) couvrent les deux langues, la police de secours, les pictogrammes, les plans, la sélection et le retour. Les [essais de partage](../web/scripts/qualify-sharing.mjs) vérifient aussi la remontée vers le record sur un écran de 320 × 320.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.
