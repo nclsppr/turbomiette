@@ -3134,6 +3134,30 @@ Un changement d’orientation ou un agrandissement du texte pouvait cacher le cu
 
 Les essais du [profil](../web/scripts/qualify-collection.mjs) et de la [pause](../web/scripts/qualify-input.mjs) vérifient le maintien du focus, la rotation et le texte agrandi à 200 %, jusqu’à 320 × 320 en pause.
 
+## Garder les ombres et les projections sur les damiers
+
+La [grille de contact](../web/src/tire-contact.js) relève les cases et chevrons au sol des trois pièces, y compris en Tours libres. Elle prend aussi en compte le damier de départ des six sprints. Sur les trois spéciales, chaque portique transmet les dimensions de ses 24 cases avant leur regroupement avec l’arche. La grille projette douze paires de cases au chargement. Elle écarte les montants et conserve les deux niveaux de la table et de la tartine. Les dimensions des grilles restent inchangées.
+
+Les [tests de contact](../web/scripts/test-contact.mjs) placent un pneu et une miette sur les marquages des pièces avec et sans les guides. Les [tests des portes](../web/scripts/test-gate-art.mjs) sondent le départ des sprints et les douze damiers des spéciales avant la première image. Dans la démo locale de Lola en cuisine à 60 Hz, graine 42, les chevrons recouvraient 18 points d’ombre sur les 116 860 points contrôlés avec la #288. Ils n’en recouvrent plus sur cette séquence.
+
+## Distinguer l’arrivée depuis le volant
+
+Sur les neuf tracés, les [panneaux en émail](../web/src/course-art.js) portent un bord clair et deux vis en creux autour des numéros. Deux bandes à damier distinguent l’arrivée de la première porte jaune. Le lettrage de « FIN » ou « FINISH » est centré selon la hauteur réelle des caractères. Le dos et la tige prélèvent toujours la même teinte bleu nuit. Les plaques et les repères en vue haute des spéciales partagent la même texture.
+
+Le [test des panneaux](../web/scripts/test-gate-art.mjs) contrôle les dimensions des textures, les couleurs, le contraste, le dégagement autour des lettres et la face visible depuis le siège. Les positions, les ouvertures et les 72 triangles de chaque panneau sont conservés.
+
+## Retrouver les décors visibles à chaque changement de caméra
+
+Pour les décors répétés, le [tri des objets visibles](../web/src/track-culling.js) vérifie d’abord le dernier exemplaire vu. Si celui-ci sort du champ, le plan de la caméra qui vient de l’exclure sert à tester les exemplaires suivants. La vue pilote, la vue haute et les ombres refont le contrôle avec leurs propres plans. Le [test de visibilité](../web/scripts/test-track-culling.mjs) passe d’une extrémité d’un lot à l’autre, puis cherche un lot entièrement hors champ.
+
+Mesure locale avec Baron, graine 42, 120 poses par tracé espacées de 0,2 s. En alternant les deux vues sur chaque pose, le nombre de tests de boîtes pour la visibilité des lots d’instances passe de 140 540 à 128 521 sur 2 160 vues. En parcourant chaque série de caméras séparément, il descend à 124 281. Les mêmes objets et plages de triangles sont soumis au rendu. La fréquence d’affichage sur appareil reste à mesurer.
+
+## Garder le pilote visible en relisant une arrivée
+
+À 560 × 320 et 200 % de taille de texte, le nom pouvait passer sous le bandeau de la coupe. Le [ralenti solo](../web/src/grand-prix.css) place le temps de lecture à côté du curseur dans les fenêtres courtes et larges. Il reprend la police du titre de la coupe en conservant la taille demandée. Après rotation, le [lecteur](../web/src/last-corner.js) ramène toute la fiche dans la zone visible quand elle y tient, puis laisse le joueur défiler librement.
+
+Le [parcours du podium](../web/scripts/qualify-resilience.mjs) contrôle la carte, le nom, le temps officiel et les commandes à l’ouverture et après rotation. Il vérifie également le maintien de l’image sélectionnée et le passage en mouvement réduit.
+
 ## Reproduire les exports
 
 Pour les seuls habitacles, exécuter `bash scripts/export-cockpits.sh` sous Linux ou macOS avec Swift 6 et npm. Le [générateur](../scripts/export-cockpits.swift) lit les pilotes et la géométrie Swift. Il utilise les neuf textures existantes et appelle gltfpack 1.3.0 via npm. Pour employer une installation locale, définir `GLTFPACK` avec le chemin du binaire. Un répertoire de sortie facultatif permet de comparer les fichiers avant de remplacer ceux du jeu. L’export complet macOS appelle la même commande.

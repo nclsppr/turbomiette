@@ -209,6 +209,36 @@ pair.instanceMatrix.needsUpdate=true;
 drawPair(narrow,2);
 assert(pair.intersectsFrustum(fallbacks));
 
+// A single copy at the end of the row stays visible between two frames.
+// A camera cut has to reject that copy and can still find the first one.
+{
+  const props=new T.InstancedMesh(part,pair.material,25);
+  for (let i=0;i<props.count;i++) props.setMatrixAt(i,new T.Matrix4().makeTranslation(0,i===24 ? -6 : 6,-5-i*.1));
+  tightenTrackBounds(props,true);
+  function probe(y,visible,standard=false) {
+    const camera=new T.OrthographicCamera(-1,1,1,-1,1,10);
+    camera.position.y=y;
+    const view=volume(camera);
+    let reads=0;
+    for (const plane of view.planes) {
+      const value=plane.constant;
+      Object.defineProperty(plane,'constant',{get() { reads++; return value; }});
+    }
+    if (standard) view.intersectsBox=view.intersectsBox.bind(view);
+    assert.equal(props.intersectsFrustum(view),visible);
+    return reads;
+  }
+  const baseline=probe(-6,true,true);
+  probe(0,false); // The reference query also found the final copy.
+  const first=probe(-6,true);
+  assert(first*2<baseline,'reuse the rejecting plane across instances');
+  assert(probe(-5.8,true)<first,'try the last visible instance first');
+  probe(6,true);
+  probe(-6,true);
+  probe(0,false);
+  probe(6,true);
+}
+
 // Leave specialised draw callbacks in control of their own buffers.
 const custom=pair.clone();
 const hook=()=>{};

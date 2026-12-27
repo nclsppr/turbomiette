@@ -86,9 +86,11 @@ function clusteredBounds(node, world, box) {
 // Meshopt usually puts neighbours together. Try the plane that excluded
 // the preceding box first. Swap its index with zero locally so every plane
 // still gets checked and each camera and shadow pass starts fresh.
+// Triangle spans carry an index range and a box. For instances use
+// the world boxes directly, without allocating a second set of records.
 function firstVisible(view,spans,hint) {
   if (view.intersectsBox!==Frustum.prototype.intersectsBox) {
-    for (const span of spans) if (view.intersectsBox(span.box)) return span;
+    for (const span of spans) if (view.intersectsBox(span.box ?? span)) return span;
     return;
   }
   // For a visibility query any span will do. Start with the one seen
@@ -103,12 +105,15 @@ function firstVisible(view,spans,hint) {
     // A single plane often excludes a whole run of adjacent spans.
     // Reuse its coefficients until a box touches or crosses that plane.
     for (;;) {
-      const {min,max}=span.box;
+      const {min,max}=span.box ?? span;
       // Same farthest corner and strict comparison as Frustum.intersectsBox.
       const distance=x*(x>0 ? max.x : min.x)+y*(y>0 ? max.y : min.y)+z*(z>0 ? max.z : min.z)+constant;
       if (!(distance<0)) break;
-      if (i===spans.length) return;
-      span=spans[i++];
+      // We only get here after rejecting the hint in this same view.
+      do {
+        if (i===spans.length) return;
+        span=spans[i++];
+      } while (span===hint);
       // This becomes the first plane tested for the next span.
       previous=index;
       j=0;
@@ -273,11 +278,9 @@ export function tightenTrackBounds(track, fixed=false) {
         if (!(sphere ? frustum.intersectsSphere(sphere) : frustum.intersectsObject(node))) return false;
         if (clusters) {
           if (!frustum.intersectsBox(boxes[0])) return false;
-          hint=firstVisible(frustum,clusters.spans,hint);
-          return !!hint;
-        }
-        for (const box of boxes) if (frustum.intersectsBox(box)) return true;
-        return false;
+        } else if (boxes.length<2) return boxes.length===1 && frustum.intersectsBox(boxes[0]);
+        hint=firstVisible(frustum,clusters?.spans ?? boxes,hint);
+        return !!hint;
       };
     }
     for (const child of node.children) visit(child);

@@ -7,6 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {createEngine} from '../src/engine.js';
 import {courseArt, loadGateArt} from '../src/course-art.js';
 import {lighting} from '../src/light-rig.js';
+import {contactInk} from '../src/tire-contact.js';
 import {compactPrimitives, simplifyModel} from '../src/studio-models.js';
 
 const asset = path=>readFile(new URL('../public/'+path,import.meta.url));
@@ -66,8 +67,23 @@ assert.ok(total<=21050,'Approach textures exceed the original byte budget');
 
 const engine = await createEngine(await asset('runtime/race.wasm'));
 const lettering=[];
-const context={beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},fillText(label){lettering.push(label);}};
-globalThis.document={documentElement:{lang:'fr'},createElement:()=>({getContext:()=>context})};
+globalThis.document={documentElement:{lang:'fr'},createElement:()=>{
+  const canvas={layers:[]};
+  const context={
+    beginPath(){},moveTo(){},lineTo(){},stroke(){},
+    roundRect(x,y,w,h){this.rect={x,y,w,h};},
+    fill(){canvas.layers.push({...this.rect,paint:this.fillStyle});},
+    measureText(label){
+      return {actualBoundingBoxAscent:label.length>1?68:84,actualBoundingBoxDescent:2};
+    },
+    fillText(label,x,y,width){
+      lettering.push(label);
+      canvas.text={label,x,y,width,paint:this.fillStyle};
+    }
+  };
+  canvas.getContext=()=>context;
+  return canvas;
+}};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' != '+b);
 const tracks=[...engine.catalog.tracks,...engine.catalog.season.stages];
 let checked=0;
@@ -120,6 +136,19 @@ for (const track of tracks) {
   assert.deepEqual(active(),[]);
 }
 assert.equal(checked,36);
+
+// As in scene.load, sample after freezing local transforms but before the
+// first scene traversal. Include the rotated outdoor sprints.
+for (const track of engine.catalog.tracks) {
+  const world=new T.Scene(),model=new T.Group();
+  courseArt(world,model,track,track,lighting[track.id],true,[],true);
+  const ink=contactInk(model,track.id,world);
+  const {x,y,dx,dy,width}=track.gateGeometry[0];
+  for (const t of [-.45,0,.45]) {
+    const relief=ink((x-t*dy*width)/100,(y+t*dx*width)/100,0);
+    assert.ok(relief>=.025 && relief<.030,track.id+' sprint at '+t+' height '+relief);
+  }
+}
 const legacy={gateGeometry:tracks[0].gateGeometry.map(({approach,...gate})=>gate)};
 const scene=new T.Scene();
 courseArt(scene,new T.Group(),legacy,legacy,{},true,[null]);
@@ -226,6 +255,29 @@ function checkSigns(world,model,layout,update,outdoor,special) {
     assert.ok(board?.visible,layout.id+' missing sign '+i);
     assert.equal(board.material.toneMapped,false);
     assert.equal(board.geometry.index.count,72*3);
+    const {width,height:h,layers,text}=board.material.map.image;
+    assert.deepEqual([width,h],[i<3?160:finish==='FIN'?240:320,128]);
+    const at=(x,y)=>layers.findLast(r=>x>=r.x && y>=r.y && x<r.x+r.w && y<r.y+r.h).paint;
+    assert.equal(at(width*.08,64),'#101735','no bright mark on the back of the sign');
+    assert.equal(at(width/2,3),'#fff9ea');
+    assert.equal(text.x,width/2);
+    assert.equal(text.y-(i<3?84:68)/2+1,64,'centre the ink, including the descent');
+    assert.equal(text.paint,['#fff035','#00dcec','#ff329b','#fff035'][i]);
+    assert.ok(contrast(new T.Color(text.paint),new T.Color(at(width/2,64)))>=4.5);
+    if (i===3) {
+      assert.ok((width-text.width)/2>=42);
+      for (let row=0;row<5;row++) for (const x of [21,35]) {
+        const y=36+14*row;
+        assert.equal(at(x,y),at(width-x,y));
+        assert.equal(at(x,y),((x===21)===!!(row%2))?'#fff9ea':'#101735');
+      }
+    } else {
+      for (const x of [27,width-27]) {
+        assert.equal(at(x,59),'#fff9ea');
+        assert.equal(at(x,64),'#101735');
+        assert.ok(Math.abs(text.x-x)>text.width/2+9);
+      }
+    }
     const group=board.parent, pos=board.getWorldPosition(new T.Vector3());
     near(pos.x,gate.x/100); near(pos.z,-gate.y/100);
     near(pos.y,gate.z/100+crown+.055+height/2);
@@ -311,6 +363,11 @@ for (const stage of engine.catalog.season.stages) {
     lettering.length=0;
     const model=new T.Group();
     const update=courseArt(world,model,{},circuit,{},light);
+    const inkAt=contactInk(model,stage.trackID,world);
+    for (const {x,y} of circuit.gateGeometry) {
+      const relief=inkAt(x/100,y/100,0);
+      assert.ok(relief>.018 && relief<.025,stage.id+' checker height '+relief);
+    }
     world.updateMatrixWorld(true);
     checkSigns(world,model,circuit,update,true,true);
     for (const [i,gate] of circuit.gateGeometry.entries()) {

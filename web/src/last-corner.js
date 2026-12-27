@@ -245,6 +245,12 @@ export function lastCorner() {
     // focused control on entry and reflow, never on playback ticks or scroll.
     function revealTransport(control) {
       const room=box.parentElement.clientHeight;
+      // After rotation, include the driver and the focus ring whenever
+      // the whole solo replay fits between the heading and the actions.
+      if (!state.duel && viewer.offsetHeight<=room) {
+        viewer.scrollIntoView({block:'nearest'});
+        return;
+      }
       const map=canvas.getBoundingClientRect(), panel=controls.getBoundingClientRect();
       const together=Math.max(panel.bottom,map.bottom)-Math.min(panel.top,map.top)<=room;
       if (together || (map.right<=panel.left && panel.height<=room)) {

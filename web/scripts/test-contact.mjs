@@ -1309,6 +1309,27 @@ for (const [track,probes,inks,stage] of [
     const free=contactInk(plain,track);
     assert(free.maxRelief<.05,'no raised arrows, signs or windows on free laps');
     if(jam)assert.equal(ink(17.375,1.625,0),free(17.375,1.625,0),'only the paper touches the table');
+    // Aim a rear tire at one check and both chevrons of every flat
+    // gate. These remain visible even when the route tape is hidden.
+    const gates=engine.catalog.tracks.find(t=>t.id===track).gateGeometry;
+    for(const gate of gates) {
+      if(gate.z)continue; // finish on the raised quilt
+      const {dx,dy}=gate;
+      for(const [ahead,left] of [[.03,gate.width/2000],[-.28,.044],[.24,-.044]]) {
+        const x=gate.x/100+ahead*dx-left*dy, north=gate.y/100+ahead*dy+left*dx;
+        down.ray.origin.set(x,.02,-north);
+        const mark=down.intersectObject(plain,true).find(hit=>Math.abs(hit.object.material.roughness-.85)<.001);
+        assert(mark && mark.point.y>.011 && mark.point.y<.015,track+' crossing paint');
+        for(const paint of [ink,free]) {
+          const racer={x:(x+.155)*100,y:(north+.148)*100,height:0,heading:0,jumpHeight:0,rescueLift:0};
+          placeTireContact(shadow.contact,racer,track,paint);
+          assert(shadow.contact.position.y>mark.point.y,track+' tire on crossing');
+          const chip=new Float32Array([.01,0,0,0,.01,0,0,0,.01,x,.02,-north]);
+          clearParticleTips(chip,0,paint);
+          assert(chip[10]-.01>mark.point.y,track+' chip on crossing');
+        }
+      }
+    }
     const poses=garage ? [[2642,3119,0,'table']] : jam ? [[1781,144,0,'table']] :
       [[470,1696,4,'cloth'],[1871,1944,0,'wood']];
     for(const [x,y,height,surface] of poses) for(const paint of [ink,free]) for(const light of [true,false]) {
