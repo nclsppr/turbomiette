@@ -178,13 +178,43 @@ function gatePlates(parent,index,color,outdoor,stageSpan) {
   canvas.width=end?(finish==='FIN'?240:320):160;
   canvas.height=128;
   const ctx=canvas.getContext('2d');
-  ctx.beginPath();ctx.roundRect(3,3,canvas.width-6,122,36);
-  ctx.fillStyle='#101735';ctx.fill();
-  ctx.strokeStyle='#fff9ea';ctx.lineWidth=6;ctx.stroke();
+  // A rolled edge and two recessed fasteners, printed in the existing
+  // face texture. Leave (.08,.5) on plain navy for the casing and stem.
+  const w=canvas.width, navy='#101735', cream='#fff9ea';
+  function enamel(x,y,width,height,r,paint) {
+    ctx.beginPath();
+    ctx.roundRect(x,y,width,height,r);
+    ctx.fillStyle=paint;
+    ctx.fill();
+  }
+  enamel(0,0,w,128,38,cream);
+  enamel(6,6,w-12,116,32,'#5276a1');
+  enamel(6,10,w-12,112,32,'#080e29');
+  enamel(7,11,w-14,106,30,navy);
+  if (end) {
+    // Checker strips distinguish the finish from the first yellow sign,
+    // even before the lettering is legible in the distance.
+    for (let row=0;row<5;row++) {
+      const x=row%2 ? 14 : 28;
+      for (const left of [x,w-14-x]) enamel(left,29+14*row,14,14,0,cream);
+    }
+  } else {
+    for (const x of [27,w-27]) {
+      enamel(x-9,56,18,19,9,'#050923');
+      enamel(x-7,57,14,14,7,'#92b8d6');
+      enamel(x-5,57,10,5,2.5,cream);
+      enamel(x-5,63,10,3,1.5,navy);
+    }
+  }
+  // Centre the ink, including fonts whose middle baseline sits low.
+  const label=end ? finish : String(index+1);
+  ctx.font='900 '+(end?90:112)+'px system-ui, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='alphabetic';
+  const metrics=ctx.measureText(label);
+  const centre=64+(metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
-  ctx.font='900 '+(end?82:106)+'px system-ui, sans-serif';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(end?finish:String(index+1),canvas.width/2,66,canvas.width-38);
+  ctx.fillText(label,w/2,centre,w-(end?92:80));
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=4;
@@ -242,9 +272,11 @@ function arch(parent,index,span,color,light) {
   add(tube,0,0,0,color);
   // These 24 squares are flat paint. Keep their top faces at the exact
   // old height and spend the hidden box faces on the moulded sign.
-  const square=new T.PlaneGeometry(.084,span/6).rotateX(-Math.PI/2);
+  const height=.018, halfWidth=.084;
+  group.userData.stageChecks={span,height,halfWidth};
+  const square=new T.PlaneGeometry(halfWidth,span/6).rotateX(-Math.PI/2);
   for(let j=0;j<12;j++) for(let i=0;i<2;i++) {
-    add(square,(i-.5)*.084,.018,(j-5.5)*span/6,(i+j)%2?white:index===3?ink:color);
+    add(square,(i-.5)*halfWidth,height,(j-5.5)*span/6,(i+j)%2?white:index===3?ink:color);
   }
   bakePaint(group,light);
   parent.add(group);
@@ -353,6 +385,7 @@ export function courseArt(scene,model,original,circuit,profile,light,approaches=
         }
         strip.setAttribute('color',new T.Float32BufferAttribute(colors,3));
         const checks=new T.Mesh(strip,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+        checks.name='Sprint checks';
         checks.position.y=.024;
         group.add(checks);
       }

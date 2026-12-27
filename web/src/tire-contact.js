@@ -364,7 +364,7 @@ export function contactInk(track,room,artwork) {
   const bounds=new Box3(), vertex=new Vector3(), matrix=new Matrix4();
   let tallest=0;
   const diagonal=new Box3(), rotated=new Vector3(), reach=pad*Math.SQRT2;
-  function cover({min,max},card) {
+  function cover({min,max},card,gate) {
     // Expand by the shadow radius, including a little room for filtering.
     const x0=Math.max(0,Math.floor(4*(min.x-pad)));
     const x1=Math.min(127,Math.floor(4*(max.x+pad)));
@@ -374,7 +374,7 @@ export function contactInk(track,room,artwork) {
     // inclined support. A horizontal .20 chalk dash overhangs the
     // slope by .10/6.5 at its lower end. Bedroom tape follows the deck.
     let height=Math.ceil(max.y*1000)+2;
-    if (garage && max.y>.022) height=38;
+    if (garage && !gate && max.y>.022) height=38;
     // Race cards sit on flat ground or on the bed at 4. Their stars
     // stand higher above the quilt than the flexible tape does.
     if (bedroom && max.y>.05) height=card && max.y>=4 ? height-4000 : 33;
@@ -394,7 +394,7 @@ export function contactInk(track,room,artwork) {
       }
     }
   }
-  function indexMesh(mesh,card=false) {
+  function indexMesh(mesh,card=false,gate=false) {
     if (!mesh.isMesh) return;
     // The driving sheet is translucent but still supports shards and
     // flakes. Leave the decorative pond and all other overlays out.
@@ -408,11 +408,14 @@ export function contactInk(track,room,artwork) {
         matrix.premultiply(mesh.matrixWorld);
       } else matrix.copy(mesh.matrixWorld);
       bounds.copy(g.boundingBox).applyMatrix4(matrix);
+      // Ground checks reach .012, chevrons .014 and sprint checks
+      // .024. The high bed finish already sits below the quilt.
+      if (gate && (bounds.min.y<.007 || bounds.max.y>.025)) continue;
       // Leave solid props such as the feet of the arches above the ink.
       if (!indoor && (bounds.max.y<minInk || bounds.max.y>.033 || bounds.min.y<-.01)) continue;
       // Individual cloth panels have a tight box. The ink is batched by
       // colour across the whole room, so bound each triangle separately.
-      if (mesh.isInstancedMesh && !card) { cover(bounds); continue; }
+      if (mesh.isInstancedMesh && !card) { cover(bounds,false,gate); continue; }
       const p=g.attributes.position, count=g.index?.count ?? p.count;
       for (let j=0;j<count;j+=3) {
         bounds.makeEmpty();
@@ -422,12 +425,42 @@ export function contactInk(track,room,artwork) {
           bounds.expandByPoint(vertex.fromBufferAttribute(p,index).applyMatrix4(matrix));
           if(card)diagonal.expandByPoint(rotated.set(vertex.x+vertex.z,0,vertex.x-vertex.z));
         }
-        if (bounds.max.y>=minInk) cover(bounds,card);
+        if (bounds.max.y>=minInk) cover(bounds,card,gate);
+      }
+    }
+  }
+  // Checkpoints can be added separately from the GLB. Only their floor
+  // markings support chips. Resolve their matrices before the first draw.
+  for (const crossing of artwork?.children ?? []) {
+    if (!crossing.visible || !crossing.name.startsWith('Crossing ')) continue;
+    for (const part of crossing.children) {
+      if (!part.visible) continue;
+      const checks=part.userData.stageChecks;
+      if (part.name==='Sprint checks') {
+        part.updateWorldMatrix(true,false);
+        indexMesh(part,false,true);
+      } else if (checks) {
+        // The 12 rows are batched with the entire arch. Take one box
+        // per pair of tiles so a diagonal gate stays narrow in the grid.
+        part.updateWorldMatrix(true,false);
+        const {span,height,halfWidth}=checks;
+        for (let i=-6;i<6;i++) {
+          bounds.min.set(-halfWidth,height,i*span/6);
+          bounds.max.set(halfWidth,height,(i+1)*span/6);
+          cover(bounds.applyMatrix4(part.matrixWorld));
+        }
       }
     }
   }
   if (indoor) {
     track.traverseVisible(layer=>{
+      // WorldArt packs the chevrons and the checks into matte boxes
+      // with the gate. They stay visible on free laps without the tape.
+      const material=layer.material;
+      if (layer.isMesh && !material.map &&
+          Math.abs((material.roughness??material.userData?.studioRoughness)-.85)<.001) {
+        indexMesh(layer,false,true);
+      }
       if (/^Zone[ _]RouteGuide[ _]/.test(layer.name)) layer.traverseVisible(indexMesh);
       // Match the double-sided paper in TrackArtPolish, including the
       // diffuse fallback. This layer also contains shadows and wall signs.

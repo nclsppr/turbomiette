@@ -14,7 +14,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // Keep the actual node names, material parameters and geometry. No raster
 // decoder or GPU is needed to exercise the layer switch and fallback signs.
 loader.register(() => ({name:'skipImages', loadTexture:async () => new T.Texture()}));
-const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, fillText(){}};
+const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, measureText(){return {actualBoundingBoxAscent:80, actualBoundingBoxDescent:0};}, fillText(){}};
 globalThis.document = {documentElement:{lang:'fr'}, createElement:() => ({getContext:() => context})};
 
 // Check the *packed* pegboard, even if someone refreshed the placement JSON

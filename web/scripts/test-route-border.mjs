@@ -11,7 +11,7 @@ const asset = path => readFile(new URL('../public/'+path,import.meta.url));
 const engine = await createEngine(await asset('runtime/race.wasm'));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'skipImages', loadTexture:async()=>new T.Texture()}));
-const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, fillText(){}};
+const context = {beginPath(){}, moveTo(){}, lineTo(){}, roundRect(){}, fill(){}, stroke(){}, measureText(){return {actualBoundingBoxAscent:80, actualBoundingBoxDescent:0};}, fillText(){}};
 globalThis.document = {documentElement:{lang:'fr'}, createElement:()=>({getContext:()=>context})};
 const styles = {
   breakfast:'straw', 'unicorn-bedroom':'yarn', 'garage-workshop':'chalk',

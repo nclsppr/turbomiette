@@ -245,6 +245,23 @@ dialog.gp-drawer, dialog.workshop { width:min(534px,calc(100vw - 24px)); padding
   .gp-seats button[aria-pressed=true] strong::before { visibility:visible; }
   .gp-viewer .gp-transport button { padding:4px 7px; }
 }
+/* At double text size a two-line name can push the driver off the top
+   of a short replay. Use the cup typeface at the same text size. */
+@container replay (height < 10rem) {
+  .gp-solo { padding:4px; gap:0 4px; }
+  .gp-solo .crew-badge { font-size:14px; }
+  .gp-solo .gp-driver { font-family:var(--display); }
+}
+@container replay (width >= 440px) and (aspect-ratio >= 7/5) and (height < 6rem) {
+  /* Keep the clock beside the seek bar. Allow 5rem for elapsed and total
+     time plus 60px for seeking, a 44px play button and both gaps. */
+  .gp-viewer:has(.gp-solo) {
+    grid-template-columns:minmax(0,1fr) clamp(48%,5rem + 128px,66%);
+    min-height:100cqh; align-content:center;
+    & .gp-transport input { min-width:60px; }
+    & .gp-transport span { flex-basis:auto; font-family:var(--display); }
+  }
+}
 #panel-actions>button:nth-child(3):last-child { grid-column:1/-1; }
 @media (max-width:640px) {
   #grand-prix-hud { font-size:.8rem; padding:6px 8px; }
